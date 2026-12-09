@@ -63,7 +63,9 @@ func openHoursText(_ spans: [String]) -> String? {
         out.append(x)
     }
     if out.count == 1, let one = out.first {
-        return "\(openClockText(one.from)) 開到 \(openClockText(one.to))"
+        let to: String = openClockText(one.to)
+        // 數字前面空一格，「隔天」是中文就不空：「12:00 開到隔天 5:00」
+        return "\(openClockText(one.from)) 開到\(to.hasPrefix("隔天") ? "" : " ")\(to)"
     }
     if out.isEmpty { return nil }
     let list: [String] = out.map { (x: (from: Int, to: Int)) -> String in
