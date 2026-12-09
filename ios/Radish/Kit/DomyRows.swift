@@ -268,7 +268,8 @@ struct DomyTextField: View {
     }
 
     var body: some View {
-        let border: Color = error != nil ? C.destructive : (focused ? C.accent : C.fieldBorder)
+        // App 本地：沒在打字時的框用能按的框色（C.controlBorder，改版研究 R31），fieldBorder 對白卡只有 1.5:1
+        let border: Color = error != nil ? C.destructive : (focused ? C.accent : C.controlBorder)
         let width: CGFloat = (error != nil || focused) ? T.Size.hairline * 1.5 : T.Size.hairline
         VStack(alignment: .leading, spacing: T.Space.s2) {
             DomyText(label, .subheadline, weight: .semibold)

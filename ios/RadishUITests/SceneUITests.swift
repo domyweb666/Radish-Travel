@@ -19,7 +19,7 @@ final class SceneUITests: RadishUITestCase {
     private func openScene(_ scene: String, _ extra: [String] = []) {
         let args: [String] = ["-uitest-scene", scene] + extra
         launch(reset: true, args)
-        see("tab-trip", timeout: 40)
+        seeTabBar(timeout: 40)
     }
 
     private func byId(_ id: String) -> XCUIElement {
@@ -52,11 +52,8 @@ final class SceneUITests: RadishUITestCase {
     private func bottomLimit(_ inSheet: Bool) -> CGFloat {
         var limit: CGFloat = app.frame.maxY - 34
         if !inSheet {
-            for id in ["tab-trip"] {
-                let element: XCUIElement = byId(id)
-                if element.exists && !element.frame.isEmpty {
-                    limit = min(limit, element.frame.minY - 8)
-                }
+            if let top = tabBarTop() {
+                limit = min(limit, top - 8)
             }
         }
         let keyboard: XCUIElement = app.keyboards.firstMatch
@@ -162,7 +159,7 @@ final class SceneUITests: RadishUITestCase {
         return last
     }
 
-    /// 打開鍵盤，截圖，確認分頁列收起來了、輸入框整個在鍵盤上面
+    /// 打開鍵盤，截圖，確認分頁列沒有露在鍵盤上面、輸入框整個在鍵盤上面
     private func typeAndCheck(_ id: String, _ text: String, _ title: String) {
         let field: XCUIElement = bringField(id)
         field.tap()
@@ -172,7 +169,7 @@ final class SceneUITests: RadishUITestCase {
         field.typeText(text)
         pause()
         shot(title)
-        XCTAssertFalse(byId("tab-trip").exists, "鍵盤出來了，分頁列還在")
+        XCTAssertFalse(tabBarAboveKeyboard(), "鍵盤出來了，分頁列還露在鍵盤上面")
         let box: CGRect = fieldById(id).frame
         if placed(box) && placed(keyboard.frame) {
             XCTAssertLessThanOrEqual(box.maxY, keyboard.frame.minY + 1, "\(id) 被鍵盤蓋到")
@@ -510,11 +507,11 @@ final class SceneUITests: RadishUITestCase {
         }
         pause()
         shot("想怎麼玩-打了字")
-        XCTAssertFalse(byId("tab-trip").exists, "鍵盤出來了，分頁列還在")
+        XCTAssertFalse(tabBarAboveKeyboard(), "鍵盤出來了，分頁列還露在鍵盤上面")
         see("start-wish-done").tap()
         let gone: Bool = waitUntil(timeout: 8) { !self.app.keyboards.firstMatch.exists }
         XCTAssertTrue(gone, "按了收鍵盤，鍵盤還在")
-        see("tab-trip")
+        seeTabBar()
     }
 
     /* ---------- 鍵盤出來時，分頁列不蓋輸入框 ---------- */
@@ -619,6 +616,15 @@ final class SceneUITests: RadishUITestCase {
         pause()
         tapId("stop-row-p6")
         see("stop-book")
+        pause()
+        // 還沒去的站：第一屏是建議停留和那天的開放、怎麼訂（改版研究 5-3）
+        shot("要先訂的一站-第一屏")
+        // 那天算得出開放的（11 到 1 月），整年規則收在「看全年」
+        if has("stop-open-year", 2) {
+            tapId("stop-open-year")
+            pause()
+            shot("要先訂的一站-看全年")
+        }
         bring("stop-book-more")
         pause()
         shot("要先訂的一站-怎麼訂")
@@ -667,6 +673,47 @@ final class SceneUITests: RadishUITestCase {
         bring("check-c2")
         pause()
         shot("檢查這趟-KETA在期限內")
+    }
+
+    /// 改版研究 5-7（R02、R11）：旅途中出發前的事收成一行；左邊圓圈只管標訂好了，跳可以復原的提示條，
+    /// 提示條還在時那站留在原位、訂票那段還在；右邊站名進那一站
+    func test44旅途中檢查這趟_圓圈標訂好了可以復原() {
+        openScene("book-trip")
+        toTop()
+        see("open-check").tap()
+        pause()
+        shot("旅途中-檢查這趟")
+        // 出發前的事收成一行，不攤開、不寫做了幾件
+        let fold: XCUIElement = bring("check-before-fold")
+        XCTAssertTrue(fold.label.contains("要辦的"), "旅途中出發前的事沒有收成一行：\(fold.label)")
+        XCTAssertFalse(fold.label.contains("／"), "收起來的那一行不該有計數")
+        XCTAssertFalse(byId("check-c1").exists, "旅途中入境卡還攤著")
+
+        // 點圓圈：標訂好了，提示條可以復原
+        let mark: XCUIElement = bring("book-mark-p6")
+        XCTAssertEqual(mark.value as? String, "還沒標訂好")
+        mark.tap()
+        pause()
+        seeText("標成訂好了")
+        XCTAssertEqual(byId("book-mark-p6").value as? String, "已標訂好", "點了圓圈沒有標起來")
+        XCTAssertTrue(byId("book-open-p6").exists, "提示條還在，訂票那段不該立刻收掉")
+        shot("旅途中-檢查這趟-標訂好了")
+        see("notice-undo").tap()
+        pause()
+        XCTAssertEqual(byId("book-mark-p6").value as? String, "還沒標訂好", "按了復原沒有退回還沒標訂好")
+        shot("旅途中-檢查這趟-復原之後")
+
+        // 展開出發前的事
+        tapId("check-before-fold")
+        see("check-c1")
+        pause()
+        shot("旅途中-檢查這趟-展開出發前的事")
+
+        // 點站名進那一站，不會標成訂好了
+        tapId("book-stop-p6")
+        see("stop-show")
+        pause()
+        shot("旅途中-檢查這趟-點站名進那一站")
     }
 
     func test30期限後的KETA與塔不開() {
@@ -783,13 +830,24 @@ final class SceneUITests: RadishUITestCase {
     func test36下一站卡的時段不開() {
         openScene("part-next")
         bring("next-part-closed")
+        // 手機算得出修法：今天晚上空著，修法是主鈕（改版研究第 4 項，多米 2026-12-09 決定 1）
+        see("next-fix-why")
+        bring("next-fix")
         pause()
         shot("下一站卡-時段不開")
-        // 卡上講過了，下面那一列不再講一次
+        // 卡捲走之後清單自己看得出來，所以那一列也寫
         let rowText: String = see("stop-row-p30c").label
-        XCTAssertFalse(rowText.contains("才開"), "下一站卡講過，下面那一列又講一次：\(rowText)")
+        XCTAssertTrue(rowText.contains("才開"), "清單那一列沒有寫幾點才開：\(rowText)")
         bring("stop-row-p30c")
         shot("下一站卡-時段不開-清單")
+        // 按修法：移到開的時段，那一列就不再寫不開
+        tapId("next-fix")
+        let moved: Bool = waitUntil(timeout: 5) {
+            return !self.byId("stop-row-p30c").label.contains("才開")
+        }
+        XCTAssertTrue(moved, "按了修法，古都食還排在不開的時段：\(byId("stop-row-p30c").label)")
+        pause()
+        shot("下一站卡-時段不開-移過去之後")
     }
 
     func test37下一站卡的這天要注意() {
@@ -797,8 +855,9 @@ final class SceneUITests: RadishUITestCase {
         bring("next-caution")
         pause()
         shot("下一站卡-要注意")
+        // 卡捲走之後清單自己看得出來，所以那一列也寫
         let rowText: String = see("stop-row-p11").label
-        XCTAssertFalse(rowText.contains("要注意"), "下一站卡講過，下面那一列又講一次：\(rowText)")
+        XCTAssertTrue(rowText.contains("要注意"), "清單那一列沒有寫這天要注意：\(rowText)")
     }
 
     func test38附近不開的不能按與看那站() {

@@ -49,7 +49,7 @@ let TWEAKS: [Tweak] = [.elder, .easy, .save, .treat]
 let PACE_TEXT: [Pace: PaceLabel] = [
     .slow: PaceLabel(name: "輕鬆", note: "一天只排一個主要景點，下午空著", example: "上午景福宮，下午回去休息，晚上吃飯"),
     .mid: PaceLabel(name: "剛好", note: "一天兩個主要景點，每三天有一天排得很鬆", example: "上午景福宮，下午逛仁寺洞，晚上吃飯"),
-    .fast: PaceLabel(name: "排滿", note: "一天兩個主要景點，空檔再加順路的小地方", example: "上午景福宮加北村，下午仁寺洞加益善洞，晚上吃飯再逛市場"),
+    .fast: PaceLabel(name: "排滿", note: "一天兩個主要景點，空檔再加小地方", example: "上午景福宮加北村，下午仁寺洞加益善洞，晚上吃飯再逛市場"),
 ]
 let PACES: [Pace] = [.slow, .mid, .fast]
 

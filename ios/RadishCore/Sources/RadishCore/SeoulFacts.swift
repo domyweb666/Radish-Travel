@@ -76,6 +76,14 @@ struct PlaceFact: Codable, Hashable, Sendable {
     var partWhy: String?  // 不開的時段要講的那句。沒寫就從 times 組
     var caution: [OffSpan]?  // 只提醒不擋
     var plainTip: String?  // 資料包原本的須知裡還要講的那句，沒核對過，跟 tip 分開顯示
+    var season: [SeasonTimes]?  // 照月份換的開放時段和最後入場，一站頁講那天開到幾點用（DayOpen.swift）
+}
+
+/// 某幾個月的開放時段（蓋掉 times）和那幾個月的最後入場、末場，一句一行。只拿來講那天開到幾點，排不排看 parts
+struct SeasonTimes: Codable, Hashable, Sendable {
+    var months: [Int]
+    var times: [String]
+    var last: [String]?
 }
 
 /// 一行字跟著日期走：這趟到的那天在 until 當天或之前用 before，之後用 after
@@ -333,11 +341,11 @@ func nthText(_ nth: [NthDay]) -> String {
     return list.joined(separator: "、") + " 月" + names.joined(separator: "、")
 }
 
-/// 核對到哪裡，短的：「看過官方頁 11/25」「二手資料 11/25」「未核對」
+/// 核對到哪裡，短的：「看過官方頁 2026/11/25」「二手資料 2026/11/25」「未核對」。帶年份，跨年才不會看錯
 func factLabel(_ f: PlaceFact?) -> String {
     guard let x = f, x.status != FactStatus.none else { return "未核對" }
-    let md: String = factMonthDay(x.checked)
-    return x.status == FactStatus.official ? "看過官方頁 \(md)" : "二手資料 \(md)"
+    let ymd: String = factYearDay(x.checked)
+    return x.status == FactStatus.official ? "看過官方頁 \(ymd)" : "二手資料 \(ymd)"
 }
 
 /// 資料包寫的「二手核對」跟核對資料的「二手資料」是同一件事，顯示的時候用同一個說法
@@ -345,10 +353,11 @@ func statusWord(_ status: String) -> String {
     return status == "二手核對" ? "二手資料" : status
 }
 
-private func factMonthDay(_ iso: String) -> String {
+/// "2026-11-25" → "2026/11/25"
+private func factYearDay(_ iso: String) -> String {
     let parts: [Int] = iso.components(separatedBy: "-").compactMap { (x: String) -> Int? in Int(x) }
     guard parts.count == 3 else { return iso }
-    return "\(parts[1])/\(parts[2])"
+    return "\(parts[0])/\(parts[1])/\(parts[2])"
 }
 
 /// 這一站的須知：核對過的那句優先，沒有才用資料包的。

@@ -24,7 +24,7 @@ private func prefWhy(_ p: Place, _ st: Settings, _ firstTime: Bool) -> String {
     if let h = hit { return "你旅行想\(PURPOSE[need: h])" }
     if firstTime && starOf(p) >= 3 { return STAR_FIRST_WHY }
     let area: String = AREA[need: p.a]
-    return p.s == .L ? "\(area)這一帶的主要景點" : "\(area)這一帶順路的小地方"
+    return p.s == .L ? "\(area)這一帶的主要景點" : "\(area)這一帶的小地方"
 }
 
 /// 住哪一帶（BaseKey）對到區域（AreaKey）。四個住宿區的字跟區域的字是同一個
@@ -426,8 +426,8 @@ private func generateBody(
                 let lessAndHas: Bool = st.walk == .less && first != nil
                 if pace == .fast || (firstSmallOrNone && pace != .slow && !lessAndHas) {
                     let sameArea: (Place) -> String = { (_: Place) -> String in
-                        if let f = first { return "跟「\(f.n)」同一帶，順路" }
-                        return "這一帶順路的小地方"
+                        if let f = first { return "跟「\(f.n)」同一帶" }
+                        return "這一帶的小地方"
                     }
                     var more: Stop? = take([a], StopSize.S, dayOK, sameArea)
                     if more == nil { more = take(near(a), StopSize.S, dayOK, sameArea) }

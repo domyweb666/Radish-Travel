@@ -77,7 +77,7 @@ struct NearbySheet: View {
             return tip.status == FactStatus.none || tip.extra != nil
         }
         let base: String = "手機算的，沒有問 AI：距離照直線加三成估，沒有查路線。"
-        // 每張卡上的星星只寫「估」，是什麼意思在這裡講一次
+        // 每張卡上寫「觀光熱門 ★★☆（估）」，星星怎麼估的在這裡講一次
         let withTip: String = hasTip ? base + "寫未核對的須知是資料包寫的。" : base
         return withTip + STAR_NOTE
     }
@@ -194,10 +194,10 @@ private struct NearbyCard: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: T.Space.s1) {
-                HStack(spacing: T.Space.s2) {
-                    DomyText(pick.place.n, .headline)
-                    // 估的熱門程度（Stars.swift），排序還是照遠近
-                    Tag("估 \(starMarks(starOf(pick.place)))")
+                DomyText(pick.place.n, .headline)
+                // 估的觀光熱門程度（Stars.swift），排序還是照遠近。字變長了，標籤自己一排、放不下會換行（R22）
+                TagRow {
+                    Tag(starTag(starOf(pick.place)))
                         .accessibilityLabel(starSpoken(starOf(pick.place)))
                     if pick.place.b == true {
                         Tag("要先訂")

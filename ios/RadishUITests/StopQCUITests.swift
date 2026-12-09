@@ -16,7 +16,7 @@ final class StopQCUITests: RadishUITestCase {
 
     private func openScene(_ scene: String) {
         launch(reset: true, ["-uitest-scene", scene])
-        see("tab-trip", timeout: 40)
+        seeTabBar(timeout: 40)
     }
 
     private func byId(_ id: String) -> XCUIElement {
@@ -45,11 +45,8 @@ final class StopQCUITests: RadishUITestCase {
     /// 看得到、不會被講的那一列、分頁列、鍵盤蓋住的最下緣
     private func bottomLimit() -> CGFloat {
         var limit: CGFloat = app.frame.maxY - 34
-        for id in ["tab-trip"] {
-            let element: XCUIElement = byId(id)
-            if element.exists && !element.frame.isEmpty {
-                limit = min(limit, element.frame.minY - 8)
-            }
+        if let top = tabBarTop() {
+            limit = min(limit, top - 8)
         }
         let keyboard: XCUIElement = app.keyboards.firstMatch
         if keyboard.exists && !keyboard.frame.isEmpty {
@@ -165,6 +162,13 @@ final class StopQCUITests: RadishUITestCase {
 
     func test02在這裡花的_韓元台幣_刪掉再復原() {
         openPalace()
+        // 還沒去的站收成一列，點了開半頁記（改版研究 5-3）
+        let line: XCUIElement = bring("stop-spend-open")
+        XCTAssertTrue(line.label.contains("還沒記"), "花的那一列沒有寫還沒記：\(line.label)")
+        shot("在這裡花的-一列")
+        line.tap()
+        see("stop-spend-amount")
+        pause()
         bring("stop-spend-empty")
         shot("在這裡花的-還沒記")
 
@@ -197,5 +201,12 @@ final class StopQCUITests: RadishUITestCase {
         pause()
         XCTAssertEqual(spendRows().count, 2, "按了復原，那一筆沒有回來")
         shot("在這裡花的-復原之後")
+
+        // 收起半頁，那一列寫合計
+        tapButton("關閉")
+        pause()
+        let after: XCUIElement = bring("stop-spend-open")
+        XCTAssertTrue(after.label.contains("2 筆"), "收起來之後，花的那一列沒有寫合計：\(after.label)")
+        shot("在這裡花的-一列-記了之後")
     }
 }

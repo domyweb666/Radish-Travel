@@ -114,10 +114,16 @@ func starMarks(_ star: Int) -> String {
     return String(repeating: "★", count: n) + String(repeating: "☆", count: 3 - n)
 }
 
+/// 卡上的星級小標：「觀光熱門 ★★☆（估）」。講清楚是觀光熱門，一顆星的在地小店才不會看起來像差評
+/// （改版研究 R22，多米 2026-12-09 決定 6）
+func starTag(_ star: Int) -> String {
+    return "觀光熱門 \(starMarks(star))（估）"
+}
+
 /// 讀螢幕報的字
 func starSpoken(_ star: Int) -> String {
     let n: Int = min(3, max(1, star))
-    return "估計熱門度 \(n) 顆星"
+    return "觀光熱門，估計 \(n) 顆星"
 }
 
 /// 一段清單底下講一次就好的說明

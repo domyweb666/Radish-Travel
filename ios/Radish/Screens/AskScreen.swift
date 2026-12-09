@@ -1,5 +1,7 @@
-// 「問 AI」分頁（S04，線框 A14）：這趟的整段對話，最新的在最下面。
-// 最上面一行「在看：第 3 天・12/18（五）」點了換天（只影響下一句），旁邊「看這一天」切到這趟分頁那一天。
+// 「問 AI」分頁（S04，線框 A14，改版研究 2026-11-28 5-4、5-5、5-6）：這趟的整段對話，最新的在最下面。
+// 最上面一行「這句問：第 3 天・12/18（五）」點了換天（只影響下一句），旁邊「到這趟看這天」切到這趟分頁那一天。
+// 說法是對話裡的兩行卡（第一行那句話、第二行按了會怎樣、右邊送出圓），點了直接送出。沒接 AI 時列手機聽得懂的幾句，
+// 下面一張淡橘卡「填 Claude API 金鑰」直接開金鑰頁。
 // 手機答的那則標「手機算的，沒有問 AI」。輸入列在最下面、分頁列上面，跟這一天最下面那一列是同一串對話。
 // 原本是從這趟打開的彈出卡（mobile/src/sheets/ChatSheet.tsx），片 3 搬成分頁；一則一則的樣子在 Sheets/ReplySheet.swift。
 // AI 端點：AI_ENDPOINT（Chat.swift）在 app 啟動時從 Info.plist 讀進來，已經是完整網址。
@@ -7,24 +9,68 @@ import SwiftUI
 
 /// 捲到底用的記號
 private let ASK_END: String = "ask-end"
+/// 同意卡出現時捲到卡頂用的記號
+private let ASK_CONSENT: String = "ask-consent"
+/// 講過話之後，對話最後面最多放幾張還沒講過的說法卡
+private let ASK_MORE_CARDS: Int = 2
+
+/// 放出來的一張說法卡。index 是在整份清單裡第幾張，無障礙代號用它（chat-hint-N），不會因為收掉講過的就換號
+private struct ShownCard: Identifiable {
+    let index: Int
+    let card: SayCard
+    var id: Int { index }
+}
 
 struct AskScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
+    /// 「填 Claude API 金鑰」打開的金鑰頁（跟平常的我那一列同一張）
+    @State private var keyOpen: Bool = false
+    @State private var backup: String = ""
+    @State private var importErr: String?
 
     init() {}
 
-    /// 在看第幾天：跟著這趟分頁最後看的那一天；還沒換過天就是今天（旅途中）或第 1 天
+    /// 這句問第幾天：跟著這趟分頁最後看的那一天；還沒換過天就是今天（旅途中）或第 1 天
     private func askDay(_ trip: Trip) -> Int {
         var today: Int? = nil
         if case .trip(let d)? = store.phase { today = d }
         return max(1, min(nav.tripDay ?? today ?? 1, trip.days))
     }
 
-    /// 上面那排說法（線框 A14）。沒接 AI 的時候換成本機指令聽得懂的
-    private var hints: [String] {
-        if store.aiOn { return ["上午下午對調", "多排一間咖啡廳", "有哪些要先訂"] }
-        return ["這趟想輕鬆一點", "上午下午對調", "有哪些要先訂"]
+    /// 說法卡。沒接 AI 的時候是本機指令聽得懂的（Chat.swift 的 localSayCards）
+    private func cards(_ trip: Trip) -> [SayCard] {
+        let day: Int = askDay(trip)
+        if store.aiOn { return aiSayCards(day: day) }
+        return localSayCards(trip, store.s.seeds, store.talkNowPublic, day: day)
+    }
+
+    /// 要放出來的說法卡。還沒講過話全放；講過之後只放還沒講過的，最多 ASK_MORE_CARDS 張
+    private func shownCards(_ trip: Trip) -> [ShownCard] {
+        let all: [SayCard] = cards(trip)
+        var out: [ShownCard] = []
+        for (i, c) in all.enumerated() {
+            out.append(ShownCard(index: i, card: c))
+        }
+        if store.s.chat.isEmpty { return out }
+        let mine: [ChatMsg] = store.s.chat.filter { (m: ChatMsg) -> Bool in m.r == .me }
+        let said: Set<String> = Set(mine.map { (m: ChatMsg) -> String in m.t })
+        let left: [ShownCard] = out.filter { (x: ShownCard) -> Bool in !said.contains(x.card.say) }
+        return Array(left.prefix(ASK_MORE_CARDS))
+    }
+
+    /// 這句現在能不能送：沒在等上一句；送不出去給 AI 的時候，只有手機答得出的能送（跟 TalkBar 同一套）
+    private func canSay(_ say: String, _ target: TalkTarget) -> Bool {
+        if store.talkBusy { return false }
+        if store.talkHold != nil && store.talkNeedsAI(say, target: target) { return false }
+        return true
+    }
+
+    private func say(_ text: String, _ target: TalkTarget) {
+        if !canSay(text, target) { return }
+        if store.talk(text, target: target) {
+            store.keptBack(target)
+        }
     }
 
     var body: some View {
@@ -49,8 +95,13 @@ struct AskScreen: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let trip = store.s.trip {
                 let day: Int = askDay(trip)
-                TalkBar(label: "第 \(day) 天", target: .day(day), ids: "chat", hints: hints) {}
+                TalkBar(label: "第 \(day) 天", target: .day(day), ids: "chat", hints: []) {}
             }
+        }
+        .sheet(isPresented: $keyOpen) {
+            MeEditorSheet(kind: .claude, backup: $backup, importErr: $importErr, close: { keyOpen = false })
+                .environment(store)
+                .tint(C.accent)
         }
     }
 
@@ -67,7 +118,7 @@ struct AskScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// 在看：第 N 天・日期（點了換天）、看這一天
+    /// 這句問：第 N 天・日期（點了換天）、到這趟看這天
     private func looking(_ trip: Trip) -> some View {
         let day: Int = askDay(trip)
         let days: [Int] = trip.days >= 1 ? Array(1...trip.days) : []
@@ -81,7 +132,7 @@ struct AskScreen: View {
                 }
             } label: {
                 HStack(spacing: T.Space.s1) {
-                    DomyText("在看：第 \(day) 天・\(tripDayLabel(trip, day))", .subheadline, weight: .semibold, lines: 1)
+                    DomyText("這句問：第 \(day) 天・\(tripDayLabel(trip, day))", .subheadline, weight: .semibold, lines: 1)
                     Image(systemName: "chevron.down")
                         .font(T.TypeScale.footnote.font.weight(.semibold))
                         .foregroundStyle(C.textSecondary)
@@ -90,10 +141,10 @@ struct AskScreen: View {
                 .frame(minHeight: T.Size.touch)
                 .contentShape(Rectangle())
             }
-            .accessibilityLabel("在看第 \(day) 天，點了換天")
+            .accessibilityLabel("這句問第 \(day) 天，點了換天")
             .accessibilityIdentifier("ask-day")
             Spacer(minLength: 0)
-            DomyButton("看這一天", variant: .secondary, size: .compact) {
+            DomyButton("到這趟看這天", variant: .secondary, size: .compact) {
                 nav.tripDay = day
                 nav.show(.trip)
             }
@@ -101,9 +152,11 @@ struct AskScreen: View {
         }
     }
 
-    /// 中間的對話。有新的一則、或開始等回覆時捲到底
+    /// 中間的對話。有新的一則、或開始等回覆時捲到底；同意卡出現時捲到卡頂
     private func talk(_ trip: Trip) -> some View {
-        ScrollViewReader { proxy in
+        let target: TalkTarget = .day(askDay(trip))
+        let shown: [ShownCard] = shownCards(trip)
+        return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: T.Space.s2) {
                     intro
@@ -117,6 +170,17 @@ struct AskScreen: View {
                         Card {
                             TalkConsent(text: text) {}
                         }
+                        .id(ASK_CONSENT)
+                    } else {
+                        ForEach(shown) { (x: ShownCard) in
+                            SayCardRow(card: x.card, enabled: canSay(x.card.say, target)) {
+                                say(x.card.say, target)
+                            }
+                            .accessibilityIdentifier("chat-hint-\(x.index)")
+                        }
+                        if !store.aiOn {
+                            keyCard
+                        }
                     }
                     Color.clear.frame(height: 0).id(ASK_END)
                 }
@@ -128,15 +192,33 @@ struct AskScreen: View {
             .frame(maxHeight: .infinity)
             .onAppear { toEnd(proxy) }
             .onChange(of: store.s.chat.count) { _, _ in toEnd(proxy) }
-            .onChange(of: store.talkStage) { _, _ in toEnd(proxy) }
+            .onChange(of: store.talkStage) { _, now in
+                if case .consent = now {
+                    toConsent(proxy)
+                } else {
+                    toEnd(proxy)
+                }
+            }
         }
     }
 
-    /// 最上面一行小字：講什麼都可以；還沒接 AI 時老實說只聽得懂幾種說法
+    /// 最上面一行小字。還沒接 AI 時只講一句，下面就是手機聽得懂的說法卡
     private var intro: some View {
         let remote: String = "想改、想問，直接講。改完會列出動了哪幾站，可以復原。AI 不知道即時的營業時間和票價，去之前查一下。"
-        let local: String = "這一版還沒接上 AI，只聽得懂幾種說法，例如「第 3 天上午下午對調」「不要樂天世界」「這趟想輕鬆一點」。到右上角「平常的我」填 Claude API 金鑰，就能直接問 AI。"
+        let local: String = "還沒接上 AI，手機聽得懂這幾句。"
         return TalkNote(text: store.aiOn ? remote : local)
+    }
+
+    /// 沒接 AI 時最下面那張淡橘卡：想問別的要先接 AI，按鈕直接開金鑰頁
+    private var keyCard: some View {
+        Card(tone: .tint) {
+            DomyText("想問別的，像雨天備案，要先接上 AI。", .subheadline)
+            DomyButton("填 Claude API 金鑰", variant: .secondary, size: .compact) {
+                keyOpen = true
+            }
+            .accessibilityIdentifier("chat-open-key")
+        }
+        .padding(.top, T.Space.s2)
     }
 
     @ViewBuilder private func line(_ index: Int, _ m: ChatMsg) -> some View {
@@ -180,6 +262,17 @@ struct AskScreen: View {
             try? await Task.sleep(for: .seconds(T.Motion.pressDuration))
             withAnimation(Motion.transition) {
                 proxy.scrollTo(ASK_END, anchor: .bottom)
+            }
+        }
+    }
+
+    /// 同意卡出現：捲到卡頂，先看到「送出之前，先講清楚」（改版研究第 3 項）
+    @MainActor
+    private func toConsent(_ proxy: ScrollViewProxy) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(T.Motion.pressDuration))
+            withAnimation(Motion.transition) {
+                proxy.scrollTo(ASK_CONSENT, anchor: .top)
             }
         }
     }

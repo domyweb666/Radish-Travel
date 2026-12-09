@@ -16,7 +16,7 @@ final class ErrandsUITests: RadishUITestCase {
 
     private func openScene(_ scene: String) {
         launch(reset: true, ["-uitest-scene", scene])
-        see("tab-trip", timeout: 40)
+        seeTabBar(timeout: 40)
     }
 
     private func byId(_ id: String) -> XCUIElement {
@@ -45,9 +45,8 @@ final class ErrandsUITests: RadishUITestCase {
     /// 看得到、不會被分頁列、鍵盤蓋住的最下緣
     private func bottomLimit() -> CGFloat {
         var limit: CGFloat = app.frame.maxY - 34
-        let tab: XCUIElement = byId("tab-trip")
-        if tab.exists && !tab.frame.isEmpty {
-            limit = min(limit, tab.frame.minY - 8)
+        if let top = tabBarTop() {
+            limit = min(limit, top - 8)
         }
         let keyboard: XCUIElement = app.keyboards.firstMatch
         if keyboard.exists && !keyboard.frame.isEmpty {

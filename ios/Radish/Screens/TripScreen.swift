@@ -361,7 +361,7 @@ struct TripScreen: View {
         .padding(.top, -T.Space.s2)
     }
 
-    /// 要先訂、還沒在「檢查這趟」打勾的站。全部勾完這一條就不見
+    /// 要先訂、還沒在「檢查這趟」標訂好的站。全部標完這一條就不見
     private func unbookedText(_ trip: Trip, _ phase: Phase) -> String? {
         if phase == Phase.done { return nil }
         let unbooked: [Stop] = unbookedOf(trip, store.s.checks)
@@ -371,7 +371,7 @@ struct TripScreen: View {
             lead = "還有 \(daysToGo) 天出發。"
         }
         let names: [String] = unbooked.map { (x: Stop) -> String in x.n }
-        return "\(lead)這趟有 \(unbooked.count) 站要先訂，還沒打勾：\(names.joined(separator: "、"))。"
+        return "\(lead)這趟有 \(unbooked.count) 站要先訂，還沒標訂好：\(names.joined(separator: "、"))。"
     }
 
     /// 要先訂、平常的我改過了：放在地圖上面。旅途中一打開就捲到今天，這幾條在上面，往回捲看得到

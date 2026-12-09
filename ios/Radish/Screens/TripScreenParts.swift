@@ -90,15 +90,18 @@ struct TripDayTabs: View {
     }
 }
 
-/// 去過的站，名稱劃掉、變淡。列上不放蘿蔔
+/// 去過的站，名稱劃掉、變淡。列上不放蘿蔔。
+/// 種類圖示左下疊號碼小圓（跟地圖同號），右邊有 ›，整列一顆按鈕（改版研究 R24、R32）
 struct TripStopRow: View {
     let it: Stop
     let slot: Slot
+    /// 這天第幾站，跟地圖上的號碼一樣
+    var num: Int? = nil
     /// 那天去不了（休館、歇業）。去得了是 nil。核對過的不用加標籤
     var shut: StopShut? = nil
     /// 排的那個時段不開。開、或那天整天不開是 nil
     var partShut: String? = nil
-    /// 那天要注意、但不算不開的。沒有、或上面的下一站卡講過了是 nil
+    /// 那天要注意、但不算不開的。沒有是 nil。下一站卡講過也照樣寫，卡捲走了這一列自己看得懂
     var caution: String? = nil
     let action: () -> Void
 
@@ -107,8 +110,15 @@ struct TripStopRow: View {
         return Button(action: action) {
             HStack(spacing: T.Space.s3) {
                 CatIcon(it)
+                    .overlay(alignment: .bottomLeading) {
+                        if let num {
+                            NumDot(String(num))
+                                .offset(x: -T.Space.s1, y: T.Space.s1)
+                        }
+                    }
                 texts(part)
                 StopThumb(stop: it)
+                Chevron()
             }
             .padding(.vertical, T.Space.s3)
             .padding(.horizontal, T.Space.s4)
@@ -163,7 +173,10 @@ struct TripStopRow: View {
             DomyText("\(part)・\(areaOf(it))", .footnote, tone: .secondary)
             DomyText(it.n, .headline, tone: pulled ? .secondary : .primary)
                 .strikethrough(pulled)
-            DomyText(it.why, .subheadline, tone: .strong)
+            // 理由行留著，只改成 13 點灰字：橘字只給能按的（改版研究 R30）
+            if !it.why.isEmpty {
+                DomyText(it.why, .footnote, tone: .secondary)
+            }
             warns
             if closed || booking || fromAI {
                 TagRow {
@@ -204,14 +217,15 @@ struct TripStopRow: View {
 enum TripDayRow: Identifiable {
     case off(title: String)
     case leg(at: Int, text: String)
-    case stop(it: Stop, slot: Slot)
+    /// num 是這天第幾站，跟地圖上的號碼一樣
+    case stop(it: Stop, slot: Slot, num: Int?)
     case blank(part: Part)
 
     var id: String {
         switch self {
         case .off: return "off"
         case .leg(let at, _): return "leg\(at)"
-        case .stop(let it, _): return it.id
+        case .stop(let it, _, _): return it.id
         case .blank(let part): return part.rawValue
         }
     }
@@ -250,7 +264,7 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> (rows: [Trip
             if let at {
                 rows.append(legRow(at, at == 0 ? "從住的地方出發・" : ""))
             }
-            rows.append(TripDayRow.stop(it: it, slot: sl))
+            rows.append(TripDayRow.stop(it: it, slot: sl, num: at.map { (i: Int) -> Int in i + 1 }))
         }
         if sl.items.isEmpty {
             rows.append(TripDayRow.blank(part: sl.part))
@@ -338,16 +352,25 @@ struct TripDayCard: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
 
-    /// 這天的地圖在最上面那張（TripDayMap），點了開路線，這裡不再放「看這天的地圖」
+    /// 這天的地圖在最上面那張（TripDayMap），點了開路線，這裡不再放「看這天的地圖」。
+    /// 站與站之間只有一行細字交通，不畫分隔線（用間距分組，改版研究 5-2）；
+    /// 最後一行只留站數和路上幾分鐘，不再用說明字教怎麼點（多米 2026-12-09 決定 12）
     var body: some View {
         let plan: (rows: [TripDayRow], stops: Int, total: Int) = tripDayRows(trip, store.s.settings, day)
-        let footer: String? =
-            plan.stops > 0
-            ? "\(plan.stops) 站・路上大約 \(plan.total) 分鐘（估）。點一站看韓文名稱、花費、怎麼去，也可以移走或換掉。"
-            : nil
-        return DomySection(footer: footer) {
-            ForEach(plan.rows) { (row: TripDayRow) in
-                rowView(row)
+        return VStack(alignment: .leading, spacing: T.Space.s2) {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(plan.rows) { (row: TripDayRow) in
+                    rowView(row)
+                }
+            }
+            .padding(.horizontal, T.Space.s4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(C.surface)
+            .clipShape(RoundedRectangle(cornerRadius: T.Radius.xl, style: .continuous))
+            if plan.stops > 0 {
+                DomyText("\(plan.stops) 站・路上大約 \(plan.total) 分鐘（估）", .footnote, tone: .secondary)
+                    .padding(.horizontal, T.Space.s4)
+                    .accessibilityIdentifier("day-total-\(day)")
             }
         }
     }
@@ -358,22 +381,23 @@ struct TripDayCard: View {
         case .off(let title):
             TextRow(title, note: "這段時間不排東西")
         case .leg(_, let text):
+            // 對齊站名那一欄（種類圖示右邊）
             DomyText(text, .footnote, tone: .secondary)
-                .padding(.vertical, T.Space.s2)
-        case .stop(let it, let slot):
-            stopRow(it, slot)
+                .padding(.leading, T.Size.iconButton + T.Space.s3)
+                .padding(.vertical, T.Space.s1)
+        case .stop(let it, let slot, let num):
+            stopRow(it, slot, num)
         case .blank(let part):
             TextRow("\(PART[need: part])・留白", note: "這段故意不排")
         }
     }
 
-    /// 下一站卡上的那一站，時段不開和要注意的卡上寫了，這一列不再講一次
-    private func stopRow(_ it: Stop, _ slot: Slot) -> some View {
-        let told: Bool = toldOnNext(trip, slot.day, store.phase) == it.id
+    /// 下一站卡上的那一站，時段不開和要注意的這一列也照寫：卡捲走之後，清單自己看得出這站有狀況（改版研究 5-2）
+    private func stopRow(_ it: Stop, _ slot: Slot, _ num: Int?) -> some View {
         return TripStopRow(
-            it: it, slot: slot, shut: stopShut(trip, it, slot.day, store.phase),
-            partShut: told ? nil : stopPartShut(trip, it, slot, store.phase),
-            caution: told ? nil : stopCaution(trip, it, slot.day, store.phase)
+            it: it, slot: slot, num: num, shut: stopShut(trip, it, slot.day, store.phase),
+            partShut: stopPartShut(trip, it, slot, store.phase),
+            caution: stopCaution(trip, it, slot.day, store.phase)
         ) {
             nav.push(.stop(id: it.id))
         }
@@ -394,8 +418,19 @@ func dayOnRoad(_ trip: Trip, _ day: Int) -> Bool {
     return PARTS.allSatisfy { (p: Part) -> Bool in slotAt(trip, day, p) == nil }
 }
 
-/// 旅途中的下一站卡（線框 A2）。「這站不去」在卡的右上角，跟「去過了，拔起來」拉開（02-流程 9-1）；
-/// 點站名進一站；中間是找路、給司機看，最下面是拔起來。卡外面是之後那一站和附近還有什麼
+/// 核對狀態短的說法，放在下一站卡那一行後面：「看過官方頁」「二手資料」「未核對」。日期在一站頁
+private func sourceWord(_ s: FactStatus) -> String {
+    switch s {
+    case .official: return "看過官方頁"
+    case .second: return "二手資料"
+    case .none: return "未核對"
+    }
+}
+
+/// 旅途中的下一站卡（線框 A2，改版研究 2026-11-28 第 4 項）。「這站不去」在卡的右上角，跟會改行程的按鈕拉開（02-流程 9-1）；
+/// 點站名進一站；再來是須知（帶核對狀態）、交通、給司機看和找路兩顆，最下面是拔起來。
+/// 那天或那個時段不開、手機又算得出移到哪裡時，找路下面多一塊淡紅區：狀況、修法為什麼可行、移過去那一顆當主鈕，
+/// 拔起來退成次要（多米 2026-12-09 決定 1）。卡外面是之後那一站和附近還有什麼
 struct TripNextStop: View {
     let trip: Trip
     let day: Int
@@ -407,6 +442,16 @@ struct TripNextStop: View {
     @State private var pulled: PulledStop? = nil
     /// 給司機看的那一站。有值的時候是全螢幕的韓文名稱
     @State private var driver: Stop? = nil
+    /// 按了「這站不去」、要問只這次還是以後不排的那一站。跟一站頁同一個半頁
+    @State private var dropping: Stop? = nil
+    /// 半頁收起來之後才做的事。半頁還開著就改行程，這張卡會在收半頁的同時換成下一站，兩個動畫會撞在一起
+    @State private var afterDrop: (() -> Void)? = nil
+
+    /// 旅途中的現在。修法不放已經過了的時段，按下去移站時 moveItem 也照這個擋
+    private var now: TripNow? {
+        guard let phase = store.phase else { return nil }
+        return tripNow(chatClock(phase))
+    }
 
     var body: some View {
         let all: [Found] = dayStops(trip, day)
@@ -429,6 +474,21 @@ struct TripNextStop: View {
             }
             .fullScreenCover(item: $driver) { (it: Stop) in
                 DriverView(name: it.n, kr: it.kr, addr: factOf(it.id)?.addr)
+            }
+            .sheet(item: $dropping, onDismiss: runAfterDrop) { (it: Stop) in
+                StopDropPane(
+                    it: it, choices: learnChoices(it, store.s.settings),
+                    onPick: { (choice: LearnChoice?) -> Void in
+                        let id: String = it.id
+                        afterDrop = { drop(id, choice) }
+                        dropping = nil
+                    },
+                    onClose: { dropping = nil }
+                )
+                .environment(store)
+                .environment(sheets)
+                .environment(nav)
+                .tint(C.accent)
             }
             if left.count > 1 {
                 afterRow(left[1])
@@ -458,6 +518,7 @@ struct TripNextStop: View {
     @ViewBuilder
     private func nextStop(_ next: Found, _ all: [Found]) -> some View {
         let it: Stop = next.it
+        let fix: StopFix? = stopFix(trip, it.id, now)
         HStack(alignment: .center, spacing: T.Space.s2) {
             DomyText("下一站・\(PART[need: next.s.part])・\(areaOf(it))", .footnote, tone: .secondary)
                 .fillLeading()
@@ -474,34 +535,40 @@ struct TripNextStop: View {
             .accessibilityIdentifier("next-skip")
         }
         titleButton(it)
-        warns(next)
+        warns(next, fixed: fix != nil)
+        tipLine(it)
         DomyText(legText(next, all), .subheadline, tone: .secondary)
         if !it.kr.isEmpty {
-            // 字級放大時兩顆放不下，改成一顆一列
+            // 給司機看在左、找路在右，跟一站頁同一個順序（多米 2026-12-09 決定 7）。字級放大時兩顆放不下，改成一顆一列
             PairLayout(spacing: T.Space.s2) {
-                DomyButton("用 Naver 找路", variant: .secondary, size: .compact, fullWidth: true) {
-                    openNaver(it.kr)
-                }
-                .accessibilityIdentifier("next-naver")
                 DomyButton("給司機看", variant: .secondary, size: .compact, fullWidth: true) {
                     driver = it
                 }
                 .accessibilityIdentifier("next-driver")
+                DomyButton("用 Naver 找路", variant: .secondary, size: .compact, fullWidth: true) {
+                    openNaver(it.kr)
+                }
+                .accessibilityIdentifier("next-naver")
             }
         }
-        DomyButton("去過了，拔起來", fullWidth: true, haptic: false) {
+        if let fix {
+            fixBlock(next, fix)
+        }
+        DomyButton("去過了，拔起來", variant: fix == nil ? .primary : .secondary, fullWidth: true, haptic: false) {
             pull(it)
         }
         .accessibilityIdentifier("next-pull")
     }
 
-    /// 今天去不了的原因；去得了的話，排的時段不開、今天要注意的，各一行疊在一起
+    /// 今天去不了的原因；去得了的話，排的時段不開、今天要注意的，各一行疊在一起。
+    /// 算得出修法的時候，不開的那句改寫在下面的淡紅區，這裡只留要注意的
     @ViewBuilder
-    private func warns(_ next: Found) -> some View {
+    private func warns(_ next: Found, fixed: Bool) -> some View {
         let it: Stop = next.it
-        let partShut: String? = stopPartShut(trip, it, next.s, store.phase)
+        let shut: StopShut? = fixed ? nil : stopShut(trip, it, next.s.day, store.phase)
+        let partShut: String? = fixed ? nil : stopPartShut(trip, it, next.s, store.phase)
         let caution: String? = stopCaution(trip, it, next.s.day, store.phase)
-        if let shut = stopShut(trip, it, next.s.day, store.phase) {
+        if let shut {
             WarnTag(shut.gone ? shut.why : "今天\(kindWords(it.c).shut)：\(shut.why)")
                 .accessibilityIdentifier("next-closed")
         } else if partShut != nil || caution != nil {
@@ -516,6 +583,68 @@ struct TripNextStop: View {
                 }
             }
         }
+    }
+
+    /// 須知一行，放在交通上面，後面帶核對到哪裡（改版研究 R07）。沒有須知就講沒有，灰字、不能按
+    @ViewBuilder
+    private func tipLine(_ it: Stop) -> some View {
+        if let tip = tipOf(it) {
+            HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
+                DomyText(tip.text, .subheadline)
+                    .fillLeading()
+                DomyText(sourceWord(tip.status), .caption, tone: .secondary, lines: 1)
+                    .fixedSize()
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("next-tip")
+        } else {
+            DomyText("這一站還沒有須知", .subheadline, tone: .secondary)
+                .accessibilityIdentifier("next-tip")
+        }
+    }
+
+    /// 出狀況時的淡紅區：第一行狀況，第二行修法為什麼可行加來源，下面是移過去那一顆（主鈕）和「手機算的」。
+    /// 移站本來就能復原，不加確認框
+    private func fixBlock(_ next: Found, _ fix: StopFix) -> some View {
+        let it: Stop = next.it
+        let shut: StopShut? = stopShut(trip, it, next.s.day, store.phase)
+        let what: String =
+            shut.map { (s: StopShut) -> String in "今天\(kindWords(it.c).shut)：\(s.why)" }
+            ?? stopPartShut(trip, it, next.s, store.phase) ?? ""
+        let source: String = sourceWord(factOf(it.id)?.status ?? FactStatus.none)
+        return VStack(alignment: .leading, spacing: T.Space.s2) {
+            HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
+                Image(systemName: shut == nil ? "clock" : "calendar")
+                    .font(T.TypeScale.footnote.font.weight(.semibold))
+                    .foregroundStyle(C.destructive)
+                    .accessibilityHidden(true)
+                DomyText(what, .subheadline, tone: .destructive)
+                    .fillLeading()
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier(shut == nil ? "next-part-closed" : "next-closed")
+            HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
+                DomyText(fix.why, .subheadline)
+                    .fillLeading()
+                DomyText(source, .caption, tone: .secondary, lines: 1)
+                    .fixedSize()
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("next-fix-why")
+            HStack(alignment: .center, spacing: T.Space.s3) {
+                DomyButton(fix.title, fullWidth: true) {
+                    applyFix(it, fix)
+                }
+                .accessibilityIdentifier("next-fix")
+                DomyText("手機算的", .caption, tone: .secondary, lines: 1)
+                    .fixedSize()
+            }
+        }
+        .padding(T.Space.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(C.destructiveSoft, in: RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("next-fix-block")
     }
 
     /// 站名那一塊，點了進一站（S06）
@@ -587,16 +716,43 @@ struct TripNextStop: View {
         }
     }
 
-    private func skip(_ it: Stop) {
+    /// 照算好的修法移過去。跟移到別的時段同一條規則（moveItem），按下那一刻的時段過了就不移，講原因
+    private func applyFix(_ it: Stop, _ fix: StopFix) {
         let id: String = it.id
         let name: String = it.n
+        let day: Int = fix.day
+        let part: Part = fix.part
+        let title: String = fix.title
+        let at: TripNow? = now
         store.act(undoable: true) { (d: inout AppState) -> String? in
             guard var trip = d.trip else { return nil }
-            var seeds: [Seed] = d.seeds
-            _ = seedOut(&trip, &seeds, id, "旅途中說不去了")
+            let err: String? = moveItem(&trip, id, day, part, at)
             d.trip = trip
-            d.seeds = seeds
-            return "「\(name)」放到下次再來了。"
+            if let err { return err }
+            return "「\(name)」\(title)了。"
+        }
+    }
+
+    /// 「這站不去」：跟一站頁右上那一顆同一個動作。有「以後不排」可以選就開同一個半頁問；
+    /// 自己加的、AI 加的沒得選，直接放到下次再來，提示條上有復原
+    private func skip(_ it: Stop) {
+        if learnChoices(it, store.s.settings).isEmpty {
+            drop(it.id, nil)
+        } else {
+            dropping = it
+        }
+    }
+
+    private func runAfterDrop() {
+        let f: (() -> Void)? = afterDrop
+        afterDrop = nil
+        f?()
+    }
+
+    private func drop(_ id: String, _ choice: LearnChoice?) {
+        Haptic.impact(.light)
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            return dropStop(&d, id, choice)
         }
     }
 }

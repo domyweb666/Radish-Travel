@@ -431,7 +431,7 @@ private struct MeLearnedSheet: View {
                 }
             } else {
                 Card {
-                    DomyText("還沒有。在行程上點一站、按「不想去這一站」、選「以後不排」，這裡就會多一條。", .body)
+                    DomyText("還沒有。在行程上點一站、按「這站不去」、選「以後不排」，這裡就會多一條。", .body)
                 }
             }
             MeDoneButton(action: close)
@@ -747,7 +747,7 @@ private struct MeClaudeSheet: View {
                     .background(C.surface, in: RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous)
-                            .strokeBorder(err != nil ? C.destructive : C.fieldBorder, lineWidth: T.Size.hairline)
+                            .strokeBorder(err != nil ? C.destructive : C.controlBorder, lineWidth: T.Size.hairline)
                     )
                     .onChange(of: draft) { _, _ in err = nil }
                     .accessibilityLabel("Claude API 金鑰")
@@ -857,7 +857,7 @@ private struct MeBridgeSheet: View {
                     .background(C.surface, in: RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous)
-                            .strokeBorder(err != nil ? C.destructive : C.fieldBorder, lineWidth: T.Size.hairline)
+                            .strokeBorder(err != nil ? C.destructive : C.controlBorder, lineWidth: T.Size.hairline)
                     )
                     .onChange(of: draft) { _, _ in err = nil }
                     .accessibilityLabel("電腦的轉接網址")

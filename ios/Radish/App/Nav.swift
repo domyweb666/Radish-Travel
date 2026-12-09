@@ -4,7 +4,7 @@
 import Observation
 import SwiftUI
 
-/// 分頁列的三格：這趟／問 AI／旅行（.uiux/02-流程-暫定.md 5-4）
+/// 分頁列的三格：這趟／問 AI／旅行（.uiux/02-流程-暫定.md 5-4）。系統分頁列用它當每一格的值
 enum TabKey: String, CaseIterable {
     case trip, ask, trips
 }
@@ -43,6 +43,9 @@ final class Nav {
     /// 這趟分頁在看第幾天。放在這裡，切到別的分頁再切回來還是同一天。nil 是跟著今天或第 1 天。
     /// 換了一趟、跨了一天由外殼的 DayWatch（RadishApp.swift）重設
     var tripDay: Int?
+    /// 已經在分頁最上層、又點了一次同一格分頁就加一：那個分頁的 Screen 捲回頁頂（R08）。
+    /// 系統分頁列自己也會捲，這是保險；兩個一起捲停的位置一樣
+    private(set) var topTap: Int = 0
 
     /// 推進一頁到現在這個分頁。最上面已經是這一頁就不再推一次（連按兩下）
     func push(_ page: Push) {
@@ -56,10 +59,15 @@ final class Nav {
         }
     }
 
-    /// 點分頁列：換到那個分頁；點的就是現在這個分頁，回到最上層
+    /// 點分頁列：換到那個分頁；點的就是現在這個分頁，回到最上層。
+    /// 系統分頁列（RadishApp.swift 的 TabView）的選取綁在這裡，再點一次同一格也會叫到
     func select(_ next: TabKey) {
         if next == tab {
-            popToRoot(next)
+            if stack(next).isEmpty {
+                topTap += 1
+            } else {
+                popToRoot(next)
+            }
         } else {
             tab = next
         }
@@ -71,12 +79,32 @@ final class Nav {
         tab = next
     }
 
+    private func stack(_ key: TabKey) -> [Push] {
+        switch key {
+        case .trip: return trip
+        case .ask: return ask
+        case .trips: return trips
+        }
+    }
+
     private func popToRoot(_ key: TabKey) {
         switch key {
         case .trip: trip = []
         case .ask: ask = []
         case .trips: trips = []
         }
+    }
+}
+
+/// 這一頁在哪個分頁裡。外殼（RadishApp.swift）在每個分頁的 NavigationStack 上設；半頁裡是 nil
+private struct ShellTabEnvKey: EnvironmentKey {
+    static let defaultValue: TabKey? = nil
+}
+
+extension EnvironmentValues {
+    var shellTab: TabKey? {
+        get { self[ShellTabEnvKey.self] }
+        set { self[ShellTabEnvKey.self] = newValue }
     }
 }
 

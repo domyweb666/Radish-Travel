@@ -7,7 +7,7 @@ private let LEAD_MINUTES: Int = 15  // 開賣前幾分鐘提醒
 private let REMIND_HOUR: Int = 9  // 沒有幾點的，早上九點提醒
 private let REMIND_MAX: Int = 40  // 最多排幾則。系統的上限是 64
 
-/// 要先訂、還沒在「行前」打勾、也還沒去的站
+/// 要先訂、還沒在「檢查這趟」標訂好、也還沒去的站
 func unbookedOf(_ trip: Trip, _ checks: [String: Bool]) -> [Stop] {
     var out: [Stop] = []
     for x in allItems(trip) {
@@ -153,7 +153,7 @@ private func tripReminders(
                 on: on,
                 at: nil,
                 title: "\(tripTitle(trip))・\(fmtDay(trip.start))出發",
-                body: "有 \(left.count) 站要先訂，還沒打勾：\(left.joined(separator: "、"))。"
+                body: "有 \(left.count) 站要先訂，還沒標訂好：\(left.joined(separator: "、"))。"
             ))
     }
     return out
@@ -188,7 +188,7 @@ private func openReminder(_ r: BookRow, _ key: String) -> Reminder? {
 private func decideReminder(_ r: BookRow, _ key: String) -> Reminder? {
     guard let on = r.decideOn else { return nil }
     let from: String = r.status == FactStatus.official ? "官方頁寫" : "查到的資料寫"
-    let when: String = "\(bookWhen(r))要去，還沒打勾。"
+    let when: String = "\(bookWhen(r))要去，還沒標訂好。"
     return Reminder(
         id: "\(key)-decide-\(r.id)",
         on: on,

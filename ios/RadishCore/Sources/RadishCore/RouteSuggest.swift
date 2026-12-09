@@ -263,7 +263,7 @@ private func routeDayText(_ t: Trip, _ day: Int, _ now: TripNow?) -> String {
         }
         var items: [String] = []
         for i in sl.items {
-            let size: String = i.s == .L ? "主要景點" : "順路的小地方"
+            let size: String = i.s == .L ? "主要景點" : "小地方"
             let pulled: String = i.status == .pulled ? ",拔起來了" : ""
             let mine: String = i.mine == true ? ",自己加的" : ""
             var at: String = ",位置不明"
@@ -317,7 +317,7 @@ func routePrompt(_ t: Trip, _ base: Settings, _ day: Int, _ clock: ChatClock? = 
 - 主要景點不要移到晚上（多半關了），夜生活類的留在晚上。
 - 分鐘數是 app 照直線距離加三成估的，你也只能估。你不知道即時交通、營業時間，不要講成確定的事。
 - 真的會比較省才提。這天的順序已經算順、或你不確定，ops 給空陣列，reply 說這天已經算順。
-- reply 回覆使用者時說「主要景點」「順路的小地方」，不要說「大站」「小站」。
+- reply 回覆使用者時說「主要景點」「小地方」，不要說「大站」「小站」。
 """
 
     var mid: String = "\n\n這一天：第 \(day) 天\(date)，從\(h.n)出發，回到\(h.n)。"

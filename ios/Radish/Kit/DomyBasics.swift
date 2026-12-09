@@ -200,6 +200,8 @@ struct DomyButton: View {
                 .frame(maxWidth: fullWidth ? .infinity : nil)
                 .frame(height: height)
                 .background(background, in: Capsule())
+                // App 本地：次要按鈕只有一種樣子，淡底加 1 點能按的框（LocalKit.swift 的 controlFrame）
+                .controlFrame(Capsule(), on: variant == .secondary && !disabled)
                 .frame(minHeight: T.Size.touch)
                 .contentShape(Rectangle())
         }

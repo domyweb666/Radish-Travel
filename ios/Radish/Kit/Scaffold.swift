@@ -1,12 +1,21 @@
-// 畫面外框：分頁的外框（Screen）、彈出卡的外框（SheetScaffold）、懸浮分頁列、提示條。
-// 對應 mobile 的 components/Screen.tsx、components/Sheet.tsx、DomyTabBar、components/NoticeBar.tsx。
+// 畫面外框：分頁的外框（Screen）、彈出卡的外框（SheetScaffold）、提示條、捲動切口的淡出。
+// 對應 mobile 的 components/Screen.tsx、components/Sheet.tsx、components/NoticeBar.tsx。
+// 分頁列 2026-12-09 換成系統 TabView（改版研究決定 5），在 RadishApp.swift；原本自畫的懸浮膠囊（DomyTabBar）拿掉了。
 import Accessibility
 import Observation
 import SwiftUI
 import UIKit
 
-/// 有懸浮分頁列的畫面，捲動內容底部要留這麼多空間（安全區另外算，SwiftUI 會自己加）
-let tabBarClearance: CGFloat = T.Size.tabBarBottom + T.Size.tabBar + T.Space.s4
+/// 提示條一條多高（有「復原」那顆時是點擊高度）。頁底要讓出它，捲到底時「復原」才不會疊在最後一顆按鈕上（R27）
+private let noticeHeight: CGFloat = T.Size.touch
+
+/// 分頁裡捲動內容底部要留的空間。系統分頁列已經把自己的高度算進安全區（內容不會被它蓋住），
+/// 這裡只留提示條的位置：提示條貼在分頁列上方 12，捲到底時最後一塊停在提示條上面再空 12，
+/// 「復原」不會疊在頁底的按鈕上（改版研究第 8 項、R27）。原本懸浮列時是 92
+let tabBarClearance: CGFloat = noticeHeight + T.Space.s3 + T.Space.s3
+
+/// 整頁內容的代號：再點一次分頁時捲回這裡
+private let screenTop: String = "screen-top"
 
 /// 分頁的外框：畫布色、左右 20 邊距、大標題、區塊之間間距 s6。
 /// actions 是大標題上面靠右那一排圓鈕（分頁最上層的更多、平常的我）；推進頁不給。
@@ -19,14 +28,24 @@ struct Screen<Actions: View, Content: View>: View {
     /// 捲動的階段變了就叫（手指在捲、放開後還在滑、停了、程式在捲）。沒給就不管。
     /// 這趟分頁用它分辨是手指捲的還是點分頁程式捲的，手指捲到哪一天，天數分頁才跟著換
     var onScrollPhase: ((ScrollPhase) -> Void)?
-    /// 看得到的那一段有多高（扣掉狀態列、下緣安全區）。這趟分頁點天數捲過去時，用它算那一天要停在哪
+    /// 看得到的那一段有多高（扣掉狀態列、下緣安全區；系統分頁列在安全區裡，一起扣掉）。
+    /// 這趟分頁點天數捲過去時，用它算那一天要停在哪。scrollTo 的比例點也是照扣掉安全區的那一段算
     var onVisibleHeight: ((CGFloat) -> Void)?
+    /// 往下捲之後，狀態列下緣接 16 點淡出。頁面自己有黏在最上面的一塊（這趟的地圖），那一塊黏住時會被淡出蓋到上緣，
+    /// 可以關掉，改在黏頂那一塊下緣自己加 `.fadeBelow()`
+    var fadeTop: Bool = true
     @ViewBuilder var actions: Actions
     @ViewBuilder var content: Content
+    /// 捲離頁頂了沒。頁頂時不淡出，不然會蓋到右上角那排圓鈕
+    @State private var scrolledDown: Bool = false
+    /// 分頁最上層再點一次分頁要捲回頁頂（R08）。半頁、預覽裡拿不到就不管
+    @Environment(Nav.self) private var nav: Nav?
+    @Environment(\.shellTab) private var shellTab: TabKey?
 
     init(
         _ title: String, scrollTo: String? = nil, onScrollPhase: ((ScrollPhase) -> Void)? = nil,
         onVisibleHeight: ((CGFloat) -> Void)? = nil,
+        fadeTop: Bool = true,
         @ViewBuilder actions: () -> Actions,
         @ViewBuilder content: () -> Content
     ) {
@@ -34,6 +53,7 @@ struct Screen<Actions: View, Content: View>: View {
         self.scrollTo = scrollTo
         self.onScrollPhase = onScrollPhase
         self.onVisibleHeight = onVisibleHeight
+        self.fadeTop = fadeTop
         self.actions = actions()
         self.content = content()
     }
@@ -55,6 +75,7 @@ struct Screen<Actions: View, Content: View>: View {
                 .padding(.horizontal, T.Size.screenMargin)
                 .padding(.bottom, tabBarClearance)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .id(screenTop)
             }
             .scrollDismissesKeyboard(.interactively)
             .onScrollPhaseChange { (_: ScrollPhase, now: ScrollPhase) in
@@ -69,8 +90,20 @@ struct Screen<Actions: View, Content: View>: View {
                     onVisibleHeight(h)
                 }
             }
+            .onScrollGeometryChange(for: Bool.self) { (g: ScrollGeometry) -> Bool in
+                return g.contentOffset.y + g.contentInsets.top > T.Space.s2
+            } action: { (_: Bool, now: Bool) in
+                scrolledDown = now
+            }
             .background(C.canvas.ignoresSafeArea())
             .safeAreaInset(edge: .top, spacing: 0) { statusCover }
+            .onChange(of: nav?.topTap ?? 0) { (_: Int, _: Int) in
+                // 只有分頁最上層、而且是現在這個分頁的那一頁捲；推進頁、別的分頁不動
+                guard Actions.self != EmptyView.self, let nav, let shellTab, nav.tab == shellTab else { return }
+                withAnimation(Motion.transition) {
+                    proxy.scrollTo(screenTop, anchor: .top)
+                }
+            }
             .onChange(of: scrollTo) { _, target in
                 guard let target else { return }
                 withAnimation(Motion.transition) {
@@ -80,7 +113,8 @@ struct Screen<Actions: View, Content: View>: View {
         }
     }
 
-    /// 往下捲的時候，內容不要跑到狀態列底下跟時間疊在一起。自己不佔高度，只把底色往上鋪滿安全區。
+    /// 往下捲的時候，內容不要跑到狀態列底下跟時間疊在一起。自己不佔高度，只把底色往上鋪滿安全區，
+    /// 下緣再接 16 點淡出，捲上去的字不會一刀切（改版研究第 8 項、R33）。
     /// 只有分頁最上層（有右上角那排）要；推進頁的導覽列自己有底色
     @ViewBuilder private var statusCover: some View {
         if Actions.self != EmptyView.self {
@@ -88,9 +122,35 @@ struct Screen<Actions: View, Content: View>: View {
                 .frame(height: 0)
                 .frame(maxWidth: .infinity)
                 .background(C.canvas, ignoresSafeAreaEdges: .top)
+                .fadeBelow(fadeTop && scrolledDown)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
+    }
+}
+
+/// 捲動內容的切口：16 點畫布色，上面實、下面透明。黏在上面的東西下緣用（改版研究第 8 項、R33）
+struct CanvasFade: View {
+    var body: some View {
+        LinearGradient(colors: [C.canvas, C.canvas.opacity(0)], startPoint: .top, endPoint: .bottom)
+            .frame(height: T.Space.s4)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// 在這一塊的下緣外面接一段淡出，不佔高度、不擋點擊。黏頂區、自畫的頂端用：`.fadeBelow()`。
+    /// on 給 false 就不畫（例：還在頁頂、還沒黏住）
+    func fadeBelow(_ on: Bool = true) -> some View {
+        overlay(alignment: .bottom) {
+            if on {
+                CanvasFade()
+                    .offset(y: T.Space.s4)
+                    .transition(.opacity)
+            }
+        }
+        .animation(Motion.transition, value: on)
     }
 }
 
@@ -184,63 +244,15 @@ struct SheetScaffold<Content: View>: View {
     }
 }
 
-/// 分頁列的一個分頁。icon 是 SVG path
-struct TabItem: Identifiable {
-    let id: String
-    let title: String
-    let icon: String
-}
+/// 講的那一列（問 AI）跟系統分頁列之間留的空。系統分頁列已經在安全區裡，只要一點呼吸空間。
+/// 名字沿用懸浮列時代（那時是 88，要讓出整條懸浮列）
+let tabBarRoom: CGFloat = T.Space.s2
 
-/// 懸浮膠囊分頁列，最多 4 個分頁
-struct DomyTabBar: View {
-    let tabs: [TabItem]
-    let selected: String
-    let onSelect: (String) -> Void
+/// 鍵盤露出來超過這麼高才算「鍵盤出來了」。接實體鍵盤時只有一條快捷列（含下緣安全區大約這麼高），照沒有鍵盤排
+private let keyboardFloor: CGFloat = T.Size.tabBarBottom + T.Size.tabBar + T.Space.s3
 
-    var body: some View {
-        HStack(spacing: T.Space.s1) {
-            ForEach(tabs) { tab in
-                let focused: Bool = tab.id == selected
-                let color: Color = focused ? C.strong : C.textPrimary
-                Button {
-                    // 點的是現在這格也要傳出去：推進到裡面的頁面時，再點一次回最上層
-                    if !focused {
-                        Haptic.select()
-                    }
-                    onSelect(tab.id)
-                } label: {
-                    VStack(spacing: T.Space.s1 / 2) {
-                        LineIcon(tab.icon, color: color)
-                        Text(tab.title)
-                            .font(T.TypeScale.caption.font.weight(focused ? .semibold : .medium))
-                            .foregroundStyle(color)
-                            .lineLimit(1)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(focused ? C.soft : Color.clear, in: Capsule())
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(tab.title)
-                .accessibilityIdentifier("tab-\(tab.id)")
-                .accessibilityAddTraits(focused ? [.isButton, .isSelected] : [.isButton])
-            }
-        }
-        .padding(T.Space.s1 + T.Space.s1 / 2)
-        .frame(maxWidth: T.Size.tabBarWidth)
-        .frame(height: T.Size.tabBar)
-        .background(C.surface, in: Capsule())
-        .domyElevation(T.Elevation.level2)
-        .padding(.bottom, T.Size.tabBarBottom)
-    }
-}
-
-/// 懸浮分頁列從安全區下緣算起佔的高度，加上它跟上面那一列的間隔
-let tabBarRoom: CGFloat = T.Size.tabBarBottom + T.Size.tabBar + T.Space.s3
-
-/// 鍵盤有沒有蓋到懸浮分頁列。分頁列、講的那一列、提示條都看這一份，不會一個收了一個沒收。
-/// 外殼（RadishApp.swift 的 ShellTabBar）聽系統通知來改
+/// 鍵盤出來了沒。講的那一列、提示條都看這一份，不會一個貼著鍵盤一個沒有。
+/// 外殼（RadishApp.swift 的 RootView）聽系統通知來改。系統分頁列被鍵盤蓋住就好，不用自己收
 @MainActor
 @Observable
 final class KeyboardStage {
@@ -249,11 +261,11 @@ final class KeyboardStage {
 
     private init() {}
 
-    /// 接實體鍵盤時只有一條或在畫面外，不會蓋到分頁列，就照沒有鍵盤排
+    /// 接實體鍵盤時只有一條或在畫面外，就照沒有鍵盤排
     func willShow(_ note: Notification) {
         guard let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
         let shown: CGFloat = UIScreen.main.bounds.height - end.minY
-        change(shown > tabBarRoom)
+        change(shown > keyboardFloor)
     }
 
     func willHide() {
@@ -268,8 +280,20 @@ final class KeyboardStage {
     }
 }
 
-/// 問 AI 分頁最下面講的那一列（Components/TalkBar.swift）大約多高：說法一排加輸入框。提示條要浮在它上面
-let talkBarClearance: CGFloat = T.Size.touch + T.Size.field + T.Space.s4
+/// 問 AI 分頁最下面講的那一列（Components/TalkBar.swift）大約多高，不含下緣留的空：上緣留的空加輸入框。
+/// 說法那一排 2026-12-09 搬進對話（改版研究第 6 項），這裡不算。只在 TalkBar 還沒回報量到的高度時用（TalkBarHeight）
+let talkBarClearance: CGFloat = T.Space.s2 + T.Size.field
+
+/// 講的那一列量到多高（含下緣留的空）。TalkBar 出現時回報、消失時歸零；提示條照這個貼在它上面。
+/// 0 是還沒量到，照 talkBarClearance 估
+@MainActor
+@Observable
+final class TalkBarHeight {
+    static let shared: TalkBarHeight = TalkBarHeight()
+    var height: CGFloat = 0
+
+    private init() {}
+}
 
 /// 半頁開著多久還沒關，提示條才在半頁裡出現。做完就自己收起來的半頁不會閃一下
 private let sheetNoticeDelay: Double = 0.8  // 等半頁收掉的時間，不是動畫
@@ -289,6 +313,7 @@ final class NoticeStage {
 private struct NoticeCard: View {
     let notice: Notice
     let onUndo: () -> Void
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(spacing: T.Space.s3) {
@@ -297,7 +322,10 @@ private struct NoticeCard: View {
                 Button {
                     onUndo()
                 } label: {
-                    DomyText("復原", .callout, color: C.bright)
+                    // 提示條是反色的：淺色時深底配亮橘；深色時底變淺，亮橘只有 1.9:1（R31），
+                    // 改用淺色那一套的深橘字（C.strong 照淺色取值）
+                    DomyText("復原", .callout, color: scheme == .dark ? C.strong : C.bright)
+                        .environment(\.colorScheme, .light)
                         .frame(minWidth: T.Size.touch, minHeight: T.Size.touch)
                         .contentShape(Rectangle())
                 }
@@ -314,28 +342,64 @@ private struct NoticeCard: View {
     }
 }
 
-/// 提示條：做完一個動作後告訴你發生了什麼，可以復原的會帶一顆「復原」。浮在分頁列和講的那一列上方。
-/// 一直掛在外殼上：不管提示條畫在哪裡，VoiceOver 都由這裡念一次
+/// 提示條：做完一個動作後告訴你發生了什麼，可以復原的會帶一顆「復原」。
+/// 每個分頁各掛一份在 NavigationStack 外面（RadishApp.swift），只有選中的那個分頁畫。
+/// 系統分頁列在安全區裡，所以這裡的下緣就是分頁列上緣：沒有講的那一列的頁，下緣貼在分頁列上方 12；
+/// 問 AI 最上層有講的那一列，貼在那一列上面（改版研究第 8 項、R27）。鍵盤出來時安全區換成鍵盤上緣，一樣照這個貼
 struct NoticeBar: View {
     @Environment(AppStore.self) private var store
+    @Environment(Nav.self) private var nav
+    /// 掛在哪個分頁
+    let tab: TabKey
+
+    init(tab: TabKey) {
+        self.tab = tab
+    }
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            if let notice = store.notice, NoticeStage.shared.inSheet != notice.id {
+            if nav.tab == tab, let notice = store.notice, NoticeStage.shared.inSheet != notice.id {
                 NoticeCard(notice: notice) {
                     store.dismissNotice()
                     store.undo()
                 }
                 .padding(.horizontal, T.Size.screenMargin)
-                .padding(.bottom, (KeyboardStage.shared.up ? T.Space.s4 : tabBarClearance) + talkBarClearance)
+                .padding(.bottom, bottom)
                 .transition(.opacity)
             }
         }
-        .onChange(of: store.notice?.id, initial: true) { (_: Int?, now: Int?) in
-            if now != nil {
-                announce()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+    }
+
+    /// 這一頁最下面有沒有講的那一列：問 AI 分頁最上層、有這趟的時候（AskScreen 照這個放 TalkBar）
+    private var talk: Bool {
+        return tab == .ask && nav.ask.isEmpty && store.s.trip != nil
+    }
+
+    private var bottom: CGFloat {
+        if !talk { return T.Space.s3 }
+        // 講的那一列整條（量到的；沒量到就估：下面留的空照鍵盤換，加那一列本身），再空一點
+        let measured: CGFloat = TalkBarHeight.shared.height
+        if measured > 0 { return measured + T.Space.s2 }
+        let below: CGFloat = KeyboardStage.shared.up ? T.Space.s2 : tabBarRoom
+        return below + talkBarClearance + T.Space.s2
+    }
+}
+
+/// 念提示條：外殼只掛一份。不管提示條畫在哪個分頁或半頁，VoiceOver 都由這裡念一次
+struct NoticeVoice: View {
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onChange(of: store.notice?.id, initial: true) { (_: Int?, now: Int?) in
+                if now != nil {
+                    announce()
+                }
             }
-        }
     }
 
     /// 用高優先：按完按鈕焦點會跳走，一般優先的會被蓋掉

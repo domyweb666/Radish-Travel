@@ -53,8 +53,10 @@ private let TWEAK_WORDS: [(word: String, tweak: Tweak)] = [
     (word: "長輩", tweak: .elder), (word: "輕鬆", tweak: .easy), (word: "省", tweak: .save), (word: "慶祝", tweak: .treat),
 ]
 
-/// 要確認的改動，AI 或本機指令回話時講的那一句
-let NEED_CONFIRM: String = "這個要你點頭：下面那張卡按「套用」才會改。"
+/// 要確認的改動，本機指令回話時講的那一句。卡上的小標已經寫「要你點頭才改」，畫面上不重複顯示這句（改版研究 5-5：不用文字補介面）
+let NEED_CONFIRM: String = "要你點頭才改。"
+/// 舊存檔裡要確認的那一則回的字（2026-12 以前），畫面上一樣不顯示
+let NEED_CONFIRM_OLD: String = "這個要你點頭：下面那張卡按「套用」才會改。"
 let AI_HINTS: [String] = ["第 2 天上午下午對調", "第 3 天輕鬆一點", "多排一點咖啡廳", "有一天想整天逛街", "雨天備案是什麼"]
 
 /// 旅途中說要整趟重排時回的話
@@ -990,7 +992,7 @@ func aiPrompt(
 
 規則：
 - 一天最多 2 個主要景點（s 是 L 的站）。使用者堅持要超過時照做，但在 reply 裡提醒會累。
-- 第一天和最後一天只排順路的小地方（s 是 S 的站）。回覆使用者時說「主要景點」「順路的小地方」，不要說「大站」「小站」。標「在路上」的時段不能排東西。
+- 第一天和最後一天只排小地方（s 是 S 的站）。回覆使用者時說「主要景點」「小地方」，不要說「大站」「小站」。標「在路上」的時段不能排東西。
 - 同一個半天的站盡量在同一帶，減少來回跑。
 - 你不知道即時資訊。營業時間、票價、是否需要預約都不要講成確定的事，說「去之前查一下」。
 - 要加新的地方時，優先從候選清單挑（用它的 id）。清單裡沒有適合的，才自己提一個真實存在的首爾地點，給中文名、韓文名、類別、大小、大概經緯度。
@@ -1485,12 +1487,12 @@ private func phoneBooking(_ t: Trip, _ checks: [String: Bool]) -> String {
     }
     if all.isEmpty { return phoneNoBooking(t) }
     let left: [Stop] = unbookedOf(t, checks)
-    if left.isEmpty { return "要先訂的 \(all.count) 站，你都在「檢查這趟」打勾了。" }
+    if left.isEmpty { return "要先訂的 \(all.count) 站，你都在「檢查這趟」標訂好了。" }
     let names: [String] = left.map { (it: Stop) -> String in
         let label: String = talkBookChecked(it.id) ? "（\(factLabel(factOf(it.id)))）" : ""
         return "「\(it.n)」\(label)"
     }
-    let head: String = "還沒打勾的有 \(left.count) 站：\(names.joined(separator: "、"))。訂好了到「檢查這趟」打勾。"
+    let head: String = "還沒標訂好的有 \(left.count) 站：\(names.joined(separator: "、"))。訂好了到「檢查這趟」標訂好了。"
     let unsure: [Stop] = left.filter { (it: Stop) -> Bool in !talkBookChecked(it.id) }
     if unsure.isEmpty { return head }
     if unsure.count == left.count { return head + "要不要先訂是資料裡寫的，還沒核對過。" }
@@ -1638,4 +1640,268 @@ func dayDeltas(_ before: Trip, _ after: Trip, _ base: Settings) -> [String] {
         if out.count >= 3 { break }
     }
     return out
+}
+
+/* ---------- 改了哪幾站：前後兩份行程比一比（改版研究 2026-11-28 第 1 項、多米 2026-12-09 決定 9） ---------- */
+
+/// 一站的改動。from 是改之前在哪（新加的是 nil），to 是改之後在哪（拿掉的是 nil）
+struct StopChange: Equatable, Sendable {
+    var name: String
+    var fromDay: Int?
+    var fromPart: Part?
+    var toDay: Int?
+    var toPart: Part?
+    /// 換成哪一站（同一個時段一站走、一站來）
+    var with: String?
+    /// 拿掉的放進了下次再來
+    var seeded: Bool = false
+
+    /// 卡上那一行：「景福宮　上午 → 下午」、跨天的寫天數、拿掉的、換的、加的
+    var line: String {
+        if let w = with { return "\(name)　換成「\(w)」" }
+        if let fd = fromDay, let fp = fromPart, let td = toDay, let tp = toPart {
+            if fd == td { return "\(name)　\(PART[need: fp]) → \(PART[need: tp])" }
+            return "\(name)　第 \(fd) 天\(PART[need: fp]) → 第 \(td) 天\(PART[need: tp])"
+        }
+        if let td = toDay, let tp = toPart { return "\(name)　加在第 \(td) 天\(PART[need: tp])" }
+        return seeded ? "\(name)　→ 下次再來" : "\(name)　拿掉了"
+    }
+
+    /// 說法卡第二行用的短講法：「景福宮改下午」「拿掉「景福宮」，放進下次再來」
+    var short: String {
+        if let w = with { return "「\(name)」換成「\(w)」" }
+        if let fd = fromDay, let td = toDay, let tp = toPart {
+            if fd == td { return "\(name)改\(PART[need: tp])" }
+            return "\(name)改到第 \(td) 天\(PART[need: tp])"
+        }
+        if let td = toDay, let tp = toPart { return "第 \(td) 天\(PART[need: tp])加「\(name)」" }
+        return seeded ? "拿掉「\(name)」，放進下次再來" : "拿掉「\(name)」"
+    }
+
+    /// 這一行在哪一天：改之後在的那天，拿掉的是原本那天
+    var day: Int? { toDay ?? fromDay }
+}
+
+/// 前後兩份行程比出來的：每一站的改動，加上留白的時段
+struct TripDiff: Equatable, Sendable {
+    var stops: [StopChange] = []
+    /// 「第 2 天上午改成留白」這種。時段裡的站沒變才算，拿掉最後一站自動留白的不另外講
+    var rests: [String] = []
+    /// 第一個改動在第幾天，「看第 N 天」用。只改了留白的是那個時段的天
+    var day: Int?
+
+    var lines: [String] { stops.map { (c: StopChange) -> String in c.line } + rests }
+    var isEmpty: Bool { stops.isEmpty && rests.isEmpty }
+}
+
+/// 比改之前、改之後。seeds 是改之後的下次再來，用來分「放進下次再來」跟「拿掉了」
+func tripDiff(_ before: Trip, _ after: Trip, seeds: [Seed] = []) -> TripDiff {
+    var out: TripDiff = TripDiff()
+    var restDay: Int? = nil
+    let was: [Found] = allItems(before)
+    let now: [Found] = allItems(after)
+    var nowAt: [String: Found] = [:]
+    for x in now where nowAt[x.it.id] == nil { nowAt[x.it.id] = x }
+    var wasIds: Set<String> = []
+    for x in was { wasIds.insert(x.it.id) }
+    var added: [Found] = now.filter { (x: Found) -> Bool in !wasIds.contains(x.it.id) }
+    let seeded: Set<String> = Set(seeds.compactMap { (s: Seed) -> String? in s.stop?.id })
+    for x in was {
+        if let y = nowAt[x.it.id] {
+            if y.s.day != x.s.day || y.s.part != x.s.part {
+                out.stops.append(
+                    StopChange(name: x.it.n, fromDay: x.s.day, fromPart: x.s.part, toDay: y.s.day, toPart: y.s.part))
+            }
+            continue
+        }
+        // 同一個時段多了一站：當成換掉
+        if let k = added.firstIndex(where: { (a: Found) -> Bool in a.s.day == x.s.day && a.s.part == x.s.part }) {
+            var c: StopChange = StopChange(name: x.it.n, fromDay: x.s.day, fromPart: x.s.part)
+            c.with = added[k].it.n
+            c.toDay = x.s.day
+            c.toPart = x.s.part
+            out.stops.append(c)
+            added.remove(at: k)
+            continue
+        }
+        var gone: StopChange = StopChange(name: x.it.n, fromDay: x.s.day, fromPart: x.s.part)
+        gone.seeded = seeded.contains(x.it.id)
+        out.stops.append(gone)
+    }
+    for a in added {
+        out.stops.append(StopChange(name: a.it.n, toDay: a.s.day, toPart: a.s.part))
+    }
+    for s in after.slots {
+        guard let old = before.slots.first(where: { (o: Slot) -> Bool in o.day == s.day && o.part == s.part }) else {
+            continue
+        }
+        if old.rest == s.rest { continue }
+        let oldIds: [String] = old.items.map { (it: Stop) -> String in it.id }
+        let newIds: [String] = s.items.map { (it: Stop) -> String in it.id }
+        if oldIds != newIds { continue }
+        out.rests.append("第 \(s.day) 天\(PART[need: s.part])\(s.rest ? "改成留白" : "取消留白")")
+        if restDay == nil { restDay = s.day }
+    }
+    out.day = out.stops.first?.day ?? restDay
+    return out
+}
+
+/// 套用之前先試算的結果（決定 9）
+struct AskPreview: Equatable, Sendable {
+    /// 會動的站和留白
+    var diff: TripDiff
+    /// 會記下或拿掉這趟的調整（想輕鬆一點這種）
+    var tweak: Bool
+    /// 試算時一步都沒做成
+    var failed: Bool
+}
+
+/// 確認卡按「套用」之前：用按了會叫的同一個 applyOps（confirmed 是 true）在複本上套一次，比前後差在哪。
+/// 套用不會整趟重排，所以會動的就是這幾步自己動到的站
+func askPreview(_ t: Trip, _ seeds: [Seed], _ ops: [Any], _ now: TripNow?) -> AskPreview {
+    var copy: Trip = t
+    var seedsCopy: [Seed] = seeds
+    let r: (changes: [String], notes: [String]) = applyOps(&copy, &seedsCopy, ops, now, true)
+    let diff: TripDiff = tripDiff(t, copy, seeds: seedsCopy)
+    return AskPreview(diff: diff, tweak: copy.tweaks != t.tweaks, failed: r.changes.isEmpty)
+}
+
+/// 試算的結果沒有站會動時，卡上照實寫的那一句。有站會動回 nil（卡上列出那幾站）
+func askPreviewNote(_ p: AskPreview, onTrip: Bool) -> String? {
+    if !p.diff.isEmpty { return nil }
+    if p.failed { return "先試算了一次：按了也改不到東西。" }
+    if p.tweak {
+        return onTrip
+            ? "按了只記下這個調整。旅途中不整趟重排，今天的站不會動。"
+            : "按了只記下這個調整，站不會動。之後說「重排」才會照這個整趟排。"
+    }
+    return "按了站不會動。"
+}
+
+/// 按了套用、只記下調整、站沒動時卡上寫的
+let TWEAK_KEPT_ON_TRIP: String = "旅途中不整趟重排，今天的站沒動。"
+let TWEAK_KEPT: String = "只記下這個調整，站沒動。"
+/// 旅途中「今天排輕一點」送出的那句：本機指令拿掉今天還沒去的一站
+let LIGHTEN_TODAY: String = "今天輕鬆一點"
+
+/// 一輪改完之後卡上列的：整趟重排只寫一行；其他照前後比出來的每一站，比不出來就用每一步自己的講法
+func roundLines(_ before: Trip, _ after: Trip, seeds: [Seed], opLines: [String]) -> [String] {
+    let diff: TripDiff = tripDiff(before, after, seeds: seeds)
+    return diff.isEmpty ? opLines : diff.lines
+}
+
+/* ---------- 沒接 AI 時的說法卡（改版研究第 6 項、5-4） ---------- */
+
+/// 一張兩行說法卡：第一行是那句話，第二行寫按了會怎樣
+struct SayCard: Equatable, Sendable {
+    var say: String
+    var does: String
+}
+
+/// 只回答、不改行程的那張
+let SAY_BOOKING: SayCard = SayCard(say: "有哪些要先訂", does: "只回答，不改行程")
+
+/// 照本機指令先試一次，寫按了會動哪幾站。試不出改動就用 fallback
+private func sayEffect(_ say: String, _ t: Trip, _ seeds: [Seed], _ now: TripNow?, _ fallback: String) -> String {
+    let out: BrainOut = localBrain(say, t, now)
+    if out.ops.isEmpty { return out.reply }
+    let p: AskPreview = askPreview(t, seeds, out.ops, now)
+    let shorts: [String] = p.diff.stops.map { (c: StopChange) -> String in c.short }
+    if shorts.isEmpty { return fallback }
+    if shorts.count <= 2 { return shorts.joined(separator: "，") }
+    return shorts.prefix(2).joined(separator: "，") + "，還有 \(shorts.count - 2) 站"
+}
+
+/// 沒接 AI 時列在問 AI 分頁的幾句。每一句都是 localBrain、phoneAnswer 真的聽得懂的。
+/// day 是頁頂「這句問」選的那天；旅途中第一張是「今天輕鬆一點」，出發前是「這趟想輕鬆一點」
+func localSayCards(_ t: Trip, _ seeds: [Seed], _ now: TripNow?, day: Int) -> [SayCard] {
+    var out: [SayCard] = []
+    let d: Int = max(1, min(day, t.days))
+    if let n = now {
+        let effect: String = sayEffect(LIGHTEN_TODAY, t, seeds, n, "拿掉今天還沒去的一站，放進下次再來")
+        out.append(SayCard(say: LIGHTEN_TODAY, does: effect))
+    } else if (t.tweaks ?? []).contains(.easy) {
+        out.append(SayCard(say: "這趟想輕鬆一點", does: "這趟已經記著想輕鬆一點"))
+    } else {
+        out.append(SayCard(say: "這趟想輕鬆一點", does: "你點頭才記下，站不會動"))
+    }
+    let swap: String = "第 \(d) 天上午下午對調"
+    out.append(SayCard(say: swap, does: sayEffect(swap, t, seeds, now, "上午的站換到下午，下午的換到上午")))
+    if t.days >= 2 {
+        let other: Int = d < t.days ? d + 1 : d - 1
+        let a: Int = min(d, other)
+        let b: Int = max(d, other)
+        out.append(SayCard(say: "第 \(a) 天跟第 \(b) 天對調", does: "第 \(a) 天的站換到第 \(b) 天，第 \(b) 天的換過來"))
+    }
+    out.append(SAY_BOOKING)
+    return out
+}
+
+/// 有接 AI 時的說法卡
+func aiSayCards(day: Int) -> [SayCard] {
+    return [
+        SayCard(say: "第 \(day) 天上午下午對調", does: "問 AI，改完列出動了哪幾站"),
+        SayCard(say: "多排一間咖啡廳", does: "問 AI，改完列出動了哪幾站"),
+        SAY_BOOKING,
+    ]
+}
+
+/* ---------- 同意卡按鈕上面那三列：送到哪、用誰的帳號、有沒有加密（改版研究第 3 項、5-6） ---------- */
+
+/// 三列的圖示種類，畫面照這個挑線條圖示
+enum AIWhereIcon: Equatable, Sendable {
+    case computer, cloud, server, account, key, quota, locked, unlocked
+}
+
+/// 一列：圖示、一行粗的、一行小字。warn 是要用警告色的（手機到電腦沒有加密）
+struct AIWhereRow: Equatable, Sendable {
+    var icon: AIWhereIcon
+    var title: String
+    var note: String?
+    var warn: Bool = false
+}
+
+/// 走 https 的才寫有加密。金鑰那條路是 CLAUDE_URL，電腦 CLI 和後端看位址
+private func aiSecure(_ dest: AIDest) -> Bool {
+    return dest.origin.hasPrefix("https://")
+}
+
+/// 從 aiWhereText 拆出來的三列，只講那段字裡已經寫的事
+func aiWhereRows(_ dest: AIDest) -> [AIWhereRow] {
+    let host: String = aiHost(dest)
+    let tail: String = host.isEmpty ? "" : "（\(host)）"
+    switch dest.kind {
+    case .bridge:
+        let lock: AIWhereRow =
+            aiSecure(dest)
+            ? AIWhereRow(icon: .locked, title: "手機到電腦這一段走 https，有加密", note: "手機跟電腦要在同一個 Wi-Fi")
+            : AIWhereRow(icon: .unlocked, title: "手機到電腦這一段沒有加密", note: "手機跟電腦要在同一個 Wi-Fi", warn: true)
+        return [
+            AIWhereRow(
+                icon: .computer, title: "送到你連的那台電腦\(tail)",
+                note: "電腦上的 Claude CLI 拿去問 Claude，不經過蘿蔔旅行的伺服器"),
+            AIWhereRow(icon: .account, title: "用那台電腦登入的 Claude 帳號", note: nil),
+            lock,
+        ]
+    case .key:
+        let lock: AIWhereRow =
+            aiSecure(dest)
+            ? AIWhereRow(icon: .locked, title: "這一段走 https，有加密", note: nil)
+            : AIWhereRow(icon: .unlocked, title: "這一段沒有加密", note: nil, warn: true)
+        return [
+            AIWhereRow(icon: .cloud, title: "直接送到 Anthropic 的 Claude", note: "不經過蘿蔔旅行的伺服器"),
+            AIWhereRow(icon: .key, title: "費用算在你的 Anthropic 帳號", note: "用你自己填的 API 金鑰"),
+            lock,
+        ]
+    case .server:
+        let lock: AIWhereRow =
+            aiSecure(dest)
+            ? AIWhereRow(icon: .locked, title: "這一段走 https，有加密", note: nil)
+            : AIWhereRow(icon: .unlocked, title: "這一段沒有加密", note: nil, warn: true)
+        return [
+            AIWhereRow(icon: .server, title: "先送到蘿蔔旅行的伺服器\(tail)", note: "再交給 Anthropic 的 Claude"),
+            AIWhereRow(icon: .quota, title: "這趟會算 AI 句數", note: "手機答得出的不算"),
+            lock,
+        ]
+    }
 }

@@ -1,7 +1,8 @@
-// 一站（S06，線框 .uiux/03-線框/線框/A5-Stop）：推進頁。建議停留、須知、預估花費、韓文名、找路、移到別的時段、換一個，
-// 照線框的順序；核對資料的開放／怎麼訂／來源（有查到才有）排在後面，不把要按的擠到後面幾頁。
+// 一站（S06，線框 .uiux/03-線框/線框/A5-Stop）：推進頁。
+// 還沒去的站照這站排的那天排（改版研究 .uiux/06-改版研究/ 5-3）：建議停留和那天的開放同一張、怎麼訂、須知、
+// 在這裡花的那一列、找路，後面才是想改這一站、韓文名大字、照片、來源。去過的站照原本的順序，先寫回憶。
 // QC-0013：不再顯示「為什麼排」；照片（去沒去過都能加）和「在這裡花的」在 StopScreenMine.swift。
-// 右上角是不想去這一站。最下面原本掛跟 AI 講的那一列，QC-0013 拿掉了，要問 AI 到問 AI 分頁。
+// 右上角是這站不去。最下面原本掛跟 AI 講的那一列，QC-0013 拿掉了，要問 AI 到問 AI 分頁。
 // 原本是彈出卡 mobile/src/sheets/StopSheet.tsx（SwiftUI 版的 Sheets/StopSheet.swift），2026-11-23 改成推進頁。
 // 這趟裡找不到的話改查首爾資料包（附近還有什麼的「看那站」、剛拿掉又從舊的入口進來的），只給看。
 // 每一塊的畫面在 StopScreenParts.swift；換一個、不去這一站、過敏告知卡是這一頁自己開的半頁，給司機看是全螢幕。
@@ -146,7 +147,7 @@ private struct StopPreview: View {
                 if later {
                     Tag("放在下次再來")
                 }
-                Tag(place.s == .L ? "主要景點" : "順路小地方")
+                Tag(place.s == .L ? "主要景點" : "小地方")
                 if place.b == true {
                     Tag("要先訂", tone: .accent)
                 }
@@ -219,48 +220,79 @@ private struct StopPage: View {
         addDays(trip.start, found.s.day - 1)
     }
 
+    /// 這站排在今天（旅途中）。只有今天的站，拔起來是實心主鈕（多米 2026-12-09 決定 2 甲）
+    private var today: Bool {
+        guard case .trip(let now)? = store.phase else { return false }
+        return found.s.day == now
+    }
+
     @ViewBuilder
     private var content: some View {
         StopHeader(it: it, trip: trip, slot: found.s, shut: shut, partShut: partShut, caution: caution)
             .padding(.top, -T.Space.s4)
+        if it.status == .pulled {
+            pulledContent
+        } else {
+            keptContent
+        }
+    }
+
+    /// 去過了：那一句、照片、花的排在一起，先寫回憶。開放、怎麼訂照整年的寫在後面
+    @ViewBuilder
+    private var pulledContent: some View {
         StopInfoSection(
             it: it, hasOpen: opensKnown(factOf(it.id), it.c, shut), noBook: bookUnknown(it, shut))
         StopAllergyEntry(it: it, trip: trip) {
             pane = .allergy
         }
-        // 去過了：那一句、照片、花的排在一起，先寫回憶；還沒去：要按的（找路、移時段、換一個）先，照片和花的放後面
-        if it.status == .pulled {
-            StopVisitBlock(id: id, it: it, tripId: trip.id)
-            mine
-            StopPlaceCard(it: it) {
-                driver = true
-            }
-            edit
-        } else {
-            StopPlaceCard(it: it) {
-                driver = true
-            }
-            edit
-            mine
+        StopVisitBlock(id: id, it: it, tripId: trip.id)
+        StopPhotoBlock(id: id, it: it, tripId: trip.id)
+        StopSpendBlock(id: id, it: it, trip: trip, day: found.s.day)
+        StopPlaceCard(it: it) {
+            driver = true
         }
+        edit
         StopFactBlocks(it: it, shut: shut, visit: visit)
+        StopOtherMaps(it: it)
+    }
+
+    /// 還沒去：照這站排的那天排（改版研究 5-3）。第一屏是建議停留和那天的開放、怎麼訂、花的那一列、找路；
+    /// 照片、韓文名大字、移到別的時段、換一個放在後面「想改這一站」那塊
+    @ViewBuilder
+    private var keptContent: some View {
+        StopOpenCard(it: it, shut: shut, visit: visit)
+        StopBookCard(it: it, shut: shut, visit: visit)
+        StopInfoSection(
+            it: it, hasOpen: opensKnown(factOf(it.id), it.c, shut), noBook: bookUnknown(it, shut),
+            withStay: false)
+        StopAllergyEntry(it: it, trip: trip) {
+            pane = .allergy
+        }
+        StopSpendLine(id: id, it: it, trip: trip, day: found.s.day)
+        if it.kr.isEmpty {
+            StopNoPlace(it: it)
+        } else {
+            StopRouteButtons(it: it) {
+                driver = true
+            }
+        }
+        edit
+        StopKoreanName(it: it)
+        StopPhotoBlock(id: id, it: it, tripId: trip.id)
+        if let f = factOf(it.id), !f.src.isEmpty {
+            StopSourceEntry(fact: f)
+        }
         StopOtherMaps(it: it)
     }
 
     private var edit: some View {
         StopEditBlock(
-            id: id, it: it, trip: trip,
+            id: id, it: it, trip: trip, today: today,
             onSwap: { pane = .swap })
     }
 
-    /// 自己加的照片、在這裡花的
-    @ViewBuilder
-    private var mine: some View {
-        StopPhotoBlock(id: id, it: it, tripId: trip.id)
-        StopSpendBlock(id: id, it: it, trip: trip, day: found.s.day)
-    }
-
-    /// 右上角「不想去這一站」。跟移到別的時段、換一個分開放（.uiux/03-線框/方向說明-暫定.md：A5 畫的時候定的）
+    /// 右上角「這站不去」（跟下一站卡同一個名字，多米 2026-12-09 決定 7）。
+    /// 跟移到別的時段、換一個分開放（.uiux/03-線框/方向說明-暫定.md：A5 畫的時候定的）
     private var removeButton: some View {
         Button {
             if choices.isEmpty {
@@ -271,7 +303,7 @@ private struct StopPage: View {
             }
         } label: {
             // 導覽列會幫它畫一顆膠囊底，左右留一點空，字才不會貼邊
-            DomyText("不想去這一站", .body, tone: .strong, lines: 1)
+            DomyText("這站不去", .body, tone: .strong, lines: 1)
                 .padding(.horizontal, T.Space.s2)
                 .frame(minHeight: T.Size.touch)
                 .contentShape(Rectangle())
@@ -314,31 +346,13 @@ private struct StopPage: View {
         f?()
     }
 
-    /// 拿掉這一站。choice 有給的話，順便記成「以後都不排」；兩件事算同一步，可以一起復原
+    /// 這站不去。choice 有給的話，順便記成「以後都不排」；兩件事算同一步，可以一起復原。
+    /// 跟下一站卡走同一步（RadishCore/StopFix.swift 的 dropStop）
     private func drop(_ choice: LearnChoice?) {
         Haptic.impact(.light)
         let stopId: String = id
-        let name: String = it.n
         store.act(undoable: true) { (d: inout AppState) -> String? in
-            guard var trip = d.trip else { return nil }
-            guard let choice else {
-                var seeds: [Seed] = d.seeds
-                _ = seedOut(&trip, &seeds, stopId, "你說這次不去")
-                d.trip = trip
-                d.seeds = seeds
-                return "「\(name)」放到下次再來了。"
-            }
-            guard let x = findItem(trip, stopId) else { return nil }
-            trip.slots[x.si].items.remove(at: x.ii)
-            if trip.slots[x.si].items.isEmpty {
-                trip.slots[x.si].rest = true
-            }
-            d.trip = trip
-            var settings: Settings = d.settings
-            _ = learn(&settings, choice, "\(tripTitle(trip))：你拿掉了\(name)")
-            d.settings = settings
-            let tail: String = choice.kind == .place ? "" : "這趟已經排的其他站沒動。"
-            return "「\(name)」拿掉了。以後\(learnedText(choice))，在「平常的我」可以拿掉這一條。\(tail)"
+            return dropStop(&d, stopId, choice)
         }
     }
 

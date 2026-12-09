@@ -1,5 +1,6 @@
 // 跟 AI 講的那一列（線框 A1、A1-Keyboard、A2、A19、A20）：釘在畫面最下面、懸浮分頁列上面，一直都在。
-// 左邊的小標寫 AI 在看哪裡（第 3 天、今天、某一站），只是標示，不能點；右邊送出。上面一排說法照這趟走到哪換。
+// 左邊的小字寫 AI 在看哪裡（第 3 天、今天、某一站），只是標示，不能點，純文字不像按鈕；右邊送出。上面一排說法照這趟走到哪換；
+// 問 AI 分頁給空的說法，改用對話裡的兩行說法卡（改版研究 2026-11-28 第 6 項）。輸入框框線用能按的框 C.controlBorder。
 // 鍵盤出來時整列跟著上來，貼在鍵盤上面；分頁列收起來（Scaffold.swift 的 KeyboardStage）。送出之後升起「剛剛那一則」（ReplySheet）。
 // 沒網路、句數用完時，要 AI 的說法變灰，打的字留著；手機答得出的照樣答。
 // 這個檔是 SwiftUI 版才有的，mobile/ 沒有對應的 TS。
@@ -62,16 +63,23 @@ struct TalkBar: View {
                 DomyText(line, .footnote, tone: .secondary)
                     .accessibilityIdentifier("\(ids)-hold")
             }
-            hintRow
+            if !hintList.isEmpty {
+                hintRow
+            }
             inputRow
         }
         .padding(.top, T.Space.s2)
         .padding(.horizontal, T.Size.screenMargin)
-        // 鍵盤收著的時候讓出懸浮分頁列；鍵盤出來時（不管是這一列還是同一頁別的框叫的）分頁列收起來了，只留一點空
+        // 系統分頁列已經讓出安全區，下面只留一點空（tabBarRoom）；鍵盤出來時一樣只留一點空
         .padding(.bottom, KeyboardStage.shared.up ? T.Space.s2 : tabBarRoom)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(C.canvas.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Hairline() }
+        // 回報量到的高度，提示條照這個貼在這一列上面（Scaffold.swift 的 TalkBarHeight）
+        .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.height } action: { (h: CGFloat) in
+            TalkBarHeight.shared.height = h
+        }
+        .onDisappear { TalkBarHeight.shared.height = 0 }
     }
 
     /// 輸入列上面那一行（A19、A20）。❓29 要不要賣、在哪賣還沒定（閘門 4），線框那格［ ］不放上來
@@ -90,8 +98,13 @@ struct TalkBar: View {
         }
     }
 
+    /// 上面那排說法。問 AI 分頁給空的：說法改成對話裡的兩行卡（改版研究第 6 項），這一列就不放
+    private var hintList: [String] {
+        return hints ?? store.talkHints(target)
+    }
+
     private var hintRow: some View {
-        let list: [String] = hints ?? store.talkHints(target)
+        let list: [String] = hintList
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: T.Space.s2) {
                 ForEach(Array(list.enumerated()), id: \.offset) { index, h in
@@ -123,7 +136,7 @@ struct TalkBar: View {
             .background(C.surface, in: Capsule())
             .overlay(
                 Capsule().strokeBorder(
-                    focused ? C.textPrimary : C.fieldBorder,
+                    focused ? C.textPrimary : C.controlBorder,
                     lineWidth: focused ? T.Size.hairline * 2 : T.Size.hairline)
             )
             .contentShape(Capsule())
@@ -132,14 +145,12 @@ struct TalkBar: View {
         }
     }
 
-    /// AI 在看哪裡。只是標示，不能點
+    /// AI 在看哪裡。只是標示，不能點，所以是純文字、不畫膠囊（改版研究 5-4、R17）
     private var tag: some View {
         let short: String = label.count > TALK_TAG_MAX ? String(label.prefix(TALK_TAG_MAX - 1)) + "…" : label
-        return DomyText(short, .footnote, weight: .semibold, lines: 1)
+        return DomyText(short, .footnote, tone: .secondary, weight: .semibold, lines: 1)
             .fixedSize()
-            .padding(.horizontal, T.Space.s2 + T.Space.s1 / 2)
-            .padding(.vertical, T.Space.s2)
-            .background(C.surfaceMuted, in: Capsule())
+            .padding(.leading, T.Space.s2 + T.Space.s1 / 2)
             .accessibilityHidden(true)
     }
 

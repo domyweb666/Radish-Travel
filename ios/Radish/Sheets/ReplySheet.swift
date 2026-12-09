@@ -71,42 +71,54 @@ struct TalkNote: View {
     }
 }
 
-/// 「這次改了」清單
+/// 卡上列的改動：「景福宮　上午 → 下午」、每一天差多少。說明用的字，黑色不用橘（改版研究第 9 項）
 private struct TalkChanges: View {
     let changes: [String]
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s1) {
-            DomyText("這次改了", .caption, tone: .secondary)
             ForEach(Array(changes.enumerated()), id: \.offset) { _, ch in
-                DomyText(ch, .subheadline, tone: .strong)
+                DomyText(ch, .subheadline)
             }
         }
-        .padding(.top, T.Space.s2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .top) { Hairline() }
     }
 }
 
-/// 確認卡：這幾樣要按「套用」才改。按過了只留結果
+/// 這一則現在怎樣，卡右上的小標（改版研究第 1 項）。要點頭才改、按了套用、說了就改好的；只是回答的沒有
+func talkTag(_ m: ChatMsg) -> String? {
+    if m.askOps != nil { return "要你點頭才改" }
+    if !(m.ask ?? []).isEmpty { return m.asked == true ? "已套用" : "沒套用" }
+    if !(m.changes ?? []).isEmpty { return "改好了" }
+    return nil
+}
+
+/// 要確認的那一則回的字只是「要你點頭」：小標已經寫了，不再顯示（5-5：不用文字補介面）
+private func talkBodyHidden(_ m: ChatMsg) -> Bool {
+    if (m.ask ?? []).isEmpty { return false }
+    return m.t == NEED_CONFIRM || m.t == NEED_CONFIRM_OLD
+}
+
+/// 確認卡：這幾樣要按「套用」才改。按之前先列出會動哪幾站（決定 9）；按過了卡留著，寫結果
 private struct TalkAsk: View {
     let index: Int
     let m: ChatMsg
     let lines: [String]
     @Environment(AppStore.self) private var store
 
-    private var head: String {
-        if m.askOps != nil { return "要你點頭才改" }
-        return m.asked == true ? "套用了" : "沒套用"
+    /// 旅途中第幾天。不在旅途中是 nil
+    private var today: Int? {
+        if case .trip(let d)? = store.phase { return d }
+        return nil
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
-            DomyText(head, .caption, tone: .secondary)
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                DomyText(line, .subheadline, tone: m.askOps != nil ? .strong : .secondary)
+                DomyText(line, .subheadline, tone: m.askOps != nil ? .primary : .secondary)
             }
             if m.askOps != nil {
+                preview
                 HStack(spacing: T.Space.s2) {
                     DomyButton("套用", size: .compact, haptic: true) { store.confirmAsk(index) }
                         .accessibilityIdentifier("chat-ask-apply")
@@ -114,11 +126,43 @@ private struct TalkAsk: View {
                         .accessibilityIdentifier("chat-ask-skip")
                 }
                 .padding(.top, T.Space.s1)
+            } else if m.asked == true && (m.changes ?? []).isEmpty {
+                kept
             }
         }
-        .padding(.top, T.Space.s2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .top) { Hairline() }
+    }
+
+    /// 套用之前：照按了會叫的同一套規則先試算一次
+    @ViewBuilder private var preview: some View {
+        if let p = store.askPreviewOf(index) {
+            if let note = askPreviewNote(p, onTrip: today != nil) {
+                DomyText(note, .footnote, tone: .secondary)
+                    .accessibilityIdentifier("chat-ask-preview")
+            } else {
+                VStack(alignment: .leading, spacing: T.Space.s1) {
+                    DomyText("按了會改", .caption, tone: .secondary)
+                    ForEach(Array(p.diff.lines.enumerated()), id: \.offset) { _, line in
+                        DomyText(line, .subheadline)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("chat-ask-preview")
+            }
+        }
+    }
+
+    /// 按了套用、只記下調整、站沒動：照實講；旅途中給真的會變輕的「今天排輕一點」
+    @ViewBuilder private var kept: some View {
+        if today != nil {
+            DomyText(TWEAK_KEPT_ON_TRIP, .subheadline)
+            DomyButton("今天排輕一點", variant: .secondary, size: .compact, disabled: store.talkBusy) {
+                store.talkLighten()
+            }
+            .accessibilityIdentifier("chat-lighten-\(index)")
+        } else {
+            DomyText(TWEAK_KEPT, .subheadline)
+        }
     }
 }
 
@@ -138,9 +182,10 @@ struct TalkUndo: View {
         self.fullWidth = fullWidth
     }
 
-    /// 這一輪有改到行程，才有復原這回事
+    /// 這一輪有改到行程（說了就改的、按了套用的），才有復原這回事
     static func applies(_ m: ChatMsg) -> Bool {
-        return !(m.changes ?? []).isEmpty && m.undo != nil
+        if m.undo == nil { return false }
+        return !(m.changes ?? []).isEmpty || m.asked == true
     }
 
     var body: some View {
@@ -157,21 +202,29 @@ struct TalkUndo: View {
     }
 }
 
-/// 回的那一則：誰說的、說了什麼、這次改了、確認卡。
-/// inline 為 true（問 AI 分頁）時，「看第 N 天」和「復原這次」放在這一則裡面
+/// 回的那一則：誰說的、狀態小標、說了什麼、改了哪幾站、確認卡。
+/// inline 為 true（問 AI 分頁）時，「看第 N 天」和「復原這次」放在這一則裡面；「復原這次」只放最新那一則（決定 8）
 struct TalkAnswer: View {
     let index: Int
     let m: ChatMsg
     var inline: Bool = false
     var seeDay: ((Int) -> Void)?
+    @Environment(AppStore.self) private var store
+
+    init(index: Int, m: ChatMsg, inline: Bool = false, seeDay: ((Int) -> Void)? = nil) {
+        self.index = index
+        self.m = m
+        self.inline = inline
+        self.seeDay = seeDay
+    }
 
     var body: some View {
         let changes: [String] = m.changes ?? []
         VStack(alignment: .leading, spacing: T.Space.s2) {
-            if let source = talkSource(m) {
-                DomyText(source, .caption, tone: .secondary)
+            head
+            if !talkBodyHidden(m) {
+                DomyText(m.t, .body)
             }
-            DomyText(m.t, .body)
             if !changes.isEmpty {
                 TalkChanges(changes: changes)
             }
@@ -189,11 +242,30 @@ struct TalkAnswer: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// 誰說的在左，狀態小標在右
+    @ViewBuilder private var head: some View {
+        let source: String? = talkSource(m)
+        let tag: String? = talkTag(m)
+        if source != nil || tag != nil {
+            HStack(alignment: .center, spacing: T.Space.s2) {
+                if let source {
+                    DomyText(source, .caption, tone: .secondary)
+                }
+                Spacer(minLength: 0)
+                if let tag {
+                    Tag(tag, tone: m.askOps != nil ? .accent : .neutral)
+                        .accessibilityIdentifier("chat-tag-\(index)")
+                }
+            }
+        }
+    }
+
     @ViewBuilder private var actions: some View {
-        let undo: Bool = TalkUndo.applies(m)
-        if (seeDay != nil && m.day != nil) || undo {
+        let undo: Bool = TalkUndo.applies(m) && (store.lastAnswer == index || m.undone == true)
+        let see: Bool = seeDay != nil && m.day != nil && !(m.changes ?? []).isEmpty
+        if see || undo {
             HStack(spacing: T.Space.s2) {
-                if let seeDay, let day = m.day, !(m.changes ?? []).isEmpty {
+                if see, let seeDay, let day = m.day {
                     DomyButton("看第 \(day) 天", variant: .plain, size: .compact) { seeDay(day) }
                         .accessibilityIdentifier("chat-see-day-\(index)")
                 }
@@ -205,12 +277,53 @@ struct TalkAnswer: View {
     }
 }
 
-/// 第一次要送到某個地方的說明（S03，線框 New-Consent）。按「同意並送出」才送；先不要的話，講的字留著。
+/// 同意卡按鈕上面那一列：線條圖示、一行粗的、一行小字。沒有加密的那列用警告色
+private struct TalkWhereRow: View {
+    let row: AIWhereRow
+    let id: String
+
+    private var symbol: String {
+        switch row.icon {
+        case .computer: return "desktopcomputer"
+        case .cloud: return "cloud"
+        case .server: return "server.rack"
+        case .account: return "person.crop.circle"
+        case .key: return "key"
+        case .quota: return "number"
+        case .locked: return "lock"
+        case .unlocked: return "lock.open"
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: T.Space.s3) {
+            Image(systemName: symbol)
+                .font(T.TypeScale.body.font)
+                .foregroundStyle(row.warn ? C.destructive : C.textPrimary)
+                .frame(width: T.Space.s6)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: T.Space.s1) {
+                DomyText(row.title, .subheadline, tone: row.warn ? .destructive : .primary, weight: .semibold)
+                if let note = row.note {
+                    DomyText(note, .footnote, tone: .secondary)
+                }
+            }
+            .fillLeading()
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
+    }
+}
+
+/// 第一次要送到某個地方的說明（S03，線框 New-Consent，改版研究 5-6）。按「同意並送出」才送；先不要的話，講的字留著。
+/// 送去哪、用誰的帳號、有沒有加密三列放在按鈕正上方；會送出的內容收進「看會送出的內容」。
 /// 同意過的地方不再問，換到沒同意過的地方再問一次
 struct TalkConsent: View {
     let text: String
     let onDecline: () -> Void
     @Environment(AppStore.self) private var store
+    /// 「看會送出的內容」打開了沒
+    @State private var open: Bool = false
 
     init(text: String, onDecline: @escaping () -> Void) {
         self.text = text
@@ -231,38 +344,106 @@ struct TalkConsent: View {
     }
 
     private func form(_ ask: TalkPending) -> some View {
-        VStack(alignment: .leading, spacing: T.Space.s3) {
+        let rows: [AIWhereRow] = aiWhereRows(ask.dest)
+        return VStack(alignment: .leading, spacing: T.Space.s3) {
             DomyText("送出之前，先講清楚", .title2)
                 .accessibilityAddTraits(.isHeader)
             if ask.wish {
-                DomyText("行程已經照你選的排好了。按「先不要」行程一樣在，只是你寫的那句不會送。", .body, tone: .strong)
+                DomyText("行程已經照你選的排好了。按「先不要」行程一樣在，只是你寫的那句不會送。", .body)
                     .accessibilityIdentifier("chat-consent-wish")
             }
             if let line = why(ask) {
-                DomyText(line, .body, tone: .strong)
+                DomyText(line, .body)
                     .accessibilityIdentifier("chat-consent-why")
             }
-            DomyText("按「同意並送出」之後，會送出下面這些。\(aiWhereText(ask.dest))", .body)
-                .accessibilityIdentifier("chat-consent-where")
+            sends
+            VStack(alignment: .leading, spacing: T.Space.s3) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
+                    TalkWhereRow(row: row, id: i == 0 ? "chat-consent-where" : "chat-consent-where-\(i)")
+                }
+            }
+            .padding(.top, T.Space.s1)
+            HStack(spacing: T.Space.s2) {
+                DomyButton("先不要", variant: .secondary, fullWidth: true) {
+                    store.talkDecline()
+                    onDecline()
+                }
+                .accessibilityIdentifier("chat-consent-no")
+                DomyButton("同意並送出", fullWidth: true) {
+                    store.talkConsent(ask.dest)
+                }
+                .accessibilityIdentifier("chat-consent")
+            }
+            DomyText("同意過的地方不再問，之後在「平常的我」可以收回。先不要的話，你講的都留著。", .footnote, tone: .secondary)
+        }
+    }
+
+    /// 送什麼、不送什麼，收在這裡，點了展開
+    @ViewBuilder private var sends: some View {
+        Button {
+            withAnimation(Motion.transition) {
+                open.toggle()
+            }
+        } label: {
+            HStack(spacing: T.Space.s1) {
+                DomyText("看會送出的內容", .subheadline, tone: .strong, weight: .semibold)
+                Image(systemName: open ? "chevron.up" : "chevron.down")
+                    .font(T.TypeScale.footnote.font.weight(.semibold))
+                    .foregroundStyle(C.strong)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: T.Size.touch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("chat-consent-sends")
+        if open {
             VStack(alignment: .leading, spacing: T.Space.s2) {
                 TalkBullet(text: "你講的這句：「\(text)」")
                 ForEach(Array(AI_SENDS.enumerated()), id: \.offset) { _, line in
                     TalkBullet(text: line)
                 }
+                DomyText(AI_NOT_SENT, .body)
             }
-            DomyText(AI_NOT_SENT, .body)
-            DomyText("同意過的地方不再問，換到別的地方會再問一次。之後在「平常的我」可以收回。", .footnote, tone: .secondary)
-            DomyButton("同意並送出", fullWidth: true) {
-                store.talkConsent(ask.dest)
-            }
-            .accessibilityIdentifier("chat-consent")
-            DomyButton("先不要", variant: .secondary, fullWidth: true) {
-                store.talkDecline()
-                onDecline()
-            }
-            .accessibilityIdentifier("chat-consent-no")
-            DomyText("先不要的話，你講的都留著。", .footnote, tone: .secondary)
         }
+    }
+}
+
+/// 一張兩行說法卡（改版研究第 6 項、5-4）：第一行是那句話，第二行寫按了會怎樣，右邊送出圓。點了直接送出
+struct SayCardRow: View {
+    let card: SayCard
+    let enabled: Bool
+    let action: () -> Void
+
+    init(card: SayCard, enabled: Bool, action: @escaping () -> Void) {
+        self.card = card
+        self.enabled = enabled
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .center, spacing: T.Space.s3) {
+                VStack(alignment: .leading, spacing: T.Space.s1) {
+                    DomyText(card.say, .body, tone: enabled ? .primary : .disabled, weight: .semibold)
+                    DomyText(card.does, .footnote, tone: enabled ? .secondary : .disabled)
+                }
+                .fillLeading()
+                LineIcon(IconPaths.send, color: enabled ? C.onAccent : C.textDisabled)
+                    .frame(width: T.Size.buttonCompact, height: T.Size.buttonCompact)
+                    .background(enabled ? C.accent : C.surfaceMuted, in: Circle())
+                    .accessibilityHidden(true)
+            }
+            .padding(.vertical, T.Space.s3)
+            .padding(.horizontal, T.Space.s4)
+            .frame(maxWidth: .infinity, minHeight: T.Size.touch, alignment: .leading)
+            .background(C.surface, in: RoundedRectangle(cornerRadius: T.Radius.lg, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityLabel("\(card.say)，\(card.does)")
+        .accessibilityHint("點了直接送出")
     }
 }
 
@@ -395,7 +576,7 @@ struct ReplySheet: View {
             failed(me, code)
         } else if after.isEmpty {
             DomyText(waitLine(m), .body, tone: .secondary)
-            closeButton("好，收起來")
+            closeButton("好")
         } else {
             ForEach(after, id: \.self) { (i: Int) in
                 reply(i)
@@ -413,11 +594,11 @@ struct ReplySheet: View {
         }
     }
 
-    /// 好，收起來、復原這次；下面看整段對話
+    /// 好、復原這次；下面看整段對話
     @ViewBuilder private func footer(_ after: [Int]) -> some View {
         let ai: Int? = after.first { (i: Int) -> Bool in store.s.chat[i].r == .ai }
         HStack(spacing: T.Space.s2) {
-            closeButton("好，收起來")
+            closeButton("好")
             if let ai, TalkUndo.applies(store.s.chat[ai]) {
                 TalkUndo(index: ai, m: store.s.chat[ai], id: "reply-undo", fullWidth: true)
             }

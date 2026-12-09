@@ -304,6 +304,8 @@ struct PhotoAddButton: View {
                 .padding(.horizontal, T.Space.s4)
                 .frame(height: T.Size.buttonCompact)
                 .background(C.surfaceMuted, in: Capsule())
+                // 長得跟次要按鈕一樣：淡底加 1 點能按的框，停用、處理中不畫
+                .controlFrame(Capsule(), on: !(disabled || busy))
                 .frame(minHeight: T.Size.touch)
                 .contentShape(Rectangle())
         }

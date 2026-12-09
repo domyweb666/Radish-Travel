@@ -41,11 +41,8 @@ final class FlowUITests: RadishUITestCase {
     /// 畫面最下面那一層（分頁列）最上緣在哪。這趟分頁和一站頁最下面都沒有講的那一列了（QC-0013）
     private func coverTop() -> CGFloat {
         var top = app.frame.maxY
-        for id in ["tab-trip"] {
-            let el = app.descendants(matching: .any).matching(identifier: id).firstMatch
-            if el.exists && !el.frame.isEmpty {
-                top = min(top, el.frame.minY)
-            }
+        if let bar = tabBarTop() {
+            top = min(top, bar)
         }
         return top
     }

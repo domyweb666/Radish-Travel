@@ -236,7 +236,7 @@ func closedTag(_ t: Trip, _ id: String, closed: ClosedCheck = closedByFacts) -> 
     return out + ",第 " + days.joined(separator: "、") + " 天不開"
 }
 
-/// 須知那句核對到哪裡：「看過官方頁 11/25」「二手資料 11/25」「未核對」。資料包的那句一律未核對
+/// 須知那句核對到哪裡：「看過官方頁 2026/11/25」「二手資料 2026/11/25」「未核對」。資料包的那句一律未核對
 func tipSourceLabel(_ it: Stop) -> String {
     guard let tip = tipOf(it), tip.status != FactStatus.none else { return factLabel(nil) }
     return factLabel(factOf(it.id))

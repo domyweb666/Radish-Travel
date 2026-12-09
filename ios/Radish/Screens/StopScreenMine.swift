@@ -184,8 +184,77 @@ struct StopPhotoBlock: View {
 
 // MARK: - 在這裡花的
 
+/// 還沒去的站：收成一列「在這裡花的　還沒記　＋記一筆」（記了寫合計），點了開半頁記（改版研究 5-3、R13）
+struct StopSpendLine: View {
+    @Environment(AppStore.self) private var store
+    @Environment(Sheets.self) private var sheets
+    @Environment(Nav.self) private var nav
+    let id: String
+    let it: Stop
+    let trip: Trip
+    /// 這一站排在第幾天
+    let day: Int
+
+    @State private var open: Bool = false
+    /// 在半頁裡按了「到花費」：半頁收起來之後才推進花費頁
+    @State private var toCost: Bool = false
+
+    var body: some View {
+        let list: [Spend] = stopSpends(trip, id)
+        let value: String = list.isEmpty ? "還沒記" : spendSumText(spendSum(list, trip.rate))
+        DomySection {
+            Button {
+                open = true
+            } label: {
+                HStack(spacing: T.Space.s3) {
+                    VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
+                        DomyText("在這裡花的", .body)
+                        DomyText(value, .footnote, tone: .secondary)
+                    }
+                    .fillLeading()
+                    DomyText("＋記一筆", .body, tone: .strong, lines: 1)
+                }
+                .padding(.vertical, T.Space.s3)
+                .frame(minHeight: T.Size.row)
+                .padding(.horizontal, T.Space.s4)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(RowPressStyle())
+            .padding(.horizontal, -T.Space.s4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("在這裡花的，\(value)，記一筆")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("stop-spend-open")
+        }
+        .sheet(isPresented: $open, onDismiss: afterSheet) {
+            SheetScaffold("在「\(it.n)」花的", onClose: { open = false }) {
+                StopSpendBlock(
+                    id: id, it: it, trip: store.s.trip ?? trip, day: day, heading: nil,
+                    onCost: {
+                        toCost = true
+                        open = false
+                    })
+            }
+            // 有輸入框和數字鍵盤，開整頁才不會把記一筆擠到鍵盤後面
+            .presentationDetents([.large])
+            .environment(store)
+            .environment(sheets)
+            .environment(nav)
+            .tint(C.accent)
+        }
+    }
+
+    private func afterSheet() {
+        if toCost {
+            toCost = false
+            nav.push(.cost)
+        }
+    }
+}
+
 /// 這一站記的每一筆（韓元或台幣、可以寫花在哪），和記一筆的那一格。
-/// 換算用使用者自己填的匯率，沒填只寫原本的幣別，不上網抓
+/// 換算用使用者自己填的匯率，沒填只寫原本的幣別，不上網抓。
+/// 還沒去的站放在半頁裡（StopSpendLine），記一筆的那一格在上面；去過的站照原本攤在頁面上
 struct StopSpendBlock: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
@@ -194,6 +263,10 @@ struct StopSpendBlock: View {
     let trip: Trip
     /// 這一站排在第幾天
     let day: Int
+    /// 那幾筆上面的標題。半頁自己有標題，給 nil
+    var heading: String? = "在這裡花的"
+    /// 按了「到花費」。nil 是直接推進花費頁；在半頁裡要先收半頁
+    var onCost: (() -> Void)? = nil
 
     @State private var amount: String = ""
     @State private var note: String = ""
@@ -218,8 +291,14 @@ struct StopSpendBlock: View {
     var body: some View {
         let list: [Spend] = stopSpends(trip, id)
         VStack(alignment: .leading, spacing: T.Space.s3) {
-            records(list)
-            form
+            // 半頁裡是為了記一筆才打開的，那一格放上面
+            if heading == nil {
+                form
+                records(list)
+            } else {
+                records(list)
+                form
+            }
         }
     }
 
@@ -233,7 +312,7 @@ struct StopSpendBlock: View {
     }
 
     private func records(_ list: [Spend]) -> some View {
-        DomySection("在這裡花的", footer: footer(list)) {
+        DomySection(heading, footer: footer(list)) {
             if list.isEmpty {
                 TextRow("還沒有記")
                     .accessibilityIdentifier("stop-spend-empty")
@@ -256,12 +335,32 @@ struct StopSpendBlock: View {
             .accessibilityIdentifier("stop-spend-cur")
             amountField
             noteField
+            // 還沒填匯率：那一格排在按鈕上面，先填的在前面（R13）
+            if !rateKnown {
+                SpendRateField(text: $rate, base: $rateBase, testId: "stop-spend-rate")
+            }
             DomyButton("記一筆", variant: .secondary, disabled: parseKrw(amount) == 0, fullWidth: true) {
                 addOne()
             }
             .accessibilityIdentifier("stop-spend-add")
-            rateBlock
+            if rateKnown, let r = trip.rate {
+                DomyText("照你填的匯率換算：\(rateWords(r))。要改匯率、看整趟花了多少，到「花費」。", .footnote, tone: .secondary)
+                DomyButton("到花費", variant: .plain, size: .compact) {
+                    if let onCost {
+                        onCost()
+                    } else {
+                        nav.push(.cost)
+                    }
+                }
+                .accessibilityIdentifier("stop-spend-cost")
+            }
         }
+    }
+
+    /// 已經填了匯率，而且沒有正在改。正在打的那一格要留著，不能打到一半消失
+    private var rateKnown: Bool {
+        guard let r = trip.rate, r != 0 else { return false }
+        return rateBase == nil || rate == rateBase
     }
 
     /// 邊打邊換：韓元、有匯率就寫約多少台幣
@@ -295,20 +394,6 @@ struct StopSpendBlock: View {
                     note = String(text.prefix(30))
                 }
             }
-    }
-
-    /// 沒填匯率：在這裡就能填（跟花費頁同一格）。填了：寫照哪個匯率算，要改去花費頁
-    @ViewBuilder
-    private var rateBlock: some View {
-        if let r = trip.rate, r != 0, rateBase == nil || rate == rateBase {
-            DomyText("照你填的匯率換算：\(rateWords(r))。要改匯率、看整趟花了多少，到「花費」。", .footnote, tone: .secondary)
-            DomyButton("到花費", variant: .plain, size: .compact) {
-                nav.push(.cost)
-            }
-            .accessibilityIdentifier("stop-spend-cost")
-        } else {
-            SpendRateField(text: $rate, base: $rateBase, testId: "stop-spend-rate")
-        }
     }
 
     private func addOne() {

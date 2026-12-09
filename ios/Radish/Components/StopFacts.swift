@@ -323,11 +323,13 @@ func bookLines(_ book: BookInfo?, _ c: Cat, _ visit: String?, _ today: String, _
     return out
 }
 
-/// 收在「訂之前要知道的」裡的幾列
-func bookMoreLines(_ book: BookInfo?, _ visit: String?, _ today: String) -> [FactLine] {
+/// 收在「訂之前要知道的」裡的幾列。外國人訂不訂得到已經寫在卡上的（還沒去的站），foreigner 給 false
+func bookMoreLines(_ book: BookInfo?, _ visit: String?, _ today: String, foreigner: Bool = true) -> [FactLine] {
     var out: [FactLine] = []
     guard let b = book else { return out }
-    addLine(&out, "外國人訂不訂得到", b.foreigner)
+    if foreigner {
+        addLine(&out, "外國人訂不訂得到", b.foreigner)
+    }
     addLine(&out, "最晚哪天決定", decideText(b, visit, today))
     addLine(&out, "取消規則", b.cancel)
     return out
@@ -385,12 +387,12 @@ struct StopFactBlocks: View {
     }
 }
 
-/// 怎麼訂：直接看得到的只有方法和開賣時間，其餘收進「訂之前要知道的」，最下面打開訂票頁（吃的寫訂位頁；外開，沒有網址就沒有這顆）
+/// 怎麼訂：直接看得到的只有方法和開賣時間，其餘收進「訂之前要知道的」，最下面打開訂票頁（吃的寫訂位頁；外開，沒有網址就沒有這列）。
+/// 去過的站、不在這趟裡的地方用這個；還沒去的站用 StopBookCard
 private struct StopBookSection: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
     @Environment(Nav.self) private var nav
-    @Environment(\.openURL) private var openURL
     let book: BookInfo?
     let c: Cat
     let visit: String?
@@ -411,12 +413,7 @@ private struct StopBookSection: View {
                 .accessibilityIdentifier("stop-book-more")
             }
             if let url {
-                DomyButton("打開\(bookWords(c).page)", variant: .secondary, size: .compact, fullWidth: true) {
-                    openURL(url)
-                }
-                .padding(.vertical, T.Space.s3)
-                .accessibilityHint("會打開瀏覽器")
-                .accessibilityIdentifier("stop-book-open")
+                StopBookLink(title: "打開\(bookWords(c).page)", url: url)
             }
         }
         .accessibilityElement(children: .contain)
@@ -448,8 +445,237 @@ private struct StopBookPane: View {
     }
 }
 
+/// 跳出 app 的那一列（打開訂票頁）：上面一行能按的字，下面網站名，右邊外開記號，不用 ›
+struct StopBookLink: View {
+    @Environment(\.openURL) private var openURL
+    let title: String
+    let url: URL
+
+    private var host: String {
+        return bookHost(url.absoluteString) ?? url.absoluteString
+    }
+
+    var body: some View {
+        Button {
+            openURL(url)
+        } label: {
+            HStack(spacing: T.Space.s3) {
+                VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
+                    DomyText(title, .body, tone: .strong)
+                    DomyText(host, .footnote, tone: .secondary, lines: 1)
+                }
+                .fillLeading()
+                Image(systemName: "arrow.up.right")
+                    .font(T.TypeScale.footnote.font.weight(.semibold))
+                    .foregroundStyle(C.strong)
+                    .accessibilityHidden(true)
+            }
+            .padding(.vertical, T.Space.s3)
+            .frame(minHeight: T.Size.row)
+            .padding(.horizontal, T.Space.s4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowPressStyle())
+        .padding(.horizontal, -T.Space.s4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title)，\(host)")
+        .accessibilityHint("會打開瀏覽器")
+        .accessibilityAddTraits([.isButton, .isLink])
+        .accessibilityIdentifier("stop-book-open")
+    }
+}
+
+/* ---------- 還沒去的站：照那天排的開放、怎麼訂（改版研究 5-3） ---------- */
+
+/// 最上面那張：建議停留，下面接這站排的那天的開放。算得出那天的，整年規則收進「看全年」；
+/// 算不出來的（只有整年那一句、那天休館）照整年的寫。開放那幾列帶識別碼 stop-open，沒有開放資料就沒有
+struct StopOpenCard: View {
+    let it: Stop
+    let shut: StopShut?
+    /// 這站排的那天，YYYY-MM-DD
+    let visit: String
+    @State private var year: Bool = false
+
+    private var fact: PlaceFact? {
+        return factOf(it.id)
+    }
+
+    private var stay: String? {
+        return suggestedStay(it)
+    }
+
+    /// 那天的開放。那天去不了的、算不出來的是 nil
+    private var day: DayOpen? {
+        if shut != nil { return nil }
+        guard let f = fact else { return nil }
+        return dayOpen(f, visit)
+    }
+
+    private var footer: String? {
+        if let f = fact, f.status == FactStatus.second, !openLines(f, it.c, shut).isEmpty {
+            return "二手資料，去之前再查一下。"
+        }
+        return nil
+    }
+
+    var body: some View {
+        let lines: [FactLine] = openLines(fact, it.c, shut)
+        let today: DayOpen? = day
+        DomySection(footer: footer) {
+            StopInfoRow(
+                label: "建議停留", text: stay ?? "自己加的站不知道是什麼地方，沒辦法估。", tag: stay == nil ? nil : "粗估",
+                muted: stay == nil
+            )
+            .accessibilityIdentifier("stop-stay")
+            if let today {
+                dayBlock(today, lines)
+            } else if !lines.isEmpty {
+                yearBlock(lines)
+            }
+        }
+    }
+
+    /// 那天開到幾點、最後入場，下面「看全年」
+    private func dayBlock(_ d: DayOpen, _ lines: [FactLine]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            StopInfoRow(
+                label: d.head, text: ([d.hours] + d.last).joined(separator: "\n"), tag: factLabel(fact))
+            if !lines.isEmpty {
+                yearToggle(lines)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("stop-open")
+    }
+
+    /// 「看全年」：點了在下面攤開整年的規則（固定休、開放時間、最後入場）
+    @ViewBuilder
+    private func yearToggle(_ lines: [FactLine]) -> some View {
+        Hairline()
+        Button {
+            withAnimation(Motion.transition) {
+                year.toggle()
+            }
+        } label: {
+            HStack(spacing: T.Space.s3) {
+                DomyText(year ? "收起全年" : "看全年", .body, tone: .strong)
+                    .fillLeading()
+                Image(systemName: year ? "chevron.up" : "chevron.down")
+                    .font(T.TypeScale.footnote.font.weight(.semibold))
+                    .foregroundStyle(C.strong)
+                    .accessibilityHidden(true)
+            }
+            .padding(.vertical, T.Space.s2)
+            .frame(minHeight: T.Size.row)
+            .padding(.horizontal, T.Space.s4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowPressStyle())
+        .padding(.horizontal, -T.Space.s4)
+        .accessibilityLabel(year ? "收起全年的開放時間" : "看全年的開放時間")
+        .accessibilityIdentifier("stop-open-year")
+        if year {
+            ForEach(lines) { (line: FactLine) in
+                Hairline()
+                StopInfoRow(label: line.label, text: line.text)
+            }
+        }
+    }
+
+    /// 算不出那天的：照整年的寫
+    private func yearBlock(_ lines: [FactLine]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(lines.enumerated()), id: \.element.id) { (index: Int, line: FactLine) in
+                if index > 0 {
+                    Hairline()
+                }
+                StopInfoRow(label: line.label, text: line.text)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("stop-open")
+    }
+}
+
+/// 第二張「怎麼訂」：已經開賣的標籤（還沒開賣寫哪天開賣）、網路票賣到哪天、方法、外國人訂不訂得到、
+/// 打開訂票頁（寫網站名、外開記號），其餘收進「訂之前要知道的」。沒有怎麼訂的資料、歇業了就沒有這張
+struct StopBookCard: View {
+    @Environment(AppStore.self) private var store
+    @Environment(Sheets.self) private var sheets
+    @Environment(Nav.self) private var nav
+    let it: Stop
+    let shut: StopShut?
+    /// 這站排的那天，YYYY-MM-DD
+    let visit: String
+    @State private var showing: Bool = false
+
+    private var book: BookInfo? {
+        if let shut, shut.gone { return nil }
+        return factOf(it.id)?.book
+    }
+
+    var body: some View {
+        if let b = book {
+            card(b)
+        }
+    }
+
+    /// 還沒開賣的那一句（「12/2（三）9:00（台灣時間）」）。開賣了、網路已經停賣、去的那天到了都是 nil
+    private func saleLine(_ b: BookInfo, _ opened: Bool) -> String? {
+        if opened || store.today >= visit { return nil }
+        if let until = bookOnlineUntil(b, visit), until < store.today { return nil }
+        guard let text = openSaleText(b, it.c, visit, store.today, Date()) else { return nil }
+        return text == bookWords(it.c).opened ? nil : text
+    }
+
+    private func card(_ b: BookInfo) -> some View {
+        let words: BookWords = bookWords(it.c)
+        let opened: Bool = bookOnSale(b, visit, store.today, Date())
+        let sale: String? = saleLine(b, opened)
+        let online: String? = bookOnlineSay(b, visit, store.today)
+        let more: [FactLine] = bookMoreLines(b, visit, store.today, foreigner: false)
+        let url: URL? = webURL(b.url)
+        return DomySection("怎麼訂") {
+            if opened {
+                TagRow {
+                    Tag(words.opened, tone: .accent)
+                }
+                .padding(.vertical, T.Space.s3)
+                .accessibilityIdentifier("stop-book-opened")
+            } else if let sale {
+                StopInfoRow(label: words.time, text: sale)
+            }
+            if let online {
+                StopInfoRow(label: "網路票", text: online)
+            }
+            StopInfoRow(label: "方法", text: b.how)
+            if let foreigner = b.foreigner, !foreigner.isEmpty {
+                StopInfoRow(label: "外國人訂不訂得到", text: foreigner)
+            }
+            if let url {
+                StopBookLink(title: "打開\(words.page)", url: url)
+            }
+            if !more.isEmpty {
+                SettingsRow("訂之前要知道的") {
+                    showing = true
+                }
+                .accessibilityIdentifier("stop-book-more")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("stop-book")
+        .sheet(isPresented: $showing) {
+            StopBookPane(lines: more, onClose: { showing = false })
+                .environment(store)
+                .environment(sheets)
+                .environment(nav)
+                .tint(C.accent)
+        }
+    }
+}
+
 /// 一行「來源」：右邊是核對到哪裡，點了看網站名和網址
-private struct StopSourceEntry: View {
+struct StopSourceEntry: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
     @Environment(Nav.self) private var nav

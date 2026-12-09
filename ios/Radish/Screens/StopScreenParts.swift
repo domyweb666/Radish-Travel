@@ -58,7 +58,7 @@ struct StopHeader: View {
     private var tags: some View {
         let st: Settings = tripSettings(store.s.settings, trip.tweaks)
         return TagRow {
-            Tag(it.s == .L ? "主要景點" : "順路小地方")
+            Tag(it.s == .L ? "主要景點" : "小地方")
             if needsBook(it) {
                 Tag("要先訂", tone: .accent)
             }
@@ -86,6 +86,8 @@ struct StopInfoSection: View {
     let hasOpen: Bool
     /// 要先訂但沒查到怎麼訂
     let noBook: Bool
+    /// 建議停留放在這一組。還沒去的站放在最上面跟開放同一張（StopOpenCard），這裡不放
+    var withStay: Bool = true
 
     /// 建議停留多久。資料裡沒有停留時間，是照大站小站、種類粗估的（RadishCore/Stay.swift）
     private var stayText: String? {
@@ -140,11 +142,13 @@ struct StopInfoSection: View {
         let stay: String? = stayText
         DomySection(footer: footer) {
             // 「為什麼排」不放在這一頁了（QC-0013 #96）。資料 it.why 還在，這趟的列表和 AI 會用
-            StopInfoRow(
-                label: "建議停留", text: stay ?? "自己加的站不知道是什麼地方，沒辦法估。", tag: stay == nil ? nil : "粗估",
-                muted: stay == nil
-            )
-            .accessibilityIdentifier("stop-stay")
+            if withStay {
+                StopInfoRow(
+                    label: "建議停留", text: stay ?? "自己加的站不知道是什麼地方，沒辦法估。", tag: stay == nil ? nil : "粗估",
+                    muted: stay == nil
+                )
+                .accessibilityIdentifier("stop-stay")
+            }
             StopInfoRow(
                 label: "須知", text: tip ?? "這一站還沒有須知。", tag: tip == nil ? nil : tipSourceLabel(it),
                 muted: tip == nil)
@@ -253,7 +257,8 @@ struct StopVisitBlock: View {
 
 // MARK: - 韓文名、找路
 
-/// 有韓文名：放大給司機看、用 Naver 找路。沒有韓文名（挑一間、自己加的）就講清楚為什麼沒有，也不出現給司機看
+/// 有韓文名：韓文名大字，下面給司機看、用 Naver 找路。沒有韓文名（挑一間、自己加的）就講清楚為什麼沒有，也不出現給司機看。
+/// 去過的站、不在這趟裡的地方用這張；還沒去的站把兩顆按鈕（StopRouteButtons）和韓文名（StopKoreanName）分開放
 struct StopPlaceCard: View {
     let it: Stop
     let onDriver: () -> Void
@@ -263,23 +268,57 @@ struct StopPlaceCard: View {
             Card {
                 FieldLabel("韓文名（給司機或路人看）")
                 DomyText(it.kr, .title2)
-                // 字級放大時兩顆放不下，改成一顆一列
-                PairLayout(spacing: T.Space.s2) {
-                    DomyButton("放大給司機看", variant: .secondary, size: .compact, fullWidth: true, action: onDriver)
-                        .accessibilityIdentifier("stop-show")
-                    DomyButton("用 Naver 找路", variant: .secondary, size: .compact, fullWidth: true) {
-                        openNaver(it.kr)
-                    }
-                    .accessibilityIdentifier("stop-naver")
-                }
+                StopRouteButtons(it: it, onDriver: onDriver)
             }
         } else {
-            Card {
-                DomyText(
-                    (it.mine == true ? "這是你自己加的，這一版還不知道它在哪。" : "這一站目前只排到「哪一帶、吃哪一種」，還沒有指定店家。")
-                        + "接上地點查證後，會給店名、韓文地址和地圖連結。",
-                    .subheadline, tone: .secondary)
+            StopNoPlace(it: it)
+        }
+    }
+}
+
+/// 找路兩顆：給司機看在左、用 Naver 找路在右（跟下一站卡同一個順序）。字級放大時兩顆放不下，改成一顆一列
+struct StopRouteButtons: View {
+    let it: Stop
+    let onDriver: () -> Void
+
+    var body: some View {
+        PairLayout(spacing: T.Space.s2) {
+            DomyButton("給司機看", variant: .secondary, size: .compact, fullWidth: true, action: onDriver)
+                .accessibilityIdentifier("stop-show")
+            DomyButton("用 Naver 找路", variant: .secondary, size: .compact, fullWidth: true) {
+                openNaver(it.kr)
             }
+            .accessibilityIdentifier("stop-naver")
+        }
+    }
+}
+
+/// 還沒去的站第一屏之後那張：韓文名大字。沒有韓文名就沒有（找路那裡已經講了為什麼）
+struct StopKoreanName: View {
+    let it: Stop
+
+    var body: some View {
+        if !it.kr.isEmpty {
+            Card {
+                FieldLabel("韓文名（給司機或路人看）")
+                DomyText(it.kr, .title2)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("stop-kr")
+        }
+    }
+}
+
+/// 沒有韓文名的站：講清楚為什麼沒有給司機看
+struct StopNoPlace: View {
+    let it: Stop
+
+    var body: some View {
+        Card {
+            DomyText(
+                (it.mine == true ? "這是你自己加的，這一版還不知道它在哪。" : "這一站目前只排到「哪一帶、吃哪一種」，還沒有指定店家。")
+                    + "接上地點查證後，會給店名、韓文地址和地圖連結。",
+                .subheadline, tone: .secondary)
         }
     }
 }
@@ -289,7 +328,7 @@ struct StopOtherMaps: View {
     let it: Stop
     @State private var copied: Bool = false
 
-    /// 查到韓文地址的站，地址在「放大給司機看」
+    /// 查到韓文地址的站，地址在「給司機看」
     private var footer: String? {
         if factOf(it.id)?.addr != nil { return nil }
         return "這一版只有韓文名稱，沒有門牌地址。接上地點查證後會帶出完整韓文地址。"
@@ -314,13 +353,17 @@ struct StopOtherMaps: View {
 
 // MARK: - 想改這一站
 
-/// 還沒去：（出發後）拔起來、移到別的時段、換一個。去過了：按錯了改回來
+/// 還沒去：（出發後）拔起來、移到別的時段、換一個。去過了：按錯了改回來。
+/// 拔起來（多米 2026-12-09 決定 2 甲）：排在今天的站是實心主鈕，在「想改這一站」上面；
+/// 其他天的站收進「想改這一站」，次要樣子
 struct StopEditBlock: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
     let id: String
     let it: Stop
     let trip: Trip
+    /// 這站排在今天（旅途中）
+    var today: Bool = false
     let onSwap: () -> Void
 
     /// 出發之後每一站都可以標成去過：不照順序走、忘記按、回來才補，都從這裡
@@ -336,9 +379,9 @@ struct StopEditBlock: View {
     var body: some View {
         if it.status == .kept {
             VStack(alignment: .leading, spacing: T.Space.s2) {
-                if started {
+                if started && today {
                     DomyButton("去過了，拔起來", fullWidth: true) {
-                        setStatus(.pulled, "「\(it.n)」拔起來了。往下可以寫一句、加照片。")
+                        pull()
                     }
                     .accessibilityIdentifier("stop-pull")
                     .padding(.bottom, T.Space.s4)
@@ -353,6 +396,13 @@ struct StopEditBlock: View {
                     DomyButton("換一個", variant: .secondary, size: .compact, fullWidth: true, action: onSwap)
                         .accessibilityIdentifier("stop-swap")
                 }
+                // 不是今天的站：不照順序走、忘記按、回來才補，都從這裡
+                if started && !today {
+                    DomyButton("去過了，拔起來", variant: .secondary, size: .compact, fullWidth: true) {
+                        pull()
+                    }
+                    .accessibilityIdentifier("stop-pull")
+                }
             }
         } else {
             DomyButton("按錯了，這站還沒去", variant: .plain, fullWidth: true) {
@@ -360,6 +410,10 @@ struct StopEditBlock: View {
             }
             .accessibilityIdentifier("stop-unpull")
         }
+    }
+
+    private func pull() {
+        setStatus(.pulled, "「\(it.n)」拔起來了。往下可以寫一句、加照片。")
     }
 
     private func setStatus(_ status: StopStatus, _ msg: String) {

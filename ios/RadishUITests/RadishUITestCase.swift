@@ -164,12 +164,53 @@ extension RadishUITestCase {
         requireVisible(query, "含「\(part)」的按鈕", timeout: timeout, file: file, line: line).tap()
     }
 
+    /// 分頁列那一格的名字：trip 這趟、ask 問 AI、trips 旅行。
+    /// 分頁列是系統 TabView（2026-12-09 起），系統分頁按鈕設不了 identifier，用名字找
+    func tabLabel(_ key: String) -> String {
+        switch key {
+        case "trip": return "這趟"
+        case "ask": return "問 AI"
+        case "trips": return "旅行"
+        default: return key
+        }
+    }
+
+    /// 系統分頁列上的那一格
+    func tabButton(_ key: String) -> XCUIElement {
+        app.tabBars.buttons.matching(named(tabLabel(key))).firstMatch
+    }
+
+    /// 等分頁列出來（app 開好了）。沒等到就 fail
+    func seeTabBar(
+        timeout: TimeInterval = 15, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let ok = tabButton("trip").waitForExistence(timeout: timeout)
+        XCTAssertTrue(ok, "沒看到分頁列的「這趟」", file: file, line: line)
+    }
+
+    /// 分頁列的上緣。內容（不在半頁裡的）要在這上面才點得到。沒有分頁列回 nil
+    func tabBarTop() -> CGFloat? {
+        let bar = app.tabBars.firstMatch
+        guard bar.exists else { return nil }
+        let frame = bar.frame
+        guard !frame.isEmpty, frame.minY.isFinite else { return nil }
+        return frame.minY
+    }
+
+    /// 分頁列有沒有露在鍵盤上面。系統分頁列在鍵盤出來時被鍵盤蓋住（不會被推上來蓋住輸入框），露出來才算錯
+    func tabBarAboveKeyboard() -> Bool {
+        guard let top = tabBarTop() else { return false }
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.exists, !keyboard.frame.isEmpty else { return true }
+        return top < keyboard.frame.minY - 1
+    }
+
     /// 點底部分頁列的那一格：trip 這趟、ask 問 AI、trips 旅行。
     func openTab(
         _ key: String, timeout: TimeInterval = 15, file: StaticString = #filePath,
         line: UInt = #line
     ) {
-        let query = app.buttons.matching(identifier: "tab-\(key)")
+        let query = app.tabBars.buttons.matching(named(tabLabel(key)))
         let tab = requireVisible(query, "分頁列的 \(key)", timeout: timeout, file: file, line: line)
         tab.tap()
         var isSelected = waitUntil(timeout: 5) { tab.isSelected }

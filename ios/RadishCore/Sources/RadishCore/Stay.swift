@@ -44,7 +44,7 @@ private func bigStay(_ c: Cat) -> String {
     }
 }
 
-/// 順路的小地方
+/// 小地方
 private func smallStay(_ c: Cat) -> String {
     switch c {
     case .shop, .art, .fun: return "約 1 到 2 小時"

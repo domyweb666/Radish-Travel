@@ -710,6 +710,10 @@ struct UndoSnap: Sendable {
     var swap: Bool
     /// 這一步的記號（跟 AI 講的那一輪才有），對話裡用它認「還是不是最後一步」
     var mark: String?
+    /// 這一步只改了一個勾（要先訂的標訂好了）：復原只退這一個，別的勾不動。nil 是不是這種步
+    var checkKey: String? = nil
+    /// 那個勾改之前是什麼。nil 是本來沒有
+    var checkWas: Bool? = nil
 }
 
 /// 這一步有沒有換掉現在這趟，或動到其他排好的。兩份都要先補好代號（syncAIUsed）
@@ -757,6 +761,9 @@ func applyUndo(_ d: inout AppState, _ snap: UndoSnap) -> String {
     d.settings.learned = snap.learned
     d.settingsDirty = dirty && d.trip != nil
     keepWishOffs(&d, offs)
+    if let key = snap.checkKey {
+        d.checks[key] = snap.checkWas
+    }
     return text
 }
 

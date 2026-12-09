@@ -82,6 +82,8 @@
             case "closed": return palace(shut: true)
             case "checked": return palace(shut: false)
             case "book": return bookTrip()
+            // 同一趟，當成旅途中第 1 天：檢查這趟的出發前的事收成一行（改版研究 5-7）
+            case "book-trip": return onDay(bookTrip(), 1)
             case "late": return lateTrip()
             case "late-next": return onDay(lateTrip(), 2)
             case "part": return partTrip()
@@ -352,7 +354,7 @@
             for i in trip.slots.indices {
                 trip.slots[i].items.removeAll { (it: Stop) -> Bool in it.id == id }
             }
-            return planToStop(place, place.s == .L ? "這一帶的主要景點" : "這一帶順路的小地方")
+            return planToStop(place, place.s == .L ? "這一帶的主要景點" : "這一帶的小地方")
         }
 
         /// 放進那一天的那個時段

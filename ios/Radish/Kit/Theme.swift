@@ -43,6 +43,10 @@ enum C {
     static let surfaceMuted = DomyTokens.Neutral.surfaceMuted
     static let separator = DomyTokens.Neutral.separator
     static let fieldBorder = DomyTokens.Neutral.fieldBorder
+    /// 能按的框和圓圈：次要按鈕 1 點框、沒打勾的圓圈 2 點框、輸入框 1 點框。
+    /// 淺色對白卡 3.88:1、對畫布 3.53:1，六種底上最低 3.10（改版研究 2026-11-28 第 9 項，多米 2026-12-09 點頭）。
+    /// 只有這款 App 用，先不進套件。fieldBorder（#D8D3C8）對白卡只有 1.5:1，留給不能按的分隔
+    static let controlBorder = Color(domyLight: 0x85817A, domyDark: 0x7C7872)
     static let textPrimary = DomyTokens.Neutral.textPrimary
     static let textSecondary = DomyTokens.Neutral.textSecondary
     static let textTertiary = DomyTokens.Neutral.textTertiary

@@ -224,5 +224,8 @@ final class StarsTests: XCTestCase {
         XCTAssertEqual(starMarks(9), "★★★")
         XCTAssertTrue(starSpoken(2).contains("估"))
         XCTAssertTrue(STAR_NOTE.contains("估"))
+        // 卡上的小標講明是觀光熱門、是估的（R22）
+        XCTAssertEqual(starTag(2), "觀光熱門 ★★☆（估）")
+        XCTAssertTrue(starSpoken(1).contains("觀光熱門"))
     }
 }

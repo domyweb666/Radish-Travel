@@ -140,7 +140,7 @@ struct EntryChip: View {
     }
 }
 
-/// 會自動換行的橫排（RN 的 flexWrap）
+/// 會自動換行的橫排（RN 的 flexWrap）。一個就比整列寬的（大字時的長標籤），給它整列寬讓它自己換行，不會凸出去
 struct FlowLayout: Layout {
     var spacing: CGFloat = T.Space.s2
     var lineSpacing: CGFloat = 0
@@ -154,29 +154,38 @@ struct FlowLayout: Layout {
         let rows = arrange(width: bounds.width, subviews: subviews)
         for (index, point) in rows.points.enumerated() {
             let origin = CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y)
-            subviews[index].place(at: origin, anchor: .topLeading, proposal: .unspecified)
+            subviews[index].place(at: origin, anchor: .topLeading, proposal: rows.proposals[index])
         }
     }
 
-    private func arrange(width: CGFloat, subviews: Subviews) -> (points: [CGPoint], size: CGSize) {
+    private func arrange(
+        width: CGFloat, subviews: Subviews
+    ) -> (points: [CGPoint], proposals: [ProposedViewSize], size: CGSize) {
         var points: [CGPoint] = []
+        var proposals: [ProposedViewSize] = []
         var cursorX: CGFloat = 0
         var cursorY: CGFloat = 0
         var rowHeight: CGFloat = 0
         var maxX: CGFloat = 0
         for sub in subviews {
-            let size: CGSize = sub.sizeThatFits(.unspecified)
+            var proposal: ProposedViewSize = .unspecified
+            var size: CGSize = sub.sizeThatFits(proposal)
+            if width.isFinite && size.width > width {
+                proposal = ProposedViewSize(width: width, height: nil)
+                size = sub.sizeThatFits(proposal)
+            }
             if cursorX > 0 && cursorX + size.width > width {
                 cursorX = 0
                 cursorY += rowHeight + lineSpacing
                 rowHeight = 0
             }
             points.append(CGPoint(x: cursorX, y: cursorY))
+            proposals.append(proposal)
             cursorX += size.width + spacing
             rowHeight = max(rowHeight, size.height)
             maxX = max(maxX, cursorX - spacing)
         }
-        return (points, CGSize(width: maxX, height: cursorY + rowHeight))
+        return (points, proposals, CGSize(width: maxX, height: cursorY + rowHeight))
     }
 }
 
@@ -326,7 +335,26 @@ struct Banner: View {
     }
 }
 
-/// 打勾的列：檢查表、要先訂的。放在 DomySection 或 Card 裡
+/// 打勾的圓圈。沒打勾是 2 點的能按框（C.controlBorder，改版研究 R31），打勾了是實心產品色
+struct CheckCircle: View {
+    let checked: Bool
+    static let ring: CGFloat = 2  // domy-ignore: 沒打勾圓圈的框線，照改版研究 R31
+
+    var body: some View {
+        Image(systemName: "checkmark.circle.fill")
+            .font(T.TypeScale.title2.font)
+            .foregroundStyle(C.accent)
+            .opacity(checked ? 1 : 0)
+            .background {
+                if !checked {
+                    Circle().strokeBorder(C.controlBorder, lineWidth: CheckCircle.ring)
+                }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// 打勾的列：檢查表、行李。放在 DomySection 或 Card 裡。要先訂的另外用 BookCard（PrepBefore.swift）
 struct CheckRow: View {
     let checked: Bool
     let title: String
@@ -353,10 +381,7 @@ struct CheckRow: View {
     var body: some View {
         Button(action: action) {
             HStack(alignment: .top, spacing: T.Space.s3) {
-                Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                    .font(T.TypeScale.title2.font)
-                    .foregroundStyle(checked ? C.accent : C.fieldBorder)
-                    .accessibilityHidden(true)
+                CheckCircle(checked: checked)
                 VStack(alignment: .leading, spacing: T.Space.s1) {
                     DomyText(title, .body, tone: titleTone)
                     if let note {
@@ -423,5 +448,20 @@ struct TextRow<Right: View>: View {
 extension TextRow where Right == EmptyView {
     init(_ title: String, note: String? = nil) {
         self.init(title, note: note) { EmptyView() }
+    }
+}
+
+/* ---------- 能按的框（App 本地，套件沒有這個代號） ---------- */
+
+extension View {
+    /// 能按的東西外面那一圈 1 點框，用 C.controlBorder（改版研究第 9 項、R31，多米 2026-12-09 決定 11）。
+    /// 次要按鈕（DomyButton 的 secondary）、加照片那顆從這裡接，套件的 API 不用改；
+    /// 之後 controlBorder 進套件，把這一處換成套件的寫法就好。on 是 false（例：停用）就不畫
+    func controlFrame<S: InsettableShape>(_ shape: S, on: Bool = true) -> some View {
+        overlay {
+            if on {
+                shape.strokeBorder(C.controlBorder, lineWidth: T.Size.hairline)
+            }
+        }
     }
 }

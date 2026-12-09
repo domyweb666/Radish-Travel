@@ -1,4 +1,5 @@
-// 蘿蔔旅行：三個分頁（這趟／問 AI／旅行），懸浮分頁列。打開時先停在「這趟」。
+// 蘿蔔旅行：三個分頁（這趟／問 AI／旅行），系統分頁列（TabView，2026-12-09 改版研究決定 5 從自畫懸浮膠囊換回來）。
+// 打開時先停在「這趟」。點兩下回頂、捲動邊緣、讀屏、叫出鍵盤時的位置都交給系統。
 // 平常的我從右上角推進；原本的行前拆成檢查這趟、須知、花費三個推進頁（Nav.swift）。
 import Combine
 import SwiftUI
@@ -100,74 +101,60 @@ private struct DayWatch: View {
     }
 }
 
-/// 懸浮分頁列。鍵盤出來時整個收起來：外殼的高度會被鍵盤縮短，留著的話會被推上來蓋住輸入框
-private struct ShellTabBar: View {
-    @Environment(Nav.self) private var nav
-    let tabs: [TabItem]
-
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            if !KeyboardStage.shared.up {
-                DomyTabBar(tabs: tabs, selected: nav.tab.rawValue) { (key: String) in
-                    nav.select(TabKey(rawValue: key) ?? .trip)
-                }
-                .transition(.opacity)
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { (note: Notification) in
-            KeyboardStage.shared.willShow(note)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { (_: Notification) in
-            KeyboardStage.shared.willHide()
-        }
-        // 萬一漏掉前一個通知，分頁列還是要回來
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { (_: Notification) in
-            KeyboardStage.shared.willHide()
-        }
-    }
-}
-
 /// 外殼只看 store.ready，不讀行程資料：改一站的時候外殼不用跟著重算。通知的重排在 AppStore 存檔時做
 struct RootView: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
     @Environment(Nav.self) private var nav
 
-    private let tabs: [TabItem] = [
-        TabItem(id: TabKey.trip.rawValue, title: "這趟", icon: IconPaths.tabTrip),
-        TabItem(id: TabKey.ask.rawValue, title: "問 AI", icon: IconPaths.tabAsk),
-        TabItem(id: TabKey.trips.rawValue, title: "旅行", icon: IconPaths.tabTrips),
-    ]
-
     var body: some View {
         @Bindable var sheets = sheets
         @Bindable var nav = nav
-        ZStack(alignment: .bottom) {
+        ZStack {
             C.canvas.ignoresSafeArea()
             if store.ready {
-                Group {
-                    switch nav.tab {
-                    case .trip:
+                // 分頁的數目、順序、名字照舊（這趟／問 AI／旅行）。推進頁的分頁列照系統預設留著。
+                // 系統分頁按鈕設不了 accessibilityIdentifier，UI 測試用名字找（RadishUITestCase 的 tabButton）
+                TabView(selection: tabPick) {
+                    Tab("這趟", systemImage: "point.topleft.down.curvedto.point.bottomright.up", value: TabKey.trip) {
                         NavigationStack(path: $nav.trip) {
                             TripScreen()
                         }
-                    case .ask:
+                        .environment(\.shellTab, .trip)
+                        .overlay(alignment: .bottom) { NoticeBar(tab: .trip) }
+                    }
+                    Tab("問 AI", systemImage: "text.bubble", value: TabKey.ask) {
                         NavigationStack(path: $nav.ask) {
                             AskScreen()
                                 .pushPages("問 AI")
                         }
-                    case .trips:
+                        .environment(\.shellTab, .ask)
+                        .overlay(alignment: .bottom) { NoticeBar(tab: .ask) }
+                    }
+                    Tab("旅行", systemImage: "suitcase", value: TabKey.trips) {
                         NavigationStack(path: $nav.trips) {
                             TripsScreen(goTrip: { nav.show(.trip) })
                                 .pushPages("旅行")
                         }
+                        .environment(\.shellTab, .trips)
+                        .overlay(alignment: .bottom) { NoticeBar(tab: .trips) }
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .tint(C.accent)
                 DayWatch()
-                NoticeBar()
-                ShellTabBar(tabs: tabs)
+                NoticeVoice()
             }
+        }
+        // 鍵盤出來、收起來：講的那一列和提示條看 KeyboardStage 貼著鍵盤
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { (note: Notification) in
+            KeyboardStage.shared.willShow(note)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { (_: Notification) in
+            KeyboardStage.shared.willHide()
+        }
+        // 萬一漏掉前一個通知，還是要回來
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { (_: Notification) in
+            KeyboardStage.shared.willHide()
         }
         .sheet(item: $sheets.req) { req in
             SheetRouter(req: req)
@@ -176,5 +163,14 @@ struct RootView: View {
                 .environment(nav)
                 .tint(C.accent)
         }
+    }
+
+    /// 分頁列選的那一格。點的就是現在這格也會叫到 set：推進到裡面的頁面時回最上層（Nav.select）；
+    /// 已經在最上層時捲回頁頂（系統會捲，Screen 也照 nav.topTap 捲一次當保險）
+    private var tabPick: Binding<TabKey> {
+        Binding<TabKey>(
+            get: { nav.tab },
+            set: { (next: TabKey) in nav.select(next) }
+        )
     }
 }

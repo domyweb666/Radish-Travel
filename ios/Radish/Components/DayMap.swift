@@ -2,6 +2,7 @@
 // 對應 mobile/src/sheets/DayMap.tsx。定位只在按了「我在哪」之後才問，只問使用期間。
 // compact 是這一天的路線（線框 A8）用的矮版：地圖只給看、手指拖不動，手指放在上面往下滑是捲半頁。
 // 要移鏡頭按「我在哪」「看整條路線」，這兩顆是程式改鏡頭，不受拖不動影響。
+// 標記是號碼圓點（跟清單同號，太近的併成「1–2」），住的地方是黑色圓底房子加「住的地方」；店家景點圖示收起來（改版研究 2026-11-28 第 7 項）。
 import CoreLocation
 import MapKit
 import Observation
@@ -41,6 +42,89 @@ private let MAP_MIN_SPAN: Double = 0.01  // domy-ignore: 只有一個點時至�
 private let MAP_ME_SPAN: Double = 0.02  // domy-ignore: 移到「我在哪」時看多大一塊，TS 的 latitudeDelta
 private let MAP_LINE: CGFloat = 3  // domy-ignore: 路線的線寬，TS 的 strokeWidth
 private let MAP_DASH: [CGFloat] = [2, 8]  // domy-ignore: 虛線樣式，TS 的 lineDashPattern
+/// 兩站的距離小於框住範圍的這個比例就併成一顆。圓點 24 點：地圖約 360 寬、136 到 150 高，換算成比例
+private let MAP_MERGE_LAT: Double = 0.17  // domy-ignore: 圓點高 ÷ 地圖高
+private let MAP_MERGE_LNG: Double = 0.07  // domy-ignore: 圓點寬 ÷ 地圖寬
+
+/// 號碼圓點：地圖上的標記和清單種類圖示左下那顆用同一個，號碼對得起來（改版研究第 7 項、R32）
+struct NumDot: View {
+    let label: String
+
+    init(_ label: String) {
+        self.label = label
+    }
+
+    var body: some View {
+        DomyText(label, .caption, tone: .onAccent, weight: .bold, lines: 1)
+            .fixedSize()
+            .padding(.horizontal, T.Space.s1 + T.Space.s1 / 2)
+            .frame(minWidth: T.Space.s6, minHeight: T.Space.s6)
+            .background(C.accent, in: Capsule())
+            .overlay(Capsule().strokeBorder(C.surface, lineWidth: T.Size.hairline * 2))
+            .accessibilityHidden(true)
+    }
+}
+
+/// 住的地方：黑色圓底房子，右邊寫「住的地方」。左邊放一塊一樣寬的透明字，圓的正中間才會對在那個點上
+private struct HomeDot: View {
+    var body: some View {
+        HStack(spacing: T.Space.s1) {
+            tag.hidden()
+            Image(systemName: "house.fill")
+                .font(T.TypeScale.caption.font)
+                .foregroundStyle(C.surface)
+                .frame(width: T.Space.s6, height: T.Space.s6)
+                .background(C.textPrimary, in: Circle())
+                .overlay(Circle().strokeBorder(C.surface, lineWidth: T.Size.hairline * 2))
+            tag
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var tag: some View {
+        DomyText("住的地方", .caption, weight: .semibold, lines: 1)
+            .fixedSize()
+            .padding(.horizontal, T.Space.s1 + T.Space.s1 / 2)
+            .padding(.vertical, T.Space.s1 / 2)
+            .background(C.surface, in: Capsule())
+    }
+}
+
+/// 地圖上畫的一顆：住的地方，或一站、太近併在一起的幾站
+private struct MapDot: Identifiable {
+    let id: String
+    let title: String
+    let label: String
+    let lat: Double
+    let lng: Double
+    let home: Bool
+}
+
+/// 住的地方自己一顆，其他站照號碼、太近的併起來。併的遠近照框住這些點的範圍換算
+private func mapDots(_ points: [MapPoint], _ compact: Bool) -> [MapDot] {
+    var out: [MapDot] = []
+    var stops: [MapDotIn] = []
+    var titles: [String: String] = [:]
+    for (i, p) in points.enumerated() {
+        if p.home == true {
+            out.append(MapDot(id: p.key, title: p.title, label: "", lat: p.lat, lng: p.lng, home: true))
+        } else {
+            stops.append(MapDotIn(key: p.key, num: p.num ?? i, lat: p.lat, lng: p.lng))
+            titles[p.key] = p.title
+        }
+    }
+    let span: MKCoordinateSpan? = dayMapRegion(points, compact)?.span
+    let latGap: Double = (span?.latitudeDelta ?? 0) * MAP_MERGE_LAT
+    let lngGap: Double = (span?.longitudeDelta ?? 0) * MAP_MERGE_LNG
+    for g in mapDotGroups(stops, latGap: latGap, lngGap: lngGap) {
+        let names: [String] = g.keys.map { (k: String) -> String in titles[k] ?? "" }
+        out.append(
+            MapDot(
+                id: g.keys.joined(separator: ","), title: "\(g.label). \(names.joined(separator: "、"))",
+                label: g.label, lat: g.lat, lng: g.lng, home: false))
+    }
+    return out
+}
 
 /// 包住所有點、四邊留一點空的範圍。沒有點就回 nil
 private func dayMapRegion(_ points: [MapPoint], _ compact: Bool) -> MKCoordinateRegion? {
@@ -212,23 +296,32 @@ struct DayMap: View {
         let line: [CLLocationCoordinate2D] = coords
         let showMe: Bool = locator.me
         let modes: MapInteractionModes = compact ? [] : .all
+        let dots: [MapDot] = mapDots(points, compact)
+        // 號碼圓點自己畫（不用系統圖釘），點下面的名字收起來；地圖上的店家、景點圖示也收起來，只留這天的站
         return Map(position: $position, interactionModes: modes) {
             MapPolyline(coordinates: line)
                 .stroke(C.accent, style: StrokeStyle(lineWidth: MAP_LINE, lineCap: .round, dash: MAP_DASH))
-            ForEach(Array(points.enumerated()), id: \.element.id) { index, p in
-                Marker(markerTitle(index, p), coordinate: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lng))
-                    .tint(p.home == true ? C.textPrimary : C.accent)
+            ForEach(dots) { (d: MapDot) in
+                Annotation(d.title, coordinate: CLLocationCoordinate2D(latitude: d.lat, longitude: d.lng)) {
+                    dotView(d)
+                }
+                .annotationTitles(.hidden)
             }
             if showMe {
                 UserAnnotation()
             }
         }
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
         .accessibilityIdentifier("day-map")
     }
 
-    private func markerTitle(_ index: Int, _ p: MapPoint) -> String {
-        if p.home == true { return p.title }
-        return "\(p.num ?? index). \(p.title)"
+    @ViewBuilder
+    private func dotView(_ d: MapDot) -> some View {
+        if d.home {
+            HomeDot()
+        } else {
+            NumDot(d.label)
+        }
     }
 
     /// 看整條路線：鏡頭調到包住所有點

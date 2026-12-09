@@ -395,6 +395,18 @@ final class AppStore {
         show(text, false)
     }
 
+    /// 檢查這趟：要先訂的那一站標訂好了，或改回還沒標訂好。可以復原，復原只退這一個勾（UndoSnap.checkKey）
+    func markBooked(_ stopId: String, _ name: String) {
+        let key: String = bookKey(stopId)
+        let was: Bool? = s.checks[key]
+        act(undoable: true) { (d: inout AppState) -> String? in
+            return toggleBooked(&d, stopId, name)
+        }
+        guard !undoStack.isEmpty else { return }
+        undoStack[undoStack.count - 1].checkKey = key
+        undoStack[undoStack.count - 1].checkWas = was
+    }
+
     func dismissNotice() {
         noticeTask?.cancel()
         notice = nil
@@ -649,6 +661,34 @@ extension AppStore {
     /// 剛剛那一則：最後一句我說的，在對話裡第幾則。還沒講過是 nil
     var lastTalk: Int? {
         return s.chat.lastIndex { (m: ChatMsg) -> Bool in m.r == .me }
+    }
+
+    /// 最新那一則回的（不是我說的、不是小字），在對話裡第幾則。「復原這次」只放這一則（多米 2026-12-09 決定 8）
+    var lastAnswer: Int? {
+        return s.chat.lastIndex { (m: ChatMsg) -> Bool in m.r == .ai }
+    }
+
+    /// 旅途中的現在（第幾天、哪個時段）。不在旅途中是 nil。說法卡、套用前試算用
+    var talkNowPublic: TripNow? {
+        return talkNow
+    }
+
+    /// 確認卡按「套用」之前先試算一次：會動哪幾站（決定 9）。這一則沒有待確認的就是 nil
+    func askPreviewOf(_ index: Int) -> AskPreview? {
+        guard index < s.chat.count, let raw = s.chat[index].askOps, let trip = s.trip else { return nil }
+        return askPreview(trip, s.seeds, unpackOps(raw), talkNow)
+    }
+
+    /// 旅途中按了套用、站沒動的那張卡上的「今天排輕一點」：等於送出「今天輕鬆一點」。
+    /// 有沒有接 AI 都走本機指令（拿掉今天還沒去的一站，放進下次再來），所以不送 AI、不算句數；跟一般講的一樣記進對話、可以復原
+    func talkLighten() {
+        guard case .trip(let today)? = phase, s.trip != nil, !talkBusy else { return }
+        // 上一句還在等同意：那句沒送，字留著
+        if case .consent(let old, let ask) = talkStage {
+            keepPending(old, ask)
+            talkStage = .idle
+        }
+        talkSend(LIGHTEN_TODAY, .day(today), nil, retry: nil)
     }
 
     /// 這一輪的改動還是不是復原紀錄最上面那一步，是的話可以按「復原這次」
@@ -975,10 +1015,18 @@ extension AppStore {
                 if fresh { trip.planMark = planMarkOf(trip) }
                 d.trip = trip
             }
+            // 卡上列的是每一站從哪到哪（「景福宮　上午 → 下午」），比不出來才用每一步自己的講法。
+            // 回的那一則的 day 記改動所在的那天，「看第 N 天」帶去那天（改版研究第 1 項、R17）
+            var seeDay: Int = day
             if !regen && !r.changes.isEmpty {
+                let diff: TripDiff = tripDiff(before, trip, seeds: seeds)
+                if !diff.isEmpty {
+                    changes = diff.lines
+                    seeDay = diff.day ?? day
+                }
                 changes.append(contentsOf: dayDeltas(before, trip, d.settings))
             }
-            var said: ChatMsg = ChatMsg(r: .ai, t: reply, changes: changes, day: day, stop: stop)
+            var said: ChatMsg = ChatMsg(r: .ai, t: reply, changes: changes, day: seeDay, stop: stop)
             said.local = local ? true : nil
             said.at = stamp
             if regen || !r.changes.isEmpty { said.undo = mark }
@@ -1057,7 +1105,14 @@ extension AppStore {
                 d.chat[index].undo = together && !old.isEmpty ? old + " " + mark : mark
                 d.chat[index].undone = nil
             }
-            // 卡上已經寫「套用了」，有改到就不再多講一次
+            // 套用動到的站記進這一則（卡上列「景福宮　上午 → 下午」）；只記下調整、站沒動的不記，卡上照實寫站沒動
+            let diff: TripDiff = tripDiff(before, trip, seeds: seeds)
+            if !diff.isEmpty {
+                let had: [String] = d.chat[index].changes ?? []
+                if had.isEmpty, let moved = diff.day { d.chat[index].day = moved }
+                d.chat[index].changes = had + diff.lines + dayDeltas(before, trip, d.settings)
+            }
+            // 卡上已經寫「已套用」，有改到就不再多講一次
             if r.changes.isEmpty {
                 d.chat.append(ChatMsg(r: .sys, t: "沒有改到東西。"))
             }

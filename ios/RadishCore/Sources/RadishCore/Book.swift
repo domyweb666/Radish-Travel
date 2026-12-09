@@ -145,7 +145,7 @@ struct BookRow: Identifiable, Hashable, Sendable {
     var cancel: String?
     var decideOn: String?
     var status: FactStatus
-    var checked: Bool  // 打勾了沒
+    var checked: Bool  // 標訂好了沒
     var onlineUntil: String? = nil  // 網路賣到哪一天。沒有分是 nil
     var onsiteAt: String? = nil  // 去的當天現場幾點起賣，韓國時間 "9:00"
 
@@ -277,7 +277,7 @@ func bookDecideText(_ r: BookRow, _ today: String) -> String? {
     return on >= today ? "免費取消到 \(bookMonthDay(on))" : "免費取消的期限過了"
 }
 
-/// 要先訂的那一列的說明，最多兩行。打勾了、去過了就不用再寫開賣（下面也沒有訂票頁那一列）
+/// 要先訂的那一列的說明，最多兩行。標訂好了、去過了就不用再寫開賣（下面也沒有訂票頁那一列）
 func bookNote(_ r: BookRow, _ today: String) -> String {
     var first: String = bookWhen(r)
     if let decide = bookDecideText(r, today) { first += "・" + decide }
@@ -292,8 +292,8 @@ func bookFooter(_ rows: [BookRow]) -> String {
         rows.contains { (r: BookRow) -> Bool in bookWords(r.stop.c).page == p }
     }
     let page: String = pages.isEmpty ? "訂票頁" : pages.joined(separator: "、")
-    if known { return "訂好了就打勾。查到的規則會變，訂之前再看一次\(page)。沒寫的就是還沒查到，要自己查。" }
-    return "訂好了就打勾。怎麼訂、外國人訂不訂得到，還沒查到，要自己查。"
+    if known { return "訂好了，點左邊的圓圈標訂好了。查到的規則會變，訂之前再看一次\(page)。沒寫的就是還沒查到，要自己查。" }
+    return "訂好了，點左邊的圓圈標訂好了。怎麼訂、外國人訂不訂得到，還沒查到，要自己查。"
 }
 
 /// 訂票頁的網站名。不是網址就是 nil
@@ -324,6 +324,101 @@ func bookHowText(_ r: BookRow) -> String {
     if full { return how + "。" }
     let ascii: Bool = how.first?.isASCII ?? false
     return ascii ? "到 \(how) 訂。" : "到\(how)訂。"
+}
+
+/* ---------- 檢查這趟那一張卡 ---------- */
+
+/// 站名旁邊的標籤：已經開賣、已經可以訂位。網路已經停賣的不算（那句照資料講在說明裡）。其他是 nil
+func bookTag(_ r: BookRow, _ today: String) -> String? {
+    guard r.stage == BookStage.open else { return nil }
+    if let until = r.onlineUntil, until < today { return nil }
+    return bookWords(r.stop.c).opened
+}
+
+/// 卡上站名下面的說明。開賣了的放成標籤（bookTag）、要打電話的下面另有一列（bookPhoneText），說明就不再寫一次
+func bookCardNote(_ r: BookRow, _ today: String) -> String {
+    let note: String = bookNote(r, today)
+    guard !r.checked, r.stop.status == StopStatus.kept else { return note }
+    let tagged: Bool = bookTag(r, today) != nil
+    let phone: Bool = r.stage == BookStage.unknown && bookPhoneText(r) != nil
+    guard tagged || phone else { return note }
+    return note.components(separatedBy: "\n").first ?? note
+}
+
+/// 核對狀態的說法：看過官方頁、二手資料、未核對
+func bookStatusWord(_ s: FactStatus) -> String {
+    switch s {
+    case FactStatus.official: return "看過官方頁"
+    case FactStatus.second: return "二手資料"
+    case FactStatus.none: return "未核對"
+    }
+}
+
+/// 一段字裡有沒有電話號碼（02-317-7061 這種）
+private func bookHasPhone(_ text: String) -> Bool {
+    return text.range(of: "[0-9]{2,4}-[0-9]{3,4}-[0-9]{4}", options: .regularExpression) != nil
+}
+
+/// 沒有訂票頁、要打電話的：「打電話訂位，熱門日期 3 個月前開放」。號碼留在一站頁，這裡不寫。
+/// 有訂票頁、或資料沒寫電話的是 nil
+func bookPhoneText(_ r: BookRow) -> String? {
+    guard bookHost(r.url) == nil, let how = r.how, bookHasPhone(how) else { return nil }
+    let eat: Bool = bookWords(r.stop.c).page == "訂位頁"
+    var parts: [String] = [eat ? "打電話訂位" : "打電話訂票"]
+    let trim: CharacterSet = CharacterSet(charactersIn: " 。\n")
+    for bit in how.components(separatedBy: "，") {
+        let text: String = bit.trimmingCharacters(in: trim)
+        if text.isEmpty || bookHasPhone(text) { continue }
+        parts.append(text)
+    }
+    return parts.joined(separator: "，")
+}
+
+/// 要先訂的照急迫排：
+/// 1. 已經開賣的：網路只賣到哪天、哪天去，越近越前（明天就要去、網路只賣到今天的排第一）
+/// 2. 還沒開賣的：越早開賣越前
+/// 3. 不知道什麼時候開賣的：照去的日子
+/// 4. 去的日子過了還沒標的
+/// 5. 標訂好了、去過了的
+/// 一樣急的照原本的順序（行程順序）。hold 是剛標訂好、提示條還在的站（stop.id）：當成還沒標，留在原位
+func bookUrgent(_ rows: [BookRow], _ today: String, hold: Set<String> = []) -> [BookRow] {
+    let keys: [(Int, String, Int)] = rows.map { (r: BookRow) -> (Int, String, Int) in bookRank(r, today, hold) }
+    let order: [Int] = Array(rows.indices).sorted { (a: Int, b: Int) -> Bool in
+        if keys[a] != keys[b] { return keys[a] < keys[b] }
+        return a < b
+    }
+    return order.map { (i: Int) -> BookRow in rows[i] }
+}
+
+/// 要先訂的那一站存勾的鍵
+func bookKey(_ stopId: String) -> String {
+    return "b_" + stopId
+}
+
+/// 點左邊的圓圈：標訂好了，或改回還沒訂好。回提示條那一句
+func toggleBooked(_ d: inout AppState, _ stopId: String, _ name: String) -> String {
+    let key: String = bookKey(stopId)
+    let was: Bool = d.checks[key] == true
+    d.checks[key] = !was
+    return was ? "\(name)改回還沒標訂好。" : "\(name)標成訂好了，不再提醒。"
+}
+
+/// 排序用的（第幾組, 日期, 那天第幾分鐘）
+private func bookRank(_ r: BookRow, _ today: String, _ hold: Set<String>) -> (Int, String, Int) {
+    let marked: Bool = r.checked && !hold.contains(r.stop.id)
+    if marked || r.stop.status != StopStatus.kept { return (4, "", 0) }
+    if r.visit < today { return (3, "", 0) }
+    switch r.stage {
+    case .open:
+        var due: String = r.visit
+        if let until = r.onlineUntil, until >= today, until < due { due = until }
+        return (0, due, 0)
+    case .notYet:
+        let minutes: Int = r.openAt.flatMap { (x: String) -> Int? in bookMinutes(x) } ?? 0
+        return (1, r.openOn ?? r.visit, minutes)
+    case .unknown:
+        return (2, r.visit, 0)
+    }
 }
 
 /* ---------- 出發前再查一次 ---------- */
@@ -446,4 +541,13 @@ func datedLate(_ id: String, _ start: String?, _ c: SeoulChecked = SeoulChecked.
     let hit: DatedText? = c.dated.first { (d: DatedText) -> Bool in d.id == id }
     guard let rule = hit else { return false }
     return on > rule.until
+}
+
+/// 只是說明、不用辦的那一條（K-ETA 在免申請的期限內）：不畫圓圈、不算進要辦的件數。
+/// 照這趟到的那天用的那句有沒有寫「不用辦」。過了期限就是要再查一次，要辦
+func checkInfoOnly(_ id: String, _ start: String?, _ c: SeoulChecked = SeoulChecked.shared) -> Bool {
+    guard let on = start else { return false }
+    let hit: DatedText? = c.dated.first { (d: DatedText) -> Bool in d.id == id }
+    guard let rule = hit, on <= rule.until else { return false }
+    return rule.before.contains("不用辦")
 }
