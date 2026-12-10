@@ -168,7 +168,10 @@ final class FlowUITests: RadishUITestCase {
         goBack()
         XCTAssertFalse(idQuery("talk-input").firstMatch.exists, "這趟分頁最下面不該再有講的那一列")
 
-        // 這一天的地圖黏在上面，捲到清單中間也看得到，點了開這天的路線
+        // 這一天的地圖在天數分頁上面（2026-12-10 起不再黏住），捲回去點，開這天的路線
+        for _ in 0..<8 where visibleElement(in: idQuery("open-map")) == nil {
+            scrollUp()
+        }
         tapClear("open-map")
         seeText("路線")
         RunLoop.current.run(until: Date().addingTimeInterval(3))

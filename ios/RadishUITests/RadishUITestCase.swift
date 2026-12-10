@@ -187,6 +187,10 @@ extension RadishUITestCase {
     func openTrips(file: StaticString = #filePath, line: UInt = #line) {
         openTab("me", file: file, line: line)
         let row = app.descendants(matching: .any).matching(identifier: "me-row-trips")
+        // 「我的旅行」在最上面；這個分頁之前捲下去過的話先捲回來
+        for _ in 0..<6 where visibleElement(in: row) == nil {
+            scrollUp()
+        }
         requireVisible(row, "我的旅行那一列", timeout: 10, file: file, line: line).tap()
     }
 
