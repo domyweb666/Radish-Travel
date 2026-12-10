@@ -1,32 +1,7 @@
-// 「這趟」分頁裡的幾塊：每天的分頁、黏在上面的這一天地圖、每一天前面那一行、一站的列、一天的行程卡、旅途中的「下一站」，
-// 還有記每一天捲到哪裡的 DayScroll。
+// 「這趟」分頁裡的幾塊：每天的分頁、這一天的地圖、每一天前面那一行、一站的列、一天的行程卡、旅途中的「下一站」。
+// 原本記每一天捲到哪裡的 DayScroll，跟著「一路滑」一起拿掉了（2026-12-10）。
 // 對應 mobile/src/screens/TripScreen.tsx 裡的 DayTabs、StopRow、DayCard、NextStop（地圖、每天那一行是 QC-0013 加的）。
 import SwiftUI
-
-/// 每一天第一行現在在螢幕上的哪裡，算現在看到第幾天。不是畫面狀態，改它不會讓畫面重畫
-final class DayScroll {
-    /// 每一天上緣的位置（global 座標）
-    var tops: [Int: CGFloat] = [:]
-    /// 黏在上面那一塊（地圖和天數分頁）的下緣（global 座標）
-    var line: CGFloat = 0
-    /// 手指在捲，或放開後還在滑。點分頁、程式捲的不算
-    var byHand: Bool = false
-    /// 捲到最下面了
-    var atEnd: Bool = false
-    /// 畫面現在停在第幾天。點分頁、捲到哪一天都先記在這裡，Nav 的那一天跟它一樣就不用再捲
-    var at: Int? = nil
-
-    /// 上緣已經捲到黏住那一塊下面（差一點也算）的最後一天。都還沒捲到就是第一天；捲到底就是最後一天
-    func dayNow() -> Int? {
-        if atEnd, let last = tops.keys.max() { return last }
-        let edge: CGFloat = line + T.Space.s4
-        var best: Int? = nil
-        for (d, top) in tops where top <= edge {
-            if d > (best ?? 0) { best = d }
-        }
-        return best ?? tops.keys.min()
-    }
-}
 
 /// 每一天一個分頁，橫向排，天數多可以左右滑。標到的那一天捲到看得到的地方
 struct TripDayTabs: View {
@@ -173,10 +148,7 @@ struct TripStopRow: View {
             DomyText("\(part)・\(areaOf(it))", .footnote, tone: .secondary)
             DomyText(it.n, .headline, tone: pulled ? .secondary : .primary)
                 .strikethrough(pulled)
-            // 理由行留著，只改成 13 點灰字：橘字只給能按的（改版研究 R30）
-            if !it.why.isEmpty {
-                DomyText(it.why, .footnote, tone: .secondary)
-            }
+            // 理由行拿掉（2026-12-10 多米：「文字敘述太多」）。理由還在一站頁，VoiceOver 也照念
             warns
             if closed || booking || fromAI {
                 TagRow {
@@ -216,7 +188,8 @@ struct TripStopRow: View {
 /// 行程卡裡的一列
 enum TripDayRow: Identifiable {
     case off(title: String)
-    case leg(at: Int, text: String)
+    /// mode 是怎麼去（走路、地鐵…），text 是畫在路線膠囊裡的字
+    case leg(at: Int, mode: String?, text: String)
     /// num 是這天第幾站，跟地圖上的號碼一樣
     case stop(it: Stop, slot: Slot, num: Int?)
     case blank(part: Part)
@@ -224,7 +197,7 @@ enum TripDayRow: Identifiable {
     var id: String {
         switch self {
         case .off: return "off"
-        case .leg(let at, _): return "leg\(at)"
+        case .leg(let at, _, _): return "leg\(at)"
         case .stop(let it, _, _): return it.id
         case .blank(let part): return part.rawValue
         }
@@ -240,14 +213,14 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> (rows: [Trip
     for l in legs {
         if let l { total += l.min }
     }
-    // 站與站之間那一行：怎麼去、大概多久。第一站前面那段是從住的地方出發
+    // 站與站之間那一段：怎麼去、大概多久。第一站前面那段是從住的地方出發
     func legRow(_ i: Int, _ lead: String) -> TripDayRow {
         let l: Leg? = i < legs.count ? legs[i] : nil
-        var text: String = "這一段距離不明，到時候查地圖"
+        var text: String = "距離不明，到時查地圖"
         if let l {
-            text = "\(l.mode)・\(l.min) 分鐘（估）"
+            text = "\(l.mode) \(l.min) 分鐘（估）"
         }
-        return TripDayRow.leg(at: i, text: lead + text)
+        return TripDayRow.leg(at: i, mode: l?.mode, text: lead + text)
     }
     var rows: [TripDayRow] = []
     var off: [String] = []
@@ -262,7 +235,7 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> (rows: [Trip
         for it in sl.items {
             let at: Int? = stops.firstIndex { (x: Found) -> Bool in x.it.id == it.id }
             if let at {
-                rows.append(legRow(at, at == 0 ? "從住的地方出發・" : ""))
+                rows.append(legRow(at, at == 0 ? "從住處出發・" : ""))
             }
             rows.append(TripDayRow.stop(it: it, slot: sl, num: at.map { (i: Int) -> Int in i + 1 }))
         }
@@ -271,7 +244,7 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> (rows: [Trip
         }
     }
     if !stops.isEmpty {
-        rows.append(legRow(stops.count, "回住的地方・"))
+        rows.append(legRow(stops.count, "回住處・"))
     }
     return (rows: rows, stops: stops.count, total: total)
 }
@@ -353,7 +326,7 @@ struct TripDayCard: View {
     @Environment(Nav.self) private var nav
 
     /// 這天的地圖在最上面那張（TripDayMap），點了開路線，這裡不再放「看這天的地圖」。
-    /// 站與站之間只有一行細字交通，不畫分隔線（用間距分組，改版研究 5-2）；
+    /// 站與站之間是一條虛線加一顆路線膠囊（TripLegRow），跟站長得不一樣，一眼看出是路上（2026-12-10 多米改版）；
     /// 最後一行只留站數和路上幾分鐘，不再用說明字教怎麼點（多米 2026-12-09 決定 12）
     var body: some View {
         let plan: (rows: [TripDayRow], stops: Int, total: Int) = tripDayRows(trip, store.s.settings, day)
@@ -380,11 +353,9 @@ struct TripDayCard: View {
         switch row {
         case .off(let title):
             TextRow(title, note: "這段時間不排東西")
-        case .leg(_, let text):
-            // 對齊站名那一欄（種類圖示右邊）
-            DomyText(text, .footnote, tone: .secondary)
-                .padding(.leading, T.Size.iconButton + T.Space.s3)
-                .padding(.vertical, T.Space.s1)
+        case .leg(let at, let mode, let text):
+            TripLegRow(mode: mode, text: text)
+                .accessibilityIdentifier("leg-\(day)-\(at)")
         case .stop(let it, let slot, let num):
             stopRow(it, slot, num)
         case .blank(let part):
@@ -402,6 +373,56 @@ struct TripDayCard: View {
             nav.push(.stop(id: it.id))
         }
         .spotTarget("stop-row-\(it.id)", in: frames)
+    }
+}
+
+/// 站與站之間那一段路：左邊一條直的虛線（對齊種類圖示的中線，接起上下兩站），
+/// 右邊一顆淡色膠囊寫怎麼去、大概多久。跟站的列（白底、粗字站名）長得不一樣，看得出這是路上不是景點
+struct TripLegRow: View {
+    let mode: String?
+    let text: String
+
+    var body: some View {
+        HStack(spacing: T.Space.s3) {
+            LegLine()
+                .stroke(C.soft, style: StrokeStyle(lineWidth: T.Size.hairline * 2, lineCap: .round, dash: [T.Space.s1, T.Space.s1]))
+                .frame(width: T.Size.iconButton, height: T.Space.s8)
+                .accessibilityHidden(true)
+            HStack(spacing: T.Space.s1) {
+                Image(systemName: legSymbol(mode))
+                    .font(T.TypeScale.footnote.font)
+                    .foregroundStyle(C.strong)
+                    .accessibilityHidden(true)
+                DomyText(text, .footnote, tone: .strong, weight: .semibold, lines: 1)
+            }
+            .padding(.horizontal, T.Space.s3)
+            .padding(.vertical, T.Space.s1)
+            .background(C.tint, in: Capsule())
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("路上：\(text)")
+    }
+}
+
+/// 路線膠囊前面的小圖：走路、地鐵、計程車、火車或巴士。認不出來的用一般的路線圖
+func legSymbol(_ mode: String?) -> String {
+    guard let mode else { return "questionmark.circle" }
+    if mode.contains("走") || mode.contains("旁邊") { return "figure.walk" }
+    if mode.contains("計程車") { return "car.fill" }
+    if mode.contains("火車") { return "train.side.front.car" }
+    if mode.contains("地鐵") || mode.contains("捷運") { return "tram.fill" }
+    if mode.contains("公車") || mode.contains("巴士") { return "bus.fill" }
+    return "arrow.triangle.turn.up.right.diamond"
+}
+
+/// 一條直線，從上緣中間到下緣中間。畫成虛線接起上下兩站
+private struct LegLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p: Path = Path()
+        p.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        return p
     }
 }
 

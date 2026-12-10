@@ -176,7 +176,17 @@ enum PhotoStore {
             for it in b.items { out.formUnion(it.photos ?? []) }
         }
         for seed in s.seeds { out.formUnion(seed.stop?.photos ?? []) }
+        // 問 AI 時附的圖：對話還在就留著
+        var chats: [ChatMsg] = s.chat
+        for x in s.shelf { chats += x.chat }
+        for m in chats { out.formUnion(m.imgs ?? []) }
         return out
+    }
+
+    /// 讀成 base64（JPEG）。問 AI 附圖時用，讀不到是 nil
+    static func base64(_ ref: String) -> String? {
+        guard let data = try? Data(contentsOf: url(ref)) else { return nil }
+        return data.base64EncodedString()
     }
 
     /// 讀成可以直接塞進網頁的資料網址。做地圖網頁時用

@@ -48,6 +48,12 @@ class RadishUITestCase: XCTestCase {
     func launch(reset: Bool = true, _ extra: [String] = []) {
         app.launchArguments = (reset ? ["-uitest-reset"] : []) + ["-uitest"] + extra
         app.launch()
+        // 2026-12-10 起 app 打開在「今日」。原本的測試都從「這趟」開始，先切過去
+        let trip = tabButton("trip")
+        if trip.waitForExistence(timeout: 40), trip.isHittable, !trip.isSelected {
+            trip.tap()
+            _ = waitUntil(timeout: 5) { trip.isSelected }
+        }
     }
 
     /// 截圖檔名的開頭。流水號每條測試都從 1 開始，一個類別有很多條短測試時蓋掉這個，檔名才不會互蓋。
@@ -164,15 +170,31 @@ extension RadishUITestCase {
         requireVisible(query, "含「\(part)」的按鈕", timeout: timeout, file: file, line: line).tap()
     }
 
-    /// 分頁列那一格的名字：trip 這趟、ask 問 AI、trips 旅行。
+    /// 分頁列那一格的名字：today 今日、trip 這趟、guide 旅程須知、ask 問 AI 旅程、me 我。
     /// 分頁列是系統 TabView（2026-12-09 起），系統分頁按鈕設不了 identifier，用名字找
     func tabLabel(_ key: String) -> String {
         switch key {
+        case "today": return "今日"
         case "trip": return "這趟"
-        case "ask": return "問 AI"
-        case "trips": return "旅行"
+        case "guide": return "旅程須知"
+        case "ask": return "問 AI 旅程"
+        case "me": return "我"
         default: return key
         }
+    }
+
+    /// 「我」分頁裡的「我的旅行和下次再來」（2026-12-10 起旅行清單從分頁列搬到這裡）
+    func openTrips(file: StaticString = #filePath, line: UInt = #line) {
+        openTab("me", file: file, line: line)
+        let row = app.descendants(matching: .any).matching(identifier: "me-row-trips")
+        requireVisible(row, "我的旅行那一列", timeout: 10, file: file, line: line).tap()
+    }
+
+    /// 旅程須知分頁，切到某一段：檢查這趟、須知、代購、花費
+    func openGuide(_ part: String, file: StaticString = #filePath, line: UInt = #line) {
+        openTab("guide", file: file, line: line)
+        let seg = app.buttons.matching(named(part))
+        requireVisible(seg, "旅程須知的「\(part)」", timeout: 10, file: file, line: line).tap()
     }
 
     /// 系統分頁列上的那一格
@@ -205,7 +227,7 @@ extension RadishUITestCase {
         return top < keyboard.frame.minY - 1
     }
 
-    /// 點底部分頁列的那一格：trip 這趟、ask 問 AI、trips 旅行。
+    /// 點底部分頁列的那一格：today、trip、guide、ask、me。
     func openTab(
         _ key: String, timeout: TimeInterval = 15, file: StaticString = #filePath,
         line: UInt = #line

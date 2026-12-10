@@ -101,9 +101,8 @@ final class FormQCUITests: RadishUITestCase {
 
     func test02平常的我有住宿偏好() {
         launch(reset: true, ["-uitest-scene", "plan"])
-        let me: XCUIElement = idQuery("open-me").firstMatch
-        XCTAssertTrue(me.waitForExistence(timeout: 40), "沒看到平常的我的入口")
-        me.tap()
+        seeTabBar(timeout: 40)
+        openTab("me")
         let row: XCUIElement = scrollToSee(idQuery("me-row-stay"), "住宿偏好那一列")
         XCTAssertTrue(hasText("住宿偏好"), "那一列的字不是住宿偏好")
         shot("平常的我-住宿偏好")

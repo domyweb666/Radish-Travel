@@ -1,4 +1,5 @@
-// 從這趟推進的三頁：檢查這趟、須知、花費。原本是「行前」分頁的四段（.uiux/02-流程-暫定.md 5-4）。
+// 檢查這趟、須知、花費三頁，和放它們的旅程須知分頁（GuideScreen）。原本是「行前」分頁的四段（.uiux/02-流程-暫定.md 5-4）。
+// 2026-12-10 起它們是旅程須知分頁的四段；別處（今日、一站頁）要直接打開一段時還是可以推進單獨那一頁。
 // 裡面的內容沿用 PrepBefore、PrepThere、PrepBack、PrepCost；這個檔只放外框和「按天」那一段。
 // 同一層的第四頁「代購」在 ErrandsScreen.swift。
 // 線框：.uiux/03-線框/線框/Check.dc.html、Notes.dc.html、A18-Cost.dc.html
@@ -30,6 +31,12 @@ struct NoTrip: View {
 /// 檢查這趟：要先訂的、提醒、要辦的事、行李、不能帶進韓國的（S11）
 struct CheckScreen: View {
     @Environment(AppStore.self) private var store
+    /// true 是放在旅程須知分頁裡（上面是切換，不畫大標題）
+    private let embedded: Bool
+
+    init(embedded: Bool = false) {
+        self.embedded = embedded
+    }
 
     private func subtitle(_ trip: Trip) -> String {
         let range: String = tripRange(trip)
@@ -46,14 +53,22 @@ struct CheckScreen: View {
     }
 
     var body: some View {
-        Screen("檢查這趟") {
-            if let trip = store.s.trip {
-                DomyText(subtitle(trip), .subheadline, tone: .secondary)
-                    .padding(.top, -T.Space.s4)
-                PrepBefore()
-            } else {
-                NoTrip(message: "排好一趟之後，這裡會列出要先訂的、要辦的事和行李。")
+        if embedded {
+            inner
+        } else {
+            Screen("檢查這趟") {
+                inner
             }
+        }
+    }
+
+    @ViewBuilder private var inner: some View {
+        if let trip = store.s.trip {
+            DomyText(subtitle(trip), .subheadline, tone: .secondary)
+                .padding(.top, embedded ? 0 : -T.Space.s4)
+            PrepBefore()
+        } else {
+            NoTrip(message: "排好一趟之後，這裡會列出要先訂的、要辦的事和行李。")
         }
     }
 }
@@ -72,6 +87,12 @@ struct NotesScreen: View {
     @State private var picked: NotesPart?
     /// 按天那一段在看第幾天。nil 是旅途中的今天，不在旅途中是第 1 天
     @State private var noteDay: Int?
+    /// true 是放在旅程須知分頁裡（不畫大標題）
+    private let embedded: Bool
+
+    init(embedded: Bool = false) {
+        self.embedded = embedded
+    }
 
     private var today: Int? {
         if case .trip(let d)? = store.phase { return d }
@@ -105,20 +126,28 @@ struct NotesScreen: View {
     }
 
     var body: some View {
-        Screen("須知") {
-            Segmented(value: part, options: options) { (next: NotesPart) in
-                picked = next
+        if embedded {
+            inner
+        } else {
+            Screen("須知") {
+                inner
             }
-            switch part {
-            case .there:
-                PrepThere()
-            case .day:
-                if let trip = store.s.trip {
-                    byDay(trip)
-                }
-            case .back:
-                PrepBack()
+        }
+    }
+
+    @ViewBuilder private var inner: some View {
+        Segmented(value: part, options: options) { (next: NotesPart) in
+            picked = next
+        }
+        switch part {
+        case .there:
+            PrepThere()
+        case .day:
+            if let trip = store.s.trip {
+                byDay(trip)
             }
+        case .back:
+            PrepBack()
         }
     }
 
@@ -209,13 +238,77 @@ private struct NoteRow: View {
 /// 花費：每人大概花多少（估）、換算、記一筆（S14）。從更多進來，旅途中也從下一站卡下面進來
 struct CostScreen: View {
     @Environment(AppStore.self) private var store
+    /// true 是放在旅程須知分頁裡（不畫大標題）
+    private let embedded: Bool
+
+    init(embedded: Bool = false) {
+        self.embedded = embedded
+    }
 
     var body: some View {
-        Screen("花費") {
-            if store.s.trip != nil {
-                PrepCost()
-            } else {
-                NoTrip(message: "排好一趟之後，這裡會有每人大概要花多少。")
+        if embedded {
+            inner
+        } else {
+            Screen("花費") {
+                inner
+            }
+        }
+    }
+
+    @ViewBuilder private var inner: some View {
+        if store.s.trip != nil {
+            PrepCost()
+        } else {
+            NoTrip(message: "排好一趟之後，這裡會有每人大概要花多少，和換算。")
+        }
+    }
+}
+
+/* ---------- 旅程須知（分頁） ---------- */
+
+/// 旅程須知分頁上面那一排切換
+enum GuidePart: String, Hashable {
+    case check, notes, errands, cost
+}
+
+/// 旅程須知（分頁最上層）：檢查這趟、須知、代購、花費放在同一欄，上面切換。
+/// 2026-12-10 多米改版清單第 3 項：「檢查這趟，須知，代購，要自己一個選單」。原本是這趟標題下面的三顆入口
+struct GuideScreen: View {
+    @Environment(AppStore.self) private var store
+    @Environment(Nav.self) private var nav
+
+    /// 沒點過時照這趟走到哪決定：還沒出發先看檢查這趟，旅途中看須知，回來之後看花費
+    private var auto: GuidePart {
+        switch store.phase {
+        case .trip?: return .notes
+        case .done?: return .cost
+        default: return .check
+        }
+    }
+
+    private var part: GuidePart {
+        return nav.guidePart ?? auto
+    }
+
+    private let options: [(GuidePart, String)] = [
+        (GuidePart.check, "檢查這趟"), (GuidePart.notes, "須知"), (GuidePart.errands, "代購"), (GuidePart.cost, "花費"),
+    ]
+
+    var body: some View {
+        Screen("旅程須知", actions: { TopActions() }) {
+            Segmented(value: part, options: options) { (next: GuidePart) in
+                nav.guidePart = next
+            }
+            .accessibilityIdentifier("guide-parts")
+            switch part {
+            case .check:
+                CheckScreen(embedded: true)
+            case .notes:
+                NotesScreen(embedded: true)
+            case .errands:
+                ErrandsScreen(embedded: true)
+            case .cost:
+                CostScreen(embedded: true)
             }
         }
     }

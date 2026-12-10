@@ -258,7 +258,7 @@ final class SceneUITests: RadishUITestCase {
 
     func test07旅行分頁與去過的那一趟() {
         openScene("trips")
-        openTab("trips")
+        openTrips()
         see("trip-card-current")
         pause()
         shot("旅行-其他排好的")
@@ -364,12 +364,7 @@ final class SceneUITests: RadishUITestCase {
         shot("路線-照這樣改之後的提示條")
     }
 
-    /* ---------- 這趟：每一天連續排、地圖和分頁黏在上面（QC-0013 #98、#107） ---------- */
-
-    /// 天數分頁那一排的下緣
-    private func tabsBottom() -> CGFloat {
-        return byId("day-tab-1").frame.maxY
-    }
+    /* ---------- 這趟：一次看一天，點分頁換天（2026-12-10 起拿掉一路滑） ---------- */
 
     /// 現在標到第幾天。都沒標到是 nil
     private func selectedDay(_ days: Int) -> Int? {
@@ -379,35 +374,24 @@ final class SceneUITests: RadishUITestCase {
         return nil
     }
 
-    func test42這趟往下捲換天() {
+    func test42這趟點分頁換天() {
         openScene("plan")
         see("open-map")
         see("day-head-1")
         pause(2)
         shot("最上面-地圖與天數分頁")
         XCTAssertFalse(byId("talk-input").exists, "這趟分頁最下面不該再有講的那一列")
-        XCTAssertLessThan(byId("open-map").frame.maxY, tabsBottom(), "地圖要在天數分頁上面")
+        XCTAssertLessThan(byId("open-map").frame.maxY, byId("day-tab-1").frame.maxY, "地圖要在天數分頁上面")
         XCTAssertEqual(selectedDay(5), 1, "一打開要標第 1 天")
-        // 往下捲：地圖和分頁停在上面，一天接一天，捲到哪天標到哪天
-        var seen: Set<Int> = []
-        for index in 1...6 {
-            drag(0.75, 0.3)
-            pause()
-            shot("往下捲\(index)")
-            if let d = selectedDay(5) { seen.insert(d) }
-            XCTAssertGreaterThanOrEqual(byId("open-map").frame.minY, 44, "往下捲之後地圖沒有黏在上面")
-        }
-        XCTAssertTrue(seen.contains { (d: Int) -> Bool in d > 1 }, "往下捲了六次，分頁還停在第 1 天")
-        // 點分頁：捲到那一天，那天的第一行接在分頁下面
+        XCTAssertFalse(byId("day-head-2").exists, "一次只看一天，第 2 天不該排在下面")
+        // 點分頁：換成那一天，其他天不在頁面上
         byId("day-tab-4").tap()
-        // 捲過去之後 app 會量落點再修（最多兩次、一次隔 0.6 秒），等它停穩再量
-        pause(3)
+        pause(2)
         shot("點了第4天")
         XCTAssertEqual(selectedDay(5), 4, "點了第 4 天，分頁沒有標到第 4 天")
-        let head: CGFloat = byId("day-head-4").frame.minY
-        XCTAssertGreaterThanOrEqual(head, tabsBottom() - 2, "第 4 天那一行被黏在上面的那一塊蓋住")
-        XCTAssertLessThan(head, tabsBottom() + 48, "點了第 4 天，第 4 天沒有接在分頁下面")
-        // 分頁列把第 4 天捲到中間，第 1 天在畫面左邊外面：先往右滑分頁列，跟手指一樣
+        XCTAssertTrue(see("day-head-4").exists, "點了第 4 天，沒看到第 4 天")
+        XCTAssertFalse(byId("day-head-1").exists, "點了第 4 天，第 1 天還在")
+        // 分頁列把第 4 天捲到中間，第 1 天可能在畫面左邊外面：先往右滑分頁列
         let first: XCUIElement = byId("day-tab-1")
         for _ in 0..<3 where !(placed(first.frame) && first.frame.minX >= 0 && first.isHittable) {
             byId("day-tab-4").swipeRight()
@@ -417,17 +401,16 @@ final class SceneUITests: RadishUITestCase {
         pause(2)
         shot("點回第1天")
         XCTAssertEqual(selectedDay(5), 1, "點了第 1 天，分頁沒有標回第 1 天")
+        XCTAssertTrue(see("day-head-1").exists, "點回第 1 天，沒看到第 1 天")
     }
 
-    func test43旅途中打開捲到今天() {
+    func test43旅途中打開就是今天() {
         openScene("trip")
         see("next-pull")
         pause(2)
         shot("旅途中-打開就是今天")
         XCTAssertEqual(selectedDay(8), 2, "旅途中第 2 天打開，分頁要標第 2 天")
-        let head: CGFloat = byId("day-head-2").frame.minY
-        XCTAssertGreaterThanOrEqual(head, tabsBottom() - 2, "今天那一行被黏在上面的那一塊蓋住")
-        XCTAssertLessThan(head, tabsBottom() + 48, "旅途中打開沒有捲到今天")
+        let head: CGFloat = see("day-head-2").frame.minY
         XCTAssertGreaterThan(byId("next-pull").frame.minY, head, "下一站要接在今天那一行下面")
         // 點地圖開這一天的路線
         byId("open-map").tap()
@@ -440,7 +423,7 @@ final class SceneUITests: RadishUITestCase {
 
     func test16金鑰頁() {
         openScene("plan")
-        see("open-me").tap()
+        openTab("me")
         tapId("me-row-claude")
         see("me-claude-input")
         pause()
@@ -449,7 +432,7 @@ final class SceneUITests: RadishUITestCase {
 
     func test17連電腦頁() {
         openScene("plan", ["-uitest-dest", "bridge"])
-        see("open-me").tap()
+        openTab("me")
         tapId("me-row-bridge")
         see("me-bridge-input")
         pause()
@@ -656,9 +639,9 @@ final class SceneUITests: RadishUITestCase {
         shot("深色大字-給司機看")
     }
 
-    /// 從這趟推進檢查這趟，一頁一頁截
+    /// 旅程須知分頁的檢查這趟，一頁一頁截
     private func checkShots(_ title: String, _ count: Int) {
-        see("open-check").tap()
+        openGuide("檢查這趟")
         pause()
         shot(title)
         for index in 1...count {
@@ -679,8 +662,7 @@ final class SceneUITests: RadishUITestCase {
     /// 提示條還在時那站留在原位、訂票那段還在；右邊站名進那一站
     func test44旅途中檢查這趟_圓圈標訂好了可以復原() {
         openScene("book-trip")
-        toTop()
-        see("open-check").tap()
+        openGuide("檢查這趟")
         pause()
         shot("旅途中-檢查這趟")
         // 出發前的事收成一行，不攤開、不寫做了幾件
@@ -732,9 +714,7 @@ final class SceneUITests: RadishUITestCase {
         bring("stop-open")
         shot("期限後-N首爾塔-開放")
         goBack()
-        // 每一天都排在同一頁，第 2 天離最上面比較遠
-        toTop()
-        see("open-check").tap()
+        openGuide("檢查這趟")
         pause()
         bring("check-c2")
         pause()
@@ -743,7 +723,7 @@ final class SceneUITests: RadishUITestCase {
 
     func test31須知按天() {
         openScene("book")
-        see("open-notes").tap()
+        openGuide("須知")
         pause()
         tapButton("按天")
         tapId("day-tab-2")
@@ -946,10 +926,14 @@ final class SceneUITests: RadishUITestCase {
         see("chat-input")
         pause()
         shot("深色-問AI")
-        openTab("trips")
+        openTrips()
         see("trip-card-current")
         pause()
-        shot("深色-旅行")
+        shot("深色-我的旅行")
+        openTab("today")
+        see("today-focus")
+        pause()
+        shot("深色-今日")
     }
 
     func test20大字級的這趟() {

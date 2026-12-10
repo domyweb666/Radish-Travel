@@ -46,17 +46,29 @@ private struct TalkBullet: View {
     }
 }
 
-/// 我說的那一句：靠右、產品色
+/// 我說的那一句：靠右、產品色。附了圖的，圖排在那句上面
 struct TalkMine: View {
     let text: String
+    var imgs: [String]? = nil
 
     var body: some View {
-        DomyText(text, .body, tone: .onAccent)
-            .padding(.vertical, T.Space.s3)
-            .padding(.horizontal, T.Space.s4)
-            .background(C.accent, in: RoundedRectangle(cornerRadius: T.Radius.xl, style: .continuous))
-            .padding(.leading, T.Space.s12)
-            .frame(maxWidth: .infinity, alignment: .trailing)
+        VStack(alignment: .trailing, spacing: T.Space.s2) {
+            if let imgs, !imgs.isEmpty {
+                HStack(spacing: T.Space.s2) {
+                    ForEach(imgs, id: \.self) { (ref: String) in
+                        PhotoThumb(ref: ref, edge: T.Size.heroButton / 2)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("附了 \(imgs.count) 張圖")
+            }
+            DomyText(text, .body, tone: .onAccent)
+                .padding(.vertical, T.Space.s3)
+                .padding(.horizontal, T.Space.s4)
+                .background(C.accent, in: RoundedRectangle(cornerRadius: T.Radius.xl, style: .continuous))
+        }
+        .padding(.leading, T.Space.s12)
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }
 
@@ -571,7 +583,7 @@ struct ReplySheet: View {
     @ViewBuilder private func round(_ me: Int) -> some View {
         let m: ChatMsg = store.s.chat[me]
         let after: [Int] = Array((me + 1)..<store.s.chat.count)
-        TalkMine(text: m.t)
+        TalkMine(text: m.t, imgs: m.imgs)
         if let code = m.failed {
             failed(me, code)
         } else if after.isEmpty {

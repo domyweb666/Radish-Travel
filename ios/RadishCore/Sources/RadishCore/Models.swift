@@ -330,6 +330,7 @@ struct ChatMsg: Codable, Hashable, Sendable {
     var undo: String?  // 這一輪改動在復原紀錄裡的記號。還是最後一步時才能「復原這次」
     var undone: Bool?  // 這一輪按過「復原這次」了
     var wish: Bool?  // true：我說的這句就是開一趟時寫的「想怎麼玩」，講的是整趟
+    var imgs: [String]?  // 我說的這句附的圖（截圖、照片）的檔名。2026-12-10 加的，舊檔沒有
 }
 
 /// 排好了、先放在一邊的一趟。行程、對話、要先訂的勾選都跟著它

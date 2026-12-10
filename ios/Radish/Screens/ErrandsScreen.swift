@@ -30,15 +30,28 @@ struct ErrandsScreen: View {
     /// 正在改的那一列打到一半的字
     @State private var edit: ErrandDraft = ErrandDraft()
 
-    init() {}
+    /// true 是放在旅程須知分頁裡（不畫大標題）
+    private let embedded: Bool
+
+    init(embedded: Bool = false) {
+        self.embedded = embedded
+    }
 
     var body: some View {
-        Screen("代購") {
-            if let trip = store.s.trip {
-                content(trip)
-            } else {
-                NoTrip(message: "排好一趟之後，可以在這裡記別人託你買的東西。")
+        if embedded {
+            inner
+        } else {
+            Screen("代購") {
+                inner
             }
+        }
+    }
+
+    @ViewBuilder private var inner: some View {
+        if let trip = store.s.trip {
+            content(trip)
+        } else {
+            NoTrip(message: "排好一趟之後，可以在這裡記別人託你買的東西。")
         }
     }
 
@@ -49,7 +62,7 @@ struct ErrandsScreen: View {
         let names: [String] = errandNames(list)
         if let line = errandsLine(list) {
             DomyText(line, .subheadline, tone: .secondary, numeric: true)
-                .padding(.top, -T.Space.s4)
+                .padding(.top, embedded ? 0 : -T.Space.s4)
                 .accessibilityIdentifier("errands-left")
         }
         if list.isEmpty {

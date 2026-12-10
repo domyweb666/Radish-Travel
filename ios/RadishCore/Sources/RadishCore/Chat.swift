@@ -925,8 +925,9 @@ func carryAILog(_ next: inout AppState, _ old: AppState) {
     syncAIUsed(&next)
 }
 
-/// 走哪條路看 aiRoute。dest 是使用者同意過的那個地方：跟現在會送去的不一樣就不送
-func askAI(_ prompt: String, _ dest: AIDest) async throws -> BrainOut {
+/// 走哪條路看 aiRoute。dest 是使用者同意過的那個地方：跟現在會送去的不一樣就不送。
+/// images 是附的圖（JPEG 的 base64）。連電腦的 CLI 沒有看圖的工具，送之前 app 就擋下來，這裡不送圖
+func askAI(_ prompt: String, _ dest: AIDest, images: [String] = []) async throws -> BrainOut {
     // 路和金鑰先抓下來，後面都用這一份，等回覆時改設定也不會換地方
     let key: String = CLAUDE_KEY
     guard let route = aiRoute(), aiDestOf(route) == dest else { throw AskError.destChanged }
@@ -938,10 +939,20 @@ func askAI(_ prompt: String, _ dest: AIDest) async throws -> BrainOut {
             throw AskError.bridgeAuth
         }
     case .key:
-        return try await askClaude(prompt, key)
+        return try await askClaude(prompt, key, images: images)
     case .server:
-        return try await askRemote(prompt, route.url)
+        return try await askRemote(prompt, route.url, images: images)
     }
+}
+
+/// 送給 Claude 的那一則：沒有圖就是一段字；有圖就是圖在前、字在後的幾塊（Messages API 的 content 陣列）
+func claudeContent(_ prompt: String, _ images: [String]) -> Any {
+    if images.isEmpty { return prompt }
+    var out: [[String: Any]] = images.map { (b64: String) -> [String: Any] in
+        return ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": b64]]
+    }
+    out.append(["type": "text", "text": prompt])
+    return out
 }
 
 /// clock 是按下送出那一刻的「現在」。沒給（舊的測試）就不講現在、不標日期。
@@ -1192,14 +1203,14 @@ private func claudeError(_ status: Int, _ body: Data) -> AskError {
 
 /// 直接問 Claude（Messages API）。提示詞跟送後端的一樣，Claude 回的文字裡有一個 {reply, ops} 的 JSON。
 /// 這是聊天用的短回覆，effort 用 low；被安全檢查擋下時讓 Anthropic 自動換模型（fallbacks: default）
-func askClaude(_ prompt: String, _ key: String) async throws -> BrainOut {
+func askClaude(_ prompt: String, _ key: String, images: [String] = []) async throws -> BrainOut {
     guard let url = URL(string: CLAUDE_URL) else { throw AskError.badURL }
     let payload: [String: Any] = [
         "model": CLAUDE_MODEL,
         "max_tokens": 16000,
         "output_config": ["effort": "low"],
         "fallbacks": "default",
-        "messages": [["role": "user", "content": prompt]],
+        "messages": [["role": "user", "content": claudeContent(prompt, images)]],
     ]
     let got: (body: Data, status: Int?) = try await postJSON(url, claudeHeaders(key, fallback: true), payload)
     let status: Int = got.status ?? 0
@@ -1258,10 +1269,13 @@ func checkClaudeKey(_ key: String) async throws {
     if !(status >= 200 && status < 300) { throw claudeError(status, got.body) }
 }
 
-/// 送到自己的後端。後端要回 {reply, ops}，或是 {text: "…含 JSON 的文字…"}
-func askRemote(_ prompt: String, _ endpoint: String = AI_ENDPOINT) async throws -> BrainOut {
+/// 送到自己的後端。後端要回 {reply, ops}，或是 {text: "…含 JSON 的文字…"}。
+/// 附了圖就多一個 images（JPEG 的 base64 陣列），後端自己轉給看得到圖的模型
+func askRemote(_ prompt: String, _ endpoint: String = AI_ENDPOINT, images: [String] = []) async throws -> BrainOut {
     guard let url = URL(string: endpoint) else { throw AskError.badURL }
-    let got: (body: Data, status: Int?) = try await postJSON(url, [:], ["prompt": prompt])
+    var body: [String: Any] = ["prompt": prompt]
+    if !images.isEmpty { body["images"] = images }
+    let got: (body: Data, status: Int?) = try await postJSON(url, [:], body)
     if let status = got.status, !(status >= 200 && status < 300) {
         throw AskError.http(status)
     }
