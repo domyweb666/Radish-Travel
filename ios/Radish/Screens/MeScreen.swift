@@ -42,6 +42,7 @@ struct MeScreen: View {
         if root {
             tripsSection
         }
+        kindSection
         usualSection
         learnedSection
         budgetSection
@@ -60,6 +61,45 @@ struct MeScreen: View {
                 nav.push(.trips)
             }
             .accessibilityIdentifier("me-row-trips")
+            SettingsRow("去過的地方", value: worldValue) {
+                nav.push(.world)
+            }
+            .accessibilityIdentifier("me-row-world")
+            SettingsRow("成就", value: milestoneLine(milestones(store.s))) {
+                nav.push(.achievements)
+            }
+            .accessibilityIdentifier("me-row-achievements")
+        }
+    }
+
+    private var worldValue: String {
+        let list: [WorldCountry] = worldOf(store.s)
+        if list.isEmpty { return "還沒有" }
+        let cities: Int = list.reduce(0) { (n: Int, c: WorldCountry) -> Int in n + c.cities.count }
+        return "\(list.count) 個國家、\(cities) 個城市"
+    }
+
+    /// 旅遊類型：個人遊、親子遊、情侶、朋友多人各一套平常的我，選哪一種下面就是那一套
+    private var kindSection: some View {
+        let now: TripKind = store.s.kind
+        let tail: String = store.s.trip != nil ? "換了之後，回「這趟」可以照新的那一套重排。" : ""
+        return DomySection(
+            "旅遊類型",
+            footer: "每一種各有一套平常的我，下面改的是「\(TRIP_KIND[need: now])」那一套。第一次換到某一種，先照現在這一套抄一份。\(tail)"
+        ) {
+            ChipRow {
+                ForEach(TripKind.allCases, id: \.self) { (k: TripKind) in
+                    Chip(TRIP_KIND[need: k], selected: now == k) {
+                        if k == now { return }
+                        Haptic.select()
+                        store.act(undoable: true) { (d: inout AppState) -> String? in
+                            switchKind(&d, k) ? "換成「\(TRIP_KIND[need: k])」那一套平常的我。" : nil
+                        }
+                    }
+                    .accessibilityIdentifier("me-kind-\(k.rawValue)")
+                }
+            }
+            .padding(.vertical, T.Space.s3)
         }
     }
 
@@ -120,7 +160,7 @@ struct MeScreen: View {
 
     private var usualSection: some View {
         let tail: String = store.s.trip != nil ? "改了之後，回「這趟」可以照新的重排。" : ""
-        return DomySection(root ? "平常的我" : nil, footer: "設一次，之後每趟都照這個排。\(tail)") {
+        return DomySection(root ? "平常的我（\(TRIP_KIND[need: store.s.kind])）" : TRIP_KIND[need: store.s.kind], footer: "設一次，之後每趟都照這個排。\(tail)") {
             row("旅行回來想怎樣", purposeText, .purposes)
             row("一天排多滿", MeOptions.label(MeOptions.pace, st.pace), .pace)
             row("吃的偏好", foodText, .food)

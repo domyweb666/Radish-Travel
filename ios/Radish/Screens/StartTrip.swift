@@ -188,6 +188,10 @@ struct StartTrip: View {
         // 沒寫 undoable，提示條不放「復原」；換了一趟，act 照樣會留一步。
         // 有寫那句的話，同一下還要升半頁，兩個動畫不要撞在一起
         store.act(animated: wish == nil) { (d: inout AppState) -> String? in
+            // 選了跟誰去：先換成那一種的平常的我，下面照那一套排
+            if let k = filled.kind {
+                switchKind(&d, k)
+            }
             if isFirst {
                 var play: [Cat: Int] = [:]
                 for k in likes {
@@ -202,7 +206,8 @@ struct StartTrip: View {
             let draft: TripDraft = TripDraft(
                 tweaks: filled.cleanTweaks, city: "seoul", base: filled.base,
                 stayName: filled.cleanStayName, name: filled.cleanName, cover: filled.cover,
-                start: start, days: days, arrive: arrive, leave: leave, people: people
+                start: start, days: days, arrive: arrive, leave: leave, people: people,
+                kind: filled.kind ?? d.kind
             )
             // 以前收起來的旅行裡去過的，這趟往後排；一個都沒有就是第一次來，熱門的先排
             var trip: Trip = generate(draft, d.settings, visited: visitedOf(d.baskets))
@@ -217,7 +222,7 @@ struct StartTrip: View {
             d.checks = kept
             d.settingsDirty = false
             d.debugDay = nil
-            return "排好了。每一站下面那行，是為什麼排它。"
+            return filled.kind.map { (k: TripKind) -> String in "排好了，照「\(TRIP_KIND[need: k])」那一套平常的我排的。" } ?? "排好了。"
         }
         store.startDraft = StartDraft()
         // 行程已經有了，再問那句。送不送得出去都不影響行程

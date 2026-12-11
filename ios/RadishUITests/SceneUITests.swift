@@ -947,4 +947,25 @@ final class SceneUITests: RadishUITestCase {
             shot("大字-這趟-往下捲\(index)")
         }
     }
+
+    /* ---------- 2026-12-10 改版第二批：去過的地方、成就、旅遊類型 ---------- */
+
+    func test44去過的地方成就和旅遊類型() {
+        openScene("trips")
+        openTab("me")
+        scrollToSee(idQuery("me-row-world"), "去過的地方那一列").tap()
+        see("world-line")
+        pause()
+        shot("去過的地方")
+        goBack()
+        scrollToSee(idQuery("me-row-achievements"), "成就那一列").tap()
+        see("achievements-line")
+        pause()
+        shot("成就")
+        goBack()
+        scrollToSee(idQuery("me-kind-family"), "旅遊類型的親子遊").tap()
+        seeText("「親子遊」那一套")
+        pause()
+        shot("換成親子遊")
+    }
 }

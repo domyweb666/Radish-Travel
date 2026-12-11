@@ -152,6 +152,7 @@ struct TripDraft: Codable, Hashable, Sendable {
     var arrive: Part
     var leave: Part
     var people: Int
+    var kind: TripKind?  // 這趟跟誰去。沒選是 nil
 }
 
 /// 一筆花費記的是哪一種錢。存檔裡不另外存這一欄：有 twd 的是台幣，其他都是韓元（舊檔也都是韓元）
@@ -199,6 +200,7 @@ struct Trip: Codable, Hashable, Sendable {
     var wishOff: WishOff?  // 那句還沒送，使用者自己拿掉了，或改過字才講。沒有這回事是 nil，舊檔也沒有
     var pool: [String]?  // 這趟的順路清單：自己加的、不排時間，有空再去。重排、放一邊都留著。空的是 nil，舊檔沒有
     var errands: [Errand]?  // 代購清單：別人託這趟幫買的東西。重排、放一邊都留著。空的是 nil，舊檔沒有
+    var kind: TripKind?  // 這趟跟誰去，照哪一套平常的我排的。2026-12-10 加的，舊檔沒有（當成個人遊）
 }
 
 /// 代購清單的一列：誰託的、買什麼、幾個、買了沒。不算進花費（定稿不做記帳）
@@ -241,6 +243,12 @@ struct Settings: Codable, Hashable, Sendable {
     var wake: Wake = .normal
     var move: Move = .transit
     var tuned: Bool = false  // 使用者自己回答過偏好了嗎
+}
+
+/// 這趟跟誰去。每一種各存一套平常的我（AppState.kind、kindSettings），開一趟時選，排的時候照那一套。
+/// 2026-12-10 多米：「平常的我應該要設成類別，可以選個人遊、親子遊、情侶、多人朋友一起玩」
+enum TripKind: String, Codable, CaseIterable, CodingKeyRepresentable, Sendable {
+    case solo, family, couple, friends
 }
 
 extension Settings {
@@ -376,6 +384,8 @@ struct AppState: Codable, Hashable, Sendable {
     var remind: Bool = false  // 出發前提醒還沒訂的站（本機通知）
     var debugDay: Int?  // 測試用：假裝今天是第幾天
     var aiLog: [String: Int] = [:]  // 每一趟問了 AI 幾句，用 Trip.id 記。不進復原紀錄，所以復原退不掉
+    var kind: TripKind = .solo  // settings 是哪一種旅行的平常的我。舊檔只有一套，當成個人遊
+    var kindSettings: [TripKind: Settings] = [:]  // 其他種旅行的平常的我。現在這一種在 settings，不在這裡
 }
 
 extension AppState {
@@ -401,6 +411,9 @@ extension AppState {
         out.remind = try box.decodeIfPresent(Bool.self, forKey: .remind) ?? false
         out.debugDay = try box.decodeIfPresent(Int.self, forKey: .debugDay)
         out.aiLog = try box.decodeIfPresent([String: Int].self, forKey: .aiLog) ?? [:]
+        // 這兩欄讀不懂就當成只有一套，不要讓整包讀不回來
+        out.kind = (try? box.decodeIfPresent(TripKind.self, forKey: .kind)) ?? .solo
+        out.kindSettings = (try? box.decodeIfPresent([TripKind: Settings].self, forKey: .kindSettings)) ?? [:]
         // 舊檔的順路清單不分趟：有現在這趟就放進這趟，沒有就先留著
         movePool(&out)
         moveErrands(&out)

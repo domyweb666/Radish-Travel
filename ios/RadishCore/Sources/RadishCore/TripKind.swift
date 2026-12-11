@@ -1,0 +1,46 @@
+// 旅行類型：個人遊、親子遊、情侶、朋友多人，每一種各存一套平常的我。
+// 2026-12-10 多米：「平常的我應該要設成類別，就是可以選個人遊，或是親子遊或是情侶多人朋友一起玩。有不同類型可以設定」
+// 現在這一種的那一套放在 AppState.settings（排行程、問 AI 都照它），其他種放在 kindSettings。
+// 第一次切到某一種時，從現在這一套複製一份當起點，不用從頭填。
+// 「從行程學到的」（以後不排）是人學到的，不分哪一種旅行，切換時跟著走。
+import Foundation
+
+let TRIP_KIND: [TripKind: String] = [
+    .solo: "個人遊",
+    .family: "親子遊",
+    .couple: "情侶",
+    .friends: "朋友多人",
+]
+
+/// 這種旅行通常幾個人。開一趟時還沒選人數，選了類型就先幫忙填
+let TRIP_KIND_PEOPLE: [TripKind: Int] = [.solo: 1, .couple: 2]
+
+/// 切到另一種旅行的平常的我。有現在這趟、而這趟不是那一種的話，標成設定改過（回這趟可以照新的重排）。
+/// 回 false 是本來就是那一種，什麼都沒動
+@discardableResult
+func switchKind(_ d: inout AppState, _ to: TripKind) -> Bool {
+    if d.kind == to { return false }
+    let from: TripKind = d.kind
+    d.kindSettings[from] = d.settings
+    var next: Settings = d.kindSettings[to] ?? d.settings
+    next.learned = d.settings.learned
+    d.kindSettings[to] = nil
+    d.settings = next
+    d.kind = to
+    if let t = d.trip, (t.kind ?? TripKind.solo) != to {
+        d.settingsDirty = true
+    }
+    return true
+}
+
+/// 某一種旅行的那一套平常的我。現在這一種回 settings；還沒設過的回 nil
+func settingsOf(_ s: AppState, _ kind: TripKind) -> Settings? {
+    if kind == s.kind { return s.settings }
+    return s.kindSettings[kind]
+}
+
+/// 送給 AI 的一句：這趟是什麼樣的旅行。舊檔、沒選的不講
+func kindLine(_ t: Trip) -> String {
+    guard let k = t.kind else { return "" }
+    return "這趟是\(TRIP_KIND[need: k])。"
+}

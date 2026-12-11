@@ -1030,7 +1030,7 @@ func aiPrompt(
     }
 
     let nowText: String = nowLine(t, clock)
-    var mid: String = "\n\n使用者的習慣：\(habit)。這趟 \(people) 人，\(t.start) 出發。\(tweakLine)"
+    var mid: String = "\n\n使用者的習慣：\(habit)。這趟 \(people) 人，\(t.start) 出發。\(kindLine(t))\(tweakLine)"
     if !nowText.isEmpty { mid += "\n" + nowText }
     if !focus.isEmpty { mid += "\n" + focus }
     mid += "\n\n目前行程（方括號裡是 id）：\n\(plan)\n還沒用到的候選：\n\(cand)"

@@ -467,6 +467,6 @@ private func generateBody(
     return Trip(
         tweaks: d.tweaks, city: d.city, base: d.base, stayName: d.stayName, name: d.name, cover: d.cover,
         start: d.start, days: d.days, arrive: d.arrive, leave: d.leave, people: d.people,
-        slots: slots, flight: 0, spend: nil, rate: nil
+        slots: slots, flight: 0, spend: nil, rate: nil, kind: d.kind
     )
 }

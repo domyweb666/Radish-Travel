@@ -79,6 +79,12 @@ struct AskScreen: View {
                 TopActions()
                 DomyText("問 AI 旅程", .largeTitle)
                     .accessibilityAddTraits(.isHeader)
+                // 這趟問最多的是什麼（照字猜的分類）。問不到幾句不顯示，收起來之後在去過的那一趟也看得到
+                if store.s.trip != nil, let top = askSummaryLine(store.s.chat) {
+                    DomyText(top, .footnote, tone: .secondary, lines: 2)
+                        .accessibilityLabel(top + "照你問的字猜的分類。")
+                        .accessibilityIdentifier("ask-top")
+                }
             }
             .padding(.horizontal, T.Size.screenMargin)
             if let trip = store.s.trip {

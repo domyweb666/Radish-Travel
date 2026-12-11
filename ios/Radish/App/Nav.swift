@@ -28,6 +28,10 @@ enum Push: Hashable {
     case stop(id: String)
     /// 去過的那一趟（S20，線框 A16）：現在這趟，或某一趟已經收起來的
     case visited(AlbumSource)
+    /// 去過的地方（設計稿 QC-0013「去過 2」）：地圖一張卡，下面照國家、城市分。從「我」進來
+    case world
+    /// 成就：只有里程碑。從「我」進來
+    case achievements
 }
 
 /// 跟 AI 講的那一列在看哪裡（輸入列左邊的小標）。這一天的最下面是 .day，一站的最下面是 .stop
@@ -159,6 +163,10 @@ struct PushPage: View {
                 StopScreen(id: id)
             case .visited(let source):
                 VisitedScreen(source: source)
+            case .world:
+                WorldScreen()
+            case .achievements:
+                AchievementsScreen()
             }
         }
         .toolbarBackground(C.canvas, for: .navigationBar)

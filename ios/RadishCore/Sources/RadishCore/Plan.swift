@@ -834,7 +834,7 @@ func hotelPt(_ st: Settings, _ t: Trip? = nil) -> HotelPt {
 func draftOf(_ t: Trip) -> TripDraft {
     return TripDraft(
         tweaks: t.tweaks, city: t.city, base: t.base, stayName: t.stayName, name: t.name, cover: t.cover,
-        start: t.start, days: t.days, arrive: t.arrive, leave: t.leave, people: t.people
+        start: t.start, days: t.days, arrive: t.arrive, leave: t.leave, people: t.people, kind: t.kind
     )
 }
 
