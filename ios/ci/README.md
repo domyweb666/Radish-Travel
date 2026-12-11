@@ -67,7 +67,7 @@ git tag tf-11 && git push origin tf-11
 
 標籤不能重複，2026-12-09 已經用到 `tf-10`，下一版就 `tf-11`、`tf-12`。用到哪一號可以跑 `git tag -l "tf-*"` 看。平常推程式不會出 TestFlight 版本，只跑檢查線。
 
-十五到二十分鐘後，手機上的 TestFlight 會出現「蘿蔔旅行」。版本號照 `ios/project.yml` 的 `MARKETING_VERSION`，現在是 `0.8.0`，要換版號就改那一行；後面括號裡的數字是這條工作流跑的第幾次。
+十五到二十分鐘後，手機上的 TestFlight 會出現「蘿蔔旅行」。版本號照 `ios/project.yml` 的 `MARKETING_VERSION`，現在是 `0.9.0`，要換版號就改那一行；後面括號裡的數字是這條工作流跑的第幾次。
 
 第一次送，Apple 可能會寄信問出口合規或缺什麼說明，把信轉給我看。
 
