@@ -1,4 +1,4 @@
-// 平常的我（從每個分頁右上角推進）：設一次，每趟照這個排；送給 AI 的資料（可以收回）、備份、測試用的開關。
+// 我（分頁最上層）／平常的我（推進頁）：設一次，每趟照這個排；我的旅行、下次再來也收在這裡（原本的旅行分頁）；送給 AI 的資料（可以收回）、備份、測試用的開關。
 // 主畫面只是一張清單，每列寫著現在的值；點一列才打開那一項來改（那些卡在 MeEditors.swift）。
 // 對應 mobile/src/screens/MeScreen.tsx。
 import SwiftUI
@@ -6,28 +6,100 @@ import UIKit
 
 struct MeScreen: View {
     @Environment(AppStore.self) private var store
+    @Environment(Nav.self) private var nav
     @State private var editing: MeEditing?
     @State private var backup: String = ""
     @State private var importErr: String?
+    /// true 是「我」分頁的最上層：標題叫「我」，上面多一區我的旅行。從別處推進來的是平常的我
+    private let root: Bool
 
-    init() {}
+    init(root: Bool = false) {
+        self.root = root
+    }
 
     private var st: Settings { store.s.settings }
 
     var body: some View {
-        Screen("平常的我") {
-            usualSection
-            learnedSection
-            budgetSection
-            dataSection
-            if let trip = store.s.trip {
-                debugSection(trip)
+        Group {
+            if root {
+                Screen("我", actions: { TopActions() }) {
+                    sections
+                }
+            } else {
+                Screen("平常的我") {
+                    sections
+                }
             }
         }
         .sheet(item: $editing, onDismiss: { importErr = nil }) { (kind: MeEditing) in
             MeEditorSheet(kind: kind, backup: $backup, importErr: $importErr, close: { editing = nil })
                 .environment(store)
                 .tint(C.accent)
+        }
+    }
+
+    @ViewBuilder private var sections: some View {
+        if root {
+            tripsSection
+        }
+        kindSection
+        usualSection
+        learnedSection
+        budgetSection
+        dataSection
+        if let trip = store.s.trip {
+            debugSection(trip)
+        }
+    }
+
+    /// 我的旅行：現在這趟、其他排好的、去過的、下次再來（原本的旅行分頁，點進去看）
+    private var tripsSection: some View {
+        let count: Int = (store.s.trip == nil ? 0 : 1) + store.s.shelf.count + store.s.baskets.count
+        let value: String = count == 0 ? "還沒有" : "\(count) 趟"
+        return DomySection("我的旅行") {
+            SettingsRow("我的旅行和下次再來", value: value) {
+                nav.push(.trips)
+            }
+            .accessibilityIdentifier("me-row-trips")
+            SettingsRow("去過的地方", value: worldValue) {
+                nav.push(.world)
+            }
+            .accessibilityIdentifier("me-row-world")
+            SettingsRow("成就", value: milestoneLine(milestones(store.s))) {
+                nav.push(.achievements)
+            }
+            .accessibilityIdentifier("me-row-achievements")
+        }
+    }
+
+    private var worldValue: String {
+        let list: [WorldCountry] = worldOf(store.s)
+        if list.isEmpty { return "還沒有" }
+        let cities: Int = list.reduce(0) { (n: Int, c: WorldCountry) -> Int in n + c.cities.count }
+        return "\(list.count) 個國家、\(cities) 個城市"
+    }
+
+    /// 旅遊類型：個人遊、親子遊、情侶、朋友多人各一套平常的我，選哪一種下面就是那一套
+    private var kindSection: some View {
+        let now: TripKind = store.s.kind
+        let tail: String = store.s.trip != nil ? "換了之後，回「這趟」可以照新的那一套重排。" : ""
+        return DomySection(
+            "旅遊類型",
+            footer: "每一種各有一套平常的我，下面改的是「\(TRIP_KIND[need: now])」那一套。第一次換到某一種，先照現在這一套抄一份。\(tail)"
+        ) {
+            ChipRow {
+                ForEach(TripKind.allCases, id: \.self) { (k: TripKind) in
+                    Chip(TRIP_KIND[need: k], selected: now == k) {
+                        if k == now { return }
+                        Haptic.select()
+                        store.act(undoable: true) { (d: inout AppState) -> String? in
+                            switchKind(&d, k) ? "換成「\(TRIP_KIND[need: k])」那一套平常的我。" : nil
+                        }
+                    }
+                    .accessibilityIdentifier("me-kind-\(k.rawValue)")
+                }
+            }
+            .padding(.vertical, T.Space.s3)
         }
     }
 
@@ -88,7 +160,7 @@ struct MeScreen: View {
 
     private var usualSection: some View {
         let tail: String = store.s.trip != nil ? "改了之後，回「這趟」可以照新的重排。" : ""
-        return DomySection(footer: "設一次，之後每趟都照這個排。\(tail)") {
+        return DomySection(root ? "平常的我（\(TRIP_KIND[need: store.s.kind])）" : TRIP_KIND[need: store.s.kind], footer: "設一次，之後每趟都照這個排。\(tail)") {
             row("旅行回來想怎樣", purposeText, .purposes)
             row("一天排多滿", MeOptions.label(MeOptions.pace, st.pace), .pace)
             row("吃的偏好", foodText, .food)

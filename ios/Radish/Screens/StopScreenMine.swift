@@ -247,13 +247,15 @@ struct StopSpendLine: View {
     private func afterSheet() {
         if toCost {
             toCost = false
-            nav.push(.cost)
+            nav.guidePart = .cost
+            nav.show(.guide)
         }
     }
 }
 
 /// 這一站記的每一筆（韓元或台幣、可以寫花在哪），和記一筆的那一格。
-/// 換算用使用者自己填的匯率，沒填只寫原本的幣別，不上網抓。
+/// 換算（匯率、邊打邊換台幣）不放這裡了，在旅程須知分頁的花費（2026-12-10 多米：「換算應該要在其它地方」）。
+/// 這裡只記原本的幣別；已經填過匯率的，那一筆旁邊還是照寫約多少台幣
 /// 還沒去的站放在半頁裡（StopSpendLine），記一筆的那一格在上面；去過的站照原本攤在頁面上
 struct StopSpendBlock: View {
     @Environment(AppStore.self) private var store
@@ -271,14 +273,9 @@ struct StopSpendBlock: View {
     @State private var amount: String = ""
     @State private var note: String = ""
     @State private var cur: SpendCur = SpendCur.krw
-    /// 匯率那一格正在打的字（SpendRateField，PrepCost.swift）
-    @State private var rate: String = ""
-    @State private var rateBase: String? = nil
-
-    /// 換算用的匯率：匯率正在打、還沒存的，先照打的算
+    /// 在花費頁填的匯率。沒填是 nil，那一筆只寫原本的幣別
     private var shownRate: Double? {
-        guard let base = rateBase, rate != base else { return trip.rate }
-        return parseRate(rate)
+        return trip.rate
     }
 
     /// 出發之後記的才算那一天；出發前記的（先買的票）不寫第幾天
@@ -307,8 +304,7 @@ struct StopSpendBlock: View {
             return "在這裡花了錢就記一筆，韓元、台幣都可以，一站可以記好幾筆。存在手機裡，沒網路也能記，也會算進「花費」的合計。"
         }
         let sum: SpendSum = spendSum(list, shownRate)
-        let mid: String = spendNeedsRate(sum) ? "。還沒填匯率，韓元先不換成台幣" : ""
-        return spendSumText(sum) + mid + "。點一筆可以刪掉，刪錯了按「復原」。"
+        return spendSumText(sum) + "。點一筆可以刪掉，刪錯了按「復原」。"
     }
 
     private func records(_ list: [Spend]) -> some View {
@@ -335,41 +331,25 @@ struct StopSpendBlock: View {
             .accessibilityIdentifier("stop-spend-cur")
             amountField
             noteField
-            // 還沒填匯率：那一格排在按鈕上面，先填的在前面（R13）
-            if !rateKnown {
-                SpendRateField(text: $rate, base: $rateBase, testId: "stop-spend-rate")
-            }
             DomyButton("記一筆", variant: .secondary, disabled: parseKrw(amount) == 0, fullWidth: true) {
                 addOne()
             }
             .accessibilityIdentifier("stop-spend-add")
-            if rateKnown, let r = trip.rate {
-                DomyText("照你填的匯率換算：\(rateWords(r))。要改匯率、看整趟花了多少，到「花費」。", .footnote, tone: .secondary)
-                DomyButton("到花費", variant: .plain, size: .compact) {
-                    if let onCost {
-                        onCost()
-                    } else {
-                        nav.push(.cost)
-                    }
+            DomyButton("換算和整趟花費", variant: .plain, size: .compact) {
+                if let onCost {
+                    onCost()
+                } else {
+                    nav.guidePart = .cost
+                    nav.show(.guide)
                 }
-                .accessibilityIdentifier("stop-spend-cost")
             }
+            .accessibilityIdentifier("stop-spend-cost")
         }
     }
 
-    /// 已經填了匯率，而且沒有正在改。正在打的那一格要留著，不能打到一半消失
-    private var rateKnown: Bool {
-        guard let r = trip.rate, r != 0 else { return false }
-        return rateBase == nil || rate == rateBase
-    }
-
-    /// 邊打邊換：韓元、有匯率就寫約多少台幣
+    /// 換算在花費頁，這裡只提醒真的花了再記
     private var amountHelper: String? {
-        let typed: Double = parseKrw(amount)
-        if cur == SpendCur.twd { return nil }
-        if typed == 0 { return "打金額就換算成台幣。真的花了再按「記一筆」。" }
-        guard let twd = toTwd(typed, shownRate) else { return "填了下面的匯率，就會換成台幣。" }
-        return "約 \(money(twd))，照你填的匯率算"
+        return parseKrw(amount) == 0 ? "真的花了再按「記一筆」。" : nil
     }
 
     private var amountField: some View {

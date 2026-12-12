@@ -77,8 +77,14 @@ struct AskScreen: View {
         VStack(alignment: .leading, spacing: T.Space.s3) {
             VStack(alignment: .leading, spacing: T.Space.s1) {
                 TopActions()
-                DomyText("問 AI", .largeTitle)
+                DomyText("問 AI 旅程", .largeTitle)
                     .accessibilityAddTraits(.isHeader)
+                // 這趟問最多的是什麼（照字猜的分類）。問不到幾句不顯示，收起來之後在去過的那一趟也看得到
+                if store.s.trip != nil, let top = askSummaryLine(store.s.chat) {
+                    DomyText(top, .footnote, tone: .secondary, lines: 2)
+                        .accessibilityLabel(top + "照你問的字猜的分類。")
+                        .accessibilityIdentifier("ask-top")
+                }
             }
             .padding(.horizontal, T.Size.screenMargin)
             if let trip = store.s.trip {
@@ -95,7 +101,7 @@ struct AskScreen: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let trip = store.s.trip {
                 let day: Int = askDay(trip)
-                TalkBar(label: "第 \(day) 天", target: .day(day), ids: "chat", hints: []) {}
+                TalkBar(label: "第 \(day) 天", target: .day(day), ids: "chat", hints: [], images: true) {}
             }
         }
         .sheet(isPresented: $keyOpen) {
@@ -237,7 +243,7 @@ struct AskScreen: View {
 
     /// 我說的那句。沒收到回覆的，最後一句可以再送一次
     @ViewBuilder private func mine(_ index: Int, _ m: ChatMsg) -> some View {
-        TalkMine(text: m.t)
+        TalkMine(text: m.t, imgs: m.imgs)
         if m.failed != nil {
             VStack(alignment: .trailing, spacing: T.Space.s1) {
                 DomyText("這句沒有收到回覆，這趟沒有動。", .footnote, tone: .secondary, align: .trailing)

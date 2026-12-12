@@ -123,7 +123,10 @@ let NO_REGEN_VISITED: String = "這趟已經有去過的站，整趟重排會把
 func replanCurrent(_ d: inout AppState) -> String? {
     guard let old = d.trip else { return nil }
     if tripVisited(old) { return NO_REGEN_VISITED }
-    d.trip = replanTrip(old, draftOf(old), d.settings, visited: visitedOf(d.baskets))
+    // 照現在那一種旅行的平常的我排，這趟就算那一種
+    var draft: TripDraft = draftOf(old)
+    draft.kind = d.kind
+    d.trip = replanTrip(old, draft, d.settings, visited: visitedOf(d.baskets))
     d.settingsDirty = false
     return "照新的設定重排了。手動改過的地方也一起重排了。"
 }

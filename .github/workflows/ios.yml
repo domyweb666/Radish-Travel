@@ -3,7 +3,7 @@
 #   2. macOS：產生專案 → 還原憑證到暫時鑰匙圈 → 向 Apple 申請描述檔 → archive → 直傳 App Store Connect
 #             → 不管成敗都刪鑰匙圈
 #   3. Linux：等 Apple 處理完建置，填 TestFlight 測試說明
-# 什麼時候跑：推一個 tf- 開頭的標籤（例如 tf-1），或到 GitHub 的 Actions 頁手動按。
+# 什麼時候跑：推一個 tf- 開頭的標籤（例如 tf-1）、到 GitHub 的 Actions 頁手動按，或推分支時 commit 訊息有 [testflight]。
 # 平常推程式只跑 ios-check.yml，不會多出 TestFlight 版本。
 # 安全：secrets 只進環境變數、不 echo；fork 的 PR 拿不到 secrets（GitHub 預設）。
 # 要先放好六個 secrets，並在 Apple 後台登記 App ID、建 app 記錄，步驟在 ios/ci/README.md。
@@ -12,6 +12,9 @@ name: iOS TestFlight
 on:
   push:
     tags: ["tf-*"]
+    # 2026-12-12 加：推上任何分支、commit 訊息有「[testflight]」就自動送（多米要 Claude 能自己送測）。
+    # 沒有這個字的分支推送整條跳過，不會多出版本。
+    branches: ["**"]
   workflow_dispatch:
     inputs:
       notes_build:
@@ -22,8 +25,9 @@ on:
 permissions:
   contents: read
 
+# 沒標記 [testflight] 的分支推送各自一組，不會把排隊中的打包擠掉
 concurrency:
-  group: ios-testflight
+  group: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && !contains(github.event.head_commit.message, '[testflight]')) && format('skip-{0}', github.run_id) || 'ios-testflight' }}
   cancel-in-progress: false
 
 env:
@@ -32,14 +36,14 @@ env:
   # 要跟 ios/project.yml 裡 Release 的 PROVISIONING_PROFILE_SPECIFIER 一字不差。
   PROFILE_NAME: Radish CI App Store
   # 說明不能有 ★☆ 這類符號，App Store Connect 會回 409（2026-12-09 tf-10 踩過）
-  TESTFLIGHT_NOTES: "0.8.0 照改版研究改了畫面，你選的 13 件都做進去了。分頁列換成 iPhone 原本的樣子，再點一次分頁會回到最上面。問 AI：按了套用，卡會留著，寫動了哪幾站，站沒動也會照實講；最新那一則可以按「復原這次」；套用前先列出按了會改哪幾站；沒接 AI 時有四張說法卡可以直接按。第一次送出前的同意卡，按鈕上面寫送去哪、用誰的帳號、有沒有加密。檢查這趟：左邊的圓圈才是標訂好了，按錯可以復原，點站名會進那一站；要先訂的照急迫排；旅途中出發前的事收成一行。這趟頁：下一站卡多一行須知；那站這時段不開、手機又算得出能移去哪的時候，大按鈕會變成「移到今天晚上」這種修法；地圖上的號碼對得到清單，住的地方畫成房子。一站頁：開放照你去的那天算好，整年的收在「看全年」；怎麼訂放在第一屏；只有今天的站給「去過了，拔起來」大按鈕。附近的星星改寫「觀光熱門，後面是估的星等」。請試：問 AI 按一張說法卡，看卡上寫了什麼，再按復原；檢查這趟點一次站名、點一次圓圈；旅途中打開看下一站卡；點昌德宮看開放那張卡。哪裡怪的截圖傳給我。還沒在手機上試過的：提醒通知、地圖上我在哪、掃 QR、真的問 AI。"
+  TESTFLIGHT_NOTES: "0.9.0 照 12/10 的改版清單改了旅遊。分頁換成今日、這趟、旅程須知、問 AI 旅程、我。今日：只講今天，照時間提醒現在最要緊的事。這趟：一次看一天，點上面的天數換天；站和站之間的移動改成小膠囊，跟站分得開。旅程須知：檢查這趟、須知、代購、花費收在一起，換算移到花費裡。問 AI：可以附截圖和照片，上面寫這趟問最多的是哪一類。我：平常的我分成個人遊、親子遊、情侶、朋友多人，各存一套，開一趟可以選跟誰去；新增去過的地方（地圖加國家、城市分組）和成就（只有里程碑，沒有連續天數和排行榜）。請試：開一趟選親子遊；問 AI 附一張截圖；到「我」看去過的地方和成就。哪裡怪的截圖傳給我。"
 
 jobs:
   core-tests:
     name: 規則引擎測試（Linux）
     runs-on: ubuntu-latest
     container: swift:6.0-noble
-    if: ${{ !inputs.notes_build }}
+    if: ${{ !inputs.notes_build && (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[testflight]')) }}
     steps:
       - uses: actions/checkout@v4
       - name: swift test
@@ -48,7 +52,7 @@ jobs:
   ios-build:
     name: 建置並上傳 TestFlight（macOS）
     needs: core-tests
-    if: ${{ !inputs.notes_build }}
+    if: ${{ !inputs.notes_build && (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[testflight]')) }}
     # Apple 現在只收用 iOS 26 SDK（Xcode 26）編的 app，所以機器跟 Xcode 都用 26。
     runs-on: macos-26
     timeout-minutes: 60

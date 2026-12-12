@@ -28,6 +28,8 @@ struct TripFormValue: Equatable {
     var tweaks: [Tweak] = []
     /// 想怎麼玩（可以不填）。只有開一趟有這一格
     var wish: String = ""
+    /// 跟誰去：個人遊、親子遊、情侶、朋友多人。沒選是 nil，照現在那一套平常的我
+    var kind: TripKind?
 }
 
 extension TripFormValue {
@@ -65,7 +67,8 @@ func formOf(_ t: Trip) -> TripFormValue {
         base: t.base,
         baseDone: true,
         stayName: t.stayName ?? "",
-        tweaks: t.tweaks ?? []
+        tweaks: t.tweaks ?? [],
+        kind: t.kind
     )
 }
 
@@ -255,6 +258,7 @@ struct TripForm: View {
         VStack(alignment: .leading, spacing: T.Space.s5) {
             whereField
             if showWish {
+                kindField
                 WishField(text: wishText, helper: wishHelper)
             }
             rangeField
@@ -276,6 +280,38 @@ struct TripForm: View {
             }
             DomyText("現在只有首爾，其他城市之後開放。", .footnote, tone: .secondary)
         }
+    }
+
+    /// 跟誰去：每一種有自己的一套平常的我（2026-12-10 多米：平常的我要分個人遊、親子遊、情侶、朋友多人）
+    private var kindField: some View {
+        FormField("跟誰去（可以不選）") {
+            ChipRow {
+                ForEach(TripKind.allCases, id: \.self) { (k: TripKind) in
+                    Chip(TRIP_KIND[need: k], selected: value.kind == k) {
+                        if value.kind == k {
+                            value.kind = nil
+                            return
+                        }
+                        value.kind = k
+                        // 還沒選人數的話，先幫忙填這種旅行通常的人數
+                        if value.people == nil, let n = TRIP_KIND_PEOPLE[k] {
+                            value.people = n
+                        }
+                    }
+                    .accessibilityIdentifier("kind-\(k.rawValue)")
+                }
+            }
+            DomyText(kindHelper, .footnote, tone: .secondary)
+        }
+    }
+
+    private var kindHelper: String {
+        let now: String = TRIP_KIND[need: store.s.kind]
+        guard let k = value.kind else { return "沒選就照現在的平常的我（\(now)）排。" }
+        if k == store.s.kind || store.s.kindSettings[k] != nil {
+            return "照「\(TRIP_KIND[need: k])」那一套平常的我排。"
+        }
+        return "「\(TRIP_KIND[need: k])」還沒設過，先照現在這一套排，之後在「我」裡可以改。"
     }
 
     private var rangeField: some View {

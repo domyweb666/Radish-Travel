@@ -113,9 +113,17 @@ struct RootView: View {
         ZStack {
             C.canvas.ignoresSafeArea()
             if store.ready {
-                // 分頁的數目、順序、名字照舊（這趟／問 AI／旅行）。推進頁的分頁列照系統預設留著。
+                // 五格：今日／這趟／旅程須知／問 AI 旅程／我（2026-12-10 改版）。推進頁的分頁列照系統預設留著。
                 // 系統分頁按鈕設不了 accessibilityIdentifier，UI 測試用名字找（RadishUITestCase 的 tabButton）
                 TabView(selection: tabPick) {
+                    Tab("今日", systemImage: "sun.max", value: TabKey.today) {
+                        NavigationStack(path: $nav.today) {
+                            TodayScreen()
+                                .pushPages("今日")
+                        }
+                        .environment(\.shellTab, .today)
+                        .overlay(alignment: .bottom) { NoticeBar(tab: .today) }
+                    }
                     Tab("這趟", systemImage: "point.topleft.down.curvedto.point.bottomright.up", value: TabKey.trip) {
                         NavigationStack(path: $nav.trip) {
                             TripScreen()
@@ -123,21 +131,29 @@ struct RootView: View {
                         .environment(\.shellTab, .trip)
                         .overlay(alignment: .bottom) { NoticeBar(tab: .trip) }
                     }
-                    Tab("問 AI", systemImage: "text.bubble", value: TabKey.ask) {
+                    Tab("旅程須知", systemImage: "checklist", value: TabKey.guide) {
+                        NavigationStack(path: $nav.guide) {
+                            GuideScreen()
+                                .pushPages("旅程須知")
+                        }
+                        .environment(\.shellTab, .guide)
+                        .overlay(alignment: .bottom) { NoticeBar(tab: .guide) }
+                    }
+                    Tab("問 AI 旅程", systemImage: "text.bubble", value: TabKey.ask) {
                         NavigationStack(path: $nav.ask) {
                             AskScreen()
-                                .pushPages("問 AI")
+                                .pushPages("問 AI 旅程")
                         }
                         .environment(\.shellTab, .ask)
                         .overlay(alignment: .bottom) { NoticeBar(tab: .ask) }
                     }
-                    Tab("旅行", systemImage: "suitcase", value: TabKey.trips) {
-                        NavigationStack(path: $nav.trips) {
-                            TripsScreen(goTrip: { nav.show(.trip) })
-                                .pushPages("旅行")
+                    Tab("我", systemImage: "person.crop.circle", value: TabKey.me) {
+                        NavigationStack(path: $nav.me) {
+                            MeScreen(root: true)
+                                .pushPages("我")
                         }
-                        .environment(\.shellTab, .trips)
-                        .overlay(alignment: .bottom) { NoticeBar(tab: .trips) }
+                        .environment(\.shellTab, .me)
+                        .overlay(alignment: .bottom) { NoticeBar(tab: .me) }
                     }
                 }
                 .tint(C.accent)

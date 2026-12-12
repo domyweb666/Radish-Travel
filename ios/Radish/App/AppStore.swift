@@ -39,6 +39,8 @@ final class AppStore {
     /// 每個講的地方打到一半的字（每一天、每一站各一份），切分頁再回來還在。只放在記憶體，app 被關掉就沒了（❓39）
     /// 每一趟各一份：換了一趟就換成那一趟的
     var drafts: [TalkTarget: String] = [:]
+    /// 每一列跟 AI 講的那一格，附了哪幾張圖（照片檔名）。送出去就清掉，記進那一則對話
+    var talkImages: [TalkTarget: [String]] = [:]
     /// 開一趟填到一半的。切分頁、去平常的我再回來都還在，開好了或整包換掉才清。只放在記憶體（❓39）
     var startDraft: StartDraft = StartDraft()
     /// 今天（裝置當地），YYYY-MM-DD。app 回到前景時會更新
@@ -713,6 +715,10 @@ extension AppStore {
         let day: Int = talkDayOf(target)
         let stop: String? = talkStopId(target)
         let whole: Bool = talkWhole(msg, target)
+        // 附了圖：手機自己答不了，一定要送給看得到圖的 AI
+        if !(talkImages[target] ?? []).isEmpty {
+            return talkWithImages(msg, target)
+        }
         if let answer = talkPhone(msg, target: target) {
             talkStage = .idle
             let stamp: Double = Date().timeIntervalSince1970
@@ -751,6 +757,31 @@ extension AppStore {
                 talkStage = .consent(text: msg, ask: TalkPending(target: target, dest: dest))
                 return true
             }
+        }
+        talkSend(msg, target, dest, retry: nil)
+        return true
+    }
+
+    /// 附了圖的那一句：沒接 AI、連的是電腦 CLI（沒有看圖的工具）就不送，字和圖留著。
+    /// 其他照一般要 AI 的句子：沒網路、句數用完先擋，沒同意先問
+    private func talkWithImages(_ msg: String, _ target: TalkTarget) -> Bool {
+        guard let dest = aiDest else {
+            show("要接上 AI 才能看圖。到「我」的資料那區接 AI。", false)
+            return false
+        }
+        if dest.kind == .bridge {
+            show("連電腦的 Claude CLI 看不到圖。填 Claude API 金鑰，或用蘿蔔旅行伺服器，才能問圖。", false)
+            return false
+        }
+        if let hold = talkHold {
+            keepDraft(msg, target)
+            talkStage = .held(hold, again: false)
+            Haptic.notify(.error)
+            return false
+        }
+        if !aiAllowed(s, dest) {
+            talkStage = .consent(text: msg, ask: TalkPending(target: target, dest: dest))
+            return true
         }
         talkSend(msg, target, dest, retry: nil)
         return true
@@ -915,8 +946,14 @@ extension AppStore {
         if let i = retry, i < s.chat.count { whole = s.chat[i].wish == true }
         let focus: String = whole ? WISH_FOCUS : talkFocus(trip, stop == nil ? day : nil, stop)
         let heard: String = whole ? msg : talkLocal(msg, trip, day, stop, stop == nil)
+        // 附的圖：新的一句拿那一列附的，再送一次拿當初那則記的。送了就從那一列清掉
+        var imgs: [String] = talkImages[target] ?? []
+        if let i = retry, i < s.chat.count { imgs = s.chat[i].imgs ?? [] }
+        talkImages[target] = nil
         var mine: ChatMsg = ChatMsg(r: .me, t: msg, day: day, stop: stop)
         mine.wish = whole ? true : nil
+        mine.imgs = imgs.isEmpty ? nil : imgs
+        let sentImgs: [String] = imgs
         let saying: ChatMsg = mine
         let edited: Bool = retry == nil && wishEdited(msg, target, whole)
         talkSeq += 1
@@ -940,8 +977,10 @@ extension AppStore {
         Task { @MainActor in
             if let dest {
                 do {
-                    let prompt: String = aiPrompt(msg, trip, settings, history, clock, focus, visited: visited)
-                    let out: BrainOut = try await askAI(prompt, dest)
+                    let pics: [String] = sentImgs.compactMap { (ref: String) -> String? in PhotoStore.base64(ref) }
+                    let asked: String = pics.isEmpty ? msg : "\(msg)\n（我附了 \(pics.count) 張圖，在這則訊息前面，請一起看。）"
+                    let prompt: String = aiPrompt(asked, trip, settings, history, clock, focus, visited: visited)
+                    let out: BrainOut = try await askAI(prompt, dest, images: pics)
                     self.countAISentence(trip.id)
                     if self.talkSeq != seq { return }
                     self.talkFinish(out, local: false, tripId: tripId, me: me, said: msg, day: day, stop: stop, clock: clock)

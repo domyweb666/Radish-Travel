@@ -21,17 +21,28 @@ struct TalkBar: View {
     var ids: String
     /// 上面那排說法。nil 是照這趟走到哪換（AppStore.talkHints）
     var hints: [String]?
+    /// true：輸入框左邊多一顆附圖（截圖、照片）。問 AI 分頁用（2026-12-10 多米：「ai 能看截圖，能塞圖片檔案」）
+    var images: Bool
     var onSent: () -> Void
 
     @Environment(AppStore.self) private var store
     @FocusState private var focused: Bool
 
-    init(label: String, target: TalkTarget, ids: String, hints: [String]? = nil, onSent: @escaping () -> Void) {
+    init(
+        label: String, target: TalkTarget, ids: String, hints: [String]? = nil, images: Bool = false,
+        onSent: @escaping () -> Void
+    ) {
         self.label = label
         self.target = target
         self.ids = ids
         self.hints = hints
+        self.images = images
         self.onSent = onSent
+    }
+
+    /// 這一列附了哪幾張圖
+    private var attached: [String] {
+        return store.talkImages[target] ?? []
     }
 
     private var text: Binding<String> {
@@ -50,10 +61,12 @@ struct TalkBar: View {
     /// 要 AI 的句子現在送不出去
     private var hold: TalkHold? { store.talkHold }
 
-    /// 這句現在能不能送：有字、沒在等上一句；送不出去給 AI 的時候，只有手機答得出的能送
+    /// 這句現在能不能送：有字（或附了圖）、沒在等上一句；送不出去給 AI 的時候，只有手機答得出的能送。
+    /// 附了圖一定要 AI
     private func canSend(_ s: String) -> Bool {
-        if s.isEmpty || store.talkBusy { return false }
-        if hold != nil && store.talkNeedsAI(s, target: target) { return false }
+        if store.talkBusy { return false }
+        if s.isEmpty && attached.isEmpty { return false }
+        if hold != nil && (!attached.isEmpty || store.talkNeedsAI(s, target: target)) { return false }
         return true
     }
 
@@ -65,6 +78,9 @@ struct TalkBar: View {
             }
             if !hintList.isEmpty {
                 hintRow
+            }
+            if !attached.isEmpty {
+                attachedRow
             }
             inputRow
         }
@@ -116,8 +132,63 @@ struct TalkBar: View {
         .scrollClipDisabled()
     }
 
+    /// 附了的圖，一排小縮圖，右上角可以拿掉
+    private var attachedRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: T.Space.s2) {
+                ForEach(attached, id: \.self) { (ref: String) in
+                    PhotoThumb(ref: ref, edge: T.Size.field)
+                        .overlay(alignment: .topTrailing) {
+                            Button {
+                                drop(ref)
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(T.TypeScale.body.font)
+                                    .foregroundStyle(C.textPrimary, C.surface)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("拿掉這張圖")
+                        }
+                }
+            }
+            .padding(.top, T.Space.s1)
+        }
+        .accessibilityIdentifier("\(ids)-images")
+    }
+
+    private func drop(_ ref: String) {
+        let left: [String] = attached.filter { (x: String) -> Bool in x != ref }
+        store.talkImages[target] = left.isEmpty ? nil : left
+        PhotoStore.removeLater(ref)
+    }
+
+    /// 附圖那一顆：開系統相簿挑一張（截圖也在相簿裡），縮小存好放進這一列
+    private var attachButton: some View {
+        PhotoPicker(
+            disabled: attached.count >= PhotoStore.max || store.talkBusy,
+            onPicked: { (ref: String) in
+                store.talkImages[target] = attached + [ref]
+            },
+            onFailed: {
+                store.say("這張圖讀不出來，換一張試試。")
+            }
+        ) { (busy: Bool) in
+            Image(systemName: busy ? "hourglass" : "photo.badge.plus")
+                .font(T.TypeScale.body.font)
+                .foregroundStyle(C.textPrimary)
+                .frame(width: T.Size.field, height: T.Size.field)
+                .background(C.surfaceMuted, in: Circle())
+                .contentShape(Circle())
+        }
+        .accessibilityLabel("附圖片或截圖")
+        .accessibilityIdentifier("\(ids)-attach")
+    }
+
     private var inputRow: some View {
         HStack(spacing: T.Space.s2) {
+            if images {
+                attachButton
+            }
             HStack(spacing: T.Space.s2) {
                 tag
                 TextField("", text: text, prompt: Text("想改、想問，跟 AI 講").foregroundStyle(C.textSecondary))
@@ -172,8 +243,10 @@ struct TalkBar: View {
 
     /// 送一句。typedNow 是框裡打的那句：先從框裡拿走，沒收下就放回去；點說法送出去的，不動框裡打到一半的字
     private func send(_ raw: String, typedNow: Bool) {
-        let msg: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !canSend(msg) { return }
+        let said: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !canSend(said) { return }
+        // 只附了圖、沒打字：替他問一句
+        let msg: String = said.isEmpty ? "幫我看這張圖。" : said
         // 先清掉再送：前一句還在等同意的話，talk 會把那句放回這一列
         if typedNow { store.drafts[target] = nil }
         let ok: Bool = store.talk(msg, target: target)

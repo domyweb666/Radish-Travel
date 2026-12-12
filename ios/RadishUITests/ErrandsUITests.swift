@@ -128,7 +128,7 @@ final class ErrandsUITests: RadishUITestCase {
 
     func test01加一樣_勾買到_復原() {
         openScene("plan")
-        tapId("open-errands")
+        openGuide("代購")
         see("errands-empty")
         pause()
         shot("代購-空的")

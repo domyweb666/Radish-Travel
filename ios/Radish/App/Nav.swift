@@ -4,9 +4,10 @@
 import Observation
 import SwiftUI
 
-/// 分頁列的三格：這趟／問 AI／旅行（.uiux/02-流程-暫定.md 5-4）。系統分頁列用它當每一格的值
+/// 分頁列的五格：今日／這趟／旅程須知／問 AI 旅程／我（2026-12-10 多米的改版清單第 3 項）。
+/// 原本的「旅行」分頁拿掉，我的旅行、下次再來收進「我」。系統分頁列用它當每一格的值
 enum TabKey: String, CaseIterable {
-    case trip, ask, trips
+    case today, trip, guide, ask, me
 }
 
 /// 推進頁。從哪個分頁按的，就推進那個分頁
@@ -19,12 +20,18 @@ enum Push: Hashable {
     case cost
     /// 代購：別人託這趟幫買的。從這趟標題下面的常駐入口進來（總覽頁做好之後收進總覽）
     case errands
-    /// 平常的我：右上角進來
+    /// 平常的我：原本右上角進來，現在是「我」分頁的最上層；別處要改設定還是可以推進這一頁
     case me
+    /// 我的旅行、下次再來（原本的旅行分頁）：從「我」分頁進來
+    case trips
     /// 一站（S06，線框 A5）：從這一天的清單、下一站卡、須知、檢查這趟、去過的那一趟進來
     case stop(id: String)
     /// 去過的那一趟（S20，線框 A16）：現在這趟，或某一趟已經收起來的
     case visited(AlbumSource)
+    /// 去過的地方（設計稿 QC-0013「去過 2」）：地圖一張卡，下面照國家、城市分。從「我」進來
+    case world
+    /// 成就：只有里程碑。從「我」進來
+    case achievements
 }
 
 /// 跟 AI 講的那一列在看哪裡（輸入列左邊的小標）。這一天的最下面是 .day，一站的最下面是 .stop
@@ -36,13 +43,17 @@ enum TalkTarget: Hashable {
 @MainActor
 @Observable
 final class Nav {
-    var tab: TabKey = .trip
+    var tab: TabKey = .today
+    var today: [Push] = []
     var trip: [Push] = []
+    var guide: [Push] = []
     var ask: [Push] = []
-    var trips: [Push] = []
+    var me: [Push] = []
     /// 這趟分頁在看第幾天。放在這裡，切到別的分頁再切回來還是同一天。nil 是跟著今天或第 1 天。
     /// 換了一趟、跨了一天由外殼的 DayWatch（RadishApp.swift）重設
     var tripDay: Int?
+    /// 旅程須知分頁選到哪一段。nil 是照這趟走到哪自動選。放在這裡，別處可以直接切過去
+    var guidePart: GuidePart?
     /// 已經在分頁最上層、又點了一次同一格分頁就加一：那個分頁的 Screen 捲回頁頂（R08）。
     /// 系統分頁列自己也會捲，這是保險；兩個一起捲停的位置一樣
     private(set) var topTap: Int = 0
@@ -50,12 +61,16 @@ final class Nav {
     /// 推進一頁到現在這個分頁。最上面已經是這一頁就不再推一次（連按兩下）
     func push(_ page: Push) {
         switch tab {
+        case .today:
+            if today.last != page { today.append(page) }
         case .trip:
             if trip.last != page { trip.append(page) }
+        case .guide:
+            if guide.last != page { guide.append(page) }
         case .ask:
             if ask.last != page { ask.append(page) }
-        case .trips:
-            if trips.last != page { trips.append(page) }
+        case .me:
+            if me.last != page { me.append(page) }
         }
     }
 
@@ -73,7 +88,7 @@ final class Nav {
         }
     }
 
-    /// 從別的分頁跳到某個分頁的最上層（例：旅行分頁按了切到這一趟）
+    /// 從別的分頁跳到某個分頁的最上層（例：我的旅行按了切到這一趟）
     func show(_ next: TabKey) {
         popToRoot(next)
         tab = next
@@ -81,17 +96,21 @@ final class Nav {
 
     private func stack(_ key: TabKey) -> [Push] {
         switch key {
+        case .today: return today
         case .trip: return trip
+        case .guide: return guide
         case .ask: return ask
-        case .trips: return trips
+        case .me: return me
         }
     }
 
     private func popToRoot(_ key: TabKey) {
         switch key {
+        case .today: today = []
         case .trip: trip = []
+        case .guide: guide = []
         case .ask: ask = []
-        case .trips: trips = []
+        case .me: me = []
         }
     }
 }
@@ -122,6 +141,7 @@ extension View {
 
 /// 推進進來的那一頁。導覽列只放系統的返回，返回寫的是上一層的標題（例：首爾 5 天）；大標題在頁面裡
 struct PushPage: View {
+    @Environment(Nav.self) private var nav
     let page: Push
 
     var body: some View {
@@ -137,19 +157,25 @@ struct PushPage: View {
                 ErrandsScreen()
             case .me:
                 MeScreen()
+            case .trips:
+                TripsScreen(goTrip: { nav.show(.trip) })
             case .stop(let id):
                 StopScreen(id: id)
             case .visited(let source):
                 VisitedScreen(source: source)
+            case .world:
+                WorldScreen()
+            case .achievements:
+                AchievementsScreen()
             }
         }
         .toolbarBackground(C.canvas, for: .navigationBar)
     }
 }
 
-/// 分頁右上角那幾顆圓鈕：更多（只有這趟有）、平常的我
+/// 分頁右上角那排圓鈕：更多（只有這趟有）。平常的我現在是自己一個分頁，右上角不再放。
+/// 沒有圓鈕時也留著這一排（空的、不佔高度），外框（Screen）靠它認出是分頁最上層：再點分頁會捲回頁頂
 struct TopActions: View {
-    @Environment(Nav.self) private var nav
     var more: (() -> Void)?
 
     init(more: (() -> Void)? = nil) {
@@ -157,16 +183,12 @@ struct TopActions: View {
     }
 
     var body: some View {
-        HStack(spacing: T.Space.s2) {
-            Spacer(minLength: 0)
-            if let more {
+        if let more {
+            HStack(spacing: T.Space.s2) {
+                Spacer(minLength: 0)
                 DomyIconButton(icon: IconPaths.more, label: "更多", neutral: true, action: more)
                     .accessibilityIdentifier("open-more")
             }
-            DomyIconButton(icon: IconPaths.tabMe, label: "平常的我", neutral: true) {
-                nav.push(.me)
-            }
-            .accessibilityIdentifier("open-me")
         }
     }
 }

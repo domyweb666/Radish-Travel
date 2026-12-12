@@ -168,7 +168,10 @@ final class FlowUITests: RadishUITestCase {
         goBack()
         XCTAssertFalse(idQuery("talk-input").firstMatch.exists, "這趟分頁最下面不該再有講的那一列")
 
-        // 這一天的地圖黏在上面，捲到清單中間也看得到，點了開這天的路線
+        // 這一天的地圖在天數分頁上面（2026-12-10 起不再黏住），捲回去點，開這天的路線
+        for _ in 0..<8 where visibleElement(in: idQuery("open-map")) == nil {
+            scrollUp()
+        }
         tapClear("open-map")
         seeText("路線")
         RunLoop.current.run(until: Date().addingTimeInterval(3))
@@ -184,28 +187,26 @@ final class FlowUITests: RadishUITestCase {
         tapButton("關閉")
     }
 
-    func test03三個分頁推進頁與重開留存() {
+    func test03五個分頁推進頁與重開留存() {
         startTrip()
         scrollUp()
 
-        // 標題下面的兩個常駐入口：檢查這趟、須知（推進）
-        tapId("open-check")
-        seeText("檢查這趟")
+        // 2026-12-10 起檢查這趟、須知、代購、花費收在「旅程須知」分頁
+        openGuide("檢查這趟")
         shot("檢查這趟")
         scrollShots("檢查這趟", count: 2)
-        goBack()
+        scrollUp()
 
-        tapId("open-notes")
-        seeText("須知")
+        openGuide("須知")
         for part in ["在當地", "按天", "回程"] {
             tapButton(part)
             shot("須知-\(part)")
             scrollShots("須知-\(part)", count: 1)
             scrollUp()
         }
-        goBack()
+        openTab("trip")
 
-        // 右上角：更多（半頁）裡的花費推進一頁；平常的我推進一頁
+        // 右上角：更多（半頁）裡的花費推進一頁；平常的我在「我」分頁
         tapId("open-more")
         seeText("關閉")
         tapId("more-cost")
@@ -214,11 +215,11 @@ final class FlowUITests: RadishUITestCase {
         scrollShots("花費", count: 1)
         goBack()
 
-        tapId("open-me")
+        openTab("me")
         seeText("平常的我")
         shot("平常的我")
         scrollShots("平常的我", count: 3)
-        goBack()
+        scrollUp()
 
         openTab("ask")
         requireVisible(idQuery("chat-input"), "問 AI 分頁的輸入框")
@@ -231,9 +232,9 @@ final class FlowUITests: RadishUITestCase {
             shot("問 AI-按了套用")
         }
 
-        openTab("trips")
-        seeText("旅行")
-        shot("旅行")
+        openTrips()
+        seeText("我的旅行")
+        shot("我的旅行")
         if tapIfShown("trips-album-current") {
             RunLoop.current.run(until: Date().addingTimeInterval(1))
             shot("去過的那一趟")

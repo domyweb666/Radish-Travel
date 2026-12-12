@@ -374,6 +374,27 @@ struct VisitedScreen: View {
                 }
             }
         }
+        askBlock(v)
+    }
+
+    /// 這趟跟 AI 講過的：現在這趟是 store 裡的，收起來的是那一趟一起留的
+    private func chatOf(_ v: VisitedTrip) -> [ChatMsg] {
+        guard let id = v.basketId else { return store.s.chat }
+        return store.s.baskets.first { (b: Basket) -> Bool in b.id == id }?.chat ?? []
+    }
+
+    /// 問 AI 最多的（2026-12-10 多米：「我得總結下我這趟旅程用 AI 最多的是什麼」）。問不到幾句就不顯示
+    @ViewBuilder
+    private func askBlock(_ v: VisitedTrip) -> some View {
+        let chat: [ChatMsg] = chatOf(v)
+        if askSummaryLine(chat) != nil {
+            DomySection("問 AI 最多的", footer: "照你問的字猜的分類，一句只算一類。") {
+                ForEach(askTopics(chat), id: \.topic) { (x: AskTopicCount) in
+                    TextRow(ASK_TOPIC[need: x.topic], note: "\(x.count) 句")
+                }
+            }
+            .accessibilityIdentifier("visited-ask-top")
+        }
     }
 
     private func spendNote(_ x: Spend, _ trip: Trip) -> String {
