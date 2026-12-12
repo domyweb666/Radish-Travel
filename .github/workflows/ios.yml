@@ -3,7 +3,7 @@
 #   2. macOS：產生專案 → 還原憑證到暫時鑰匙圈 → 向 Apple 申請描述檔 → archive → 直傳 App Store Connect
 #             → 不管成敗都刪鑰匙圈
 #   3. Linux：等 Apple 處理完建置，填 TestFlight 測試說明
-# 什麼時候跑：推一個 tf- 開頭的標籤（例如 tf-1），或到 GitHub 的 Actions 頁手動按。
+# 什麼時候跑：推一個 tf- 開頭的標籤（例如 tf-1）、到 GitHub 的 Actions 頁手動按，或推分支時 commit 訊息有 [testflight]。
 # 平常推程式只跑 ios-check.yml，不會多出 TestFlight 版本。
 # 安全：secrets 只進環境變數、不 echo；fork 的 PR 拿不到 secrets（GitHub 預設）。
 # 要先放好六個 secrets，並在 Apple 後台登記 App ID、建 app 記錄，步驟在 ios/ci/README.md。
@@ -12,6 +12,9 @@ name: iOS TestFlight
 on:
   push:
     tags: ["tf-*"]
+    # 2026-12-12 加：推上任何分支、commit 訊息有「[testflight]」就自動送（多米要 Claude 能自己送測）。
+    # 沒有這個字的分支推送整條跳過，不會多出版本。
+    branches: ["**"]
   workflow_dispatch:
     inputs:
       notes_build:
@@ -39,7 +42,7 @@ jobs:
     name: 規則引擎測試（Linux）
     runs-on: ubuntu-latest
     container: swift:6.0-noble
-    if: ${{ !inputs.notes_build }}
+    if: ${{ !inputs.notes_build && (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[testflight]')) }}
     steps:
       - uses: actions/checkout@v4
       - name: swift test
@@ -48,7 +51,7 @@ jobs:
   ios-build:
     name: 建置並上傳 TestFlight（macOS）
     needs: core-tests
-    if: ${{ !inputs.notes_build }}
+    if: ${{ !inputs.notes_build && (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[testflight]')) }}
     # Apple 現在只收用 iOS 26 SDK（Xcode 26）編的 app，所以機器跟 Xcode 都用 26。
     runs-on: macos-26
     timeout-minutes: 60
