@@ -25,8 +25,9 @@ on:
 permissions:
   contents: read
 
+# 沒標記 [testflight] 的分支推送各自一組，不會把排隊中的打包擠掉
 concurrency:
-  group: ios-testflight
+  group: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && !contains(github.event.head_commit.message, '[testflight]')) && format('skip-{0}', github.run_id) || 'ios-testflight' }}
   cancel-in-progress: false
 
 env:
