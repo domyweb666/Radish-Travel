@@ -38,10 +38,10 @@ struct TodayScreen: View {
         }
     }
 
-    /// 例：12/16（三）・晚上 8:05
+    /// 例：12/16（三）・晚上 8:05。小時走 nowHour（UI 測試可以固定），分鐘照手機
     private func dateLine(_ now: Date) -> String {
-        let c: DateComponents = Calendar.current.dateComponents([.hour, .minute], from: now)
-        let h: Int = c.hour ?? 0
+        let c: DateComponents = Calendar.current.dateComponents([.minute], from: now)
+        let h: Int = nowHour(now)
         let m: Int = c.minute ?? 0
         let half: Int = h > 12 ? h - 12 : h
         let mm: String = m < 10 ? "0\(m)" : "\(m)"
@@ -86,7 +86,7 @@ struct TodayScreen: View {
 
     @ViewBuilder
     private func tripToday(_ trip: Trip, _ day: Int, _ now: Date) -> some View {
-        let hour: Int = Calendar.current.component(.hour, from: now)
+        let hour: Int = nowHour(now)
         let last: Bool = day >= trip.days
         let todayBook: [Stop] = unbookedOf(trip, store.s.checks).filter { (it: Stop) -> Bool in
             dayStops(trip, day).contains { (x: Found) -> Bool in x.it.id == it.id }

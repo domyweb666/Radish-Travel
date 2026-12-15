@@ -24,10 +24,20 @@ func partAt(_ hour: Int) -> Part {
     return Part.eve
 }
 
-/// 用手機當地時間組一個 ChatClock
+/// UI 測試用：把「現在幾點」固定在這個小時（0 到 23）。nil 是照手機的時間，正式版一直是 nil。
+/// 只有 UI 測試的場景會設（App/UITestScenes.swift）。全 app 拿現在幾點都走 nowHour，才不會一半固定一半照真的時間
+nonisolated(unsafe) var PINNED_HOUR: Int? = nil
+
+/// 現在幾點（0 到 23）。PINNED_HOUR 有值就回它；沒有就照手機當地的時區和日曆算（Calendar.current，跟原本 chatClock 一樣）
+func nowHour(_ date: Date = Date()) -> Int {
+    if let pinned = PINNED_HOUR { return max(0, min(23, pinned)) }
+    return Calendar.current.component(.hour, from: date)
+}
+
+/// 用手機當地時間組一個 ChatClock。小時走 nowHour（UI 測試可以固定），分鐘照手機
 func chatClock(_ phase: Phase, _ date: Date = Date()) -> ChatClock {
-    let c: DateComponents = Calendar.current.dateComponents([.hour, .minute], from: date)
-    return ChatClock(phase: phase, hour: c.hour ?? 0, minute: c.minute ?? 0)
+    let c: DateComponents = Calendar.current.dateComponents([.minute], from: date)
+    return ChatClock(phase: phase, hour: nowHour(date), minute: c.minute ?? 0)
 }
 
 private func nowPad(_ n: Int) -> String {
@@ -63,6 +73,15 @@ func slotPastWhy(_ now: TripNow?, _ day: Int, _ part: Part) -> String? {
 func dayFrozen(_ t: Trip, _ now: TripNow?, _ day: Int) -> Bool {
     for p in PARTS where slotPast(now, day, p) { return true }
     return dayStops(t, day).contains { (x: Found) -> Bool in x.it.status == .pulled }
+}
+
+/// 下一站是哪一站（站的 id）：今天（now 那一天）第一個還沒拔起來的站。
+/// 不在旅途中（now 是 nil）、今天沒排站、都拔完了是 nil。下一站卡（Components/TripNextStop.swift）只照這裡挑。
+/// 現在的挑法跟 2026-12-15 以前的下一站卡一樣，還不看時段過了沒；要照現在幾點挑就改這裡
+func nextStopId(_ t: Trip, _ now: TripNow?) -> String? {
+    guard let n = now else { return nil }
+    let hit: Found? = dayStops(t, n.day).first { (x: Found) -> Bool in x.it.status == .kept }
+    return hit?.it.id
 }
 
 /// 第 3 天的日期，例如 12/6（六）

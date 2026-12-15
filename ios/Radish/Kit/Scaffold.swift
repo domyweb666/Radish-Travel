@@ -25,6 +25,8 @@ struct Screen<Actions: View, Content: View>: View {
     let title: String
     /// 設了就捲到那個 id（操作說明用）。捲完自己不會清掉，要呼叫的人清
     var scrollTo: String?
+    /// scrollTo 捲過去時，那一塊停在看得到那一段的哪裡。沒給是 .center（原本的做法）；給 .top 是捲到頂
+    var scrollAnchor: UnitPoint = .center
     /// 捲動的階段變了就叫（手指在捲、放開後還在滑、停了、程式在捲）。沒給就不管。
     /// 這趟分頁用它分辨是手指捲的還是點分頁程式捲的，手指捲到哪一天，天數分頁才跟著換
     var onScrollPhase: ((ScrollPhase) -> Void)?
@@ -43,7 +45,8 @@ struct Screen<Actions: View, Content: View>: View {
     @Environment(\.shellTab) private var shellTab: TabKey?
 
     init(
-        _ title: String, scrollTo: String? = nil, onScrollPhase: ((ScrollPhase) -> Void)? = nil,
+        _ title: String, scrollTo: String? = nil, scrollAnchor: UnitPoint = .center,
+        onScrollPhase: ((ScrollPhase) -> Void)? = nil,
         onVisibleHeight: ((CGFloat) -> Void)? = nil,
         fadeTop: Bool = true,
         @ViewBuilder actions: () -> Actions,
@@ -51,6 +54,7 @@ struct Screen<Actions: View, Content: View>: View {
     ) {
         self.title = title
         self.scrollTo = scrollTo
+        self.scrollAnchor = scrollAnchor
         self.onScrollPhase = onScrollPhase
         self.onVisibleHeight = onVisibleHeight
         self.fadeTop = fadeTop
@@ -107,7 +111,7 @@ struct Screen<Actions: View, Content: View>: View {
             .onChange(of: scrollTo) { _, target in
                 guard let target else { return }
                 withAnimation(Motion.transition) {
-                    proxy.scrollTo(target, anchor: .center)
+                    proxy.scrollTo(target, anchor: scrollAnchor)
                 }
             }
         }
@@ -155,8 +159,11 @@ extension View {
 }
 
 extension Screen where Actions == EmptyView {
-    init(_ title: String, scrollTo: String? = nil, @ViewBuilder content: () -> Content) {
-        self.init(title, scrollTo: scrollTo, actions: { EmptyView() }, content: content)
+    init(
+        _ title: String, scrollTo: String? = nil, scrollAnchor: UnitPoint = .center,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(title, scrollTo: scrollTo, scrollAnchor: scrollAnchor, actions: { EmptyView() }, content: content)
     }
 }
 
@@ -295,6 +302,19 @@ final class TalkBarHeight {
     private init() {}
 }
 
+/// 釘在分頁列上方的那一條（例：開一趟的「還沒填」和「幫我排」）量到多高、在哪個分頁。
+/// 那一條出現時寫進 height 和 tab，消失時歸零（height 0、tab nil）。提示條在同一個分頁時多讓出 height，不會疊在那一條上。
+/// 2026-12-15 打底先加；還沒有頁面寫它，所以現在提示條的位置不變
+@MainActor
+@Observable
+final class PinnedBarHeight {
+    static let shared: PinnedBarHeight = PinnedBarHeight()
+    var height: CGFloat = 0
+    var tab: TabKey? = nil
+
+    private init() {}
+}
+
 /// 半頁開著多久還沒關，提示條才在半頁裡出現。做完就自己收起來的半頁不會閃一下
 private let sheetNoticeDelay: Double = 0.8  // 等半頁收掉的時間，不是動畫
 
@@ -376,13 +396,19 @@ struct NoticeBar: View {
         return tab == .ask && nav.ask.isEmpty && store.s.trip != nil
     }
 
+    /// 這個分頁有釘在分頁列上方的那一條（PinnedBarHeight），提示條多讓出它的高度。沒有是 0
+    private var pinned: CGFloat {
+        let bar: PinnedBarHeight = PinnedBarHeight.shared
+        return bar.tab == tab ? bar.height : 0
+    }
+
     private var bottom: CGFloat {
-        if !talk { return T.Space.s3 }
+        if !talk { return T.Space.s3 + pinned }
         // 講的那一列整條（量到的；沒量到就估：下面留的空照鍵盤換，加那一列本身），再空一點
         let measured: CGFloat = TalkBarHeight.shared.height
-        if measured > 0 { return measured + T.Space.s2 }
+        if measured > 0 { return measured + T.Space.s2 + pinned }
         let below: CGFloat = KeyboardStage.shared.up ? T.Space.s2 : tabBarRoom
-        return below + talkBarClearance + T.Space.s2
+        return below + talkBarClearance + T.Space.s2 + pinned
     }
 }
 

@@ -32,6 +32,13 @@ enum Push: Hashable {
     case world
     /// 成就：只有里程碑。從「我」進來
     case achievements
+    /// AI 和資料：Claude API 金鑰、送給 AI 的資料、備份、清掉重來（MeScreen.swift 的 MeDataScreen）。
+    /// 2026-12-15 打底先加，還沒有入口
+    case data
+    /// 開發測試用：連電腦的 Claude CLI、假裝現在是（MeScreen.swift 的 MeDevScreen）。2026-12-15 打底先加，還沒有入口
+    case dev
+    /// 下次再來自己一頁（TripsScreen.swift 的 TripsLaterScreen）。2026-12-15 打底先加，還沒有入口
+    case later
 }
 
 /// 跟 AI 講的那一列在看哪裡（輸入列左邊的小標）。這一天的最下面是 .day，一站的最下面是 .stop
@@ -167,6 +174,12 @@ struct PushPage: View {
                 WorldScreen()
             case .achievements:
                 AchievementsScreen()
+            case .data:
+                MeDataScreen()
+            case .dev:
+                MeDevScreen()
+            case .later:
+                TripsLaterScreen()
             }
         }
         .toolbarBackground(C.canvas, for: .navigationBar)

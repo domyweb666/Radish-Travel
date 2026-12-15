@@ -1,8 +1,21 @@
 // 我（分頁最上層）／平常的我（推進頁）：設一次，每趟照這個排；我的旅行、下次再來也收在這裡（原本的旅行分頁）；送給 AI 的資料（可以收回）、備份、測試用的開關。
 // 主畫面只是一張清單，每列寫著現在的值；點一列才打開那一項來改（那些卡在 MeEditors.swift）。
+// 2026-12-15 打底：多兩個推進頁 MeDataScreen（AI 和資料）、MeDevScreen（開發測試用），先沿用這一頁原本的那幾列，還沒有入口。
 // 對應 mobile/src/screens/MeScreen.tsx。
 import SwiftUI
 import UIKit
+
+/// 「我」底下自己一頁的那一區：AI 和資料（Push.data）、開發測試用（Push.dev）
+fileprivate enum MeOnly {
+    case data, dev
+
+    var title: String {
+        switch self {
+        case .data: return "AI 和資料"
+        case .dev: return "開發測試用"
+        }
+    }
+}
 
 struct MeScreen: View {
     @Environment(AppStore.self) private var store
@@ -12,9 +25,17 @@ struct MeScreen: View {
     @State private var importErr: String?
     /// true 是「我」分頁的最上層：標題叫「我」，上面多一區我的旅行。從別處推進來的是平常的我
     private let root: Bool
+    /// 只畫其中一區、自己一頁（MeDataScreen、MeDevScreen 用）。nil 是整頁
+    private let only: MeOnly?
 
     init(root: Bool = false) {
         self.root = root
+        self.only = nil
+    }
+
+    fileprivate init(only: MeOnly) {
+        self.root = false
+        self.only = only
     }
 
     private var st: Settings { store.s.settings }
@@ -24,6 +45,10 @@ struct MeScreen: View {
             if root {
                 Screen("我", actions: { TopActions() }) {
                     sections
+                }
+            } else if let only {
+                Screen(only.title) {
+                    onlySections(only)
                 }
             } else {
                 Screen("平常的我") {
@@ -49,6 +74,21 @@ struct MeScreen: View {
         dataSection
         if let trip = store.s.trip {
             debugSection(trip)
+        }
+    }
+
+    /// 自己一頁的那一區。打底先放原本那幾列：AI 和資料是資料那一區整塊，開發測試用是連電腦和假裝現在是
+    @ViewBuilder private func onlySections(_ part: MeOnly) -> some View {
+        switch part {
+        case .data:
+            dataSection
+        case .dev:
+            DomySection {
+                row("連電腦的 Claude CLI", store.bridgeSet ? maskedBridge(BRIDGE_URL) : "沒有連", .bridge)
+            }
+            if let trip = store.s.trip {
+                debugSection(trip)
+            }
         }
     }
 
@@ -267,5 +307,21 @@ struct MeScreen: View {
             }
             .accessibilityIdentifier("me-row-debugDay")
         }
+    }
+}
+
+/// AI 和資料（Push.data）：Claude API 金鑰、送給 AI 的資料、複製備份、貼上備份還原、全部清掉重來。
+/// 2026-12-15 打底：先畫「我」原本的資料那一區，還沒有入口
+struct MeDataScreen: View {
+    var body: some View {
+        MeScreen(only: .data)
+    }
+}
+
+/// 開發測試用（Push.dev）：連電腦的 Claude CLI、假裝現在是。
+/// 2026-12-15 打底：先畫原本那兩列，還沒有入口
+struct MeDevScreen: View {
+    var body: some View {
+        MeScreen(only: .dev)
     }
 }

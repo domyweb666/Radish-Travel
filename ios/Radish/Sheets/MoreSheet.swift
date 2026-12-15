@@ -1,7 +1,7 @@
 // 「更多」：不常用的動作收在這裡，從這趟右上角打開（線框 A7）。
 // 這一天：復原上一步、上午和下午對調、自己加一站；這趟：花費、行程設定、傳給旅伴看；
 // 這趟的順路清單（有加過才有，每一列可以拿掉）；「這趟不排了」單獨放最下面。
-// 對應 mobile/src/sheets/MoreSheet.tsx。TS 的 onAdd、onSettings 改成 sheets.open(.add)、sheets.open(.settings)。
+// 對應 mobile/src/sheets/MoreSheet.tsx。TS 的 onAdd、onSettings 改成 sheets.open(.add(day:part:))、sheets.open(.settings)。
 import SwiftUI
 
 struct MoreSheet: View {
@@ -81,7 +81,7 @@ struct MoreSheet: View {
                 .accessibilityIdentifier("more-light")
             }
             SettingsRow("自己加一站") {
-                sheets.open(.add)
+                sheets.open(.add(day: day, part: nil))
             }
             .accessibilityIdentifier("more-add")
         }

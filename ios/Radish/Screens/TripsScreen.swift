@@ -267,7 +267,25 @@ struct TripsScreen: View {
 
     /* ---------- 下次再來 ---------- */
 
-    @ViewBuilder private var laterTab: some View {
+    private var laterTab: some View {
+        LaterList()
+    }
+}
+
+/// 下次再來自己一頁（Push.later）。2026-12-15 打底：先放跟上面「下次再來」那一段同一份清單，還沒有入口
+struct TripsLaterScreen: View {
+    var body: some View {
+        Screen("下次再來") {
+            LaterList()
+        }
+    }
+}
+
+/// 下次再來的清單：拿掉的、排不進去的地方，每列可以排回這趟。我的旅行的「下次再來」那一段和 TripsLaterScreen 共用
+private struct LaterList: View {
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
         if !store.s.seeds.isEmpty {
             DomySection(footer: "排不進去、或你說先不要的地方都在這裡，不會不見。") {
                 ForEach(store.s.seeds, id: \.id) { (seed: Seed) in

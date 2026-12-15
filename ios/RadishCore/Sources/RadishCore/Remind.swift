@@ -7,11 +7,13 @@ private let LEAD_MINUTES: Int = 15  // 開賣前幾分鐘提醒
 private let REMIND_HOUR: Int = 9  // 沒有幾點的，早上九點提醒
 private let REMIND_MAX: Int = 40  // 最多排幾則。系統的上限是 64
 
-/// 要先訂、還沒在「檢查這趟」標訂好、也還沒去的站
-func unbookedOf(_ trip: Trip, _ checks: [String: Bool]) -> [Stop] {
+/// 要先訂、還沒在「檢查這趟」標訂好、也還沒去的站。
+/// today（YYYY-MM-DD，跟 store.today 一樣）有給就不算排在今天之前那幾天的站（旅途中已經過了的日子）；沒給照舊全算
+func unbookedOf(_ trip: Trip, _ checks: [String: Bool], today: String? = nil) -> [Stop] {
     var out: [Stop] = []
     for x in allItems(trip) {
         let it: Stop = x.it
+        if let today, addDays(trip.start, x.s.day - 1) < today { continue }
         if needsBook(it) && it.status == .kept && checks["b_" + it.id] != true {
             out.append(it)
         }

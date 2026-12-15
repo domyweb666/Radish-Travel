@@ -103,11 +103,25 @@ private func encodeQuery(_ text: String) -> String {
     return text.addingPercentEncoding(withAllowedCharacters: allowed) ?? text
 }
 
+/// 放進網址參數的站名：只留 ASCII 的英數和 -_.~，其他（韓文、空白、&、=）全部轉成 %XX
+private func encodeName(_ text: String) -> String {
+    var allowed = CharacterSet()
+    allowed.insert(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~")
+    return text.addingPercentEncoding(withAllowedCharacters: allowed) ?? text
+}
+
+/// 用 Naver 地圖找路。query 是站的韓文名。
+/// lat、lng 都有給：開從現在的位置過去的大眾運輸路線（nmap://route/public，終點名字是 query）；
+/// 沒給：開搜尋（原本的做法）。沒裝 Naver 地圖（開不了）都改開網頁版搜尋
 @MainActor
-func openNaver(_ query: String) {
+func openNaver(_ query: String, lat: Double? = nil, lng: Double? = nil) {
     let encoded = encodeQuery(query)
     let web = URL(string: "https://map.naver.com/p/search/\(encoded)")
-    guard let app = URL(string: "nmap://search?query=\(encoded)&appname=org.domyweb.radish") else { return }
+    var link: String = "nmap://search?query=\(encoded)&appname=org.domyweb.radish"
+    if let lat, let lng {
+        link = "nmap://route/public?dlat=\(lat)&dlng=\(lng)&dname=\(encodeName(query))&appname=org.domyweb.radish"
+    }
+    guard let app = URL(string: link) else { return }
     UIApplication.shared.open(app, options: [:]) { opened in
         if !opened, let web {
             Task { @MainActor in

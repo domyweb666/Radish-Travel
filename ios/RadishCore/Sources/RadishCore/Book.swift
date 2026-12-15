@@ -551,3 +551,26 @@ func checkInfoOnly(_ id: String, _ start: String?, _ c: SeoulChecked = SeoulChec
     guard let rule = hit, on <= rule.until else { return false }
     return rule.before.contains("不用辦")
 }
+
+/* ---------- 檢查這趟還剩什麼（2026-12-15 打底，先回空的） ---------- */
+
+/// 過了公告期限、還沒打勾的檢查項，一條一句（例「K-ETA 要再查一次」）。句子用資料的原句（datedText），不寫新事實。
+/// start 是這趟到的那天（YYYY-MM-DD），checks 是打的勾（檢查項照 id 存，例 checks["c2"]）。
+/// 這趟頁、今日、檢查這趟把這幾句排在要先訂前面。打底先回空的
+func lateCheckLines(_ start: String?, _ checks: [String: Bool], _ c: SeoulChecked = SeoulChecked.shared) -> [String] {
+    return []
+}
+
+/// 檢查這趟還剩幾件：還沒標訂好的站、要辦的、行李要帶的。只是說明的那條（checkInfoOnly）不算
+struct CheckLeft: Equatable, Sendable {
+    var stops: Int
+    var todo: Int
+    var pack: Int
+}
+
+/// 這趟還剩幾件沒做。today 有給就不算排在今天之前那幾天的站（同 unbookedOf）。打底先回 0
+func checkLeft(
+    _ trip: Trip, _ checks: [String: Bool], today: String? = nil, _ c: SeoulChecked = SeoulChecked.shared
+) -> CheckLeft {
+    return CheckLeft(stops: 0, todo: 0, pack: 0)
+}

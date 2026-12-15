@@ -1,6 +1,7 @@
 // 彈出卡的總管：畫面只要說「打開哪一張」，同一時間只會有一張。
 // 對應 mobile/src/sheets/host.tsx。
 // 用法：`@Environment(Sheets.self) private var sheets`，然後 `sheets.open(.more(day: 1))`、`sheets.close()`。一站、去過的那一趟是推進頁，用 `nav.push`。
+// 自己加一站：`sheets.open(.add(day: 2, part: nil))`；替沒有位置的站補位置：`sheets.open(.locate(id: it.id))`。
 import Observation
 import SwiftUI
 
@@ -20,7 +21,10 @@ enum SheetReq: Identifiable, Hashable {
     case nearby(day: Int)
     /// 移到別的時段（S07，線框 A6）
     case move(id: String)
-    case add
+    /// 自己加一站。day 是從哪一天打開的，part 是想排的時段（沒指定是 nil）
+    case add(day: Int, part: Part?)
+    /// 替沒有位置的站補位置（查它在哪）。id 是那一站。跟自己加一站同一張半頁
+    case locate(id: String)
     case settings
     case more(day: Int)
 
@@ -30,7 +34,8 @@ enum SheetReq: Identifiable, Hashable {
         case .map(let day): return "map-\(day)"
         case .nearby(let day): return "nearby-\(day)"
         case .move(let id): return "move-\(id)"
-        case .add: return "add"
+        case .add(let day, let part): return "add-\(day)-\(part?.rawValue ?? "any")"
+        case .locate(let id): return "locate-\(id)"
         case .settings: return "settings"
         case .more(let day): return "more-\(day)"
         }
@@ -65,8 +70,10 @@ struct SheetRouter: View {
             NearbySheet(day: day)
         case .move(let id):
             MoveSheet(id: id)
-        case .add:
-            AddSheet()
+        case .add(let day, let part):
+            AddSheet(day: day, part: part)
+        case .locate(let id):
+            AddSheet(locate: id)
         case .settings:
             TripSettingsSheet()
         case .more(let day):

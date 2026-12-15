@@ -4,8 +4,8 @@
 // 地圖和天數分頁在上面，點分頁換一天；旅途中打開是今天，「下一站」接在今天那一行下面。點地圖開這一天的路線。
 // 最下面跟 AI 講的那一列拿掉了（#95：問 AI 有自己的分頁，手機螢幕放不下），一站頁的還在。
 // 第一趟排好後的三步操作說明拿掉了（02-流程 1-4、❓38 建議刪，方向說明 A17「跟著 1-4 刪操作說明」）。
-// 對應 mobile/src/screens/TripScreen.tsx。子元件（每天的分頁、地圖、一站的列、下一站）在 TripScreenParts.swift，
-// 剛排好那張卡、回來後那張卡在 Components/TripCards.swift。
+// 對應 mobile/src/screens/TripScreen.tsx。子元件（每天的分頁、地圖、一站的列）在 TripScreenParts.swift，
+// 下一站卡在 Components/TripNextStop.swift（2026-12-15 搬過去），剛排好那張卡、回來後那張卡在 Components/TripCards.swift。
 import SwiftUI
 
 /// 點分頁捲過去用的代號

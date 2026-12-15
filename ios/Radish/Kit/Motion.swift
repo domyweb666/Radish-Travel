@@ -12,6 +12,7 @@
 // | 出錯                                     | 無位移     | Haptic.notify(.error)   |
 // | 提示條、浮層、捲到某一塊、地圖鏡頭       | transition | 無                      |
 // | 數字變化                                 | change     | 無。DomyText 加 numeric: true |
+// | 展開收合（會推動下面一整片內容）         | expand     | 無                      |
 // | 開關、選單                               | 系統自己的 | 不加，加了會重複        |
 import SwiftUI
 
@@ -24,4 +25,6 @@ enum Motion {
     static let transition = Animation.smooth
     /// 完成的那一下
     static let celebrate = Animation.bouncy
+    /// 展開收合：會推動下面一整片內容的（例：「展開」出發前的事）。不彈，下面的內容才不會晃（準則 3-41）。0.25 秒
+    static let expand = Animation.smooth(duration: T.Motion.transition)
 }

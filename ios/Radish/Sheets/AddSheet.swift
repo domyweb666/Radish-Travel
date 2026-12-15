@@ -12,7 +12,17 @@ struct AddSheet: View {
     /// 名稱最多幾個字（TS 的 maxLength）
     private static let maxName: Int = 30
 
-    init() {}
+    /// 從哪一天打開的、想排哪個時段（.add(day:part:)）；替哪一站補位置（.locate(id:)）。
+    /// 2026-12-15 打底先收下、還沒用到：排哪一天照舊看 shownDay
+    private let fromDay: Int?
+    private let fromPart: Part?
+    private let locateId: String?
+
+    init(day: Int? = nil, part: Part? = nil, locate: String? = nil) {
+        self.fromDay = day
+        self.fromPart = part
+        self.locateId = locate
+    }
 
     private var n: String {
         name.trimmingCharacters(in: .whitespacesAndNewlines)

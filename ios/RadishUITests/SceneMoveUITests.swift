@@ -1,0 +1,169 @@
+import XCTest
+
+/// 場景測試：改行程的半頁（附近還有什麼、移到別的時段、更多裡的順路清單）。歸 P3。
+/// 2026-12-15 從 SceneUITests.swift 拆出來，測試內容一字沒改。找、捲、點在 SceneShared.swift。
+/// test03、38、41 從下一站卡的「附近還有什麼」（next-nearby）進來，test04 從下一站卡點進一站；
+/// 下一站卡只留在今日之後，那幾條要先 openTab("today")
+final class SceneMoveUITests: SceneUITestCase {
+    /// 一站頁的移到別的時段：整顆露出來才按
+    private func openMove() {
+        see("stop-move")
+        // 字放大時講的那一列比較高，起點放高一點才捲得動
+        for _ in 0..<8 where byId("stop-move").frame.maxY > bottomLimit(false) {
+            drag(0.55, 0.25)
+        }
+        let button: XCUIElement = bring("stop-move")
+        XCTAssertGreaterThanOrEqual(button.frame.minY, 64, "移到別的時段被上面蓋住")
+        XCTAssertLessThanOrEqual(button.frame.maxY, bottomLimit(false) + 8, "移到別的時段沒有整顆露出來")
+        button.tap()
+        see("move-go")
+        pause()
+    }
+
+    /// 還沒選的時候點一格：格子在中間那塊捲，要整格在下面那塊字的上面才按
+    private func pickCell(_ id: String) {
+        let cell: XCUIElement = see(id)
+        let floor: CGFloat = see("move-summary").frame.minY
+        for _ in 0..<6 {
+            if cell.frame.maxY <= floor { break }
+            drag(0.6, 0.48)
+        }
+        XCTAssertLessThanOrEqual(cell.frame.maxY, floor, "\(id) 沒有整格露出來")
+        cell.tap()
+        pause()
+    }
+
+    /* ---------- 旅途中 ---------- */
+
+    func test03附近還有什麼往下捲() {
+        openScene("trip")
+        tapId("next-nearby")
+        see("nearby-origin")
+        pause()
+        shot("附近")
+        for index in 1...2 {
+            drag(0.75, 0.3)
+            shot("附近-往下捲\(index)")
+        }
+    }
+
+    func test04移到別的時段往下捲() {
+        openScene("trip")
+        tapId("next-detail")
+        tapId("stop-move")
+        see("move-go")
+        pause()
+        shot("移到別的時段")
+        for index in 1...2 {
+            drag(0.68, 0.4)
+            shot("移到別的時段-往下捲\(index)")
+        }
+    }
+
+    /* ---------- 更多裡的順路清單 ---------- */
+
+    func test24順路清單與拿掉() {
+        openScene("pool")
+        toTop()
+        see("open-more").tap()
+        bring("pool-remove-2", inSheet: true)
+        pause()
+        shot("順路清單")
+        tapId("pool-remove-0", inSheet: true)
+        // 半頁開著超過 0.8 秒，提示條才在半頁裡出現
+        pause(2)
+        shot("順路清單-拿掉之後的提示條")
+        XCTAssertFalse(byId("pool-remove-2").exists, "拿掉一個，清單沒有變短")
+        see("notice-undo").tap()
+        see("pool-remove-2")
+        pause()
+        shot("順路清單-復原之後")
+    }
+
+    /* ---------- 移站碰到休館、時段不開 ---------- */
+
+    func test32移到休館那天() {
+        openScene("closed")
+        tapId("day-tab-2")
+        pause()
+        tapId("stop-row-p0")
+        openMove()
+        pickCell("move-2-eve")
+        see("move-closed")
+        shot("移站-休館那天")
+        drag(0.68, 0.4)
+        pause()
+        shot("移站-休館那天-往下捲")
+    }
+
+    func test35這個時段不開() {
+        openScene("part")
+        tapId("day-tab-2")
+        pause()
+        let rowText: String = bring("stop-row-p30c").label
+        XCTAssertTrue(rowText.contains("才開"), "古都食那一列沒有寫幾點才開：\(rowText)")
+        shot("時段不開-這趟")
+        tapId("stop-row-p30c")
+        see("stop-part-closed")
+        pause()
+        shot("時段不開-一站")
+        openMove()
+        shot("時段不開-移站")
+        pickCell("move-3-am")
+        see("move-part-closed")
+        shot("時段不開-移站-選了也不開的時段")
+    }
+
+    func test40輔助大字的移站() {
+        openScene(
+            "part", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"])
+        tapId("day-tab-2")
+        pause()
+        tapId("stop-row-p30c")
+        see("stop-part-closed")
+        openMove()
+        shot("輔助大字-移站")
+        for index in 1...3 {
+            drag(0.6, 0.35)
+            shot("輔助大字-移站-往下捲\(index)")
+        }
+    }
+
+    /* ---------- 附近：不開的、在路上的不能按 ---------- */
+
+    func test38附近不開的不能按與看那站() {
+        openScene("nearby-shut")
+        tapId("next-nearby")
+        see("nearby-origin")
+        pause()
+        let add: XCUIElement = bring("nearby-add-0", inSheet: true)
+        pause()
+        shot("附近-能排的時段都不開")
+        XCTAssertFalse(add.isEnabled, "晚上不開的地方，還是可以排進晚上")
+        XCTAssertTrue(add.label.contains("都不開"), "不能按的那顆沒有寫為什麼：\(add.label)")
+        tapId("nearby-open-0", inSheet: true)
+        see("stop-show")
+        pause()
+        shot("不在這趟裡的地方")
+        // 跟這趟裡的站一樣：要按的在前，核對資料在後
+        let show: CGFloat = byId("stop-show").frame.minY
+        for id in ["stop-open", "stop-book", "stop-source"] {
+            XCTAssertGreaterThan(see(id).frame.minY, show, "\(id) 排在要按的前面")
+        }
+        bring("stop-source")
+        shot("不在這趟裡的地方-往下捲")
+    }
+
+    func test41整天在路上的附近() {
+        openScene("nearby-road")
+        see("next-nearby")
+        pause()
+        shot("整天在路上-這趟")
+        tapId("next-nearby")
+        let add: XCUIElement = see("nearby-add-0")
+        pause()
+        shot("整天在路上-附近")
+        XCTAssertFalse(add.isEnabled, "整天在路上，還是可以排進來")
+        XCTAssertTrue(add.label.contains("在路上"), "不能按的那顆沒有寫在路上：\(add.label)")
+    }
+}

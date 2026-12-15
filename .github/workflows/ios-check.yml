@@ -13,12 +13,19 @@ on:
       - "ios/**"
       - ".github/workflows/ios-check.yml"
   workflow_dispatch:
+    inputs:
+      only_testing:
+        description: "只跑這些 UI 測試，逗號分隔，例 RadishUITests/SceneTripUITests。空的就全跑"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
+# 手動只跑部分 UI 測試（only_testing 有填）跟推送觸發的整輪分開排，不會互相取消
 concurrency:
-  group: ios-check-${{ github.ref }}
+  group: ios-check-${{ github.ref }}-${{ inputs.only_testing || 'all' }}
   cancel-in-progress: true
 
 jobs:
@@ -114,15 +121,30 @@ jobs:
           UDID: ${{ steps.sim.outputs.udid }}
           # xcodebuild 會把 TEST_RUNNER_ 前綴拿掉再傳給測試程序
           TEST_RUNNER_RADISH_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots
+          # 手動執行時填的 only_testing（逗號分隔）。推送觸發的是空的，全跑
+          ONLY_TESTING: ${{ inputs.only_testing }}
         run: |
           set -o pipefail
           mkdir -p screenshots
+          # 每一項加一個 -only-testing:<項目>，例 RadishUITests/SceneTripUITests、RadishUITests/SceneTripUITests/test42這趟點分頁換天
+          ONLY_ARGS=()
+          if [ -n "$ONLY_TESTING" ]; then
+            IFS=',' read -r -a PICKS <<< "$ONLY_TESTING"
+            for pick in "${PICKS[@]}"; do
+              pick="$(printf '%s' "$pick" | tr -d '[:space:]')"
+              if [ -n "$pick" ]; then
+                ONLY_ARGS+=("-only-testing:$pick")
+              fi
+            done
+            echo "只跑這幾個：${ONLY_ARGS[*]}"
+          fi
           xcodebuild test \
             -project Radish.xcodeproj \
             -scheme Radish \
             -destination "id=$UDID" \
             -derivedDataPath "$PWD/DerivedData" \
             -resultBundlePath "$PWD/UITests.xcresult" \
+            ${ONLY_ARGS[@]+"${ONLY_ARGS[@]}"} \
             ONLY_ACTIVE_ARCH=NO \
             CODE_SIGN_IDENTITY=- \
             CODE_SIGNING_REQUIRED=NO \

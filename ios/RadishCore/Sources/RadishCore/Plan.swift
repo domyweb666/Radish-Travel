@@ -300,6 +300,13 @@ func bigCount(_ t: Trip, _ day: Int) -> Int {
     return n
 }
 
+/// 主要景點：大站（.L），而且不是自己加的（mine）。舊存檔裡自己加的站存成 .L，照這個判斷就不算。
+/// 2026-12-15 打底先加；bigCount、StopFix.swift、MoreSheet 的 bigStop、Chat.swift 的輕鬆一點等處還是直接看 s == .L，
+/// 各包改成呼叫這個（完整清單在 .uiux/07-實用與體驗-2026-12-15/介面約定.md 2-6）
+func isBig(_ it: Stop) -> Bool {
+    return it.s == .L && it.mine != true
+}
+
 func areaOf(_ it: Stop) -> String {
     if let a = it.a { return AREA[need: a] }
     return it.mine == true ? "自己加的" : "AI 加的"
@@ -545,9 +552,11 @@ private func emptiestSlot(_ t: Trip, _ now: TripNow?, _ shut: Set<Int> = [], _ s
 }
 
 /// 自己加一站。day 有給就先排那一天，那天沒有能排的時段才排別天（會講清楚）。
-/// now 有給（旅途中）時，過了的時段不放；都不行就放到下次再來
+/// now 有給（旅途中）時，過了的時段不放；都不行就放到下次再來。
+/// part 是想排的時段（上午、下午、晚上）。2026-12-15 打底先收下、還沒用，照舊找最空的時段
 func addOwn(
-    _ t: inout Trip, _ seeds: inout [Seed], _ name: String, _ day: Int? = nil, _ now: TripNow? = nil
+    _ t: inout Trip, _ seeds: inout [Seed], _ name: String, _ day: Int? = nil, _ now: TripNow? = nil,
+    part: Part? = nil
 ) -> String {
     var slot: Int? = nil
     if let d = day { slot = emptiestOnDay(t, d, now) }
