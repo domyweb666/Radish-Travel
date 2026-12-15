@@ -1,0 +1,237 @@
+REPORT: E:/蘿蔔旅行/.uiux/07-實用與體驗-2026-12-15/審查與計畫.md
+SUMMARY: 現在最卡的是自己想去的店加不進地圖：只能打店名，加進來沒有位置、沒有交通時間，還被當成主要景點，按「輕鬆一點」先被拿掉。每天打開「這趟」，第一屏被排法說明、要先訂卡和地圖佔走，看不到這天排了什麼，換天還要自己捲。到了首爾，下一站不看現在幾點，Naver 只開搜尋，今天那站的「去過了，拔起來」壓在分頁列下面。全 app 灰字和「還沒有…」的空格子太多，還有幾句叫人去已經拿掉的「旅行」分頁、「第 1 天講的那一列」。問 AI 沒接 AI 時只剩幾句能用，裡面還有按了沒用的卡，打「第二天」也聽不懂。這次切成八包同時做：加一站接 Apple 地圖查地點、這趟和今日第一屏就是這天、一站頁把今天要按的放最上面、開一趟把「幫我排」釘在下面、問 AI 只放做得成的、旅程須知把 K-ETA 和緊急電話放前面，另外把字砍掉一大半、按起來不黏。整趟總覽、下一站卡放哪、問 AI 要不要做自己的後端等九件，要多米先選。
+
+=== PACKAGES
+
+[P1] P1 L 這趟頁與今日：打開就看到這天，路上指對下一站
+ goal: 打開「這趟」第一屏就看得到這天的站，點天數直接跳到那天；在首爾打開今日或這趟，下一站照現在幾點挑，卡上寫今天開到幾點、要不要先訂，「用 Naver 找路」一按就是從這裡過去的路線。
+ risk: Scaffold 是每個分頁的外框，改了全部分頁一起變，要對 CI 截圖每頁看。下一站改看時間後，FlowUITests test01 用真時間跑，晚上跑時下一站會換成晚上那站；場景測試靠固定 9 點不受影響。SceneUITests test42、43 本來就不穩，點天數改成會捲後要多看一次。SceneUITests 歸 P8、FlowUITests 歸 P4，這包不能改，要留識別碼 next-pull、next-driver、next-detail、next-nearby、next-fix、next-fix-why、next-part-closed、next-caution、day-tab-N、day-head-N、day-closed-N、open-map、trip-pinned、stop-row-<id>（讀屏字含「才開」「要注意」）、today-focus、route-total。新介面 PinnedBarHeight（P5 用）、openNaver 座標參數（P4 用）要照計畫的長相寫；用到 P7 的 lateCheckLines、unbookedOf(today:) 和 P2 的 .add(day:part:)。
+ files: ios/Radish/Kit/Scaffold.swift, ios/Radish/Screens/TripScreen.swift, ios/Radish/Screens/TripScreenParts.swift, ios/Radish/Screens/TodayScreen.swift, ios/Radish/IO/System.swift, ios/Radish/App/UITestScenes.swift, ios/RadishCore/Sources/RadishCore/Now.swift, ios/RadishCore/Tests/RadishCoreTests/NowTests.swift, ios/RadishUITests/TodayUITests.swift
+ tests: ios/RadishUITests/TodayUITests.swift
+  1. Kit/Scaffold.swift：大標題和右上「…」放同一排（標題、Spacer、actions），「…」不再自己佔一排；大標題加 .dynamicTypeSize(...DynamicTypeSize.accessibility1)。
+  2. Kit/Scaffold.swift：Screen 的 init 加 scrollAnchor: UnitPoint = .center，onChange(of: scrollTo) 改用它，舊呼叫不變。
+  3. Kit/Scaffold.swift：加 @MainActor @Observable final class PinnedBarHeight { static let shared; var height: CGFloat = 0; var tab: TabKey? }，NoticeBar 在 tab 相同時把 height 加進 bottom（給 P5 開一趟釘在下面的那條）。
+  4. TripScreen.swift：要先訂那張 Banner 換成一列能點的淡橘條「2 站要先訂，還沒標訂好 ›」（minHeight T.Size.touch），有過期要再查的事（P7 的 lateCheckLines）排前面；拿掉「還有 N 天出發。」開頭；點了 nav.push(.check)，不再跳分頁。
+  5. TripScreen.swift：點天數時 Haptic.select()，把地圖和天數那塊（加 .id）用 scrollTo 捲到頂（scrollAnchor .top），捲完清回 nil；打開時停在頁頂的做法不變。
+  6. TripScreenParts.swift：每天清單最後一列「下一天：第 3 天・12/23（三） ›」，按了換天、捲到同一位置；最後一天不放。
+  7. TripScreenParts.swift TripNextStop：加 showAfter 參數，這趟傳 false 不畫「之後・…」那列，今日照舊。
+  8. TripScreenParts.swift TripNextStop：用 slotPast 把今天沒拔的站分成時段已過和還沒到，下一站取還沒到的第一站；時段已過的每站一列「上午的廣藏市場還沒拔起來」加「去過了」（有拔蘿蔔那一下）和「沒去」（dropStop 放到下次再來，act undoable，不開半頁）；全過了寫「今天排的都過了」。
+  9. TripScreenParts.swift 下一站卡：警告下面加一行今天開放（dayOpen 算得出才寫，例「今天 9:00 開到 17:30・宮殿 16:30 前要進」，帶核對狀態）；要先訂又沒標的加「要先訂，還沒標訂好」接 bookOnlineSay 那句和小字鈕「訂好了」（store.markBooked，可復原）；沒資料不畫。
+  10. TripScreenParts.swift 下一站卡：沒有須知不畫那一行，有須知最多兩行。
+  11. TripScreenParts.swift 下一站卡最上面：今天最後一個已拔、還沒寫一句的站出一列「剛去過・仁寺洞街　寫一句、加照片 ›」，寫了、拔了下一站、隔天都不出現；拔起來的提示條改「「仁寺洞街」拔起來了。」。
+  12. IO/System.swift：openNaver(_ query: String, lat: Double? = nil, lng: Double? = nil)，有座標開 nmap://route/public?dlat=…&dlng=…&dname=…&appname=org.domyweb.radish，沒裝 Naver 照舊開網頁搜尋；下一站卡傳座標。
+  13. TripScreenParts.swift TripLegRow：字兩行、灰字不加粗、圖示 C.textSecondary、底 C.surfaceMuted，「（估）」一定看得到；「從住處出發・」「回住處・」改「從住的地方・」「回住的地方・」；每天最後一行有算不出的段接「，有 N 段不知道多遠」。
+  14. TripScreenParts.swift：新寫 DayFixBanner 取代 TripScreen 用的 DayShutBanner（StopFacts.swift 那份不動），收整天不開和時段不開；stopFix 算得出就寫狀況、為什麼、「手機算的」和主鈕「移到第 2 天晚上」（moveItem、act undoable），算不出才開移站；底色 C.destructiveSoft；識別碼沿用 day-closed-第幾天。
+  15. TripScreenParts.swift TripDayTabs：那天有站不開，分頁右上一顆紅點（C.destructive、T.Space.s2），讀屏補「這天有站不開」；過去的天不標。
+  16. TripScreenParts.swift：每天清單卡下面「＋ 在這天加一站」（開 .add(day: d, part: nil)）；留白列整列能按「晚上空著　＋ 加一站」（開 .add(day:part:)）；在路上、留白列拿掉第二行；整天在路上只留「今天都在路上」一張。
+  17. TripScreen.swift dayBlock：不是今天的天，清單下面放「這天附近還有什麼」（開 .nearby(day:)）。
+  18. TripScreenParts.swift TripStopRow：加長按選單「移到別的時段」「這站不去」（跟下一站卡同一套）和同名 accessibilityAction；一站頁按鈕照留。
+  19. TodayScreen.swift：頂上兩行併成「第 2 天・12/11（五）下午 2:05」；最要緊先講過期要再查的事再講要先訂；「看要訂的」改「看要先訂的」；「今天要去、還沒標訂好的」不列下一站卡講過的那站；「明天第一站」整列能點進那站並加一行狀況；提醒那列寫「12/14（一）早上 9 點提醒你」；「看去過的」改「看這趟去過的站」。
+  20. TodayScreen.swift、TripScreen.swift：呼叫 unbookedOf 時傳 today（P7 加的參數）。
+  21. RadishCore/Now.swift：加 UI 測試用固定時間（例 nonisolated(unsafe) var PINNED_HOUR: Int?，chatClock 有值就用），NowTests 補一條；App/UITestScenes.swift 有 -uitest-scene 時預設固定早上 9 點，-uitest-hour 可改。
+  22. 新增 RadishUITests/TodayUITests.swift：拍旅途中的今日、下午打開（-uitest-hour 15）上午那站沒拔、點第 4 天捲到那天。
+
+[P2] P2 M 加一站查得到：打店名查得到位置，能選排哪個時段
+ goal: 自己想去的店打名字就跳出首爾的候選，選了就上地圖、有前後站的交通時間、給司機看有韓文地址；加的時候能選上午、下午、晚上，也能從下次再來挑回來；自己加的站不再被當成主要景點先拿掉。
+ risk: Apple 地圖在首爾查得到多少 CI 驗不了，要多米真機查 5 家自己想去的店；查不到太多，下一步是 Kakao 本地搜尋（要申請金鑰，到時再問）。.add 改成帶參數後，P1 的這天清單、P3 的 MoreSheet、P4 的「查它在哪」都照新長相呼叫，四包一起進來才編得過。只搜尋、不讀使用者位置，不用加定位權限。
+ files: ios/Radish/Sheets/AddSheet.swift, ios/Radish/App/Sheets.swift, ios/RadishCore/Sources/RadishCore/Plan.swift, ios/RadishCore/Sources/RadishCore/RouteSuggest.swift, ios/RadishCore/Tests/RadishCoreTests/PlanTests.swift, ios/RadishCore/Tests/RadishCoreTests/FixesTests.swift, ios/RadishCore/Tests/RadishCoreTests/ClosedTests.swift, ios/RadishCore/Tests/RadishCoreTests/RouteSuggestTests.swift, ios/RadishUITests/AddStopUITests.swift
+ tests: ios/RadishUITests/AddStopUITests.swift
+  1. Sheets/AddSheet.swift：店名打字時用 MapKit 的 MKLocalSearchCompleter 列首爾候選（region 中心 37.5665, 126.9780、約 40 公里、resultTypes .pointOfInterest、最多 5 列，店名加地址）；點一列用 MKLocalSearch 拿座標和類別，再用 CLGeocoder（ko_KR）拿韓文地址；免金鑰。
+  2. RadishCore/Plan.swift 加 addPlaced：Stop 帶 lat、lng，kr 放韓文地址，s 用 .S，c 照類別對（restaurant→eat、cafe→cafe、museum→art、park→nature、store→shop、nightlife→night，對不到用 shop），a 取 2 公里內最近的資料包地點那一帶，why 寫「你自己加的・位置是 Apple 地圖查的」，營業時間照現在寫要自己查。
+  3. AddSheet.swift：查不到、沒網路照現在只記名字不擋；拿掉「這一版還不會幫你查它在哪…」，查不到時才寫「查不到它在哪，先記名字，之後可以補」。
+  4. App/Sheets.swift：.add 改成 .add(day: Int, part: Part?)，加 .locate(id: String)（替沒位置的站補位置，同一個查詢，只補座標和韓文地址，act undoable）。
+  5. AddSheet.swift 店名下面「上午／下午／晚上」三顆（在路上、已經過了的不能按，預設點進來那格，沒有就最空那格）；Plan.swift addOwn 最後加 part: Part? = nil，排得進就排那格，排不進照舊找最空的，提示條講排到哪。
+  6. Plan.swift：自己加的站 s 用 .S、c 用 .shop（圖示照 mine 是 pin，畫面不變）；bigCount 跳過 mine == true，舊存檔裡 .L 的不用改資料就不算。
+  7. RadishCore/RouteSuggest.swift：「主要景點不放晚上」那條跳過自己加的站。
+  8. AddSheet.swift 打字框下面一區「從下次再來挑」，每列「排回這趟」，直接用 Plan.swift 的 restoreSeed（act undoable）。
+  9. UI 測試不靠網路：AddSheet 看到 -uitest-places 就給三筆假候選（固定座標在明洞附近）；新增 RadishUITests/AddStopUITests.swift：場景 plan 加 -uitest-places，open-more → more-add 進加一站，打字、選候選、回這天看得到那站且前後交通有分鐘數；add-name、add-go、add-later 識別碼留著。
+  10. RadishCoreTests：PlanTests 補 addPlaced 有座標、addOwn 指定時段、自己加的不算 bigCount；FixesTests、ClosedTests、RouteSuggestTests 照 .S 調整。
+
+[P3] P5 L 改行程的半頁：移站看得到那格是誰，改住處不洗掉手動改的
+ goal: 移一站時看得到那格排了誰、從哪過去多遠、哪格是手機建議的，可以直接對調；改住哪一帶或班機時間不再把自己改過的全部洗掉；順路清單排得進某一天，整天可以跟別天對調。
+ risk: reslotEnds 是新規則，旅途中已過的時段、已拔的站都要顧到，沒有編譯器只能靠 CI 的 swift test。PlanEdits.swift 只能用 Plan.swift 裡沒加 private 的函式（moveItem、findItem、swapDays 可以），要用 private 的就在新檔自己寫一份。MoreSheet 的 .add(day:part:) 要等 P2 的 Sheets.swift 一起進來才編得過。SceneUITests（P8）的 test24、32、35、38、40、41 靠這些識別碼：move-go、move-summary（選格子之前就要在，pickCell 拿它量位置）、move-<天>-<時段>、move-closed、move-part-closed、nearby-origin、nearby-add-N（不能排時停用、字含「都不開」「在路上」）、nearby-open-N、more-add、more-cost、more-swap、more-light、pool-remove-N，一個都不能改。
+ files: ios/Radish/Sheets/TripSettingsSheet.swift, ios/Radish/Sheets/MoveSheet.swift, ios/Radish/Sheets/NearbySheet.swift, ios/Radish/Sheets/MoreSheet.swift, ios/RadishCore/Sources/RadishCore/PlanEdits.swift, ios/RadishCore/Sources/RadishCore/PlanGenerate.swift, ios/RadishCore/Tests/RadishCoreTests/PlanEditsTests.swift, ios/RadishCore/Tests/RadishCoreTests/PoolTests.swift, ios/RadishCore/Tests/RadishCoreTests/NearbyTests.swift
+ tests: 
+  1. Sheets/TripSettingsSheet.swift：住哪一帶從 regenOf 拿掉；改了住處時下面兩顆「存起來，行程不動」（主）和「存起來，照新的住處重排」（次要），交通照新住處自己重算。
+  2. 新增 RadishCore/PlanEdits.swift 的 reslotEnds(&trip, &seeds, arrive:, leave:)：只把第一天、最後一天新變成在路上的時段關掉，原本那裡的站放到下次再來並回傳站名；TripSettingsSheet 改到離時間時用它（act undoable，提示條列出哪幾站），多出來的時段先空著。
+  3. TripSettingsSheet.swift：只有天數改了才整趟重排，按鈕寫「存起來，整趟重排」，其他寫「存起來」；「手動改過的地方也會重排」只在整趟重排時出現。
+  4. Sheets/MoveSheet.swift：整天不開的格子也畫「不開」（條件加 shut != nil）。
+  5. MoveSheet.swift：打開時算 stopFix(trip, id, now)，算得出就先選好那格，格子第二行寫「建議」，下面寫為什麼加「手機算的」。
+  6. MoveSheet.swift MoveSummary：第一行寫那格排了誰（「第 3 天上午：北村韓屋村」，空的寫「空著」），第二行用 leg() 算從前一站或住的地方過去（「從北村韓屋村過去・走路約 12 分鐘（估）」）；拿掉「現在有 1 個主要景點、共 4 站」，太滿改「移過去之後第 3 天會排太滿，會很累。還是可以移。」。
+  7. PlanEdits.swift 加 swapStops(&t, idA, idB)；選的格子剛好一站時多一顆「跟北村韓屋村對調」，一次 act、可以復原。
+  8. MoveSheet.swift 下面固定區：拿掉「取消」（右上關閉照留）、沒選時不畫「點一格選要移去哪裡」、說明縮成「現在在第 2 天上午。」；move-summary 那塊一直都在；C.fieldBorder 改 C.controlBorder。
+  9. Sheets/NearbySheet.swift：排進鈕換成選單，列出那天有開、不在路上、還沒過的時段；只有一個時段照現在一顆；不能排時照舊停用、字寫原因；最底說明縮成「手機算的，距離和星星都是估的。」，卡上未核對那句拿掉。
+  10. Sheets/MoreSheet.swift：「自己加一站」改開 .add(day: 這天, part: nil)；「今天排輕一點」挑要拿掉的站跳過自己加的，那天只剩自己加的才拿。
+  11. MoreSheet.swift「第 N 天」那組加「整天跟別天對調」：列出其他天（整天在路上的不列），選了跑 swapDays、act undoable，提示條「第 2 天跟第 4 天對調了」。
+  12. MoreSheet.swift 順路清單每列「拿掉」前加「排進第 N 天」：同一個 act 裡 addOwn 加 removeFromPool，提示條講排到哪、可復原；順路清單 footer 拿掉。
+  13. MoreSheet.swift「這趟」那組加「換一趟或開新的一趟」：關半頁、nav.push(.trips)。
+  14. RadishCoreTests：新增 PlanEditsTests.swift（reslotEnds 晚到、早走、變長；swapStops），PoolTests、NearbyTests 跟著調。
+
+[P4] P3 L 一站頁：今天要按的放最上面，沒資料的格子不畫
+ goal: 從下一站卡點進今天的站，第一屏就是從上一站怎麼來、給司機看、用 Naver 找路、去過了拔起來；一站頁不再出現「還沒有須知」「還沒有資料」「還沒記」，核對日期一頁只講一次；去過的站先看到寫一句和照片；記一筆打開就能打數字。
+ risk: 一站頁是 SceneUITests 用最多的畫面（test02、23、25 到 28、33、38、39），那個檔歸 P8，這包不能改，只能靠識別碼不變：stop-show、stop-move、stop-open、stop-open-year、stop-book、stop-book-more、stop-source、stop-closed、stop-part-closed、stop-caution、stop-allergy、stop-stay、stop-add-photo、visit-say、stop-unpull、stop-spend-*；test38 要 stop-open、stop-book、stop-source 排在 stop-show 下面。DomyTextField 是共用元件，新參數一定要有預設值。StopFacts.swift 的 DayShutBanner、toldOnNext 不要刪（P1 改用自己寫的）。用到 P1 的 openNaver 參數、P2 的 .locate。
+ files: ios/Radish/Screens/StopScreen.swift, ios/Radish/Screens/StopScreenParts.swift, ios/Radish/Screens/StopScreenMine.swift, ios/Radish/Components/StopFacts.swift, ios/Radish/Components/VisitNote.swift, ios/Radish/Components/StopFixBlock.swift, ios/Radish/Kit/DomyRows.swift, ios/RadishUITests/StopQCUITests.swift, ios/RadishUITests/FlowUITests.swift
+ tests: ios/RadishUITests/StopQCUITests.swift, ios/RadishUITests/FlowUITests.swift
+  1. Screens/StopScreen.swift：排在今天、還沒拔的站，StopHeader 下面先放「今天這站」一塊：一行交通（「從仁寺洞街・地鐵或公車・15 分鐘（估）」，用 dayLegs、legText 算）、給司機看、用 Naver 找路、實心「去過了，拔起來」，吃的站有設過敏加「過敏告知卡」；跟標頭隔 20、塊裡 12。
+  2. StopScreen.swift、StopScreenParts.swift：有今天這塊時，下面的找路兩顆、過敏入口、StopEditBlock 的實心拔起來不再畫；其他天的站在找路兩顆上面放同樣那行交通。
+  3. StopScreenParts.swift StopEditBlock.pull()：先開拔蘿蔔那一下（照 TripNextStop 的 PullMoment 做法）再改狀態，提示條改「「X」拔起來了。」。
+  4. 找路改呼叫 openNaver(it.kr, lat: it.lat, lng: it.lng)（P1 加的參數）。
+  5. 空格子不畫：須知、預估花費沒資料就不加那一列，兩列都沒有整塊不畫（StopScreenParts.swift:152-159）；自己加的站不畫「建議停留：沒辦法估」；:136 改「營業時間還沒查到，去之前自己查。」。
+  6. 核對狀態一頁講一次：StopHeader 下一行灰字「資料看過官方頁 2026/11/25」；拿掉 StopFacts.swift:542 標籤、StopScreenParts.swift:153 跟整頁同狀態的標籤、「二手資料，去之前再查一下」（StopFacts.swift:366-368、514-519）；最下面來源列照留；狀態不同的列照舊自己標。
+  7. 估的一律寫「（估）」：建議停留不用灰標籤，寫「約 2 到 3 小時（估）」；StopScreenParts.swift:116 兩種寫法改「（估）」。
+  8. 說明句縮短：StopScreenParts.swift:319-320 拿掉「接上地點查證後…」、:334 只留「這一站只有韓文名稱，沒有門牌地址。」、:526 改「記在「平常的我」，隨時可以拿掉。」；StopScreenMine.swift:71 和 VisitNote.swift:98 改「照片只存在這支手機裡，不會上傳。」；StopScreenMine.swift:141 拿掉；VisitNote.swift:60 改「一句就好，不寫也可以。」。
+  9. 去過的站：StopScreen.swift:242-257 把 StopVisitBlock、StopPhotoBlock 移到 StopHeader 正下面，StopInfoSection 移到 StopSpendBlock 後面。
+  10. Kit/DomyRows.swift：DomyTextField 加 autoFocus: Bool = false；數字鍵盤時加鍵盤上方工具列「收鍵盤」（同 TripForm.swift:123 的字），花費頁一起受惠。
+  11. StopScreenMine.swift 記一筆：金額格開 autoFocus；金額大於 0 時「記一筆」用主鈕樣子；拿掉 352 的提醒、304 沒記時三行、312-314「還沒有記」列；每筆右邊「刪掉」小字鈕，列本身點了不做事；「換算和整趟花費」改 nav.push(.cost)。
+  12. 新增 Components/StopFixBlock.swift（照下一站卡修法那塊另寫一份，不動 P1 的檔）：StopHeader 下面 stopFix 算得出就放淡紅區和主鈕「移到今天晚上」（「手機算的」、可復原），標頭紅字不再重講；警告那行沿用 stop-closed、stop-part-closed、stop-caution。
+  13. StopScreen.swift:280 還沒去的站拿掉 StopKoreanName；StopOtherMaps 改成一列「用別的地圖開」，點了跳選單（複製韓文名、Google 地圖、Apple 地圖）。
+  14. 拿掉「主要景點／小地方」標籤（StopScreenParts.swift:61、StopScreen.swift:150），自己加的站標「自己加的」；換一個「一站最多換三輪」只在最後一輪寫；換一個每列加「離上一站約 N 分鐘（估）」。
+  15. 自己加、沒有位置的站：StopNoPlace 那張卡換成一顆「查它在哪」，開 .locate(id:)（P2 加的）。
+  16. UI 測試：StopQCUITests 的「粗估」改「（估）」、「還沒記」那列、刪一筆改點「刪掉」；FlowUITests test02「移到別的時段最多捲兩次」照新版面調。
+
+[P5] P4 M 開一趟與剛排好：必填的排前面，「幫我排」一直看得到
+ goal: 第一次開一趟，打開就是月曆，必填六樣在前一屏半，「幫我排」和「還沒填」釘在下面一直看得到；排好第一眼就是行程，沒接 AI 不再跳半頁；「不要這一版」帶回剛剛填的條件；沒有這趟時打開 app 直接在開一趟。
+ risk: SceneUITests test18 會因為不再跳半頁而紅，那個檔歸 P8，由 P8 照這包的改法改（start-go 之後等 day-tab-1、看得到 planned-wish）。釘在下面那條會蓋到表單最後幾格，tabBarTop 一定要一起改，不然 Flow test01 會點到「幫我排」。要留識別碼 cal-<日期>、cal-next、cal-prev、arrive-am、leave-pm、people-N、base-<代號>、start-go、start-wish、start-wish-done、trip-range、trip-range-note、planned-card、planned-drop、planned-wish、done-visited。用到 P1 的 PinnedBarHeight。
+ files: ios/Radish/Screens/StartTrip.swift, ios/Radish/Components/TripForm.swift, ios/Radish/Components/TripCards.swift, ios/Radish/App/RadishApp.swift, ios/RadishCore/Sources/RadishCore/TripActions.swift, ios/RadishCore/Sources/RadishCore/TripKind.swift, ios/RadishCore/Tests/RadishCoreTests/StartWishTests.swift, ios/RadishCore/Tests/RadishCoreTests/UndoTests.swift, ios/RadishCore/Tests/RadishCoreTests/TripsTests.swift, ios/RadishCore/Tests/RadishCoreTests/KindSwitchTests.swift, ios/RadishUITests/RadishUITestCase.swift, ios/RadishUITests/FirstOpenUITests.swift
+ tests: ios/RadishUITests/RadishUITestCase.swift, ios/RadishUITests/FirstOpenUITests.swift
+  1. Screens/StartTrip.swift：「還沒填：…」和「幫我排」搬出捲動區，用 .safeAreaInset(edge: .bottom) 釘在分頁列上方（底色 C.canvas、上緣淡出、識別碼 start-bar），量到的高度寫進 PinnedBarHeight（P1 加的，tab 設 .trip），消失時歸零；鍵盤出來時（KeyboardStage.shared.up）收起來；「還沒填」那行做成按鈕，點了捲到第一個沒填的欄位；拿掉頁頂「填完按最下面的「幫我排」」。
+  2. Components/TripForm.swift：showWish 換成 starting；開一趟時不放去哪、住宿名稱、取名字、封面（行程設定照舊有）；順序改月曆、第一天幾點到、最後一天幾點走、住哪一帶、跟誰去、幾個人去、這趟有什麼不一樣；必填欄位加 .id（例 form-arrive）；StartTrip 標題改「開一趟首爾」，拿掉「須知」膠囊。
+  3. StartTrip.swift：想怎麼玩（WishField 從 TripForm 拿出來）放在表單最後、幫我排上面；說明一行：沒接 AI「沒接 AI，這句先存著」，有接「排好後再請 AI 照這句改」。
+  4. StartTrip.swift:229-231：talkWish 後是 .wishHeld(.noAI) 就不開半頁，直接 store.talkDismiss()；沒網路、句數用完、要先同意照舊開。
+  5. StartTrip.swift 第一次多問四題：標題「第一次排，多問四題（可以不選）」、拿掉那行說明；一天想排多滿「輕鬆／剛好／排滿」排一列，選中那顆下面一行說明，三行例句拿掉；吃的四顆改 ChipRow 換行；第一趟時「這趟有什麼不一樣」不放「想輕鬆一點」和那行說明。
+  6. RadishCore/TripActions.swift planCardText：拿掉 body（住哪、各類排了幾個、一天最多幾個主要景點、你沒講到的），head 一行「手機排的，沒有問 AI」或「AI 照你說的排的」，那句沒送的那行照留；StartWishTests 跟著改。
+  7. Components/TripCards.swift PlannedCard：一行字加右邊一顆鈕；「不要這一版」改「回去改條件」（planned-drop 不變），drop() 先存 formOf(trip)（含那句）寫回 store.startDraft、first 設 false；TripActions.swift:587 提示條改「這一版拿掉了，剛剛填的都留著」。
+  8. TripCards.swift：那句還沒送時加次要鈕「到問 AI 旅程送出」（nav.tripDay = 1、nav.show(.ask)）；DoneCard「看這趟去過的地方」改「看這趟去過的站」。
+  9. 指路的字照統一用字改：TripActions.swift 485、487 寫「那句在「問 AI 旅程」的輸入框，隨時可以送。」，「在「問 AI」」都改「在「問 AI 旅程」」，81 改「這趟收起來了，在「我」的我的旅行裡。」；TripForm.swift:463 改「會顯示在「我」的我的旅行，這一趟旁邊。」。
+  10. TripActions.swift：openShelved 切到別趟後，那趟的 kind 跟 d.kind 不同就 switchKind；applyUndo 換回別趟時同樣做；新增 RadishCoreTests/KindSwitchTests.swift 測切趟後 d.kind 和送給 AI 的那一套跟著換。
+  11. App/RadishApp.swift：讀完檔 store.s.trip == nil 就 nav.tab = .trip，沒有這趟直接打開在開一趟；有這趟照舊打開在今日。
+  12. 親子遊：StartTrip.swift:225 選的那種還沒有自己的一套時提示條只說「排好了。」；第一趟不放 kindHelper；RadishCore/TripKind.swift:16 補 .family: 4、.friends: 4；幾個人去排在跟誰去正下面。
+  13. StartTrip.swift:248：settingsSummary 換成一行「照「平常的我（個人遊）」排」，住哪一帶以表單為準。
+  14. TripForm.swift：住哪一帶說明改「住別區就選最近的，之後可以改。」；月曆只在太近、太遠時畫紅字，拿掉小標「哪天出發、哪天回來」；想怎麼玩的框 C.fieldBorder 改 C.controlBorder。
+  15. RadishUITests/RadishUITestCase.swift：tabBarTop() 畫面上有 start-bar 時回比較上面的那個；launch 加不先切到這趟的參數；新增 FirstOpenUITests.swift 拍第一次打開。
+
+[P6] P6 L 問 AI：只放做得成的，打字聽得懂，送不出去講原因
+ goal: 沒接 AI 的人打開問 AI，看到的每張說法卡按了都有用，旅途中直接有「接下來去哪」「附近還有什麼」；打「第二天輕鬆一點」「把 X 拿掉」手機聽得懂、不改錯天；接了 AI 卻沒網路或連不到電腦時，手機會的照樣改，失敗會講為什麼。
+ risk: Chat.swift 一千九百多行、AppStore.swift 一千一百多行，改的地方分散；本機指令判斷一改，舊單元測試會一起紅，要一條條對。問 AI 的 UI 測試（SceneUITests test08 到 15、21，Flow test03）不在這包，靠識別碼不變：chat-input、chat-hint-N、chat-hold、chat-retry（假 AI 回 fail 時要出現）、chat-undo-*、chat-consent-where、chat-ask-apply、route-ask、route-apply、route-total、reply-wish-held、reply-done。用到 P7 的 unbookedOf(today:)。真的打一次 Anthropic API 還是沒驗過。
+ files: ios/RadishCore/Sources/RadishCore/Chat.swift, ios/Radish/Screens/AskScreen.swift, ios/Radish/Components/TalkBar.swift, ios/Radish/App/AppStore.swift, ios/Radish/Sheets/ReplySheet.swift, ios/Radish/Sheets/MapSheet.swift, ios/RadishCore/Tests/RadishCoreTests/TalkTests.swift, ios/RadishCore/Tests/RadishCoreTests/AskRedesignTests.swift, ios/RadishCore/Tests/RadishCoreTests/ChatTests.swift, ios/RadishCore/Tests/RadishCoreTests/TalkFixesTests.swift
+ tests: 
+  1. RadishCore/Chat.swift localSayCards 多收 phase：每張先試算，做不成的不放；旅途中放「接下來去哪」「今天輕鬆一點」「附近還有什麼」「今天要注意什麼」（不是最後一天加「明天要注意什麼」）；出發前放「第 N 天輕鬆一點」「第 N 天要注意什麼」「有哪些要先訂」「第 N 天上午下午對調」（試得過才放）；回來後放「這趟去了哪些地方」「下次再來有哪些」；只回答的第二行寫「只回答，不改行程」；兩天對調也走 sayEffect。
+  2. Screens/AskScreen.swift cards()：store.aiOn && store.talkHold == nil 才給 aiSayCards，其他給 localSayCards；對話一輪跟一輪隔 T.Space.s3，說法卡那組前面空 T.Space.s5（對話不空時）。
+  3. Chat.swift 加 chatDigits：「第一」到「第十四」天、全形數字換成阿拉伯數字，talkMentionsDay、talkDay、talkLocal、localBrain、phoneAnswer 一進來先換。
+  4. Chat.swift：拿掉一站多認名字在前的講法（把 X 拿掉、X 不去了、刪除 X、取消 X），名字先去掉「第 N 天」「把」再交給 chatFind；上午下午對調照句子裡出現的順序抓兩個時段字。
+  5. Chat.swift 輕鬆一點：主要景點優先，沒有就挑不是吃的、咖啡、也不是自己加的站；只剩吃的或只剩 1 站回「第 N 天已經很鬆了，這趟沒有動」。
+  6. Chat.swift：LOCAL_LOST 改一句「這句手機看不懂，要接上 AI 才行。這趟沒有動。」；phoneBooking 核對日期合成一句；1503 呼叫 unbookedOf 傳 today（P7 加的參數）。
+  7. Components/TalkBar.swift：沒接 AI 時提示字「想改哪裡，打一句」；送不出去時按鍵盤送出震一下（Haptic.notify(.warning)）；沒網路那行改「沒網路：手機做得到的照樣改，要 AI 的先打好」；AskScreen 附圖鈕只在接了金鑰或後端時放。
+  8. App/AppStore.swift：talkNeedsAI 在手機答得出或 wishLocalCan 為真時回 false；talk() 有 talkHold 而本機聽得懂時走本機，回覆標「手機算的，沒有問 AI」、可復原；有網路但 AI 沒回好照舊不退回手機。
+  9. AppStore.swift：送電腦前先 await checkBridge（8 秒），連不到就走本機並寫「連不到你的電腦，要跟電腦在同一個 Wi-Fi」，TalkHold 加 .bridgeAway；Sheets/MapSheet.swift 請 AI 提改法也先試，連不到改手機算並寫原因。
+  10. AppStore.swift talkErrorCode 改存短代號（badKey、noCredit、busy、bridgeAuth、net、other，舊長字串當 other）；AskScreen 失敗那則多一行白話原因和按鈕（金鑰不能用了＋換金鑰；Anthropic 帳戶沒有額度，儲值後再送；AI 那邊沒回，等一下再送；電腦重開過，要重掃一次；網路斷了，連上再送），不寫 HTTP 數字；「再送一次」只在 busy、net、other 放。
+  11. AskScreen.swift：頂上灰字只在對話空的時候出現，接 AI 時一行「AI 不知道當天的營業時間和票價。」；「填 Claude API 金鑰」淡橘卡也只在對話空的時候出現；「這句問」那行改兩行；「去排一趟」改「開一趟」。
+  12. AppStore.swift 拿掉 talkFinish 最後那則「AI 自己加的地點還沒核對過…」；Chat.swift StopChange 加 ai，tripDiff 遇到 AI 加的站在那行後面加「（AI 提的，沒核對）」。
+  13. Sheets/ReplySheet.swift:276：復原這次改成 TalkUndo.applies(m) && (store.canUndoRound(m) || m.undone == true)。
+  14. 指路的字照統一用字改（ReplySheet 389、539、558、569；AppStore 550、612、769、863；Chat 1089、1097、1630）；那句還沒送的半頁加次要鈕「到問 AI 旅程」（nav.tripDay = 1、nav.show(.ask)、關半頁），沒接 AI 的加「填 Claude API 金鑰」開金鑰頁。
+  15. MapSheet.swift：按鈕字照送不送得出去換（「請 AI 提一個改法」／「找順一點的排法」），結果卡「手機算的，沒有問 AI」照留；footer 縮成「手機照直線距離估的，真的要走開 Naver。」，估法只講一次。
+  16. RadishCoreTests：TalkTests 加十句常見說法（第二天輕鬆一點、把 X 拿掉、X 不去了、第 2 天下午晚上對調、第二天跟第三天對調…）至少九句改對；AskRedesignTests 照新張數、順序改，補抵達日輕鬆一點不拿吃的；ChatTests、TalkFixesTests 跟著調。
+
+[P7] P7 L 旅程須知：還沒做的放最上面，K-ETA、入境卡、緊急電話一按就到
+ goal: 打開檢查這趟第一眼就知道還剩幾站沒訂、幾件沒辦，「到時候提醒我」是一個開關；K-ETA 要再查時頂在最上面、點了就是官網；在首爾出事時緊急電話在須知第一段、點了就撥；花費第一次就換算得出台幣，代購只打一格按完成就加進去。
+ risk: 檢查這趟的 UI 測試（SceneUITests test29、30、34、44 旅途中檢查這趟）不在這包，要留 check-<id>、check-before-fold（字含「要辦的」、不含「／」）、book-mark-<id>（value「還沒標訂好」「已標訂好」）、book-open-<id>、spend-krw，提示條「標成訂好了」；旅程須知段名「檢查這趟」「須知」「代購」「花費」和須知裡「在當地」「按天」「回程」不改字（Flow test03 照字點）。seoul.json 重跑 export 會洗掉星級，只能手改。lateCheckLines、unbookedOf(today:) P1、P6 會用，長相照計畫寫。須知「按天」怎麼改等決定 6。
+ files: ios/Radish/Screens/PrepBefore.swift, ios/Radish/Screens/PrepCost.swift, ios/Radish/Screens/PrepBack.swift, ios/Radish/Screens/PrepThere.swift, ios/Radish/Screens/PrepScreen.swift, ios/Radish/Screens/ErrandsScreen.swift, ios/Radish/Screens/TripPages.swift, ios/Radish/Components/OutLinkRow.swift, ios/Radish/Components/CallRow.swift, ios/RadishCore/Sources/RadishCore/Book.swift, ios/RadishCore/Sources/RadishCore/Remind.swift, ios/RadishCore/Sources/RadishCore/SeoulFacts.swift, ios/RadishCore/Sources/RadishCore/Resources/seoul-checked.json, ios/RadishCore/Sources/RadishCore/Resources/seoul.json, ios/RadishCore/Tests/RadishCoreTests/CheckRedesignTests.swift, ios/RadishCore/Tests/RadishCoreTests/BookTests.swift, ios/RadishCore/Tests/RadishCoreTests/FactsDataTests.swift, ios/RadishUITests/ErrandsUITests.swift
+ tests: ios/RadishUITests/ErrandsUITests.swift
+  1. RadishCore/Book.swift 加 lateCheckLines(start, checks)：過了公告期限、還沒打勾的檢查項各回一句（例「K-ETA 要再查一次」，用 datedFact 原句，不寫新事實）；加 checkLeft 算還沒標訂好幾站、要辦幾件、要帶幾件。
+  2. Screens/PrepBefore.swift 最上面 CheckSummary 白卡：「還有 11 天出發・12/22（二）」（旅途中「旅途中第 1 天」）；「還沒標訂好 6 站・要辦 8 件・要帶 4 件」（旅途中只寫站數，全做完寫「要訂的、要辦的都好了」）；系統 Toggle「到時候提醒我」加一行「第一則 12/15（二）早上 9 點」；有過期要再查的事用 Banner 頂在這張上面，按鈕「打開官方頁」。
+  3. PrepBefore.swift：拿掉「提醒我去訂」按鈕、「不用提醒了」和兩句灰字，askRemind 搬到開關，通知沒開就彈回去並跳提示條；Screens/TripPages.swift:67 日期副標拿掉。
+  4. RadishCore/SeoulFacts.swift DatedText 加 url；Resources/seoul-checked.json 的 c1 填 https://www.e-arrivalcard.go.kr、c2 填 https://www.k-eta.go.kr（資料裡本來就有）；有網址的那條下面接「打開官方頁　e-arrivalcard.go.kr ↗」；PrepBefore 的 linkRow 抽成新檔 Components/OutLinkRow.swift 共用。
+  5. Resources/seoul.json：c5「買好 eSIM 或網卡」、c6「保好旅遊險」、c8「準備交通卡」、c3「看一下護照到期日」，id 不動；只改 iOS 這份，不跑 export-seoul.ts（會洗掉星級），mobile/ 不動。
+  6. RadishCore/Remind.swift tripReminders：c1 沒打勾時出發前 3 天早上 9 點「入境卡這幾天可以填了」（內文照資料原句加官網）；K-ETA 過期那條出發前 7 天一則。
+  7. Remind.swift：unbookedOf 加 today: String? = nil，有給就不算過了那天的站；舊呼叫不變。
+  8. PrepBefore.swift 旅途中：過了那天的要先訂卡不畫訂票頁，收成一行「過了那天、沒標訂好的 2 站　展開」；「不能帶進韓國的」「看每一條的來源」收進出發前的事那一行，字改「要辦的 8 件、行李要帶的 4 件、不能帶進韓國的 2 條」。
+  9. Screens/PrepCost.swift：沒填匯率時匯率格排第一（「先填匯率：1000 韓元換多少台幣」），填過收成一列「1000 韓元 ≈ NT$ 23（你填的）　改」；拿掉 180-181、241、252 灰字，343 改「照你實際換到的填。」，70 縮成一句；出發後粗估卡、分項、機票收成一列「出發前的粗估　展開」；每筆右邊「刪掉」小字鈕，列本身點了不刪，256 那句拿掉。
+  10. Screens/PrepBack.swift：「裝行李箱之前」排到「伴手禮」上面；粉紅警告框拿掉，伴手禮 footer 一句「先整理的清單，還沒核對，價錢和在哪買自己查。」，每列「未核對」拿掉。
+  11. Screens/PrepThere.swift：「出事的時候」搬到過敏卡下面、最前面，每列用新檔 Components/CallRow.swift（從原句取號碼 112、119、1330、02-700-6277，點了開 tel:，核對狀態照留）；兩段吃的收成一列「常見的菜 17 樣（先整理的，還沒核對）　展開」。
+  12. Screens/ErrandsScreen.swift：空的時候拿掉大圖示和說明，「加一樣」卡放最上面；只留「買什麼」「誰託的」，幾個、備註只在「改」裡；誰託的用寫過的名字膠囊加「其他人」；買什麼按完成就加進去（誰託的留著）；圓圈改用 CheckCircle；ErrandsUITests 照新流程改。
+  13. 核對標示集中：PrepBefore.swift checkItem、infoItem 沒核對的不寫在列上，該段 footer 一句「沒寫來源的幾條是先整理的提醒，還沒核對。」；PrepScreen.swift PrepFactList 同樣做；Book.swift:265 拿掉「，看下面的訂票頁」，295-296 改一行「規則會變，訂之前以訂票頁為準。」（只在有查到資料時出現）。
+  14. PrepBefore.swift:364-371：站名和「已經可以訂位」標籤改上下兩行。
+  15. Screens/TripPages.swift：沒有這趟時預設開「須知」（四段照留）；23 的「去排一趟」改「開一趟」；按天那段沒有須知的站不寫「這一站還沒有須知」；兩個分段換段時 Haptic.select()。
+  16. RadishCoreTests：CheckRedesignTests 補「2027 出發會出現 K-ETA 那句、打勾後消失」和 checkLeft；BookTests 補 unbookedOf 給 today、入境卡提醒；FactsDataTests 跟著 json 調。
+
+[P8] P8 M 外殼、手感與「我」：按起來不黏，「我」一頁看得完
+ goal: 點天數、打勾、標訂好不再等半秒；字放大時分段不截字，深色看得出選了哪段；「我」打開是一頁幾列入口，不用捲四個螢幕；下次再來、去過的、開發用的列各回各的地方。
+ risk: Motion 秒數影響整個 app。SceneUITests 是大家共用的測試檔，只有這包能改，除了自己的 test07、16、17、44，還要替 P5 改 test18；別包改壞的寫在交付說明、整合時一起修。要留 me-row-trips（RadishUITestCase.openTrips 靠它）、me-row-world、me-row-achievements、me-row-claude、me-row-bridge、me-row-stay、me-kind-<種類>、trip-card-current、world-line、achievements-line、open-more（Nav.swift 的 TopActions）。判斷 TestFlight 的寫法要真機確認，模擬器和 CI 會一直顯示開發測試用。
+ files: ios/Radish/Kit/Motion.swift, ios/Radish/Kit/LocalKit.swift, ios/Radish/Kit/Theme.swift, ios/Radish/App/Nav.swift, ios/Radish/Screens/MeScreen.swift, ios/Radish/Screens/MeEditors.swift, ios/Radish/Screens/TripsScreen.swift, ios/Radish/Screens/WorldScreen.swift, ios/Radish/Screens/AchievementsScreen.swift, ios/Radish/Screens/VisitedScreen.swift, ios/RadishCore/Sources/RadishCore/World.swift, ios/RadishCore/Sources/RadishCore/Achievements.swift, ios/RadishCore/Tests/RadishCoreTests/TripMoreTests.swift, ios/RadishUITests/SceneUITests.swift, ios/RadishUITests/FormQCUITests.swift, .uiux/05-設計代號/詞彙表-暫定.md
+ tests: ios/RadishUITests/SceneUITests.swift, ios/RadishUITests/FormQCUITests.swift
+  1. Kit/Motion.swift：press = .snappy(duration: 0.15)、change = .snappy(duration: 0.25)、transition = .smooth(duration: 0.3)、celebrate = .bouncy(duration: 0.4)（準則 3-41 起始值），真機跟系統 app 並排比一次再定。
+  2. Kit/LocalKit.swift Segmented：字改兩行、高度改 .frame(minHeight: T.Size.pickerHeight)；選中底改新代號 C.segmentOn；Kit/Theme.swift 加 segmentOn（淺 #FFFFFF、深 #48484A）。
+  3. Screens/MeScreen.swift：「我」最上層改成短清單，每列一個去處、右邊寫現在的值，根頁不放灰字：我的旅行（N 趟）、去過的地方（有才出現）、成就、平常的我（個人遊）、下次再來（有才出現）、AI 和資料；最下面一行版本號。
+  4. 平常的我：推進現成的 Push.me，裡面是旅遊類型、十一列、從行程學到的（有才出現）、預算，每段灰字最多一行；旅遊類型三行說明換成一行「這趟是個人遊」；預算說明改「只拿來估花費。」。
+  5. AI 和資料：App/Nav.swift 加 Push.data，放 Claude API 金鑰、送給 AI 的資料、複製備份、貼上備份還原、全部清掉重來；說明改「都存在這支手機裡。換手機前先複製備份，照片要另外留。」。
+  6. 開發測試用：「連電腦的 Claude CLI」「假裝現在是」收進最下面一列「開發測試用 ›」（Push.dev），只在 TestFlight 和開發版出現（執行時看 AppTransaction 的 environment 不是 production）；MeEditors.swift 連電腦頁說明跟著搬。
+  7. MeScreen.swift:95：換旅遊類型改 store.act(undoable: false)，提示條「換成親子遊那一套。」，不放按了沒用的復原。
+  8. Screens/TripsScreen.swift：拿掉分段，只放現在這趟、其他排好的（有才出現）、開新的一趟；196、234 兩段灰字拿掉；basketsSection 拿掉（去過的趟只在去過的地方）；下次再來搬成 Push.later 自己一頁（沿用 laterTab）；185「去過的 N 站」改「看這趟去過的站」。
+  9. Screens/WorldScreen.swift、RadishCore/World.swift：那一列左邊只寫趟名（收起來那趟用 b.trip 的名字、不帶「・…出發」），右邊「11/1（日）・10 站」；國家底下只有一個城市時不加「首爾・」。
+  10. RadishCore/Achievements.swift：城市不到 3 個不放 city-3、國家只有一個不放 country-3；Screens/AchievementsScreen.swift:38「達成」改一般黑字加打勾。
+  11. Screens/VisitedScreen.swift：標題只寫趟名（收起來那趟用 b.trip.map(tripTitle)），306 改「到「我」的去過的地方找找看。」。
+  12. .uiux/05-設計代號/詞彙表-暫定.md：第 15 列「蘿蔔籃」、第 43 列「收起來」照現在位置改；「提醒我去訂」改「到時候提醒我」；加「看這趟去過的站」「開一趟」「從住的地方」。
+  13. UI 測試：SceneUITests test16、17、44 改成先點進「AI 和資料」「開發測試用」「平常的我」再找列，test44 的字改「親子遊那一套」；test07 改從去過的地方點進那一趟；test18 照 P5 改法改（start-go 之後等 day-tab-1、看得到 planned-wish，不再等 reply-wish-held）；FormQCUITests test02 先點進平常的我；TripMoreTests 照成就改法調。
+
+=== DECISIONS
+
+Q: 這趟頁要不要多一格「整趟」總覽（#103）
+ options: A 天數分頁最前面多一格「整趟」，每天一張小卡寫上午、下午、晚上排了誰，有站不開標紅字，點卡切到那天；純文字，不放數字卡和圖 | B 不做，維持一次看一天 | C 等 #103 三版總覽找沒看過的人測完再選
+ recommend: A
+ why: 多米拿 Funliday 對照要的就是總覽；A 入口跟天數同一排，只動 TripScreen 和 TripScreenParts。12/10 定了一次看一天、#103 也還沒測，所以要他點頭，選了接在 P1 後面做。
+
+Q: 下一站卡只放今日，還是今日、這趟都放
+ options: A 只放今日；這趟清單裡下一站那列加「下一站」小標籤，點進那站第一屏就能拔起來 | B 今日、這趟都放（現在這樣）
+ recommend: A
+ why: 同一張卡、同一顆拔起來在兩個分頁各一份，這趟第一屏被吃掉、同一站讀兩遍；12/10 定今日專門回答今天。代價是這趟不能直接拔、要多點一下；12/09 的下一站卡規則是做在這趟上的，搬家是產品方向。選 A 後 SceneUITests test01 到 04、36、37、43 和 Flow test01 要跟著改。
+
+Q: 問 AI 的 AI 從哪來
+ options: A 做蘿蔔旅行自己的後端（Cloudflare Workers 轉 Claude），app 端已寫好填網址就接上；要一起定模型、每月費用上限、句數用完給什麼（❓29） | B 先不做後端：金鑰入口收成一張「進階」卡，拿掉模型代號、鑰匙圈這類字 | C 維持現在
+ recommend: A
+ why: 現在一般人接不到 AI，分頁叫「問 AI 旅程」卻只剩手機那幾句，TestFlight 也測不到「用講的改」。碰錢和金鑰只能多米定；定之前可以先做 B 當過渡。
+
+Q: AI 自己提的新地點，要按了才排進行程嗎（❓24）
+ options: A 帶新地點的改動要按「套用」，卡上寫「AI 提的，地圖上還沒查過」，旁邊一顆用 Naver 找 | B 不排進行程，只留在對話裡，要的自己加 | C 等後端能查地點再改，現在照舊直接排
+ recommend: A
+ why: 定稿最怕排了一間不存在的店；A 只改 Permit 規則和確認卡，是 S。B 太麻煩，C 現在就可能出事。
+
+Q: 「我」裡的旅遊類型（個人遊／親子遊…）點了要做什麼
+ options: A 只決定現在看、改哪一套；這趟用哪一套只在開一趟和行程設定換 | B 照現在點了就換整個 app 用的那一套，只修切趟不跟著換的毛病、灰字縮成一行（這輪 P5、P8 已經做）
+ recommend: A
+ why: 現在想先設好下個月親子遊那套，這趟就被換掉，按「照新的設定重排」會把個人遊那趟照親子遊重排。A 照 12/10 說的四種各自設定，但行為變了，選錯會白做一個 M（動 MeScreen、AppStore、TripForm、TripSettingsSheet）。
+
+Q: 旅程須知的「按天」怎麼留
+ options: A 拿掉按天，須知只剩在當地、回程（每站須知已在下一站卡和一站頁） | B 留著，改成整趟一路列下去、今天排最前，拿掉第三排天數分頁 | C 搬到今日，旅途中在下一站卡下面列今天其他站的須知
+ recommend: B
+ why: 現在要對準三排切換才看得到內容。B 入口留著、少一排、只改 TripPages 一個檔和兩條測試；A 少一個入口；C 讓今日變長。
+
+Q: 標訂好之後要不要能記「訂了什麼」（例 15:30 英文場）
+ options: A 多一格可以不填，照你打的字顯示在要先訂卡、一站頁、下一站卡，不拿來排時間 | B 不做，時間自己看確認信
+ recommend: A
+ why: 後苑遲到不能進也不退費，當天要知道幾點到。只顯示自己打的一句、不排時間；但定稿明確不做分鐘級時間軸，又要在 Stop 加存檔欄位，要他點頭。
+
+Q: 成就「問 AI 而且有回的，加起來 20 句」要不要留
+ options: A 拿掉 | B 留著
+ recommend: A
+ why: 填了自己金鑰的人每問一句都扣自己的錢，用 0／20 催他問，跟不做成癮、錢要講清楚相衝。
+
+Q: 剛排好那張卡要不要多一顆「換一版」
+ options: A 加：同樣條件洗牌重排一版，可以復原 | B 不加：想換一版去問 AI 打「重排」
+ recommend: A
+ why: 不喜歡這一版的人最想要另一版，程式已經有洗牌重排（replanTrip shuffle），只多一顆鈕。這次那張卡要縮成一行，多一顆會擠一點，要他看過。
+
+=== DEFERRED
+ - 一趟最少改成 2 天：台灣飛首爾很少兩天一夜，改了要一起動排法、月曆和 FormQC 測試
+ - 旅程須知四段切換黏在頂上：要在共用外框加黏頂區、每個分頁都受影響，這輪先讓檢查這趟變短
+ - 去過的那一趟重排（回憶在前、帳單收成一張、沒去的放進下次再來）：回來之後才用得到，這輪只改標題
+ - 看那站預覽頁加「排進第 N 天」、整天在路上的附近改成一句：牽動一站預覽頁和現有 UI 測試，這輪先讓出發前叫得出附近、能選時段
+ - 手機答的話底下加「去檢查這趟」「看附近」按鈕：要在對話存檔加欄位，這輪先把字縮短
+ - 住宿名稱接 Apple 地圖、第一段交通從真的住處算：等加一站的查詢在真機確認首爾查得到再接
+ - 住哪一帶多幾區（仁寺洞・鐘路、首爾站）：要補住處座標和交通估算，是資料工作
+ - 拿掉這趟頁「第 N 天・日期・今天」那一行：12/09 多米定過要留，下一站卡接在它下面
+ - 花費頁記一筆加台幣、兩張記帳表合一：屬記帳擴大，定稿「不做記帳」跟 #106 還沒解
+ - 親子遊第一次就預設排輕鬆、少走：碰定稿「不做帶小孩專門模式」
+ - 句數用完給什麼（❓29）、AI 提的地點用後端查證：等決定 3 的後端
+ - 順路清單存座標：等加一站接上 Apple 地圖、真機確認後再做
+ - 「我」最下面的意見回饋：要多米給回報用的信箱或表單網址
+ - mobile/ 的 seoul.ts 跟著改、重跑 export-seoul.ts：Expo 版已經不出版，重跑會洗掉 iOS 才有的星級
