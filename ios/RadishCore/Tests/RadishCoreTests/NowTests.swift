@@ -152,4 +152,130 @@ final class NowTests: XCTestCase {
         XCTAssertNil(moveItem(&t, id, 2, .pm))
         XCTAssertTrue(dayStops(t, 2).contains { (y: Found) -> Bool in y.it.id == id })
     }
+
+    /* ---------- 2026-12-15：固定現在幾點、下一站照時段挑、今天開放那一行 ---------- */
+
+    func test固定現在幾點_nowHour和chatClock都用固定的_拿掉就照手機() {
+        defer { PINNED_HOUR = nil }
+        let date: Date = Date(timeIntervalSince1970: 1_797_000_000)
+        let real: Int = Calendar.current.component(.hour, from: date)
+        XCTAssertEqual(nowHour(date), real, "沒固定時照手機當地的時間")
+        PINNED_HOUR = 15
+        XCTAssertEqual(nowHour(date), 15)
+        XCTAssertEqual(nowHour(), 15)
+        let c: ChatClock = chatClock(.trip(day: 2), date)
+        XCTAssertEqual(c.hour, 15)
+        XCTAssertEqual(tripNow(c)?.part, Part.pm, "下午三點算下午")
+        PINNED_HOUR = 99
+        XCTAssertEqual(nowHour(date), 23, "超過的夾在 0 到 23")
+        PINNED_HOUR = -3
+        XCTAssertEqual(nowHour(date), 0)
+        PINNED_HOUR = nil
+        XCTAssertEqual(nowHour(date), real)
+    }
+
+    /// 第 3 天上午、下午各放一站，晚上空著
+    private func twoStopDay() throws -> (trip: Trip, am: String, pm: String) {
+        var t: Trip = trip()
+        var took: [Stop] = []
+        for i in t.slots.indices where t.slots[i].day == 3 {
+            took += t.slots[i].items
+            t.slots[i].items = []
+        }
+        let first: Stop = try XCTUnwrap(took.first, "第 3 天應該有站")
+        let second: Stop = try XCTUnwrap(took.dropFirst().first, "第 3 天應該至少排了兩站")
+        let am: Int = try XCTUnwrap(slotAt(t, 3, .am))
+        let pm: Int = try XCTUnwrap(slotAt(t, 3, .pm))
+        t.slots[am].items = [first]
+        t.slots[pm].items = [second]
+        return (trip: t, am: first.id, pm: second.id)
+    }
+
+    func test下一站照現在幾點挑_時段過了的不當下一站_另外列出來() throws {
+        let made: (trip: Trip, am: String, pm: String) = try twoStopDay()
+        var t: Trip = made.trip
+        let morning: TripNow? = tripNow(ChatClock(phase: .trip(day: 3), hour: 9, minute: 0))
+        let afternoon: TripNow? = tripNow(clock)
+        let night: TripNow? = tripNow(ChatClock(phase: .trip(day: 3), hour: 19, minute: 30))
+
+        XCTAssertEqual(nextStopId(t, morning), made.am)
+        XCTAssertTrue(pastStops(t, morning).isEmpty, "上午什麼都還沒過")
+
+        // 下午打開、上午那站沒拔：下一站是下午那站，上午那站在時段已過裡
+        XCTAssertEqual(nextStopId(t, afternoon), made.pm)
+        XCTAssertEqual(pastStops(t, afternoon).map { (x: Found) -> String in x.it.id }, [made.am])
+
+        // 晚上：兩站的時段都過了，沒有下一站
+        XCTAssertNil(nextStopId(t, night))
+        XCTAssertEqual(pastStops(t, night).map { (x: Found) -> String in x.it.id }, [made.am, made.pm])
+
+        // 上午那站標去過了，就不再列在時段已過
+        let x: Found = try XCTUnwrap(findItem(t, made.am))
+        t.slots[x.si].items[x.ii].status = .pulled
+        XCTAssertTrue(pastStops(t, afternoon).isEmpty)
+        XCTAssertEqual(nextStopId(t, afternoon), made.pm)
+
+        // 不在旅途中沒有下一站，也沒有時段已過
+        XCTAssertNil(nextStopId(t, nil))
+        XCTAssertTrue(pastStops(t, nil).isEmpty)
+    }
+
+    func test剛去過的那一站_今天最後拔的而且還沒寫一句_寫了或拔了後面的就換() throws {
+        let made: (trip: Trip, am: String, pm: String) = try twoStopDay()
+        var t: Trip = made.trip
+        let now: TripNow? = tripNow(clock)
+        XCTAssertNil(justVisited(t, now), "今天還沒拔過")
+
+        let a: Found = try XCTUnwrap(findItem(t, made.am))
+        t.slots[a.si].items[a.ii].status = .pulled
+        XCTAssertEqual(justVisited(t, now)?.it.id, made.am)
+        XCTAssertNil(justVisited(t, tripNow(ChatClock(phase: .trip(day: 4), hour: 9, minute: 0))), "隔天就不出現")
+        XCTAssertNil(justVisited(t, nil))
+
+        // 拔了後面那一站：換成它
+        let b: Found = try XCTUnwrap(findItem(t, made.pm))
+        t.slots[b.si].items[b.ii].status = .pulled
+        XCTAssertEqual(justVisited(t, now)?.it.id, made.pm)
+
+        // 寫了一句就不出現，也不退回前一站
+        t.slots[b.si].items[b.ii].say = "排了十分鐘，值得"
+        XCTAssertNil(justVisited(t, now))
+    }
+
+    func test快關了沒_兩小時內才算_分段的看現在這段_都關了也算() {
+        XCTAssertFalse(closesSoon(["09:00-17:30"], hour: 9, minute: 0))
+        XCTAssertFalse(closesSoon(["09:00-17:30"], hour: 15, minute: 29))
+        XCTAssertTrue(closesSoon(["09:00-17:30"], hour: 15, minute: 30))
+        XCTAssertTrue(closesSoon(["09:00-17:30"], hour: 18, minute: 0), "已經關了也要講")
+        XCTAssertTrue(closesSoon(["12:00-15:00", "18:00-22:00"], hour: 13, minute: 30), "午休前那一段快結束")
+        XCTAssertFalse(closesSoon(["12:00-15:00", "18:00-22:00"], hour: 16, minute: 0))
+        XCTAssertFalse(closesSoon(["18:00-25:00"], hour: 22, minute: 0), "開到隔天 1 點")
+        XCTAssertTrue(closesSoon(["18:00-25:00"], hour: 23, minute: 0))
+        XCTAssertFalse(closesSoon([], hour: 23, minute: 0), "沒有時段不猜")
+        XCTAssertFalse(closesSoon(["整天"], hour: 23, minute: 0), "寫得不對不猜")
+    }
+
+    func test今天開放那一行_快關了或有最後入場才有_不開的那天沒有() {
+        // 2026-12-06 是星期日
+        let iso: String = "2026-12-06"
+        let morning: ChatClock = ChatClock(phase: .trip(day: 3), hour: 9, minute: 0)
+        let late: ChatClock = ChatClock(phase: .trip(day: 3), hour: 16, minute: 0)
+
+        let plain: PlaceFact = PlaceFact(status: .official, checked: "2026-11-25", src: [], times: ["09:00-17:30"])
+        XCTAssertNil(todayOpenLine(plain, iso, morning), "離關門還久、也沒有最後入場：不畫")
+        XCTAssertEqual(todayOpenLine(plain, iso, late), "今天 9:00 開到 17:30")
+
+        let entry: PlaceFact = PlaceFact(
+            status: .official, checked: "2026-11-25", src: [], last: "最後入場 16:30", times: ["09:00-17:30"])
+        XCTAssertEqual(todayOpenLine(entry, iso, morning), "今天 9:00 開到 17:30・最後入場 16:30")
+
+        let shut: PlaceFact = PlaceFact(
+            status: .official, checked: "2026-11-25", src: [], closed: [0], last: "最後入場 16:30",
+            times: ["09:00-17:30"])
+        XCTAssertNil(todayOpenLine(shut, iso, late), "星期日休：那天不開就不講開到幾點")
+
+        let unknown: PlaceFact = PlaceFact(
+            status: .second, checked: "2026-11-25", src: [], hours: "早上到傍晚", last: "最後入場 16:30")
+        XCTAssertNil(todayOpenLine(unknown, iso, late), "只有一句整年的寫法，算不出今天開到幾點")
+    }
 }

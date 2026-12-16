@@ -1,6 +1,7 @@
 // 今日（分頁最上層）：只講今天。照現在幾點放一件最重要的事，下面再列今天的提醒。
 // 2026-12-10 多米改版清單第 3 項：「需要有個今日，就是專門回答今天，然後給予提醒的，會依據時間提醒當前最重要的事或是目的。」
-// 還沒出發：倒數、還沒訂的、下一則提醒。旅途中：下一站（跟這趟同一張卡）、今天要訂的、晚上看明天。最後一天：回程。回來之後：去過的。
+// 還沒出發：倒數、過期要再查的、還沒訂的、下一則提醒。旅途中：下一站卡（2026-12-15 起只放這裡，Components/TripNextStop.swift）、
+// 今天要訂的、晚上看明天。最後一天：回程。回來之後：去過的。沒有這趟：一顆「開一趟」。現在幾點一律走 nowHour。
 // 規則都是現成的（Remind.swift、Now.swift、Book.swift），這裡只挑今天的出來排。
 import SwiftUI
 
@@ -20,32 +21,46 @@ struct TodayScreen: View {
     @ViewBuilder
     private func content(_ now: Date) -> some View {
         VStack(alignment: .leading, spacing: T.Space.s6) {
-            DomyText(dateLine(now), .subheadline, tone: .secondary)
-                .padding(.top, -T.Space.s4)
-                .accessibilityIdentifier("today-date")
             if let trip = store.s.trip, let phase = store.phase {
                 switch phase {
                 case .plan(let daysToGo):
+                    dateRow(now)
                     planToday(trip, daysToGo)
                 case .trip(let day):
                     tripToday(trip, day, now)
                 case .done:
+                    dateRow(now)
                     doneToday(trip)
                 }
             } else {
-                NoTrip(message: "排好一趟之後，這裡每天告訴你今天最重要的事。")
+                dateRow(now)
+                // 沒有這趟：一顆「開一趟」直接切到這趟分頁（那裡就是開一趟的表單）
+                DomyEmptyState(
+                    icon: IconPaths.tabTrip,
+                    title: "還沒有這趟",
+                    message: "排好一趟之後，這裡每天告訴你今天最重要的事。",
+                    actionTitle: "開一趟",
+                    action: { nav.show(.trip) }
+                )
             }
         }
     }
 
-    /// 例：12/16（三）・晚上 8:05。小時走 nowHour（UI 測試可以固定），分鐘照手機
-    private func dateLine(_ now: Date) -> String {
+    /// 日期那一行（還沒出發、回來之後、沒有這趟）。旅途中併進「第 2 天・12/11（五）下午 2:05」那一行，不另外畫
+    private func dateRow(_ now: Date) -> some View {
+        DomyText("\(fmtDay(store.today))・\(clockText(now))", .subheadline, tone: .secondary)
+            .padding(.top, -T.Space.s4)
+            .accessibilityIdentifier("today-date")
+    }
+
+    /// 例：晚上 8:05。小時走 nowHour（UI 測試可以固定），分鐘照手機
+    private func clockText(_ now: Date) -> String {
         let c: DateComponents = Calendar.current.dateComponents([.minute], from: now)
         let h: Int = nowHour(now)
         let m: Int = c.minute ?? 0
         let half: Int = h > 12 ? h - 12 : h
         let mm: String = m < 10 ? "0\(m)" : "\(m)"
-        return "\(fmtDay(store.today))・\(clockPart(h)) \(half):\(mm)"
+        return "\(clockPart(h)) \(half):\(mm)"
     }
 
     private func clockPart(_ h: Int) -> String {
@@ -57,15 +72,28 @@ struct TodayScreen: View {
 
     /* ---------- 還沒出發 ---------- */
 
+    /// 最要緊的事：先講過了公告期限、要再查的（lateCheckLines，資料原句），再講要先訂的
     @ViewBuilder
     private func planToday(_ trip: Trip, _ daysToGo: Int) -> some View {
-        let unbooked: [Stop] = unbookedOf(trip, store.s.checks)
+        let late: [String] = lateCheckLines(trip.start, store.s.checks)
+        let unbooked: [Stop] = unbookedOf(trip, store.s.checks, today: store.today)
         Card(tone: .tint) {
             DomyText(daysToGo <= 1 ? "明天就出發" : "還有 \(daysToGo) 天出發", .title2)
                 .accessibilityIdentifier("today-focus")
-            if !unbooked.isEmpty {
+            if !late.isEmpty {
+                ForEach(late.indices, id: \.self) { (i: Int) in
+                    DomyText(i == 0 ? "最要緊：\(late[i])" : late[i], .body)
+                }
+                if !unbooked.isEmpty {
+                    DomyText("還有 \(unbooked.count) 站要先訂。", .body)
+                }
+                DomyButton("看檢查這趟", fullWidth: true) {
+                    nav.push(.check)
+                }
+                .accessibilityIdentifier("today-open-check")
+            } else if !unbooked.isEmpty {
                 DomyText("最要緊：還有 \(unbooked.count) 站要先訂。", .body)
-                DomyButton("看要訂的", fullWidth: true) {
+                DomyButton("看要先訂的", fullWidth: true) {
                     nav.push(.check)
                 }
                 .accessibilityIdentifier("today-open-check")
@@ -88,10 +116,15 @@ struct TodayScreen: View {
     private func tripToday(_ trip: Trip, _ day: Int, _ now: Date) -> some View {
         let hour: Int = nowHour(now)
         let last: Bool = day >= trip.days
-        let todayBook: [Stop] = unbookedOf(trip, store.s.checks).filter { (it: Stop) -> Bool in
-            dayStops(trip, day).contains { (x: Found) -> Bool in x.it.id == it.id }
+        // 這趟的今天。用「假裝現在是第幾天」時 store.today 還是真的日期，所以從這趟第幾天算
+        let dayISO: String = addDays(trip.start, day - 1)
+        // 下一站卡已經講了那一站要先訂，這裡不重複列
+        let nextId: String? = nextStopId(trip, tripNow(chatClock(Phase.trip(day: day), now)))
+        let todayBook: [Stop] = unbookedOf(trip, store.s.checks, today: dayISO).filter { (it: Stop) -> Bool in
+            it.id != nextId && dayStops(trip, day).contains { (x: Found) -> Bool in x.it.id == it.id }
         }
-        DomyText("第 \(day) 天・現在是\(PART[need: partAt(hour)])", .headline)
+        DomyText("第 \(day) 天・\(fmtDay(dayISO))\(clockText(now))", .headline)
+            .padding(.top, -T.Space.s4)
             .accessibilityIdentifier("today-focus")
         if last {
             Card(tone: .tint) {
@@ -103,7 +136,7 @@ struct TodayScreen: View {
                 .accessibilityIdentifier("today-open-back")
             }
         }
-        TripNextStop(trip: trip, day: day)
+        TripNextStop(trip: trip, day: day, at: now)
         if !todayBook.isEmpty {
             Card {
                 DomyText("今天要去、還沒標訂好的", .headline)
@@ -113,15 +146,11 @@ struct TodayScreen: View {
                 DomyButton("去標訂好", variant: .secondary, size: .compact) {
                     nav.push(.check)
                 }
+                .accessibilityIdentifier("today-book")
             }
         }
         if hour >= 18 && !last, let next = tomorrowFirst(trip, day) {
-            Card {
-                DomyText("明天第一站", .footnote, tone: .secondary)
-                DomyText(next.it.n, .headline)
-                DomyText(PART[need: next.s.part], .subheadline, tone: .secondary)
-            }
-            .accessibilityIdentifier("today-tomorrow")
+            tomorrowCard(trip, next)
         }
         remindSection(upcoming: false)
         DomyButton("問 AI 今天的事", variant: .secondary, fullWidth: true) {
@@ -134,6 +163,53 @@ struct TodayScreen: View {
         return dayStops(trip, day + 1).first { (x: Found) -> Bool in x.it.status == .kept }
     }
 
+    /// 明天第一站：整張能點，進那一站。多一行狀況：明天不開、那個時段不開、要注意、要先訂還沒標，都沒有就寫明天開到幾點（算得出才寫）
+    private func tomorrowCard(_ trip: Trip, _ next: Found) -> some View {
+        let note: (text: String, warn: Bool)? = tomorrowNote(trip, next)
+        return Button {
+            nav.push(.stop(id: next.it.id))
+        } label: {
+            Card {
+                HStack(alignment: .center, spacing: T.Space.s3) {
+                    VStack(alignment: .leading, spacing: T.Space.s1) {
+                        DomyText("明天第一站・\(PART[need: next.s.part])", .footnote, tone: .secondary)
+                        DomyText(next.it.n, .headline)
+                        if let note {
+                            DomyText(note.text, .subheadline, tone: note.warn ? .destructive : .secondary)
+                        }
+                    }
+                    .fillLeading()
+                    Chevron()
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("明天第一站，\(next.it.n)，\(note?.text ?? PART[need: next.s.part])，看這一站")
+        .accessibilityIdentifier("today-tomorrow")
+    }
+
+    /// 明天那一站的一行狀況。warn 是要注意的（紅字）
+    private func tomorrowNote(_ trip: Trip, _ x: Found) -> (text: String, warn: Bool)? {
+        let it: Stop = x.it
+        if let shut = stopShut(trip, it, x.s.day, store.phase) {
+            return (text: shut.gone ? shut.why : "明天\(kindWords(it.c).shut)：\(shut.why)", warn: true)
+        }
+        if let part = stopPartShut(trip, it, x.s, store.phase) {
+            return (text: part, warn: true)
+        }
+        if let caution = stopCaution(trip, it, x.s.day, store.phase) {
+            return (text: "明天要注意：\(caution)", warn: true)
+        }
+        if needsBook(it) && store.s.checks[bookKey(it.id)] != true {
+            return (text: "要先訂，還沒標訂好", warn: true)
+        }
+        if let open = dayOpen(it.id, addDays(trip.start, x.s.day - 1)) {
+            return (text: "明天 \(open.hours)", warn: false)
+        }
+        return nil
+    }
+
     /* ---------- 回來之後 ---------- */
 
     @ViewBuilder
@@ -143,26 +219,29 @@ struct TodayScreen: View {
                 .accessibilityIdentifier("today-focus")
             DomyText("去過的站和照片都收在這一趟裡。", .body, tone: .secondary)
             if !visitedOf(trip).isEmpty {
-                DomyButton("看去過的", variant: .secondary, fullWidth: true) {
+                DomyButton("看這趟去過的站", variant: .secondary, fullWidth: true) {
                     nav.push(.visited(.current))
                 }
+                .accessibilityIdentifier("today-visited")
             }
         }
     }
 
     /* ---------- 提醒 ---------- */
 
-    /// 今天的提醒。還沒出發時改列接下來的三則
+    /// 今天的提醒。還沒出發時改列接下來的三則。每列第二行寫什麼時候：「12/14（一）早上 9 點提醒你」
     @ViewBuilder
     private func remindSection(upcoming: Bool) -> some View {
         let all: [Reminder] = remindersOf(store.s, store.today)
         let list: [Reminder] = upcoming
             ? Array(all.prefix(3))
             : all.filter { (r: Reminder) -> Bool in r.on == store.today }
+        // 提醒的開關沒開（檢查這趟的「到時候提醒我」）手機不會通知，不能寫成「提醒你」（整合補的）
+        let on: Bool = store.s.remind
         if !list.isEmpty {
             DomySection(upcoming ? "接下來的提醒" : "今天的提醒") {
                 ForEach(list, id: \.id) { (r: Reminder) in
-                    TextRow(r.title, note: remindWhen(r))
+                    TextRow(r.title, note: on ? "\(remindWhen(r))提醒你" : "\(remindWhen(r))，提醒還沒開")
                 }
             }
             .accessibilityIdentifier("today-reminders")

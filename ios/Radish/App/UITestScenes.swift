@@ -7,6 +7,9 @@
 //   -uitest-agreed                    那個地方當成同意過了
 //   -uitest-offline                   假裝沒網路（在 IO/Network.swift）
 //   -uitest-dark                      指定深色（RadishApp.swift 的 forcedScheme）。測試切系統深淺在 CI 上沒有作用
+//   -uitest-hour <0 到 23>            把「現在幾點」固定在這個小時（RadishCore/Now.swift 的 PINNED_HOUR）。
+//                                     有帶 -uitest-scene 而沒帶這個，一律固定早上 9 點：下一站照現在幾點挑，不固定的話下午、晚上跑出來的畫面會不一樣。
+//                                     沒帶場景也可以單獨帶（例：FlowUITests 從空白排一趟，要固定幾點就帶這個）
 // 日期多半從今天往前往後推，行程用 generate 排，所以資料包或規則改了這裡會跟著變。
 // 開不開跟星期幾有關的場景用固定日期（fixedDay），旅途中的用 debugDay 指定今天是第幾天。
 #if DEBUG
@@ -19,6 +22,7 @@
 
         /// RadishApp.init 叫，要在 AppStore 建起來之前：存檔、送去哪裡都先放好
         static func prepare(_ args: [String]) {
+            pinHour(args)
             if let dest = value("-uitest-dest", args) {
                 setDest(dest)
                 UITestAIProtocol.mode = value("-uitest-ai", args) ?? "fail"
@@ -30,6 +34,17 @@
                 agreeAI(&out, dest)
             }
             write(out)
+        }
+
+        /// 場景裡的「現在幾點」。-uitest-hour 有帶、而且是 0 到 23 就用它；沒帶但有場景，固定早上 9 點；都沒有照手機的時間
+        private static func pinHour(_ args: [String]) {
+            if let text = value("-uitest-hour", args), let hour = Int(text), hour >= 0 && hour <= 23 {
+                PINNED_HOUR = hour
+                return
+            }
+            if value("-uitest-scene", args) != nil {
+                PINNED_HOUR = 9
+            }
         }
 
         /// 參數後面那個字。沒有就是 nil
@@ -86,6 +101,8 @@
             case "book-trip": return onDay(bookTrip(), 1)
             case "late": return lateTrip()
             case "late-next": return onDay(lateTrip(), 2)
+            // 2028 年才到：K-ETA 免申請公告的期限（2027/12/31）過了，檢查這趟最上面要有「再查一次」那一條
+            case "keta-late": return ketaLateTrip()
             case "part": return partTrip()
             case "part-next": return onDay(partTrip(), 2)
             case "nearby-shut": return nearbyShut()
@@ -226,6 +243,14 @@
             var trip: Trip = makeTrip(wait, 5, d.settings)
             putFirst(&trip, "p11", 2)
             d.trip = trip
+            return d
+        }
+
+        /// 2028-01-10 才到：過了 K-ETA 免申請公告的期限（2026-12-16 查到延到 2027/12/31）。整合時加的，站照排出來的不動
+        private static func ketaLateTrip() -> AppState {
+            var d: AppState = start()
+            let wait: Int = max(10, diffDays(todayISO(), "2028-01-10"))
+            d.trip = makeTrip(wait, 5, d.settings)
             return d
         }
 

@@ -75,13 +75,73 @@ func dayFrozen(_ t: Trip, _ now: TripNow?, _ day: Int) -> Bool {
     return dayStops(t, day).contains { (x: Found) -> Bool in x.it.status == .pulled }
 }
 
-/// 下一站是哪一站（站的 id）：今天（now 那一天）第一個還沒拔起來的站。
-/// 不在旅途中（now 是 nil）、今天沒排站、都拔完了是 nil。下一站卡（Components/TripNextStop.swift）只照這裡挑。
-/// 現在的挑法跟 2026-12-15 以前的下一站卡一樣，還不看時段過了沒；要照現在幾點挑就改這裡
+/// 下一站是哪一站（站的 id）：今天（now 那一天）還沒拔起來、排的時段也還沒過的第一站。
+/// 時段已經過了的站（下午打開、上午那站沒拔）不當下一站，另外在 pastStops 裡。
+/// 不在旅途中（now 是 nil）、今天沒排站、都拔完了、剩下的時段都過了是 nil。
+/// 下一站卡（Components/TripNextStop.swift）和這趟清單的「下一站」小標只照這裡挑
 func nextStopId(_ t: Trip, _ now: TripNow?) -> String? {
     guard let n = now else { return nil }
-    let hit: Found? = dayStops(t, n.day).first { (x: Found) -> Bool in x.it.status == .kept }
+    let hit: Found? = dayStops(t, n.day).first { (x: Found) -> Bool in
+        x.it.status == .kept && !slotPast(n, n.day, x.s.part)
+    }
     return hit?.it.id
+}
+
+/// 今天排的時段已經過了、還沒拔起來的站，照清單的順序。不在旅途中是空的。
+/// 下一站卡把它們收成一行「上午排的 1 站還沒標去過」，不當下一站
+func pastStops(_ t: Trip, _ now: TripNow?) -> [Found] {
+    guard let n = now else { return [] }
+    return dayStops(t, n.day).filter { (x: Found) -> Bool in
+        x.it.status == .kept && slotPast(n, n.day, x.s.part)
+    }
+}
+
+/// 剛去過的那一站：今天排在最後面的那個已經拔起來的站，而且還沒寫一句。
+/// 寫了一句、拔了更後面的站（換成那一站）、隔天（now 換了一天）都不再是它。不在旅途中是 nil
+func justVisited(_ t: Trip, _ now: TripNow?) -> Found? {
+    guard let n = now else { return nil }
+    let last: Found? = dayStops(t, n.day).last { (x: Found) -> Bool in x.it.status == .pulled }
+    guard let hit = last else { return nil }
+    let said: String = hit.it.say ?? ""
+    return said.isEmpty ? hit : nil
+}
+
+/// "17:30" → 分鐘。過半夜的 25:00 也收。寫得不對是 nil
+private func nowClockMinutes(_ text: String) -> Int? {
+    let bits: [String] = text.components(separatedBy: ":")
+    guard bits.count == 2, let h = Int(bits[0]), let m = Int(bits[1]) else { return nil }
+    guard h >= 0 && h <= 48 && m >= 0 && m < 60 else { return nil }
+    return h * 60 + m
+}
+
+/// 那天的開放時段（"09:00-17:30" 這種）照現在幾點看，是不是 within 分鐘內就要關了。
+/// 看的是現在這一段、或接下來最近的那一段幾點關；今天的都關完了也算。時段寫得不對、沒有時段是 false
+func closesSoon(_ spans: [String], hour: Int, minute: Int, within: Int = 120) -> Bool {
+    let at: Int = hour * 60 + minute
+    var ends: [Int] = []
+    for span in spans {
+        let bits: [String] = span.components(separatedBy: "-")
+        guard bits.count == 2, let to = nowClockMinutes(bits[1]) else { return false }
+        ends.append(to)
+    }
+    if ends.isEmpty { return false }
+    let left: [Int] = ends.filter { (to: Int) -> Bool in to > at }.sorted()
+    guard let next = left.first else { return true }
+    return at >= next - within
+}
+
+/// 下一站卡的今天開放那一行：「今天 9:00 開到 17:30・最後入場 16:30」。
+/// 只在兩種時候有：2 小時內就要關了，或那天有最後入場、末場這類時間；其他時候是 nil（卡上不畫）。
+/// 那天不開、算不出開到幾點（dayOpen 是 nil）也是 nil。最後入場那幾句用資料原句，不自己算
+func todayOpenLine(
+    _ f: PlaceFact, _ iso: String, _ clock: ChatClock, _ c: SeoulChecked = SeoulChecked.shared
+) -> String? {
+    guard let open = dayOpen(f, iso, c) else { return nil }
+    let spans: [String] = dayTimes(f, iso, c) ?? []
+    let soon: Bool = closesSoon(spans, hour: clock.hour, minute: clock.minute)
+    if !soon && open.last.isEmpty { return nil }
+    let bits: [String] = ["今天 \(open.hours)"] + open.last
+    return bits.joined(separator: "・")
 }
 
 /// 第 3 天的日期，例如 12/6（六）
