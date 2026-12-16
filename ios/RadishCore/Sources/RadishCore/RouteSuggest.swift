@@ -56,10 +56,10 @@ enum RouteVerdict {
 let ROUTE_ASK_FAILED: String = "這次沒問到，這天先不動。"
 
 /// 沒同意過送資料給 AI 時寫的那一句。同意流程在問 AI 分頁，這裡不做
-let ROUTE_NEED_CONSENT: String = "要先同意送資料給 AI，去問 AI 分頁講一句要 AI 幫忙的，就會問你。"
+let ROUTE_NEED_CONSENT: String = "要先同意送資料給 AI，到「問 AI 旅程」講一句要 AI 幫忙的，就會問你。"
 
 /// 同意過別的地方、現在會送去的這個地方還沒同意時寫的那一句
-let ROUTE_NEW_DEST: String = "送給 AI 的地方跟你同意過的不一樣，要再同意一次。去問 AI 分頁講一句要 AI 幫忙的，就會問你。"
+let ROUTE_NEW_DEST: String = "送給 AI 的地方跟你同意過的不一樣，要再同意一次。到「問 AI 旅程」講一句要 AI 幫忙的，就會問你。"
 
 /// 沒有拿出改法時寫的那一句
 func routeVerdictText(_ v: RouteVerdict, _ by: RouteBy) -> String {
@@ -186,10 +186,11 @@ private func routeSlotOpen(_ t: Trip, _ day: Int, _ part: Part, _ now: TripNow?)
     return !t.slots[si].items.contains { (it: Stop) -> Bool in it.status == .pulled }
 }
 
-/// 這一站放在這個時段合不合理：主要景點不放晚上（多半關了），夜生活只放晚上
+/// 這一站放在這個時段合不合理：主要景點不放晚上（多半關了），夜生活只放晚上。
+/// 自己加的站不算主要景點（isBig），使用者自己要去的，放晚上不擋
 private func routeFits(_ it: Stop, _ part: Part) -> Bool {
     if it.c == .night { return part == .eve }
-    if it.s == .L { return part != .eve }
+    if isBig(it) { return part != .eve }
     return true
 }
 
@@ -263,7 +264,7 @@ private func routeDayText(_ t: Trip, _ day: Int, _ now: TripNow?) -> String {
         }
         var items: [String] = []
         for i in sl.items {
-            let size: String = i.s == .L ? "主要景點" : "小地方"
+            let size: String = isBig(i) ? "主要景點" : "小地方"
             let pulled: String = i.status == .pulled ? ",拔起來了" : ""
             let mine: String = i.mine == true ? ",自己加的" : ""
             var at: String = ",位置不明"

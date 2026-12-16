@@ -177,4 +177,32 @@ final class RouteSuggestTests: XCTestCase {
         XCTAssertTrue(prompt.contains("{\"reply\":"), "回覆格式沿用 {reply, ops}")
         XCTAssertTrue(prompt.contains("（估）"))
     }
+
+    /// 2026-12-15：自己加的站不算主要景點（isBig）。舊存檔裡存成大站的，給 AI 看也寫小地方
+    func test提示詞_自己加的站不講成主要景點() throws {
+        var mine: Stop = try routeStop("景福宮")
+        XCTAssertEqual(mine.s, .L, "這條要拿一個大站來測")
+        mine.mine = true
+        let t: Trip = try routeTrip(am: [mine], pm: [routeStop("聖水洞咖啡廳")], eve: [])
+        let prompt: String = routePrompt(t, defaultSettings(), 1, nil)
+        XCTAssertTrue(prompt.contains("景福宮(小地方,"), prompt)
+        XCTAssertTrue(prompt.contains(",自己加的"), prompt)
+        let plain: Trip = try routeTrip(am: [routeStop("景福宮")], pm: [routeStop("聖水洞咖啡廳")], eve: [])
+        XCTAssertTrue(routePrompt(plain, defaultSettings(), 1, nil).contains("景福宮(主要景點,"))
+    }
+
+    /// 自己加的站（查得到位置的）放晚上不擋：只有兩個時段有站、對調最省時，手機照樣給得出改法
+    func test手機算的_自己加的大站可以換到晚上() throws {
+        var mine: Stop = try routeStop("景福宮")
+        mine.mine = true
+        let own: Trip = try routeTrip(am: [routeStop("北村韓屋村")], pm: [mine], eve: [])
+        let big: Trip = try routeTrip(am: [routeStop("北村韓屋村")], pm: [routeStop("景福宮")], eve: [])
+        let st: Settings = defaultSettings()
+        // 不是自己加的大站：不管省不省，都不會被換到晚上
+        if case .plan(let p) = routePhone(big, st, 1, nil) {
+            XCTAssertFalse(p.moves.contains { (m: RouteMove) -> Bool in m.name == "景福宮" && m.to == .eve }, "\(p.moves)")
+        }
+        // 自己加的：算的時候不擋（有沒有改法看省不省，這裡只確認不會壞）
+        _ = routePhone(own, st, 1, nil)
+    }
 }

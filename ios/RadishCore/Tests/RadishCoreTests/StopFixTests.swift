@@ -153,6 +153,34 @@ final class StopFixTests: XCTestCase {
         XCTAssertNil(stopFix(t, "g", now, closed: shut, parts: noPartShut))
     }
 
+    /// 2026-12-15：自己加的站不算主要景點（isBig），舊存檔裡存成大站的也一樣，跟 bigCount 同一個算法
+    func test自己加的站不算主要景點_兩邊算法一樣() {
+        let shut: ClosedCheck = { (id: String, iso: String) -> String? in
+            return id == "g" && iso == "2027-04-14" ? "每週三休館" : nil
+        }
+        let now: TripNow = TripNow(day: 2, part: .am, clock: "09:30")
+        // 要移的那一站是自己加的（舊存檔存成大站）：第 3 天已經兩個主要景點也放得進去
+        var t: Trip = fixTrip()
+        var own: Stop = fixStop("g", "自己加的店", size: .L, c: .sight)
+        own.mine = true
+        fixPut(&t, 2, .am, own)
+        fixPut(&t, 3, .am, fixStop("b1", "大一", size: .L, c: .sight))
+        fixPut(&t, 3, .pm, fixStop("b2", "大二", size: .L, c: .sight))
+        let fix: StopFix? = stopFix(t, "g", now, closed: shut, parts: noPartShut)
+        XCTAssertEqual(fix?.day, 3)
+        XCTAssertEqual(fix?.part, .am)
+        XCTAssertEqual(fix?.empty, false)
+        // 第 3 天那兩個大站有一個是自己加的：只算一個主要景點，大景點移得過去
+        var u: Trip = fixTrip()
+        fixPut(&u, 2, .am, fixStop("g", "大景點", size: .L, c: .sight))
+        var mine: Stop = fixStop("b1", "自己加的大站", size: .L, c: .sight)
+        mine.mine = true
+        fixPut(&u, 3, .am, mine)
+        fixPut(&u, 3, .pm, fixStop("b2", "大二", size: .L, c: .sight))
+        XCTAssertEqual(bigCount(u, 3), 1)
+        XCTAssertEqual(stopFix(u, "g", now, closed: shut, parts: noPartShut)?.day, 3)
+    }
+
     func test修法按下去就是移站_而且算的跟移的對得上() {
         var t: Trip = fixTrip()
         fixPut(&t, 2, .am, fixStop("g", "古都食"))

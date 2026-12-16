@@ -295,14 +295,14 @@ func slotAt(_ t: Trip, _ day: Int, _ part: Part) -> Int? {
 func bigCount(_ t: Trip, _ day: Int) -> Int {
     var n: Int = 0
     for s in t.slots where s.day == day {
-        for it in s.items where it.s == .L { n += 1 }
+        for it in s.items where isBig(it) { n += 1 }
     }
     return n
 }
 
 /// 主要景點：大站（.L），而且不是自己加的（mine）。舊存檔裡自己加的站存成 .L，照這個判斷就不算。
-/// 2026-12-15 打底先加；bigCount、StopFix.swift、MoreSheet 的 bigStop、Chat.swift 的輕鬆一點等處還是直接看 s == .L，
-/// 各包改成呼叫這個（完整清單在 .uiux/07-實用與體驗-2026-12-15/介面約定.md 2-6）
+/// bigCount、StopFix.swift、RouteSuggest.swift、給 AI 看的行程都照這個算；
+/// 其他包要改的地方在 .uiux/07-實用與體驗-2026-12-15/介面約定.md 2-6
 func isBig(_ it: Stop) -> Bool {
     return it.s == .L && it.mine != true
 }
@@ -551,23 +551,46 @@ private func emptiestSlot(_ t: Trip, _ now: TripNow?, _ shut: Set<Int> = [], _ s
     return open.first
 }
 
-/// 自己加一站。day 有給就先排那一天，那天沒有能排的時段才排別天（會講清楚）。
-/// now 有給（旅途中）時，過了的時段不放；都不行就放到下次再來。
-/// part 是想排的時段（上午、下午、晚上）。2026-12-15 打底先收下、還沒用，照舊找最空的時段
-func addOwn(
-    _ t: inout Trip, _ seeds: inout [Seed], _ name: String, _ day: Int? = nil, _ now: TripNow? = nil,
-    part: Part? = nil
+/* ---------- 自己加一站（2026-12-15 加一站查得到） ---------- */
+
+/// 自己加一站時，第 day 天的這個時段能不能排。能排回 nil；不能排回原因：「在路上」「過了」
+func ownPartBlock(_ t: Trip, _ day: Int, _ part: Part, _ now: TripNow?) -> String? {
+    if slotAt(t, day, part) == nil { return "在路上" }
+    if slotPast(now, day, part) { return "過了" }
+    return nil
+}
+
+/// 自己加一站預設選哪個時段：want（點進來的那一格）能排就用它；不然這天最空的（先看白天）。這天都不能排回 nil
+func ownDefaultPart(_ t: Trip, _ day: Int, _ now: TripNow?, want: Part? = nil) -> Part? {
+    if let p = want, ownPartBlock(t, day, p, now) == nil { return p }
+    guard let si = emptiestOnDay(t, day, now) else { return nil }
+    return t.slots[si].part
+}
+
+/// 自己加的站要放哪個時段（t.slots 的位置）。day、part 都有給而且那一格能排，就放那一格；
+/// 不然 day 有給就那天最空的，再不然整趟最空的白天。miss 是原本想排、結果排不進去要講的那半句（照想的排了是空字串）
+private func ownSlot(_ t: Trip, _ day: Int?, _ part: Part?, _ now: TripNow?) -> (slot: Int?, miss: String) {
+    var miss: String = ""
+    if let d = day, let p = part {
+        guard let why = ownPartBlock(t, d, p, now) else { return (slot: slotAt(t, d, p), miss: "") }
+        let word: String = why == "在路上" ? "你在路上" : "已經過了"
+        miss = "第 \(d) 天\(PART[need: p])\(word)，"
+    }
+    if let d = day {
+        if let si = emptiestOnDay(t, d, now) { return (slot: si, miss: miss) }
+        miss = "第 \(d) 天沒有能排的時段了，"
+    }
+    return (slot: emptiestSlot(t, now), miss: miss)
+}
+
+/// 把一站放進 ownSlot 挑的那一格；整趟都排不進去就整站放到下次再來。回提示條那一句
+private func ownPut(
+    _ t: inout Trip, _ seeds: inout [Seed], _ it: Stop, _ day: Int?, _ now: TripNow?, _ part: Part?
 ) -> String {
-    var slot: Int? = nil
-    if let d = day { slot = emptiestOnDay(t, d, now) }
-    let moved: Bool = day != nil && slot == nil
-    if slot == nil { slot = emptiestSlot(t, now) }
-    let it: Stop = Stop(
-        id: newId("m"), n: name, kr: "", a: nil, s: .L, c: .sight, lat: nil, lng: nil,
-        status: .kept, swaps: 0, why: "你自己加的", mine: true
-    )
-    guard let to = slot else {
-        let seed: Seed = Seed(id: newId("s"), n: name, a: "自己加的", why: "這趟排不進去", stop: it, from: nil)
+    let name: String = it.n
+    let spot: (slot: Int?, miss: String) = ownSlot(t, day, part, now)
+    guard let to = spot.slot else {
+        let seed: Seed = Seed(id: newId("s"), n: name, a: areaOf(it), why: "這趟排不進去", stop: it, from: nil)
         seeds.insert(seed, at: 0)
         if hasAnySlot(t) { return "這趟能排的時段都過了，「\(name)」先放到下次再來" }
         return "這趟排不進去，「\(name)」先放到下次再來"
@@ -576,10 +599,144 @@ func addOwn(
     let toDay: Int = t.slots[to].day
     let toPart: Part = t.slots[to].part
     if toPart != .eve { t.slots[to].rest = false }
-    if moved, let d = day {
-        return "第 \(d) 天沒有能排的時段了，「\(name)」排在第 \(toDay) 天\(PART[need: toPart])"
+    return "\(spot.miss)「\(name)」排在第 \(toDay) 天\(PART[need: toPart])"
+}
+
+/// 自己加一站，只有名字、沒有位置。day 有給就先排那一天，那天沒有能排的時段才排別天（會講清楚）。
+/// part 有給（上午、下午、晚上）而且那一格能排，就排那一格；在路上、已經過了就照舊找那天最空的，並講清楚。
+/// now 有給（旅途中）時，過了的時段不放；都不行就放到下次再來。
+/// 自己加的站算小站（.S），不算主要景點：「輕鬆一點」不會先拿它，一天兩個主要景點的上限也不算它
+func addOwn(
+    _ t: inout Trip, _ seeds: inout [Seed], _ name: String, _ day: Int? = nil, _ now: TripNow? = nil,
+    part: Part? = nil
+) -> String {
+    let it: Stop = Stop(
+        id: newId("m"), n: name, kr: "", a: nil, s: .S, c: .shop, lat: nil, lng: nil,
+        status: .kept, swaps: 0, why: "你自己加的", mine: true
+    )
+    return ownPut(&t, &seeds, it, day, now, part)
+}
+
+/// 自己加的站，位置是 Apple 地圖查的：為什麼排這一站要照實寫
+let OWN_PLACED_WHY: String = "你自己加的・位置是 Apple 地圖查的"
+/// 自己加的站算哪一帶：直線這麼近（公里）以內、最近的資料包地點那一帶。再遠就不硬歸
+let OWN_AREA_KM: Double = 2
+
+/// 這個位置算哪一帶：直線 OWN_AREA_KM 公里內最近的資料包地點那一帶。附近沒有資料包地點回 nil
+func nearestArea(_ lat: Double, _ lng: Double) -> AreaKey? {
+    let here: GeoPt = GeoPt(lat: lat, lng: lng)
+    var best: AreaKey? = nil
+    var bestKm: Double = OWN_AREA_KM
+    for p in PLACES {
+        // km() 是直線加三成（當成實際要走的路），這裡要直線，除回去
+        guard let walk = km(here, GeoPt(p)) else { continue }
+        let straight: Double = walk / 1.3
+        // 一樣近的留先找到的
+        if straight < bestKm {
+            best = p.a
+            bestKm = straight
+        }
     }
-    return "「\(name)」排在第 \(toDay) 天\(PART[need: toPart])"
+    return best
+}
+
+/// 自己加、查得到位置的一站。kr 放韓文地址（查不到是空字串），c 是呼叫端照地圖的類別對好的。
+/// 沒有核對資料：開放時間、要不要先訂，一站頁照沒有資料的站寫要自己查
+func placedStop(_ name: String, kr: String, lat: Double, lng: Double, c: Cat) -> Stop {
+    return Stop(
+        id: newId("m"), n: name, kr: kr, a: nearestArea(lat, lng), s: .S, c: c, lat: lat, lng: lng,
+        status: .kept, swaps: 0, why: OWN_PLACED_WHY, mine: true
+    )
+}
+
+/// 自己加一站，帶位置（Apple 地圖查的）：上得了地圖、算得出前後的交通。排哪一格跟 addOwn 同一套
+func addPlaced(
+    _ t: inout Trip, _ seeds: inout [Seed], _ name: String, kr: String, lat: Double, lng: Double, c: Cat,
+    _ day: Int? = nil, _ now: TripNow? = nil, part: Part? = nil
+) -> String {
+    let it: Stop = placedStop(name, kr: kr, lat: lat, lng: lng, c: c)
+    return ownPut(&t, &seeds, it, day, now, part)
+}
+
+/// 自己加一站，選到的是 app 資料包裡的地點：整份資料（開放、要先訂、須知）帶著排進去，不當成自己加的站。
+/// 這趟已經有同一站就不加。排哪一格跟 addOwn 同一套；排進去的那天、那個時段它不開，照排並且講出來
+func addKnown(
+    _ t: inout Trip, _ seeds: inout [Seed], _ p: Place, _ day: Int? = nil, _ now: TripNow? = nil,
+    part: Part? = nil, closed: ClosedCheck = closedByFacts, parts: PartCheck = partClosedByFacts
+) -> String {
+    if let dup = findItem(t, p.id) {
+        return "「\(dup.it.n)」已經排在第 \(dup.s.day) 天\(PART[need: dup.s.part])，沒有再加一次"
+    }
+    let it: Stop = planToStop(p, "你自己加進來的")
+    let message: String = ownPut(&t, &seeds, it, day, now, part)
+    guard let x = findItem(t, p.id) else { return message }
+    if let why = closedOnTripDay(t.start, x.s.day, p.id, closed) {
+        return "\(message)，但那天它\(closedWord(p.c))（\(why)）"
+    }
+    if let why = closedAtTripPart(t.start, x.s.day, x.s.part, p.id, parts) {
+        return "\(message)，但那時候它不開（\(why)）"
+    }
+    let big: Int = bigCount(t, x.s.day)
+    if isBig(it) && big > 2 { return "\(message)。那天現在有 \(big) 個主要景點，會很累" }
+    return message
+}
+
+/// 替沒有位置的站補位置（查它在哪）：只補座標、韓文、哪一帶，原本有的不蓋掉，其他都不動。
+/// why 有給、而且是自己加的站，就換掉「為什麼排這一站」那句（照實寫位置是哪裡查的）。找不到那一站回 nil
+func locateStop(
+    _ t: inout Trip, _ id: String, kr: String, lat: Double, lng: Double, why: String? = nil
+) -> String? {
+    guard let x = findItem(t, id) else { return nil }
+    var it: Stop = x.it
+    it.lat = lat
+    it.lng = lng
+    if it.kr.isEmpty { it.kr = kr }
+    if it.a == nil { it.a = nearestArea(lat, lng) }
+    if let why = why, it.mine == true { it.why = why }
+    t.slots[x.si].items[x.ii] = it
+    return "「\(it.n)」的位置補上了，地圖上看得到，前後的交通也算得出來（估）"
+}
+
+/// 自己加一站選了有位置的地方、但這趟先不排：整站放進下次再來，位置留著，之後排回這趟還在。
+/// 下次再來已經有同一站（同代號，或同名）就不重複放，seeds 不動
+func keepForLater(_ seeds: inout [Seed], _ it: Stop) -> String {
+    let dup: Bool = seeds.contains { (s: Seed) -> Bool in
+        if let kept = s.stop, kept.id == it.id { return true }
+        return s.n == it.n
+    }
+    if dup { return "「\(it.n)」已經在下次再來裡，沒有再放一次" }
+    let seed: Seed = Seed(id: newId("s"), n: it.n, a: areaOf(it), why: "你說有空再去", stop: it, from: nil)
+    seeds.insert(seed, at: 0)
+    return "「\(it.n)」放進下次再來，位置留著，之後可以排回這趟"
+}
+
+/// 比對用：去掉空白、英文不分大小寫
+private func matchKey(_ s: String) -> String {
+    return s.lowercased().filter { (ch: Character) -> Bool in !ch.isWhitespace }
+}
+
+/// 打的字比對 app 資料包的地點（中文名、韓文名）。一模一樣的在前，再來是開頭對上的、中間有的，最多 limit 個。
+/// 只打一個字時只給一模一樣的，免得一個「宮」字跳出一排
+func matchPlaces(_ query: String, limit: Int = 3) -> [Place] {
+    let q: String = matchKey(query)
+    if q.isEmpty { return [] }
+    var exact: [Place] = []
+    var head: [Place] = []
+    var inside: [Place] = []
+    for p in PLACES {
+        let n: String = matchKey(p.n)
+        let kr: String = matchKey(p.kr)
+        if n == q || kr == q {
+            exact.append(p)
+        } else if q.count < 2 {
+            continue
+        } else if n.hasPrefix(q) || kr.hasPrefix(q) {
+            head.append(p)
+        } else if n.contains(q) || kr.contains(q) {
+            inside.append(p)
+        }
+    }
+    return Array((exact + head + inside).prefix(max(0, limit)))
 }
 
 /// 同一帶、同大小的三個替代選項。這一站排在哪天哪個時段，就跳過那時候不開的
@@ -1012,7 +1169,7 @@ func planText(_ t: Trip, _ withIds: Bool = false, _ fmtDate: ((Int) -> String)? 
             var items: [String] = []
             for i in sl.items {
                 if withIds {
-                    let size: String = i.s == .L ? "大" : "小"
+                    let size: String = isBig(i) ? "大" : "小"
                     let pulled: String = i.status == .pulled ? ",拔起來了" : ""
                     let shut: String = closedTag(t, i.id)
                     items.append("[\(i.id)] \(i.n)(\(size),\(CAT[need: i.c]),\(areaOf(i))\(shut)\(pulled))")

@@ -58,7 +58,8 @@ func stopFix(
         if closedAtTripPart(t.start, s.day, s.part, id, parts) != nil { continue }
         let empty: Bool = s.items.isEmpty
         if s.items.count >= 2 { continue }
-        let adds: Int = x.it.s == .L && s.day != x.s.day ? 1 : 0
+        // 自己加的站不算主要景點（isBig），跟 bigCount 同一個算法
+        let adds: Int = isBig(x.it) && s.day != x.s.day ? 1 : 0
         if bigCount(t, s.day) + adds > 2 { continue }
         let p: String = PART[need: s.part]
         let dw: String = fixDayWord(s.day, now)

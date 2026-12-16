@@ -79,6 +79,26 @@ final class FixesTests: XCTestCase {
         XCTAssertFalse(slotPast(now, x.s.day, x.s.part), msg)
         XCTAssertEqual(x.s.day, 4)
         XCTAssertEqual(x.s.part, .pm)
+        // 2026-12-15：自己加的站算小站，不算主要景點
+        XCTAssertEqual(x.it.s, .S)
+        XCTAssertEqual(bigCount(t, 4), 0)
+    }
+
+    func test自己加一站_旅途中指定的時段過了_不硬塞_排現在的時段() throws {
+        var t: Trip = fixTrip()
+        var seeds: [Seed] = []
+        let now: TripNow = fixNow(4, .pm)
+        let msg: String = addOwn(&t, &seeds, "那家店", 4, now, part: .am)
+        XCTAssertEqual(msg, "第 4 天上午已經過了，「那家店」排在第 4 天下午")
+        let x: Found = try XCTUnwrap(allItems(t).first)
+        XCTAssertFalse(slotPast(now, x.s.day, x.s.part))
+        // 指定的時段還沒過就照排
+        let eve: String = addOwn(&t, &seeds, "宵夜", 4, now, part: .eve)
+        XCTAssertEqual(eve, "「宵夜」排在第 4 天晚上")
+        // 第 5 天晚上在路上：講清楚，排那天最空的白天
+        let road: String = addOwn(&t, &seeds, "最後一家", 5, now, part: .eve)
+        XCTAssertEqual(road, "第 5 天晚上你在路上，「最後一家」排在第 5 天上午")
+        XCTAssertEqual(seeds.count, 0)
     }
 
     func test自己加一站_有講第幾天就排那一天最空的白天() throws {
