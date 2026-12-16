@@ -30,19 +30,38 @@ final class StartWishTests: XCTestCase {
 
     func test沒寫那句_卡跟以前一樣() {
         let c: PlanCardText = card(trip(nil))
-        XCTAssertEqual(c.head, "這一版是 app 內建的排法排的，沒有問 AI")
+        XCTAssertEqual(c.head, "手機排的，沒有問 AI")
         XCTAssertNil(c.wish)
-        XCTAssertTrue(c.body.contains("你沒講到的"))
+    }
+
+    func testAI排的_卡寫AI照你說的排的() {
+        var t: Trip = trip(nil)
+        t.planBy = .ai
+        XCTAssertEqual(card(t).head, "AI 照你說的排的")
     }
 
     func test還沒送_卡說沒有問AI_那句還沒送() throws {
         let t: Trip = trip(said)
         XCTAssertEqual(wishStatus(t, [], false), WishStatus.held)
         let c: PlanCardText = card(t)
-        XCTAssertEqual(c.head, "這一版是 app 內建的排法排的，沒有問 AI")
+        XCTAssertEqual(c.head, "手機排的，沒有問 AI")
         let line: String = try XCTUnwrap(c.wish)
         XCTAssertTrue(line.contains("還沒有送給 AI"))
-        XCTAssertFalse(c.body.contains("你沒講到的"), "那句沒照做，不能講得像聽進去了")
+        XCTAssertTrue(line.contains("在「問 AI 旅程」的輸入框"), line)
+    }
+
+    func test還沒送_沒接AI手機也聽不懂_只說先存著_不叫他去送() throws {
+        let t: Trip = trip(said)
+        let c: PlanCardText = planCardText(t, defaultSettings(), [], false, canSend: false)
+        let line: String = try XCTUnwrap(c.wish)
+        XCTAssertTrue(line.hasPrefix("沒接 AI，"), line)
+        XCTAssertTrue(line.contains("先存著"), line)
+        XCTAssertFalse(line.contains("隨時可以送"), line)
+        XCTAssertEqual(c.head, "手機排的，沒有問 AI")
+        // 送過了的不受影響：講的還是實際怎樣
+        let chat: [ChatMsg] = [mine(said), ChatMsg(r: .ai, t: "好。")]
+        let sent: PlanCardText = planCardText(t, defaultSettings(), chat, false, canSend: false)
+        XCTAssertFalse(try XCTUnwrap(sent.wish).contains("先存著"))
     }
 
     func test等回覆_沒收到_都不說改了() throws {
@@ -53,7 +72,7 @@ final class StartWishTests: XCTestCase {
         chat[0].failed = "HTTP 500"
         XCTAssertEqual(wishStatus(t, chat, true), WishStatus.noReply)
         let c: PlanCardText = card(t, chat)
-        XCTAssertFalse(c.head.contains("AI 再照"))
+        XCTAssertEqual(c.head, "手機排的", "問過了，不能寫沒有問 AI；沒改，也不能寫 AI 改過")
         XCTAssertTrue(try XCTUnwrap(c.wish).contains("沒有收到"))
     }
 
@@ -63,7 +82,7 @@ final class StartWishTests: XCTestCase {
         let chat: [ChatMsg] = [mine(said), ChatMsg(r: .ai, t: "好。", changes: ["甲", "乙", "丙", "丁"])]
         XCTAssertEqual(wishStatus(t, chat, false), WishStatus.changed(local: false))
         let c: PlanCardText = card(t, chat)
-        XCTAssertEqual(c.head, "先由手機照你選的排好，AI 再照你寫的那句改過")
+        XCTAssertEqual(c.head, "手機排的，AI 照你寫的那句改過")
         let line: String = try XCTUnwrap(c.wish)
         XCTAssertTrue(line.contains("甲；乙；丙"))
         XCTAssertTrue(line.contains("一共 4 項"))
@@ -101,7 +120,7 @@ final class StartWishTests: XCTestCase {
         XCTAssertEqual(next.wish, said)
         XCTAssertNil(next.wishChanges)
         XCTAssertEqual(wishStatus(next, chat, false), WishStatus.gone)
-        XCTAssertFalse(card(next, chat).head.contains("AI 再照"))
+        XCTAssertEqual(card(next, chat).head, "手機排的", "這一版沒有那些改動，不能寫 AI 改過")
     }
 
     func test復原那一輪_卡不再說AI改過() {

@@ -1,6 +1,8 @@
 // 一趟的基本資料，一頁填完：去哪、哪天去哪天回來、幾點到幾點走、幾個人、住哪、名稱、封面。
 // 出發和回來都在月曆上點（QC-0013 #104）：第一下出發日、第二下回來那天，存的還是出發日＋天數。
 // 開一趟時填一次，排好之後在「行程設定」可以回來改。用講的改行程時 AI 也看得到這些。
+// 2026-12-15：開一趟（starting）只放必填的和兩題可以不選的，順序是月曆、幾點到、幾點走、住哪一帶、跟誰去、幾個人去、
+// 這趟有什麼不一樣；去哪、住宿名稱、取名字、封面只在行程設定放。「想怎麼玩」那一格搬到 StartTrip.swift。
 // 對應 mobile/src/components/TripForm.tsx。
 import SwiftUI
 
@@ -30,6 +32,8 @@ struct TripFormValue: Equatable {
     var wish: String = ""
     /// 跟誰去：個人遊、親子遊、情侶、朋友多人。沒選是 nil，照現在那一套平常的我
     var kind: TripKind?
+    /// 幾個人是選了跟誰去之後先幫忙選的（TRIP_KIND_PEOPLE），旁邊要寫「先幫你選的」。自己點過人數就不是了
+    var peopleGuess: Bool = false
 }
 
 extension TripFormValue {
@@ -72,16 +76,35 @@ func formOf(_ t: Trip) -> TripFormValue {
     )
 }
 
-/// 還沒填的必填欄位，用來告訴使用者為什麼還不能按
+/// 還沒填的必填欄位，用來告訴使用者為什麼還不能按。順序照畫面上由上到下
 func missingOf(_ v: TripFormValue) -> [String] {
     var out: [String] = []
     if (v.start ?? "").isEmpty { out.append("出發日") }
     if (v.days ?? 0) == 0 { out.append("回來那天") }
     if v.arrive == nil { out.append("第一天幾點到") }
     if v.leave == nil { out.append("最後一天幾點走") }
-    if (v.people ?? 0) == 0 { out.append("幾個人") }
     if !v.baseDone { out.append("住哪一帶") }
+    if (v.people ?? 0) == 0 { out.append("幾個人") }
     return out
+}
+
+/// 必填欄位在頁面上的代號（.id）。開一趟釘在下面的「還沒填」點了捲到這裡；行程設定也掛著，要捲可以用
+enum FormSpot {
+    static let range: String = "form-range"
+    static let arrive: String = "form-arrive"
+    static let leave: String = "form-leave"
+    static let base: String = "form-base"
+    static let people: String = "form-people"
+}
+
+/// 第一個還沒填的必填欄位在哪（FormSpot）。都填了是 nil。順序照開一趟畫面上由上到下
+func missingSpot(_ v: TripFormValue) -> String? {
+    if (v.start ?? "").isEmpty || (v.days ?? 0) == 0 { return FormSpot.range }
+    if v.arrive == nil { return FormSpot.arrive }
+    if v.leave == nil { return FormSpot.leave }
+    if !v.baseDone { return FormSpot.base }
+    if (v.people ?? 0) == 0 { return FormSpot.people }
+    return nil
 }
 
 /// 一個欄位：小標在上，內容在下
@@ -103,110 +126,27 @@ private struct FormField<Content: View>: View {
     }
 }
 
-/// 想怎麼玩那一格（線框 New-Form）：多行，正在打的時候右上角有「收鍵盤」
-private struct WishField: View {
-    @Binding var text: String
-    let helper: String
-    @FocusState private var focused: Bool
-
-    init(text: Binding<String>, helper: String) {
-        self._text = text
-        self.helper = helper
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: T.Space.s2) {
-            HStack(alignment: .center, spacing: T.Space.s2) {
-                DomyText("想怎麼玩（可以不填）", .subheadline, weight: .semibold)
-                    .fillLeading()
-                if focused {
-                    DomyButton("收鍵盤", variant: .plain, size: .compact) {
-                        focused = false
-                    }
-                    .padding(.vertical, -T.Space.s3)
-                    .padding(.trailing, -T.Space.s4)
-                    .accessibilityIdentifier("start-wish-done")
-                }
-            }
-            input
-            DomyText(helper, .footnote, tone: .secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var input: some View {
-        let shape = RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous)
-        let hint: Text = Text("例如：想去弘大和聖水逛街，晚上吃烤肉").foregroundStyle(C.textSecondary)
-        return TextField("", text: $text, prompt: hint, axis: .vertical)
-            .lineLimit(3...5)  // domy-ignore: 線框這一格三行，多的在框裡捲
-            .font(T.TypeScale.body.font)
-            .foregroundStyle(C.textPrimary)
-            .tint(C.accent)
-            .focused($focused)
-            .padding(.horizontal, T.Space.s4)
-            .padding(.vertical, T.Space.s3)
-            .frame(minHeight: T.Size.field)
-            // 框的邊邊（字以外的留白）點了也要能打字
-            .background {
-                shape.fill(C.surface)
-                    .onTapGesture { focused = true }
-                    .accessibilityHidden(true)
-            }
-            .overlay(
-                shape.strokeBorder(
-                    focused ? C.accent : C.fieldBorder,
-                    lineWidth: focused ? T.Size.hairline * 1.5 : T.Size.hairline)
-            )
-            .accessibilityLabel("想怎麼玩（可以不填）")
-            .accessibilityHint(helper)
-            .accessibilityIdentifier("start-wish")
-    }
-}
-
 struct TripForm: View {
     @Environment(AppStore.self) private var store
     @Binding var value: TripFormValue
     let minStart: String
     let fallbackBase: BaseKey
-    /// 要不要放「想怎麼玩」那一格。開一趟放，行程設定不放
-    let showWish: Bool
+    /// 開一趟的表單：只放必填的和跟誰去、這趟有什麼不一樣。false 是行程設定，多了去哪、住宿名稱、取名字、封面，沒有跟誰去
+    let starting: Bool
+    /// 第一次開一趟（下面還要問四題）：少放一點。不放跟誰去下面那行說明，這趟有什麼不一樣不放「想輕鬆一點」
+    let first: Bool
     /// 月曆上剛剛那一下沒選上的原因（太近、太遠）。選上了就清掉
     @State private var rangeNote: String?
 
-    init(value: Binding<TripFormValue>, minStart: String, fallbackBase: BaseKey, showWish: Bool = false) {
+    init(
+        value: Binding<TripFormValue>, minStart: String, fallbackBase: BaseKey, starting: Bool = false,
+        first: Bool = false
+    ) {
         self._value = value
         self.minStart = minStart
         self.fallbackBase = fallbackBase
-        self.showWish = showWish
-    }
-
-    /// 字數上限跟講的那一列一樣
-    private var wishText: Binding<String> {
-        return Binding<String>(
-            get: { value.wish },
-            set: { (text: String) in value.wish = String(text.prefix(TALK_MAX)) }
-        )
-    }
-
-    /// 那一格下面：誰排、什麼時候會送出去、沒送成會怎樣
-    private var wishHelper: String {
-        if value.wish.count >= TALK_MAX { return "最多 \(TALK_MAX) 個字，後面打的不會留。" }
-        if !store.aiOn { return "現在沒有接 AI：行程照下面選的排，這句先留著，之後可以再送。" }
-        var out: String = "行程先由手機照下面選的排好，再把這句送給 AI 照著改。"
-        if !store.aiAgreedHere { out += "送之前會先問你。" }
-        return out + "沒送成的話，這句會留著。"
-    }
-
-    /// 月曆下面那行：剛剛沒選上的原因，或下一下要點什麼
-    private var rangeHelper: String {
-        if let note = rangeNote { return note }
-        switch rangeStep(value.start, value.days) {
-        case .end:
-            return "一趟 \(TRIP_DAYS_MIN) 到 \(TRIP_DAYS_MAX) 天。點比出發日早的日子，就改成從那天出發。"
-        case .start:
-            if rangeEnd(value.start, value.days) != nil { return "要改日子的話，再點一下就從出發日重新選。" }
-            return "先點出發那天，再點回來那天。"
-        }
+        self.starting = starting
+        self.first = first
     }
 
     /// 月曆點了一下：照 RadishCore 的 pickRange 算出發日和天數
@@ -225,11 +165,10 @@ struct TripForm: View {
     }
 
     private var baseNote: String {
-        let head: String = "每天的路線會從住的地方出發、再回來。"
         if value.baseDone && value.base == nil {
-            return head + "還沒決定的話，先當作住\(HOTEL[need: fallbackBase].n)。"
+            return "先當作住\(HOTEL[need: fallbackBase].n)，之後可以改。"
         }
-        return head
+        return "住別區就選最近的，之後可以改。"
     }
 
     private var stayNameText: Binding<String> {
@@ -256,20 +195,28 @@ struct TripForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s5) {
-            whereField
-            if showWish {
-                kindField
-                WishField(text: wishText, helper: wishHelper)
+            if !starting {
+                whereField
             }
             rangeField
+                .id(FormSpot.range)
             arriveField
+                .id(FormSpot.arrive)
             leaveField
-            peopleField
+                .id(FormSpot.leave)
             baseField
+                .id(FormSpot.base)
+            if starting {
+                kindField
+            }
+            peopleField
+                .id(FormSpot.people)
             tweakField
-            stayNameField
-            nameField
-            coverField
+            if !starting {
+                stayNameField
+                nameField
+                coverField
+            }
         }
     }
 
@@ -293,15 +240,19 @@ struct TripForm: View {
                             return
                         }
                         value.kind = k
-                        // 還沒選人數的話，先幫忙填這種旅行通常的人數
-                        if value.people == nil, let n = TRIP_KIND_PEOPLE[k] {
+                        // 還沒選人數（或上一次也是幫忙選的）：先幫忙選這種旅行通常的人數，人數那一格會寫「先幫你選的」
+                        if value.people == nil || value.peopleGuess, let n = TRIP_KIND_PEOPLE[k] {
                             value.people = n
+                            value.peopleGuess = true
                         }
                     }
                     .accessibilityIdentifier("kind-\(k.rawValue)")
                 }
             }
-            DomyText(kindHelper, .footnote, tone: .secondary)
+            // 第一趟還沒有哪一套平常的我可以講，不放這行
+            if !first {
+                DomyText(kindHelper, .footnote, tone: .secondary)
+            }
         }
     }
 
@@ -311,7 +262,7 @@ struct TripForm: View {
         if k == store.s.kind || store.s.kindSettings[k] != nil {
             return "照「\(TRIP_KIND[need: k])」那一套平常的我排。"
         }
-        return "「\(TRIP_KIND[need: k])」還沒設過，先照現在這一套排，之後在「我」裡可以改。"
+        return "「\(TRIP_KIND[need: k])」還沒設過，先照現在這一套排，之後在「我」的平常的我可以改。"
     }
 
     private var rangeField: some View {
@@ -319,7 +270,8 @@ struct TripForm: View {
         let waiting: Bool = rangeStep(start, value.days) == .end
         let reach: ClosedRange<String>? =
             waiting ? start.map { (s: String) -> ClosedRange<String> in rangeReach(s) } : nil
-        return FormField("哪天出發、哪天回來") {
+        // 沒有小標：上面那一行自己會講下一下要點什麼（點出發那天、再點回來那天）
+        return VStack(alignment: .leading, spacing: T.Space.s2) {
             DomyText(rangeLine(start, value.days), .headline)
                 .accessibilityIdentifier("trip-range")
             CalendarGrid(
@@ -327,9 +279,13 @@ struct TripForm: View {
             ) { (iso: String) in
                 pick(iso)
             }
-            DomyText(rangeHelper, .footnote, tone: rangeNote != nil ? .destructive : .secondary)
-                .accessibilityIdentifier("trip-range-note")
+            // 只有剛剛那一下沒選上（太近、太遠）才講原因
+            if let note = rangeNote {
+                DomyText(note, .footnote, tone: .destructive)
+                    .accessibilityIdentifier("trip-range-note")
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         // 外面清掉或換了日子（開好了、出發日過期被清掉、復原換趟）：剛剛那句原因不算了
         .onChange(of: value.start) { (_: String?, _: String?) in rangeNote = nil }
         .onChange(of: value.days) { (_: Int?, _: Int?) in rangeNote = nil }
@@ -370,9 +326,14 @@ struct TripForm: View {
                     let option: (Int, String) = PEOPLE[index]
                     Chip(option.1, selected: value.people == option.0) {
                         value.people = option.0
+                        value.peopleGuess = false
                     }
                     .accessibilityIdentifier("people-\(option.0)")
                 }
+            }
+            if value.peopleGuess && value.people != nil {
+                DomyText("先幫你選的", .footnote, tone: .secondary)
+                    .accessibilityIdentifier("people-guess")
             }
         }
     }
@@ -397,10 +358,16 @@ struct TripForm: View {
         }
     }
 
+    /// 這一格放哪幾種。第一趟下面的四題會問「一天想排多滿」，這裡就不放「想輕鬆一點」；已經選著的照樣放，才取消得掉
+    private var tweakOptions: [Tweak] {
+        if !(starting && first) { return TWEAKS }
+        return TWEAKS.filter { (k: Tweak) -> Bool in k != Tweak.easy || value.tweaks.contains(k) }
+    }
+
     private var tweakField: some View {
         FormField("這趟有什麼不一樣（可以不選）") {
             ChipRow {
-                ForEach(TWEAKS, id: \.self) { (k: Tweak) in
+                ForEach(tweakOptions, id: \.self) { (k: Tweak) in
                     Chip(TWEAK_TEXT[need: k].name, selected: value.tweaks.contains(k)) {
                         toggleTweak(k)
                     }
@@ -410,7 +377,10 @@ struct TripForm: View {
             if !value.tweaks.isEmpty {
                 tweakNotes
             }
-            DomyText("只改這一趟，不會動到「平常的我」裡存好的偏好。", .footnote, tone: .secondary)
+            // 第一趟還沒有「平常的我」，不放這行
+            if !(starting && first) {
+                DomyText("只改這一趟，不會動到「平常的我」裡存好的偏好。", .footnote, tone: .secondary)
+            }
         }
     }
 
@@ -460,7 +430,7 @@ struct TripForm: View {
                     }
                 }
             }
-            DomyText("會顯示在「旅行」分頁這一趟的旁邊。照片存在這支手機裡，不會上傳。", .footnote, tone: .secondary)
+            DomyText("會顯示在「我」的我的旅行，這一趟旁邊。照片存在這支手機裡，不會上傳。", .footnote, tone: .secondary)
         }
     }
 }

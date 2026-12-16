@@ -1,5 +1,5 @@
-// 蘿蔔旅行：三個分頁（這趟／問 AI／旅行），系統分頁列（TabView，2026-12-09 改版研究決定 5 從自畫懸浮膠囊換回來）。
-// 打開時先停在「這趟」。點兩下回頂、捲動邊緣、讀屏、叫出鍵盤時的位置都交給系統。
+// 蘿蔔旅行：五個分頁（今日／這趟／旅程須知／問 AI 旅程／我），系統分頁列（TabView，2026-12-09 改版研究決定 5 從自畫懸浮膠囊換回來）。
+// 打開時停在「今日」；還沒有這趟就停在「這趟」，那裡直接是開一趟（2026-12-15）。點兩下回頂、捲動邊緣、讀屏、叫出鍵盤時的位置都交給系統。
 // 平常的我從右上角推進；原本的行前拆成檢查這趟、須知、花費三個推進頁（Nav.swift）。
 import Combine
 import SwiftUI
@@ -53,6 +53,10 @@ struct RadishApp: App {
                     if !store.ready {
                         store.load()
                         PhotoStore.sweepRemoved(store.s, file: AppStore.defaultURL())
+                        // 還沒有這趟：今日是空的，直接打開在「這趟」，那裡就是開一趟。有這趟照舊打開在今日
+                        if store.s.trip == nil {
+                            nav.tab = .trip
+                        }
                     }
                 }
                 .onChange(of: scenePhase) { _, phase in
@@ -85,9 +89,13 @@ private struct DayWatch: View {
             .frame(width: 0, height: 0)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-            .onChange(of: store.s.trip?.id) { (_: String?, _: String?) in
+            .onChange(of: store.s.trip?.id) { (_: String?, now: String?) in
                 // 換了一趟：旅途中跳到今天，其他從第 1 天看起
                 nav.tripDay = today
+                // 「回去改條件」之後按復原，那一趟回來了：帶回開一趟表單的那份條件不留，下次開一趟從空白填
+                if let now, store.startDraft.from == now {
+                    store.startDraft = StartDraft()
+                }
             }
             .onChange(of: today) { (_: Int?, now: Int?) in
                 if let now {

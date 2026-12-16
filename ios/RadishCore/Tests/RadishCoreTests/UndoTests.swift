@@ -178,6 +178,96 @@ final class UndoTests: XCTestCase {
         XCTAssertEqual(k.s, before)
     }
 
+    func test回去改條件_講剛剛填的都留著_復原一樣拿得回來() throws {
+        var k: Desk = desk()
+        let before: AppState = k.s
+        var said: String? = nil
+        k.act(true) { (d: inout AppState) -> Void in
+            said = dropPlan(&d, kept: true)
+        }
+        XCTAssertEqual(said, "這一版拿掉了，剛剛填的都留著。")
+        XCTAssertNil(k.s.trip)
+        k.undo()
+        XCTAssertEqual(k.s, before)
+    }
+
+    /* ---------- 換一版 ---------- */
+
+    func test換一版_同一趟同樣條件_自己的東西都留著_可以復原() throws {
+        var k: Desk = desk()
+        k.s.trip?.wish = "想慢慢逛"
+        k.s.trip?.pool = ["某一間店"]
+        k.s.trip?.flight = 12000
+        let before: AppState = k.s
+        let a: Trip = try XCTUnwrap(k.s.trip)
+        var said: String? = nil
+        k.act(true) { (d: inout AppState) -> Void in
+            said = reshuffleCurrent(&d)
+        }
+        XCTAssertEqual(said, "換了一版，條件一樣。")
+        let b: Trip = try XCTUnwrap(k.s.trip)
+        XCTAssertEqual(b.id, a.id, "還是同一趟，句數、對話都跟著")
+        XCTAssertEqual(draftOf(b), draftOf(a), "日期、天數、住哪、幾個人都沒變")
+        XCTAssertEqual(b.wish, "想慢慢逛")
+        XCTAssertEqual(b.pool, ["某一間店"])
+        XCTAssertEqual(b.flight, 12000)
+        XCTAssertNil(b.planMark, "新的一版還沒記過，剛排好那張卡照樣在")
+        XCTAssertTrue(planUntouched(b))
+        XCTAssertEqual(k.s.chat, before.chat)
+        XCTAssertEqual(k.s.shelf, before.shelf)
+        XCTAssertEqual(k.stack.last?.swap, false, "沒有換趟，復原只退這趟")
+        k.undo()
+        XCTAssertEqual(k.s, before)
+    }
+
+    func test換一版_照這趟那一種的平常的我_不是現在看的那一種() throws {
+        var d: AppState = AppState()
+        d.settings = defaultSettings()
+        d.settings.pace = .slow
+        var draft: TripDraft = TripDraft(
+            city: "seoul", start: "2027-03-10", days: 4, arrive: .am, leave: .eve, people: 1)
+        draft.kind = .solo
+        d.trip = generate(draft, d.settings)
+        syncAIUsed(&d)
+        // 在「我」換成朋友多人那一套，排滿
+        switchKind(&d, .friends)
+        d.settings.pace = .fast
+        XCTAssertEqual(tripOwnSettings(d).pace, .slow, "這趟是個人遊，照個人遊那一套")
+        XCTAssertEqual(reshuffleCurrent(&d), "換了一版，條件一樣。")
+        let t: Trip = try XCTUnwrap(d.trip)
+        XCTAssertEqual(t.kind, .solo)
+        XCTAssertEqual(d.kind, .friends, "現在看的那一種不動")
+        XCTAssertEqual(d.settings.pace, .fast)
+        XCTAssertTrue(d.settingsDirty, "這趟不是現在看的那一種，「設定改過」的提醒照留")
+        // 舊檔的行程沒記哪一種：照現在這一套
+        d.trip?.kind = nil
+        XCTAssertEqual(tripOwnSettings(d).pace, .fast)
+    }
+
+    func test換一版_這趟就是現在這一種_設定改過的提醒收掉() throws {
+        var d: AppState = AppState()
+        d.settings = defaultSettings()
+        var draft: TripDraft = TripDraft(
+            city: "seoul", start: "2027-03-10", days: 4, arrive: .am, leave: .eve, people: 1)
+        draft.kind = .solo
+        d.trip = generate(draft, d.settings)
+        syncAIUsed(&d)
+        // 排好之後才去改平常的我：還沒套到這趟
+        d.settings.pace = .slow
+        d.settingsDirty = true
+        XCTAssertEqual(reshuffleCurrent(&d), "換了一版，條件一樣。")
+        XCTAssertFalse(d.settingsDirty, "新的一版已經照現在的平常的我排了")
+    }
+
+    func test換一版_有去過的站_擋下來_行程不動() throws {
+        var k: Desk = desk()
+        var a: Trip = try XCTUnwrap(k.s.trip)
+        try pull(&a, "好吃")
+        k.s.trip = a
+        XCTAssertEqual(reshuffleCurrent(&k.s), NO_REGEN_VISITED)
+        XCTAssertEqual(k.s.trip, a)
+    }
+
     func test開新的一趟_復原_現在這趟拿回來_架上不會多一份() throws {
         var k: Desk = desk()
         let before: AppState = k.s
@@ -254,7 +344,7 @@ final class UndoTests: XCTestCase {
         var k: Desk = desk()
         let a: Trip = try XCTUnwrap(k.s.trip)
         let said: String? = archiveTrip(&k.s)
-        XCTAssertTrue((said ?? "").contains("其他排好的"))
+        XCTAssertEqual(said, "這趟收起來了，在「我」的我的旅行裡。")
         XCTAssertNil(k.s.trip)
         XCTAssertEqual(k.s.baskets, [])
         let kept: Shelved = try XCTUnwrap(k.s.shelf.first)

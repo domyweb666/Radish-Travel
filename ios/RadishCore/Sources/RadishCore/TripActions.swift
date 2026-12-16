@@ -78,7 +78,7 @@ func archiveTrip(_ d: inout AppState) -> String? {
         if !d.shelf.isEmpty {
             d.shelf[0].shut = true
         }
-        return "這趟收起來了，放在「旅行」的「其他排好的」。"
+        return "這趟收起來了，在「我」的我的旅行裡。"
     }
     var basket: Basket = Basket(
         id: newId("b"),
@@ -93,7 +93,7 @@ func archiveTrip(_ d: inout AppState) -> String? {
     d.baskets.insert(basket, at: 0)
     // 勾選先不動；排下一趟時才清
     clearCurrent(&d, true)
-    return "這趟收進「去過的旅行」了，去過的 \(items.count) 站、花費、沒去的站都在裡面。"
+    return "這趟收進「我」的去過的地方了，去過的 \(items.count) 站、花費、沒去的站都在裡面。"
 }
 
 /// 收進去過的旅行的那一趟裡，當時沒去的站，照行程順序。舊檔沒有留就是空的
@@ -117,7 +117,7 @@ func tripVisited(_ t: Trip) -> Bool {
 }
 
 /// 有去過的站、說要整趟重排時回的話（旅途中的那一句在 Chat.swift 的 NO_REGEN_ON_TRIP）
-let NO_REGEN_VISITED: String = "這趟已經有去過的站，整趟重排會把去過的紀錄洗掉，所以沒有重排。想改哪一天，直接說哪一段。"
+let NO_REGEN_VISITED: String = "這趟已經有去過的站，整趟重排會把去過的紀錄洗掉，所以沒有重排。想改哪一天，到「問 AI 旅程」說哪一段。"
 
 /// 照現在的設定整趟重排。有去過的站就不動，回講清楚的那一句
 func replanCurrent(_ d: inout AppState) -> String? {
@@ -129,6 +129,28 @@ func replanCurrent(_ d: inout AppState) -> String? {
     d.trip = replanTrip(old, draft, d.settings, visited: visitedOf(d.baskets))
     d.settingsDirty = false
     return "照新的設定重排了。手動改過的地方也一起重排了。"
+}
+
+/// 這趟自己那一種旅行的平常的我：這趟是哪一種就拿那一套；舊檔沒記哪一種、或那一套找不到，才是現在這一套
+func tripOwnSettings(_ d: AppState) -> Settings {
+    guard let t = d.trip, let kind = t.kind else { return d.settings }
+    return settingsOf(d, kind) ?? d.settings
+}
+
+/// 剛排好那張卡的「換一版」：同樣的條件洗牌重排一版（replanTrip 的 shuffle）。可以復原。
+/// 條件照這趟自己的（tripOwnSettings）：在「我」換去看別種旅行的那一套，這趟也不會照那一套重排。
+/// 有去過的站就不動，回講清楚的那一句
+func reshuffleCurrent(_ d: inout AppState) -> String? {
+    guard let old = d.trip else { return nil }
+    if tripVisited(old) { return NO_REGEN_VISITED }
+    let st: Settings = tripOwnSettings(d)
+    d.trip = replanTrip(old, draftOf(old), st, true, visited: visitedOf(d.baskets))
+    // 這趟就是現在這一種：新的一版已經照現在的平常的我排了，「設定改過、還沒套到這趟」不用再掛著。
+    // 這趟是別種（在「我」換去看別套）的話，那個提醒照留
+    if (old.kind ?? TripKind.solo) == d.kind {
+        d.settingsDirty = false
+    }
+    return "換了一版，條件一樣。"
 }
 
 /* ---------- 等 AI 回覆的時候換了一趟 ---------- */
@@ -212,7 +234,18 @@ func openShelved(_ d: inout AppState, _ id: String) -> String? {
     var merged: [String: Bool] = d.checks
     for (k, v) in x.checks { merged[k] = v }
     d.checks = merged
+    // 那一趟是哪一種旅行，平常的我就換成那一套：畫面上看的、重排、送給 AI 的都照它
+    followKind(&d, x.trip.kind)
     return "切到「\(tripTitle(x.trip))・\(fmtDay(x.trip.start))出發」了。"
+}
+
+/// 換到別趟之後，平常的我跟著換成那一趟的那一種。舊檔的行程沒記哪一種（nil）就不動。
+/// 剛換過來的這趟本來就是那一種，不算「設定改過」
+private func followKind(_ d: inout AppState, _ kind: TripKind?) {
+    guard let k = kind, k != d.kind else { return }
+    let dirty: Bool = d.settingsDirty
+    switchKind(&d, k)
+    if let t = d.trip, t.kind == k { d.settingsDirty = dirty }
 }
 
 /// 已經收起來的旅行裡的某一站。補一句、加照片時用。
@@ -290,18 +323,10 @@ private func tweakKeys(_ list: [Tweak]?) -> [String] {
     return keys.sorted()
 }
 
-/// YYYY-MM-DD 變成 11/22。看不懂就回 nil
-private func planMonthDay(_ iso: String) -> String? {
-    let parts: [Substring] = iso.split(separator: "-")
-    guard parts.count == 3, let m = Int(parts[1]), let d = Int(parts[2]) else { return nil }
-    return "\(m)/\(d)"
-}
-
-/// 剛排好那張卡的字：上面一行是誰排的，下面一段是照你說的排了哪些。
-/// wish 是開一趟時寫的那句現在怎樣（沒寫就是 nil）
+/// 剛排好那張卡的字：一行誰排的。wish 是開一趟時寫的那句現在怎樣（沒寫就是 nil）。
+/// 2026-12-15 拿掉下面那一段（住哪、各類排了幾個、一天最多幾個主要景點）：排好第一眼要看到行程，不是一段說明
 struct PlanCardText: Hashable, Sendable {
     let head: String
-    let body: String
     let wish: String?
 }
 
@@ -470,23 +495,25 @@ private func wishChangeLine(_ t: Trip, _ chat: [ChatMsg], _ local: Bool) -> Stri
     let list: [String] = t.wishChanges ?? []
     let shown: [String] = Array(list.prefix(3))
     var out: String = who + "照你寫的" + wishQuote(t) + "改了：" + shown.joined(separator: "；")
-    out += list.count > 3 ? "；一共 \(list.count) 項，全部在「問 AI」看得到。" : "。"
-    if wishReply(chat)?.askOps != nil { out += "還有要你點頭才改的，在「問 AI」。" }
+    out += list.count > 3 ? "；一共 \(list.count) 項，全部在「問 AI 旅程」看得到。" : "。"
+    if wishReply(chat)?.askOps != nil { out += "還有要你點頭才改的，在「問 AI 旅程」。" }
     return out
 }
 
-/// 剛排好那張卡上，那句現在怎樣的一段
-func wishLine(_ t: Trip, _ chat: [ChatMsg], _ busy: Bool) -> String? {
+/// 剛排好那張卡上，那句現在怎樣的一段。
+/// canSend 是那句現在送了有沒有人處理（接了 AI，或手機聽得懂）；沒有就不叫他去送，只說先存著
+func wishLine(_ t: Trip, _ chat: [ChatMsg], _ busy: Bool, canSend: Bool = true) -> String? {
     let q: String = wishQuote(t)
     switch wishStatus(t, chat, busy) {
     case .empty:
         return nil
     case .held:
-        return "你寫的\(q)還沒有送給 AI，行程沒有照它改。在第 1 天講的那一列隨時可以送。"
+        if !canSend { return "沒接 AI，你寫的\(q)先存著，行程沒有照它改。" }
+        return "你寫的\(q)還沒有送給 AI，行程沒有照它改。那句在「問 AI 旅程」的輸入框，隨時可以送。"
     case .removed:
-        return "你寫的\(q)，你從講的那一列拿掉了，沒有送給 AI，行程沒有照它改。"
+        return "你寫的\(q)，你從「問 AI 旅程」的輸入框拿掉了，沒有送給 AI，行程沒有照它改。"
     case .edited:
-        return "你寫的\(q)，你改過字才講，原本那句沒有送給 AI。講的那句在「問 AI」看得到。"
+        return "你寫的\(q)，你改過字才講，原本那句沒有送給 AI。講的那句在「問 AI 旅程」看得到。"
     case .waiting:
         return "你寫的\(q)正在問 AI，還沒有改。"
     case .noReply:
@@ -494,7 +521,7 @@ func wishLine(_ t: Trip, _ chat: [ChatMsg], _ busy: Bool) -> String? {
     case .changed(let local):
         return wishChangeLine(t, chat, local)
     case .asking:
-        return "AI 看了你寫的\(q)，有要你點頭才改的，在「問 AI」按「套用」才會改。"
+        return "AI 看了你寫的\(q)，有要你點頭才改的，在「問 AI 旅程」按「套用」才會改。"
     case .agreed:
         return "AI 看了你寫的\(q)，它提的改動你按了「套用」。"
     case .answered(let local):
@@ -504,87 +531,44 @@ func wishLine(_ t: Trip, _ chat: [ChatMsg], _ busy: Bool) -> String? {
     }
 }
 
-/// 剛排好那張卡上面那一行：這一版是誰排的。底子一律是手機照他選的排，AI 改過才寫 AI 改過
+/// 剛排好那張卡那一行：這一版是誰排的。底子一律是手機照他選的排，AI 改過才寫 AI 改過；問過 AI 的不寫「沒有問 AI」
 private func planHead(_ t: Trip, _ status: WishStatus) -> String {
-    if t.planBy == .ai {
-        var head: String = "AI 照你說的排的"
-        if let at = t.planAt, let md = planMonthDay(at) {
-            head += "・" + md
-        }
-        return head
-    }
-    let plain: String = "這一版是 app 內建的排法排的"
+    if t.planBy == .ai { return "AI 照你說的排的" }
+    let plain: String = "手機排的"
     switch status {
     case .empty, .held, .removed:
         return plain + "，沒有問 AI"
     case .changed(let local), .answered(let local):
         if local { return plain + "，沒有問 AI" }
         if status == WishStatus.answered(local: false) { return plain }
-        return "先由手機照你選的排好，AI 再照你寫的那句改過"
+        return plain + "，AI 照你寫的那句改過"
     case .edited, .waiting, .noReply, .asking, .agreed, .gone:
         return plain
     }
 }
 
-/// 喜歡的那幾類各排了幾個。沒說喜歡什麼就是空字串
-private func planCatLine(_ t: Trip, _ st: Settings) -> String {
-    let liked: [Cat] = Cat.allCases.filter { (c: Cat) -> Bool in (st.play[c] ?? 0) > 0 }
-    if liked.isEmpty { return "" }
-    let all: [Found] = allItems(t)
-    var counts: [(c: Cat, n: Int)] = []
-    for c in liked {
-        let n: Int = all.filter { (x: Found) -> Bool in x.it.c == c }.count
-        counts.append((c: c, n: n))
-    }
-    let first: Int = counts[0].n
-    let same: Bool = counts.allSatisfy { (x: (c: Cat, n: Int)) -> Bool in x.n == first }
-    if same && first > 0 && counts.count > 1 {
-        let names: [String] = counts.map { (x: (c: Cat, n: Int)) -> String in CAT[need: x.c] }
-        return names.joined(separator: "、") + "各排了 \(first) 個"
-    }
-    let bits: [String] = counts.map { (x: (c: Cat, n: Int)) -> String in
-        return x.n > 0 ? "\(CAT[need: x.c])排了 \(x.n) 個" : "\(CAT[need: x.c])這次沒排到"
-    }
-    return bits.joined(separator: "，")
-}
-
-/// 剛排好那張卡要寫的字。平常的我有設過，沒講到的寫「先照平常的我排」；沒設過才寫「先照一般的排法」
-/// （.uiux/03-線框/方向說明-暫定.md：A4 跟 A1 的平常的我要對得起來）
-/// chat、busy 是用來講開一趟時寫的那句現在怎樣
-func planCardText(_ t: Trip, _ st: Settings, _ chat: [ChatMsg] = [], _ busy: Bool = false) -> PlanCardText {
+/// 剛排好那張卡要寫的字：一行誰排的，加開一趟時寫的那句現在怎樣。
+/// chat、busy 是用來講那句現在怎樣；canSend 看 wishLine。st 現在用不到，留著是呼叫的地方不用改
+func planCardText(
+    _ t: Trip, _ st: Settings, _ chat: [ChatMsg] = [], _ busy: Bool = false, canSend: Bool = true
+) -> PlanCardText {
     let head: String = planHead(t, wishStatus(t, chat, busy))
-    var bits: [String] = []
-    bits.append("住\(HOTEL[need: baseOf(t, st)].n)一帶")
-    let cats: String = planCatLine(t, st)
-    if !cats.isEmpty { bits.append(cats) }
-    var most: Int = 0
-    if t.days >= 1 {
-        for d in 1...t.days {
-            most = max(most, bigCount(t, d))
-        }
-    }
-    if most > 0 { bits.append("一天最多 \(most) 個主要景點") }
-    let tweaks: String = tweakSummary(t)
-    if !tweaks.isEmpty { bits.append("這趟照你選的「\(tweaks)」調過") }
-    // 有寫那句的時候，那句不一定照做了，所以只能說你沒選到的
-    let left: String = t.wish == nil ? "你沒講到的" : "你沒選到的"
-    let rest: String = st.tuned ? "\(left)，先照平常的我排。" : "\(left)，先照一般的排法。"
-    let body: String = bits.joined(separator: "；") + "。" + rest
-    return PlanCardText(head: head, body: body, wish: wishLine(t, chat, busy))
+    return PlanCardText(head: head, wish: wishLine(t, chat, busy, canSend: canSend))
 }
 
-/// 剛排好那張卡的「不要這一版」：這一版拿掉，回到開一趟。復原拿得回行程和對話。
+/// 剛排好那張卡的「回去改條件」（原本叫不要這一版）：這一版拿掉，回到開一趟。復原拿得回行程和對話。
+/// kept 是畫面有沒有把剛剛填的條件放回開一趟的表單（TripCards.swift 的 PlannedCard 有）：有就講「剛剛填的都留著」
 /// 順路清單是使用者自己加的，不跟著不見：先留著，有了下一趟就放進去。
 /// 代購清單也一樣：先留在 AppState.errands，有了下一趟就放進去（放一邊、收起來是整趟留著，代購清單在裡面）
 @discardableResult
-func dropPlan(_ d: inout AppState) -> String? {
+func dropPlan(_ d: inout AppState, kept: Bool = false) -> String? {
     guard let trip = d.trip else { return nil }
     let list: [String] = trip.pool ?? []
     let errands: Int = (trip.errands ?? []).count
     d.pool = mergePool(d.pool, list)
     d.errands = mergeErrands(d.errands, trip.errands ?? [])
     clearCurrent(&d, true)
-    var text: String = "這一版拿掉了，可以重新開一趟。"
+    var text: String = kept ? "這一版拿掉了，剛剛填的都留著。" : "這一版拿掉了，可以重新開一趟。"
     if !list.isEmpty {
         text += "順路清單的 \(list.count) 個地方留著，會放進下一趟。"
     }
@@ -717,6 +701,8 @@ struct UndoSnap: Sendable {
     var checkKey: String? = nil
     /// 那個勾改之前是什麼。nil 是本來沒有
     var checkWas: Bool? = nil
+    /// 那一步之前，平常的我是哪一種旅行的那一套。換趟的那一步退回去時跟著換回來。nil 是沒記（照退回來的那一趟）
+    var kind: TripKind? = nil
 }
 
 /// 這一步有沒有換掉現在這趟，或動到其他排好的。兩份都要先補好代號（syncAIUsed）
@@ -732,7 +718,7 @@ func undoSnap(_ prev: AppState, swap: Bool, mark: String? = nil) -> UndoSnap {
         trip: prev.trip, seeds: prev.seeds, pool: prev.pool, errands: prev.errands, baskets: prev.baskets,
         settingsDirty: prev.settingsDirty, learned: prev.settings.learned,
         shelf: prev.shelf, chat: prev.chat, checks: prev.checks, debugDay: prev.debugDay,
-        swap: swap, mark: mark)
+        swap: swap, mark: mark, kind: prev.kind)
 }
 
 /// 退回那一步之前。句數不跟著退（Chat.swift 的 restoreTrip、syncAIUsed）。回提示條要講的那一句
@@ -752,6 +738,8 @@ func applyUndo(_ d: inout AppState, _ snap: UndoSnap) -> String {
         if open != nil && !known {
             text = "復原了上一步。剛剛那一趟放在「其他排好的」，沒有不見。"
         }
+        // 換回別趟：平常的我也換回那一步之前的那一種（開新的一趟、切到別趟時跟著換過）
+        followKind(&d, snap.kind ?? d.trip?.kind)
     } else {
         restoreTrip(&d, snap.trip)
     }

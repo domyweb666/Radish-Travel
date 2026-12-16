@@ -1,7 +1,8 @@
 import XCTest
 
 /// 場景測試：開一趟、剛排好那張卡、回來後那張卡。歸 P5。
-/// 2026-12-15 從 SceneUITests.swift 拆出來，測試內容一字沒改。找、捲、點在 SceneShared.swift
+/// 2026-12-15 從 SceneUITests.swift 拆出來。找、捲、點在 SceneShared.swift。
+/// 同一天 P5 改過：開一趟沒接 AI 不再跳半頁、想怎麼玩搬到表單最後、剛排好那張卡多了換一版和回去改條件
 final class SceneStartUITests: SceneUITestCase {
     /// 今天往後幾天，YYYY-MM-DD
     private func dayISO(_ offset: Int) -> String {
@@ -17,8 +18,15 @@ final class SceneStartUITests: SceneUITestCase {
     func test05剛排好那張卡() {
         openScene("plan")
         bring("planned-drop")
+        see("planned-shuffle")
         pause()
         shot("剛排好那張卡")
+        // 換一版：同樣條件再排一版，卡還在，提示條有復原
+        byId("planned-shuffle").tap()
+        see("notice-undo", timeout: 10)
+        pause()
+        see("planned-card")
+        shot("剛排好那張卡-換一版")
     }
 
     func test06回來後那張卡() {
@@ -44,24 +52,33 @@ final class SceneStartUITests: SceneUITestCase {
             tapId("cal-next")
         }
         tapId("cal-\(end)")
-        // 想怎麼玩在月曆上面，點完日期要往回捲才點得到
-        fillWish()
-        for id in ["arrive-am", "leave-pm", "people-2", "base-C"] {
+        for id in ["arrive-am", "leave-pm", "base-C", "people-2"] {
             tapId(id)
         }
-        tapId("start-go")
-        // 沒接 AI：行程排好，升起半頁講那句還沒送
-        see("reply-wish-held", timeout: 20)
+        // 想怎麼玩在表單最後、釘在下面那一條的上面
+        fillWish()
+        see("start-bar")
         pause()
-        shot("排好了-那句還沒送")
-        byId("reply-done").tap()
+        shot("填好了-幫我排釘在下面")
+        tapId("start-go")
+        // 沒接 AI：不跳半頁，第一眼就是行程；那句先存著，剛排好那張卡上有一行講
         see("day-tab-1", timeout: 20)
+        XCTAssertFalse(has("reply-wish-held", 2), "沒接 AI 不該再跳半頁")
         pause()
         shot("沒接AI排出來的")
-        if byId("planned-drop").exists {
-            bring("planned-drop")
-            shot("沒接AI排出來的-剛排好那張卡")
-        }
+        let wish: XCUIElement = bring("planned-wish")
+        XCTAssertTrue(wish.label.contains("先存著"), wish.label)
+        XCTAssertFalse(byId("planned-send").exists, "沒接 AI、手機也聽不懂那句，不該叫他去送")
+        shot("沒接AI排出來的-剛排好那張卡")
+        // 回去改條件：回到開一趟，剛剛填的日期和那句都還在
+        tapId("planned-drop")
+        see("start-go", timeout: 15)
+        let range: XCUIElement = see("trip-range")
+        XCTAssertTrue(range.label.contains("共 5 天"), range.label)
+        let kept: String = (bringField("start-wish").value as? String) ?? ""
+        XCTAssertTrue(kept.contains("慢慢逛") || kept.contains("slow"), "那句沒有留著：\(kept)")
+        pause()
+        shot("回去改條件-剛剛填的都留著")
     }
 
     /// 打想怎麼玩那一格，按收鍵盤。中文打不進去就改打英文

@@ -1,6 +1,8 @@
 // 開一趟：基本資料一頁填完（TripForm），按「幫我排」。
-// 第一趟在表單下面多問四題偏好（存進「我」），第二趟起照「平常的你」。
-// 表單裡「想怎麼玩」可以不填（線框 New-Form）：有填就先照表單排好，再把那句當第一句問 AI（AppStore.talkWish）。
+// 第一趟在表單下面多問四題偏好（存進「我」），第二趟起照「平常的我」。
+// 最後一格「想怎麼玩」可以不填（線框 New-Form）：有填就先照表單排好，再把那句當第一句問 AI（AppStore.talkWish）；
+// 沒接 AI、手機也聽不懂的時候不跳半頁，那句先存著，剛排好那張卡上有一行講。
+// 「還沒填」和「幫我排」釘在分頁列上方（start-bar，2026-12-15），高度寫進 PinnedBarHeight 讓提示條讓開。
 // 填到一半的放在 AppStore.startDraft，切分頁再回來還在。鍵盤出來時輸入框會被往上推，不會被蓋住。
 // 對應 mobile/src/screens/StartTrip.tsx。
 import SwiftUI
@@ -39,6 +41,9 @@ struct StartDraft {
     var first: Bool?
     /// 選好的出發日放到過期了：哪一天。畫面上要講
     var expired: String?
+    /// 剛排好那張卡按「回去改條件」帶回來的：原本那一趟的代號（Trip.id）。
+    /// 那一趟復原回來了，這份草稿就清掉（RadishApp.swift 的 DayWatch），下次開一趟不會看到上一趟的條件
+    var from: String?
 }
 
 /// 可以選好幾個：點了會亮，再點一次取消
@@ -86,11 +91,77 @@ private struct PrefGroup<Content: View>: View {
     }
 }
 
+/// 想怎麼玩那一格（線框 New-Form）：多行，正在打的時候右上角有「收鍵盤」。
+/// 2026-12-15 從 TripForm.swift 搬過來：只有開一趟有，放在表單最後、「幫我排」上面
+private struct WishField: View {
+    @Binding var text: String
+    let helper: String
+    @FocusState private var focused: Bool
+
+    init(text: Binding<String>, helper: String) {
+        self._text = text
+        self.helper = helper
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.Space.s2) {
+            HStack(alignment: .center, spacing: T.Space.s2) {
+                DomyText("想怎麼玩（可以不填）", .subheadline, weight: .semibold)
+                    .fillLeading()
+                if focused {
+                    DomyButton("收鍵盤", variant: .plain, size: .compact) {
+                        focused = false
+                    }
+                    .padding(.vertical, -T.Space.s3)
+                    .padding(.trailing, -T.Space.s4)
+                    .accessibilityIdentifier("start-wish-done")
+                }
+            }
+            input
+            DomyText(helper, .footnote, tone: .secondary)
+                .accessibilityIdentifier("start-wish-note")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var input: some View {
+        let shape = RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous)
+        let hint: Text = Text("例如：想去弘大和聖水逛街，晚上吃烤肉").foregroundStyle(C.textSecondary)
+        return TextField("", text: $text, prompt: hint, axis: .vertical)
+            .lineLimit(3...5)  // domy-ignore: 線框這一格三行，多的在框裡捲
+            .font(T.TypeScale.body.font)
+            .foregroundStyle(C.textPrimary)
+            .tint(C.accent)
+            .focused($focused)
+            .padding(.horizontal, T.Space.s4)
+            .padding(.vertical, T.Space.s3)
+            .frame(minHeight: T.Size.field)
+            // 框的邊邊（字以外的留白）點了也要能打字
+            .background {
+                shape.fill(C.surface)
+                    .onTapGesture { focused = true }
+                    .accessibilityHidden(true)
+            }
+            // 沒在打字時用能按的框色（C.controlBorder）：fieldBorder 對白底只有 1.5:1，看不出這裡可以打字
+            .overlay(
+                shape.strokeBorder(
+                    focused ? C.accent : C.controlBorder,
+                    lineWidth: focused ? T.Size.hairline * 1.5 : T.Size.hairline)
+            )
+            .accessibilityLabel("想怎麼玩（可以不填）")
+            .accessibilityHint(helper)
+            .accessibilityIdentifier("start-wish")
+    }
+}
+
 struct StartTrip: View {
     @Environment(AppStore.self) private var store
-    @Environment(Nav.self) private var nav
     @Environment(Sheets.self) private var sheets
     let goSettings: () -> Void
+    /// 「還沒填」點了要捲到哪一格（FormSpot）。捲完放掉，下次點同一格還會捲
+    @State private var scrollTarget: String? = nil
+    /// 釘在下面那一條量到多高。切到別的分頁再回來，照這個寫回 PinnedBarHeight
+    @State private var barHeight: CGFloat = 0
 
     init(goSettings: @escaping () -> Void) {
         self.goSettings = goSettings
@@ -154,12 +225,46 @@ struct StartTrip: View {
         return missingOf(form)
     }
 
+    /// 字數上限跟講的那一列一樣
+    private var wishText: Binding<String> {
+        return Binding<String>(
+            get: { store.startDraft.form.wish },
+            set: { (text: String) in store.startDraft.form.wish = String(text.prefix(TALK_MAX)) }
+        )
+    }
+
+    /// 那一格下面一行：這句會怎樣。沒接 AI 不講成會有人照著改
+    private var wishHelper: String {
+        if form.wish.count >= TALK_MAX { return "最多 \(TALK_MAX) 個字，後面打的不會留。" }
+        return store.aiOn ? "排好後再請 AI 照這句改。" : "沒接 AI，這句先存著。"
+    }
+
+    /// 這趟實際會照哪一種的平常的我排：選的那一種有自己的一套才是它，還沒設過的照現在這一套
+    private var habitKind: TripKind {
+        if let k = form.kind, k == store.s.kind || store.s.kindSettings[k] != nil { return k }
+        return store.s.kind
+    }
+
     /// 選好的出發日已經過了（選了今天，放過午夜才按）：不排，請他重選
     private func rejectPast(_ start: String) {
         Haptic.notify(.error)
         store.startDraft.form.start = nil
         store.startDraft.expired = start
         store.say("你選的 \(fmtDay(start))已經過了，行程還沒排。重選一次出發日。")
+        jump()
+    }
+
+    /// 捲到第一個還沒填的必填欄位
+    private func jump() {
+        guard let spot = missingSpot(form) else { return }
+        scrollTarget = spot
+        // Screen 只在值變了才捲：等它捲完放掉，下次點同一格還會捲
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(T.Motion.transition))
+            if scrollTarget == spot {
+                scrollTarget = nil
+            }
+        }
     }
 
     private func go() {
@@ -186,10 +291,13 @@ struct StartTrip: View {
         let filled: TripFormValue = form
         let wish: String? = cleanWish(filled.wish)
         // 沒寫 undoable，提示條不放「復原」；換了一趟，act 照樣會留一步。
-        // 有寫那句的話，同一下還要升半頁，兩個動畫不要撞在一起
+        // 有寫那句的話，同一下可能還要升半頁，兩個動畫不要撞在一起
         store.act(animated: wish == nil) { (d: inout AppState) -> String? in
-            // 選了跟誰去：先換成那一種的平常的我，下面照那一套排
+            // 選的那一種有沒有自己的一套平常的我（要在換過去之前看）。沒有的是照現在這一套抄的，不講成「那一套」
+            var own: Bool = false
             if let k = filled.kind {
+                own = k == d.kind || d.kindSettings[k] != nil
+                // 先換成那一種的平常的我，下面照那一套排
                 switchKind(&d, k)
             }
             if isFirst {
@@ -222,53 +330,73 @@ struct StartTrip: View {
             d.checks = kept
             d.settingsDirty = false
             d.debugDay = nil
-            return filled.kind.map { (k: TripKind) -> String in "排好了，照「\(TRIP_KIND[need: k])」那一套平常的我排的。" } ?? "排好了。"
+            // 第一趟剛答完四題、選的那一種還沒有自己的一套：只說排好了
+            if let k = filled.kind, own, !isFirst {
+                return "排好了，照「\(TRIP_KIND[need: k])」那一套平常的我排的。"
+            }
+            return "排好了。"
         }
         store.startDraft = StartDraft()
         // 行程已經有了，再問那句。送不送得出去都不影響行程
         if store.talkWish() {
-            sheets.open(.reply)
+            if store.talkStage == TalkStage.wishHeld(WishHold.noAI) {
+                // 沒接 AI、手機也聽不懂：不跳半頁，第一眼就是行程。那句先存著，剛排好那張卡上有一行講
+                store.talkDismiss()
+            } else {
+                // 要先同意、沒網路、句數用完、送出去了：照舊升半頁講清楚
+                sheets.open(.reply)
+            }
         }
     }
 
     var body: some View {
-        Screen("開一趟", actions: { TopActions() }) {
+        Screen("開一趟首爾", scrollTo: scrollTarget, actions: { TopActions() }) {
             VStack(alignment: .leading, spacing: T.Space.s5) {
-                DomyText("填完按最下面的「幫我排」", .subheadline, tone: .secondary)
-                // 還沒排也能先看須知：在當地、回程
-                EntryChip("須知", icon: IconPaths.notes) {
-                    nav.push(.notes)
-                }
-                .accessibilityIdentifier("open-notes")
                 TripForm(
-                    value: formBinding, minStart: store.today, fallbackBase: store.s.settings.base, showWish: true)
+                    value: formBinding, minStart: store.today, fallbackBase: store.s.settings.base,
+                    starting: true, first: first)
                 if first {
                     firstCard
                 } else {
-                    DomyText("我照平常的你排：\(settingsSummary(store.s.settings))。", .subheadline, tone: .secondary)
+                    DomyText("照「平常的我（\(TRIP_KIND[need: habitKind])）」排", .subheadline, tone: .secondary)
+                        .accessibilityIdentifier("start-habit")
                 }
-                actions
+                WishField(text: wishText, helper: wishHelper)
+                extras
+            }
+        }
+        // 「還沒填」和「幫我排」釘在分頁列上方，表單捲到哪都看得到。鍵盤出來時收起來，不擋正在打的那一格
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !KeyboardStage.shared.up {
+                bar
             }
         }
         // 清掉之後（開好了、匯入）也要重新定
         .onChange(of: store.startDraft.first == nil, initial: true) { (_: Bool, _: Bool) in
             holdFirst()
         }
+        .onDisappear {
+            pin(0, on: false)
+        }
+    }
+
+    /// 釘在下面那一條多高，告訴提示條（PinnedBarHeight）：提示條要讓到它上面。on 是 false 就是那一條不在了
+    private func pin(_ height: CGFloat, on: Bool) {
+        let bar: PinnedBarHeight = PinnedBarHeight.shared
+        bar.height = on ? height : 0
+        bar.tab = on ? TabKey.trip : nil
     }
 
     private var firstCard: some View {
         Card {
-            DomyText("第一次排，多問四題", .headline)
-            DomyText(
-                tuned
-                    ? "沒選的照你在「平常的我」設的排。之後在那裡都能改。"
-                    : "不選也可以，我先用一般的排法。之後在「平常的我」都能改。",
-                .subheadline, tone: .secondary)
+            DomyText("第一次排，多問四題（可以不選）", .headline)
             purposeGroup
             paceGroup
             leanGroup
             likesGroup
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("start-first")
     }
 
     private var purposeGroup: some View {
@@ -282,30 +410,29 @@ struct StartTrip: View {
         }
     }
 
+    /// 三顆排一列，選中的那一顆下面一行寫一天會排多少
     private var paceGroup: some View {
         PrefGroup("一天想排多滿") {
-            VStack(alignment: .leading, spacing: T.Space.s2) {
+            ChipRow {
                 ForEach(PACES, id: \.self) { (k: Pace) in
-                    let label: PaceLabel = PACE_TEXT[need: k]
-                    VStack(alignment: .leading, spacing: T.Space.s1) {
-                        Chip("\(label.name)：\(label.note)", selected: shownPace == k, onSurface: true) {
-                            store.startDraft.prefs.pace = k
-                        }
-                        DomyText("例如：\(label.example)", .footnote, tone: .secondary)
-                            .padding(.horizontal, T.Space.s2)
+                    Chip(PACE_TEXT[need: k].name, selected: shownPace == k, onSurface: true) {
+                        store.startDraft.prefs.pace = k
                     }
+                    .accessibilityIdentifier("pace-\(k.rawValue)")
                 }
             }
+            DomyText("\(PACE_TEXT[need: shownPace].note)。", .footnote, tone: .secondary)
         }
     }
 
     private var leanGroup: some View {
         PrefGroup("吃的方面，比較偏哪一種") {
-            VStack(alignment: .leading, spacing: T.Space.s2) {
+            ChipRow {
                 ForEach(LEANS, id: \.self) { (k: Lean) in
                     Chip(LEAN[need: k].label, selected: shownLean == k, onSurface: true) {
                         store.startDraft.prefs.lean = k
                     }
+                    .accessibilityIdentifier("lean-\(k.rawValue)")
                 }
             }
         }
@@ -322,34 +449,79 @@ struct StartTrip: View {
         }
     }
 
-    private var actions: some View {
+    /// 釘在分頁列上方的那一條：出發日過期的那句、還沒填什麼（點了捲過去）、幫我排
+    private var bar: some View {
         let lack: [String] = missing
-        return VStack(spacing: T.Space.s2) {
+        return VStack(spacing: T.Space.s1) {
             if let past = store.startDraft.expired, form.start == nil {
-                DomyText("你選的 \(fmtDay(past))已經過了，行程還沒排。往上重選一次出發日。", .subheadline, tone: .destructive, align: .center)
+                DomyText("你選的 \(fmtDay(past))已經過了，行程還沒排。重選一次出發日。", .footnote, tone: .destructive, align: .center)
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("start-expired")
             }
             if !lack.isEmpty {
-                DomyText("還沒填：\(lack.joined(separator: "、"))", .footnote, tone: .secondary, align: .center)
-                    .frame(maxWidth: .infinity)
+                // 欄位多的時候要換行，DomyButton 只有一行，所以自己組
+                Button {
+                    Haptic.select()
+                    jump()
+                } label: {
+                    DomyText("還沒填：\(lack.joined(separator: "、"))", .footnote, tone: .secondary, align: .center)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: T.Size.touch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityHint("點了捲到還沒填的那一格")
+                .accessibilityIdentifier("start-missing")
             }
             DomyButton("幫我排", disabled: !lack.isEmpty, fullWidth: true) {
                 go()
             }
             .accessibilityIdentifier("start-go")
-            if !first {
-                DomyButton("我先去改平常的習慣", variant: .plain, fullWidth: true) {
-                    goSettings()
-                }
-                .accessibilityIdentifier("start-settings")
-            }
-            undoButton
-            backButton
+        }
+        .padding(.horizontal, T.Size.screenMargin)
+        .padding(.vertical, T.Space.s2)
+        .frame(maxWidth: .infinity)
+        .background(C.canvas)
+        // 上緣淡出：捲到這一條底下的字不會一刀切
+        .overlay(alignment: .top) {
+            LinearGradient(colors: [C.canvas.opacity(0), C.canvas], startPoint: .top, endPoint: .bottom)
+                .frame(height: T.Space.s4)
+                .offset(y: -T.Space.s4)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("start-bar")
+        .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.height } action: { (h: CGFloat) in
+            barHeight = h
+            pin(h, on: true)
+        }
+        .onAppear {
+            pin(barHeight, on: true)
+        }
+        .onDisappear {
+            pin(0, on: false)
         }
     }
 
-    /// 剛不要的那一版、剛收進去過的旅行的那一趟：提示條過了，這裡還拿得回來
+    /// 表單最下面不常用的幾顆：去改平常的習慣、拿回剛剛那一趟、回原本那一趟
+    @ViewBuilder
+    private var extras: some View {
+        if !first || store.undoTrip != nil || store.s.shelf.first != nil {
+            VStack(spacing: T.Space.s2) {
+                if !first {
+                    DomyButton("我先去改平常的習慣", variant: .plain, fullWidth: true) {
+                        goSettings()
+                    }
+                    .accessibilityIdentifier("start-settings")
+                }
+                undoButton
+                backButton
+            }
+        }
+    }
+
+    /// 剛拿掉的那一版、剛收進去過的旅行的那一趟：提示條過了，這裡還拿得回來
     @ViewBuilder
     private var undoButton: some View {
         if let trip = store.undoTrip {
@@ -364,7 +536,7 @@ struct StartTrip: View {
         }
     }
 
-    /// 從「旅行」按開新的一趟進來的：原本那趟在「其他排好的」最上面，可以直接回去
+    /// 從我的旅行按開新的一趟進來的：原本那趟在「其他排好的」最上面，可以直接回去
     @ViewBuilder
     private var backButton: some View {
         if let back = store.s.shelf.first {

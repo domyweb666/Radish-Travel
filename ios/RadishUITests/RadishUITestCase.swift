@@ -45,10 +45,12 @@ class RadishUITestCase: XCTestCase {
     }
 
     /// 開 app。reset 為 true 時從空白開始；重開看資料還在不在時傳 false。
-    func launch(reset: Bool = true, _ extra: [String] = []) {
+    /// toTrip 傳 false 就不先切到「這趟」，停在 app 自己打開的那個分頁（測第一次打開在哪用）
+    func launch(reset: Bool = true, _ extra: [String] = [], toTrip: Bool = true) {
         app.launchArguments = (reset ? ["-uitest-reset"] : []) + ["-uitest"] + extra
         app.launch()
-        // 2026-12-10 起 app 打開在「今日」。原本的測試都從「這趟」開始，先切過去
+        if !toTrip { return }
+        // 2026-12-10 起 app 打開在「今日」（沒有這趟時在「這趟」）。原本的測試都從「這趟」開始，先切過去
         let trip = tabButton("trip")
         if trip.waitForExistence(timeout: 40), trip.isHittable, !trip.isSelected {
             trip.tap()
@@ -183,7 +185,7 @@ extension RadishUITestCase {
         }
     }
 
-    /// 「我」分頁裡的「我的旅行和下次再來」（2026-12-10 起旅行清單從分頁列搬到這裡）
+    /// 「我」分頁裡的「我的旅行」那一列（2026-12-10 起旅行清單從分頁列搬到這裡；2026-12-15 起下次再來自己一列）
     func openTrips(file: StaticString = #filePath, line: UInt = #line) {
         openTab("me", file: file, line: line)
         let row = app.descendants(matching: .any).matching(identifier: "me-row-trips")
@@ -214,8 +216,19 @@ extension RadishUITestCase {
         XCTAssertTrue(ok, "沒看到分頁列的「這趟」", file: file, line: line)
     }
 
-    /// 分頁列的上緣。內容（不在半頁裡的）要在這上面才點得到。沒有分頁列回 nil
+    /// 分頁列的上緣。內容（不在半頁裡的）要在這上面才點得到。沒有分頁列回 nil。
+    /// 開一趟有一條釘在分頁列上方（start-bar：還沒填、幫我排），它也會蓋住內容：畫面上有它就回它的上緣
     func tabBarTop() -> CGFloat? {
+        guard let top = systemTabBarTop() else { return nil }
+        let pinned = app.descendants(matching: .any).matching(identifier: "start-bar").firstMatch
+        guard pinned.exists else { return top }
+        let frame = pinned.frame
+        guard !frame.isEmpty, frame.minY.isFinite else { return top }
+        return min(top, frame.minY)
+    }
+
+    /// 系統分頁列自己的上緣，不管上面有沒有釘東西
+    func systemTabBarTop() -> CGFloat? {
         let bar = app.tabBars.firstMatch
         guard bar.exists else { return nil }
         let frame = bar.frame
@@ -225,7 +238,7 @@ extension RadishUITestCase {
 
     /// 分頁列有沒有露在鍵盤上面。系統分頁列在鍵盤出來時被鍵盤蓋住（不會被推上來蓋住輸入框），露出來才算錯
     func tabBarAboveKeyboard() -> Bool {
-        guard let top = tabBarTop() else { return false }
+        guard let top = systemTabBarTop() else { return false }
         let keyboard = app.keyboards.firstMatch
         guard keyboard.exists, !keyboard.frame.isEmpty else { return true }
         return top < keyboard.frame.minY - 1

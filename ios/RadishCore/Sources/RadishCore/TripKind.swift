@@ -12,8 +12,9 @@ let TRIP_KIND: [TripKind: String] = [
     .friends: "朋友多人",
 ]
 
-/// 這種旅行通常幾個人。開一趟時還沒選人數，選了類型就先幫忙填
-let TRIP_KIND_PEOPLE: [TripKind: Int] = [.solo: 1, .couple: 2]
+/// 這種旅行通常幾個人。開一趟時還沒選人數，選了類型就先幫忙選，人數那一格旁邊寫「先幫你選的」。
+/// 數字要是表單上有的那幾顆（1、2、4；4 是「三四個人」）。親子遊、朋友多人是猜的，所以畫面上要講是幫忙選的
+let TRIP_KIND_PEOPLE: [TripKind: Int] = [.solo: 1, .couple: 2, .family: 4, .friends: 4]
 
 /// 切到另一種旅行的平常的我。有現在這趟、而這趟不是那一種的話，標成設定改過（回這趟可以照新的重排）。
 /// 回 false 是本來就是那一種，什麼都沒動

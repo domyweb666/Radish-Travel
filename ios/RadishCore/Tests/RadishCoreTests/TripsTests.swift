@@ -130,8 +130,8 @@ final class TripsTests: XCTestCase {
         let need: [Stop] = unbookedOf(trip, d.checks)
         XCTAssertTrue(need.count > 0)
         guard let firstNeed = need.first else { return }
-        XCTAssertEqual(remindersOf(d, "2026-11-16", fact: noFact).count, 1, "不知道什麼時候開賣的，一趟合成一則")
-        guard let r = remindersOf(d, "2026-11-16", fact: noFact).first else {
+        XCTAssertEqual(remindersOf(d, "2026-11-16", fact: noFact, checkItems: false).count, 1, "不知道什麼時候開賣的，一趟合成一則")
+        guard let r = remindersOf(d, "2026-11-16", fact: noFact, checkItems: false).first else {
             XCTFail("應該有一則提醒")
             return
         }
@@ -140,16 +140,16 @@ final class TripsTests: XCTestCase {
         XCTAssertTrue(r.body.contains("\(need.count) 站"))
         XCTAssertTrue(r.body.contains(firstNeed.n))
         d.checks["b_" + firstNeed.id] = true
-        let after: Reminder? = remindersOf(d, "2026-11-16", fact: noFact).first
+        let after: Reminder? = remindersOf(d, "2026-11-16", fact: noFact, checkItems: false).first
         let stillThere: Bool = after?.body.contains(firstNeed.n) ?? false
         XCTAssertTrue(!stillThere || need.count == 1)
         for x in need {
             d.checks["b_" + x.id] = true
         }
-        XCTAssertEqual(remindersOf(d, "2026-11-16", fact: noFact).count, 0)
+        XCTAssertEqual(remindersOf(d, "2026-11-16", fact: noFact, checkItems: false).count, 0)
         var e: AppState = state()
         shelveCurrent(&e)
-        XCTAssertEqual(remindersOf(e, "2026-11-16", fact: noFact).count, 1)
+        XCTAssertEqual(remindersOf(e, "2026-11-16", fact: noFact, checkItems: false).count, 1)
     }
 
     func test取了名字的一趟_標題用名字_收起來之後名字和封面跟著走() {
