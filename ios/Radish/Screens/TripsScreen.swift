@@ -1,23 +1,18 @@
-// 「旅行」分頁（S19，線框 .uiux/03-線框/線框/A15-Trips.dc.html）：每一趟是一個資料夾。
-// 我的旅行：現在這趟、其他排好的、開新的一趟、去過的旅行；可以同時排好幾趟，點一下就切過去。
-// 「下次再來」是這幾趟拿掉、排不進去的地方。這一頁沒有跟 AI 講的那一列。
-// 去過的那一趟是推進頁（VisitedScreen），從這裡的「去過的 N 站」和去過的旅行進去。
+// 我的旅行（從「我」推進來；原本是「旅行」分頁 S19，線框 .uiux/03-線框/線框/A15-Trips.dc.html）。
+// 只放還在排的：現在這趟、其他排好的（有才出現）、開新的一趟；可以同時排好幾趟，點一下就切過去。
+// 2026-12-15：分段拿掉。去過的趟只在「我」的去過的地方（WorldScreen）；「下次再來」自己一頁（TripsLaterScreen，Push.later）。
+// 去過的地方找不到的趟（一站去過的都沒有的舊資料）才留在這一頁最下面，不讓它不見。
+// 去過的那一趟是推進頁（VisitedScreen），從這裡的「看這趟去過的站」進去。
 // 對應 mobile/src/screens/TripsScreen.tsx。
 import SwiftUI
-
-private enum TripsTab: Hashable {
-    case trips, later
-}
 
 /// 一組：小標題、白卡。線框的小標題是小灰字，不是 DomySection 的大標題
 private struct TripsGroup<Content: View>: View {
     let title: String
-    var footer: String?
     @ViewBuilder var content: Content
 
-    init(_ title: String, footer: String? = nil, @ViewBuilder content: () -> Content) {
+    init(_ title: String, @ViewBuilder content: () -> Content) {
         self.title = title
-        self.footer = footer
         self.content = content()
     }
 
@@ -26,21 +21,10 @@ private struct TripsGroup<Content: View>: View {
             DomyText(title, .footnote, tone: .secondary)
                 .padding(.horizontal, T.Space.s1)
                 .accessibilityAddTraits(.isHeader)
-            DomySection(footer: footer) {
+            DomySection {
                 content
             }
         }
-    }
-}
-
-/// 一組裡還沒有東西時的那一行
-private struct NoneRow: View {
-    let text: String
-
-    var body: some View {
-        DomyText(text, .subheadline, tone: .secondary)
-            .padding(.vertical, T.Space.s3)
-            .frame(maxWidth: .infinity, minHeight: T.Size.row, alignment: .leading)
     }
 }
 
@@ -100,7 +84,6 @@ private struct TripCover: View {
 struct TripsScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
-    @State private var tab: TripsTab = .trips
     private let goTrip: () -> Void
 
     init(goTrip: @escaping () -> Void) {
@@ -128,45 +111,36 @@ struct TripsScreen: View {
         }
     }
 
+    /// 去過的地方找不到的趟（World.swift 的 basketsOutsideWorld）。平常是空的
+    private var strays: [Basket] { basketsOutsideWorld(store.s) }
+
     private var empty: Bool {
-        return store.s.trip == nil && store.s.shelf.isEmpty && store.s.baskets.isEmpty
+        return store.s.trip == nil && store.s.shelf.isEmpty && strays.isEmpty
     }
 
     var body: some View {
         Screen("我的旅行") {
-            Segmented(
-                value: tab,
-                options: [(TripsTab.trips, "我的旅行"), (TripsTab.later, "下次再來")]
-            ) { (next: TripsTab) in
-                tab = next
-            }
-            if tab == .trips {
-                tripsTab
+            if empty {
+                DomyEmptyState(
+                    icon: IconPaths.tabTrips,
+                    title: "還沒有排好的旅行",
+                    message: "排好的每一趟都會列在這裡，可以同時排好幾趟。",
+                    actionTitle: "開一趟"
+                ) {
+                    goTrip()
+                }
             } else {
-                laterTab
+                if let cur = store.s.trip {
+                    currentSection(cur)
+                }
+                if !store.s.shelf.isEmpty {
+                    shelfSection
+                }
+                newTripButton
+                if !strays.isEmpty {
+                    straysSection
+                }
             }
-        }
-    }
-
-    /* ---------- 我的旅行 ---------- */
-
-    @ViewBuilder private var tripsTab: some View {
-        if empty {
-            DomyEmptyState(
-                icon: IconPaths.tabTrips,
-                title: "還沒有旅行",
-                message: "每排一趟，這裡就多一個資料夾。去過的地方、寫的那一句、照片都收在那一趟裡面。",
-                actionTitle: "去排一趟"
-            ) {
-                goTrip()
-            }
-        } else {
-            if let cur = store.s.trip {
-                currentSection(cur)
-            }
-            shelfSection
-            newTripButton
-            basketsSection
         }
     }
 
@@ -182,7 +156,7 @@ struct TripsScreen: View {
                 goTrip()
             }
             if pulled > 0 {
-                DomyListRow(meta: "這趟到目前為止", title: "去過的 \(pulled) 站") {
+                DomyListRow(meta: "到目前為止去過 \(pulled) 站", title: "看這趟去過的站") {
                     nav.push(.visited(.current))
                 }
                 .accessibilityIdentifier("trips-album-current")
@@ -190,37 +164,31 @@ struct TripsScreen: View {
         }
     }
 
+    /// 有其他排好的才畫。點一下切到那一趟，現在這趟原樣留著（可以復原）
     private var shelfSection: some View {
-        let shelf: [Shelved] = store.s.shelf
-        return TripsGroup(
-            "其他排好的", footer: shelf.isEmpty ? nil : "點一下切到那一趟。現在這趟會原樣留著，不會不見。"
-        ) {
-            if shelf.isEmpty {
-                NoneRow(text: "還沒有。")
-            } else {
-                ForEach(shelf, id: \.id) { (x: Shelved) in
-                    TripRow(
-                        title: tripTitle(x.trip),
-                        meta: "\(range(x.trip.start, x.trip.days))・\(when(x.trip, x.debugDay))"
-                            + (x.shut == true ? "・收起來了" : ""),
-                        cover: x.trip.cover,
-                        testId: "trip-card-\(x.id)"
-                    ) {
-                        let id: String = x.id
-                        store.act(undoable: true) { (d: inout AppState) -> String? in
-                            return openShelved(&d, id)
-                        }
-                        goTrip()
+        TripsGroup("其他排好的") {
+            ForEach(store.s.shelf, id: \.id) { (x: Shelved) in
+                TripRow(
+                    title: tripTitle(x.trip),
+                    meta: "\(range(x.trip.start, x.trip.days))・\(when(x.trip, x.debugDay))"
+                        + (x.shut == true ? "・收起來了" : ""),
+                    cover: x.trip.cover,
+                    testId: "trip-card-\(x.id)"
+                ) {
+                    let id: String = x.id
+                    store.act(undoable: true) { (d: inout AppState) -> String? in
+                        return openShelved(&d, id)
                     }
+                    goTrip()
                 }
             }
         }
     }
 
     /// 線框 A15：有這趟時是次要按鈕（主要的是現在這趟），沒有這趟時是主要按鈕
-    @ViewBuilder private var newTripButton: some View {
+    private var newTripButton: some View {
         let hasCur: Bool = store.s.trip != nil
-        DomyButton("開新的一趟", variant: hasCur ? .secondary : .primary, fullWidth: true) {
+        return DomyButton("開新的一趟", variant: hasCur ? .secondary : .primary, fullWidth: true) {
             // 現在這趟先放到其他排好的，可以復原
             if store.s.trip != nil {
                 store.mutate(undoable: true) { (d: inout AppState) in
@@ -230,49 +198,33 @@ struct TripsScreen: View {
             goTrip()
         }
         .accessibilityIdentifier("trips-new")
-        if hasCur {
-            DomyText("現在這趟會留在「其他排好的」，隨時可以切回來。", .footnote, tone: .secondary, align: .center)
-                .frame(maxWidth: .infinity)
-                .padding(.top, -T.Space.s4)
-        }
     }
 
     private func basketMeta(_ b: Basket) -> String {
-        var head: String = ""
         if let start = b.start, !start.isEmpty, let days = b.days, days != 0 {
-            head = range(start, days) + "・"
+            return range(start, days)
         }
-        return "\(head)去了 \(b.items.count) 個地方"
+        return "沒有去過的站"
     }
 
-    private var basketsSection: some View {
-        let baskets: [Basket] = store.s.baskets
-        return TripsGroup("去過的旅行") {
-            if baskets.isEmpty {
-                NoneRow(text: "還沒有。有去過的站，這趟收起來之後會放在這裡。")
-            } else {
-                ForEach(baskets, id: \.id) { (b: Basket) in
-                    TripRow(
-                        title: b.title,
-                        meta: basketMeta(b),
-                        cover: b.cover,
-                        testId: "basket-card-\(b.id)"
-                    ) {
-                        nav.push(.visited(.basket(id: b.id)))
-                    }
+    /// 收起來了、但去過的地方找不到的趟：留在這裡，點了照樣打開那一趟
+    private var straysSection: some View {
+        TripsGroup("收起來的") {
+            ForEach(strays, id: \.id) { (b: Basket) in
+                TripRow(
+                    title: basketName(b),
+                    meta: basketMeta(b),
+                    cover: b.cover,
+                    testId: "basket-card-\(b.id)"
+                ) {
+                    nav.push(.visited(.basket(id: b.id)))
                 }
             }
         }
     }
-
-    /* ---------- 下次再來 ---------- */
-
-    private var laterTab: some View {
-        LaterList()
-    }
 }
 
-/// 下次再來自己一頁（Push.later）。2026-12-15 打底：先放跟上面「下次再來」那一段同一份清單，還沒有入口
+/// 下次再來自己一頁（Push.later），從「我」的「下次再來」那一列進來（有東西才有那一列）
 struct TripsLaterScreen: View {
     var body: some View {
         Screen("下次再來") {
@@ -281,7 +233,7 @@ struct TripsLaterScreen: View {
     }
 }
 
-/// 下次再來的清單：拿掉的、排不進去的地方，每列可以排回這趟。我的旅行的「下次再來」那一段和 TripsLaterScreen 共用
+/// 下次再來的清單：拿掉的、排不進去的地方，每列可以排回這趟。只有 TripsLaterScreen 用
 private struct LaterList: View {
     @Environment(AppStore.self) private var store
 

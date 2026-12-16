@@ -48,11 +48,16 @@ struct Segmented<K: Hashable>: View {
                 Button {
                     onChange(option.0)
                 } label: {
-                    DomyText(option.1, .subheadline, tone: isOn ? .primary : .secondary, weight: .semibold, lines: 1)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: T.Size.pickerHeight)
+                    // 字放大時排兩行、格子跟著長高，不截成「檢查...」
+                    DomyText(
+                        option.1, .subheadline, tone: isOn ? .primary : .secondary, weight: .semibold, lines: 2,
+                        align: .center
+                    )
+                        .padding(.horizontal, T.Space.s1)
+                        .frame(maxWidth: .infinity, minHeight: T.Size.pickerHeight)
+                        .frame(maxHeight: .infinity)
                         .background(
-                            isOn ? C.surface : Color.clear,
+                            isOn ? C.segmentOn : Color.clear,
                             in: RoundedRectangle(cornerRadius: T.Radius.sm, style: .continuous)
                         )
                         .contentShape(Rectangle())
@@ -61,6 +66,8 @@ struct Segmented<K: Hashable>: View {
                 .accessibilityAddTraits(isOn ? [.isSelected] : [])
             }
         }
+        // 一格排成兩行時，其他格跟著一樣高
+        .fixedSize(horizontal: false, vertical: true)
         .padding(T.Space.s1 / 2)
         .background(C.surfaceMuted, in: RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous))
     }

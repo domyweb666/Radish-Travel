@@ -32,10 +32,20 @@ struct AchievementsScreen: View {
         }
     }
 
+    /// 達成的寫一般黑字加打勾，不用產品色（產品色留給能按的）；還沒的寫走到哪
     private func row(_ m: Milestone) -> some View {
-        let progress: String = m.done ? "達成" : "\(min(m.have, m.goal)) / \(m.goal)"
-        return TextRow(m.title, note: m.detail) {
-            DomyText(progress, .subheadline, tone: m.done ? .strong : .secondary, numeric: true)
+        TextRow(m.title, note: m.detail) {
+            if m.done {
+                HStack(spacing: T.Space.s1) {
+                    Image(systemName: "checkmark")
+                        .font(T.TypeScale.footnote.font.weight(.semibold))
+                        .foregroundStyle(C.textPrimary)
+                        .accessibilityHidden(true)
+                    DomyText("達成", .subheadline)
+                }
+            } else {
+                DomyText("\(min(m.have, m.goal)) / \(m.goal)", .subheadline, tone: .secondary, numeric: true)
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("achievement-\(m.id)")

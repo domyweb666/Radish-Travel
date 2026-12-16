@@ -5,7 +5,7 @@ import Observation
 import SwiftUI
 
 /// 分頁列的五格：今日／這趟／旅程須知／問 AI 旅程／我（2026-12-10 多米的改版清單第 3 項）。
-/// 原本的「旅行」分頁拿掉，我的旅行、下次再來收進「我」。系統分頁列用它當每一格的值
+/// 原本的「旅行」分頁拿掉，我的旅行、去過的地方、下次再來收進「我」，各自一列。系統分頁列用它當每一格的值
 enum TabKey: String, CaseIterable {
     case today, trip, guide, ask, me
 }
@@ -20,9 +20,9 @@ enum Push: Hashable {
     case cost
     /// 代購：別人託這趟幫買的。從這趟標題下面的常駐入口進來（總覽頁做好之後收進總覽）
     case errands
-    /// 平常的我：原本右上角進來，現在是「我」分頁的最上層；別處要改設定還是可以推進這一頁
+    /// 平常的我：旅遊類型、每趟都沿用的那幾列、預算。從「我」的「平常的我」那一列進來（2026-12-15 起「我」最上層是短清單）
     case me
-    /// 我的旅行、下次再來（原本的旅行分頁）：從「我」分頁進來
+    /// 我的旅行：現在這趟、其他排好的、開新的一趟。從「我」進來
     case trips
     /// 一站（S06，線框 A5）：從這一天的清單、下一站卡、須知、檢查這趟、去過的那一趟進來
     case stop(id: String)
@@ -32,12 +32,11 @@ enum Push: Hashable {
     case world
     /// 成就：只有里程碑。從「我」進來
     case achievements
-    /// AI 和資料：Claude API 金鑰、送給 AI 的資料、備份、清掉重來（MeScreen.swift 的 MeDataScreen）。
-    /// 2026-12-15 打底先加，還沒有入口
+    /// AI 和資料：Claude API 金鑰、送給 AI 的資料、備份、清掉重來（MeScreen.swift 的 MeDataScreen）。從「我」進來
     case data
-    /// 開發測試用：連電腦的 Claude CLI、假裝現在是（MeScreen.swift 的 MeDevScreen）。2026-12-15 打底先加，還沒有入口
+    /// 開發測試用：連電腦的 Claude CLI、假裝現在是（MeScreen.swift 的 MeDevScreen）。「我」最下面那一列，只有測試版有
     case dev
-    /// 下次再來自己一頁（TripsScreen.swift 的 TripsLaterScreen）。2026-12-15 打底先加，還沒有入口
+    /// 下次再來自己一頁（TripsScreen.swift 的 TripsLaterScreen）。從「我」進來，有東西才有那一列
     case later
 }
 
@@ -186,7 +185,7 @@ struct PushPage: View {
     }
 }
 
-/// 分頁右上角那排圓鈕：更多（只有這趟有）。平常的我現在是自己一個分頁，右上角不再放。
+/// 分頁右上角那排圓鈕：更多（只有這趟有）。平常的我從「我」分頁的那一列進去，右上角不再放。
 /// 沒有圓鈕時也留著這一排（空的、不佔高度），外框（Screen）靠它認出是分頁最上層：再點分頁會捲回頁頂
 struct TopActions: View {
     var more: (() -> Void)?

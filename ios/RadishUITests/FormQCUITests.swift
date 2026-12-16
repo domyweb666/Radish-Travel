@@ -103,6 +103,8 @@ final class FormQCUITests: RadishUITestCase {
         launch(reset: true, ["-uitest-scene", "plan"])
         seeTabBar(timeout: 40)
         openTab("me")
+        // 2026-12-15：「我」最上層是短清單，住宿偏好在平常的我裡
+        scrollToSee(idQuery("me-row-usual"), "平常的我那一列").tap()
         let row: XCUIElement = scrollToSee(idQuery("me-row-stay"), "住宿偏好那一列")
         XCTAssertTrue(hasText("住宿偏好"), "那一列的字不是住宿偏好")
         shot("平常的我-住宿偏好")

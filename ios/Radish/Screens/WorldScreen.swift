@@ -1,5 +1,6 @@
 // 去過的地方（設計稿 QC-0013 C 組「去過 2」）：上面一張地圖卡，每個去過的城市一個點；
-// 下面照國家、城市分，列出每一趟，點了打開去過的那一趟。2026-12-11 多米：先照預想的做。
+// 下面照國家、城市分，列出每一趟（左邊只寫趟名，右邊「11/1（日）・10 站」），點了打開去過的那一趟。
+// 2026-12-15 起去過的趟只列在這裡，我的旅行不再放一份。2026-12-11 多米：先照預想的做。
 // 地圖用系統的 Apple 地圖，不另外放國界資料（「去過 3」整國上色要國界資料，之後再說）。
 // 算「去過」的跟 RadishCore 的 worldOf 一樣：收起來的旅行，加上現在這趟已經拔起來的站。
 import MapKit
@@ -23,17 +24,19 @@ struct WorldScreen: View {
             if list.isEmpty {
                 DomyEmptyState(
                     icon: IconPaths.tabTrips, title: "還沒有去過的地方",
-                    message: "旅途中每去過一站，按「去過了，拔起來」；或把一趟收進去過的旅行。去過的城市就會出現在這裡。")
+                    message: "旅途中每去過一站，按「去過了，拔起來」，去過的城市就會出現在這裡。")
             } else {
                 DomyText(worldLine(list), .subheadline, tone: .secondary)
                     .padding(.top, -T.Space.s4)
                     .accessibilityIdentifier("world-line")
                 mapCard
                 ForEach(list, id: \.name) { (country: WorldCountry) in
+                    // 這個國家只去過一個城市，前面就不加「首爾・」
+                    let one: Bool = country.cities.count == 1
                     DomySection(country.name) {
                         ForEach(country.cities, id: \.info.key) { (city: WorldCity) in
                             ForEach(city.trips, id: \.self) { (t: WorldTrip) in
-                                SettingsRow("\(city.info.name)・\(t.title)", value: tripValue(t)) {
+                                SettingsRow(one ? t.title : "\(city.info.name)・\(t.title)", value: tripValue(t)) {
                                     nav.push(.visited(t.basketId.map { AlbumSource.basket(id: $0) } ?? .current))
                                 }
                                 .accessibilityIdentifier("world-trip-\(t.basketId ?? "current")")

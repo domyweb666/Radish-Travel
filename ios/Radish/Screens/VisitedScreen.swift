@@ -8,7 +8,7 @@ import SwiftUI
 
 /* ---------- 一趟去過的：現在這趟和收起來的共用 ---------- */
 
-/// 一趟去過的站和它的標題、日期。收起來的那一趟有 basketId
+/// 一趟去過的站和它的標題、日期。收起來的那一趟有 basketId。標題只寫趟名，日期另外放（dates）
 struct VisitedTrip: Sendable {
     let title: String
     let start: String?
@@ -43,7 +43,7 @@ func visitedTrip(_ s: AppState, _ source: AlbumSource) -> VisitedTrip? {
         guard let b = s.baskets.first(where: { (x: Basket) -> Bool in x.id == id }) else { return nil }
         let left: [String] = basketLeft(b).map { (x: Found) -> String in "第 \(x.s.day) 天・\(x.it.n)" }
         return VisitedTrip(
-            title: b.title, start: b.start, days: b.days, items: b.items, basketId: b.id, kept: b.trip, left: left)
+            title: basketName(b), start: b.start, days: b.days, items: b.items, basketId: b.id, kept: b.trip, left: left)
     }
 }
 
@@ -303,7 +303,7 @@ struct VisitedScreen: View {
                 Screen("去過的") {
                     DomyEmptyState(
                         icon: IconPaths.tabTrips, title: "找不到這一趟",
-                        message: "這一趟可能已經收起來了，到「旅行」的去過的旅行找找看。")
+                        message: "這一趟可能已經收起來了，到「我」的去過的地方找找看。")
                 }
             }
         }

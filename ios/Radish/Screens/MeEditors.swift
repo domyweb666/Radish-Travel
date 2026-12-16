@@ -1,4 +1,4 @@
-// 「我」分頁裡點一列打開的那些卡：單選的、可以選好幾個的、從行程學到的、貼上備份、全部清掉。
+// 平常的我、AI 和資料、開發測試用裡點一列打開的那些卡：單選的、可以選好幾個的、從行程學到的、貼上備份、全部清掉。
 // 對應 mobile/src/screens/MeScreen.tsx 裡的 PickSheet 和各張 Sheet。
 import SwiftUI
 
@@ -827,7 +827,7 @@ private struct MeBridgeSheet: View {
 
     var body: some View {
         SheetScaffold("連電腦的 Claude CLI", onClose: close) {
-            DomyText("開發測試用。在電腦上跑 ios/tools/claude-bridge（npm start），螢幕會出現一個 QR code，用這裡掃。連上之後，要 AI 的句子會交給那台電腦的 Claude CLI 回答，用那台電腦登入的 Claude 帳號，不另外花 API 費用。", .body)
+            DomyText("在電腦上跑 ios/tools/claude-bridge（npm start），螢幕會出現一個 QR code，用這裡掃。連上之後，要 AI 的句子會交給那台電腦的 Claude CLI 回答，用那台電腦登入的 Claude 帳號，不另外花 API 費用。", .body)
             DomyText("手機跟電腦要連同一個 Wi-Fi，電腦要開著。第一次連的時候 iPhone 會問要不要讓蘿蔔旅行找區網裝置，要按允許。有連電腦的時候，會先用電腦，不用你填的 Claude API 金鑰。", .footnote, tone: .secondary)
             if store.bridgeSet {
                 DomySection {

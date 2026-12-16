@@ -111,6 +111,27 @@ final class TripMoreTests: XCTestCase {
         XCTAssertNil(trips[0].basketId, "新的在前面：這趟 2026 年")
         XCTAssertEqual(trips[1].basketId, "b1")
         XCTAssertEqual(worldLine(w), "去過 1 個國家、1 個城市，共 2 趟")
+        XCTAssertEqual(basketsOutsideWorld(d).map { $0.id }, ["b2"], "去過的地方找不到的，留在我的旅行")
+    }
+
+    func test去過的地方_那一列只寫趟名_不帶出發日() {
+        var d: AppState = state()
+        let item: BasketItem = BasketItem(n: "景福宮", s: .L, c: .sight)
+        var kept: Trip = d.trip!
+        kept.name = "跟媽媽的首爾"
+        d.trip = nil
+        d.baskets = [
+            // 有留整趟：用趟名
+            Basket(id: "b1", title: "跟媽媽的首爾・5/1（四）出發", items: [item], start: "2025-05-01", days: 3, trip: kept),
+            // 舊檔沒留整趟：把當時存的標題後面那段拿掉
+            Basket(id: "b2", title: "首爾 5 天・3/1（六）出發", items: [item], start: "2025-03-01", days: 5),
+            // 標題本來就沒有那一段：照原樣
+            Basket(id: "b3", title: "首爾・冬天", items: [item], start: "2025-01-01", days: 4),
+        ]
+        XCTAssertEqual(d.baskets.map { basketName($0) }, ["跟媽媽的首爾", "首爾 5 天", "首爾・冬天"])
+        let trips: [WorldTrip] = worldOf(d)[0].cities[0].trips
+        XCTAssertEqual(trips.map { $0.title }, ["跟媽媽的首爾", "首爾 5 天", "首爾・冬天"], "新的在前面，都只寫趟名")
+        XCTAssertTrue(basketsOutsideWorld(d).isEmpty, "有去過的站的趟都在去過的地方")
     }
 
     // MARK: 成就
@@ -119,15 +140,33 @@ final class TripMoreTests: XCTestCase {
         var d: AppState = state()
         var list: [Milestone] = milestones(d)
         XCTAssertTrue(list.first { $0.id == "plan-1" }!.done)
-        XCTAssertFalse(list.first { $0.id == "ask-20" }!.done)
-        d.aiLog = ["a": 15, "b": 5]
+        XCTAssertFalse(list.first { $0.id == "pull-1" }!.done)
+        XCTAssertEqual(milestoneLine(list), "達成了 1 個", "只寫達成幾個，不寫分母")
+        XCTAssertEqual(milestoneValue(list), "1 個")
+        let found: Found = allItems(d.trip!).first!
+        d.trip!.slots[found.si].items[found.ii].status = .pulled
         list = milestones(d)
-        XCTAssertTrue(list.first { $0.id == "ask-20" }!.done)
+        XCTAssertTrue(list.first { $0.id == "pull-1" }!.done, "拔起來一站")
+        XCTAssertEqual(milestoneLine(list), "達成了 2 個")
         XCTAssertEqual(Set(list.map { $0.id }).count, list.count, "代號不重複")
         for m in list {
             XCTAssertFalse(m.title.contains("連續"), "不做連續天數")
+            XCTAssertFalse(m.title.contains("/"), "名字裡不寫分母")
             XCTAssertGreaterThan(m.goal, 0)
         }
-        XCTAssertEqual(milestoneLine(list), "已達成 2 / \(list.count)")
+    }
+
+    func test成就_這一版做不到的不放_問AI那條拿掉() {
+        var d: AppState = state()
+        d.aiLog = ["a": 15, "b": 5]
+        let ids: [String] = milestones(d).map { $0.id }
+        XCTAssertFalse(ids.contains("ask-20"), "不催人多問 AI")
+        XCTAssertEqual(CITY.count, 1, "現在只有首爾；加了城市，下面兩條要跟著改")
+        XCTAssertFalse(ids.contains("city-3"), "app 裡的城市不到 3 個，去過 3 個城市做不到")
+        XCTAssertFalse(ids.contains("country-3"), "只有一個國家，去過 3 個國家做不到")
+        var empty: AppState = AppState()
+        empty.settings = defaultSettings()
+        XCTAssertEqual(milestoneLine(milestones(empty)), "還沒有達成的")
+        XCTAssertEqual(milestoneValue(milestones(empty)), "還沒有")
     }
 }

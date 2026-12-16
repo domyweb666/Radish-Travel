@@ -1,7 +1,10 @@
-// 我（分頁最上層）／平常的我（推進頁）：設一次，每趟照這個排；我的旅行、下次再來也收在這裡（原本的旅行分頁）；送給 AI 的資料（可以收回）、備份、測試用的開關。
-// 主畫面只是一張清單，每列寫著現在的值；點一列才打開那一項來改（那些卡在 MeEditors.swift）。
-// 2026-12-15 打底：多兩個推進頁 MeDataScreen（AI 和資料）、MeDevScreen（開發測試用），先沿用這一頁原本的那幾列，還沒有入口。
-// 對應 mobile/src/screens/MeScreen.tsx。
+// 「我」這一包四個畫面，同一個 MeScreen 照模式畫（2026-12-15 拆開，原本一頁七區要捲四個螢幕）：
+// 1. 我（分頁最上層，root）：一張短清單，每列一個去處、右邊寫現在的值，不放灰字。最下面一行版本號。
+// 2. 平常的我（Push.me）：旅遊類型、每趟都沿用的十一列、從行程學到的（有才出現）、預算。每段灰字最多一行。
+// 3. AI 和資料（Push.data，MeDataScreen）：Claude API 金鑰、送給 AI 的資料、備份、全部清掉重來。
+// 4. 開發測試用（Push.dev，MeDevScreen）：連電腦的 Claude CLI、假裝現在是。只在測試版有入口。
+// 點一列打開來改的那些卡在 MeEditors.swift。對應 mobile/src/screens/MeScreen.tsx。
+import StoreKit
 import SwiftUI
 import UIKit
 
@@ -17,15 +20,41 @@ fileprivate enum MeOnly {
     }
 }
 
+/// 開發版一律看得到「開發測試用」
+#if DEBUG
+    private let DEV_ALWAYS: Bool = true
+#else
+    private let DEV_ALWAYS: Bool = false
+#endif
+
+/// 這一份是不是從 TestFlight 裝的：App Store 的收據寫著 sandbox 才算。
+/// 拿不到收據（沒網路、沒登入）就當不是，寧可藏起來也不讓一般人看到開發用的列。
+/// 注意：App 審核拿到的那一份也是 sandbox，審核的人看得到這一頁
+private func fromTestFlight() async -> Bool {
+    do {
+        let result: VerificationResult<AppTransaction> = try await AppTransaction.shared
+        switch result {
+        case .verified(let tx):
+            return tx.environment == .sandbox
+        case .unverified(let tx, _):
+            return tx.environment == .sandbox
+        }
+    } catch {
+        return false
+    }
+}
+
 struct MeScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
     @State private var editing: MeEditing?
     @State private var backup: String = ""
     @State private var importErr: String?
-    /// true 是「我」分頁的最上層：標題叫「我」，上面多一區我的旅行。從別處推進來的是平常的我
+    /// 根頁要不要放「開發測試用」那一列。開發版一開始就是 true；正式簽的版本問過收據才知道
+    @State private var showDev: Bool = DEV_ALWAYS
+    /// true 是「我」分頁的最上層：一張短清單。false 是推進來的平常的我
     private let root: Bool
-    /// 只畫其中一區、自己一頁（MeDataScreen、MeDevScreen 用）。nil 是整頁
+    /// 只畫其中一區、自己一頁（MeDataScreen、MeDevScreen 用）。nil 是根頁或平常的我
     private let only: MeOnly?
 
     init(root: Bool = false) {
@@ -44,7 +73,7 @@ struct MeScreen: View {
         Group {
             if root {
                 Screen("我", actions: { TopActions() }) {
-                    sections
+                    rootSections
                 }
             } else if let only {
                 Screen(only.title) {
@@ -52,7 +81,7 @@ struct MeScreen: View {
                 }
             } else {
                 Screen("平常的我") {
-                    sections
+                    usualSections
                 }
             }
         }
@@ -61,29 +90,98 @@ struct MeScreen: View {
                 .environment(store)
                 .tint(C.accent)
         }
+        .task {
+            if root && !showDev {
+                showDev = await fromTestFlight()
+            }
+        }
     }
 
-    @ViewBuilder private var sections: some View {
-        if root {
-            tripsSection
+    /* ---------- 我（根頁） ---------- */
+
+    /// 一列一個去處，右邊寫現在的值。沒有東西的（去過的地方、下次再來）不出現
+    @ViewBuilder private var rootSections: some View {
+        DomySection {
+            SettingsRow("我的旅行", value: tripsValue) {
+                nav.push(.trips)
+            }
+            .accessibilityIdentifier("me-row-trips")
+            if !worldOf(store.s).isEmpty {
+                SettingsRow("去過的地方", value: worldValue) {
+                    nav.push(.world)
+                }
+                .accessibilityIdentifier("me-row-world")
+            }
+            SettingsRow("成就", value: milestoneValue(milestones(store.s))) {
+                nav.push(.achievements)
+            }
+            .accessibilityIdentifier("me-row-achievements")
+            SettingsRow("平常的我", value: TRIP_KIND[need: store.s.kind]) {
+                nav.push(.me)
+            }
+            .accessibilityIdentifier("me-row-usual")
+            if !store.s.seeds.isEmpty {
+                SettingsRow("下次再來", value: "\(store.s.seeds.count) 個") {
+                    nav.push(.later)
+                }
+                .accessibilityIdentifier("me-row-later")
+            }
+            SettingsRow("AI 和資料", value: store.aiDest == nil ? "沒接 AI" : "有接 AI") {
+                nav.push(.data)
+            }
+            .accessibilityIdentifier("me-row-data")
         }
+        if showDev {
+            DomySection {
+                SettingsRow("開發測試用") {
+                    nav.push(.dev)
+                }
+                .accessibilityIdentifier("me-row-dev")
+            }
+        }
+        DomyText(versionLine, .footnote, tone: .secondary, align: .center)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("me-version")
+    }
+
+    /// 還在排的幾趟：現在這趟、其他排好的，加上去過的地方找不到的（跟我的旅行那一頁列的一樣）
+    private var tripsValue: String {
+        let count: Int = (store.s.trip == nil ? 0 : 1) + store.s.shelf.count + basketsOutsideWorld(store.s).count
+        return count == 0 ? "還沒有" : "\(count) 趟"
+    }
+
+    private var worldValue: String {
+        let list: [WorldCountry] = worldOf(store.s)
+        let cities: Int = list.reduce(0) { (n: Int, c: WorldCountry) -> Int in n + c.cities.count }
+        return "\(list.count) 個國家、\(cities) 個城市"
+    }
+
+    /// 例：蘿蔔旅行 0.10.0（12）
+    private var versionLine: String {
+        let info: [String: Any] = Bundle.main.infoDictionary ?? [:]
+        let version: String = info["CFBundleShortVersionString"] as? String ?? ""
+        let build: String = info["CFBundleVersion"] as? String ?? ""
+        return build.isEmpty ? "蘿蔔旅行 \(version)" : "蘿蔔旅行 \(version)（\(build)）"
+    }
+
+    /* ---------- 平常的我 ---------- */
+
+    @ViewBuilder private var usualSections: some View {
         kindSection
         usualSection
-        learnedSection
-        budgetSection
-        dataSection
-        if let trip = store.s.trip {
-            debugSection(trip)
+        if !st.learned.isEmpty {
+            learnedSection
         }
+        budgetSection
     }
 
-    /// 自己一頁的那一區。打底先放原本那幾列：AI 和資料是資料那一區整塊，開發測試用是連電腦和假裝現在是
+    /// 自己一頁的那一區：AI 和資料、開發測試用
     @ViewBuilder private func onlySections(_ part: MeOnly) -> some View {
         switch part {
         case .data:
             dataSection
         case .dev:
-            DomySection {
+            DomySection(footer: "TestFlight 和開發版才有這一頁。") {
                 row("連電腦的 Claude CLI", store.bridgeSet ? maskedBridge(BRIDGE_URL) : "沒有連", .bridge)
             }
             if let trip = store.s.trip {
@@ -92,48 +190,21 @@ struct MeScreen: View {
         }
     }
 
-    /// 我的旅行：現在這趟、其他排好的、去過的、下次再來（原本的旅行分頁，點進去看）
-    private var tripsSection: some View {
-        let count: Int = (store.s.trip == nil ? 0 : 1) + store.s.shelf.count + store.s.baskets.count
-        let value: String = count == 0 ? "還沒有" : "\(count) 趟"
-        return DomySection("我的旅行") {
-            SettingsRow("我的旅行和下次再來", value: value) {
-                nav.push(.trips)
-            }
-            .accessibilityIdentifier("me-row-trips")
-            SettingsRow("去過的地方", value: worldValue) {
-                nav.push(.world)
-            }
-            .accessibilityIdentifier("me-row-world")
-            SettingsRow("成就", value: milestoneLine(milestones(store.s))) {
-                nav.push(.achievements)
-            }
-            .accessibilityIdentifier("me-row-achievements")
-        }
-    }
-
-    private var worldValue: String {
-        let list: [WorldCountry] = worldOf(store.s)
-        if list.isEmpty { return "還沒有" }
-        let cities: Int = list.reduce(0) { (n: Int, c: WorldCountry) -> Int in n + c.cities.count }
-        return "\(list.count) 個國家、\(cities) 個城市"
-    }
-
-    /// 旅遊類型：個人遊、親子遊、情侶、朋友多人各一套平常的我，選哪一種下面就是那一套
+    /// 旅遊類型：個人遊、親子遊、情侶、朋友多人各一套平常的我，選哪一種下面就是那一套，整個 app 也照那一套。
+    /// 換了不給「復原」：提示條的復原退不回這一步（審查 #87），再點一次原本那種就回來了
     private var kindSection: some View {
         let now: TripKind = store.s.kind
-        let tail: String = store.s.trip != nil ? "換了之後，回「這趟」可以照新的那一套重排。" : ""
-        return DomySection(
-            "旅遊類型",
-            footer: "每一種各有一套平常的我，下面改的是「\(TRIP_KIND[need: now])」那一套。第一次換到某一種，先照現在這一套抄一份。\(tail)"
-        ) {
+        let tripKind: String? = store.s.trip.map { (t: Trip) -> String in
+            "這趟是\(TRIP_KIND[need: t.kind ?? TripKind.solo])。"
+        }
+        return DomySection("旅遊類型", footer: tripKind) {
             ChipRow {
                 ForEach(TripKind.allCases, id: \.self) { (k: TripKind) in
                     Chip(TRIP_KIND[need: k], selected: now == k) {
                         if k == now { return }
                         Haptic.select()
-                        store.act(undoable: true) { (d: inout AppState) -> String? in
-                            switchKind(&d, k) ? "換成「\(TRIP_KIND[need: k])」那一套平常的我。" : nil
+                        store.act(undoable: false) { (d: inout AppState) -> String? in
+                            switchKind(&d, k) ? "換成\(TRIP_KIND[need: k])那一套。" : nil
                         }
                     }
                     .accessibilityIdentifier("me-kind-\(k.rawValue)")
@@ -199,8 +270,7 @@ struct MeScreen: View {
     /* ---------- 區塊 ---------- */
 
     private var usualSection: some View {
-        let tail: String = store.s.trip != nil ? "改了之後，回「這趟」可以照新的重排。" : ""
-        return DomySection(root ? "平常的我（\(TRIP_KIND[need: store.s.kind])）" : TRIP_KIND[need: store.s.kind], footer: "設一次，之後每趟都照這個排。\(tail)") {
+        DomySection(TRIP_KIND[need: store.s.kind], footer: "設一次，之後每趟都照這個排。") {
             row("旅行回來想怎樣", purposeText, .purposes)
             row("一天排多滿", MeOptions.label(MeOptions.pace, st.pace), .pace)
             row("吃的偏好", foodText, .food)
@@ -217,28 +287,23 @@ struct MeScreen: View {
     }
 
     private var learnedSection: some View {
-        let value: String = st.learned.isEmpty ? "還沒有" : "\(st.learned.count) 條"
-        return DomySection(footer: "你在行程上拿掉一站、選了「以後不排」，會記在這裡。每一條都寫著是哪一次記的。") {
-            row("從行程學到的", value, .learned)
+        // 有學到的才畫這一區（usualSections 擋著）
+        DomySection(footer: "拿掉一站時選了「以後不排」的，記在這裡。") {
+            row("從行程學到的", "\(st.learned.count) 條", .learned)
         }
     }
 
     private var budgetSection: some View {
         // 住宿只在上面「住宿偏好」改一個地方；住一晚多少照那裡估
-        DomySection("預算", footer: "只拿來估這趟大概花多少，不會影響排哪些站。住一晚多少照上面的「住宿偏好」估。") {
+        DomySection("預算", footer: "只拿來估花費。") {
             row("一天吃喝", money(st.budget), .budget)
         }
     }
 
     private var dataSection: some View {
-        DomySection(
-            "資料",
-            footer: "行程、去過的旅行、照片、設定都只存在這支手機裡，沒有網路也看得到。換手機前先複製備份；備份裡沒有照片，照片要另外留。"
-        ) {
+        DomySection(footer: "都存在這支手機裡。換手機前先複製備份，照片要另外留。") {
             // 填了就直接問 Claude；金鑰存在鑰匙圈，不進備份
             row("Claude API 金鑰", store.claudeKeySet ? maskedClaudeKey(CLAUDE_KEY) : "沒有填", .claude)
-            // 開發測試用：連自己電腦的 Claude CLI，有連就先用它
-            row("連電腦的 Claude CLI", store.bridgeSet ? maskedBridge(BRIDGE_URL) : "沒有連", .bridge)
             // 線框 A17：寫現在會送去哪裡、那個地方同意了沒。收回之後下次要送給 AI 前會再問一次
             row("送給 AI 的資料", aiText, .ai)
             SettingsRow("複製備份") {
@@ -297,7 +362,7 @@ struct MeScreen: View {
     // TS 是按一下輪到下一個（照日期 → 第 1 天 → … → 已經回來 → 照日期）。這裡把全部選項列在選單裡直接選
     private func debugSection(_ trip: Trip) -> some View {
         let days: [Int] = trip.days >= 1 ? Array(1...trip.days) : []
-        return DomySection("測試用", footer: "正式版會照日期自動進入旅途中。這裡讓你出發前先看旅途中的樣子。") {
+        return DomySection(footer: "出發前先看旅途中、回來後的樣子。") {
             PickerRow("假裝現在是", value: debugText(trip)) {
                 Button("照日期") { setDebug(nil) }
                 ForEach(days, id: \.self) { (day: Int) in
@@ -310,16 +375,14 @@ struct MeScreen: View {
     }
 }
 
-/// AI 和資料（Push.data）：Claude API 金鑰、送給 AI 的資料、複製備份、貼上備份還原、全部清掉重來。
-/// 2026-12-15 打底：先畫「我」原本的資料那一區，還沒有入口
+/// AI 和資料（Push.data）：Claude API 金鑰、送給 AI 的資料、複製備份、貼上備份還原、全部清掉重來。從「我」的那一列進來
 struct MeDataScreen: View {
     var body: some View {
         MeScreen(only: .data)
     }
 }
 
-/// 開發測試用（Push.dev）：連電腦的 Claude CLI、假裝現在是。
-/// 2026-12-15 打底：先畫原本那兩列，還沒有入口
+/// 開發測試用（Push.dev）：連電腦的 Claude CLI、假裝現在是。「我」最下面那一列進來，只有測試版有那一列
 struct MeDevScreen: View {
     var body: some View {
         MeScreen(only: .dev)

@@ -23,7 +23,8 @@ func cityOf(_ key: String?) -> CityInfo {
     return CITY[need: "seoul"]
 }
 
-/// 去過的一趟。basketId 是收起來的那一趟；現在這趟是 nil
+/// 去過的一趟。basketId 是收起來的那一趟；現在這趟是 nil。
+/// title 只寫趟名（例：首爾 5 天），不帶「・…出發」：日期在 start，畫面自己接在右邊
 struct WorldTrip: Hashable, Sendable {
     let title: String
     let start: String?
@@ -42,11 +43,26 @@ struct WorldCountry: Hashable, Sendable {
     let cities: [WorldCity]
 }
 
+/// 收起來的那一趟叫什麼：有留整趟就用趟名；舊檔沒留，把當時存的標題後面那段「・…出發」拿掉。
+/// 去過的地方那一列、去過的那一趟的標題都用這個
+func basketName(_ b: Basket) -> String {
+    if let t = b.trip { return tripTitle(t) }
+    guard b.title.hasSuffix("出發"), let dot = b.title.range(of: "・", options: .backwards) else { return b.title }
+    let head: String = String(b.title[..<dot.lowerBound])
+    return head.isEmpty ? b.title : head
+}
+
+/// 去過的地方找不到的那幾趟：收起來了、但裡面一站去過的都沒有（舊檔、還原的備份才會有）。
+/// 我的旅行只列這幾趟，其他去過的趟都在去過的地方
+func basketsOutsideWorld(_ s: AppState) -> [Basket] {
+    return s.baskets.filter { (b: Basket) -> Bool in b.items.isEmpty }
+}
+
 /// 去過的地方，照國家、城市分。國家、城市照第一次去的先後排；一個城市裡新的那趟在前面
 func worldOf(_ s: AppState) -> [WorldCountry] {
     var trips: [(city: CityInfo, trip: WorldTrip)] = []
     for b in s.baskets where !b.items.isEmpty {
-        let w: WorldTrip = WorldTrip(title: b.title, start: b.start, days: b.days, stops: b.items.count, basketId: b.id)
+        let w: WorldTrip = WorldTrip(title: basketName(b), start: b.start, days: b.days, stops: b.items.count, basketId: b.id)
         trips.append((city: cityOf(b.trip?.city), trip: w))
     }
     if let t = s.trip {

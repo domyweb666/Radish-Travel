@@ -17,14 +17,15 @@
 import SwiftUI
 
 enum Motion {
-    /// 按下、放開
-    static let press = Animation.snappy(duration: T.Motion.pressDuration * 2)
-    /// 資料變了：列表增減、數字換值、展開收合
-    static let change = Animation.snappy
-    /// 提示條、浮層進出、捲到某一塊、地圖鏡頭
-    static let transition = Animation.smooth
-    /// 完成的那一下
-    static let celebrate = Animation.bouncy
+    // 秒數是準則 3-41 的起始值（2026-12-15）。原本用系統預設的半秒，點天數、打勾都要等。真機跟系統 app 並排比過再定
+    /// 按下、放開。0.15 秒
+    static let press = Animation.snappy(duration: 0.15)
+    /// 資料變了：列表增減、數字換值、打勾。0.25 秒
+    static let change = Animation.snappy(duration: 0.25)
+    /// 提示條、浮層進出、捲到某一塊、地圖鏡頭。0.3 秒
+    static let transition = Animation.smooth(duration: 0.3)
+    /// 完成的那一下。0.4 秒
+    static let celebrate = Animation.bouncy(duration: 0.4)
     /// 展開收合：會推動下面一整片內容的（例：「展開」出發前的事）。不彈，下面的內容才不會晃（準則 3-41）。0.25 秒
     static let expand = Animation.smooth(duration: T.Motion.transition)
 }
