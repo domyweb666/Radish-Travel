@@ -1,7 +1,10 @@
 // 移到別的時段（S07，線框 .uiux/03-線框/線框/A6-Move）：半頁。每一天一列、上午下午晚上三格，
-// 在路上的時段不能選；旅途中已經過了的時段也不能選（格子寫「已經過了」，規則在 moveItem 也擋），這一站現在在的那一格寫「現在在這」。選好一格，下面寫那天現在有幾個主要景點、共幾站，
-// 移過去之後主要景點會超過 2 個就先講；這一站那天不開、那個時段不開也講（那一列、那一格標出來，選了寫為什麼），不擋。
-// 移過去之後關掉，提示條帶復原。
+// 在路上的時段不能選；旅途中已經過了的時段也不能選（格子寫「已經過了」，規則在 moveItem 也擋），這一站現在在的那一格寫「現在在這」。
+// 這一站那天不開、那個時段不開，格子裡都寫「不開」，選了下面寫為什麼，不擋。
+// 這一站現在排的時候不開、手機算得出修法（stopFix）：打開就先選好那一格，格子寫「建議」，下面寫為什麼（手機算的）。
+// 選好一格，下面寫那格現在排了誰、從前一站或住的地方過去多遠（估）；移過去那天會太滿就先講。
+// 選的那格剛好一站，多一顆「跟某站對調」（RadishCore/PlanEdits.swift 的 swapStops）。
+// 移過去、對調之後關掉，提示條帶復原。右上角有關閉，下面不另外放取消。
 // 開法：sheets.open(.move(id:))。原本是 mobile/src/sheets/StopSheet.tsx 的 move 那一面（Sheets/StopSheetParts.swift 的 StopSheetMove）。
 import SwiftUI
 
@@ -42,6 +45,9 @@ struct MoveSheet: View {
                 gone
             }
         }
+        .onAppear {
+            preselect()
+        }
         .onChange(of: store.s.trip?.id) { (_: String?, _: String?) in
             // 半頁開著的時候換了一趟：選的那一格是上一趟的，重選
             to = nil
@@ -62,53 +68,62 @@ struct MoveSheet: View {
         }
     }
 
+    /// 手機算好的修法那一格。這一站沒出狀況、算不出來是 nil
+    private func suggested(_ trip: Trip) -> MoveTarget? {
+        guard let fix = stopFix(trip, id, now) else { return nil }
+        return MoveTarget(day: fix.day, part: fix.part)
+    }
+
+    /// 打開時還沒選：算得出修法就先選好那一格
+    private func preselect() {
+        guard to == nil, let trip = store.s.trip else { return }
+        to = suggested(trip)
+    }
+
     private func page(_ trip: Trip, _ found: Found) -> some View {
-        // 輔助使用的大字標題放不下站名，會被切：標題寫短的，站名寫在下面那句
+        // 輔助使用的大字標題放不下站名，會被切：標題寫短的，站名寫在下面那塊
         let big: Bool = typeSize.isAccessibilitySize
+        let fix: StopFix? = stopFix(trip, id, now)
+        let hint: MoveTarget? = fix.map { (f: StopFix) -> MoveTarget in MoveTarget(day: f.day, part: f.part) }
         return SheetScaffold(big ? "移到別的時段" : "把「\(found.it.n)」移到", scroll: false, onClose: { sheets.close() }) {
-            if !typeSize.isAccessibilitySize {
-                note(found)
-            }
             ScrollView {
-                VStack(alignment: .leading, spacing: T.Space.s4) {
-                    // 輔助使用的大字跟著格子一起捲，把位置讓給格子
-                    if typeSize.isAccessibilitySize {
-                        note(found)
-                    }
-                    MoveGrid(trip: trip, from: found, to: to, now: now) { (next: MoveTarget) -> Void in
-                        Haptic.select()
-                        to = next
-                    }
+                MoveGrid(trip: trip, from: found, to: to, hint: hint, now: now) { (next: MoveTarget) -> Void in
+                    Haptic.select()
+                    to = next
                 }
                 .padding(.vertical, T.Space.s1)
             }
             // 天數多、字放大的時候放不下：打開時捲軸閃一下，看得出可以捲
             .scrollIndicators(.visible)
             .scrollIndicatorsFlash(onAppear: true)
-            MoveSummary(trip: trip, it: found.it, from: found.s, to: to)
-            actions(found)
+            MoveSummary(
+                trip: trip, base: store.s.settings, it: found.it, from: found.s, to: to, fix: fix, named: big)
+            actions(trip, found)
         }
     }
 
-    private func note(_ found: Found) -> some View {
-        let name: String = typeSize.isAccessibilitySize ? "「\(found.it.n)」" : ""
-        let cannot: String = now == nil ? "在路上的時段不能選。" : "在路上、已經過了的時段不能選。"
-        return DomyText(
-            "\(name)現在在第 \(found.s.day) 天\(PART[need: found.s.part])。\(cannot)",
-            .footnote, tone: .secondary)
+    /// 選的那一格剛好一站、兩邊都還能動：可以直接跟它對調
+    private func swapMate(_ trip: Trip, _ found: Found) -> Stop? {
+        guard let to, let si = slotAt(trip, to.day, to.part) else { return nil }
+        let items: [Stop] = trip.slots[si].items
+        guard items.count == 1, let other = items.first else { return nil }
+        return canSwapStops(trip, found.it.id, other.id, now) ? other : nil
     }
 
-    private func actions(_ found: Found) -> some View {
+    private func actions(_ trip: Trip, _ found: Found) -> some View {
+        let mate: Stop? = swapMate(trip, found)
         // 字級放大時兩顆放不下，改成一顆一列
-        PairLayout(spacing: T.Space.s2) {
+        return PairLayout(spacing: T.Space.s2) {
             DomyButton(to == nil ? "先選一個時段" : "移過去", disabled: to == nil, fullWidth: true) {
                 move(found.it)
             }
             .accessibilityIdentifier("move-go")
-            DomyButton("取消", variant: .secondary, fullWidth: true) {
-                sheets.close()
+            if let mate {
+                DomyButton("跟\(mate.n)對調", variant: .secondary, fullWidth: true) {
+                    swap(found.it, mate)
+                }
+                .accessibilityIdentifier("move-swap")
             }
-            .accessibilityIdentifier("move-cancel")
         }
     }
 
@@ -133,9 +148,31 @@ struct MoveSheet: View {
             } else if let why = tripPartShut(trip, stopId, day, part) {
                 done += fullStop(why)
             }
-            let big: Int = bigCount(trip, day)
-            if big > 2 { return done + "那天現在有 \(big) 個主要景點，會很累。" }
+            if bigCount(trip, day) > 2 { return done + "那天現在排太滿，會很累。" }
             return done
+        }
+        sheets.close()
+    }
+
+    /// 跟選的那一格裡的那一站對調：一步做完，可以復原
+    private func swap(_ it: Stop, _ mate: Stop) {
+        let stopId: String = id
+        let mateId: String = mate.id
+        let name: String = it.n
+        let mateName: String = mate.n
+        let at: TripNow? = now
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            guard var trip = d.trip else { return nil }
+            let before: Trip = trip
+            if let err = swapStops(&trip, stopId, mateId, at) { return err }
+            d.trip = trip
+            var done: String = "「\(name)」跟「\(mateName)」對調了。"
+            if let a = findItem(trip, stopId), let b = findItem(trip, mateId) {
+                done = "「\(name)」跟「\(mateName)」對調了：「\(name)」到第 \(a.s.day) 天\(PART[need: a.s.part])，"
+                done += "「\(mateName)」到第 \(b.s.day) 天\(PART[need: b.s.part])。"
+            }
+            // 換了天或時段，可能排到不開的時候
+            return done + closedTail(before, trip)
         }
         sheets.close()
     }
@@ -146,6 +183,8 @@ private struct MoveGrid: View {
     let trip: Trip
     let from: Found
     let to: MoveTarget?
+    /// 手機建議的那一格（stopFix）。沒有是 nil
+    let hint: MoveTarget?
     /// 旅途中的現在。它之前的時段不能選
     let now: TripNow?
     let onPick: (MoveTarget) -> Void
@@ -209,7 +248,8 @@ private struct MoveGrid: View {
         return ForEach(PARTS, id: \.self) { (p: Part) in
             MoveCell(
                 state: state(d, p), day: d, part: p, shut: shutText(d),
-                partShut: tripPartShut(trip, from.it.id, d, p)
+                partShut: tripPartShut(trip, from.it.id, d, p),
+                suggested: hint == MoveTarget(day: d, part: p)
             ) {
                 onPick(MoveTarget(day: d, part: p))
             }
@@ -307,10 +347,12 @@ private struct MoveCell: View {
     let state: MoveCellState
     let day: Int
     let part: Part
-    /// 這一站那天整天不開。那一列前面寫了，這裡只讓旁白念出來；格子照樣能選
+    /// 這一站那天整天不開。那一列前面寫了，格子裡也多一行「不開」；格子照樣能選
     let shut: String?
     /// 只有這個時段不開。格子裡多一行「不開」，選了下面寫為什麼
     let partShut: String?
+    /// 手機建議移到這一格。格子裡多一行「建議」
+    let suggested: Bool
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -338,8 +380,13 @@ private struct MoveCell: View {
         return false
     }
 
-    private var showsPartShut: Bool {
-        return partShut != nil && state != .off && state != .past
+    /// 那天整天不開、或這個時段不開：格子裡都寫「不開」
+    private var showsShut: Bool {
+        return (partShut != nil || shut != nil) && state != .off && state != .past
+    }
+
+    private var showsHint: Bool {
+        return suggested && enabled && !showsShut
     }
 
     /// 在路上、已經過了：灰掉不能選
@@ -359,7 +406,9 @@ private struct MoveCell: View {
         case .off: return "\(at)，在路上，不能選"
         case .here: return "\(at)，這一站現在在這" + why
         case .past: return "\(at)，已經過了，不能選"
-        case .open: return "\(at)，\(title)" + why + (picked ? "，選了" : "")
+        case .open:
+            let hintWord: String = showsHint ? "，手機建議這一格" : ""
+            return "\(at)，\(title)" + why + hintWord + (picked ? "，選了" : "")
         }
     }
 
@@ -381,8 +430,10 @@ private struct MoveCell: View {
                         title, enabled ? .subheadline : .footnote, tone: tone, weight: picked ? .bold : nil,
                         lines: titleLines, align: .center)
                 }
-                if showsPartShut {
+                if showsShut {
                     DomyText("不開", .caption, tone: .destructive, lines: 1)
+                } else if showsHint {
+                    DomyText("建議", .caption, tone: .strong, lines: 1)
                 }
             }
             .padding(.vertical, showsPart ? T.Space.s2 : 0)
@@ -417,21 +468,36 @@ private struct MoveCell: View {
 
     private var border: Color {
         if picked { return C.strong }
-        return dimmed ? Color.clear : C.fieldBorder
+        return dimmed ? Color.clear : C.controlBorder
     }
 }
 
-/// 格子下面那一塊：選到的那天現在有幾個主要景點、共幾站。主要景點移過去會超過 2 個就先講
+/// 格子下面那一塊，一直都在。還沒選：這一站現在在哪。選了：那格現在排了誰、從哪裡過去多遠（估）、
+/// 是不是手機建議的、那天或那個時段開不開、移過去會不會太滿
 private struct MoveSummary: View {
     let trip: Trip
+    /// 平常的我。走路上限、住哪一帶照這趟實際拿來排的算
+    let base: Settings
     let it: Stop
     let from: Slot
     let to: MoveTarget?
+    /// 手機算好的修法。選的就是那一格時寫為什麼
+    let fix: StopFix?
+    /// 標題沒寫站名（輔助使用的大字）：這裡補上
+    let named: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s1) {
             if let to {
-                DomyText("第 \(to.day) 天現在有 \(bigCount(trip, to.day)) 個主要景點、共 \(dayStops(trip, to.day).count) 站", .subheadline)
+                // 輔助使用的大字標題沒寫站名：打開就先選好建議那一格的時候，這裡也要看得到是哪一站
+                if named {
+                    DomyText(hereLine, .footnote, tone: .secondary)
+                }
+                DomyText(whoLine(to), .subheadline)
+                DomyText(moveFromText(moveFrom(trip, base, it.id, to.day, to.part)), .footnote, tone: .secondary)
+                if let fix, fix.day == to.day, fix.part == to.part {
+                    DomyText("建議這一格：\(fix.why)（手機算的）", .footnote, tone: .secondary)
+                }
                 if let why = moveClosed(trip, it.id, to.day) {
                     DomyText("這天\(kindWords(it.c).shut)：\(why)", .subheadline, tone: .destructive)
                 } else if let why = tripPartShut(trip, it.id, to.day, to.part) {
@@ -441,7 +507,7 @@ private struct MoveSummary: View {
                     DomyText(warn, .subheadline, tone: .destructive)
                 }
             } else {
-                DomyText("點一格選要移去哪裡。", .subheadline, tone: .secondary)
+                DomyText(hereLine, .subheadline, tone: .secondary)
             }
         }
         .padding(.vertical, T.Space.s2 + T.Space.s1 / 2)
@@ -452,6 +518,20 @@ private struct MoveSummary: View {
         .accessibilityIdentifier(mark)
     }
 
+    /// 還沒選的時候：「現在在第 2 天上午。」
+    private var hereLine: String {
+        let name: String = named ? "「\(it.n)」" : ""
+        return "\(name)現在在第 \(from.day) 天\(PART[need: from.part])。"
+    }
+
+    /// 「第 3 天上午：北村韓屋村」，空的寫「空著」
+    private func whoLine(_ to: MoveTarget) -> String {
+        let head: String = "第 \(to.day) 天\(PART[need: to.part])："
+        guard let si = slotAt(trip, to.day, to.part) else { return head + "在路上" }
+        let names: [String] = trip.slots[si].items.map { (x: Stop) -> String in x.n }
+        return head + (names.isEmpty ? "空著" : names.joined(separator: "、"))
+    }
+
     /// 整塊併成一個念，識別碼要掛在整塊上：選了那天不開、那個時段不開的，各自一個
     private var mark: String {
         guard let to else { return "move-summary" }
@@ -460,11 +540,11 @@ private struct MoveSummary: View {
         return "move-summary"
     }
 
-    /// 這一站是主要景點、移到別天，那天會超過 2 個
+    /// 這一站是主要景點（自己加的不算）、移到別天，那天主要景點會超過 2 個
     private func tooMany(_ to: MoveTarget) -> String? {
-        if it.s != .L || to.day == from.day { return nil }
+        if !isBig(it) || to.day == from.day { return nil }
         let after: Int = bigCount(trip, to.day) + 1
         if after <= 2 { return nil }
-        return "移過去之後第 \(to.day) 天會有 \(after) 個主要景點，會很累。還是可以移。"
+        return "移過去之後第 \(to.day) 天會排太滿，會很累。還是可以移。"
     }
 }

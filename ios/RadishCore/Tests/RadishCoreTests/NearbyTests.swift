@@ -146,6 +146,31 @@ final class NearbyTests: XCTestCase {
         XCTAssertNil(nearbyPart(off, 1, home, late), "整天都過了")
     }
 
+    func test可以排進哪幾個時段_在路上過了不開的不算() throws {
+        let t: Trip = try a12Trip()
+        XCTAssertEqual(nearbyParts(t, 1), [.am, .pm, .eve])
+        let evening: TripNow = TripNow(day: 1, part: .eve, clock: "19:00")
+        XCTAssertEqual(nearbyParts(t, 1, evening), [.eve], "上午下午已經過了")
+        let nextDay: TripNow = TripNow(day: 2, part: .am, clock: "09:00")
+        XCTAssertTrue(nearbyParts(t, 1, nextDay).isEmpty, "整天都過了")
+
+        let off: Trip = nearbyTrip(am: [], pm: [], eve: [], offAm: true)
+        XCTAssertEqual(nearbyParts(off, 1), [.pm, .eve], "上午在路上")
+
+        let stream: Place = try nearbyPlace("清溪川散步")
+        let noEve: PartCheck = { (_: String, _: String, part: Part) -> String? in
+            return part == .eve ? "晚上不開" : nil
+        }
+        XCTAssertEqual(nearbyParts(t, 1, nil, place: stream, parts: noEve), [.am, .pm], "它不開的時段不列")
+
+        // 一顆的時候排進去的那個時段（nearbyPart）一定在選單列的裡面
+        let o: NearbyOrigin = nearbyOrigin(t, defaultSettings(), 1)
+        let one: Part = try XCTUnwrap(nearbyPart(t, 1, o, nil, place: stream, parts: noEve))
+        XCTAssertTrue(nearbyParts(t, 1, nil, place: stream, parts: noEve).contains(one))
+        XCTAssertNil(nearbyPart(t, 1, o, evening, place: stream, parts: noEve), "只剩晚上、晚上它不開：不能排")
+        XCTAssertTrue(nearbyParts(t, 1, evening, place: stream, parts: noEve).isEmpty)
+    }
+
     func test排進來_排在起點那一站後面() throws {
         var t: Trip = try a12Trip()
         let o: NearbyOrigin = nearbyOrigin(t, defaultSettings(), 1)

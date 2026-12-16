@@ -1,5 +1,6 @@
 // 附近還有什麼（S10，線框 A12）：從這一天的下一站（或起點）算，這趟還沒排的地方照距離排，一次三個。
-// 「排進來」排進這一天（store.act(undoable: true)，可以復原）、「看那站」推進一站、「再看三個」、
+// 「排進來」排進這一天（store.act(undoable: true)，可以復原）：能排的時段不只一個時是選單，自己挑上午、下午、晚上
+// （RadishCore/PlanEdits.swift 的 nearbyParts）；只有一個就是一顆；不能排時停用、字寫原因。「看那站」推進一站、「再看三個」、
 // 「跟 AI 講條件」到問 AI 分頁。距離和怎麼去都是手機估的，規則在 Plan.swift 的 nearbyRanked。
 // iOS 版才有，mobile/ 沒有對應的 TS（Expo 版的順路可去只有名字，見 Plan.swift 的 nearbyPool）。
 import SwiftUI
@@ -54,7 +55,7 @@ struct NearbySheet: View {
         } else {
             picks(trip, nearbyPage(ranked, page), origin, part != nil)
             moreRow(ranked.count)
-            DomyText(footnote(nearbyPage(ranked, page)), .footnote, tone: .secondary)
+            DomyText("手機算的，距離和星星都是估的。", .footnote, tone: .secondary)
         }
     }
 
@@ -71,30 +72,27 @@ struct NearbySheet: View {
         }
     }
 
-    private func footnote(_ shown: [NearbyPick]) -> String {
-        let hasTip: Bool = shown.contains { (x: NearbyPick) -> Bool in
-            guard let tip = tipOf(planToStop(x.place, "")) else { return false }
-            return tip.status == FactStatus.none || tip.extra != nil
-        }
-        let base: String = "手機算的，沒有問 AI：距離照直線加三成估，沒有查路線。"
-        // 每張卡上寫「觀光熱門 ★★☆（估）」，星星怎麼估的在這裡講一次
-        let withTip: String = hasTip ? base + "寫未核對的須知是資料包寫的。" : base
-        return withTip + STAR_NOTE
-    }
-
     /// left 是這天還有沒有能排的時段。有的話，每個地方再各自避開它不開的時段
     private func picks(_ trip: Trip, _ shown: [NearbyPick], _ origin: NearbyOrigin, _ left: Bool) -> some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
             ForEach(Array(shown.enumerated()), id: \.element.place.id) { i, pick in
+                // 預設排進哪個時段（一顆的時候就是它），和全部能排的時段（選單）
                 let part: Part? = nearbyPart(trip, day, origin, now, place: pick.place)
+                let open: [Part] = nearbyParts(trip, day, now, place: pick.place)
                 NearbyCard(
                     pick: pick, index: i, addTitle: addTitle(trip, part, left), canAdd: part != nil,
-                    onAdd: {
-                        if let part { add(pick.place, part, origin) }
+                    menuTitle: "排進\(dayWord)", parts: open,
+                    onAdd: { (chosen: Part?) -> Void in
+                        if let to = chosen ?? part { add(pick.place, to, origin) }
                     },
                     onOpen: { openStop(pick.place.id) })
             }
         }
+    }
+
+    /// 「今天」；不是今天就寫第幾天
+    private var dayWord: String {
+        return isToday ? "今天" : "第 \(day) 天"
     }
 
     /// 「排進今天下午」；不是今天就寫第幾天；整天在路上、能排的時段都過了、能排的時段它都不開，就不能按
@@ -103,8 +101,7 @@ struct NearbySheet: View {
             if left { return "能排的時段它都不開" }
             return dayOnRoad(trip, day) ? "這天都在路上" : "能排的時段都過了"
         }
-        let when: String = isToday ? "今天" : "第 \(day) 天"
-        return "排進\(when)\(PART[need: part])"
+        return "排進\(dayWord)\(PART[need: part])"
     }
 
     private func moreRow(_ count: Int) -> some View {
@@ -181,9 +178,15 @@ struct NearbySheet: View {
 private struct NearbyCard: View {
     let pick: NearbyPick
     let index: Int
+    /// 只有一個時段能排、或不能排時那一顆的字
     let addTitle: String
     let canAdd: Bool
-    let onAdd: () -> Void
+    /// 能排的時段不只一個時，選單那一顆的字：「排進今天」
+    let menuTitle: String
+    /// 能排的時段，照上午、下午、晚上
+    let parts: [Part]
+    /// nil 是照預設的那個時段
+    let onAdd: (Part?) -> Void
     let onOpen: () -> Void
 
     /// 須知照站查，先換成一站
@@ -206,9 +209,6 @@ private struct NearbyCard: View {
                 DomyText(legText(pick.leg), .footnote)
                 if let tip = tipOf(asStop) {
                     DomyText("須知：\(tip.text)（\(tipSourceLabel(asStop))）", .footnote, tone: .secondary)
-                    if let extra = tip.extra, !extra.isEmpty {
-                        DomyText("\(extra)（未核對）", .footnote, tone: .secondary)
-                    }
                 }
             }
             buttons
@@ -221,19 +221,57 @@ private struct NearbyCard: View {
         // 字級放大時一列放不下，改成一顆一列
         ViewThatFits(in: .horizontal) {
             HStack(spacing: T.Space.s2) {
-                addButton
+                addControl
                 openButton(false)
             }
             VStack(spacing: T.Space.s2) {
-                addButton
+                addControl
                 openButton(true)
             }
         }
     }
 
-    private var addButton: some View {
-        DomyButton(addTitle, variant: .secondary, size: .compact, disabled: !canAdd, fullWidth: true, action: onAdd)
+    /// 能排的時段不只一個：選單；不然照舊一顆（不能排時停用，字寫原因）
+    @ViewBuilder
+    private var addControl: some View {
+        if canAdd && parts.count > 1 {
+            addMenu
+        } else {
+            DomyButton(addTitle, variant: .secondary, size: .compact, disabled: !canAdd, fullWidth: true) {
+                onAdd(nil)
+            }
             .accessibilityIdentifier("nearby-add-\(index)")
+        }
+    }
+
+    /// 樣子照次要的小按鈕（DomyButton 的 secondary、compact），點了列出能排的時段
+    private var addMenu: some View {
+        Menu {
+            ForEach(parts, id: \.self) { (p: Part) in
+                Button(PART[need: p]) {
+                    onAdd(p)
+                }
+                .accessibilityIdentifier("nearby-add-\(index)-\(p.rawValue)")
+            }
+        } label: {
+            HStack(spacing: T.Space.s1) {
+                DomyText(menuTitle, .callout, lines: 1)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(T.TypeScale.caption.font)
+                    .foregroundStyle(C.textSecondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, T.Space.s4)
+            .frame(maxWidth: .infinity)
+            .frame(height: T.Size.buttonCompact)
+            .background(C.surfaceMuted, in: Capsule())
+            .controlFrame(Capsule())
+            .frame(minHeight: T.Size.touch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(menuTitle)，選上午、下午或晚上")
+        .accessibilityIdentifier("nearby-add-\(index)")
     }
 
     private func openButton(_ wide: Bool) -> some View {

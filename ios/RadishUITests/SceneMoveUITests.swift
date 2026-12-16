@@ -1,9 +1,9 @@
 import XCTest
 
-/// 場景測試：改行程的半頁（附近還有什麼、移到別的時段、更多裡的順路清單）。歸 P3。
-/// 2026-12-15 從 SceneUITests.swift 拆出來，測試內容一字沒改。找、捲、點在 SceneShared.swift。
+/// 場景測試：改行程的半頁（附近還有什麼、移到別的時段、更多、更多裡的順路清單）。歸 P3。
+/// 2026-12-15 從 SceneUITests.swift 拆出來。找、捲、點在 SceneShared.swift。
 /// test03、38、41 從下一站卡的「附近還有什麼」（next-nearby）進來，test04 從下一站卡點進一站；
-/// 下一站卡只留在今日之後，那幾條要先 openTab("today")
+/// 下一站卡只放今日（多米 2026-12-15 決定 2），所以那幾條先 openTab("today")
 final class SceneMoveUITests: SceneUITestCase {
     /// 一站頁的移到別的時段：整顆露出來才按
     private func openMove() {
@@ -37,6 +37,7 @@ final class SceneMoveUITests: SceneUITestCase {
 
     func test03附近還有什麼往下捲() {
         openScene("trip")
+        openTab("today")
         tapId("next-nearby")
         see("nearby-origin")
         pause()
@@ -49,9 +50,13 @@ final class SceneMoveUITests: SceneUITestCase {
 
     func test04移到別的時段往下捲() {
         openScene("trip")
+        openTab("today")
         tapId("next-detail")
         tapId("stop-move")
         see("move-go")
+        // 下面那一塊一直都在（還沒選的時候寫這一站現在在哪）；右上角有關閉，下面不另外放取消
+        see("move-summary")
+        XCTAssertFalse(byId("move-cancel").exists, "移站半頁下面還有取消")
         pause()
         shot("移到別的時段")
         for index in 1...2 {
@@ -78,6 +83,33 @@ final class SceneMoveUITests: SceneUITestCase {
         see("pool-remove-2")
         pause()
         shot("順路清單-復原之後")
+        // 排進這一天：同一步從清單拿掉，提示條講排到哪，可以復原
+        tapId("pool-plan-0", inSheet: true)
+        pause(2)
+        shot("順路清單-排進這一天之後的提示條")
+        XCTAssertFalse(byId("pool-remove-2").exists, "排進這一天之後，清單沒有變短")
+        see("notice-undo").tap()
+        see("pool-remove-2")
+        pause()
+        shot("順路清單-排進這一天-復原之後")
+    }
+
+    /* ---------- 更多：這一天那組在前、這趟那組在後 ---------- */
+
+    func test63更多的排法() {
+        openScene("plan")
+        toTop()
+        see("open-more").tap()
+        see("more-add")
+        pause()
+        shot("更多")
+        let add: CGFloat = byId("more-add").frame.minY
+        let cost: CGFloat = see("more-cost").frame.minY
+        XCTAssertLessThan(add, cost, "「第 N 天」那組要排在「這趟」那組前面")
+        see("more-trips")
+        drag(0.75, 0.3)
+        pause()
+        shot("更多-往下捲")
     }
 
     /* ---------- 移站碰到休館、時段不開 ---------- */
@@ -108,6 +140,10 @@ final class SceneMoveUITests: SceneUITestCase {
         pause()
         shot("時段不開-一站")
         openMove()
+        // 手機算得出修法：打開就先選好那一格（格子寫「建議」），「移過去」直接能按
+        let hint: XCUIElement = anyElements(containing: "手機建議這一格").firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: 5), "移站半頁沒有標出手機建議的那一格")
+        XCTAssertTrue(byId("move-go").isEnabled, "建議的那一格沒有先選好，移過去還不能按")
         shot("時段不開-移站")
         pickCell("move-3-am")
         see("move-part-closed")
@@ -133,6 +169,7 @@ final class SceneMoveUITests: SceneUITestCase {
 
     func test38附近不開的不能按與看那站() {
         openScene("nearby-shut")
+        openTab("today")
         tapId("next-nearby")
         see("nearby-origin")
         pause()
@@ -156,9 +193,10 @@ final class SceneMoveUITests: SceneUITestCase {
 
     func test41整天在路上的附近() {
         openScene("nearby-road")
+        openTab("today")
         see("next-nearby")
         pause()
-        shot("整天在路上-這趟")
+        shot("整天在路上-今日")
         tapId("next-nearby")
         let add: XCUIElement = see("nearby-add-0")
         pause()

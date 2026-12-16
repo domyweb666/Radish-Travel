@@ -266,6 +266,53 @@ final class PoolTests: XCTestCase {
         XCTAssertNil(d.trip?.pool)
     }
 
+    /* ---------- 排進某一天（更多的順路清單那一列，PlanEdits.swift 的 poolToDay） ---------- */
+
+    func test排進某一天_同一步從清單拿掉_復原兩邊都回來() throws {
+        var k: Desk = desk()
+        add(&k, "路邊小店")
+        add(&k, "另一家")
+        var said: String? = nil
+        k.act(true) { (d: inout AppState) -> Void in
+            said = poolToDay(&d, "路邊小店", 2)
+        }
+        XCTAssertEqual(k.s.trip?.pool, ["另一家"], "排進去的那一個從清單拿掉，其他留著")
+        let trip: Trip = try XCTUnwrap(k.s.trip)
+        let hit: Found = try XCTUnwrap(allItems(trip).first { (x: Found) -> Bool in x.it.n == "路邊小店" })
+        XCTAssertEqual(hit.s.day, 2)
+        XCTAssertEqual(hit.it.mine, true)
+        let text: String = said ?? ""
+        XCTAssertTrue(text.contains("路邊小店"), text)
+        XCTAssertTrue(text.hasSuffix("，從順路清單拿掉了。"), text)
+        k.undo()
+        XCTAssertEqual(k.s.trip?.pool, ["路邊小店", "另一家"], "一步就復原，清單順序不變")
+        let back: Trip = try XCTUnwrap(k.s.trip)
+        XCTAssertFalse(allItems(back).contains { (x: Found) -> Bool in x.it.n == "路邊小店" })
+    }
+
+    func test排進某一天_清單裡沒有的不動_沒有這趟也不動() {
+        var d: AppState = desk().s
+        addToPool(&d, "甲")
+        let before: AppState = d
+        XCTAssertNil(poolToDay(&d, "乙", 2))
+        XCTAssertEqual(d, before)
+        var blank: AppState = AppState()
+        XCTAssertNil(poolToDay(&blank, "甲", 1))
+        XCTAssertEqual(blank, AppState())
+    }
+
+    func test這一天還有沒有能排的時段() throws {
+        let trip: Trip = try XCTUnwrap(desk().s.trip)
+        XCTAssertTrue(dayHasRoom(trip, 2))
+        XCTAssertTrue(dayHasRoom(trip, 2, TripNow(day: 2, part: .eve, clock: "20:00")), "晚上還沒過")
+        XCTAssertFalse(dayHasRoom(trip, 2, TripNow(day: 3, part: .am, clock: "09:00")), "昨天整天都過了")
+        var road: Trip = trip
+        for i in road.slots.indices where road.slots[i].day == 2 {
+            road.slots[i].off = true
+        }
+        XCTAssertFalse(dayHasRoom(road, 2), "整天在路上")
+    }
+
     func test順路清單不算改過這一版() throws {
         var d: AppState = desk().s
         let trip: Trip = try XCTUnwrap(d.trip)
