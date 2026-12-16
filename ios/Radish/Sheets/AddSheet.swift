@@ -419,10 +419,13 @@ struct AddSheet: View {
                     .accessibilityIdentifier("add-picked")
                 DomyText(pickNote(sel), .footnote, tone: .secondary)
             }
+            // DomyButton 的字左右自帶 s4 內距、整顆有 touch 高：左邊縮回去對齊上面的字，下面縮掉多出來的留白（按得到的範圍不變）
             DomyButton("換一個", variant: .plain, size: .compact) {
                 error = nil
                 pick = nil
             }
+            .padding(.leading, -T.Space.s4)
+            .padding(.bottom, -T.Space.s3)
             .accessibilityIdentifier("add-change")
         }
         if let error {

@@ -494,6 +494,9 @@ struct TripDayCard: View {
                     }
                 }
             }
+            // 路線那一塊自己沒有上下留白：頭尾是路線時補上跟站的列一樣的 s3，才不會貼著卡片邊
+            .padding(.top, !road && isLeg(plan.rows.first) ? T.Space.s3 : 0)
+            .padding(.bottom, !road && isLeg(plan.rows.last) ? T.Space.s3 : 0)
             .padding(.horizontal, T.Space.s4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(C.surface)
@@ -519,6 +522,12 @@ struct TripDayCard: View {
             .environment(nav)
             .tint(C.accent)
         }
+    }
+
+    /// 這一列是不是站與站之間的路線
+    private func isLeg(_ row: TripDayRow?) -> Bool {
+        if case .leg? = row { return true }
+        return false
     }
 
     @ViewBuilder
@@ -630,7 +639,7 @@ struct TripLegRow: View {
                     .font(T.TypeScale.footnote.font)
                     .foregroundStyle(C.textSecondary)
                     .accessibilityHidden(true)
-                DomyText(text, .footnote, tone: .secondary)
+                DomyText(legGlued(text), .footnote, tone: .secondary)
             }
             .padding(.horizontal, T.Space.s3)
             .padding(.vertical, T.Space.s1)
@@ -642,6 +651,17 @@ struct TripLegRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("路上：\(text)")
     }
+}
+
+/// 畫在路線那一塊的字：「15 分鐘（估）」黏成一段不拆開，換行時整段一起往下，「（估）」不會自己掉到下一行。
+/// 數字和分鐘中間換成不換行的空格，其餘字中間塞看不見的連字號（U+2060）。只給畫面用，念給 VoiceOver 的照原字
+func legGlued(_ text: String) -> String {
+    let tail: String = " 分鐘（估）"
+    // 只處理字尾就是這段的：不是字尾就照原字，免得把後面的字吃掉
+    guard text.hasSuffix(tail), let r = text.range(of: tail, options: .backwards) else { return text }
+    let joined: String = "分鐘（估）".map { (ch: Character) -> String in String(ch) }.joined(separator: "\u{2060}")
+    let head: String = String(text[..<r.lowerBound])
+    return head + "\u{00A0}" + joined
 }
 
 /// 路線那一塊前面的小圖：走路、地鐵、計程車、火車或巴士。認不出來的用一般的路線圖

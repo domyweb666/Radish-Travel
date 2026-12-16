@@ -336,6 +336,7 @@ struct StopSpendBlock: View {
                 addOne()
             }
             .accessibilityIdentifier("stop-spend-add")
+            // DomyButton 的字左右自帶 s4 內距、整顆有 touch 高：左邊縮回去對齊上面的框，下面縮掉多出來的留白（按得到的範圍不變）
             DomyButton("換算和整趟花費", variant: .plain, size: .compact) {
                 if let onCost {
                     onCost()
@@ -343,6 +344,8 @@ struct StopSpendBlock: View {
                     nav.push(.cost)
                 }
             }
+            .padding(.leading, -T.Space.s4)
+            .padding(.bottom, -T.Space.s3)
             .accessibilityIdentifier("stop-spend-cost")
         }
     }
