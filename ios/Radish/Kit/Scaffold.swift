@@ -18,7 +18,7 @@ let tabBarClearance: CGFloat = noticeHeight + T.Space.s3 + T.Space.s3
 private let screenTop: String = "screen-top"
 
 /// 分頁的外框：畫布色、左右 20 邊距、大標題、區塊之間間距 s6。
-/// actions 是大標題上面靠右那一排圓鈕（分頁最上層的更多、平常的我）；推進頁不給。
+/// actions 是跟大標題同一排、靠右的圓鈕（分頁最上層的更多）；推進頁不給。2026-12-15 起不再自己佔一排，第一屏多一列內容。
 /// 鍵盤出來時 SwiftUI 會自己把正在打的那一格推上來。
 /// 要捲到某一塊：在那一塊加 `.id("名字")`，外面包 ScrollViewReader 傳 proxy 進來用，或用 `scrollTo` 參數。
 struct Screen<Actions: View, Content: View>: View {
@@ -66,12 +66,8 @@ struct Screen<Actions: View, Content: View>: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: T.Space.s6) {
-                    VStack(alignment: .leading, spacing: T.Space.s1) {
-                        if Actions.self != EmptyView.self {
-                            actions
-                        }
-                        DomyText(title, .largeTitle)
-                            .accessibilityAddTraits(.isHeader)
+                    ScreenHeader(title: title, tabRoot: Actions.self != EmptyView.self) {
+                        actions
                     }
                     content
                 }
@@ -133,6 +129,33 @@ struct Screen<Actions: View, Content: View>: View {
     }
 }
 
+/// 頁頭：大標題在左、右上角那排圓鈕在右，同一排（Screen、FixedScreen 共用，兩種頁頭一樣高）。
+/// 標題先拿寬度，放不下就換行；圓鈕只佔自己的寬。大標題放大到輔助字級第一級為止，再大一行放不了幾個字。
+/// tabRoot 是分頁最上層：有沒有圓鈕都留一顆圓鈕的高度，五個分頁的標題才會在同一個高度
+private struct ScreenHeader<Actions: View>: View {
+    let title: String
+    let tabRoot: Bool
+    @ViewBuilder var actions: Actions
+
+    init(title: String, tabRoot: Bool, @ViewBuilder actions: () -> Actions) {
+        self.title = title
+        self.tabRoot = tabRoot
+        self.actions = actions()
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: T.Space.s3) {
+            DomyText(title, .largeTitle)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .accessibilityAddTraits(.isHeader)
+                .fillLeading()
+                .layoutPriority(1)
+            actions
+        }
+        .frame(minHeight: tabRoot ? T.Size.iconButton : nil)
+    }
+}
+
 /// 捲動內容的切口：16 點畫布色，上面實、下面透明。黏在上面的東西下緣用（改版研究第 8 項、R33）
 struct CanvasFade: View {
     var body: some View {
@@ -167,7 +190,7 @@ extension Screen where Actions == EmptyView {
     }
 }
 
-/// 不整頁捲動的分頁外框：大標題和右上角固定在上面，內容自己管捲動（問 AI 的對話）。
+/// 不整頁捲動的分頁外框：大標題和右上角同一排固定在上面，內容自己管捲動（問 AI 的對話）。
 /// 底部留分頁列的空間
 struct FixedScreen<Actions: View, Content: View>: View {
     let title: String
@@ -182,10 +205,8 @@ struct FixedScreen<Actions: View, Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s3) {
-            VStack(alignment: .leading, spacing: T.Space.s1) {
+            ScreenHeader(title: title, tabRoot: true) {
                 actions
-                DomyText(title, .largeTitle)
-                    .accessibilityAddTraits(.isHeader)
             }
             content
         }

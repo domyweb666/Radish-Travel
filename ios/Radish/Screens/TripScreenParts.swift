@@ -1,22 +1,53 @@
-// 「這趟」分頁裡的幾塊：每天的分頁、這一天的地圖、每一天前面那一行、一站的列、一天的行程卡。
-// 旅途中的「下一站」卡 2026-12-15 搬到 Components/TripNextStop.swift。
+// 「這趟」分頁裡的幾塊：每天的分頁（最前面一格「整趟」）、這一天的地圖、每一天前面那一行、一站的列、一天的行程卡，
+// 這天有站不開的那一塊（DayFixBanner）、整趟每天一張小卡（TripAllDays）、頁面上面能點的提醒條（TripNoteRow）。
+// 旅途中的「下一站」卡 2026-12-15 搬到 Components/TripNextStop.swift，只放今日；這趟的清單在下一站那一列加小標「下一站」。
 // 原本記每一天捲到哪裡的 DayScroll，跟著「一路滑」一起拿掉了（2026-12-10）。
 // 對應 mobile/src/screens/TripScreen.tsx 裡的 DayTabs、StopRow、DayCard（地圖、每天那一行是 QC-0013 加的）。
 import SwiftUI
 
-/// 每一天一個分頁，橫向排，天數多可以左右滑。標到的那一天捲到看得到的地方
+/// 天數那一排橫向捲動用的代號：「整趟」那一格是 0，每一天是第幾天
+private let allTabKey: Int = 0
+
+/// 每一天一個分頁，橫向排，天數多可以左右滑。標到的那一格捲到看得到的地方。
+/// onAll 有給，最前面多一格「整趟」（多米 2026-12-15 決定 4）；all 是 true 時標的是那一格，每一天都不標。
+/// alerts 是有站不開的那幾天，分頁右上角一顆紅點
 struct TripDayTabs: View {
     let trip: Trip
     let value: Int
     let today: Int?
+    let all: Bool
+    let alerts: Set<Int>
+    let onAll: (() -> Void)?
     let onChange: (Int) -> Void
     /// 分頁那一排橫向捲到哪一格。只管這一排，不會動到外面整頁
     @State private var at: Int? = nil
+
+    init(
+        trip: Trip, value: Int, today: Int?, all: Bool = false, alerts: Set<Int> = [],
+        onAll: (() -> Void)? = nil, onChange: @escaping (Int) -> Void
+    ) {
+        self.trip = trip
+        self.value = value
+        self.today = today
+        self.all = all
+        self.alerts = alerts
+        self.onAll = onAll
+        self.onChange = onChange
+    }
+
+    /// 現在標的那一格
+    private var marked: Int {
+        return all ? allTabKey : value
+    }
 
     var body: some View {
         let days: [Int] = Array(1...max(1, trip.days))
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: T.Space.s2) {
+                if let onAll {
+                    allTab(onAll)
+                        .id(allTabKey)
+                }
                 ForEach(days, id: \.self) { (d: Int) in
                     tab(d)
                 }
@@ -26,7 +57,7 @@ struct TripDayTabs: View {
         }
         .scrollPosition(id: $at, anchor: .center)
         .padding(.horizontal, -T.Size.screenMargin)
-        .onChange(of: value, initial: true) { (old: Int, now: Int) in
+        .onChange(of: marked, initial: true) { (old: Int, now: Int) in
             if at == nil || old == now {
                 at = now
             } else {
@@ -37,32 +68,81 @@ struct TripDayTabs: View {
         }
     }
 
+    /// 一格的樣子：兩行字，標到的是產品色底
+    private func cell(_ top: String, _ bottom: String, on: Bool) -> some View {
+        VStack(spacing: 0) {
+            DomyText(top, .callout, tone: on ? .onAccent : .primary)
+            DomyText(bottom, .caption, tone: on ? .onAccent : .secondary)
+        }
+        .padding(.horizontal, T.Space.s4)
+        .padding(.vertical, T.Space.s2)
+        .frame(minHeight: T.Size.row)
+        .background(
+            on ? C.accent : C.surface,
+            in: RoundedRectangle(cornerRadius: T.Radius.lg, style: .continuous)
+        )
+        .contentShape(Rectangle())
+    }
+
+    /// 最前面那一格「整趟」：每天排了什麼，一張一張列出來
+    private func allTab(_ onAll: @escaping () -> Void) -> some View {
+        Button(action: onAll) {
+            cell("整趟", "\(trip.days) 天", on: all)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("整趟，每天排了什麼")
+        .accessibilityAddTraits(all ? [.isButton, .isSelected] : [.isButton])
+        .accessibilityIdentifier("day-tab-all")
+    }
+
     private func tab(_ d: Int) -> some View {
-        let on: Bool = d == value
+        let on: Bool = !all && d == value
         let isToday: Bool = d == today
+        let alert: Bool = alerts.contains(d)
         let date: String = fmtDay(addDays(trip.start, d - 1))
-        let label: String = "第 \(d) 天，\(date)" + (isToday ? "，今天" : "")
+        let label: String =
+            "第 \(d) 天，\(date)" + (isToday ? "，今天" : "") + (alert ? "，這天有站不開" : "")
         return Button {
             onChange(d)
         } label: {
-            VStack(spacing: 0) {
-                DomyText(isToday ? "今天" : "第 \(d) 天", .callout, tone: on ? .onAccent : .primary)
-                DomyText(date, .caption, tone: on ? .onAccent : .secondary)
-            }
-            .padding(.horizontal, T.Space.s4)
-            .padding(.vertical, T.Space.s2)
-            .frame(minHeight: T.Size.row)
-            .background(
-                on ? C.accent : C.surface,
-                in: RoundedRectangle(cornerRadius: T.Radius.lg, style: .continuous)
-            )
-            .contentShape(Rectangle())
+            cell(isToday ? "今天" : "第 \(d) 天", date, on: on)
+                .overlay(alignment: .topTrailing) {
+                    if alert {
+                        Circle()
+                            .fill(on ? C.onAccent : C.destructive)
+                            .frame(width: T.Space.s2, height: T.Space.s2)
+                            .padding(T.Space.s2)
+                            .accessibilityHidden(true)
+                    }
+                }
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : [.isButton])
         .accessibilityIdentifier("day-tab-\(d)")
+    }
+}
+
+/// 長按一站的列跳出來的選單，和 VoiceOver 的同名動作：「移到別的時段」「這站不去」（跟一站頁同一套字、同一個行為）。
+/// 兩個都沒給（去過的站、已經回來）就什麼都不加
+private struct StopRowMenu: ViewModifier {
+    let onMove: (() -> Void)?
+    let onSkip: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        if let onMove, let onSkip {
+            content
+                .contextMenu {
+                    Button("移到別的時段", action: onMove)
+                    Button("這站不去", action: onSkip)
+                }
+                .accessibilityAction(named: Text("移到別的時段"), onMove)
+                .accessibilityAction(named: Text("這站不去"), onSkip)
+        } else {
+            content
+        }
     }
 }
 
@@ -77,8 +157,14 @@ struct TripStopRow: View {
     var shut: StopShut? = nil
     /// 排的那個時段不開。開、或那天整天不開是 nil
     var partShut: String? = nil
-    /// 那天要注意、但不算不開的。沒有是 nil。下一站卡講過也照樣寫，卡捲走了這一列自己看得懂
+    /// 那天要注意、但不算不開的。沒有是 nil
     var caution: String? = nil
+    /// 旅途中今天的下一站（nextStopId 挑的那一站）。多一顆小標「下一站」；拔起來在今日或點進這一站按
+    var isNext: Bool = false
+    /// 長按選單的「移到別的時段」。沒給就沒有長按選單
+    var onMove: (() -> Void)? = nil
+    /// 長按選單的「這站不去」
+    var onSkip: (() -> Void)? = nil
     let action: () -> Void
 
     var body: some View {
@@ -106,11 +192,15 @@ struct TripStopRow: View {
         .accessibilityLabel(spoken(part))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("stop-row-\(it.id)")
+        .modifier(StopRowMenu(onMove: onMove, onSkip: onSkip))
     }
 
     /// 念給 VoiceOver 的：劃掉和小標籤看得到的，也要念得到
     private func spoken(_ part: String) -> String {
         var out: [String] = [part, it.n]
+        if isNext {
+            out.append("下一站")
+        }
         if it.status == .pulled {
             out.append("去過了")
         }
@@ -151,8 +241,11 @@ struct TripStopRow: View {
                 .strikethrough(pulled)
             // 理由行拿掉（2026-12-10 多米：「文字敘述太多」）。理由還在一站頁，VoiceOver 也照念
             warns
-            if closed || booking || fromAI {
+            if isNext || closed || booking || fromAI {
                 TagRow {
+                    if isNext {
+                        Tag("下一站", tone: .accent)
+                    }
                     if closed {
                         Tag(closedLabel, tone: .warn)
                     }
@@ -189,7 +282,7 @@ struct TripStopRow: View {
 /// 行程卡裡的一列
 enum TripDayRow: Identifiable {
     case off(title: String)
-    /// mode 是怎麼去（走路、地鐵…），text 是畫在路線膠囊裡的字
+    /// mode 是怎麼去（走路、地鐵…），text 是畫在路線那一塊裡的字
     case leg(at: Int, mode: String?, text: String)
     /// num 是這天第幾站，跟地圖上的號碼一樣
     case stop(it: Stop, slot: Slot, num: Int?)
@@ -205,14 +298,32 @@ enum TripDayRow: Identifiable {
     }
 }
 
-/// 一天的行程要排成哪幾列。stops 是這天有幾站，total 是路上大約幾分鐘
-func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> (rows: [TripDayRow], stops: Int, total: Int) {
+/// 一天的行程排成哪幾列，和最下面那一行要用的數字
+struct TripDayPlan {
+    var rows: [TripDayRow]
+    /// 這天有幾站
+    var stops: Int
+    /// 路上大約幾分鐘（只加算得出來的那幾段）
+    var total: Int
+    /// 有幾段算不出多遠（沒有位置的站前後那兩段）
+    var unknown: Int
+}
+
+/// 一天的行程要排成哪幾列
+func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan {
     let slots: [Slot] = trip.slots.filter { (x: Slot) -> Bool in x.day == day }
     let stops: [Found] = dayStops(trip, day)
     let legs: [Leg?] = dayLegs(trip, settings, day)
     var total: Int = 0
-    for l in legs {
-        if let l { total += l.min }
+    var unknown: Int = 0
+    // 每一站前面一段，最後一站後面再一段回住的地方
+    let legCount: Int = stops.isEmpty ? 0 : stops.count + 1
+    for i in 0..<legCount {
+        if i < legs.count, let l = legs[i] {
+            total += l.min
+        } else {
+            unknown += 1
+        }
     }
     // 站與站之間那一段：怎麼去、大概多久。第一站前面那段是從住的地方出發
     func legRow(_ i: Int, _ lead: String) -> TripDayRow {
@@ -236,7 +347,7 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> (rows: [Trip
         for it in sl.items {
             let at: Int? = stops.firstIndex { (x: Found) -> Bool in x.it.id == it.id }
             if let at {
-                rows.append(legRow(at, at == 0 ? "從住處出發・" : ""))
+                rows.append(legRow(at, at == 0 ? "從住的地方・" : ""))
             }
             rows.append(TripDayRow.stop(it: it, slot: sl, num: at.map { (i: Int) -> Int in i + 1 }))
         }
@@ -245,12 +356,26 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> (rows: [Trip
         }
     }
     if !stops.isEmpty {
-        rows.append(legRow(stops.count, "回住處・"))
+        rows.append(legRow(stops.count, "回住的地方・"))
     }
-    return (rows: rows, stops: stops.count, total: total)
+    return TripDayPlan(rows: rows, stops: stops.count, total: total, unknown: unknown)
 }
 
-/// 黏在最上面的這一天地圖（QC-0013 #107，參照去趣：地圖在最上面、下面是天數分頁、再下面是這天的站）。
+/// 這一天清單最下面那一行：幾站、路上大約多久（估）。有算不出的段照實講有幾段；每一段都算不出就不寫分鐘。沒有站是 nil
+func tripDayTotalLine(_ plan: TripDayPlan) -> String? {
+    if plan.stops == 0 { return nil }
+    let legs: Int = plan.stops + 1
+    if plan.unknown >= legs {
+        return "\(plan.stops) 站・路上多遠都不知道，到時查地圖"
+    }
+    let known: String = "\(plan.stops) 站・路上大約 \(plan.total) 分鐘（估）"
+    if plan.unknown > 0 {
+        return "\(known)，有 \(plan.unknown) 段不知道多遠"
+    }
+    return known
+}
+
+/// 這一天的地圖，在天數分頁上面（QC-0013 #107，參照去趣：地圖在最上面、下面是天數分頁、再下面是這天的站）。
 /// 只給看、手指拖不動，往下滑是捲整頁；點了開這一天的路線（MapSheet）。跟著現在看的那一天換點
 struct TripDayMap: View {
     let trip: Trip
@@ -317,7 +442,7 @@ struct TripDayHead: View {
     }
 }
 
-/// frames：這天每一站的位置都記在裡面，操作說明要照亮第一站
+/// frames：這天每一站的位置都記在裡面（原本給操作說明用，現在只剩每一站一個捲動用的 id）
 struct TripDayCard: View {
     let trip: Trip
     let day: Int
@@ -325,60 +450,170 @@ struct TripDayCard: View {
 
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
+    @Environment(Sheets.self) private var sheets
+    /// 長按選了「這站不去」、要問只這次還是以後不排的那一站。跟一站頁同一個半頁
+    @State private var dropping: Stop? = nil
+    /// 半頁收起來之後才做的事。半頁還開著就改行程，清單會在收半頁的同時少一列，兩個動畫會撞在一起
+    @State private var afterDrop: (() -> Void)? = nil
+
+    /// 旅途中的今天是第幾天。不在旅途中就是 nil
+    private var today: Int? {
+        if case .trip(let d)? = store.phase { return d }
+        return nil
+    }
+
+    /// 旅途中的現在。不在旅途中是 nil
+    private var now: TripNow? {
+        guard let phase = store.phase else { return nil }
+        return tripNow(chatClock(phase))
+    }
+
+    /// 這一天還能不能加東西：已經回來、旅途中已經過去的天不行
+    private var canAdd: Bool {
+        if store.phase == Phase.done { return false }
+        if let today, day < today { return false }
+        return true
+    }
 
     /// 這天的地圖在最上面那張（TripDayMap），點了開路線，這裡不再放「看這天的地圖」。
-    /// 站與站之間是一條虛線加一顆路線膠囊（TripLegRow），跟站長得不一樣，一眼看出是路上（2026-12-10 多米改版）；
+    /// 站與站之間是一條虛線加一塊淡灰的路線（TripLegRow），跟站長得不一樣，一眼看出是路上（2026-12-10 多米改版）；
     /// 最後一行只留站數和路上幾分鐘，不再用說明字教怎麼點（多米 2026-12-09 決定 12）
     var body: some View {
-        let plan: (rows: [TripDayRow], stops: Int, total: Int) = tripDayRows(trip, store.s.settings, day)
+        let plan: TripDayPlan = tripDayRows(trip, store.s.settings, day)
+        // 下一站只會是今天的站，別天的清單對不到，不用另外比是不是今天
+        let nextId: String? = nextStopId(trip, now)
+        let road: Bool = plan.stops == 0 && dayOnRoad(trip, day)
         return VStack(alignment: .leading, spacing: T.Space.s2) {
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(plan.rows) { (row: TripDayRow) in
-                    rowView(row)
+                if road {
+                    // 整天在路上只留這一張，不再一個時段一列
+                    TextRow(day == today ? "今天都在路上" : "這天都在路上")
+                } else {
+                    ForEach(plan.rows) { (row: TripDayRow) in
+                        rowView(row, nextId)
+                    }
                 }
             }
             .padding(.horizontal, T.Space.s4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(C.surface)
             .clipShape(RoundedRectangle(cornerRadius: T.Radius.xl, style: .continuous))
-            if plan.stops > 0 {
-                DomyText("\(plan.stops) 站・路上大約 \(plan.total) 分鐘（估）", .footnote, tone: .secondary)
+            if let total = tripDayTotalLine(plan) {
+                DomyText(total, .footnote, tone: .secondary)
                     .padding(.horizontal, T.Space.s4)
                     .accessibilityIdentifier("day-total-\(day)")
             }
         }
+        .sheet(item: $dropping, onDismiss: runAfterDrop) { (it: Stop) in
+            StopDropPane(
+                it: it, choices: learnChoices(it, store.s.settings),
+                onPick: { (choice: LearnChoice?) -> Void in
+                    let id: String = it.id
+                    afterDrop = { drop(id, choice) }
+                    dropping = nil
+                },
+                onClose: { dropping = nil }
+            )
+            .environment(store)
+            .environment(sheets)
+            .environment(nav)
+            .tint(C.accent)
+        }
     }
 
     @ViewBuilder
-    private func rowView(_ row: TripDayRow) -> some View {
+    private func rowView(_ row: TripDayRow, _ nextId: String?) -> some View {
         switch row {
         case .off(let title):
-            TextRow(title, note: "這段時間不排東西")
+            TextRow(title)
         case .leg(let at, let mode, let text):
             TripLegRow(mode: mode, text: text)
                 .accessibilityIdentifier("leg-\(day)-\(at)")
         case .stop(let it, let slot, let num):
-            stopRow(it, slot, num)
+            stopRow(it, slot, num, nextId)
         case .blank(let part):
-            TextRow("\(PART[need: part])・留白", note: "這段故意不排")
+            blankRow(part)
         }
     }
 
-    /// 下一站卡上的那一站，時段不開和要注意的這一列也照寫：卡捲走之後，清單自己看得出這站有狀況（改版研究 5-2）
-    private func stopRow(_ it: Stop, _ slot: Slot, _ num: Int?) -> some View {
+    /// 空著的時段：還能排的整列能按，點了開「自己加一站」、時段先選好；已經過了的只寫空著
+    @ViewBuilder
+    private func blankRow(_ part: Part) -> some View {
+        let name: String = PART[need: part]
+        if canAdd && !slotPast(now, day, part) {
+            Button {
+                sheets.open(.add(day: day, part: part))
+            } label: {
+                HStack(spacing: T.Space.s3) {
+                    DomyText("\(name)空著", .body, tone: .secondary)
+                        .fillLeading()
+                    DomyText("＋ 加一站", .callout, tone: .strong, lines: 1)
+                        .fixedSize()
+                }
+                .padding(.vertical, T.Space.s3)
+                .padding(.horizontal, T.Space.s4)
+                .frame(minHeight: T.Size.row)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(RowPressStyle())
+            .padding(.horizontal, -T.Space.s4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(name)空著，加一站")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("day-blank-\(day)-\(part.rawValue)")
+        } else {
+            TextRow("\(name)空著")
+        }
+    }
+
+    /// 時段不開和要注意的這一列也照寫：清單自己看得出這站有狀況（改版研究 5-2）。
+    /// 還沒去的站長按有「移到別的時段」「這站不去」；去過的、已經回來的沒有
+    private func stopRow(_ it: Stop, _ slot: Slot, _ num: Int?, _ nextId: String?) -> some View {
+        let id: String = it.id
+        var onMove: (() -> Void)? = nil
+        var onSkip: (() -> Void)? = nil
+        if it.status == .kept && store.phase != Phase.done {
+            onMove = { sheets.open(.move(id: id)) }
+            onSkip = { skip(it) }
+        }
         return TripStopRow(
             it: it, slot: slot, num: num, shut: stopShut(trip, it, slot.day, store.phase),
             partShut: stopPartShut(trip, it, slot, store.phase),
-            caution: stopCaution(trip, it, slot.day, store.phase)
+            caution: stopCaution(trip, it, slot.day, store.phase),
+            isNext: id == nextId, onMove: onMove, onSkip: onSkip
         ) {
-            nav.push(.stop(id: it.id))
+            nav.push(.stop(id: id))
         }
-        .spotTarget("stop-row-\(it.id)", in: frames)
+        .spotTarget("stop-row-\(id)", in: frames)
+    }
+
+    /// 「這站不去」：跟一站頁右上那一顆同一個動作。有「以後不排」可以選就開同一個半頁問；
+    /// 自己加的、AI 加的沒得選，直接放到下次再來，提示條上有復原
+    private func skip(_ it: Stop) {
+        if learnChoices(it, store.s.settings).isEmpty {
+            drop(it.id, nil)
+        } else {
+            dropping = it
+        }
+    }
+
+    private func runAfterDrop() {
+        let f: (() -> Void)? = afterDrop
+        afterDrop = nil
+        f?()
+    }
+
+    private func drop(_ id: String, _ choice: LearnChoice?) {
+        Haptic.impact(.light)
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            return dropStop(&d, id, choice)
+        }
     }
 }
 
 /// 站與站之間那一段路：左邊一條直的虛線（對齊種類圖示的中線，接起上下兩站），
-/// 右邊一顆淡色膠囊寫怎麼去、大概多久。跟站的列（白底、粗字站名）長得不一樣，看得出這是路上不是景點
+/// 右邊一塊淡灰底寫怎麼去、大概多久。灰字、不加粗，跟站的列（白底、粗字站名）長得不一樣，看得出這是路上不是景點。
+/// 字不限行數：放大字級時往下排，後面的「（估）」不會被截掉
 struct TripLegRow: View {
     let mode: String?
     let text: String
@@ -387,26 +622,29 @@ struct TripLegRow: View {
         HStack(spacing: T.Space.s3) {
             LegLine()
                 .stroke(C.soft, style: StrokeStyle(lineWidth: T.Size.hairline * 2, lineCap: .round, dash: [T.Space.s1, T.Space.s1]))
-                .frame(width: T.Size.iconButton, height: T.Space.s8)
+                .frame(width: T.Size.iconButton)
+                .frame(minHeight: T.Space.s8, maxHeight: .infinity)
                 .accessibilityHidden(true)
-            HStack(spacing: T.Space.s1) {
+            HStack(alignment: .firstTextBaseline, spacing: T.Space.s1) {
                 Image(systemName: legSymbol(mode))
                     .font(T.TypeScale.footnote.font)
-                    .foregroundStyle(C.strong)
+                    .foregroundStyle(C.textSecondary)
                     .accessibilityHidden(true)
-                DomyText(text, .footnote, tone: .strong, weight: .semibold, lines: 1)
+                DomyText(text, .footnote, tone: .secondary)
             }
             .padding(.horizontal, T.Space.s3)
             .padding(.vertical, T.Space.s1)
-            .background(C.tint, in: Capsule())
+            .background(C.surfaceMuted, in: RoundedRectangle(cornerRadius: T.Radius.sm, style: .continuous))
             Spacer(minLength: 0)
         }
+        // 字排成兩行時整列跟著長高，虛線也拉到一樣高，上下兩站才接得起來
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("路上：\(text)")
     }
 }
 
-/// 路線膠囊前面的小圖：走路、地鐵、計程車、火車或巴士。認不出來的用一般的路線圖
+/// 路線那一塊前面的小圖：走路、地鐵、計程車、火車或巴士。認不出來的用一般的路線圖
 func legSymbol(_ mode: String?) -> String {
     guard let mode else { return "questionmark.circle" }
     if mode.contains("走") || mode.contains("旁邊") { return "figure.walk" }
@@ -430,4 +668,296 @@ private struct LegLine: Shape {
 /// 這一天整天都在路上，沒有能排的時段
 func dayOnRoad(_ trip: Trip, _ day: Int) -> Bool {
     return PARTS.allSatisfy { (p: Part) -> Bool in slotAt(trip, day, p) == nil }
+}
+
+/* ---------- 這天有站不開 ---------- */
+
+/// 這一天清單裡出狀況的一站：那天整天不開（shut），或排的那個時段不開（partShut）。兩個只會有一個
+struct DayTrouble: Identifiable {
+    let it: Stop
+    let slot: Slot
+    let shut: StopShut?
+    let partShut: String?
+
+    var id: String {
+        return it.id
+    }
+}
+
+/// 這一天出狀況的站，照清單的順序。去過的、已經過去的天不算（stopShut、stopPartShut 自己會擋）
+func dayTroubles(_ trip: Trip, _ day: Int, _ phase: Phase?) -> [DayTrouble] {
+    var out: [DayTrouble] = []
+    for x in dayStops(trip, day) {
+        let shut: StopShut? = stopShut(trip, x.it, day, phase)
+        let partShut: String? = shut == nil ? stopPartShut(trip, x.it, x.s, phase) : nil
+        if shut != nil || partShut != nil {
+            out.append(DayTrouble(it: x.it, slot: x.s, shut: shut, partShut: partShut))
+        }
+    }
+    return out
+}
+
+/// 哪幾天有站不開。天數分頁照這個標紅點
+func troubleDays(_ trip: Trip, _ phase: Phase?) -> Set<Int> {
+    var out: Set<Int> = []
+    for d in 1...max(1, trip.days) where !dayTroubles(trip, d, phase).isEmpty {
+        out.insert(d)
+    }
+    return out
+}
+
+/// 這一天清單上面：有站那天不開、或排的時段不開，一站一塊（共用的 FixBlock）。都開就不出現。
+/// 手機算得出移到哪裡（stopFix）就寫狀況、為什麼可行、「手機算的」和一顆「移到第 2 天晚上」，按了直接移、可以復原；
+/// 算不出才開移站半頁；歇業的只能點進那一站看。取代原本 StopFacts.swift 的 DayShutBanner（那一份留著沒動）。
+/// 識別碼沿用 day-closed-第幾天，掛在整塊上
+struct DayFixBanner: View {
+    let trip: Trip
+    let day: Int
+
+    @Environment(AppStore.self) private var store
+    @Environment(Sheets.self) private var sheets
+    @Environment(Nav.self) private var nav
+
+    init(trip: Trip, day: Int) {
+        self.trip = trip
+        self.day = day
+    }
+
+    /// 旅途中的現在。修法不放已經過了的時段，按下去移站時 moveItem 也照這個擋
+    private var now: TripNow? {
+        guard let phase = store.phase else { return nil }
+        return tripNow(chatClock(phase))
+    }
+
+    var body: some View {
+        let list: [DayTrouble] = dayTroubles(trip, day, store.phase)
+        if !list.isEmpty {
+            VStack(alignment: .leading, spacing: T.Space.s2) {
+                ForEach(list) { (x: DayTrouble) in
+                    block(x, first: x.id == list.first?.id)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("day-closed-\(day)")
+        }
+    }
+
+    /// 第一行的狀況：「景福宮這天休館：每週二休。」「廣藏市場・上午：還沒開，16:00 才開」
+    private func title(_ x: DayTrouble) -> String {
+        guard let shut = x.shut else {
+            return "\(x.it.n)・\(x.partShut ?? "")"
+        }
+        if shut.gone {
+            return "「\(x.it.n)」現在去不了：\(fullStop(shut.why))"
+        }
+        let dayWord: String = now?.day == day ? "今天" : "這天"
+        return "\(x.it.n)\(dayWord)\(kindWords(x.it.c).shut)：\(fullStop(shut.why))"
+    }
+
+    /// 一站一塊。一個畫面只放一顆主鈕：第一塊算得出修法的才用主鈕，其他都是次要鈕
+    private func block(_ x: DayTrouble, first: Bool) -> FixBlock {
+        let it: Stop = x.it
+        let id: String = it.id
+        // 開不開是照核對資料算的，核對到哪裡照實寫
+        let checked: String = bookStatusWord(factOf(id)?.status ?? FactStatus.none)
+        let icon: String = x.shut == nil ? "clock" : "calendar"
+        if let fix = stopFix(trip, id, now) {
+            return FixBlock(
+                title: title(x), why: "\(fix.why)・\(checked)", source: "手機算的",
+                actionTitle: fix.title, action: { applyFix(it, fix) }, primary: first,
+                actionId: "day-fix-\(id)", icon: icon)
+        }
+        if x.shut?.gone == true {
+            return FixBlock(
+                title: title(x), source: checked,
+                actionTitle: "看這一站", action: { nav.push(.stop(id: id)) }, primary: false,
+                actionId: "day-fix-\(id)", icon: icon)
+        }
+        return FixBlock(
+            title: title(x), source: checked,
+            actionTitle: "移到別的時段", action: { sheets.open(.move(id: id)) }, primary: false,
+            actionId: "day-fix-\(id)", icon: icon)
+    }
+
+    /// 照算好的修法移過去。跟移到別的時段同一條規則（moveItem），按下那一刻的時段過了就不移，講原因
+    private func applyFix(_ it: Stop, _ fix: StopFix) {
+        let id: String = it.id
+        let name: String = it.n
+        let toDay: Int = fix.day
+        let part: Part = fix.part
+        let title: String = fix.title
+        let at: TripNow? = now
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            guard var trip = d.trip else { return nil }
+            let err: String? = moveItem(&trip, id, toDay, part, at)
+            d.trip = trip
+            if let err { return err }
+            return "「\(name)」\(title)了。"
+        }
+    }
+}
+
+/* ---------- 整趟：每天一張小卡 ---------- */
+
+/// 天數分頁最前面那一格「整趟」選了之後看到的：每天一張小卡，第 N 天・日期，下面上午、下午、晚上各一行寫排了哪幾站。
+/// 在路上寫「在路上」、沒排寫「空著」，有站那天不開用紅字標。純文字，沒有數字、沒有圖；點小卡切到那一天（多米 2026-12-15 決定 4）
+struct TripAllDays: View {
+    let trip: Trip
+    let today: Int?
+    let onPick: (Int) -> Void
+
+    @Environment(AppStore.self) private var store
+
+    init(trip: Trip, today: Int?, onPick: @escaping (Int) -> Void) {
+        self.trip = trip
+        self.today = today
+        self.onPick = onPick
+    }
+
+    var body: some View {
+        let days: [Int] = Array(1...max(1, trip.days))
+        return VStack(alignment: .leading, spacing: T.Space.s3) {
+            ForEach(days, id: \.self) { (d: Int) in
+                card(d)
+            }
+        }
+    }
+
+    private func head(_ d: Int) -> String {
+        return "第 \(d) 天・\(tripDayLabel(trip, d))" + (d == today ? "・今天" : "")
+    }
+
+    /// 那個時段排了誰。quiet 是沒有站（在路上、空著），用灰字
+    private func partText(_ d: Int, _ p: Part) -> (text: String, quiet: Bool) {
+        let slot: Slot? = trip.slots.first { (s: Slot) -> Bool in s.day == d && s.part == p }
+        guard let slot, slot.off != true else { return (text: "在路上", quiet: true) }
+        if slot.items.isEmpty { return (text: "空著", quiet: true) }
+        let names: [String] = slot.items.map { (it: Stop) -> String in it.n }
+        return (text: names.joined(separator: "、"), quiet: false)
+    }
+
+    /// 那天不開的站，一站一句：「景福宮這天休館」「廣藏市場・上午：還沒開，16:00 才開」
+    private func troubleLines(_ d: Int) -> [String] {
+        return dayTroubles(trip, d, store.phase).map { (x: DayTrouble) -> String in
+            guard let shut = x.shut else { return "\(x.it.n)・\(x.partShut ?? "")" }
+            if shut.gone { return "「\(x.it.n)」現在去不了" }
+            return "\(x.it.n)這天\(kindWords(x.it.c).shut)"
+        }
+    }
+
+    private func spoken(_ d: Int, _ troubles: [String]) -> String {
+        var out: [String] = [head(d)]
+        for p in PARTS {
+            out.append("\(PART[need: p])：\(partText(d, p).text)")
+        }
+        out.append(contentsOf: troubles)
+        out.append("點了看這一天")
+        return out.joined(separator: "，")
+    }
+
+    private func card(_ d: Int) -> some View {
+        let troubles: [String] = troubleLines(d)
+        return Button {
+            onPick(d)
+        } label: {
+            VStack(alignment: .leading, spacing: T.Space.s2) {
+                HStack(spacing: T.Space.s3) {
+                    DomyText(head(d), .headline)
+                        .fillLeading()
+                    Chevron()
+                }
+                ForEach(PARTS, id: \.self) { (p: Part) in
+                    partLine(d, p)
+                }
+                ForEach(troubles, id: \.self) { (line: String) in
+                    DomyText(line, .footnote, tone: .destructive)
+                }
+            }
+            .padding(T.Space.s4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(C.surface, in: RoundedRectangle(cornerRadius: T.Radius.xl, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken(d, troubles))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("all-day-\(d)")
+    }
+
+    private func partLine(_ d: Int, _ p: Part) -> some View {
+        let x: (text: String, quiet: Bool) = partText(d, p)
+        return HStack(alignment: .firstTextBaseline, spacing: T.Space.s3) {
+            DomyText(PART[need: p], .subheadline, tone: .secondary, lines: 1)
+                .fixedSize()
+            DomyText(x.text, .subheadline, tone: x.quiet ? .secondary : .primary)
+                .fillLeading()
+        }
+    }
+}
+
+/* ---------- 頁面上能點的小列 ---------- */
+
+/// 每天清單最後一列：「下一天：第 3 天・12/23（三） ›」，按了換到那一天。最後一天不放（呼叫的人不要放）
+struct TripNextDayRow: View {
+    let trip: Trip
+    /// 現在看的這一天。按了去 day + 1
+    let day: Int
+    let action: () -> Void
+
+    init(trip: Trip, day: Int, action: @escaping () -> Void) {
+        self.trip = trip
+        self.day = day
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: T.Space.s3) {
+                DomyText("下一天：第 \(day + 1) 天・\(tripDayLabel(trip, day + 1))", .subheadline)
+                    .fillLeading()
+                Chevron()
+            }
+            .padding(.vertical, T.Space.s3)
+            .padding(.horizontal, T.Space.s4)
+            .frame(minHeight: T.Size.touch)
+            .background(C.surface, in: RoundedRectangle(cornerRadius: T.Radius.lg, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityIdentifier("day-next-\(day)")
+    }
+}
+
+/// 這趟頁上面一列能點的提醒條：「2 站要先訂，還沒標訂好 ›」。淡橘底、整列能點。
+/// warn 是過了期限要再查的事（例 K-ETA），紅字淡紅底，排在要先訂前面
+struct TripNoteRow: View {
+    let text: String
+    let warn: Bool
+    let action: () -> Void
+
+    init(_ text: String, warn: Bool = false, action: @escaping () -> Void) {
+        self.text = text
+        self.warn = warn
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: T.Space.s3) {
+                DomyText(text, .subheadline, tone: warn ? .destructive : .strong)
+                    .fillLeading()
+                Chevron(color: warn ? C.destructive : C.strong)
+            }
+            .padding(.vertical, T.Space.s2)
+            .padding(.horizontal, T.Space.s4)
+            .frame(minHeight: T.Size.touch)
+            .background(
+                warn ? C.destructiveSoft : C.soft,
+                in: RoundedRectangle(cornerRadius: T.Radius.lg, style: .continuous)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+    }
 }

@@ -1,17 +1,28 @@
 // 「這趟」分頁（S01，線框 A1、A2、A4、A9）。沒有行程時是開一趟。
-// 右上角是更多；標題下面一行日期，再來是提醒條。檢查這趟、須知、代購在旅程須知分頁，平常的我在「我」分頁。
+// 右上角是更多，跟標題同一排；標題下面一行日期，再來是提醒條。檢查這趟、須知、代購在旅程須知分頁，平常的我在「我」分頁。
 // 2026-12-10 多米改版：「可以一路滑拿掉」。QC-0013 每一天連續排下去的做法拿掉，改回一次看一天：
-// 地圖和天數分頁在上面，點分頁換一天；旅途中打開是今天，「下一站」接在今天那一行下面。點地圖開這一天的路線。
+// 地圖和天數分頁在上面，點分頁換一天、把地圖和天數捲到頂；點地圖開這一天的路線。
+// 2026-12-15：下一站卡只放今日，這裡不放，清單裡下一站那一列加小標「下一站」（多米決定 2）；
+// 天數分頁最前面多一格「整趟」，選了看每天一張小卡（決定 4）；旅途中第 2 天起打開這趟，地圖和天數捲到頂（照回 12/09 決定 3）。
 // 最下面跟 AI 講的那一列拿掉了（#95：問 AI 有自己的分頁，手機螢幕放不下），一站頁的還在。
 // 第一趟排好後的三步操作說明拿掉了（02-流程 1-4、❓38 建議刪，方向說明 A17「跟著 1-4 刪操作說明」）。
-// 對應 mobile/src/screens/TripScreen.tsx。子元件（每天的分頁、地圖、一站的列）在 TripScreenParts.swift，
-// 下一站卡在 Components/TripNextStop.swift（2026-12-15 搬過去），剛排好那張卡、回來後那張卡在 Components/TripCards.swift。
+// 對應 mobile/src/screens/TripScreen.tsx。子元件（每天的分頁、地圖、一站的列、這天有站不開、整趟）在 TripScreenParts.swift，
+// 下一站卡在 Components/TripNextStop.swift（今日用），剛排好那張卡、回來後那張卡在 Components/TripCards.swift。
 import SwiftUI
 
-/// 點分頁捲過去用的代號
+/// 每一天那一塊的代號（換天時整塊換掉）
 private func dayKey(_ d: Int) -> String {
     return "trip-day-\(d)"
 }
+
+/// 地圖和天數分頁那一塊的代號：點天數、旅途中打開時捲到這裡。上面留了 s4，捲到頂時地圖不會貼著狀態列
+private let pinKey: String = "trip-pin"
+
+/// 捲過去之後多久把捲動的目標清掉。清掉了，下次點同一個地方才會再捲一次
+private let scrollClear: Double = 0.6  // 等捲動跑完的時間，不是動畫
+
+/// 旅途中打開這趟，等版面排好多久才捲（準則 4-9：太早指定位置，上面幾塊的高度還沒定）
+private let openBeat: Double = 0.4  // 等版面排好的時間，不是動畫
 
 struct TripScreen: View {
     @Environment(AppStore.self) private var store
@@ -19,6 +30,14 @@ struct TripScreen: View {
     @Environment(Sheets.self) private var sheets
     /// 這一天每一站在畫面上的位置。原本給操作說明照亮第一站用，說明拿掉了，TripDayCard 還要這個參數
     @State private var frames: SpotFrames = SpotFrames()
+    /// 天數分頁標的是最前面那一格「整趟」。點了某一天、換了一趟就回到一次看一天
+    @State private var showAll: Bool = false
+    /// 要整頁捲到哪一塊（傳給 Screen 的 scrollTo）。捲完清回 nil
+    @State private var scrollTarget: String? = nil
+    /// 旅途中打開這趟，已經替第幾天捲過了。同一天只捲一次，從一站頁退回來、切分頁回來都不再拉
+    @State private var openedFor: Int? = nil
+    /// 這次打開之後手指捲過了。等版面的那一下使用者自己捲了，就不拉回去
+    @State private var touched: Bool = false
 
     init() {}
 
@@ -33,10 +52,14 @@ struct TripScreen: View {
             if let trip = store.s.trip, let phase = store.phase {
                 tripBody(trip, phase)
             } else {
-                StartTrip(goSettings: { nav.show(.me) })
+                StartTrip(goSettings: {
+                    // 「我」最上層是短清單（2026-12-15），平常的我在裡面那一頁：切過去再推進
+                    nav.show(.me)
+                    nav.push(.me)
+                })
             }
         }
-        .pushPages(store.s.trip.map(tripTitle) ?? "開一趟")
+        .pushPages(store.s.trip.map(tripTitle) ?? "開一趟首爾")
     }
 
     /// 現在看的是第幾天：點了哪一天（記在 Nav，切分頁回來還在，問 AI 也照這個）；
@@ -45,11 +68,16 @@ struct TripScreen: View {
         return max(1, min(nav.tripDay ?? today ?? 1, trip.days))
     }
 
-    /// 一次看一天（2026-12-10 多米：「可以一路滑拿掉」）。上面地圖和天數分頁，點分頁換一天
+    /// 一次看一天（2026-12-10 多米：「可以一路滑拿掉」）。上面地圖和天數分頁，點分頁換一天；選「整趟」時不放地圖，下面是每天一張小卡
     private func tripBody(_ trip: Trip, _ phase: Phase) -> some View {
         let shown: Int = shownDay(trip)
         return Screen(
-            tripTitle(trip),
+            tripTitle(trip), scrollTo: scrollTarget, scrollAnchor: .top,
+            onScrollPhase: { (now: ScrollPhase) in
+                if now == .interacting && !touched {
+                    touched = true
+                }
+            },
             actions: {
                 TopActions(more: { sheets.open(.more(day: shown)) })
             }
@@ -62,20 +90,82 @@ struct TripScreen: View {
             }
             banners(trip, phase)
             VStack(alignment: .leading, spacing: T.Space.s3) {
-                TripDayMap(trip: trip, day: shown)
-                TripDayTabs(trip: trip, value: shown, today: today) { (d: Int) in
-                    withAnimation(Motion.transition) {
-                        nav.tripDay = d
-                    }
+                if !showAll {
+                    TripDayMap(trip: trip, day: shown)
+                }
+                TripDayTabs(
+                    trip: trip, value: shown, today: today, all: showAll,
+                    alerts: troubleDays(trip, phase), onAll: { pickAll() }
+                ) { (d: Int) in
+                    pickDay(d)
                 }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("trip-pinned")
-            dayBlock(trip, shown)
-                .id(dayKey(shown))
+            // 捲動的目標比這一塊高出 s4：捲到頂時地圖上面留一點空，不會被狀態列下緣的淡出蓋到。外面再收回來，版面不變
+            .padding(.top, T.Space.s4)
+            .id(pinKey)
+            .padding(.top, -T.Space.s4)
+            if showAll {
+                TripAllDays(trip: trip, today: today) { (d: Int) in
+                    pickDay(d)
+                }
                 .transition(.opacity)
+            } else {
+                dayBlock(trip, shown)
+                    .id(dayKey(shown))
+                    .transition(.opacity)
+            }
             uncheckedNote(trip, phase)
         }
+        .task(id: today) {
+            await openOnToday(trip)
+        }
+        .onChange(of: trip.id) { (_: String?, _: String?) in
+            // 換了一趟：回到一次看一天（看哪一天由外殼的 DayWatch 重設）
+            showAll = false
+        }
+    }
+
+    /// 點了某一天（天數分頁、整趟的小卡、清單最後的「下一天」）：換成那一天，地圖和天數捲到頂
+    private func pickDay(_ d: Int) {
+        Haptic.select()
+        withAnimation(Motion.transition) {
+            showAll = false
+            nav.tripDay = d
+        }
+        jumpToPin()
+    }
+
+    /// 點了「整趟」
+    private func pickAll() {
+        Haptic.select()
+        withAnimation(Motion.transition) {
+            showAll = true
+        }
+        jumpToPin()
+    }
+
+    /// 把地圖和天數那一塊捲到頂。Screen 看到 scrollTarget 變了才捲，所以捲完要清回 nil
+    private func jumpToPin() {
+        scrollTarget = pinKey
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(scrollClear))
+            scrollTarget = nil
+        }
+    }
+
+    /// 旅途中第 2 天起打開這趟：地圖和天數捲到頂，第一屏就是今天排了什麼。第 1 天、出發前、回來後停在頁頂
+    /// （2026-12-09 決定 3；12/10 改成一次看一天時這段不見了，2026-12-15 照回來）。
+    /// 同一天只做一次；在看別天、在看整趟、這一下使用者自己捲了，都不拉
+    private func openOnToday(_ trip: Trip) async {
+        guard let today, today >= 2, openedFor != today else { return }
+        touched = false
+        try? await Task.sleep(for: .seconds(openBeat))
+        if Task.isCancelled { return }
+        openedFor = today
+        if touched || showAll || shownDay(trip) != today { return }
+        jumpToPin()
     }
 
     /// 這趟還有幾站沒核對。都核對過、已經回來就不講
@@ -88,17 +178,45 @@ struct TripScreen: View {
         }
     }
 
-    /// 一天：第 N 天・日期，旅途中的今天多一張下一站，再來這天休館的那一條、這一天的清單
+    /// 這一天還能不能加東西、找附近：已經回來、旅途中已經過去的天不放
+    private func canEditDay(_ d: Int) -> Bool {
+        if store.phase == Phase.done { return false }
+        if let today, d < today { return false }
+        return true
+    }
+
+    /// 一天：第 N 天・日期，這天有站不開的那一塊，這一天的清單，下面加一站、這天附近還有什麼，最後一列是下一天
     private func dayBlock(_ trip: Trip, _ d: Int) -> some View {
-        VStack(alignment: .leading, spacing: T.Space.s3) {
+        let canAdd: Bool = canEditDay(d) && !dayOnRoad(trip, d)
+        // 今天的附近在今日分頁的下一站卡下面，這裡只放別天的
+        let canNear: Bool = canEditDay(d) && d != today
+        return VStack(alignment: .leading, spacing: T.Space.s3) {
             TripDayHead(trip: trip, day: d, today: today)
-            if d == today {
-                TripNextStop(trip: trip, day: d)
-            }
-            DayShutBanner(trip: trip, day: d)
+            DayFixBanner(trip: trip, day: d)
             TripDayCard(trip: trip, day: d, frames: frames)
+            if canAdd || canNear {
+                PairLayout(spacing: T.Space.s2) {
+                    if canAdd {
+                        DomyButton("＋ 在這天加一站", variant: .secondary, size: .compact, fullWidth: true) {
+                            sheets.open(.add(day: d, part: nil))
+                        }
+                        .accessibilityIdentifier("day-add-\(d)")
+                    }
+                    if canNear {
+                        DomyButton("這天附近還有什麼", variant: .secondary, size: .compact, fullWidth: true) {
+                            sheets.open(.nearby(day: d))
+                        }
+                        .accessibilityIdentifier("day-nearby-\(d)")
+                    }
+                }
+            }
             if store.phase == Phase.done {
                 DomyText("有去過但沒按到的，點那一站可以補。", .footnote, tone: .secondary)
+            }
+            if d < trip.days {
+                TripNextDayRow(trip: trip, day: d) {
+                    pickDay(d + 1)
+                }
             }
         }
     }
@@ -126,36 +244,47 @@ struct TripScreen: View {
             .id("trip-top")
     }
 
-    /// 跳到旅程須知分頁的檢查這趟
-    private func openCheck() {
-        nav.guidePart = .check
-        nav.show(.guide)
-    }
-
-    /// 要先訂、還沒在「檢查這趟」標訂好的站。全部標完這一條就不見
-    private func unbookedText(_ trip: Trip, _ phase: Phase) -> String? {
-        if phase == Phase.done { return nil }
-        let unbooked: [Stop] = unbookedOf(trip, store.s.checks)
-        if unbooked.isEmpty { return nil }
-        var lead: String = ""
-        if case .plan(let daysToGo) = phase, daysToGo <= 7 {
-            lead = "還有 \(daysToGo) 天出發。"
+    /// 要先訂、還沒在「檢查這趟」標訂好的有幾站。旅途中不算已經過去的那幾天（用這趟的今天，假裝現在是第幾天時也對）。
+    /// 剛排好那張卡還在的時候回 0：那張卡裡自己有一行要先訂，不另外放一條
+    private func unbookedCount(_ trip: Trip, _ phase: Phase) -> Int {
+        var from: String? = nil
+        switch phase {
+        case .plan:
+            if PlannedSeen.fresh(trip) { return 0 }
+        case .trip(let d):
+            from = addDays(trip.start, d - 1)
+        case .done:
+            return 0
         }
-        return "\(lead)\(unbooked.count) 站要先訂，還沒標訂好。"
+        return unbookedOf(trip, store.s.checks, today: from).count
     }
 
-    /// 要先訂、平常的我改過了：放在地圖上面。旅途中一打開就捲到今天，這幾條在上面，往回捲看得到
+    /// 地圖上面的幾條：過了期限要再查的事、要先訂還沒標訂好的（各一列能點的，點了推進檢查這趟），再來是平常的我改過了
     @ViewBuilder
     private func banners(_ trip: Trip, _ phase: Phase) -> some View {
-        if let text = unbookedText(trip, phase) {
-            Banner(text, actionTitle: "看要先訂的") {
-                openCheck()
+        let late: [String] = phase == Phase.done ? [] : lateCheckLines(trip.start, store.s.checks)
+        let unbooked: Int = unbookedCount(trip, phase)
+        if !late.isEmpty || unbooked > 0 {
+            VStack(alignment: .leading, spacing: T.Space.s2) {
+                ForEach(late, id: \.self) { (line: String) in
+                    TripNoteRow(line, warn: true) {
+                        nav.push(.check)
+                    }
+                }
+                if unbooked > 0 {
+                    TripNoteRow("\(unbooked) 站要先訂，還沒標訂好") {
+                        nav.push(.check)
+                    }
+                    .accessibilityIdentifier("trip-unbooked")
+                }
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("trip-notes")
         }
         if store.s.settingsDirty && tripVisited(trip) {
             // 有去過的站不整趟重排，跟行程設定一樣擋
             Banner(
-                "「平常的我」改過了。這趟有去過的站，不整趟重排；想改哪一天，直接說。",
+                "「平常的我」改過了。這趟有去過的站，不整趟重排；想改哪一天，到「問 AI 旅程」說。",
                 actionTitle: "知道了"
             ) {
                 store.mutate { (d: inout AppState) -> Void in
