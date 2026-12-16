@@ -247,7 +247,7 @@ final class CheckRedesignTests: XCTestCase {
     /* ---------- 檢查這趟還剩什麼（2026-12-15） ---------- */
 
     func test過了公告期限_出現KETA那句_打勾後消失() {
-        XCTAssertEqual(lateCheckLines("2027-01-05", [:], dated), ["K-ETA 再查一次：你 1/5（二）到"])
+        XCTAssertEqual(lateCheckLines("2027-01-05", [:], dated), ["K-ETA 再查一次：你 2027/1/5（二）到"])
         XCTAssertEqual(lateCheckLines("2027-01-05", ["c2": true], dated), [], "打勾了就不再頂在上面")
         XCTAssertEqual(lateCheckLines("2027-01-05", ["c2": false], dated).count, 1)
         XCTAssertEqual(lateCheckLines("2026-12-31", [:], dated), [], "期限當天還在期限內")

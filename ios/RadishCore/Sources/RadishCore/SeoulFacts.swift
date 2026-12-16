@@ -382,9 +382,19 @@ func datedText(_ id: String, _ plain: String, _ start: String?, _ c: SeoulChecke
     guard let on = start else { return plain }
     let hit: DatedText? = c.dated.first { (d: DatedText) -> Bool in d.id == id }
     guard let rule = hit else { return plain }
-    let text: String = on <= rule.until ? rule.before : rule.after
-    let first: String = text.replacingOccurrences(of: "{start}", with: fmtDay(on))
+    let inTime: Bool = on <= rule.until
+    let text: String = inTime ? rule.before : rule.after
+    let day: String = inTime ? fmtDay(on) : lateDay(on, rule.until)
+    let first: String = text.replacingOccurrences(of: "{start}", with: day)
     return first.replacingOccurrences(of: "{minus3}", with: fmtDay(addDays(on, -3)))
+}
+
+/// 過了公告期限那句的 {start}。跟期限不同年就帶年份（「2028/1/10（一）」），
+/// 不然「只公告到 2027/12/31，你 1/10（一）到」看起來像在期限內；同年照原本「1/10（一）」
+private func lateDay(_ on: String, _ until: String) -> String {
+    let year: String = String(on.prefix(4))
+    if year == String(until.prefix(4)) { return fmtDay(on) }
+    return "\(year)/\(fmtDay(on))"
 }
 
 /// 一條檢查表：字跟著日期走，有自己的核對日期和來源就用自己的

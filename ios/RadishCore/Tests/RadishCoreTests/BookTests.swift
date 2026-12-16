@@ -636,7 +636,7 @@ final class BookTests: XCTestCase {
     func test跟著日期走的字_期限當天還是前一種_隔天換() {
         XCTAssertEqual(datedText("c2", "原本", "2026-12-07", dated), "不用辦，你 12/7（一） 到")
         XCTAssertEqual(datedText("c2", "原本", "2026-12-31", dated), "不用辦，你 12/31（四） 到")
-        XCTAssertEqual(datedText("c2", "原本", "2027-01-01", dated), "要再查，你 1/1（五） 到")
+        XCTAssertEqual(datedText("c2", "原本", "2027-01-01", dated), "要再查，你 2027/1/1（五） 到", "跟期限不同年，帶年份")
         XCTAssertEqual(datedText("c1", "原本", "2027-01-01", dated), "1/1（五） 到，12/29（二） 起可以填")
         XCTAssertEqual(datedText("c2", "原本", nil, dated), "原本", "沒有這趟")
         XCTAssertEqual(datedText("c3", "原本", "2027-01-01", dated), "原本", "沒有跟日期走的版本")
@@ -719,7 +719,7 @@ final class BookTests: XCTestCase {
         XCTAssertEqual(list.map { (r: Reminder) -> String in r.id }, ["0-late-c2", "0-check-c1"], "照時間先後")
         let late: Reminder = try XCTUnwrap(list.first)
         XCTAssertEqual(late.on, "2027-01-03")
-        XCTAssertEqual(late.body, "K-ETA 再查一次，你 1/10（日）到。官網 k-eta.go.kr。")
+        XCTAssertEqual(late.body, "K-ETA 再查一次，你 2027/1/10（日）到。官網 k-eta.go.kr。")
         // 不到七天：明天
         let soon: [Reminder] = remindersOf(d, "2027-01-06", fact: noFact, zone: TAIPEI, cardData)
         XCTAssertEqual(soon.first?.id, "0-late-c2")

@@ -23,13 +23,23 @@ struct PrepBefore: View {
         return store.s.trip
     }
 
-    /// 這趟的第一則提醒。這趟沒有要提醒的就是 nil，不給開關
+    /// 這趟下一則還沒到的提醒。照這趟的今天算（假裝第幾天時也是），已經過了的不算；都過了或沒有要提醒的就是 nil，不給開關
     private var firstReminder: Reminder? {
         guard let trip else { return nil }
         var only: AppState = AppState()
         only.trip = trip
         only.checks = store.s.checks
-        return remindersOf(only, store.today, now: Date()).first
+        let day: String = tripToday
+        // 假裝第幾天時，現在是那一天的現在幾點（手機當地）
+        let now: Date =
+            day == store.today
+            ? Date() : Date(timeIntervalSince1970: zoneSeconds(day, nowHour() * 60, TimeZone.current))
+        return remindersOf(only, day, now: now).first
+    }
+
+    /// 還沒出發寫「第一則」；出發了，前面的可能已經過了，寫「下一則」
+    private var remindWord: String {
+        return traveling ? "下一則" : "第一則"
     }
 
     private var books: [BookRow] {
@@ -199,7 +209,7 @@ struct PrepBefore: View {
         return bits.joined(separator: "・")
     }
 
-    /// 系統的開關，下面一行寫第一則什麼時候
+    /// 系統的開關，下面一行寫第一則（出發後寫下一則）什麼時候
     private func remindRow(_ when: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ToggleRow("到時候提醒我", isOn: $remindShown)
@@ -207,7 +217,7 @@ struct PrepBefore: View {
                 .onChange(of: remindShown) { (_: Bool, now: Bool) in
                     setRemind(now, when)
                 }
-            DomyText("第一則 \(when)", .footnote, tone: .secondary)
+            DomyText("\(remindWord) \(when)", .footnote, tone: .secondary)
         }
     }
 
@@ -227,7 +237,7 @@ struct PrepBefore: View {
             if r == .granted {
                 store.act { (d: inout AppState) -> String? in
                     d.remind = true
-                    return "好，第一則是 \(when)。"
+                    return "好，\(remindWord)是 \(when)。"
                 }
             } else {
                 remindShown = false

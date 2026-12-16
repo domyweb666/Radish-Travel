@@ -198,10 +198,10 @@ struct PrepSpent: View {
 
     /* ---------- 匯率：一列，按「改」才出現輸入框 ---------- */
 
-    /// 「1000 韓元 ≈ NT$ 23」，下面一行寫是你填的還是估的
+    /// 「1,000 韓元 ≈ NT$ 23」，下面一行寫是你填的還是估的
     @ViewBuilder private func rateSection(_ trip: Trip) -> some View {
         let use: (rate: Double, own: Bool) = rateInUse(trip.rate)
-        let line: String = "1000 韓元 ≈ NT$ \(plainNumber(use.rate))"
+        let line: String = "1,000 韓元 ≈ NT$ \(plainNumber(use.rate))"
         let from: String = use.own ? "你填的" : "估的，\(rateDayText()) 整理資料時的大概。換了錢再改成你的"
         DomySection {
             HStack(spacing: T.Space.s3) {
@@ -395,9 +395,9 @@ private struct PrepSpendRow: View {
     }
 }
 
-/// 「1000 韓元換 NT$ 23」
+/// 「1,000 韓元換 NT$ 23」
 func rateWords(_ r: Double) -> String {
-    return "1000 韓元換 NT$ \(plainNumber(r))"
+    return "1,000 韓元換 NT$ \(plainNumber(r))"
 }
 
 /// 填匯率那一格：花費頁和一站頁「在這裡花的」共用。text、base 由外面拿著，外面才能邊打邊換算。
@@ -412,7 +412,7 @@ struct SpendRateField: View {
 
     var body: some View {
         DomyTextField(
-            "1000 韓元換多少台幣", text: $text, placeholder: "例如 23",
+            "1,000 韓元換多少台幣", text: $text, placeholder: "例如 23",
             helper: "照你實際換到的填。", keyboard: .decimalPad, autoFocus: autoFocus, showDone: true
         )
         .accessibilityIdentifier(testId)
