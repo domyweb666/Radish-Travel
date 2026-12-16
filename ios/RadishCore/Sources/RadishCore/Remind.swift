@@ -6,6 +6,8 @@ private let AHEAD: Int = 7  // 出發前幾天提醒
 private let LEAD_MINUTES: Int = 15  // 開賣前幾分鐘提醒
 private let REMIND_HOUR: Int = 9  // 沒有幾點的，早上九點提醒
 private let REMIND_MAX: Int = 40  // 最多排幾則。系統的上限是 64
+private let CARD_AHEAD: Int = 2  // 電子入境卡：抵達前幾天提醒。前 2 天早上九點，不管幾點到都在 72 小時內
+private let CARD_ID: String = "c1"  // 檢查表裡電子入境卡那一條
 
 /// 要先訂、還沒在「檢查這趟」標訂好、也還沒去的站。
 /// today（YYYY-MM-DD，跟 store.today 一樣）有給就不算排在今天之前那幾天的站（旅途中已經過了的日子）；沒給照舊全算
@@ -91,10 +93,12 @@ private func remindPart(_ minutes: Int) -> String {
 }
 
 /// 現在這趟和其他排好的，要排的提醒，照時間先後，最多 40 則。
-/// now 是現在時刻，沒給就當成今天剛開始。fact 是查核對資料的那一個，zone 是手機的時區
+/// now 是現在時刻，沒給就當成今天剛開始。fact 是查核對資料的那一個，zone 是手機的時區。
+/// checkItems 是要不要算檢查表的兩種（電子入境卡可以填了、過了公告期限要再查的），平常都算；
+/// 只測要先訂那幾種的測試傳 false。c 是核對資料，測試可以換掉
 func remindersOf(
     _ s: AppState, _ today: String, now: Date? = nil, fact: (String) -> PlaceFact? = factOf,
-    zone: TimeZone = TimeZone.current
+    zone: TimeZone = TimeZone.current, checkItems: Bool = true, _ c: SeoulChecked = SeoulChecked.shared
 ) -> [Reminder] {
     var all: [(trip: Trip, checks: [String: Bool])] = []
     if let trip = s.trip {
@@ -107,6 +111,9 @@ func remindersOf(
     var n: Int = 0
     for pair in all {
         list += tripReminders(pair.trip, pair.checks, "\(n)", today, now, fact, zone)
+        if checkItems {
+            list += checkReminders(pair.trip, pair.checks, "\(n)", today, now, zone, c)
+        }
         n += 1
     }
     return firstReminders(list, zone)
@@ -159,6 +166,41 @@ private func tripReminders(
             ))
     }
     return out
+}
+
+/// 檢查表的提醒，還沒出發才有：
+/// 電子入境卡還沒打勾，抵達前 2 天早上九點一則（那時候一定在可以填的 72 小時內）；
+/// 過了公告期限、還沒打勾的（K-ETA 要再查），出發前七天一則，不到七天就明天。
+/// 內文用資料的原句，有官方頁就接在後面
+private func checkReminders(
+    _ trip: Trip, _ checks: [String: Bool], _ key: String, _ today: String, _ now: Date?,
+    _ zone: TimeZone, _ c: SeoulChecked
+) -> [Reminder] {
+    if today >= trip.start { return [] }
+    let clock: Double = bookNow(today, now)
+    let head: String = "\(tripTitle(trip))・\(fmtDay(trip.start))出發"
+    var out: [Reminder] = []
+    let card: String = datedText(CARD_ID, "", trip.start, c)
+    if checks[CARD_ID] != true && !card.isEmpty {
+        let r: Reminder = Reminder(
+            id: "\(key)-check-\(CARD_ID)", on: addDays(trip.start, -CARD_AHEAD), at: nil,
+            title: "\(head)，電子入境卡可以填了", body: card + "。" + siteTail(datedURL(CARD_ID, c)))
+        if remindSeconds(r, zone) > clock { out.append(r) }
+    }
+    guard let on = remindOn(trip.start, today) else { return out }
+    for late in lateChecks(trip.start, checks, c) {
+        out.append(
+            Reminder(
+                id: "\(key)-late-\(late.id)", on: on, at: nil,
+                title: "\(head)，有一件事要再查", body: late.text + "。" + siteTail(late.url)))
+    }
+    return out
+}
+
+/// 接在提醒內文後面的官方頁：「官網 k-eta.go.kr。」。沒有網址就是空的
+private func siteTail(_ url: String?) -> String {
+    guard let host = bookHost(url) else { return "" }
+    return "官網 \(host)。"
 }
 
 /// 開賣前 15 分鐘；只知道哪天開賣的，那天早上九點。不知道或已經開賣就是 nil。吃的講開放訂位

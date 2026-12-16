@@ -95,6 +95,7 @@ struct DatedText: Codable, Hashable, Sendable {
     var status: String?  // 這幾個沒寫就用資料包那一條的
     var checked: String?
     var source: String?
+    var url: String?  // 辦這件事的官方頁（https 開頭）。畫面上接一列「打開官方頁」，沒有是 nil
 }
 
 struct AddedPlace: Codable, Hashable, Sendable {
@@ -370,6 +371,12 @@ func tipOf(_ it: Stop) -> (text: String, status: FactStatus, extra: String?)? {
 
 /* ---------- 跟著這趟日期走的字 ---------- */
 
+/// 這一條檢查項的官方頁（例 c1 是電子入境卡的官網）。資料沒寫是 nil
+func datedURL(_ id: String, _ c: SeoulChecked = SeoulChecked.shared) -> String? {
+    let hit: DatedText? = c.dated.first { (d: DatedText) -> Bool in d.id == id }
+    return hit?.url
+}
+
 /// 有跟日期走的版本就用它，沒有就用原本的。{start} 換成這趟到的那天，{minus3} 換成到的前三天
 func datedText(_ id: String, _ plain: String, _ start: String?, _ c: SeoulChecked = SeoulChecked.shared) -> String {
     guard let on = start else { return plain }
@@ -390,4 +397,29 @@ func datedFact(
     return Fact(
         text: datedText(id, plain.text, start, c), status: rule.status ?? plain.status,
         checked: rule.checked ?? plain.checked, source: rule.source ?? plain.source)
+}
+
+/* ---------- 緊急電話 ---------- */
+
+/// 一條可以撥的電話：打給誰、號碼（照資料寫的）、後面補充的那句
+struct SosCall: Equatable, Sendable {
+    var label: String
+    var number: String
+    var note: String?
+}
+
+/// 從資料的原句拆出號碼：「報案打 112（警察）」→ 報案、112、警察；
+/// 「觀光警察 02-700-6277，可以講中文」→ 觀光警察、02-700-6277、可以講中文。
+/// 只取第一個號碼（三碼以上，可以有 + 和連字號）。原句沒有號碼是 nil
+func sosCall(_ text: String) -> SosCall? {
+    guard let hit = text.range(of: "\\+?[0-9][0-9-]{2,}", options: .regularExpression) else { return nil }
+    let trim: CharacterSet = CharacterSet(charactersIn: " ，：。\n")
+    var label: String = String(text[text.startIndex..<hit.lowerBound]).trimmingCharacters(in: trim)
+    if label.hasSuffix("打") { label = String(label.dropLast()) }
+    var rest: String = String(text[hit.upperBound...]).trimmingCharacters(in: trim)
+    // 整句包在括號裡的（「（警察）」）拿掉括號
+    if rest.hasPrefix("（") && rest.hasSuffix("）") && rest.dropFirst().firstIndex(of: "（") == nil {
+        rest = String(rest.dropFirst().dropLast())
+    }
+    return SosCall(label: label.isEmpty ? text : label, number: String(text[hit]), note: rest.isEmpty ? nil : rest)
 }

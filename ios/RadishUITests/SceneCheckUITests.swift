@@ -1,7 +1,9 @@
 import XCTest
 
 /// 場景測試：旅程須知（花費打字、檢查這趟的要先訂和 K-ETA、須知按天、大字、旅途中標訂好了）。歸 P7。
-/// 2026-12-15 從 SceneUITests.swift 拆出來，測試內容一字沒改。找、捲、點在 SceneShared.swift
+/// 2026-12-15 從 SceneUITests.swift 拆出來。找、捲、點在 SceneShared.swift。
+/// 同一天 P7 改版跟著改：最上面那張卡（check-summary）、入境卡的官方頁（check-link-c1）、匯率那一列（spend-rate-line）、
+/// 須知按天不再有天數分頁。K-ETA 免申請 2026-12-16 查到延長到 2027/12/31，場景 late（2027 年 1 月到）不再是「過期」
 final class SceneCheckUITests: SceneUITestCase {
     /// 旅程須知分頁的檢查這趟，一頁一頁截
     private func checkShots(_ title: String, _ count: Int) {
@@ -21,14 +23,29 @@ final class SceneCheckUITests: SceneUITestCase {
         toTop()
         see("open-more").tap()
         tapId("more-cost", inSheet: true)
+        // 還沒填匯率：先用估的，寫明是估的，第一次打金額就換得出台幣
+        let rate: XCUIElement = see("spend-rate-line")
+        XCTAssertTrue(rate.label.contains("估"), "沒填匯率時沒有寫是估的：\(rate.label)")
         typeAndCheck("spend-krw", "12000", "花費-鍵盤出來")
+        // 換算那張卡可能在鍵盤後面，只看有沒有，不看點不點得到
+        XCTAssertTrue(anyElements(containing: "照估的匯率算").firstMatch.exists, "打了金額沒有換成台幣")
     }
 
     /* ---------- 檢查這趟、須知 ---------- */
 
     func test29檢查這趟要先訂的() {
         openScene("book")
+        openGuide("檢查這趟")
+        // 最上面一張卡：還有幾天出發、還剩什麼；提醒是卡裡的開關
+        let summary: XCUIElement = see("check-summary")
+        XCTAssertTrue(summary.label.contains("出發"), "最上面那張卡沒有寫還有幾天出發：\(summary.label)")
+        XCTAssertTrue(summary.label.contains("還沒標訂好"), "最上面那張卡沒有寫還剩幾站：\(summary.label)")
+        XCTAssertTrue(has("prep-remind"), "沒有「到時候提醒我」的開關")
         checkShots("檢查這趟-要先訂的", 5)
+        // 電子入境卡下面接官方頁
+        bring("check-link-c1")
+        pause()
+        shot("檢查這趟-入境卡官方頁")
         bring("check-c2")
         pause()
         shot("檢查這趟-KETA在期限內")
@@ -41,6 +58,8 @@ final class SceneCheckUITests: SceneUITestCase {
         openGuide("檢查這趟")
         pause()
         shot("旅途中-檢查這趟")
+        let summary: XCUIElement = see("check-summary")
+        XCTAssertTrue(summary.label.contains("旅途中第 1 天"), "旅途中最上面那張卡沒有寫第幾天：\(summary.label)")
         // 出發前的事收成一行，不攤開、不寫做了幾件
         let fold: XCUIElement = bring("check-before-fold")
         XCTAssertTrue(fold.label.contains("要辦的"), "旅途中出發前的事沒有收成一行：\(fold.label)")
@@ -92,9 +111,25 @@ final class SceneCheckUITests: SceneUITestCase {
         goBack()
         openGuide("檢查這趟")
         pause()
+        // 2026-12-16 查到 K-ETA 免申請延長到 2027/12/31：2027 年 1 月到的這趟還在期限內，這一列是說明，不是要再查
         bring("check-c2")
         pause()
-        shot("檢查這趟-KETA期限後")
+        shot("檢查這趟-KETA-2027年出發")
+    }
+
+    /// 過了公告期限的檢查項（K-ETA）：檢查這趟最上面一條、用資料原句；今日還沒出發時也先講這件。
+    /// 場景 keta-late 是 2028-01-10 才到的一趟（整合時加的）
+    func test64過了期限的KETA要再查() {
+        openScene("keta-late")
+        openGuide("檢查這趟")
+        let late: XCUIElement = see("check-late-c2")
+        pause()
+        shot("過期-檢查這趟")
+        XCTAssertTrue(placed(late.frame), "過期要再查那一條沒有畫出來")
+        XCTAssertTrue(anyElements(containing: "再查一次").firstMatch.exists, "過期那一條沒有寫再查一次")
+        openTab("today")
+        pause()
+        shot("過期-今日")
     }
 
     func test31須知按天() {
@@ -102,9 +137,12 @@ final class SceneCheckUITests: SceneUITestCase {
         openGuide("須知")
         pause()
         tapButton("按天")
-        tapId("day-tab-2")
         pause()
         shot("須知-按天")
+        // 整趟一路列下去，不用再選第幾天：第 2 天的景福宮捲得到
+        bring("note-row-p0")
+        pause()
+        shot("須知-按天-第2天")
         drag(0.75, 0.3)
         shot("須知-按天-往下捲")
     }

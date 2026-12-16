@@ -141,7 +141,7 @@ final class CheckRedesignTests: XCTestCase {
         XCTAssertTrue(bookCardNote(g, "2026-12-08").contains("網路賣到"), bookCardNote(g, "2026-12-08"))
     }
 
-    func test打電話訂位_照資料寫_號碼不放在卡上() throws {
+    func test打電話訂位_照資料寫_號碼另外拿來撥() throws {
         var t: Trip = cTrip()
         cPut(&t, 4, cStop("p", "無窮花（樂天飯店）", .eat))
         cPut(&t, 4, cStop("q", "有訂位頁的", .eat))
@@ -156,20 +156,37 @@ final class CheckRedesignTests: XCTestCase {
         let rows: [BookRow] = bookPlan(t, [:], "2026-12-01", fact: fact)
         let p: BookRow = try XCTUnwrap(rows.first { (r: BookRow) -> Bool in r.stop.id == "p" })
         XCTAssertEqual(bookPhoneText(p), "打電話訂位，熱門日期 3 個月前開放")
+        // 2026-12-15：那一列點了就撥，號碼照資料寫的拿出來（CallRow 轉成 +82）
+        let call: (label: String, number: String, note: String?) = try XCTUnwrap(bookPhoneCall(p))
+        XCTAssertEqual(call.label, "打電話訂位")
+        XCTAssertEqual(call.number, "02-317-7061")
+        XCTAssertEqual(call.note, "熱門日期 3 個月前開放")
         XCTAssertEqual(bookStatusWord(p.status), "二手資料")
         XCTAssertFalse(bookCardNote(p, "2026-12-01").contains("\n"), "下面另有打電話那一列")
         let q: BookRow = try XCTUnwrap(rows.first { (r: BookRow) -> Bool in r.stop.id == "q" })
         XCTAssertNil(bookPhoneText(q), "有訂位頁的用打開訂位頁")
+        XCTAssertNil(bookPhoneCall(q))
         let r: BookRow = try XCTUnwrap(rows.first { (r: BookRow) -> Bool in r.stop.id == "r" })
         XCTAssertNil(bookPhoneText(r))
         XCTAssertEqual(bookStatusWord(.official), "看過官方頁")
         XCTAssertEqual(bookStatusWord(FactStatus.none), "未核對")
     }
 
-    func test下面那句講標訂好了_不講打勾() {
-        let known: String = bookFooter(cRows("2026-12-06"))
-        XCTAssertTrue(known.contains("標訂好了"), known)
-        XCTAssertFalse(known.contains("打勾"), known)
+    func test下面那句_只有一行_有查到資料才有() {
+        XCTAssertEqual(bookFooter(cRows("2026-12-06")), "規則會變，訂之前以訂票頁為準。")
+        var t: Trip = cTrip()
+        cPut(&t, 1, cStop("u", "不知道的"))
+        XCTAssertNil(bookFooter(bookPlan(t, [:], "2026-12-06", fact: cFacts)), "一站都沒查到怎麼訂，不寫")
+    }
+
+    func test算不出開賣日_不再叫人看下面() throws {
+        var t: Trip = cTrip()
+        cPut(&t, 2, cStop("w", "只知道怎麼訂的"))
+        let fact: (String) -> PlaceFact? = { (_: String) -> PlaceFact? in
+            return cFact(BookInfo(how: "官網", url: "https://w.example.kr"))
+        }
+        let r: BookRow = try XCTUnwrap(bookPlan(t, [:], "2026-12-06", fact: fact).first)
+        XCTAssertEqual(bookOpenText(r, "2026-12-06"), "哪天開賣沒查到")
     }
 
     /* ---------- 標訂好了可以復原 ---------- */
@@ -225,5 +242,46 @@ final class CheckRedesignTests: XCTestCase {
 
     func test資料包的KETA在期限內是說明() {
         XCTAssertTrue(checkInfoOnly("c2", "2026-12-07"))
+    }
+
+    /* ---------- 檢查這趟還剩什麼（2026-12-15） ---------- */
+
+    func test過了公告期限_出現KETA那句_打勾後消失() {
+        XCTAssertEqual(lateCheckLines("2027-01-05", [:], dated), ["K-ETA 再查一次：你 1/5（二）到"])
+        XCTAssertEqual(lateCheckLines("2027-01-05", ["c2": true], dated), [], "打勾了就不再頂在上面")
+        XCTAssertEqual(lateCheckLines("2027-01-05", ["c2": false], dated).count, 1)
+        XCTAssertEqual(lateCheckLines("2026-12-31", [:], dated), [], "期限當天還在期限內")
+        XCTAssertEqual(lateCheckLines(nil, [:], dated), [], "沒有這趟")
+        // 入境卡沒有期限，不會出現在這裡
+        XCTAssertFalse(lateCheckLines("2030-01-05", [:], dated).contains { (s: String) -> Bool in s.contains("入境") })
+        let one: LateCheck? = lateChecks("2027-01-05", [:], dated).first
+        XCTAssertEqual(one?.id, "c2")
+        XCTAssertNil(one?.url, "資料沒寫官方頁就沒有")
+    }
+
+    private let leftList: [CheckItem] = [
+        CheckItem(id: "c1", group: .todo, text: "入境卡", status: "未核對", checked: "", source: "—"),
+        CheckItem(id: "c2", group: .todo, text: "K-ETA", status: "未核對", checked: "", source: "—"),
+        CheckItem(id: "c5", group: .todo, text: "網卡", status: "未核對", checked: "", source: "—"),
+        CheckItem(id: "c4", group: .pack, text: "轉接頭", status: "未核對", checked: "", source: "—"),
+        CheckItem(id: "c9", group: .pack, text: "行動電源", status: "未核對", checked: "", source: "—"),
+    ]
+
+    func test還剩幾件_說明的不算_打勾的不算_過了那天的站不算() {
+        var t: Trip = cTrip()
+        cPut(&t, 1, cStop("u", "第一天的"))
+        cPut(&t, 3, cStop("m", "第三天的"))
+        // 12/7 到，K-ETA 在期限內只是說明，不算要辦的
+        XCTAssertEqual(checkLeft(t, [:], dated, list: leftList), CheckLeft(stops: 2, todo: 2, pack: 2))
+        let some: [String: Bool] = ["c1": true, "c4": true, "b_u": true]
+        XCTAssertEqual(checkLeft(t, some, dated, list: leftList), CheckLeft(stops: 1, todo: 1, pack: 1))
+        // 旅途中第 2 天：第 1 天那站過了，不算
+        XCTAssertEqual(checkLeft(t, [:], today: "2026-12-08", dated, list: leftList).stops, 1)
+        // 2027 年才到：K-ETA 要再查，算一件
+        var late: Trip = t
+        late.start = "2027-01-05"
+        XCTAssertEqual(checkLeft(late, [:], dated, list: leftList).todo, 3)
+        let all: [String: Bool] = ["c1": true, "c5": true, "c4": true, "c9": true, "b_u": true, "b_m": true]
+        XCTAssertEqual(checkLeft(t, all, dated, list: leftList), CheckLeft(stops: 0, todo: 0, pack: 0))
     }
 }

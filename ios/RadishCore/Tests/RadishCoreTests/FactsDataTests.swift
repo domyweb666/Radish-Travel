@@ -81,8 +81,56 @@ final class FactsDataTests: XCTestCase {
         }
     }
 
+    /// 2026-12-16 查到韓國外交部 2026-11-24 的公告：暫時免申請延長到 2027/12/31
     func testKETA跟著出發日() {
         XCTAssertTrue(datedText("c2", "x", "2026-12-31").contains("不用辦"))
-        XCTAssertTrue(datedText("c2", "x", "2027-01-01").contains("再查一次"))
+        XCTAssertTrue(datedText("c2", "x", "2027-12-31").contains("不用辦"))
+        XCTAssertTrue(datedText("c2", "x", "2028-01-01").contains("再查一次"))
+        XCTAssertEqual(lateCheckLines("2027-06-01", [:]), [], "2027 年到的不用再查")
+        let late: [LateCheck] = lateChecks("2028-01-05", [:])
+        XCTAssertEqual(late.map { (x: LateCheck) -> String in x.id }, ["c2"])
+        XCTAssertEqual(bookHost(late.first?.url), "k-eta.go.kr")
+        XCTAssertEqual(lateCheckLines("2028-01-05", ["c2": true]), [])
+    }
+
+    func test入境卡_不寫從哪天起_有官方頁() {
+        let text: String = datedText("c1", "x", "2026-12-07")
+        XCTAssertTrue(text.contains("抵達前 72 小時內"), text)
+        XCTAssertFalse(text.contains("起可以"), "幾點到不一定，不寫從某天起：\(text)")
+        XCTAssertFalse(text.contains("{"), text)
+        XCTAssertEqual(bookHost(datedURL("c1")), "e-arrivalcard.go.kr")
+        XCTAssertEqual(bookHost(datedURL("c2")), "k-eta.go.kr")
+        XCTAssertNil(datedURL("c9"))
+        for d in file.dated {
+            if let u = d.url { XCTAssertTrue(u.hasPrefix("https://"), "\(d.id) \(u)") }
+        }
+    }
+
+    func test檢查表的代號沒變_每一條都是一句要做的事() {
+        let ids: [String] = CHECKLIST.map { (r: CheckItem) -> String in r.id }
+        XCTAssertEqual(ids, (1...13).map { (n: Int) -> String in "c\(n)" }, "勾是照代號存的，不能改")
+        func text(_ id: String) -> String {
+            return CHECKLIST.first { (r: CheckItem) -> Bool in r.id == id }?.text ?? ""
+        }
+        XCTAssertEqual(text("c5"), "買好 eSIM 或網卡")
+        XCTAssertEqual(text("c6"), "保好旅遊險")
+        XCTAssertEqual(text("c8"), "準備交通卡")
+        XCTAssertTrue(text("c3").hasPrefix("看一下護照到期日"), text("c3"))
+    }
+
+    func test緊急電話_每一條都拆得出號碼() {
+        XCTAssertEqual(sosCall("報案打 112（警察）"), SosCall(label: "報案", number: "112", note: "警察"))
+        XCTAssertEqual(sosCall("火災、叫救護車打 119"), SosCall(label: "火災、叫救護車", number: "119", note: nil))
+        XCTAssertEqual(
+            sosCall("觀光警察 02-700-6277，可以講中文"),
+            SosCall(label: "觀光警察", number: "02-700-6277", note: "可以講中文"))
+        XCTAssertEqual(
+            sosCall("旅遊諮詢打 +82-2-1330：有中文。"), SosCall(label: "旅遊諮詢", number: "+82-2-1330", note: "有中文"))
+        XCTAssertNil(sosCall("沒有號碼的一句"))
+        let numbers: [String] = SOS.compactMap { (f: Fact) -> String? in sosCall(f.text)?.number }
+        XCTAssertEqual(numbers, ["112", "119", "+82-2-1330", "02-700-6277"])
+        for f in SOS {
+            XCTAssertFalse(sosCall(f.text)?.label.isEmpty ?? true, f.text)
+        }
     }
 }

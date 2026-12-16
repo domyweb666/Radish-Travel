@@ -1,5 +1,7 @@
 // 實際花費：使用者一筆一筆記韓元，用自己填的匯率換成台幣。這裡只算，不碰畫面。
-// 匯率是「1000 韓元換多少台幣」，app 不抓即時匯率，沒填就只顯示韓元。
+// 匯率是「1000 韓元換多少台幣」，app 不抓即時匯率。
+// 2026-12-15 起花費頁沒填匯率時先用估的（EST_RATE，畫面上寫「估」和哪天抓的），使用者填了就用他的。
+// toTwd、spendSum 本身還是「沒給匯率就不換」，要不要拿估的由呼叫的人用 rateInUse 決定。
 // 照 mobile/src/domain/spend.ts 搬。
 import Foundation
 
@@ -7,6 +9,30 @@ private let KRW_MAX: Double = 99_999_999
 private let RATE_MAX: Double = 100
 /// TS 的 \d 只認這十個字，全形數字不算
 private let SPEND_DIGITS: [Character] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+
+/// 沒填匯率時先用的那個：1000 韓元換幾塊台幣。資料包的票價粗估（seoul.json 的 fee）大約就是照這個數字換的，
+/// 不是即時匯率，畫面上一律寫「估」
+let EST_RATE: Double = 23
+/// 估的匯率是哪天抓的：跟資料包同一天
+let EST_RATE_DATE: String = DATA_CHECKED
+
+/// 換算用哪個匯率：使用者填了用他的（own 是 true），沒填用估的
+func rateInUse(_ rate: Double?) -> (rate: Double, own: Bool) {
+    if let r = rate, r != 0, !r.isNaN { return (rate: r, own: true) }
+    return (rate: EST_RATE, own: false)
+}
+
+/// 匯率是誰的，接在換算後面：「照你填的匯率算」「照估的匯率算」
+func rateFromText(_ own: Bool) -> String {
+    return own ? "照你填的匯率算" : "照估的匯率算"
+}
+
+/// 「2026-11-14」→「11/14」。拆不出來就照原樣
+func rateDayText(_ iso: String = EST_RATE_DATE) -> String {
+    let parts: [Int] = iso.components(separatedBy: "-").compactMap { (x: String) -> Int? in Int(x) }
+    guard parts.count == 3 else { return iso }
+    return "\(parts[1])/\(parts[2])"
+}
 
 /// TS 的 Math.round：.5 往正的方向進位（Swift 的 rounded() 是離 0 遠的方向，負數會不一樣）
 private func spendRound(_ x: Double) -> Double {
@@ -199,20 +225,22 @@ func spendTwdText(_ x: Spend, _ rate: Double?) -> String? {
 
 /// 合計的一句，後面不帶句號：
 /// 「2 筆，一共 ₩ 20,000，約 NT$ 460（照你填的匯率算）」、「1 筆，一共 NT$ 300」、
-/// 「3 筆，₩ 20,000 和 NT$ 300，合起來約 NT$ 760（照你填的匯率算）」。沒填匯率就不合起來
-func spendSumText(_ s: SpendSum) -> String {
+/// 「3 筆，₩ 20,000 和 NT$ 300，合起來約 NT$ 760（照你填的匯率算）」。沒填匯率就不合起來。
+/// own 是 false（合計是照估的匯率算的）就寫「照估的匯率算」
+func spendSumText(_ s: SpendSum, own: Bool = true) -> String {
     let head: String = "\(s.count) 筆"
+    let from: String = rateFromText(own)
     if s.krw > 0 && s.ntd > 0 {
         let both: String = "\(head)，\(krwText(s.krw)) 和 \(money(s.ntd))"
         guard let twd = s.twd else { return both }
-        return both + "，合起來約 \(money(twd))（照你填的匯率算）"
+        return both + "，合起來約 \(money(twd))（\(from)）"
     }
     if s.ntd > 0 {
         return "\(head)，一共 \(money(s.ntd))"
     }
     let krw: String = "\(head)，一共 \(krwText(s.krw))"
     guard let twd = s.twd, s.krw > 0 else { return krw }
-    return krw + "，約 \(money(twd))（照你填的匯率算）"
+    return krw + "，約 \(money(twd))（\(from)）"
 }
 
 /// 有韓元的那幾筆，但沒填匯率，換不成台幣

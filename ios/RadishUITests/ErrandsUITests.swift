@@ -1,6 +1,7 @@
 import XCTest
 
-/// 代購：從這趟標題下面的「代購」進去，加一樣、點一下勾買到、按復原退回還沒買。
+/// 代購：從旅程須知的「代購」進去，加一樣、點一下勾買到、按復原退回還沒買。
+/// 2026-12-15 起加一樣只問買什麼、誰託的，買什麼打完按鍵盤的完成就加進去（不用再按「加進代購」）。
 /// 用現有的場景 plan（出發前的一趟，沒有代購）開，不另外做場景。找、捲、點的寫法照 StopQCUITests。
 final class ErrandsUITests: RadishUITestCase {
     override var shotPrefix: String {
@@ -129,17 +130,22 @@ final class ErrandsUITests: RadishUITestCase {
     func test01加一樣_勾買到_復原() {
         openScene("plan")
         openGuide("代購")
-        see("errands-empty")
+        // 空的時候就是加一樣那張卡，只有買什麼、誰託的
+        see("errand-what")
         pause()
+        XCTAssertEqual(rows().count, 0)
+        XCTAssertFalse(byId("errand-qty").exists, "加一樣不該問幾個")
+        XCTAssertFalse(byId("errand-note").exists, "加一樣不該問備註")
         shot("代購-空的")
 
-        enter("errand-what", "面膜")
+        // 先寫誰託的，買什麼打完按完成就加進去
         enter("errand-who", "媽媽")
-        tapId("errand-add")
+        enter("errand-what", "面膜")
         pause()
-        XCTAssertTrue(rows().firstMatch.waitForExistence(timeout: 8), "加了一樣，列表沒有出現")
+        XCTAssertTrue(rows().firstMatch.waitForExistence(timeout: 8), "買什麼按了完成，沒有加進去")
         XCTAssertEqual(rows().count, 1)
-        XCTAssertFalse(byId("errands-empty").exists, "加了一樣，空白說明還在")
+        // 寫過的名字變成點選的，旁邊一顆「其他人」
+        XCTAssertTrue(see("errand-who-other").exists, "寫過名字之後，誰託的沒有變成點選")
         XCTAssertTrue(see("errands-left").label.contains("還差 1 樣"), "最上面沒有寫還差 1 樣")
         XCTAssertTrue(anyElements(containing: "媽媽").count > 0, "沒有照誰託的分組")
         shot("代購-加了一樣")

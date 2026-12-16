@@ -262,7 +262,7 @@ func bookOpenText(_ r: BookRow, _ today: String) -> String {
         return w.opened
     }
     if r.stage == BookStage.unknown && r.how != nil {
-        return bookHost(r.url) == nil ? "怎麼訂，在這趟點開這一站看" : "哪天\(w.open)沒查到，看下面的\(w.page)"
+        return bookHost(r.url) == nil ? "怎麼訂，在這趟點開這一站看" : "哪天\(w.open)沒查到"
     }
     guard r.stage == BookStage.notYet, let on = r.openOn else { return "\(w.time)還不知道" }
     let date: String = on == today ? "今天" : fmtDay(on)
@@ -285,15 +285,16 @@ func bookNote(_ r: BookRow, _ today: String) -> String {
     return first + "\n" + bookOpenText(r, today)
 }
 
-/// 這一段下面那句：有查到的、沒查到的，照實講。全是吃的講訂位頁，有票也有吃的兩個都講
-func bookFooter(_ rows: [BookRow]) -> String {
-    let known: Bool = rows.contains { (r: BookRow) -> Bool in r.how != nil }
+/// 這一段下面那一行：只在有查到怎麼訂的時候出現，一站都沒查到是 nil。
+/// 全是吃的講訂位頁，有票也有吃的兩個都講
+func bookFooter(_ rows: [BookRow]) -> String? {
+    let known: [BookRow] = rows.filter { (r: BookRow) -> Bool in r.how != nil }
+    if known.isEmpty { return nil }
     let pages: [String] = ["訂票頁", "訂位頁"].filter { (p: String) -> Bool in
-        rows.contains { (r: BookRow) -> Bool in bookWords(r.stop.c).page == p }
+        known.contains { (r: BookRow) -> Bool in bookWords(r.stop.c).page == p }
     }
     let page: String = pages.isEmpty ? "訂票頁" : pages.joined(separator: "、")
-    if known { return "訂好了，點左邊的圓圈標訂好了。查到的規則會變，訂之前再看一次\(page)。沒寫的就是還沒查到，要自己查。" }
-    return "訂好了，點左邊的圓圈標訂好了。怎麼訂、外國人訂不訂得到，還沒查到，要自己查。"
+    return "規則會變，訂之前以\(page)為準。"
 }
 
 /// 訂票頁的網站名。不是網址就是 nil
@@ -359,7 +360,7 @@ private func bookHasPhone(_ text: String) -> Bool {
     return text.range(of: "[0-9]{2,4}-[0-9]{3,4}-[0-9]{4}", options: .regularExpression) != nil
 }
 
-/// 沒有訂票頁、要打電話的：「打電話訂位，熱門日期 3 個月前開放」。號碼留在一站頁，這裡不寫。
+/// 沒有訂票頁、要打電話的：「打電話訂位，熱門日期 3 個月前開放」。這一句不帶號碼，號碼從 bookPhoneCall 拿。
 /// 有訂票頁、或資料沒寫電話的是 nil
 func bookPhoneText(_ r: BookRow) -> String? {
     guard bookHost(r.url) == nil, let how = r.how, bookHasPhone(how) else { return nil }
@@ -372,6 +373,16 @@ func bookPhoneText(_ r: BookRow) -> String? {
         parts.append(text)
     }
     return parts.joined(separator: "，")
+}
+
+/// 打電話訂的那一列（可以直接撥）：做什麼（打電話訂位）、號碼（照資料寫的，例 02-317-7061）、其他要講的。
+/// 有訂票頁、或資料沒寫電話的是 nil（跟 bookPhoneText 同一個條件）
+func bookPhoneCall(_ r: BookRow) -> (label: String, number: String, note: String?)? {
+    guard let text = bookPhoneText(r), let how = r.how else { return nil }
+    guard let hit = how.range(of: "[0-9]{2,4}-[0-9]{3,4}-[0-9]{4}", options: .regularExpression) else { return nil }
+    let bits: [String] = text.components(separatedBy: "，")
+    let rest: String = bits.dropFirst().joined(separator: "，")
+    return (label: bits.first ?? text, number: String(how[hit]), note: rest.isEmpty ? nil : rest)
 }
 
 /// 要先訂的照急迫排：
@@ -479,15 +490,16 @@ func recheckStops(_ trip: Trip, fact: (String) -> PlaceFact? = factOf) -> [Stop]
     return out
 }
 
-/// 出發前那幾天的橫幅：哪一站休館、哪幾站再查一次。都沒有就是 nil
+/// 出發前那幾天的橫幅：哪一站休館、哪幾站再查一次。都沒有就是 nil。
+/// head 是 false 就不寫開頭那句「還有 N 天出發。」（檢查這趟最上面那張卡已經寫了）
 func recheckText(
     _ trip: Trip, _ days: Int, fact: (String) -> PlaceFact? = factOf,
-    _ c: SeoulChecked = SeoulChecked.shared
+    _ c: SeoulChecked = SeoulChecked.shared, head: Bool = true
 ) -> String? {
     let closed: [String] = closedLines(trip, fact: fact, c)
     let left: [Stop] = recheckStops(trip, fact: fact)
     if closed.isEmpty && left.isEmpty { return nil }
-    var text: String = "還有 \(days) 天出發。"
+    var text: String = head ? "還有 \(days) 天出發。" : ""
     for line in closed { text += line + "。" }
     if !left.isEmpty {
         let names: [String] = left.map { (x: Stop) -> String in x.n }
@@ -552,13 +564,32 @@ func checkInfoOnly(_ id: String, _ start: String?, _ c: SeoulChecked = SeoulChec
     return rule.before.contains("不用辦")
 }
 
-/* ---------- 檢查這趟還剩什麼（2026-12-15 打底，先回空的） ---------- */
+/* ---------- 檢查這趟還剩什麼 ---------- */
 
-/// 過了公告期限、還沒打勾的檢查項，一條一句（例「K-ETA 要再查一次」）。句子用資料的原句（datedText），不寫新事實。
+/// 過了公告期限、還沒打勾的檢查項，一條一句（例「K-ETA 再查一次：免申請只公告到…」）。句子用資料的原句（DatedText.after），不寫新事實。
 /// start 是這趟到的那天（YYYY-MM-DD），checks 是打的勾（檢查項照 id 存，例 checks["c2"]）。
-/// 這趟頁、今日、檢查這趟把這幾句排在要先訂前面。打底先回空的
+/// 這趟頁、今日、檢查這趟把這幾句排在要先訂前面。沒有這趟、沒過期、打勾了、資料沒寫過期那句的都不回
 func lateCheckLines(_ start: String?, _ checks: [String: Bool], _ c: SeoulChecked = SeoulChecked.shared) -> [String] {
-    return []
+    return lateChecks(start, checks, c).map { (x: LateCheck) -> String in x.text }
+}
+
+/// 過了公告期限、還沒打勾的一條：哪一條、那一句、官方頁（資料有寫才有）
+struct LateCheck: Equatable, Sendable {
+    var id: String
+    var text: String
+    var url: String?
+}
+
+/// lateCheckLines 的完整版：檢查這趟頂上那一張要用 id 和官方頁
+func lateChecks(_ start: String?, _ checks: [String: Bool], _ c: SeoulChecked = SeoulChecked.shared) -> [LateCheck] {
+    guard let on = start else { return [] }
+    var out: [LateCheck] = []
+    for rule in c.dated where on > rule.until && checks[rule.id] != true {
+        let text: String = datedText(rule.id, "", on, c)
+        if text.isEmpty { continue }
+        out.append(LateCheck(id: rule.id, text: text, url: rule.url))
+    }
+    return out
 }
 
 /// 檢查這趟還剩幾件：還沒標訂好的站、要辦的、行李要帶的。只是說明的那條（checkInfoOnly）不算
@@ -568,9 +599,19 @@ struct CheckLeft: Equatable, Sendable {
     var pack: Int
 }
 
-/// 這趟還剩幾件沒做。today 有給就不算排在今天之前那幾天的站（同 unbookedOf）。打底先回 0
+/// 這趟還剩幾件沒做。today 有給就不算排在今天之前那幾天的站（同 unbookedOf）。
+/// list 是檢查表，平常用資料包的，測試可以換掉
 func checkLeft(
-    _ trip: Trip, _ checks: [String: Bool], today: String? = nil, _ c: SeoulChecked = SeoulChecked.shared
+    _ trip: Trip, _ checks: [String: Bool], today: String? = nil, _ c: SeoulChecked = SeoulChecked.shared,
+    list: [CheckItem] = CHECKLIST
 ) -> CheckLeft {
-    return CheckLeft(stops: 0, todo: 0, pack: 0)
+    var todo: Int = 0
+    var pack: Int = 0
+    for r in list where checks[r.id] != true && !checkInfoOnly(r.id, trip.start, c) {
+        switch r.group {
+        case .todo: todo += 1
+        case .pack: pack += 1
+        }
+    }
+    return CheckLeft(stops: unbookedOf(trip, checks, today: today).count, todo: todo, pack: pack)
 }

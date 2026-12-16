@@ -2623,18 +2623,20 @@
   {
    "id": "c1",
    "until": "9999-12-31",
-   "before": "每次入境都要填電子入境卡（免費）。你 {start}到，{minus3}起可以線上填",
+   "before": "每次入境都要填電子入境卡（免費）。你 {start}到，抵達前 72 小時內可以線上填",
    "after": "",
-   "source": "多家 2026 入境整理，未直接讀官方頁；官網 e-arrivalcard.go.kr"
+   "source": "多家 2026 入境整理，未直接讀官方頁；官網 e-arrivalcard.go.kr",
+   "url": "https://www.e-arrivalcard.go.kr"
   },
   {
    "id": "c2",
-   "until": "2026-12-31",
-   "before": "K-ETA 不用辦：台灣免申請到 2026/12/31，你 {start}到，在期限內",
-   "after": "K-ETA 再查一次：免申請只公告到 2026/12/31，你 {start}到",
+   "until": "2027-12-31",
+   "before": "K-ETA 不用辦：台灣免申請到 2027/12/31，你 {start}到，在期限內",
+   "after": "K-ETA 再查一次：免申請只公告到 2027/12/31，你 {start}到",
    "status": "看過官方頁",
-   "checked": "2026-11-25",
-   "source": "韓國外交部（駐台北代表部）公告 https://overseas.mofa.go.kr/tw-zh/brd/m_20387/view.do?page=1&amp=&seq=61；2027 年還沒公布，官方查詢 k-eta.go.kr"
+   "checked": "2026-12-16",
+   "source": "韓國外交部 2026-11-24 公告：法務部把暫時免申請延長到 2027/12/31，對象是「現在免申請的國家和地區」，那一頁沒有逐一列名 https://www.mofa.go.kr/ca-en/brd/m_5231/view.do?seq=761822；台灣原本就在免申請名單，依駐台北代表部公告（2026-11-25 讀的） https://overseas.mofa.go.kr/tw-zh/brd/m_20387/view.do?page=1&amp=&seq=61；官方查詢 k-eta.go.kr",
+   "url": "https://www.k-eta.go.kr"
   }
  ]
 }

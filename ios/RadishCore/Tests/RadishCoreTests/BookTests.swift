@@ -171,7 +171,7 @@ final class BookTests: XCTestCase {
         XCTAssertEqual(bookPlan(t, [:], "2026-11-25", fact: gardenFact), [])
         var d: AppState = AppState()
         d.trip = t
-        XCTAssertEqual(remindersOf(d, "2026-11-25", fact: gardenFact), [])
+        XCTAssertEqual(remindersOf(d, "2026-11-25", fact: gardenFact, checkItems: false), [])
     }
 
     func test那一列的字_一律寫台灣時間_最多兩行() throws {
@@ -206,11 +206,11 @@ final class BookTests: XCTestCase {
     func test下面那句_有資料和沒資料講的不一樣() {
         var t: Trip = bTrip()
         bPut(&t, 2, .am, bStop("g", "昌德宮與後苑"))
-        let known: String = bookFooter(bookPlan(t, [:], "2026-11-25", fact: gardenFact))
-        let none: String = bookFooter(bookPlan(t, [:], "2026-11-25", fact: noFact))
-        XCTAssertNotEqual(known, none)
-        XCTAssertTrue(none.contains("自己查"), none)
-        XCTAssertTrue(known.contains("自己查"), known)
+        // 2026-12-15：有查到怎麼訂才有那一行，而且只有一行；一站都沒查到就不寫
+        let known: String? = bookFooter(bookPlan(t, [:], "2026-11-25", fact: gardenFact))
+        let none: String? = bookFooter(bookPlan(t, [:], "2026-11-25", fact: noFact))
+        XCTAssertEqual(known, "規則會變，訂之前以訂票頁為準。")
+        XCTAssertNil(none)
     }
 
     func test訂票頁_只收網址() {
@@ -228,7 +228,7 @@ final class BookTests: XCTestCase {
     func test後苑第1天和第5天_都在開賣前15分鐘提醒() throws {
         let days: [(day: Int, on: String)] = [(day: 1, on: "2026-12-01"), (day: 5, on: "2026-12-05")]
         for x in days {
-            let list: [Reminder] = remindersOf(garden(x.day), "2026-11-25", fact: gardenFact)
+            let list: [Reminder] = remindersOf(garden(x.day), "2026-11-25", fact: gardenFact, checkItems: false)
             XCTAssertEqual(list.count, 1, "第 \(x.day) 天")
             let r: Reminder = try XCTUnwrap(list.first)
             XCTAssertEqual(r.on, x.on)
@@ -237,7 +237,7 @@ final class BookTests: XCTestCase {
     }
 
     func test開賣提醒的字() throws {
-        let r: Reminder = try XCTUnwrap(remindersOf(garden(2), "2026-11-25", fact: gardenFact).first)
+        let r: Reminder = try XCTUnwrap(remindersOf(garden(2), "2026-11-25", fact: gardenFact, checkItems: false).first)
         XCTAssertEqual(r.title, "昌德宮與後苑 9:00（台灣時間）開賣")
         XCTAssertEqual(r.body, "第 2 天 12/8（二）上午要去。到官網訂。")
         XCTAssertEqual(remindWhen(r), "12/2（三）早上 8:45（台灣時間）")
@@ -246,11 +246,11 @@ final class BookTests: XCTestCase {
     func test吃的講訂位_不講開賣和訂票頁() throws {
         var food: Stop = bStop("g", "Jungsik")
         food.c = .eat
-        let r: Reminder = try XCTUnwrap(remindersOf(oneTrip(2, food), "2026-11-25", fact: gardenFact).first)
+        let r: Reminder = try XCTUnwrap(remindersOf(oneTrip(2, food), "2026-11-25", fact: gardenFact, checkItems: false).first)
         XCTAssertEqual(r.title, "Jungsik 9:00（台灣時間）開放訂位")
         let day: BookInfo = BookInfo(how: "官網", opensDays: 6)
         let dayFact: (String) -> PlaceFact? = { (_: String) -> PlaceFact? in bFact(day) }
-        let plain: Reminder = try XCTUnwrap(remindersOf(oneTrip(2, food), "2026-11-25", fact: dayFact).first)
+        let plain: Reminder = try XCTUnwrap(remindersOf(oneTrip(2, food), "2026-11-25", fact: dayFact, checkItems: false).first)
         XCTAssertEqual(plain.title, "Jungsik今天開放訂位")
         XCTAssertTrue(plain.body.hasPrefix("幾點開放訂位還不知道。"), plain.body)
 
@@ -262,12 +262,12 @@ final class BookTests: XCTestCase {
         XCTAssertEqual(bookOpenText(after, "2026-12-05"), "已經可以訂位")
         let none: BookRow = try XCTUnwrap(bookPlan(t, [:], "2026-11-25", fact: noFact).first)
         XCTAssertEqual(bookOpenText(none, "2026-11-25"), "開放訂位時間還不知道")
-        let foodOnly: String = bookFooter(bookPlan(t, [:], "2026-11-25", fact: gardenFact))
+        let foodOnly: String = bookFooter(bookPlan(t, [:], "2026-11-25", fact: gardenFact)) ?? ""
         XCTAssertTrue(foodOnly.contains("訂位頁") && !foodOnly.contains("訂票頁"), foodOnly)
 
         // 有票也有吃的：兩個都講。看的照舊講開賣、訂票頁
         bPut(&t, 3, .am, bStop("h", "昌德宮與後苑"))
-        let both: String = bookFooter(bookPlan(t, [:], "2026-11-25", fact: gardenFact))
+        let both: String = bookFooter(bookPlan(t, [:], "2026-11-25", fact: gardenFact)) ?? ""
         XCTAssertTrue(both.contains("訂票頁、訂位頁"), both)
         XCTAssertEqual(bookWords(.sight).opened, "已經開賣")
         XCTAssertEqual(bookWords(.cafe).page, "訂位頁")
@@ -276,7 +276,7 @@ final class BookTests: XCTestCase {
     func test怎麼訂_已經是一句就照寫_沒寫就用網站名() throws {
         func body(_ b: BookInfo) -> String {
             let fact: (String) -> PlaceFact? = { (_: String) -> PlaceFact? in bFact(b) }
-            return remindersOf(garden(2), "2026-11-25", fact: fact).first?.body ?? ""
+            return remindersOf(garden(2), "2026-11-25", fact: fact, checkItems: false).first?.body ?? ""
         }
         let full: BookInfo = BookInfo(how: "官網預約，每人 10 張。", opensDays: 6, opensAt: "10:00")
         XCTAssertTrue(body(full).hasSuffix("要去。官網預約，每人 10 張。"), body(full))
@@ -301,7 +301,7 @@ final class BookTests: XCTestCase {
     func test韓國半夜開賣_提醒落在台灣前一天晚上() throws {
         let b: BookInfo = BookInfo(how: "官網", opensDays: 7, opensAt: "00:10")
         let fact: (String) -> PlaceFact? = { (_: String) -> PlaceFact? in bFact(b) }
-        let r: Reminder = try XCTUnwrap(remindersOf(garden(2), "2026-11-25", fact: fact).first)
+        let r: Reminder = try XCTUnwrap(remindersOf(garden(2), "2026-11-25", fact: fact, checkItems: false).first)
         // 韓國 12/1 00:10＝台灣 11/30 23:10，前 15 分鐘是 22:55
         XCTAssertEqual(r.on, "2026-11-30")
         XCTAssertEqual(r.at, taiwanSeconds("2026-11-30", 22 * 60 + 55))
@@ -316,12 +316,12 @@ final class BookTests: XCTestCase {
     func test有開賣日沒有幾點_那天早上九點() throws {
         let b: BookInfo = BookInfo(how: "官網", opensDays: 6)
         let fact: (String) -> PlaceFact? = { (_: String) -> PlaceFact? in bFact(b) }
-        let list: [Reminder] = remindersOf(garden(2), "2026-11-25", fact: fact)
+        let list: [Reminder] = remindersOf(garden(2), "2026-11-25", fact: fact, checkItems: false)
         XCTAssertEqual(list.count, 1)
         XCTAssertEqual(list.first?.on, "2026-12-02")
         XCTAssertNil(list.first?.at)
         // 那天早上九點過了：併進明天那一則
-        let late: [Reminder] = remindersOf(garden(2), "2026-12-02", now: tw("2026-12-02", "9:01"), fact: fact, zone: TAIPEI)
+        let late: [Reminder] = remindersOf(garden(2), "2026-12-02", now: tw("2026-12-02", "9:01"), fact: fact, zone: TAIPEI, checkItems: false)
         XCTAssertEqual(late.count, 1)
         XCTAssertEqual(late.first?.on, "2026-12-03")
         XCTAssertEqual(late.first?.id, "0-all")
@@ -331,13 +331,13 @@ final class BookTests: XCTestCase {
         // 8:45 過了、9:00 還沒到：開賣前那則不排了，也不會變成沒有提醒
         let edges: [String] = ["8:45", "8:50", "9:00", "20:00"]
         for at in edges {
-            let list: [Reminder] = remindersOf(garden(2), "2026-12-02", now: tw("2026-12-02", at), fact: gardenFact)
+            let list: [Reminder] = remindersOf(garden(2), "2026-12-02", now: tw("2026-12-02", at), fact: gardenFact, checkItems: false)
             XCTAssertEqual(list.count, 1, at)
             XCTAssertNil(list.first?.at, at)
             XCTAssertEqual(list.first?.on, "2026-12-03", at)
             XCTAssertTrue(list.first?.body.contains("昌德宮與後苑") ?? false, at)
         }
-        let early: [Reminder] = remindersOf(garden(2), "2026-12-02", now: tw("2026-12-02", "8:44"), fact: gardenFact)
+        let early: [Reminder] = remindersOf(garden(2), "2026-12-02", now: tw("2026-12-02", "8:44"), fact: gardenFact, checkItems: false)
         XCTAssertEqual(early.first?.at, taiwanSeconds("2026-12-02", 8 * 60 + 45))
     }
 
@@ -348,7 +348,7 @@ final class BookTests: XCTestCase {
         bPut(&t, 3, .am, bStop("y", "韓定食"))
         var d: AppState = AppState()
         d.trip = t
-        let list: [Reminder] = remindersOf(d, "2026-11-16", fact: gardenFact)
+        let list: [Reminder] = remindersOf(d, "2026-11-16", fact: gardenFact, checkItems: false)
         XCTAssertEqual(list.count, 2)
         let all: Reminder = try XCTUnwrap(list.first)
         XCTAssertEqual(all.on, "2026-11-30")
@@ -360,7 +360,7 @@ final class BookTests: XCTestCase {
     func test勾了_拔了_已經出發_都不排() {
         var checked: AppState = garden(2)
         checked.checks["b_g"] = true
-        XCTAssertEqual(remindersOf(checked, "2026-11-25", fact: gardenFact), [])
+        XCTAssertEqual(remindersOf(checked, "2026-11-25", fact: gardenFact, checkItems: false), [])
         var pulled: AppState = garden(2)
         if var t = pulled.trip, let x = findItem(t, "g") {
             t.slots[x.si].items[x.ii].status = .pulled
@@ -368,28 +368,28 @@ final class BookTests: XCTestCase {
         } else {
             XCTFail("找不到那一站")
         }
-        XCTAssertEqual(remindersOf(pulled, "2026-11-25", fact: gardenFact), [])
-        XCTAssertEqual(remindersOf(garden(5), "2026-12-07", fact: gardenFact), [], "出發那天")
-        XCTAssertEqual(remindersOf(garden(5), "2027-01-01", fact: gardenFact), [], "早就回來了")
-        XCTAssertEqual(remindersOf(AppState(), "2026-11-25", fact: gardenFact), [], "沒有這趟")
+        XCTAssertEqual(remindersOf(pulled, "2026-11-25", fact: gardenFact, checkItems: false), [])
+        XCTAssertEqual(remindersOf(garden(5), "2026-12-07", fact: gardenFact, checkItems: false), [], "出發那天")
+        XCTAssertEqual(remindersOf(garden(5), "2027-01-01", fact: gardenFact, checkItems: false), [], "早就回來了")
+        XCTAssertEqual(remindersOf(AppState(), "2026-11-25", fact: gardenFact, checkItems: false), [], "沒有這趟")
     }
 
     func test明天就出發_開賣過了的沒有提醒() {
-        XCTAssertEqual(remindersOf(garden(1), "2026-12-06", fact: gardenFact), [])
+        XCTAssertEqual(remindersOf(garden(1), "2026-12-06", fact: gardenFact, checkItems: false), [])
     }
 
     func test其他排好的也提醒_收起來的不提醒_同名同日分得開() throws {
         var d: AppState = garden(2)
         let trip: Trip = try XCTUnwrap(d.trip)
         d.shelf = [Shelved(id: "s1", trip: trip), Shelved(id: "s2", trip: trip, shut: true)]
-        let list: [Reminder] = remindersOf(remindState(d), "2026-11-25", fact: gardenFact)
+        let list: [Reminder] = remindersOf(remindState(d), "2026-11-25", fact: gardenFact, checkItems: false)
         XCTAssertEqual(list.count, 2, "收起來的那趟不算")
         XCTAssertEqual(list.first?.title, list.last?.title)
         XCTAssertEqual(list.first?.on, list.last?.on)
         XCTAssertNotEqual(list.first?.id, list.last?.id)
         // 架上那趟的勾選跟著自己那一趟
         d.shelf[0].checks["b_g"] = true
-        XCTAssertEqual(remindersOf(remindState(d), "2026-11-25", fact: gardenFact).count, 1)
+        XCTAssertEqual(remindersOf(remindState(d), "2026-11-25", fact: gardenFact, checkItems: false).count, 1)
     }
 
     func test同一趟同一站排兩次_提醒分得開() {
@@ -398,7 +398,7 @@ final class BookTests: XCTestCase {
         bPut(&t, 2, .pm, bStop("g", "昌德宮與後苑"))
         var d: AppState = AppState()
         d.trip = t
-        let ids: [String] = remindersOf(d, "2026-11-25", fact: gardenFact).map { (r: Reminder) -> String in r.id }
+        let ids: [String] = remindersOf(d, "2026-11-25", fact: gardenFact, checkItems: false).map { (r: Reminder) -> String in r.id }
         XCTAssertEqual(ids.count, 2)
         XCTAssertEqual(Set(ids).count, 2)
     }
@@ -415,7 +415,7 @@ final class BookTests: XCTestCase {
             let n: Int = Int(id.dropFirst()) ?? 0
             return bFact(BookInfo(how: "官網", opensDays: n, opensAt: "10:00"))
         }
-        let list: [Reminder] = remindersOf(d, "2026-10-01", fact: fact)
+        let list: [Reminder] = remindersOf(d, "2026-10-01", fact: fact, checkItems: false)
         XCTAssertEqual(list.count, 40)
         XCTAssertTrue(list.first?.title.hasPrefix("站50 ") ?? false)
         XCTAssertTrue(list.last?.title.hasPrefix("站11 ") ?? false)
@@ -432,7 +432,7 @@ final class BookTests: XCTestCase {
     }
 
     func test最晚決定日_那天早上九點提醒_不保證() throws {
-        let list: [Reminder] = remindersOf(garden(2), "2026-11-25", fact: decideFact(3, 6))
+        let list: [Reminder] = remindersOf(garden(2), "2026-11-25", fact: decideFact(3, 6), checkItems: false)
         XCTAssertEqual(list.count, 2)
         let r: Reminder = try XCTUnwrap(list.last)
         XCTAssertEqual(r.on, "2026-12-05")
@@ -444,21 +444,21 @@ final class BookTests: XCTestCase {
     func test最晚決定日_二手資料不說是官方頁() throws {
         let b: BookInfo = BookInfo(how: "官網", decideDays: 3)
         let fact: (String) -> PlaceFact? = { (_: String) -> PlaceFact? in bFact(b, status: .second) }
-        let list: [Reminder] = remindersOf(garden(2), "2026-11-25", fact: fact)
+        let list: [Reminder] = remindersOf(garden(2), "2026-11-25", fact: fact, checkItems: false)
         let r: Reminder = try XCTUnwrap(list.last)
         XCTAssertEqual(r.on, "2026-12-05")
         XCTAssertFalse(r.body.contains("官方頁"), r.body)
     }
 
     func test最晚決定日跟開賣同一天_只留開賣那則() {
-        let list: [Reminder] = remindersOf(garden(2), "2026-11-25", fact: decideFact(6, 6))
+        let list: [Reminder] = remindersOf(garden(2), "2026-11-25", fact: decideFact(6, 6), checkItems: false)
         XCTAssertEqual(list.count, 1)
         XCTAssertNotNil(list.first?.at)
     }
 
     func test最晚決定日過了或勾了_不提醒() {
         func decides(_ d: AppState, _ today: String, _ at: String) -> Int {
-            let list: [Reminder] = remindersOf(d, today, now: tw(today, at), fact: decideFact(3, 6), zone: TAIPEI)
+            let list: [Reminder] = remindersOf(d, today, now: tw(today, at), fact: decideFact(3, 6), zone: TAIPEI, checkItems: false)
             return list.filter { (r: Reminder) -> Bool in r.id.contains("decide") }.count
         }
         XCTAssertEqual(decides(garden(2), "2026-12-04", "20:00"), 1)
@@ -473,29 +473,29 @@ final class BookTests: XCTestCase {
     func test旅途中_開賣和最後決定日還沒到的提醒還在_整趟走完就沒有() throws {
         // 12/7 到 12/11。第 5 天 12/11 要去：12/9 開賣、12/10 最後決定
         let fact: (String) -> PlaceFact? = decideFact(1, 2)
-        let list: [Reminder] = remindersOf(garden(5), "2026-12-08", fact: fact)
+        let list: [Reminder] = remindersOf(garden(5), "2026-12-08", fact: fact, checkItems: false)
         XCTAssertEqual(list.count, 2, "旅途第 2 天，兩則都還在")
         XCTAssertEqual(list.first?.at, taiwanSeconds("2026-12-09", 8 * 60 + 45))
         let decide: Reminder = try XCTUnwrap(list.last)
         XCTAssertEqual(decide.on, "2026-12-10")
         XCTAssertNil(decide.at)
-        XCTAssertEqual(remindersOf(garden(5), "2026-12-07", fact: fact).count, 2, "出發那天")
+        XCTAssertEqual(remindersOf(garden(5), "2026-12-07", fact: fact, checkItems: false).count, 2, "出發那天")
         // 開賣過了只剩最後決定日，不會多出合併那一則
-        let later: [Reminder] = remindersOf(garden(5), "2026-12-09", now: tw("2026-12-09", "20:00"), fact: fact)
+        let later: [Reminder] = remindersOf(garden(5), "2026-12-09", now: tw("2026-12-09", "20:00"), fact: fact, checkItems: false)
         XCTAssertEqual(later, [decide])
         // 勾了就沒有
         var checked: AppState = garden(5)
         checked.checks["b_g"] = true
-        XCTAssertEqual(remindersOf(checked, "2026-12-08", fact: fact), [])
+        XCTAssertEqual(remindersOf(checked, "2026-12-08", fact: fact, checkItems: false), [])
         // 最後一天還算在旅途中，隔天才是走完
         let last: (String) -> PlaceFact? = decideFact(0, 2)
-        XCTAssertEqual(remindersOf(garden(5), "2026-12-11", now: tw("2026-12-11", "8:00"), fact: last).count, 1)
-        XCTAssertEqual(remindersOf(garden(5), "2026-12-12", fact: last), [])
+        XCTAssertEqual(remindersOf(garden(5), "2026-12-11", now: tw("2026-12-11", "8:00"), fact: last, checkItems: false).count, 1)
+        XCTAssertEqual(remindersOf(garden(5), "2026-12-12", fact: last, checkItems: false), [])
         // 走完了：就算資料寫的日子還沒到也不提醒（去的那天排在行程外面）
         var odd: AppState = garden(5)
         odd.trip?.days = 1
-        XCTAssertEqual(remindersOf(odd, "2026-12-07", fact: fact).count, 2)
-        XCTAssertEqual(remindersOf(odd, "2026-12-08", fact: fact), [])
+        XCTAssertEqual(remindersOf(odd, "2026-12-07", fact: fact, checkItems: false).count, 2)
+        XCTAssertEqual(remindersOf(odd, "2026-12-08", fact: fact, checkItems: false), [])
     }
 
     /* ---------- 出發前再查一次 ---------- */
@@ -646,5 +646,105 @@ final class BookTests: XCTestCase {
         XCTAssertFalse(datedLate("c2", nil, dated))
         XCTAssertFalse(datedLate("c1", "2027-01-01", dated))
         XCTAssertFalse(datedLate("c9", "2027-01-01", dated))
+    }
+
+    /* ---------- 還沒標訂好的：給了今天就不算過了的日子 ---------- */
+
+    func test還沒標訂好的_給了今天就不算過了那天的站() {
+        var t: Trip = bTrip()
+        bPut(&t, 1, .am, bStop("a", "第一天的"))
+        bPut(&t, 3, .am, bStop("b", "第三天的"))
+        func ids(_ today: String?) -> [String] {
+            return unbookedOf(t, [:], today: today).map { (x: Stop) -> String in x.id }
+        }
+        XCTAssertEqual(ids(nil), ["a", "b"], "沒給今天，跟原本一樣全算")
+        XCTAssertEqual(ids("2026-11-25"), ["a", "b"], "還沒出發")
+        XCTAssertEqual(ids("2026-12-07"), ["a", "b"], "第 1 天當天還算")
+        XCTAssertEqual(ids("2026-12-09"), ["b"], "第 1 天過了；第 3 天當天還算")
+        XCTAssertEqual(ids("2026-12-10"), [])
+        XCTAssertEqual(unbookedOf(t, ["b_b": true], today: "2026-12-08").count, 0, "標訂好了的本來就不算")
+    }
+
+    /* ---------- 檢查表的提醒：電子入境卡、過了公告期限要再查的 ---------- */
+
+    private let cardData: SeoulChecked = SeoulChecked(
+        checked: "2026-12-16", facts: [:], drop: [], add: [], lunar: [:], holidays: [],
+        dated: [
+            DatedText(
+                id: "c1", until: "9999-12-31", before: "你 {start}到，抵達前 72 小時內可以線上填", after: "",
+                url: "https://www.e-arrivalcard.go.kr"),
+            DatedText(
+                id: "c2", until: "2026-12-31", before: "K-ETA 不用辦", after: "K-ETA 再查一次，你 {start}到",
+                url: "https://www.k-eta.go.kr"),
+        ])
+
+    private func plainState(_ start: String) -> AppState {
+        var d: AppState = AppState()
+        d.trip = bTrip(start)
+        return d
+    }
+
+    func test入境卡_抵達前2天早上九點提醒_內文用資料原句加官網() throws {
+        let list: [Reminder] = remindersOf(plainState("2026-12-07"), "2026-11-25", fact: noFact, zone: TAIPEI, cardData)
+        XCTAssertEqual(list.count, 1)
+        let r: Reminder = try XCTUnwrap(list.first)
+        XCTAssertEqual(r.id, "0-check-c1")
+        XCTAssertEqual(r.on, "2026-12-05", "12/7 到，前 2 天")
+        XCTAssertNil(r.at, "手機當地早上九點")
+        XCTAssertEqual(r.title, "首爾 5 天・12/7（一）出發，電子入境卡可以填了")
+        XCTAssertEqual(r.body, "你 12/7（一）到，抵達前 72 小時內可以線上填。官網 e-arrivalcard.go.kr。")
+        XCTAssertEqual(remindWhen(r), "12/5（六）早上 9 點")
+    }
+
+    func test入境卡_打勾了_過了九點_出發了_都不提醒() {
+        var done: AppState = plainState("2026-12-07")
+        done.checks["c1"] = true
+        XCTAssertEqual(remindersOf(done, "2026-11-25", fact: noFact, zone: TAIPEI, cardData), [])
+        let d: AppState = plainState("2026-12-07")
+        let early: [Reminder] = remindersOf(
+            d, "2026-12-05", now: tw("2026-12-05", "8:59"), fact: noFact, zone: TAIPEI, cardData)
+        XCTAssertEqual(early.count, 1)
+        let late: [Reminder] = remindersOf(
+            d, "2026-12-05", now: tw("2026-12-05", "9:01"), fact: noFact, zone: TAIPEI, cardData)
+        XCTAssertEqual(late, [])
+        XCTAssertEqual(remindersOf(d, "2026-12-07", fact: noFact, zone: TAIPEI, cardData), [], "出發那天")
+        XCTAssertEqual(remindersOf(d, "2026-11-25", fact: noFact, zone: TAIPEI, checkItems: false, cardData), [])
+    }
+
+    func test過了公告期限的KETA_出發前七天一則_打勾了就沒有() throws {
+        let d: AppState = plainState("2027-01-10")
+        let list: [Reminder] = remindersOf(d, "2026-12-20", fact: noFact, zone: TAIPEI, cardData)
+        XCTAssertEqual(list.map { (r: Reminder) -> String in r.id }, ["0-late-c2", "0-check-c1"], "照時間先後")
+        let late: Reminder = try XCTUnwrap(list.first)
+        XCTAssertEqual(late.on, "2027-01-03")
+        XCTAssertEqual(late.body, "K-ETA 再查一次，你 1/10（日）到。官網 k-eta.go.kr。")
+        // 不到七天：明天
+        let soon: [Reminder] = remindersOf(d, "2027-01-06", fact: noFact, zone: TAIPEI, cardData)
+        XCTAssertEqual(soon.first?.id, "0-late-c2")
+        XCTAssertEqual(soon.first?.on, "2027-01-07")
+        var done: AppState = d
+        done.checks["c2"] = true
+        let ids: [String] = remindersOf(done, "2026-12-20", fact: noFact, zone: TAIPEI, cardData).map { (r: Reminder) -> String in r.id }
+        XCTAssertEqual(ids, ["0-check-c1"])
+        // 期限內到的不用再查
+        let inTime: [Reminder] = remindersOf(plainState("2026-12-30"), "2026-12-10", fact: noFact, zone: TAIPEI, cardData)
+        XCTAssertEqual(inTime.map { (r: Reminder) -> String in r.id }, ["0-check-c1"])
+    }
+
+    /* ---------- 匯率：沒填先用估的 ---------- */
+
+    func test沒填匯率用估的_填了用自己的() {
+        XCTAssertEqual(rateInUse(nil).rate, EST_RATE)
+        XCTAssertFalse(rateInUse(nil).own)
+        XCTAssertFalse(rateInUse(0).own, "0 當成沒填")
+        XCTAssertEqual(rateInUse(25.5).rate, 25.5)
+        XCTAssertTrue(rateInUse(25.5).own)
+        XCTAssertEqual(rateDayText("2026-11-14"), "11/14")
+        XCTAssertEqual(rateFromText(false), "照估的匯率算")
+        var t: Trip = bTrip()
+        addSpend(&t, 12000, "煎餅")
+        let est: SpendSum = spendSum(t.spend ?? [], rateInUse(t.rate).rate)
+        XCTAssertEqual(spendSumText(est, own: false), "1 筆，一共 ₩ 12,000，約 NT$ 276（照估的匯率算）")
+        XCTAssertEqual(spendSumText(est), "1 筆，一共 ₩ 12,000，約 NT$ 276（照你填的匯率算）", "沒說就是自己填的，跟原本一樣")
     }
 }

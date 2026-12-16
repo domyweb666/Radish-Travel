@@ -1,6 +1,8 @@
 // 代購（推進頁）：朋友家人託這趟幫買的東西。照誰託的分組，點一下勾買到；可以加、改、刪，都能復原。
 // 跟檢查這趟、須知、花費同一層，從這趟標題下面的「代購」進來；總覽頁做好之後收進總覽。
 // 規則在 RadishCore 的 Errands.swift。不算進花費，畫面上也不出現價錢加總。mobile/ 沒有對應的檔。
+// 2026-12-15（.uiux/07-實用與體驗 P7）：「加一樣」放最上面，只問買什麼、誰託的（幾個、備註按「改」才有）；
+// 買什麼打完按鍵盤的完成就加進去，誰託的留著；誰託的用寫過的名字點選，新的人點「其他人」。
 import SwiftUI
 
 /// 輸入框的字數上限：超過就切掉。回 nil 是沒超過
@@ -55,7 +57,7 @@ struct ErrandsScreen: View {
         }
     }
 
-    /// 最上面一行還差幾樣，再來每個人一組，最後是加一樣
+    /// 最上面一行還差幾樣，再來加一樣，下面每個人一組。還沒有東西時就只有加一樣那張卡
     @ViewBuilder
     private func content(_ trip: Trip) -> some View {
         let list: [Errand] = trip.errands ?? []
@@ -65,20 +67,10 @@ struct ErrandsScreen: View {
                 .padding(.top, embedded ? 0 : -T.Space.s4)
                 .accessibilityIdentifier("errands-left")
         }
-        if list.isEmpty {
-            DomyEmptyState(
-                icon: IconPaths.tabBasket,
-                title: "還沒有要幫買的",
-                message: "朋友家人託你買的東西記在這裡，買到了點一下打勾。"
-            )
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("errands-empty")
-        } else {
-            ForEach(errandGroups(list), id: \.who) { (g: ErrandGroup) in
-                groupSection(g, names)
-            }
-        }
         addCard(names)
+        ForEach(errandGroups(list), id: \.who) { (g: ErrandGroup) in
+            groupSection(g, names)
+        }
     }
 
     /// 一個人一組。正在改的那一列換成改的那幾格
@@ -94,12 +86,12 @@ struct ErrandsScreen: View {
         }
     }
 
-    /// 加一樣：買什麼一定要寫，其他可以不填
+    /// 加一樣：只問買什麼、誰託的。買什麼打完按完成就加進去；幾個、備註加完按「改」才有
     private func addCard(_ names: [String]) -> some View {
         Card {
             DomyText("加一樣", .headline)
                 .accessibilityAddTraits(.isHeader)
-            ErrandFields(draft: $draft, names: names, tag: "errand")
+            ErrandFields(draft: $draft, names: names, tag: "errand", full: false, onSubmit: { add() })
             DomyButton("加進代購", disabled: draftBlank(draft), fullWidth: true) {
                 add()
             }
@@ -110,7 +102,7 @@ struct ErrandsScreen: View {
     /// 改一列：存起來、刪掉、不改了
     private func editor(_ x: Errand, _ names: [String]) -> some View {
         VStack(alignment: .leading, spacing: T.Space.s3) {
-            ErrandFields(draft: $edit, names: names, tag: "errand-change")
+            ErrandFields(draft: $edit, names: names, tag: "errand-change", full: true, onSubmit: nil)
             PairLayout(spacing: T.Space.s2) {
                 DomyButton("存起來", variant: .secondary, size: .compact, disabled: draftBlank(edit), fullWidth: true) {
                     saveEdit(x)
@@ -225,10 +217,7 @@ private struct ErrandRow: View {
 
     private var rowContent: some View {
         HStack(alignment: .top, spacing: T.Space.s3) {
-            Image(systemName: x.done ? "checkmark.circle.fill" : "circle")
-                .font(T.TypeScale.title2.font)
-                .foregroundStyle(x.done ? C.accent : C.fieldBorder)
-                .accessibilityHidden(true)
+            CheckCircle(checked: x.done)
             VStack(alignment: .leading, spacing: T.Space.s1) {
                 DomyText(x.what, .body, tone: whatTone)
                 if let note = errandNote(x) {
@@ -244,30 +233,50 @@ private struct ErrandRow: View {
     }
 }
 
-/// 加一樣、改一樣共用的幾格：買什麼、誰託的（寫過的名字點一下就填好）、幾個、備註。
+/// 加一樣、改一樣共用的幾格：買什麼、誰託的；full 是 true（改一樣）才有幾個、備註。
+/// 誰託的：寫過的名字點一下就選好，新的人點「其他人」才出現輸入框；一個名字都還沒寫過就直接是輸入框。
 /// tag 是無障礙識別碼的開頭，UI 測試用
 private struct ErrandFields: View {
     @Binding var draft: ErrandDraft
     let names: [String]
     let tag: String
+    let full: Bool
+    /// 買什麼那一格按了鍵盤的完成。nil 就只收鍵盤
+    let onSubmit: (() -> Void)?
+    /// 點了「其他人」：出現輸入框打新的名字
+    @State private var other: Bool = false
+
+    init(draft: Binding<ErrandDraft>, names: [String], tag: String, full: Bool, onSubmit: (() -> Void)?) {
+        self._draft = draft
+        self.names = names
+        self.tag = tag
+        self.full = full
+        self.onSubmit = onSubmit
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s3) {
-            DomyTextField("買什麼", text: $draft.what, placeholder: "例如：面膜")
+            DomyTextField("買什麼", text: $draft.what, placeholder: "例如：面膜", onSubmit: onSubmit)
                 .accessibilityIdentifier("\(tag)-what")
                 .onChange(of: draft.what) { (_: String, text: String) in
                     if let cut = cutOver(text, ERRAND_WHAT_MAX) { draft.what = cut }
                 }
             whoField
-            Stepper(value: $draft.qty, in: 1...ERRAND_QTY_MAX) {
-                DomyText("幾個：\(draft.qty)", numeric: true)
-            }
-            .accessibilityIdentifier("\(tag)-qty")
-            DomyTextField("備註（可以不填）", text: $draft.note, placeholder: "例如：顏色、尺寸、在哪買")
-                .accessibilityIdentifier("\(tag)-note")
-                .onChange(of: draft.note) { (_: String, text: String) in
-                    if let cut = cutOver(text, ERRAND_NOTE_MAX) { draft.note = cut }
+            if full {
+                Stepper(value: $draft.qty, in: 1...ERRAND_QTY_MAX) {
+                    DomyText("幾個：\(draft.qty)", numeric: true)
                 }
+                .accessibilityIdentifier("\(tag)-qty")
+                DomyTextField("備註（可以不填）", text: $draft.note, placeholder: "例如：顏色、尺寸、在哪買")
+                    .accessibilityIdentifier("\(tag)-note")
+                    .onChange(of: draft.note) { (_: String, text: String) in
+                        if let cut = cutOver(text, ERRAND_NOTE_MAX) { draft.note = cut }
+                    }
+            }
+        }
+        // 新的名字加進去之後變成膠囊，輸入框收回去
+        .onChange(of: names) { (_: [String], _: [String]) in
+            other = false
         }
     }
 
@@ -275,22 +284,44 @@ private struct ErrandFields: View {
         return draft.who.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// 要不要畫打名字的輸入框
+    private var typing: Bool {
+        return names.isEmpty || other
+    }
+
     private var whoField: some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
-            DomyTextField("誰託的（可以不填）", text: $draft.who, placeholder: "例如：媽媽")
+            if !names.isEmpty {
+                DomyText("誰託的（可以不選）", .subheadline, weight: .semibold)
+                ChipRow {
+                    ForEach(names, id: \.self) { (name: String) in
+                        Chip(name, selected: !other && whoTyped == name, onSurface: true) {
+                            pick(name)
+                        }
+                    }
+                    Chip("其他人", selected: other, onSurface: true) {
+                        other.toggle()
+                        draft.who = ""
+                    }
+                    .accessibilityIdentifier("\(tag)-who-other")
+                }
+            }
+            if typing {
+                DomyTextField(
+                    names.isEmpty ? "誰託的（可以不填）" : "其他人的名字", text: $draft.who, placeholder: "例如：媽媽"
+                )
                 .accessibilityIdentifier("\(tag)-who")
                 .onChange(of: draft.who) { (_: String, text: String) in
                     if let cut = cutOver(text, ERRAND_WHO_MAX) { draft.who = cut }
                 }
-            if !names.isEmpty {
-                ChipRow {
-                    ForEach(names, id: \.self) { (name: String) in
-                        Chip(name, selected: whoTyped == name, onSurface: true) {
-                            draft.who = name
-                        }
-                    }
-                }
             }
         }
+    }
+
+    /// 點名字：選這個人；已經選了再點一次就不選
+    private func pick(_ name: String) {
+        let same: Bool = !other && whoTyped == name
+        other = false
+        draft.who = same ? "" : name
     }
 }

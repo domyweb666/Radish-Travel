@@ -1,6 +1,7 @@
 // 原本「行前」分頁的四段共用的小元件。四段現在拆到推進頁（TripPages.swift）：
 // 出發前 → 檢查這趟（PrepBefore）、在當地和回程 → 須知（PrepThere、PrepBack）、花費 → 花費（PrepCost）。
 // 每一條只留一行短的核對狀態；完整的來源收在「看每一條的來源」。
+// 2026-12-15：還沒核對的不再一條一條寫「未核對」，改成段落標題下面一行（PREP_UNCHECKED_HINT），進來第一眼就看得到。
 // 對應 mobile/src/screens/PrepScreen.tsx。
 import SwiftUI
 
@@ -12,6 +13,21 @@ func prepFactShort(_ f: Fact) -> String {
         return "\(statusWord(f.status))・\(f.checked)"
     }
     return "\(statusWord(f.status))・\(m)/\(d)"
+}
+
+/// 還沒核對的那幾條共用的一句，放在段落標題下面第一行
+let PREP_UNCHECKED_HINT: String = "沒寫來源的是先整理的提醒，還沒核對。"
+
+/// 列上的小字：核對過的寫「二手資料・11/14」，還沒核對的不寫（那一段標題下面統一講）
+func prepRowNote(_ f: Fact) -> String? {
+    if f.checked.isEmpty { return nil }
+    return prepFactShort(f)
+}
+
+/// 這一段要不要放 PREP_UNCHECKED_HINT：裡面有還沒核對的才放
+func prepMixedHint(_ facts: [Fact]) -> String? {
+    let blank: Int = facts.filter { (f: Fact) -> Bool in f.checked.isEmpty }.count
+    return blank > 0 ? PREP_UNCHECKED_HINT : nil
 }
 
 func prepFactFull(_ f: Fact) -> String {
@@ -80,6 +96,75 @@ struct PrepSourcesButton: View {
     }
 }
 
+/// 旅程須知裡的一段：標題、標題下面一行小字（hint，nil 不畫）、一張白卡。
+/// DomySection 的小字只能放在卡片下面；還沒核對這種要先講的放標題下面，所以包一層
+struct PrepSection<Content: View>: View {
+    let title: String
+    let hint: String?
+    let footer: String?
+    @ViewBuilder var content: Content
+
+    init(_ title: String, hint: String? = nil, footer: String? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.hint = hint
+        self.footer = footer
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.Space.s2) {
+            DomyText(title, .title3, numeric: true)
+                .padding(.horizontal, T.Space.s1)
+                .accessibilityAddTraits(.isHeader)
+            if let hint {
+                DomyText(hint, .footnote, tone: .secondary)
+                    .padding(.horizontal, T.Space.s1)
+            }
+            DomySection(footer: footer) {
+                content
+            }
+        }
+    }
+}
+
+/// 收起來的一列：左邊一句，右邊「展開」（打開之後是「收起」）。放在 DomySection 裡當一列。
+/// 展開會推動下面一整片，action 裡用 withAnimation(Motion.expand)
+struct PrepFoldRow: View {
+    let line: String
+    let open: Bool
+    let identifier: String
+    let action: () -> Void
+
+    init(_ line: String, open: Bool, identifier: String, action: @escaping () -> Void) {
+        self.line = line
+        self.open = open
+        self.identifier = identifier
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: T.Space.s3) {
+                DomyText(line, .body).fillLeading()
+                DomyText(open ? "收起" : "展開", .body, tone: .strong, lines: 1)
+                    .fixedSize()
+            }
+            .padding(.vertical, T.Space.s3)
+            .frame(minHeight: T.Size.row)
+            .padding(.horizontal, T.Space.s4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowPressStyle())
+        .padding(.horizontal, -T.Space.s4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(line)
+        .accessibilityValue(open ? "已展開" : "收起來了")
+        .accessibilityHint(open ? "收起來" : "展開")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 struct PrepFactList: View {
     let title: String
     let facts: [Fact]
@@ -92,22 +177,25 @@ struct PrepFactList: View {
     }
 
     var body: some View {
-        DomySection(title, footer: footer) {
+        PrepSection(title, hint: prepMixedHint(facts), footer: footer) {
             ForEach(Array(facts.enumerated()), id: \.offset) { _, r in
-                TextRow(r.text, note: prepNote(prepFactShort(r)))
+                TextRow(r.text, note: prepRowNote(r))
             }
         }
     }
 }
 
+/// 吃的、買的一段。hint 是標題下面那一行（例：整段都還沒核對）；沒有標題就只有一張白卡
 struct PrepPickList: View {
-    let title: String
+    let title: String?
     let items: [Tip]
+    var hint: String?
     var footer: String?
 
-    init(title: String, items: [Tip], footer: String? = nil) {
+    init(title: String? = nil, items: [Tip], hint: String? = nil, footer: String? = nil) {
         self.title = title
         self.items = items
+        self.hint = hint
         self.footer = footer
     }
 
@@ -119,10 +207,20 @@ struct PrepPickList: View {
     }
 
     var body: some View {
-        DomySection(title, footer: footer) {
-            ForEach(Array(items.enumerated()), id: \.offset) { _, p in
-                TextRow(name(p), note: prepNote(p.note))
+        if let title {
+            PrepSection(title, hint: hint, footer: footer) {
+                rows
             }
+        } else {
+            DomySection(footer: footer) {
+                rows
+            }
+        }
+    }
+
+    @ViewBuilder private var rows: some View {
+        ForEach(Array(items.enumerated()), id: \.offset) { _, p in
+            TextRow(name(p), note: prepNote(p.note))
         }
     }
 }

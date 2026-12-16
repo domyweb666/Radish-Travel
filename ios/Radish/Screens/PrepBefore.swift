@@ -2,9 +2,11 @@
 // 對應 mobile/src/screens/PrepScreen.tsx 的 Before。
 // 2026-12-09 改版（.uiux/06-改版研究 5-7、R02、R11、R31）：要先訂的一站一張卡，圓圈只管標訂好了、站名進那一站，
 // 照急迫排（bookUrgent）；旅途中出發前的事收成一行。
+// 2026-12-15（.uiux/07-實用與體驗 P7）：最上面一張白卡寫還剩什麼，「到時候提醒我」是卡裡的開關；
+// 過了公告期限要再查的事頂在最上面，帶「打開官方頁」；旅途中過了那天的要先訂收成一行。
 import SwiftUI
 
-/// 出發前：要先訂的、要辦的事、行李要帶的、不能帶進韓國的
+/// 出發前：還剩什麼、要先訂的、要辦的事、行李要帶的、不能帶進韓國的
 struct PrepBefore: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
@@ -12,12 +14,16 @@ struct PrepBefore: View {
     @State private var hold: Set<String> = []
     /// 旅途中把出發前的事展開了
     @State private var openBefore: Bool = false
+    /// 旅途中把過了那天、沒標訂好的站展開了
+    @State private var openPast: Bool = false
+    /// 「到時候提醒我」開關畫面上的樣子。通知沒開時要彈回去，所以不直接綁存檔的那個值
+    @State private var remindShown: Bool = false
 
     private var trip: Trip? {
         return store.s.trip
     }
 
-    /// 這趟的第一則提醒。這趟沒有要提醒的就是 nil，不給按鈕
+    /// 這趟的第一則提醒。這趟沒有要提醒的就是 nil，不給開關
     private var firstReminder: Reminder? {
         guard let trip else { return nil }
         var only: AppState = AppState()
@@ -47,9 +53,18 @@ struct PrepBefore: View {
         return true
     }
 
+    /// 這趟的今天。「假裝現在是第幾天」時 store.today 還是真的日期，旅途中照第幾天算
+    private var tripToday: String {
+        if let trip, case .trip(let day)? = store.phase {
+            return addDays(trip.start, day - 1)
+        }
+        return store.today
+    }
+
+    /// 開頭那句「還有 N 天出發」上面那張卡已經寫了，這裡不重複
     private var recheckLine: String? {
         guard let trip, let days = soonDays else { return nil }
-        return recheckText(trip, days)
+        return recheckText(trip, days, head: false)
     }
 
     private var allFacts: [Fact] {
@@ -85,12 +100,11 @@ struct PrepBefore: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s6) {
+            lateBanners
             recheckBanner
+            summaryCard
             booksSection
-            remindSection
             beforeSection
-            PrepFactList(title: "不能帶進韓國的", facts: NO_BRING, footer: "規定會改。出發前到韓國檢疫機關的官方頁再看一次。")
-            PrepSourcesButton(title: "出發前這一段的來源", facts: allFacts)
         }
         .onChange(of: store.notice?.id) { (_: Int?, now: Int?) in
             // 提示條收掉了，剛標訂好的才排到下面
@@ -100,6 +114,31 @@ struct PrepBefore: View {
                 }
             }
         }
+        // 存檔的值變了（按了開關、復原、還原備份），開關跟著
+        .onChange(of: store.s.remind, initial: true) { (_: Bool, now: Bool) in
+            if remindShown != now {
+                remindShown = now
+            }
+        }
+    }
+
+    /* ---------- 過了公告期限、要再查的事 ---------- */
+
+    @ViewBuilder private var lateBanners: some View {
+        ForEach(lateChecks(trip?.start, store.s.checks), id: \.id) { (x: LateCheck) in
+            lateBanner(x)
+        }
+    }
+
+    /// 用資料的原句。有官方頁才給按鈕
+    private func lateBanner(_ x: LateCheck) -> some View {
+        var action: (() -> Void)? = nil
+        if let link = x.url, bookHost(link) != nil {
+            action = { openWeb(link) }
+        }
+        return Banner(x.text, actionTitle: action == nil ? nil : "打開官方頁", action: action)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("check-late-\(x.id)")
     }
 
     @ViewBuilder private var recheckBanner: some View {
@@ -108,26 +147,148 @@ struct PrepBefore: View {
         }
     }
 
+    /* ---------- 最上面那張：還剩什麼、要不要提醒 ---------- */
+
+    @ViewBuilder private var summaryCard: some View {
+        if let trip {
+            Card {
+                VStack(alignment: .leading, spacing: T.Space.s1) {
+                    DomyText(summaryHead(trip), .headline, numeric: true)
+                    if let line = summaryLeft(trip) {
+                        DomyText(line, .subheadline, tone: .secondary, numeric: true)
+                    }
+                }
+                .fillLeading()
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("check-summary")
+                if let first = firstReminder {
+                    Hairline()
+                    remindRow(remindWhen(first))
+                }
+            }
+        }
+    }
+
+    /// 「還有 11 天出發・12/22（二）」。旅途中寫第幾天
+    private func summaryHead(_ trip: Trip) -> String {
+        switch store.phase {
+        case .plan(let daysToGo)?:
+            return "還有 \(daysToGo) 天出發・\(fmtDay(trip.start))"
+        case .trip(let day)?:
+            return "旅途中第 \(day) 天"
+        case .done?:
+            return "已經回來了"
+        case nil:
+            return fmtDay(trip.start)
+        }
+    }
+
+    /// 「還沒標訂好 6 站・要辦 8 件・要帶 4 件」。旅途中只寫站數；回來之後不寫
+    private func summaryLeft(_ trip: Trip) -> String? {
+        guard let phase = store.phase, phase != Phase.done else { return nil }
+        let left: CheckLeft = checkLeft(trip, store.s.checks, today: tripToday)
+        var bits: [String] = []
+        if left.stops > 0 { bits.append("還沒標訂好 \(left.stops) 站") }
+        if !traveling {
+            if left.todo > 0 { bits.append("要辦 \(left.todo) 件") }
+            if left.pack > 0 { bits.append("要帶 \(left.pack) 件") }
+        }
+        if bits.isEmpty {
+            return traveling ? "要訂的都好了" : "要訂的、要辦的都好了"
+        }
+        return bits.joined(separator: "・")
+    }
+
+    /// 系統的開關，下面一行寫第一則什麼時候
+    private func remindRow(_ when: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ToggleRow("到時候提醒我", isOn: $remindShown)
+                .accessibilityIdentifier("prep-remind")
+                .onChange(of: remindShown) { (_: Bool, now: Bool) in
+                    setRemind(now, when)
+                }
+            DomyText("第一則 \(when)", .footnote, tone: .secondary)
+        }
+    }
+
+    /// 開關動了。打開時才問通知權限；通知沒開就彈回去，跳提示條講去哪裡開
+    private func setRemind(_ wanted: Bool, _ when: String) {
+        if wanted == store.s.remind { return }
+        if !wanted {
+            store.mutate { (d: inout AppState) -> Void in
+                d.remind = false
+            }
+            return
+        }
+        Task { @MainActor in
+            let r: AskResult = await askReminders()
+            // 問的時候又關掉了：照關的
+            guard remindShown else { return }
+            if r == .granted {
+                store.act { (d: inout AppState) -> String? in
+                    d.remind = true
+                    return "好，第一則是 \(when)。"
+                }
+            } else {
+                remindShown = false
+                store.say("通知沒有開。到 iPhone 的「設定」打開蘿蔔旅行的通知，再回來開一次。")
+            }
+        }
+    }
+
     /* ---------- 要先訂的 ---------- */
 
+    /// 旅途中，去的那天已經過了、還沒標訂好的站：收成一行
+    private func isPast(_ r: BookRow) -> Bool {
+        let marked: Bool = r.checked && !hold.contains(r.stop.id)
+        return r.visit < tripToday && !marked && r.stop.status == StopStatus.kept
+    }
+
     @ViewBuilder private var booksSection: some View {
-        let list: [BookRow] = bookUrgent(books, store.today, hold: hold)
-        if !list.isEmpty {
+        let all: [BookRow] = bookUrgent(books, store.today, hold: hold)
+        let past: [BookRow] = traveling ? all.filter { (r: BookRow) -> Bool in isPast(r) } : []
+        let list: [BookRow] = traveling ? all.filter { (r: BookRow) -> Bool in !isPast(r) } : all
+        if !all.isEmpty {
             VStack(alignment: .leading, spacing: T.Space.s2) {
                 DomyText("這趟要先訂的", .title3)
                     .padding(.horizontal, T.Space.s1)
                     .accessibilityAddTraits(.isHeader)
                 VStack(alignment: .leading, spacing: T.Space.s3) {
                     ForEach(list, id: \.id) { (r: BookRow) in
-                        BookCard(
-                            row: r, held: hold.contains(r.stop.id), today: store.today,
-                            onMark: { mark(r) },
-                            onOpen: { nav.push(.stop(id: r.stop.id)) }
-                        )
+                        bookCard(r, plain: false)
+                    }
+                    if !past.isEmpty {
+                        pastFold(past)
                     }
                 }
-                DomyText(bookFooter(list), .footnote, tone: .secondary)
-                    .padding(.horizontal, T.Space.s4)
+                if let foot = bookFooter(list) {
+                    DomyText(foot, .footnote, tone: .secondary)
+                        .padding(.horizontal, T.Space.s4)
+                }
+            }
+        }
+    }
+
+    private func bookCard(_ r: BookRow, plain: Bool) -> some View {
+        BookCard(
+            row: r, held: hold.contains(r.stop.id), today: store.today, plain: plain,
+            onMark: { mark(r) },
+            onOpen: { nav.push(.stop(id: r.stop.id)) }
+        )
+    }
+
+    /// 過了那天的收成一行，展開才看得到那幾站。日子過了，不畫訂票頁那一段
+    @ViewBuilder private func pastFold(_ past: [BookRow]) -> some View {
+        DomySection {
+            PrepFoldRow("過了那天、沒標訂好的 \(past.count) 站", open: openPast, identifier: "book-past-fold") {
+                withAnimation(Motion.expand) {
+                    openPast.toggle()
+                }
+            }
+        }
+        if openPast {
+            ForEach(past, id: \.id) { (r: BookRow) in
+                bookCard(r, plain: true)
             }
         }
     }
@@ -140,94 +301,30 @@ struct PrepBefore: View {
         store.markBooked(r.stop.id, r.stop.n)
     }
 
-    /* ---------- 提醒 ---------- */
-
-    @ViewBuilder private var remindSection: some View {
-        if let first = firstReminder {
-            let when: String = remindWhen(first)
-            VStack(alignment: .leading, spacing: T.Space.s2) {
-                if store.s.remind {
-                    remindOnRows(when)
-                } else {
-                    DomyButton("提醒我去訂", variant: .secondary, fullWidth: true) {
-                        askRemind(when)
-                    }
-                    .accessibilityIdentifier("prep-remind")
-                    DomyText("第一則是 \(when)。", .footnote, tone: .secondary)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private func remindOnRows(_ when: String) -> some View {
-        DomyText("會提醒你去訂，這趟的第一則是 \(when)。標訂好了的不提醒。", .footnote, tone: .secondary)
-        DomyButton("不用提醒了", variant: .plain, fullWidth: true) {
-            store.mutate { (d: inout AppState) -> Void in
-                d.remind = false
-            }
-        }
-        .accessibilityIdentifier("prep-remind-off")
-    }
-
-    /// 按了才問通知權限
-    private func askRemind(_ when: String) {
-        Task { @MainActor in
-            let r: AskResult = await askReminders()
-            if r == .granted {
-                store.act { (d: inout AppState) -> String? in
-                    d.remind = true
-                    return "好，第一則是 \(when)。"
-                }
-            } else {
-                store.say("通知沒有開。到 iPhone 的「設定」打開蘿蔔旅行的通知，再回來按一次。")
-            }
-        }
-    }
-
-    /* ---------- 出發前的事：要辦的、行李 ---------- */
+    /* ---------- 出發前的事：要辦的、行李、不能帶的 ---------- */
 
     @ViewBuilder private var beforeSection: some View {
-        if traveling && !openBefore {
+        if traveling {
             beforeFold
-        } else {
+        }
+        if !traveling || openBefore {
             checklist("要辦的事", .todo)
             checklist("行李要帶的", .pack)
-            if traveling {
-                DomyButton("收起出發前的事", variant: .plain, fullWidth: true) {
-                    withAnimation(Motion.change) {
-                        openBefore = false
-                    }
-                }
-                .accessibilityIdentifier("check-before-close")
-            }
+            PrepFactList(title: "不能帶進韓國的", facts: NO_BRING, footer: "規定會改。出發前到韓國檢疫機關的官方頁再看一次。")
+            PrepSourcesButton(title: "出發前這一段的來源", facts: allFacts)
         }
     }
 
-    /// 旅途中收成一行：要辦的 9 件、行李要帶的 4 件　展開。不寫做了幾件
+    /// 旅途中收成一行：要辦的 9 件、行李要帶的 4 件、不能帶進韓國的 2 條　展開。不寫做了幾件
     private var beforeFold: some View {
-        let line: String = "要辦的 \(actionable(.todo).count) 件、行李要帶的 \(actionable(.pack).count) 件"
+        let line: String =
+            "要辦的 \(actionable(.todo).count) 件、行李要帶的 \(actionable(.pack).count) 件、不能帶進韓國的 \(NO_BRING.count) 條"
         return DomySection("出發前的事") {
-            Button {
-                withAnimation(Motion.change) {
-                    openBefore = true
+            PrepFoldRow(line, open: openBefore, identifier: "check-before-fold") {
+                withAnimation(Motion.expand) {
+                    openBefore.toggle()
                 }
-            } label: {
-                HStack(spacing: T.Space.s3) {
-                    DomyText(line, .body).fillLeading()
-                    DomyText("展開", .body, tone: .strong)
-                }
-                .padding(.vertical, T.Space.s3)
-                .frame(minHeight: T.Size.row)
-                .padding(.horizontal, T.Space.s4)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(RowPressStyle())
-            .padding(.horizontal, -T.Space.s4)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(line)
-            .accessibilityHint("展開出發前的事")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityIdentifier("check-before-fold")
         }
     }
 
@@ -237,34 +334,44 @@ struct PrepBefore: View {
         let done: Int = todo.filter { (r: CheckItem) -> Bool in isChecked(r.id) }.count
         // 出發之後不寫做了幾件，免得看起來像沒做完
         let head: String = traveling ? title : "\(title)　\(done)／\(todo.count)"
-        DomySection(head) {
+        let facts: [Fact] = rows.map { (r: CheckItem) -> Fact in prepFact(r, trip?.start) }
+        PrepSection(head, hint: prepMixedHint(facts)) {
             ForEach(rows, id: \.id) { (r: CheckItem) in
                 if infoOnly(r) {
                     infoItem(r)
                 } else {
                     checkItem(r)
+                    linkItem(r)
                 }
             }
         }
     }
 
-    /// 一條檢查表。過了公告期限、要再查一次的用警告色，看得出比別條急
+    /// 一條檢查表。過了公告期限、要再查一次的用警告色，看得出比別條急。
+    /// 還沒核對的不在列上寫，這一段標題下面統一講
     private func checkItem(_ r: CheckItem) -> some View {
         let start: String? = trip?.start
         let fact: Fact = prepFact(r, start)
         let late: Bool = datedLate(r.id, start)
         return CheckRow(
-            checked: isChecked(r.id), title: fact.text, note: prepNote(prepFactShort(fact)), warn: late
+            checked: isChecked(r.id), title: fact.text, note: prepRowNote(fact), warn: late
         ) {
             toggle(r.id)
         }
         .accessibilityIdentifier("check-\(r.id)")
     }
 
+    /// 這一條有官方頁（電子入境卡、過期要再查的 K-ETA）：下面接一列，點了就是官網
+    @ViewBuilder private func linkItem(_ r: CheckItem) -> some View {
+        if let link = datedURL(r.id), let host = bookHost(link) {
+            OutLinkRow("打開官方頁", link: link, host: host, identifier: "check-link-\(r.id)")
+        }
+    }
+
     /// 只是說明、不用辦的一條：沒有圓圈
     private func infoItem(_ r: CheckItem) -> some View {
         let fact: Fact = prepFact(r, trip?.start)
-        return TextRow(fact.text, note: prepNote(prepFactShort(fact)))
+        return TextRow(fact.text, note: prepRowNote(fact))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("check-\(r.id)")
     }
@@ -279,6 +386,8 @@ private struct BookCard: View {
     /// 剛標訂好、提示條還在：訂票那段先留著，只換圓圈
     let held: Bool
     let today: String
+    /// true 是不畫訂票那一段（旅途中過了那天的）
+    let plain: Bool
     let onMark: () -> Void
     let onOpen: () -> Void
 
@@ -319,7 +428,7 @@ private struct BookCard: View {
                 markButton
                 stopButton
             }
-            if open {
+            if open && !plain {
                 detail
             }
         }
@@ -360,14 +469,11 @@ private struct BookCard: View {
     private var stopButton: some View {
         Button(action: onOpen) {
             HStack(spacing: T.Space.s3) {
+                // 站名和「已經可以訂位」上下兩行：長站名加標籤擠在同一行會把站名切掉
                 VStack(alignment: .leading, spacing: T.Space.s1) {
-                    HStack(alignment: .center, spacing: T.Space.s2) {
-                        DomyText(row.stop.n, .headline, tone: open ? .primary : .secondary)
-                            .layoutPriority(1)
-                        if let tag {
-                            Tag(tag, tone: .accent)
-                                .fixedSize()
-                        }
+                    DomyText(row.stop.n, .headline, tone: open ? .primary : .secondary)
+                    if let tag {
+                        Tag(tag, tone: .accent)
                     }
                     DomyText(note, .footnote, tone: .secondary)
                 }
@@ -396,10 +502,12 @@ private struct BookCard: View {
                 Hairline()
                 linkRow(link, host)
             } else {
-                if let phone = bookPhoneText(row) {
+                // 要打電話的：整列點了就撥（CallRow 會把 02 開頭轉成 +82）
+                if let call = bookPhoneCall(row) {
                     Hairline()
-                    infoRow(phone, bookStatusWord(row.status))
-                        .accessibilityIdentifier("book-phone-\(row.stop.id)")
+                    CallRow(
+                        label: call.label, number: call.number, note: phoneNote(call.note),
+                        identifier: "book-phone-\(row.stop.id)")
                 }
                 if let text = prepNote(row.foreigner) {
                     Hairline()
@@ -411,36 +519,19 @@ private struct BookCard: View {
         .padding(.trailing, T.Space.s4)
     }
 
+    /// 電話那一列的小字：資料寫的其他話，加核對狀態
+    private func phoneNote(_ text: String?) -> String {
+        let status: String = bookStatusWord(row.status)
+        guard let text, !text.isEmpty else { return status }
+        return "\(text)・\(status)"
+    }
+
     /// 打開訂票頁：會跳出 app，用外開記號，不用 ›
     private func linkRow(_ link: String, _ host: String) -> some View {
         let page: String = bookWords(row.stop.c).page
-        return Button {
-            openWeb(link)
-        } label: {
-            HStack(spacing: T.Space.s3) {
-                VStack(alignment: .leading, spacing: T.Space.s1) {
-                    DomyText("打開\(page)", .body, tone: .strong)
-                    DomyText(host, .footnote, tone: .secondary)
-                    if let text = prepNote(row.foreigner) {
-                        DomyText(text, .footnote, tone: .secondary)
-                    }
-                }
-                .fillLeading()
-                Image(systemName: "arrow.up.right")
-                    .font(T.TypeScale.footnote.font.weight(.semibold))
-                    .foregroundStyle(C.strong)
-                    .accessibilityHidden(true)
-            }
-            .padding(.vertical, T.Space.s3)
-            .frame(minHeight: T.Size.row)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(RowPressStyle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(linkSpoken(page, host))
-        .accessibilityHint("會打開瀏覽器")
-        .accessibilityAddTraits([.isButton, .isLink])
-        .accessibilityIdentifier("book-open-\(row.stop.id)")
+        return OutLinkRow(
+            "打開\(page)", link: link, host: host, note: prepNote(row.foreigner),
+            spoken: linkSpoken(page, host), identifier: "book-open-\(row.stop.id)", inRow: false)
     }
 
     /// 開訂票頁那一列念的：先念站名，免得好幾列聽起來一樣

@@ -2,6 +2,8 @@
 // 對應 mobile/src/screens/PrepScreen.tsx 的 Cost 和 Spent。
 // QC-0013：一站頁「在這裡花的」也記在同一份 trip.spend，這裡的合計一起算；那邊可以記台幣，台幣那一筆不換算。
 // 填匯率那一格（SpendRateField）兩邊共用。
+// 2026-12-15（.uiux/07-實用與體驗 P7）：沒填匯率先用估的（Spend.swift 的 EST_RATE，寫明是估的和哪天抓的），第一次打金額就換得出台幣；
+// 匯率收成最上面一列，按「改」才出現輸入框。出發後粗估收成一列。每筆右邊一顆「刪掉」，列本身點了不刪。
 import SwiftUI
 
 /// TS 的 String(number)：整數不帶小數點
@@ -23,6 +25,8 @@ struct PrepCost: View {
     @State private var flight: String = ""
     /// 上次存的或放進框裡的字。跟框裡一樣就是沒改。nil 是還沒放進去
     @State private var flightBase: String? = nil
+    /// 出發後把粗估展開了
+    @State private var openEstimate: Bool = false
 
     // 出發之後常用的是記帳，放最上面；出發前先看粗估
     private var gone: Bool {
@@ -37,12 +41,26 @@ struct PrepCost: View {
             VStack(alignment: .leading, spacing: T.Space.s6) {
                 if gone {
                     PrepSpent()
+                    estimateFold
                 }
-                estimateCard(trip)
-                rowsSection(trip)
-                flightField
+                if !gone || openEstimate {
+                    estimateCard(trip)
+                    rowsSection(trip)
+                    flightField
+                }
                 if !gone {
                     PrepSpent()
+                }
+            }
+        }
+    }
+
+    /// 出發後粗估收成一列，要看再展開
+    private var estimateFold: some View {
+        DomySection {
+            PrepFoldRow("出發前的粗估", open: openEstimate, identifier: "cost-estimate-fold") {
+                withAnimation(Motion.expand) {
+                    openEstimate.toggle()
                 }
             }
         }
@@ -67,7 +85,7 @@ struct PrepCost: View {
     private func rowsSection(_ trip: Trip) -> some View {
         let c: (rows: [CostRow], total: Double, people: Int) = cost(trip, store.s.settings)
         let rows: [CostRow] = c.rows
-        return DomySection(footer: "都是粗估，沒有核對過票價和匯率，只能看比例。購物不算在裡面。住宿和一天吃喝的預算在「平常的我」改。") {
+        return DomySection(footer: "都是粗估，不含購物。住宿和吃喝的預算在「平常的我」改。") {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
                 TextRow(r.name, note: prepNote(r.note)) {
                     DomyText(money(r.amount), .headline, numeric: true)
@@ -139,6 +157,8 @@ struct PrepSpent: View {
     @State private var rate: String = ""
     /// 上次存的或放進框裡的字。跟框裡一樣就是沒改。nil 是還沒放進去
     @State private var rateBase: String? = nil
+    /// 按了「改」：匯率的輸入框出現。存好了就收回去
+    @State private var editRate: Bool = false
 
     private var tripDay: Int? {
         guard let phase = store.phase else { return nil }
@@ -146,8 +166,9 @@ struct PrepSpent: View {
         return nil
     }
 
+    /// 換算一律換得出來：沒填匯率用估的
     private func twdOf(_ n: Double, _ trip: Trip) -> String? {
-        guard let t = toTwd(n, trip.rate) else { return nil }
+        guard let t = toTwd(n, rateInUse(trip.rate).rate) else { return nil }
         return "約 \(money(t))"
     }
 
@@ -156,14 +177,55 @@ struct PrepSpent: View {
             let trip: Trip = shown(saved)
             // 最上面那一格同時是換算器：邊打邊換。真的花了再按「記一筆」
             VStack(alignment: .leading, spacing: T.Space.s6) {
-                krwField(trip)
+                rateSection(trip)
+                krwField
                 convertedCard(trip)
                 noteField
                 addButton
-                SpendRateField(text: $rate, base: $rateBase)
                 quickTable(trip)
                 records(trip)
             }
+            // 匯率存好了（或復原了）：輸入框收回去。這時鍵盤已經收了
+            .onChange(of: saved.rate) { (_: Double?, _: Double?) in
+                if editRate {
+                    withAnimation(Motion.expand) {
+                        editRate = false
+                    }
+                }
+            }
+        }
+    }
+
+    /* ---------- 匯率：一列，按「改」才出現輸入框 ---------- */
+
+    /// 「1000 韓元 ≈ NT$ 23」，下面一行寫是你填的還是估的
+    @ViewBuilder private func rateSection(_ trip: Trip) -> some View {
+        let use: (rate: Double, own: Bool) = rateInUse(trip.rate)
+        let line: String = "1000 韓元 ≈ NT$ \(plainNumber(use.rate))"
+        let from: String = use.own ? "你填的" : "估的，\(rateDayText()) 整理資料時的大概。換了錢再改成你的"
+        DomySection {
+            HStack(spacing: T.Space.s3) {
+                VStack(alignment: .leading, spacing: T.Space.s1) {
+                    DomyText(line, .body, numeric: true)
+                    DomyText(from, .footnote, tone: .secondary)
+                }
+                .fillLeading()
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("spend-rate-line")
+                if !editRate {
+                    DomyButton("改", variant: .plain, size: .compact, label: "改匯率") {
+                        withAnimation(Motion.expand) {
+                            editRate = true
+                        }
+                    }
+                    .accessibilityIdentifier("spend-rate-edit")
+                }
+            }
+            .padding(.vertical, T.Space.s3)
+            .frame(minHeight: T.Size.row)
+        }
+        if editRate {
+            SpendRateField(text: $rate, base: $rateBase, autoFocus: true)
         }
     }
 
@@ -175,16 +237,9 @@ struct PrepSpent: View {
         return out
     }
 
-    private func krwHelper(_ trip: Trip) -> String? {
-        let typed: Double = parseKrw(krw)
-        if typed == 0 { return "打金額就換算成台幣。真的花了再按「記一筆」。" }
-        return twdOf(typed, trip) == nil ? "在下面填匯率，這裡就會換成台幣。" : nil
-    }
-
-    private func krwField(_ trip: Trip) -> some View {
+    private var krwField: some View {
         DomyTextField(
-            "多少韓元", text: $krw, placeholder: "例如 12000",
-            helper: krwHelper(trip), keyboard: .numberPad
+            "多少韓元", text: $krw, placeholder: "例如 12000", keyboard: .numberPad, showDone: true
         )
         .accessibilityIdentifier("spend-krw")
         .onChange(of: krw) { _, text in
@@ -199,7 +254,7 @@ struct PrepSpent: View {
         if typed != 0, let twd = twdOf(typed, trip) {
             Card {
                 DomyText(twd, .title1)
-                DomyText("\(krwText(typed))，照你填的匯率算", .footnote, tone: .secondary)
+                DomyText("\(krwText(typed))，\(rateFromText(rateInUse(trip.rate).own))", .footnote, tone: .secondary)
             }
         }
     }
@@ -236,34 +291,34 @@ struct PrepSpent: View {
         note = ""
     }
 
-    @ViewBuilder private func quickTable(_ trip: Trip) -> some View {
-        if let r = trip.rate, r != 0 {
-            DomySection("對照表", footer: "照你填的匯率算，四捨五入到元。") {
-                ForEach(QUICK_KRW, id: \.self) { (n: Double) in
-                    TextRow(krwText(n)) {
-                        DomyText(twdOf(n, trip) ?? "", .headline)
-                    }
+    /// 照最上面那一列的匯率算
+    private func quickTable(_ trip: Trip) -> some View {
+        DomySection("對照表") {
+            ForEach(QUICK_KRW, id: \.self) { (n: Double) in
+                TextRow(krwText(n)) {
+                    DomyText(twdOf(n, trip) ?? "", .headline, numeric: true)
                 }
             }
         }
     }
 
-    private func recordsFooter(_ trip: Trip, _ list: [Spend]) -> String {
-        if list.isEmpty { return "在當地花了錢就記一筆，存在手機裡，沒網路也能記。在一站頁記的也會列在這裡。" }
+    /// 有記才有合計那一句
+    private func recordsFooter(_ trip: Trip, _ list: [Spend]) -> String? {
+        if list.isEmpty { return nil }
         // 一站頁記的也在 trip.spend 裡，一起算；台幣那幾筆分開加，不當成韓元
-        let sum: SpendSum = spendSum(list, trip.rate)
-        let mid: String = spendNeedsRate(sum) ? "。填了上面的匯率，韓元才會換成台幣" : ""
-        return spendSumText(sum) + mid + "。點一筆可以刪掉，刪錯了按「復原」。"
+        let use: (rate: Double, own: Bool) = rateInUse(trip.rate)
+        return spendSumText(spendSum(list, use.rate), own: use.own) + "。"
     }
 
     private func records(_ trip: Trip) -> some View {
         let list: [Spend] = trip.spend ?? []
+        let rate: Double = rateInUse(trip.rate).rate
         return DomySection("實際花的", footer: recordsFooter(trip, list)) {
             if list.isEmpty {
                 TextRow("還沒有記")
             } else {
                 ForEach(list, id: \.id) { (x: Spend) in
-                    PrepSpendRow(x: x, twd: spendTwdText(x, trip.rate), place: spendPlaceName(trip, x)) {
+                    PrepSpendRow(x: x, twd: spendTwdText(x, rate), place: spendPlaceName(trip, x)) {
                         removeOne(x.id)
                     }
                 }
@@ -282,7 +337,7 @@ struct PrepSpent: View {
     }
 }
 
-/// 實際花的一筆：點一下刪掉。place 是在一站頁記的那一站
+/// 實際花的一筆：右邊金額下面一顆「刪掉」，列本身點了不會刪（可以復原）。place 是在一站頁記的那一站
 private struct PrepSpendRow: View {
     let x: Spend
     let twd: String?
@@ -302,25 +357,41 @@ private struct PrepSpendRow: View {
         return bits.isEmpty ? nil : bits.joined(separator: "・")
     }
 
+    private var spoken: String {
+        var out: [String] = [title, spendAmountText(x)]
+        if let twd { out.append(twd) }
+        if let dayNote { out.append(dayNote) }
+        return out.joined(separator: "，")
+    }
+
     var body: some View {
-        Button(action: onDelete) {
-            TextRow(title, note: dayNote) {
-                VStack(alignment: .trailing, spacing: 0) {
-                    DomyText(spendAmountText(x), .headline)
-                    if let twd {
-                        DomyText(twd, .footnote, tone: .secondary)
-                    }
+        HStack(alignment: .top, spacing: T.Space.s3) {
+            VStack(alignment: .leading, spacing: T.Space.s1) {
+                DomyText(title, .body)
+                if let dayNote {
+                    DomyText(dayNote, .footnote, tone: .secondary)
                 }
             }
-            .padding(.horizontal, T.Space.s4)
-            .contentShape(Rectangle())
+            .fillLeading()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spoken)
+            .accessibilityIdentifier("spend-row-\(x.id)")
+            VStack(alignment: .trailing, spacing: 0) {
+                DomyText(spendAmountText(x), .headline)
+                    .accessibilityHidden(true)
+                if let twd {
+                    DomyText(twd, .footnote, tone: .secondary)
+                        .accessibilityHidden(true)
+                }
+                DomyButton("刪掉", variant: .plain, size: .compact, label: "刪掉「\(title)」這一筆") {
+                    onDelete()
+                }
+                .padding(.trailing, -T.Space.s4)
+                .accessibilityIdentifier("spend-del-\(x.id)")
+            }
         }
-        .buttonStyle(RowPressStyle())
-        .padding(.horizontal, -T.Space.s4)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title)，\(spendAmountText(x))，點一下刪掉")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("spend-row-\(x.id)")
+        .padding(.vertical, T.Space.s3)
+        .frame(minHeight: T.Size.row)
     }
 }
 
@@ -336,11 +407,13 @@ struct SpendRateField: View {
     @Binding var text: String
     @Binding var base: String?
     var testId: String = "spend-rate"
+    /// 一出現就開鍵盤（花費頁按了「改」才長出來的那一格）
+    var autoFocus: Bool = false
 
     var body: some View {
         DomyTextField(
             "1000 韓元換多少台幣", text: $text, placeholder: "例如 23",
-            helper: "自己填，照你實際換到的匯率。這個 app 不會去抓匯率。", keyboard: .decimalPad
+            helper: "照你實際換到的填。", keyboard: .decimalPad, autoFocus: autoFocus, showDone: true
         )
         .accessibilityIdentifier(testId)
         .onAppear { fill() }

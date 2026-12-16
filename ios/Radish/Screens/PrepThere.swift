@@ -1,30 +1,30 @@
-// 「行前」的第二段，在當地：跟台灣不一樣的、當地人的地雷、吃什麼、出事打哪裡。
+// 「行前」的第二段，在當地：緊急電話、跟台灣不一樣的、當地人的地雷、吃什麼。
 // 對應 mobile/src/screens/PrepScreen.tsx 的 There。
+// 2026-12-15（.uiux/07-實用與體驗 P7）：緊急電話搬到最前面（過敏卡下面），每列點了就撥；吃的兩段收成一列。
 import SwiftUI
 
-/// 在當地：跟台灣不一樣的、當地人的地雷、吃什麼、出事打哪裡
+/// 在當地：緊急電話、跟台灣不一樣的、當地人的地雷、吃什麼
 struct PrepThere: View {
     @Environment(AppStore.self) private var store
+    /// 吃的那兩段展開了
+    @State private var openEats: Bool = false
 
     private let levels: [Int] = [3, 2, 1]  // domy-ignore: 地雷的等級，不是版面數值
 
     private var allFacts: [Fact] {
         let taboo: [Fact] = TABOO.map { (r: TabooFact) -> Fact in prepFact(r) }
-        return DIFF + taboo + SOS
+        return SOS + DIFF + taboo
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s6) {
             allergySection
+            sosSection
             PrepFactList(title: "跟台灣不一樣的地方", facts: DIFF)
             ForEach(levels, id: \.self) { (lv: Int) in
                 tabooSection(lv)
             }
-            PrepPickList(title: "到首爾多半會吃的", items: EATS)
-            PrepPickList(
-                title: "比較特別、敢吃再試的", items: DISHES,
-                footer: "吃的這兩段是先整理的清單，還沒逐條核對，也沒有附來源。店家和價格去之前自己查。")
-            PrepFactList(title: "出事的時候打這些電話", facts: SOS)
+            eatsSection
             PrepSourcesButton(title: "在當地這一段的來源", facts: allFacts)
         }
     }
@@ -41,12 +41,61 @@ struct PrepThere: View {
         }
     }
 
+    /* ---------- 緊急電話 ---------- */
+
+    /// 每列點了就撥。號碼從資料的原句拆出來（sosCall），拆不出來的照原句列
+    private var sosSection: some View {
+        PrepSection("緊急電話", hint: "只能上網的 eSIM 打不了一般電話。") {
+            ForEach(Array(SOS.enumerated()), id: \.offset) { _, f in
+                sosRow(f)
+            }
+        }
+    }
+
+    @ViewBuilder private func sosRow(_ f: Fact) -> some View {
+        if let call = sosCall(f.text) {
+            CallRow(
+                label: call.label, number: call.number, note: sosNote(call.note, f),
+                identifier: "sos-\(call.number)")
+        } else {
+            TextRow(f.text, note: prepRowNote(f))
+        }
+    }
+
+    /// 號碼下面的小字：原句後面補充的那句，再一行核對狀態
+    private func sosNote(_ text: String?, _ f: Fact) -> String? {
+        var out: [String] = []
+        if let text, !text.isEmpty { out.append(text) }
+        if let status = prepRowNote(f) { out.append(status) }
+        return out.isEmpty ? nil : out.joined(separator: "\n")
+    }
+
+    /* ---------- 地雷、吃的 ---------- */
+
     private func tabooSection(_ lv: Int) -> some View {
         let rows: [TabooFact] = TABOO.filter { (r: TabooFact) -> Bool in r.level == lv }
         return DomySection("當地人的地雷：\(TABOO_LEVEL[need: lv])") {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
                 TextRow(r.text, note: prepNote(r.result))
             }
+        }
+    }
+
+    /// 吃的兩段收成一列，展開才列。這兩段是先整理的清單，沒有逐條核對，寫在那一列上
+    @ViewBuilder private var eatsSection: some View {
+        DomySection {
+            PrepFoldRow(
+                "常見的菜 \(EATS.count + DISHES.count) 樣（先整理的，還沒核對）", open: openEats,
+                identifier: "there-eats-fold"
+            ) {
+                withAnimation(Motion.expand) {
+                    openEats.toggle()
+                }
+            }
+        }
+        if openEats {
+            PrepPickList(title: "到首爾多半會吃的", items: EATS)
+            PrepPickList(title: "比較特別、敢吃再試的", items: DISHES, footer: "店家和價格去之前自己查。")
         }
     }
 }
