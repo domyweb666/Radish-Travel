@@ -139,13 +139,17 @@ final class TalkFixesTests: XCTestCase {
     func test本機指令_動到自己加的站_說要點頭_不說拿掉了() throws {
         let t: Trip = eachStop(trip()) { (s: inout Stop) -> Void in s.mine = true }
         let x: Found = try XCTUnwrap(dayStops(t, 3).first)
-        for said in ["不要\(bare(x.it.n))", "第 3 天輕鬆一點", "第 2 天跟第 4 天對調"] {
+        for said in ["不要\(bare(x.it.n))", "\(bare(x.it.n))不去了", "第 2 天跟第 4 天對調"] {
             let out: BrainOut = localBrain(said, t)
             XCTAssertEqual(out.reply, NEED_CONFIRM, said)
             let split: (direct: [Any], confirm: [[String: Any]]) = splitOps(t, out.ops)
             XCTAssertEqual(split.confirm.count, 1, said)
             XCTAssertEqual(split.direct.count, 0, said)
         }
+        // 2026-12-15：輕鬆一點不挑自己加的站，全是自己加的就不拿
+        let ease: BrainOut = localBrain("第 3 天輕鬆一點", t)
+        XCTAssertTrue(ease.ops.isEmpty, ease.reply)
+        XCTAssertTrue(ease.reply.contains("已經很鬆了"), ease.reply)
     }
 
     func test本機指令_拔起來的站_沒有站的那天() throws {
@@ -255,6 +259,78 @@ final class TalkFixesTests: XCTestCase {
         let out: BrainOut = localBrain("重排", t)
         XCTAssertNil(out.regen)
         XCTAssertEqual(out.reply, NO_REGEN_VISITED)
+    }
+
+    /* ---------- 6 聽不懂只回一句、沒收到回覆講原因（2026-12-15） ---------- */
+
+    func test聽不懂_只回一句_不列一大段範例() {
+        let out: BrainOut = localBrain("幫我找好吃的烤肉", trip())
+        XCTAssertTrue(out.ops.isEmpty)
+        XCTAssertEqual(out.reply, LOCAL_LOST)
+        XCTAssertEqual(LOCAL_LOST, "這句手機看不懂，要接上 AI 才行。這趟沒有動。")
+        XCTAssertFalse(LOCAL_LOST.contains("「"), "不列範例")
+    }
+
+    func test沒收到回覆_存短代號_舊的長字串當不知道原因() {
+        XCTAssertEqual(talkFailCode(AskError.badKey(401)), TalkFail.badKey)
+        XCTAssertEqual(talkFailCode(AskError.noCredit), TalkFail.noCredit)
+        XCTAssertEqual(talkFailCode(AskError.busy(529)), TalkFail.busy)
+        XCTAssertEqual(talkFailCode(AskError.http(500)), TalkFail.busy, "後端、電腦回 5xx 也是那邊沒回好")
+        XCTAssertEqual(talkFailCode(AskError.http(404)), TalkFail.other)
+        XCTAssertEqual(talkFailCode(AskError.bridgeAuth), TalkFail.bridgeAuth)
+        XCTAssertEqual(talkFailCode(AskError.badReply), TalkFail.other)
+        XCTAssertEqual(talkFailOf("busy"), TalkFail.busy)
+        XCTAssertEqual(talkFailOf("HTTP 500"), TalkFail.other)
+        XCTAssertEqual(talkFailOf("URLError -1009"), TalkFail.other)
+        XCTAssertEqual(talkFailOf(""), TalkFail.other)
+        XCTAssertEqual(talkFailOf(nil), TalkFail.other)
+    }
+
+    func test沒收到回覆_白話原因不寫HTTP數字_再送一次只在有機會成的時候放() {
+        let all: [TalkFail] = [.badKey, .noCredit, .busy, .bridgeAuth, .net, .other]
+        for f in all {
+            let why: String = talkFailWhy(f) ?? ""
+            XCTAssertFalse(why.contains("HTTP"), why)
+            XCTAssertNil(why.rangeOfCharacter(from: CharacterSet.decimalDigits), why)
+        }
+        XCTAssertNil(talkFailWhy(TalkFail.other), "不知道原因就不寫")
+        XCTAssertEqual(talkFailWhy(TalkFail.net), "網路斷了，連上再送。")
+        XCTAssertEqual(talkFailWhy(TalkFail.net, bridge: true), "連不到你的電腦，要跟電腦在同一個 Wi-Fi。")
+        XCTAssertTrue(talkFailCanRetry(TalkFail.busy))
+        XCTAssertTrue(talkFailCanRetry(TalkFail.net))
+        XCTAssertTrue(talkFailCanRetry(TalkFail.other))
+        XCTAssertFalse(talkFailCanRetry(TalkFail.badKey))
+        XCTAssertFalse(talkFailCanRetry(TalkFail.noCredit))
+        XCTAssertFalse(talkFailCanRetry(TalkFail.bridgeAuth))
+    }
+
+    func test要先訂_旅途中不算過了那天的_核對日期合成一句() throws {
+        var t: Trip = trip()
+        // 第 1 天和第 3 天各一站要先訂（自己標的，沒有核對資料）
+        var marked: [Int: String] = [:]
+        for si in t.slots.indices {
+            let day: Int = t.slots[si].day
+            guard day == 1 || day == 3, marked[day] == nil, !t.slots[si].items.isEmpty else { continue }
+            // 換成資料裡沒有的代號：要不要先訂就看這一站自己的 b（needsBook）
+            t.slots[si].items[0].id = "own\(day)"
+            t.slots[si].items[0].mine = true
+            t.slots[si].items[0].b = true
+            marked[day] = t.slots[si].items[0].n
+        }
+        let early: String = try XCTUnwrap(marked[1], "第 1 天應該有站")
+        let later: String = try XCTUnwrap(marked[3], "第 3 天應該有站")
+        var d: AppState = AppState()
+        d.trip = t
+        let before: String = try XCTUnwrap(phoneAnswer("有哪些要先訂", d, 1, nil, nil))
+        XCTAssertTrue(before.contains("「\(early)」"), before)
+        XCTAssertTrue(before.contains("「\(later)」"), before)
+        let now: TripNow = TripNow(day: 2, part: .am, clock: "09:00")
+        let onTrip: String = try XCTUnwrap(phoneAnswer("有哪些要先訂", d, 2, nil, now))
+        XCTAssertFalse(onTrip.contains("「\(early)」"), "第 1 天已經過了：\(onTrip)")
+        XCTAssertTrue(onTrip.contains("「\(later)」"), onTrip)
+        // 核對到哪裡不會一站寫一次
+        XCTAssertFalse(before.contains("」（"), before)
+        XCTAssertFalse(onTrip.contains("」（"), onTrip)
     }
 
     func test提示詞_告訴AI沒有整趟重排() {

@@ -1,4 +1,5 @@
-// 這一天的路線（S12，線框 A8）：地圖、每一段怎麼去，下緣釘著路上大約幾分鐘（估）和「請 AI 提一個改法」。
+// 這一天的路線（S12，線框 A8）：地圖、每一段怎麼去，下緣釘著路上大約幾分鐘（估）和一顆找改法的鈕：
+// 現在送得出去給 AI 寫「請 AI 提一個改法」，送不出去（沒接、沒網路、句數用完、還沒同意）寫「找順一點的排法」，由手機算。
 // 半頁，可以拉到全高。下緣那一塊不跟著捲，半頁一打開就看得到；兩面都一樣，「這次會改」那一面釘的是改完幾分鐘和兩顆鈕。
 // 分鐘數照 Plan.swift 的 dayLegs，總數含從住的地方出發和回去（跟這一天清單加總的方式一樣）。
 // 按「請 AI 提一個改法」之後，同一張換成「這次會改」那一面：哪幾站換時段、改完路上大約幾分鐘（估）、少幾分鐘（估），
@@ -183,7 +184,7 @@ struct MapSheet: View {
     }
 
     private func legSection(_ rows: [RouteLeg]) -> some View {
-        DomySection(footer: "總分鐘含從住的地方出發和回去。手機算的，沒有問 AI：照直線距離加三成估，沒有查路線。真的要走的時候，從每一站跳去 Naver 地圖。底圖要網路，沒網路時地圖上只剩點。") {
+        DomySection(footer: "手機照直線距離估的，真的要走開 Naver。") {
             ForEach(rows) { (row: RouteLeg) in
                 TextRow(row.title, note: row.note)
             }
@@ -202,7 +203,9 @@ struct MapSheet: View {
     }
 
     private var askButton: some View {
-        DomyButton(asking ? "AI 在想…" : "請 AI 提一個改法", variant: .secondary, disabled: asking, fullWidth: true) {
+        // 字照按下去會發生的事寫：送得出去才說請 AI，不然是手機自己找
+        let idle: String = sendTo != nil ? "請 AI 提一個改法" : "找順一點的排法"
+        return DomyButton(asking ? "AI 在想…" : idle, variant: .secondary, disabled: asking, fullWidth: true) {
             ask()
         }
         .accessibilityIdentifier("route-ask")
@@ -222,7 +225,7 @@ struct MapSheet: View {
                     DomyText(why, .caption, tone: .secondary)
                 }
             }
-            DomySection(footer: "只在這天裡換時段，站沒有增減。分鐘數照直線距離加三成估，沒有查路線。") {
+            DomySection(footer: "只在這天裡換時段，站沒有增減。") {
                 ForEach(p.moves, id: \.self) { (m: RouteMove) in
                     TextRow(routeMoveLine(m))
                 }
@@ -305,10 +308,22 @@ struct MapSheet: View {
                 asking = false
                 Haptic.notify(.error)
                 withAnimation(Motion.change) {
-                    note = RouteNote(text: ROUTE_ASK_FAILED, detail: (error as? AskError)?.description)
+                    note = RouteNote(text: ROUTE_ASK_FAILED, detail: failWhy(error, dest))
                 }
             }
         }
+    }
+
+    /// AI 沒回好的白話原因（跟問 AI 旅程同一套，不寫 HTTP 數字）。不知道原因就不寫
+    private func failWhy(_ error: Error, _ dest: AIDest) -> String? {
+        let bridge: Bool = dest.kind == AIKind.bridge
+        if let e = error as? AskError { return talkFailWhy(talkFailCode(e), bridge: bridge) }
+        if let e = error as? URLError {
+            // 等到逾時：送去 Anthropic 或後端的是那邊沒回，不講成網路斷了
+            let late: Bool = e.code == URLError.Code.timedOut && !bridge
+            return talkFailWhy(late ? TalkFail.busy : TalkFail.net, bridge: bridge)
+        }
+        return nil
     }
 
     /// 有改法就換到「這次會改」那一面，沒有就在路線那一面寫一句

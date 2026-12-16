@@ -1,7 +1,9 @@
 // 「問 AI」分頁（S04，線框 A14，改版研究 2026-11-28 5-4、5-5、5-6）：這趟的整段對話，最新的在最下面。
 // 最上面一行「這句問：第 3 天・12/18（五）」點了換天（只影響下一句），旁邊「到這趟看這天」切到這趟分頁那一天。
-// 說法是對話裡的兩行卡（第一行那句話、第二行按了會怎樣、右邊送出圓），點了直接送出。沒接 AI 時列手機聽得懂的幾句，
-// 下面一張淡橘卡「填 Claude API 金鑰」直接開金鑰頁。
+// 說法是對話裡的兩行卡（第一行那句話、第二行按了會怎樣、右邊送出圓），點了直接送出。沒接 AI、或接了但現在送不出去時，
+// 列手機真的做得成的幾句（照這趟走到哪換，Chat.swift 的 localSayCards）；「附近還有什麼」那張直接開附近半頁。
+// 頂上那行小字和「填 Claude API 金鑰」淡橘卡只在對話是空的時候出現。
+// 沒收到回覆的那句寫白話原因（金鑰、額度、太忙、電腦重開、沒連上），再送有機會成的才放「再送一次」。
 // 手機答的那則標「手機算的，沒有問 AI」。輸入列在最下面、分頁列上面，跟這一天最下面那一列是同一串對話。
 // 原本是從這趟打開的彈出卡（mobile/src/sheets/ChatSheet.tsx），片 3 搬成分頁；一則一則的樣子在 Sheets/ReplySheet.swift。
 // AI 端點：AI_ENDPOINT（Chat.swift）在 app 啟動時從 Info.plist 讀進來，已經是完整網址。
@@ -24,8 +26,9 @@ private struct ShownCard: Identifiable {
 struct AskScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
-    /// 「填 Claude API 金鑰」打開的金鑰頁（跟平常的我那一列同一張）
-    @State private var keyOpen: Bool = false
+    @Environment(Sheets.self) private var sheets
+    /// 「填 Claude API 金鑰」「換金鑰」打開的金鑰頁、「重掃一次」打開的連電腦頁（跟「我」裡那兩列同一張）
+    @State private var editing: MeEditing?
     @State private var backup: String = ""
     @State private var importErr: String?
 
@@ -38,11 +41,18 @@ struct AskScreen: View {
         return max(1, min(nav.tripDay ?? today ?? 1, trip.days))
     }
 
-    /// 說法卡。沒接 AI 的時候是本機指令聽得懂的（Chat.swift 的 localSayCards）
+    /// 說法卡。接了 AI 而且現在送得出去才給要 AI 的那幾句；
+    /// 沒接、沒網路、句數用完時給手機做得成的（Chat.swift 的 localSayCards）
     private func cards(_ trip: Trip) -> [SayCard] {
         let day: Int = askDay(trip)
-        if store.aiOn { return aiSayCards(day: day) }
-        return localSayCards(trip, store.s.seeds, store.talkNowPublic, day: day)
+        if store.aiOn && store.talkHold == nil { return aiSayCards(day: day) }
+        return localSayCards(store.s, store.phase, store.talkNowPublic, day: day)
+    }
+
+    /// AI 看得了圖才放附圖鈕：自己填的金鑰、蘿蔔旅行的伺服器。沒接 AI、連的是電腦 CLI 都看不了
+    private var canSeeImages: Bool {
+        guard let dest = store.aiDest else { return false }
+        return dest.kind != AIKind.bridge
     }
 
     /// 要放出來的說法卡。還沒講過話全放；講過之後只放還沒講過的，最多 ASK_MORE_CARDS 張
@@ -73,6 +83,21 @@ struct AskScreen: View {
         }
     }
 
+    /// 這張卡現在能不能按。開附近半頁的那張不用送，一直能按
+    private func canTap(_ card: SayCard, _ target: TalkTarget) -> Bool {
+        if card.nearbyDay != nil { return true }
+        return canSay(card.say, target)
+    }
+
+    /// 點了說法卡：「附近還有什麼」直接開那一天的附近半頁（在那裡可以排進來），其他的送出那句
+    private func tap(_ card: SayCard, _ target: TalkTarget) {
+        if let day = card.nearbyDay {
+            sheets.open(.nearby(day: day))
+            return
+        }
+        say(card.say, target)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s3) {
             VStack(alignment: .leading, spacing: T.Space.s1) {
@@ -101,11 +126,11 @@ struct AskScreen: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let trip = store.s.trip {
                 let day: Int = askDay(trip)
-                TalkBar(label: "第 \(day) 天", target: .day(day), ids: "chat", hints: [], images: true) {}
+                TalkBar(label: "第 \(day) 天", target: .day(day), ids: "chat", hints: [], images: canSeeImages) {}
             }
         }
-        .sheet(isPresented: $keyOpen) {
-            MeEditorSheet(kind: .claude, backup: $backup, importErr: $importErr, close: { keyOpen = false })
+        .sheet(item: $editing) { (kind: MeEditing) in
+            MeEditorSheet(kind: kind, backup: $backup, importErr: $importErr, close: { editing = nil })
                 .environment(store)
                 .tint(C.accent)
         }
@@ -115,8 +140,8 @@ struct AskScreen: View {
         DomyEmptyState(
             icon: IconPaths.tabAsk,
             title: "還沒有這趟",
-            message: "先在「這趟」排好一趟，再來這裡跟 AI 講要怎麼改。",
-            actionTitle: "去排一趟",
+            message: "先開一趟，再來這裡說要怎麼改。",
+            actionTitle: "開一趟",
             action: { nav.show(.trip) }
         )
         .padding(.horizontal, T.Size.screenMargin)
@@ -138,7 +163,7 @@ struct AskScreen: View {
                 }
             } label: {
                 HStack(spacing: T.Space.s1) {
-                    DomyText("這句問：第 \(day) 天・\(tripDayLabel(trip, day))", .subheadline, weight: .semibold, lines: 1)
+                    DomyText("這句問：第 \(day) 天・\(tripDayLabel(trip, day))", .subheadline, weight: .semibold, lines: 2)
                     Image(systemName: "chevron.down")
                         .font(T.TypeScale.footnote.font.weight(.semibold))
                         .foregroundStyle(C.textSecondary)
@@ -165,7 +190,10 @@ struct AskScreen: View {
         return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: T.Space.s2) {
-                    intro
+                    // 頂上那行小字只在還沒講過話的時候出現
+                    if store.s.chat.isEmpty {
+                        intro(!shown.isEmpty)
+                    }
                     ForEach(Array(store.s.chat.enumerated()), id: \.offset) { index, m in
                         line(index, m)
                     }
@@ -178,13 +206,20 @@ struct AskScreen: View {
                         }
                         .id(ASK_CONSENT)
                     } else {
-                        ForEach(shown) { (x: ShownCard) in
-                            SayCardRow(card: x.card, enabled: canSay(x.card.say, target)) {
-                                say(x.card.say, target)
+                        if !shown.isEmpty {
+                            // 說法卡自己一組：講過話之後跟上面的對話隔開一點
+                            VStack(alignment: .leading, spacing: T.Space.s2) {
+                                ForEach(shown) { (x: ShownCard) in
+                                    SayCardRow(card: x.card, enabled: canTap(x.card, target)) {
+                                        tap(x.card, target)
+                                    }
+                                    .accessibilityIdentifier("chat-hint-\(x.index)")
+                                }
                             }
-                            .accessibilityIdentifier("chat-hint-\(x.index)")
+                            .padding(.top, store.s.chat.isEmpty ? 0 : T.Space.s5 - T.Space.s2)
                         }
-                        if !store.aiOn {
+                        // 淡橘卡也只在還沒講過話的時候出現
+                        if !store.aiOn && store.s.chat.isEmpty {
                             keyCard
                         }
                     }
@@ -208,10 +243,10 @@ struct AskScreen: View {
         }
     }
 
-    /// 最上面一行小字。還沒接 AI 時只講一句，下面就是手機聽得懂的說法卡
-    private var intro: some View {
-        let remote: String = "想改、想問，直接講。改完會列出動了哪幾站，可以復原。AI 不知道即時的營業時間和票價，去之前查一下。"
-        let local: String = "還沒接上 AI，手機聽得懂這幾句。"
+    /// 最上面一行小字，只在對話是空的時候出現。接了 AI 只講它不知道什麼；還沒接就講下面是手機聽得懂的
+    private func intro(_ hasCards: Bool) -> some View {
+        let remote: String = "AI 不知道當天的營業時間和票價。"
+        let local: String = hasCards ? "還沒接上 AI，手機聽得懂這幾句。" : "還沒接上 AI，手機只聽得懂幾種說法。"
         return TalkNote(text: store.aiOn ? remote : local)
     }
 
@@ -220,7 +255,7 @@ struct AskScreen: View {
         Card(tone: .tint) {
             DomyText("想問別的，像雨天備案，要先接上 AI。", .subheadline)
             DomyButton("填 Claude API 金鑰", variant: .secondary, size: .compact) {
-                keyOpen = true
+                editing = .claude
             }
             .accessibilityIdentifier("chat-open-key")
         }
@@ -241,21 +276,42 @@ struct AskScreen: View {
         }
     }
 
-    /// 我說的那句。沒收到回覆的，最後一句可以再送一次
+    /// 我說的那句。新的一輪跟上一輪隔開一點。
+    /// 沒收到回覆的：寫白話原因（不寫 HTTP 數字）；最後一句照原因放「換金鑰」「重掃一次」，再送有機會成的才放「再送一次」
     @ViewBuilder private func mine(_ index: Int, _ m: ChatMsg) -> some View {
         TalkMine(text: m.t, imgs: m.imgs)
-        if m.failed != nil {
+            .padding(.top, index > 0 ? T.Space.s3 - T.Space.s2 : 0)
+        if let code = m.failed {
+            let fail: TalkFail = talkFailOf(code)
             VStack(alignment: .trailing, spacing: T.Space.s1) {
                 DomyText("這句沒有收到回覆，這趟沒有動。", .footnote, tone: .secondary, align: .trailing)
+                if let why = talkFailWhy(fail, bridge: store.aiDest?.kind == AIKind.bridge) {
+                    DomyText(why, .footnote, tone: .secondary, align: .trailing)
+                        .accessibilityIdentifier("chat-fail-why-\(index)")
+                }
                 if index == store.lastTalk {
                     if let line = store.talkAgainWhy {
                         DomyText(line, .footnote, tone: .secondary, align: .trailing)
                             .accessibilityIdentifier("chat-again-why")
                     }
-                    DomyButton("再送一次", variant: .secondary, size: .compact, disabled: store.talkBusy) {
-                        store.retryTalk(index)
+                    if fail == TalkFail.badKey {
+                        DomyButton("換金鑰", variant: .secondary, size: .compact) {
+                            editing = .claude
+                        }
+                        .accessibilityIdentifier("chat-fail-key")
                     }
-                    .accessibilityIdentifier("chat-retry")
+                    if fail == TalkFail.bridgeAuth {
+                        DomyButton("重掃一次", variant: .secondary, size: .compact) {
+                            editing = .bridge
+                        }
+                        .accessibilityIdentifier("chat-fail-bridge")
+                    }
+                    if talkFailCanRetry(fail) {
+                        DomyButton("再送一次", variant: .secondary, size: .compact, disabled: store.talkBusy) {
+                            store.retryTalk(index)
+                        }
+                        .accessibilityIdentifier("chat-retry")
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)

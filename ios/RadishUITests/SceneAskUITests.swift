@@ -1,7 +1,7 @@
 import XCTest
 
 /// 場景測試：問 AI 旅程（沒網路、句數用完、沒回好、改了行程、第一次同意、打字）和路線半頁請 AI 提改法。歸 P6。
-/// 2026-12-15 從 SceneUITests.swift 拆出來，測試內容一字沒改。找、捲、點在 SceneShared.swift
+/// 2026-12-15 從 SceneUITests.swift 拆出來。找、捲、點在 SceneShared.swift。test46、47 是 P6 加的（沒接 AI 的說法卡）
 final class SceneAskUITests: SceneUITestCase {
     /* ---------- 跟 AI 講 ---------- */
 
@@ -70,6 +70,40 @@ final class SceneAskUITests: SceneUITestCase {
 
     func test14第一次同意後端() {
         consent("endpoint", "同意-後端")
+    }
+
+    /* ---------- 沒接 AI：說法卡都是手機做得成的（2026-12-15） ---------- */
+
+    /// 出發前、沒接 AI：列的是手機做得成的幾句，點第一張，回的那則接在對話裡
+    func test46沒接AI的說法卡() {
+        openScene("plan")
+        openAsk()
+        see("chat-hint-0")
+        pause()
+        shot("沒接AI-說法卡")
+        byId("chat-hint-0").tap()
+        pause(2)
+        shot("沒接AI-點了第一張")
+    }
+
+    /// 旅途中、沒接 AI：「附近還有什麼」那張不送成一句話，直接開附近半頁
+    func test47旅途中的附近卡開半頁() {
+        openScene("trip")
+        openAsk()
+        see("chat-hint-0")
+        let card: XCUIElement = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "附近還有什麼")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15), "旅途中沒有「附近還有什麼」那張卡")
+        pause()
+        shot("旅途中-說法卡")
+        if !card.isHittable {
+            drag(0.4, 0.7)
+            pause()
+        }
+        card.tap()
+        // 附近半頁右上有「關閉」
+        seeText("關閉")
+        pause()
+        shot("旅途中-附近半頁")
     }
 
     /* ---------- 路線 ---------- */

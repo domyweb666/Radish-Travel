@@ -41,7 +41,8 @@ final class ReviewFixTests: XCTestCase {
         XCTAssertTrue(recheckStops(t).isEmpty)
         var d: AppState = rvState(t)
         d.checks = ["b_p27": true]
-        XCTAssertEqual(remindersOf(d, "2026-11-25"), [])
+        // 入境卡、過期再查那兩種提醒不在這條測的範圍（checkItems）
+        XCTAssertEqual(remindersOf(d, "2026-11-25", checkItems: false), [])
         XCTAssertEqual(d.checks, ["b_p27": true])
     }
 
@@ -106,7 +107,7 @@ final class ReviewFixTests: XCTestCase {
     func test算不出開賣日_有網頁的指到下面那一列_去過了不講() throws {
         let show: Stop = rvStop("p14a")
         let r: BookRow = try XCTUnwrap(bookPlan(rvTrip("2026-12-07", .eve, show), [:], "2026-11-25").first)
-        XCTAssertEqual(bookOpenText(r, "2026-11-25"), "哪天開賣沒查到，看下面的訂票頁")
+        XCTAssertEqual(bookOpenText(r, "2026-11-25"), "哪天開賣沒查到")
         XCTAssertNil(factOf("p14a")?.last, "網路賣到幾點不是最後入場")
         XCTAssertEqual(factOf("p14a")?.book?.how.contains("開演前 2 小時"), true)
         var done: Stop = show

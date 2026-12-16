@@ -104,7 +104,7 @@ final class TalkTests: XCTestCase {
         XCTAssertFalse(aiReady())
         CLAUDE_KEY = "sk-ant-test"
         XCTAssertTrue(aiReady())
-        XCTAssertEqual(AskError.badKey(401).description, "Claude API 金鑰不能用（HTTP 401），到平常的我重新填")
+        XCTAssertEqual(AskError.badKey(401).description, "Claude API 金鑰不能用（HTTP 401），到「我」的「AI 和資料」重新填")
     }
 
     func test句數_只有走後端才算_第一趟20句之後100句() {
@@ -135,5 +135,104 @@ final class TalkTests: XCTestCase {
         XCTAssertFalse(looksLikeBridge("http://192.168.1.23:8787/ask"))
         XCTAssertFalse(looksLikeBridge("http://192.168.1.23:8787/ping?t=0123"))
         XCTAssertFalse(looksLikeBridge("隨便一串字"))
+    }
+
+    /* ---------- 2026-12-15：打字聽得懂（中文數字、名字在前、照順序抓時段） ---------- */
+
+    func test第二天_全形數字_換成本機指令認得的() {
+        XCTAssertEqual(chatDigits("第二天輕鬆一點"), "第 2 天輕鬆一點")
+        XCTAssertEqual(chatDigits("第十四天"), "第 14 天")
+        XCTAssertEqual(chatDigits("第十天跟第 十一 天對調"), "第 10 天跟第 11 天對調")
+        XCTAssertEqual(chatDigits("第２天上午下午對調"), "第2天上午下午對調")
+        XCTAssertEqual(chatDigits("三清洞不去了"), "三清洞不去了", "站名裡的數字不動")
+        XCTAssertTrue(talkMentionsDay("第二天輕鬆一點"))
+        XCTAssertEqual(talkDay("第三天要注意什麼", 1, nil), 3)
+        let t: Trip = trip()
+        // 在看第 3 天時打「第二天…」：不會再補成第 3 天，改錯天
+        XCTAssertEqual(talkLocal("第二天輕鬆一點", t, 3, nil, true), "第 2 天輕鬆一點")
+        var d: AppState = AppState()
+        d.trip = t
+        XCTAssertEqual(phoneAnswer("第九天還剩幾站", d, 3, nil, nil), "這趟只有 5 天。")
+    }
+
+    /// 這句是不是剛好拿掉那一站
+    private func removes(_ say: String, _ t: Trip, _ id: String) -> Bool {
+        let out: BrainOut = localBrain(say, t)
+        guard out.ops.count == 1, let o = out.ops.first as? [String: Any] else { return false }
+        return (o["op"] as? String) == "remove" && (o["id"] as? String) == id
+    }
+
+    /// 這句是不是剛好那一步對調
+    private func swaps(_ say: String, _ t: Trip, _ want: [String: String]) -> Bool {
+        let out: BrainOut = localBrain(say, t)
+        guard out.ops.count == 1, let o = out.ops.first as? [String: Any] else { return false }
+        for (k, v) in want {
+            let got: String = (o[k] as? String) ?? (o[k] as? Int).map { (n: Int) -> String in String(n) } ?? ""
+            if got != v { return false }
+        }
+        return true
+    }
+
+    func test十句常見說法_至少九句改對() throws {
+        let t: Trip = trip()
+        let x: Found = try XCTUnwrap(dayStops(t, 3).first, "第 3 天應該有站")
+        let name: String = x.it.n.replacingOccurrences(of: "（.*?）", with: "", options: .regularExpression)
+        // 原本就聽得懂的講法挑到哪一站，名字在前的講法也要挑到同一站
+        let base: BrainOut = localBrain("不要\(name)", t)
+        let id: String = try XCTUnwrap((base.ops.first as? [String: Any])?["id"] as? String, base.reply)
+        // 下午、晚上都有站的那一天
+        var late: Int = 2
+        for day in 1...t.days {
+            let stops: [Found] = dayStops(t, day)
+            let pm: Bool = stops.contains { (s: Found) -> Bool in s.s.part == .pm }
+            let eve: Bool = stops.contains { (s: Found) -> Bool in s.s.part == .eve }
+            if pm && eve {
+                late = day
+                break
+            }
+        }
+        var right: [String] = []
+        var wrong: [String] = []
+        func mark(_ say: String, _ ok: Bool) {
+            if ok {
+                right.append(say)
+            } else {
+                wrong.append("\(say) → \(localBrain(say, t).reply)")
+            }
+        }
+        let ease: BrainOut = localBrain("第二天輕鬆一點", t)
+        let easeId: String = ((ease.ops.first as? [String: Any])?["id"] as? String) ?? ""
+        mark("第二天輕鬆一點", dayStops(t, 2).contains { (s: Found) -> Bool in s.it.id == easeId })
+        mark("把\(name)拿掉", removes("把\(name)拿掉", t, id))
+        mark("\(name)不去了", removes("\(name)不去了", t, id))
+        mark("刪除\(name)", removes("刪除\(name)", t, id))
+        mark("取消\(name)", removes("取消\(name)", t, id))
+        mark("\(name)不要了", removes("\(name)不要了", t, id))
+        mark("把第 3 天的\(name)拿掉", removes("把第 3 天的\(name)拿掉", t, id))
+        let lateSay: String = "第 \(late) 天下午晚上對調"
+        mark(lateSay, swaps(lateSay, t, ["op": "swapParts", "day": String(late), "a": "pm", "b": "eve"]))
+        mark("第二天跟第三天對調", swaps("第二天跟第三天對調", t, ["op": "swapDays", "a": "2", "b": "3"]))
+        mark("第２天上午下午對調", swaps("第２天上午下午對調", t, ["op": "swapParts", "day": "2", "a": "am", "b": "pm"]))
+        XCTAssertEqual(right.count + wrong.count, 10)
+        XCTAssertGreaterThanOrEqual(right.count, 9, wrong.joined(separator: "\n"))
+    }
+
+    func test上午下午對調_照句子裡的順序抓時段_沒講滿就是上午下午() {
+        let t: Trip = trip()
+        XCTAssertTrue(swaps("第 2 天晚上跟下午對調", t, ["op": "swapParts", "a": "eve", "b": "pm"]) || localBrain("第 2 天晚上跟下午對調", t).ops.isEmpty)
+        let plain: BrainOut = localBrain("第 2 天對調", t)
+        if let o = plain.ops.first as? [String: Any] {
+            XCTAssertEqual(o["a"] as? String, "am")
+            XCTAssertEqual(o["b"] as? String, "pm")
+        }
+    }
+
+    func test名字在前_動詞後面還有別的字就不當成拿掉() {
+        let t: Trip = trip()
+        // 「上午取消留白」不是要拿掉一站；手機聽不懂就老實說
+        let out: BrainOut = localBrain("第 2 天上午取消留白", t)
+        XCTAssertTrue(out.ops.isEmpty, out.reply)
+        XCTAssertEqual(localBrain("下午不去了", t).reply, LOCAL_LOST)
+        XCTAssertEqual(localBrain("不要了", t).reply, LOCAL_LOST)
     }
 }

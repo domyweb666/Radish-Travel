@@ -273,7 +273,8 @@ struct TalkAnswer: View {
     }
 
     @ViewBuilder private var actions: some View {
-        let undo: Bool = TalkUndo.applies(m) && (store.lastAnswer == index || m.undone == true)
+        // 跟著復原紀錄最上面那一步：之後只問了一句只回答的，這一則的復原還在
+        let undo: Bool = TalkUndo.applies(m) && (store.canUndoRound(m) || m.undone == true)
         let see: Bool = seeDay != nil && m.day != nil && !(m.changes ?? []).isEmpty
         if see || undo {
             HStack(spacing: T.Space.s2) {
@@ -386,7 +387,7 @@ struct TalkConsent: View {
                 }
                 .accessibilityIdentifier("chat-consent")
             }
-            DomyText("同意過的地方不再問，之後在「平常的我」可以收回。先不要的話，你講的都留著。", .footnote, tone: .secondary)
+            DomyText("同意過的地方不再問，在「我」的「送給 AI 的資料」可以收回。先不要的話，你講的都留著。", .footnote, tone: .secondary)
         }
     }
 
@@ -455,7 +456,7 @@ struct SayCardRow: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .accessibilityLabel("\(card.say)，\(card.does)")
-        .accessibilityHint("點了直接送出")
+        .accessibilityHint(card.nearbyDay == nil ? "點了直接送出" : "點了打開附近的清單")
     }
 }
 
@@ -536,18 +537,18 @@ struct ReplySheet: View {
         switch why {
         case .offline:
             DomyText("沒網路，這句還沒送出去，這趟沒有動。", .headline)
-            DomyText("打的字留在講的那一列，連上網路再送。手機答得出的照樣答。", .body, tone: .secondary)
+            DomyText("打的字留在輸入框，連上網路再送。手機做得到的照樣改。", .body, tone: .secondary)
         case .quota:
             // ❓29：要不要賣、在哪賣，閘門 4 定。線框那格［ ］不放上來
             DomyText("這趟的 AI 句數用完了。這句沒有送出去，這趟沒有動。", .headline)
-            DomyText("手機答得出的照樣答，打的字留著。", .body, tone: .secondary)
+            DomyText("手機做得到的照樣改，打的字留著。", .body, tone: .secondary)
         case .noAI:
             DomyText("現在沒有接 AI，這句沒有送出去，這趟沒有動。", .headline)
         }
         closeButton("好")
     }
 
-    /// 剛開好一趟，寫的那句沒有送給 AI：行程在，那句留在第 1 天講的那一列
+    /// 剛開好一趟，寫的那句沒有送給 AI：行程在，那句留在問 AI 旅程的輸入框（第 1 天）
     @ViewBuilder private func wishHeld(_ why: WishHold) -> some View {
         DomyText("行程排好了。你寫的那句還沒有送給 AI。", .headline)
             .accessibilityIdentifier("reply-wish-held")
@@ -555,7 +556,7 @@ struct ReplySheet: View {
             TalkMine(text: wish)
         }
         DomyText("\(wishWhy(why))這趟是手機照你選的排的。", .body, tone: .secondary)
-        DomyText("那句留在第 1 天講的那一列，隨時可以送。", .body, tone: .secondary)
+        DomyText("那句在「問 AI 旅程」的輸入框，隨時可以送。", .body, tone: .secondary)
         closeButton("好")
     }
 
@@ -566,7 +567,7 @@ struct ReplySheet: View {
         case .quota:
             return "這趟的 AI 句數用完了。"
         case .noAI:
-            return "現在沒有接 AI，到「平常的我」可以接。"
+            return "現在沒有接 AI。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。"
         case .declined:
             return "你按了先不要，什麼都沒有送出去。"
         }
@@ -630,14 +631,19 @@ struct ReplySheet: View {
                     .accessibilityIdentifier("reply-again-why")
             }
             // ❓28：這次算不算句數，等收費方式定了再寫
-            if !code.isEmpty {
-                DomyText("錯誤代碼：\(code)", .footnote, tone: .secondary)
+            // 白話原因，不寫 HTTP 數字（Chat.swift 的 TalkFail）
+            if let why = talkFailWhy(talkFailOf(code), bridge: store.aiDest?.kind == AIKind.bridge) {
+                DomyText(why, .body, tone: .secondary)
+                    .accessibilityIdentifier("reply-fail-why")
             }
         }
-        DomyButton("再送一次", disabled: store.talkBusy, fullWidth: true) {
-            store.retryTalk(me)
+        // 再送有機會成的才放：金鑰、額度、電腦重開要先處理，問 AI 旅程那一則有對應的按鈕
+        if talkFailCanRetry(talkFailOf(code)) {
+            DomyButton("再送一次", disabled: store.talkBusy, fullWidth: true) {
+                store.retryTalk(me)
+            }
+            .accessibilityIdentifier("reply-retry")
         }
-        .accessibilityIdentifier("reply-retry")
         DomyButton("好，先不改", variant: .secondary, fullWidth: true) {
             sheets.close()
         }

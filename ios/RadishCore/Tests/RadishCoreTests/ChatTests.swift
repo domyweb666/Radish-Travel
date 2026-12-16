@@ -26,6 +26,14 @@ final class ChatTests: XCTestCase {
         XCTAssertEqual(seeds.count, 1)
         XCTAssertEqual(localBrain("重排", t).regen, true)
         XCTAssertEqual(localBrain("今天天氣如何", t).ops.count, 0)
+        XCTAssertEqual(localBrain("今天天氣如何", t).reply, LOCAL_LOST)
+        // 2026-12-15：名字在前、中文數字也聽得懂
+        if let other = dayStops(t, 4).first {
+            let n4: String = other.it.n.replacingOccurrences(of: "（.*?）", with: "", options: .regularExpression)
+            XCTAssertEqual(localBrain("把\(n4)拿掉", t).ops.count, 1)
+            XCTAssertEqual(localBrain("\(n4)不去了", t).ops.count, 1)
+        }
+        XCTAssertEqual(localBrain("第四天跟第五天對調", t).ops.count, 1)
         let raw: [Any] = [["op": "move", "id": "nope", "day": 2, "part": "am"] as [String: Any]]
         XCTAssertEqual(applyOps(&t, &seeds, raw).notes, ["找不到那一站"])
     }

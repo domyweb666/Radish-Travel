@@ -503,11 +503,16 @@ enum TalkStage: Equatable {
     case busy
 }
 
-/// 沒收到回覆時畫面上寫的錯誤代碼。不知道就是空字串
-private func talkErrorCode(_ error: Error) -> String {
-    if let e = error as? AskError { return e.description }
-    if let e = error as? URLError { return "URLError \(e.code.rawValue)" }
-    return ""
+/// 沒收到回覆時記在那句上的短代號（Chat.swift 的 TalkFail）：畫面照它寫白話原因、決定放不放「再送一次」。
+/// 不存 HTTP 數字和系統的錯誤字串。bridge 是送去的地方是不是連的那台電腦。
+/// 等到逾時：送去 Anthropic 或後端的是那邊沒回（不一定是網路斷了，不講成網路斷了）；送去電腦的多半是連不到那台電腦
+private func talkErrorCode(_ error: Error, bridge: Bool) -> String {
+    if let e = error as? AskError { return talkFailCode(e).rawValue }
+    if let e = error as? URLError {
+        if e.code == URLError.Code.timedOut && !bridge { return TalkFail.busy.rawValue }
+        return TalkFail.net.rawValue
+    }
+    return TalkFail.other.rawValue
 }
 
 /// 一輪改動的記號：可能有兩個（直接改的、按了套用的），用空白隔開
@@ -547,7 +552,7 @@ extension AppStore {
         case .quota:
             return "這趟的 AI 句數用完了，這句沒有再送出去，還在對話裡。"
         case .noAI:
-            return "現在沒有接 AI，這句沒有再送出去，還在對話裡。到「平常的我」接上 AI 再按一次。"
+            return "現在沒有接 AI，這句沒有再送出去，還在對話裡。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。"
         }
     }
 
@@ -609,7 +614,7 @@ extension AppStore {
         let target: TalkTarget = .day(1)
         if talkBusy {
             keepDraft(wish, target)
-            show("行程排好了。上一句還在等回覆，你寫的那句還沒有送給 AI，留在第 1 天講的那一列。", false)
+            show("行程排好了。上一句還在等回覆，你寫的那句還沒有送給 AI。那句在「問 AI 旅程」的輸入框，隨時可以送。", false)
             return false
         }
         if wishNoAI(wish, target) {
@@ -631,10 +636,20 @@ extension AppStore {
         return true
     }
 
-    /// 這句要不要送給 AI：手機答不出、又有接 AI。沒網路、句數用完時，這種句子送不出去
+    /// 這句要不要送給 AI：有接 AI，而且手機答不出、本機指令也聽不懂。沒網路、句數用完時，這種句子送不出去
     func talkNeedsAI(_ text: String, target: TalkTarget) -> Bool {
         if !aiOn || talkWantsRegen(text) { return false }
-        return talkPhone(text, target: target) == nil
+        if talkPhone(text, target: target) != nil { return false }
+        return !talkLocalCan(text, target)
+    }
+
+    /// 這句本機指令聽不聽得懂（只講一件事、而且不是回「看不懂」）。照送出時同一套聽法：補上在看的那一天、那一站
+    private func talkLocalCan(_ text: String, _ target: TalkTarget) -> Bool {
+        guard let trip = s.trip else { return false }
+        let msg: String = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let stop: String? = talkStopId(target)
+        let heard: String = talkWhole(msg, target) ? msg : talkLocal(msg, trip, talkDayOf(target), stop, stop == nil)
+        return wishLocalCan(heard, trip, talkNow)
     }
 
     /// 講的那一列上面那排說法，照這趟走到哪換（02-流程 5-3）。
@@ -665,7 +680,8 @@ extension AppStore {
         return s.chat.lastIndex { (m: ChatMsg) -> Bool in m.r == .me }
     }
 
-    /// 最新那一則回的（不是我說的、不是小字），在對話裡第幾則。「復原這次」只放這一則（多米 2026-12-09 決定 8）
+    /// 最新那一則回的（不是我說的、不是小字），在對話裡第幾則。
+    /// 「復原這次」2026-12-15 起改看復原紀錄最上面那一步（canUndoRound），這個現在沒有畫面在用
     var lastAnswer: Int? {
         return s.chat.lastIndex { (m: ChatMsg) -> Bool in m.r == .ai }
     }
@@ -748,6 +764,12 @@ extension AppStore {
         let dest: AIDest? = aiDest
         if let dest {
             if let hold = talkHold {
+                // 送不出去給 AI（沒網路、句數用完），但本機指令聽得懂：手機照樣改。
+                // 回的那一則標「手機算的，沒有問 AI」，不算句數，可以復原
+                if talkLocalCan(msg, target) {
+                    talkSend(msg, target, nil, retry: nil)
+                    return true
+                }
                 keepDraft(msg, target)
                 talkStage = .held(hold, again: false)
                 Haptic.notify(.error)
@@ -766,7 +788,7 @@ extension AppStore {
     /// 其他照一般要 AI 的句子：沒網路、句數用完先擋，沒同意先問
     private func talkWithImages(_ msg: String, _ target: TalkTarget) -> Bool {
         guard let dest = aiDest else {
-            show("要接上 AI 才能看圖。到「我」的資料那區接 AI。", false)
+            show("要接上 AI 才能看圖。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。", false)
             return false
         }
         if dest.kind == .bridge {
@@ -860,7 +882,7 @@ extension AppStore {
             // 開一趟寫的那句，往下滑掉說明：半頁沒了，用提示條講
             if case .wishHeld = talkStage {
                 talkStage = .idle
-                show("行程排好了。你寫的那句沒有送給 AI，留在第 1 天講的那一列。", false)
+                show("行程排好了。你寫的那句沒有送給 AI。那句在「問 AI 旅程」的輸入框，隨時可以送。", false)
             }
         case .held, .wishHeld:
             talkStage = .idle
@@ -891,6 +913,12 @@ extension AppStore {
             return
         }
         if let hold = talkHold {
+            // 跟 talk() 一樣：送不出去給 AI，但本機指令聽得懂，手機照樣改（標「手機算的，沒有問 AI」，可以復原）。
+            // 開一趟時寫的那句講的是整趟，聽法不一樣，照舊留著
+            if m.wish != true && talkLocalCan(m.t, target) {
+                talkSend(m.t, target, nil, retry: index)
+                return
+            }
             talkStage = .held(hold, again: true)
             Haptic.notify(.error)
             return
@@ -1083,9 +1111,7 @@ extension AppStore {
             for n in notes {
                 d.chat.append(ChatMsg(r: .sys, t: n))
             }
-            if hasAiPlace(out.ops) {
-                d.chat.append(ChatMsg(r: .sys, t: "AI 自己加的地點還沒核對過，去之前查一下。"))
-            }
+            // AI 自己提的地點，卡上那一行後面已經標「（AI 提的，沒核對）」（tripDiff），不另外多一則
             return nil
         }
         if fresh, let made = s.trip?.planMark {
@@ -1111,7 +1137,7 @@ extension AppStore {
     /// 沒收到回覆：這趟不動，在我說的那句記下來，可以再送一次
     private func talkFail(tripId: String?, me: Int, said msg: String, _ error: Error) {
         Haptic.notify(.error)
-        let code: String = talkErrorCode(error)
+        let code: String = talkErrorCode(error, bridge: aiDest?.kind == AIKind.bridge)
         mutate { (d: inout AppState) -> Void in
             if d.trip?.id == tripId {
                 guard isSaid(d.chat, me, msg) else { return }

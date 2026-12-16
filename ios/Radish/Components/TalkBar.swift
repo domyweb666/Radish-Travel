@@ -2,7 +2,8 @@
 // 左邊的小字寫 AI 在看哪裡（第 3 天、今天、某一站），只是標示，不能點，純文字不像按鈕；右邊送出。上面一排說法照這趟走到哪換；
 // 問 AI 分頁給空的說法，改用對話裡的兩行說法卡（改版研究 2026-11-28 第 6 項）。輸入框框線用能按的框 C.controlBorder。
 // 鍵盤出來時整列跟著上來，貼在鍵盤上面；分頁列收起來（Scaffold.swift 的 KeyboardStage）。送出之後升起「剛剛那一則」（ReplySheet）。
-// 沒網路、句數用完時，要 AI 的說法變灰，打的字留著；手機答得出的照樣答。
+// 沒網路、句數用完時，要 AI 的說法變灰，打的字留著；手機答得出的照樣答、本機指令聽得懂的照樣改。
+// 沒接 AI 時提示字不叫人「跟 AI 講」；送不出去時按鍵盤的送出鍵會震一下。
 // 這個檔是 SwiftUI 版才有的，mobile/ 沒有對應的 TS。
 //
 // 現在只有問 AI 分頁用它。這趟分頁和一站頁最下面那一列 QC-0013 都拿掉了（多米：問 AI 有專門的地方，手機螢幕太小）
@@ -61,7 +62,7 @@ struct TalkBar: View {
     /// 要 AI 的句子現在送不出去
     private var hold: TalkHold? { store.talkHold }
 
-    /// 這句現在能不能送：有字（或附了圖）、沒在等上一句；送不出去給 AI 的時候，只有手機答得出的能送。
+    /// 這句現在能不能送：有字（或附了圖）、沒在等上一句；送不出去給 AI 的時候，只有手機答得出、本機指令聽得懂的能送。
     /// 附了圖一定要 AI
     private func canSend(_ s: String) -> Bool {
         if store.talkBusy { return false }
@@ -102,9 +103,9 @@ struct TalkBar: View {
     private var holdLine: String? {
         switch hold {
         case .offline?:
-            return "沒網路：手機答得出的照樣答，要 AI 的先打好"
+            return "沒網路：手機做得到的照樣改，要 AI 的先打好"
         case .quota?:
-            return "這趟的 AI 句數用完了。手機答得出的照樣答，打的字留著。"
+            return "這趟的 AI 句數用完了。手機做得到的照樣改，打的字留著。"
         case .noAI?, nil:
             // 走後端、算句數的時候，剩 5 句以內才講（❓29 先這樣定）
             if let left = store.talkLeft, left <= 5 {
@@ -191,14 +192,14 @@ struct TalkBar: View {
             }
             HStack(spacing: T.Space.s2) {
                 tag
-                TextField("", text: text, prompt: Text("想改、想問，跟 AI 講").foregroundStyle(C.textSecondary))
+                TextField("", text: text, prompt: Text(promptText).foregroundStyle(C.textSecondary))
                     .font(T.TypeScale.body.font)
                     .foregroundStyle(C.textPrimary)
                     .tint(C.accent)
                     .focused($focused)
                     .submitLabel(.send)
                     .onSubmit { send(typed, typedNow: true) }
-                    .accessibilityLabel("跟 AI 講\(label)")
+                    .accessibilityLabel(store.aiOn ? "跟 AI 講\(label)" : "\(label)想改哪裡，打一句")
                     .accessibilityIdentifier("\(ids)-input")
             }
             .padding(.leading, T.Space.s1 + T.Space.s1 / 2)
@@ -214,6 +215,11 @@ struct TalkBar: View {
             .onTapGesture { focused = true }
             sendButton
         }
+    }
+
+    /// 輸入框裡的提示字。沒接 AI 時不叫人跟 AI 講
+    private var promptText: String {
+        return store.aiOn ? "想改、想問，跟 AI 講" : "想改哪裡，打一句"
     }
 
     /// AI 在看哪裡。只是標示，不能點，所以是純文字、不畫膠囊（改版研究 5-4、R17）
@@ -244,7 +250,11 @@ struct TalkBar: View {
     /// 送一句。typedNow 是框裡打的那句：先從框裡拿走，沒收下就放回去；點說法送出去的，不動框裡打到一半的字
     private func send(_ raw: String, typedNow: Bool) {
         let said: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !canSend(said) { return }
+        if !canSend(said) {
+            // 送出鈕是灰的按不到，會走到這裡的是鍵盤上的送出鍵：有字卻送不出去，震一下讓他知道
+            if typedNow && !said.isEmpty { Haptic.notify(.warning) }
+            return
+        }
         // 只附了圖、沒打字：替他問一句
         let msg: String = said.isEmpty ? "幫我看這張圖。" : said
         // 先清掉再送：前一句還在等同意的話，talk 會把那句放回這一列

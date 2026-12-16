@@ -238,7 +238,7 @@ final class CheckedTests: XCTestCase {
         let plain: Fact = Fact(text: "原本", status: "二手核對", checked: "2026-11-14", source: "媒體")
         let k: Fact = datedFact("c2", plain, "2026-12-07")
         XCTAssertEqual(k.status, "看過官方頁")
-        XCTAssertEqual(k.checked, "2026-11-25")
+        XCTAssertEqual(k.checked, "2026-12-16")
         XCTAssertTrue(k.source.contains("overseas.mofa.go.kr"), k.source)
         let a: Fact = datedFact("c1", plain, "2026-12-07")
         XCTAssertEqual(a.checked, "2026-11-14")
@@ -309,7 +309,7 @@ final class CheckedTests: XCTestCase {
         var t: Trip = ckTrip("2026-12-07", 3)
         ckPut(&t, 2, .am, ckStop("p6"))
         d.trip = t
-        let r: Reminder = try XCTUnwrap(remindersOf(d, "2026-11-25").first)
+        let r: Reminder = try XCTUnwrap(remindersOf(d, "2026-11-25", checkItems: false).first)
         XCTAssertEqual(r.body, "第 2 天 12/8（二）上午要去。到 ticket.uforus.co.kr 訂。")
     }
 

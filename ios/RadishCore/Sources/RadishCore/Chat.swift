@@ -144,7 +144,104 @@ private func chatInt(_ s: String) -> Int {
     return Int(s) ?? Int.max
 }
 
+private func chatSwap(_ pattern: String, _ text: String, _ with: String) -> String {
+    guard let rx = try? NSRegularExpression(pattern: pattern, options: []) else { return text }
+    let full: NSRange = NSRange(text.startIndex..<text.endIndex, in: text)
+    // with 是自己組的字（第 N 天），沒有 $ 和反斜線，直接當樣板
+    return rx.stringByReplacingMatches(in: text, options: [], range: full, withTemplate: with)
+}
+
+/// 「第一」到「第十四」天的國字。長的放前面
+private let DAY_WORDS: [(word: String, n: Int)] = [
+    (word: "十四", n: 14), (word: "十三", n: 13), (word: "十二", n: 12), (word: "十一", n: 11), (word: "十", n: 10),
+    (word: "九", n: 9), (word: "八", n: 8), (word: "七", n: 7), (word: "六", n: 6), (word: "五", n: 5),
+    (word: "四", n: 4), (word: "三", n: 3), (word: "二", n: 2), (word: "兩", n: 2), (word: "一", n: 1),
+]
+private let WIDE_DIGITS: [(wide: String, plain: String)] = [
+    (wide: "０", plain: "0"), (wide: "１", plain: "1"), (wide: "２", plain: "2"), (wide: "３", plain: "3"),
+    (wide: "４", plain: "4"), (wide: "５", plain: "5"), (wide: "６", plain: "6"), (wide: "７", plain: "7"),
+    (wide: "８", plain: "8"), (wide: "９", plain: "9"),
+]
+
+/// 打字常見的寫法換成本機指令認得的：全形數字換半形，「第二天」換成「第 2 天」（第一到第十四）。
+/// 只換「第…天」裡的國字，站名裡的數字不動
+func chatDigits(_ raw: String) -> String {
+    var out: String = raw
+    for d in WIDE_DIGITS where out.contains(d.wide) {
+        out = out.replacingOccurrences(of: d.wide, with: d.plain)
+    }
+    if !out.contains("第") { return out }
+    for w in DAY_WORDS where out.contains(w.word) {
+        out = chatSwap("第\\s*\(w.word)\\s*天", out, "第 \(w.n) 天")
+    }
+    return out
+}
+
 /* ---------- 本機指令 ---------- */
+
+/// 句子裡講到的時段，照出現的順序，同一個只算一次。「早上」當上午
+private func localParts(_ msg: String) -> [Part] {
+    let words: [(word: String, part: Part)] = [
+        (word: "上午", part: .am), (word: "早上", part: .am), (word: "下午", part: .pm), (word: "晚上", part: .eve),
+    ]
+    var hits: [(at: String.Index, part: Part)] = []
+    for w in words {
+        var from: String.Index = msg.startIndex
+        while from < msg.endIndex, let r = msg.range(of: w.word, range: from..<msg.endIndex) {
+            hits.append((at: r.lowerBound, part: w.part))
+            from = r.upperBound
+        }
+    }
+    hits.sort { (a: (at: String.Index, part: Part), b: (at: String.Index, part: Part)) -> Bool in a.at < b.at }
+    var out: [Part] = []
+    for h in hits where !out.contains(h.part) { out.append(h.part) }
+    return out
+}
+
+/// 說要拿掉一站的幾種動詞。長的放前面
+private let REMOVE_WORDS: [String] = ["不要去", "不想去", "不要", "拿掉", "刪掉", "刪除", "移除", "取消", "不去"]
+
+/// 站名前後的贅字去掉：「第 2 天的」、開頭的「把」、結尾的「了、吧」和標點
+private func localCleanName(_ raw: String) -> String {
+    var k: String = chatStrip("第\\s*[0-9]+\\s*天的?", raw)
+    // 標點只去頭尾的，站名中間的不動
+    let ends: CharacterSet = CharacterSet(charactersIn: " \n，。、！!,.～~「」")
+    k = k.trimmingCharacters(in: ends)
+    if k.hasPrefix("把") { k = String(k.dropFirst()).trimmingCharacters(in: ends) }
+    var cut: Bool = true
+    while cut {
+        cut = false
+        for tail in ["了", "吧", "啦", "喔"] where k.hasSuffix(tail) {
+            k = String(k.dropLast())
+            cut = true
+        }
+    }
+    return k.trimmingCharacters(in: ends)
+}
+
+/// 這句是不是要拿掉一站，是的話回那一站。名字在後（不要景福宮）、名字在前（把景福宮拿掉、景福宮不去了）都認。
+/// 名字在前的只在動詞後面沒有別的字時才算，免得把「上午取消留白」聽成拿掉
+private func localRemoveTarget(_ msg: String, _ t: Trip) -> Found? {
+    var hit: (range: Range<String.Index>, word: String)? = nil
+    for w in REMOVE_WORDS {
+        guard let r = msg.range(of: w) else { continue }
+        if let h = hit {
+            let earlier: Bool = r.lowerBound < h.range.lowerBound
+            let longer: Bool = r.lowerBound == h.range.lowerBound && w.count > h.word.count
+            if earlier || longer { hit = (range: r, word: w) }
+        } else {
+            hit = (range: r, word: w)
+        }
+    }
+    guard let h = hit else { return nil }
+    let after: String = localCleanName(String(msg[h.range.upperBound...]))
+    if !after.isEmpty { return chatFind(after, t) }
+    let before: String = localCleanName(String(msg[..<h.range.lowerBound]))
+    // 只剩「今天」「下午」這種講時間的字，不是站名
+    let core: String = chatStrip("今天|明天|上午|早上|下午|晚上|這趟|這天", before)
+    if core.trimmingCharacters(in: .whitespacesAndNewlines).count < 2 { return nil }
+    return chatFind(before, t)
+}
 
 private func chatFind(_ name: String, _ t: Trip) -> Found? {
     let k: String = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -222,8 +319,8 @@ private func localWholeSwap(_ t: Trip, _ a: Int, _ b: Int) -> Bool {
 /// 沒接 AI 時的本機指令。聽不懂就老實說聽不懂，套不上就老實說套不上。
 /// now 有給（旅途中）時，「輕鬆一點」只挑還沒過、還沒拔的站
 func localBrain(_ raw: String, _ t: Trip, _ now: TripNow? = nil) -> BrainOut {
-    // 旅途中說的「今天」就是第幾天，下面的說法都認得
-    var msg: String = raw
+    // 「第二天」、全形數字先換成「第 2 天」；旅途中說的「今天」就是第幾天，下面的說法都認得
+    var msg: String = chatDigits(raw)
     if let n = now { msg = msg.replacingOccurrences(of: "今天", with: "第 \(n.day) 天") }
     if talkWantsRegen(raw) { return localRegen(t, now) }
     // 「這趟想輕鬆一點」這種講整趟的，是這趟的調整，要確認。講到第幾天的留給下面
@@ -249,8 +346,12 @@ func localBrain(_ raw: String, _ t: Trip, _ now: TripNow? = nil) -> BrainOut {
     if let m = chatMatch("第\\s*([0-9]+)\\s*天.*(對調|交換|互換)", msg), let d1 = chatGroup(m, 1) {
         let day: Int = chatInt(d1)
         if let no = localNoDay(t, [day]) { return no }
-        let op: Op = Op.swapParts(day: day, a: Part.am, b: Part.pm)
-        return localStep(t, op, now, "第 \(day) 天的上午和下午對調了。")
+        // 照句子裡出現的順序抓兩個時段；沒講滿兩個就是上午和下午
+        let said: [Part] = localParts(msg)
+        let a: Part = said.count >= 2 ? said[0] : Part.am
+        let b: Part = said.count >= 2 ? said[1] : Part.pm
+        let op: Op = Op.swapParts(day: day, a: a, b: b)
+        return localStep(t, op, now, "第 \(day) 天的\(PART[need: a])和\(PART[need: b])對調了。")
     }
     if let m = chatMatch("把?(.+?)(?:移|搬|挪|改|放)到?第\\s*([0-9]+)\\s*天\\s*(上午|下午|晚上)?", msg),
         let name = chatGroup(m, 1), let d2 = chatGroup(m, 2)
@@ -264,13 +365,8 @@ func localBrain(_ raw: String, _ t: Trip, _ now: TripNow? = nil) -> BrainOut {
             return localStep(t, op, now, "「\(x.it.n)」移到第 \(day) 天\(PART[need: part])了。")
         }
     }
-    if let m = chatMatch("(?:不要|拿掉|刪掉|移除|不去)(.+)", msg), let rest = chatGroup(m, 1) {
-        var name: String = rest.replacingOccurrences(of: "了", with: "")
-        name = name.replacingOccurrences(of: "吧", with: "")
-        name = name.replacingOccurrences(of: "。", with: "")
-        if let x = chatFind(name, t) {
-            return localStep(t, Op.remove(id: x.it.id), now, "「\(x.it.n)」拿掉了，放進下次再來。")
-        }
+    if let x = localRemoveTarget(msg, t) {
+        return localStep(t, Op.remove(id: x.it.id), now, "「\(x.it.n)」拿掉了，放進下次再來。")
     }
     if let m = chatMatch("第\\s*([0-9]+)\\s*天.*(輕鬆|少一點|太累|好累|太滿)", msg), let d1 = chatGroup(m, 1) {
         let day: Int = chatInt(d1)
@@ -278,9 +374,16 @@ func localBrain(_ raw: String, _ t: Trip, _ now: TripNow? = nil) -> BrainOut {
         let stops: [Found] = dayStops(t, day).filter { (s: Found) -> Bool in
             return s.it.status != .pulled && !slotPast(now, s.s.day, s.s.part)
         }
-        let big: Found? = stops.first { (s: Found) -> Bool in s.it.s == .L }
-        guard let x = big ?? stops.first else {
+        if stops.isEmpty {
             return BrainOut(reply: "第 \(day) 天沒有還能拿掉的站，這趟沒有動。", ops: [])
+        }
+        // 主要景點優先；沒有就挑不是吃的、不是咖啡、也不是自己加的。只剩 1 站、或只剩吃的和自己加的，就不拿
+        let big: Found? = stops.first { (s: Found) -> Bool in isBig(s.it) }
+        let small: Found? = stops.first { (s: Found) -> Bool in
+            return s.it.c != Cat.eat && s.it.c != Cat.cafe && s.it.mine != true
+        }
+        guard stops.count >= 2, let x = big ?? small else {
+            return BrainOut(reply: "第 \(day) 天已經很鬆了，這趟沒有動。", ops: [])
         }
         return localStep(t, Op.remove(id: x.it.id), now, "第 \(day) 天拿掉「\(x.it.n)」，鬆一點。")
     }
@@ -293,8 +396,7 @@ func localBrain(_ raw: String, _ t: Trip, _ now: TripNow? = nil) -> BrainOut {
 }
 
 /// 本機指令聽不懂時回的話
-let LOCAL_LOST: String =
-    "這一版還沒接上 AI，我只聽得懂幾種說法：「第 3 天上午下午對調」「第 2 天跟第 4 天對調」「把景福宮移到第 4 天上午」「不要樂天世界」「第 3 天輕鬆一點」「這趟想輕鬆一點」「重排」。"
+let LOCAL_LOST: String = "這句手機看不懂，要接上 AI 才行。這趟沒有動。"
 
 /* ---------- 開一趟時寫的那句「想怎麼玩」 ---------- */
 
@@ -1086,7 +1188,7 @@ enum AskError: Error, Equatable, CustomStringConvertible {
         case .cutOff:
             return "AI 的回覆太長，只收到一半"
         case .badKey(let status):
-            return "Claude API 金鑰不能用（HTTP \(status)），到平常的我重新填"
+            return "Claude API 金鑰不能用（HTTP \(status)），到「我」的「AI 和資料」重新填"
         case .noCredit:
             return "這把金鑰的 Anthropic 帳戶沒有額度了"
         case .busy(let status):
@@ -1094,10 +1196,79 @@ enum AskError: Error, Equatable, CustomStringConvertible {
         case .refused:
             return "Claude 不回答這一句"
         case .bridgeAuth:
-            return "電腦上的轉接程式重開過了，到平常的我重掃一次 QR code"
+            return "電腦上的轉接程式重開過了，到「我」的開發測試用重掃一次 QR code"
         case .destChanged:
             return "送去的地方剛剛換了，所以沒有送出去"
         }
+    }
+}
+
+/// 沒收到回覆的原因，存在我說的那句上（ChatMsg.failed）的短代號。
+/// 舊存檔裡存的是長字串（「HTTP 500」這種）或空字串，一律當 other
+enum TalkFail: String, Equatable, Sendable {
+    /// 金鑰不能用
+    case badKey
+    /// Anthropic 帳戶沒有額度
+    case noCredit
+    /// AI 那邊太忙或出狀況
+    case busy
+    /// 電腦上的轉接程式重開過，密碼換了
+    case bridgeAuth
+    /// 沒連上（網路斷了、連不到那台電腦）
+    case net
+    case other
+}
+
+/// 存的代號換回來。認不得的（舊的長字串、空字串、nil）是 other
+func talkFailOf(_ code: String?) -> TalkFail {
+    guard let code = code, let f = TalkFail(rawValue: code) else { return .other }
+    return f
+}
+
+/// 送給 AI 出的錯歸到哪一種
+func talkFailCode(_ e: AskError) -> TalkFail {
+    switch e {
+    case .badKey:
+        return .badKey
+    case .noCredit:
+        return .noCredit
+    case .busy:
+        return .busy
+    case .bridgeAuth:
+        return .bridgeAuth
+    case .http(let status):
+        return status == 429 || status >= 500 ? TalkFail.busy : TalkFail.other
+    case .badURL, .badReply, .cutOff, .refused, .destChanged:
+        return .other
+    }
+}
+
+/// 畫面上那一行白話原因，不寫 HTTP 數字。other 不知道原因，不寫。
+/// bridge 是送去的地方是不是連的那台電腦：沒連上的時候講的不一樣
+func talkFailWhy(_ f: TalkFail, bridge: Bool = false) -> String? {
+    switch f {
+    case .badKey:
+        return "金鑰不能用了。"
+    case .noCredit:
+        return "Anthropic 帳戶沒有額度，儲值後再送。"
+    case .busy:
+        return "AI 那邊沒回，等一下再送。"
+    case .bridgeAuth:
+        return "電腦重開過，要重掃一次。"
+    case .net:
+        return bridge ? "連不到你的電腦，要跟電腦在同一個 Wi-Fi。" : "網路斷了，連上再送。"
+    case .other:
+        return nil
+    }
+}
+
+/// 「再送一次」只在再送有機會成的時候放：太忙、沒連上、不知道原因。金鑰、額度、電腦重開要先處理
+func talkFailCanRetry(_ f: TalkFail) -> Bool {
+    switch f {
+    case .busy, .net, .other:
+        return true
+    case .badKey, .noCredit, .bridgeAuth:
+        return false
     }
 }
 
@@ -1323,12 +1494,13 @@ func hasAiPlace(_ ops: [Any]) -> Bool {
 /* ---------- 跟 AI 講：在看哪裡、手機先答、改完每一天差多少（SwiftUI 版才有，線框 A1–A3、A14） ---------- */
 
 /// 句子裡有沒有講到第幾天
-func talkMentionsDay(_ msg: String) -> Bool {
-    return chatMatch("第\\s*[0-9]+\\s*天", msg) != nil
+func talkMentionsDay(_ raw: String) -> Bool {
+    return chatMatch("第\\s*[0-9]+\\s*天", chatDigits(raw)) != nil
 }
 
 /// 這句在問哪一天：句子裡講了第幾天就用那一天；旅途中說「明天」「今天」照今天算；都沒講就是在看的那一天
-func talkDay(_ msg: String, _ fallback: Int, _ now: TripNow?) -> Int {
+func talkDay(_ raw: String, _ fallback: Int, _ now: TripNow?) -> Int {
+    let msg: String = chatDigits(raw)
     if let m = chatMatch("第\\s*([0-9]+)\\s*天", msg), let d = chatGroup(m, 1) {
         return chatInt(d)
     }
@@ -1348,7 +1520,7 @@ private func talkBare(_ name: String) -> String {
 /// 給本機指令聽的那句：「這一站」換成站名、「這天」換成第幾天。
 /// prefix 為 true（在看某一天）而且句子沒講到哪一天、也不是講整趟（這趟、重排）時，前面補「第 N 天」
 func talkLocal(_ msg: String, _ t: Trip, _ day: Int?, _ stopId: String?, _ prefix: Bool) -> String {
-    var out: String = msg
+    var out: String = chatDigits(msg)
     if let id = stopId, let x = findItem(t, id) {
         let name: String = talkBare(x.it.n)
         for w in ["這一站", "這站", "這裡"] {
@@ -1390,14 +1562,16 @@ private let TALK_EDIT_WORDS: [String] = [
 /// day 是在看的那一天，stopId 是在看的那一站（在看某一天時是 nil），now 是旅途中的現在
 func phoneAnswer(_ raw: String, _ d: AppState, _ day: Int, _ stopId: String?, _ now: TripNow?) -> String? {
     guard let t = d.trip else { return nil }
-    let msg: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    let msg: String = chatDigits(raw.trimmingCharacters(in: .whitespacesAndNewlines))
     if msg.isEmpty { return nil }
     if TALK_EDIT_WORDS.contains(where: { (w: String) -> Bool in msg.contains(w) }) { return nil }
     if let id = stopId, let x = findItem(t, id), msg.contains("注意") {
         return phoneStopTip(t, x)
     }
     if msg.contains("要先訂") || msg.contains("要預約") {
-        return phoneBooking(t, d.checks)
+        // 旅途中只看今天起的站：過了那天的不用再提醒去訂
+        let today: String? = now.map { (n: TripNow) -> String in addDays(t.start, n.day - 1) }
+        return phoneBooking(t, d.checks, today)
     }
     let asked: Int = talkDay(msg, day, now)
     if msg.contains("幾站") {
@@ -1495,23 +1669,38 @@ private func phoneStopTip(_ t: Trip, _ x: Found) -> String {
     return head + "還沒核對過的：\(plain)，去之前查一下。"
 }
 
-private func phoneBooking(_ t: Trip, _ checks: [String: Bool]) -> String {
-    let all: [Stop] = allItems(t).map { (x: Found) -> Stop in x.it }.filter { (it: Stop) -> Bool in
-        return needsBook(it) && it.status == .kept
+private func phoneBooking(_ t: Trip, _ checks: [String: Bool], _ today: String?) -> String {
+    let every: [Found] = allItems(t).filter { (x: Found) -> Bool in needsBook(x.it) && x.it.status == .kept }
+    if every.isEmpty { return phoneNoBooking(t) }
+    // today 有給（旅途中）：排在今天之前的不算，跟 unbookedOf 同一個算法
+    let all: [Found] = every.filter { (x: Found) -> Bool in
+        guard let day = today else { return true }
+        return !(addDays(t.start, x.s.day - 1) < day)
     }
-    if all.isEmpty { return phoneNoBooking(t) }
-    let left: [Stop] = unbookedOf(t, checks)
+    if all.isEmpty { return "今天起沒有要先訂的站了。" }
+    let left: [Stop] = unbookedOf(t, checks, today: today)
     if left.isEmpty { return "要先訂的 \(all.count) 站，你都在「檢查這趟」標訂好了。" }
-    let names: [String] = left.map { (it: Stop) -> String in
-        let label: String = talkBookChecked(it.id) ? "（\(factLabel(factOf(it.id)))）" : ""
-        return "「\(it.n)」\(label)"
-    }
-    let head: String = "還沒標訂好的有 \(left.count) 站：\(names.joined(separator: "、"))。訂好了到「檢查這趟」標訂好了。"
     let unsure: [Stop] = left.filter { (it: Stop) -> Bool in !talkBookChecked(it.id) }
-    if unsure.isEmpty { return head }
-    if unsure.count == left.count { return head + "要不要先訂是資料裡寫的，還沒核對過。" }
-    let rest: [String] = unsure.map { (it: Stop) -> String in "「\(it.n)」" }
-    return head + "\(rest.joined(separator: "、"))要不要先訂是資料裡寫的，還沒核對過。"
+    let names: [String] = left.map { (it: Stop) -> String in "「\(it.n)」" }
+    var out: String = "還沒標訂好的有 \(left.count) 站：\(names.joined(separator: "、"))。訂好了到「檢查這趟」標訂好了。"
+    if unsure.count == left.count { return out + "要不要先訂是資料裡寫的，還沒核對過。" }
+    if !unsure.isEmpty {
+        let rest: [String] = unsure.map { (it: Stop) -> String in "「\(it.n)」" }
+        out += "\(rest.joined(separator: "、"))要不要先訂是資料裡寫的，還沒核對過。"
+    }
+    // 核對到哪裡不一站寫一次：同一種合成一句，只寫有幾站
+    var labels: [String] = []
+    var counts: [String: Int] = [:]
+    for it in left where talkBookChecked(it.id) {
+        let label: String = factLabel(factOf(it.id))
+        if counts[label] == nil { labels.append(label) }
+        counts[label] = (counts[label] ?? 0) + 1
+    }
+    if unsure.isEmpty, labels.count == 1, let label = labels.first {
+        return out + (left.count == 1 ? "這一站核對過（\(label)）。" : "這 \(left.count) 站都核對過（\(label)）。")
+    }
+    let groups: [String] = labels.map { (label: String) -> String in "\(counts[label] ?? 0) 站核對過（\(label)）" }
+    return out + groups.joined(separator: "，") + "。"
 }
 
 /// 這趟沒有寫要先訂的站：幾站核對過、幾站沒有，照實講
@@ -1559,8 +1748,11 @@ private func phoneNext(_ t: Trip, _ base: Settings, _ now: TripNow?) -> String {
     let stops: [Found] = dayStops(t, n.day)
     // 一站都沒排（留白、全部不去），沒有東西可以拔，不能說都拔完了
     if stops.isEmpty { return "今天沒有排站。" }
-    guard let i = stops.firstIndex(where: { (x: Found) -> Bool in x.it.status == .kept }) else {
-        return "今天排的都拔完了。"
+    // 下一站跟今日那張卡同一個挑法（Now.swift 的 nextStopId）：時段已經過了的不算
+    guard let id = nextStopId(t, n), let i = stops.firstIndex(where: { (x: Found) -> Bool in x.it.id == id }) else {
+        let late: Int = stops.filter { (x: Found) -> Bool in x.it.status == .kept }.count
+        if late == 0 { return "今天排的都拔完了。" }
+        return "今天接下來沒有排站了。前面的時段還有 \(late) 站沒標去過。"
     }
     let x: Found = stops[i]
     var out: String = "下一站是「\(x.it.n)」，\(PART[need: x.s.part])・\(areaOf(x.it))。"
@@ -1627,7 +1819,7 @@ private func phoneSeeds(_ seeds: [Seed]) -> String {
     if seeds.isEmpty { return "下次再來還是空的。" }
     let names: [String] = seeds.prefix(8).map { (x: Seed) -> String in "「\(x.n)」" }
     let more: String = seeds.count > 8 ? "等" : ""
-    return "下次再來有 \(seeds.count) 個：\(names.joined(separator: "、"))\(more)。在「旅行」的下次再來看得到全部。"
+    return "下次再來有 \(seeds.count) 個：\(names.joined(separator: "、"))\(more)。在「我」的下次再來看得到全部。"
 }
 
 /// 這一天路上大約幾分鐘（估），含從住的地方出發和回去，跟這一天下面那行的加法一樣
@@ -1658,6 +1850,9 @@ func dayDeltas(_ before: Trip, _ after: Trip, _ base: Settings) -> [String] {
 
 /* ---------- 改了哪幾站：前後兩份行程比一比（改版研究 2026-11-28 第 1 項、多米 2026-12-09 決定 9） ---------- */
 
+/// AI 自己提的地點，寫在卡上那一行後面
+let AI_UNCHECKED_MARK: String = "（AI 提的，沒核對）"
+
 /// 一站的改動。from 是改之前在哪（新加的是 nil），to 是改之後在哪（拿掉的是 nil）
 struct StopChange: Equatable, Sendable {
     var name: String
@@ -1669,15 +1864,18 @@ struct StopChange: Equatable, Sendable {
     var with: String?
     /// 拿掉的放進了下次再來
     var seeded: Bool = false
+    /// 新來的那一站（加的、換上來的）是 AI 自己提的，還沒核對
+    var ai: Bool = false
 
     /// 卡上那一行：「景福宮　上午 → 下午」、跨天的寫天數、拿掉的、換的、加的
     var line: String {
-        if let w = with { return "\(name)　換成「\(w)」" }
+        let mark: String = ai ? AI_UNCHECKED_MARK : ""
+        if let w = with { return "\(name)　換成「\(w)」\(mark)" }
         if let fd = fromDay, let fp = fromPart, let td = toDay, let tp = toPart {
             if fd == td { return "\(name)　\(PART[need: fp]) → \(PART[need: tp])" }
             return "\(name)　第 \(fd) 天\(PART[need: fp]) → 第 \(td) 天\(PART[need: tp])"
         }
-        if let td = toDay, let tp = toPart { return "\(name)　加在第 \(td) 天\(PART[need: tp])" }
+        if let td = toDay, let tp = toPart { return "\(name)　加在第 \(td) 天\(PART[need: tp])\(mark)" }
         return seeded ? "\(name)　→ 下次再來" : "\(name)　拿掉了"
     }
 
@@ -1732,6 +1930,7 @@ func tripDiff(_ before: Trip, _ after: Trip, seeds: [Seed] = []) -> TripDiff {
         if let k = added.firstIndex(where: { (a: Found) -> Bool in a.s.day == x.s.day && a.s.part == x.s.part }) {
             var c: StopChange = StopChange(name: x.it.n, fromDay: x.s.day, fromPart: x.s.part)
             c.with = added[k].it.n
+            c.ai = added[k].it.ai == true
             c.toDay = x.s.day
             c.toPart = x.s.part
             out.stops.append(c)
@@ -1743,7 +1942,9 @@ func tripDiff(_ before: Trip, _ after: Trip, seeds: [Seed] = []) -> TripDiff {
         out.stops.append(gone)
     }
     for a in added {
-        out.stops.append(StopChange(name: a.it.n, toDay: a.s.day, toPart: a.s.part))
+        var c: StopChange = StopChange(name: a.it.n, toDay: a.s.day, toPart: a.s.part)
+        c.ai = a.it.ai == true
+        out.stops.append(c)
     }
     for s in after.slots {
         guard let old = before.slots.first(where: { (o: Slot) -> Bool in o.day == s.day && o.part == s.part }) else {
@@ -1804,21 +2005,25 @@ func roundLines(_ before: Trip, _ after: Trip, seeds: [Seed], opLines: [String])
     return diff.isEmpty ? opLines : diff.lines
 }
 
-/* ---------- 沒接 AI 時的說法卡（改版研究第 6 項、5-4） ---------- */
+/* ---------- 沒接 AI 時的說法卡（改版研究第 6 項、5-4；2026-12-15 照階段換、試得過才放） ---------- */
 
 /// 一張兩行說法卡：第一行是那句話，第二行寫按了會怎樣
 struct SayCard: Equatable, Sendable {
     var say: String
     var does: String
+    /// 有值：按了不送成一句話，直接打開那一天的附近半頁（在那裡可以排進來）。其他卡是 nil
+    var nearbyDay: Int? = nil
 }
 
+/// 只回答的那幾張，第二行都寫這句
+let SAY_ONLY_ANSWER: String = "只回答，不改行程"
 /// 只回答、不改行程的那張
-let SAY_BOOKING: SayCard = SayCard(say: "有哪些要先訂", does: "只回答，不改行程")
+let SAY_BOOKING: SayCard = SayCard(say: "有哪些要先訂", does: SAY_ONLY_ANSWER)
+/// 旅途中打開附近半頁的那張
+let SAY_NEARBY: String = "附近還有什麼"
 
-/// 照本機指令先試一次，寫按了會動哪幾站。試不出改動就用 fallback
-private func sayEffect(_ say: String, _ t: Trip, _ seeds: [Seed], _ now: TripNow?, _ fallback: String) -> String {
-    let out: BrainOut = localBrain(say, t, now)
-    if out.ops.isEmpty { return out.reply }
+/// 本機指令試出來的那幾步，寫成按了會動哪幾站。比不出站就用 fallback
+private func sayEffect(_ out: BrainOut, _ t: Trip, _ seeds: [Seed], _ now: TripNow?, _ fallback: String) -> String {
     let p: AskPreview = askPreview(t, seeds, out.ops, now)
     let shorts: [String] = p.diff.stops.map { (c: StopChange) -> String in c.short }
     if shorts.isEmpty { return fallback }
@@ -1826,28 +2031,67 @@ private func sayEffect(_ say: String, _ t: Trip, _ seeds: [Seed], _ now: TripNow
     return shorts.prefix(2).joined(separator: "，") + "，還有 \(shorts.count - 2) 站"
 }
 
-/// 沒接 AI 時列在問 AI 分頁的幾句。每一句都是 localBrain、phoneAnswer 真的聽得懂的。
-/// day 是頁頂「這句問」選的那天；旅途中第一張是「今天輕鬆一點」，出發前是「這趟想輕鬆一點」
-func localSayCards(_ t: Trip, _ seeds: [Seed], _ now: TripNow?, day: Int) -> [SayCard] {
+/// 會改行程的一張：照本機指令先試一次，做不成的（聽不懂、套不上、改了跟現在一樣）不給
+private func sayEdit(_ say: String, _ t: Trip, _ seeds: [Seed], _ now: TripNow?, _ fallback: String) -> SayCard? {
+    let out: BrainOut = localBrain(say, t, now)
+    if out.ops.isEmpty { return nil }
+    return SayCard(say: say, does: sayEffect(out, t, seeds, now, fallback))
+}
+
+/// 沒接 AI（或接了但現在送不出去）時列在問 AI 分頁的幾句。每一句都先試過，手機真的做得成才放：
+/// 旅途中：接下來去哪、今天輕鬆一點、附近還有什麼、今天要注意什麼、明天要注意什麼（不是最後一天）；
+/// 出發前：第 N 天輕鬆一點、第 N 天要注意什麼、有哪些要先訂、第 N 天上午下午對調、兩天對調；
+/// 回來後：這趟去了哪些地方、下次再來有哪些。
+/// day 是頁頂「這句問」選的那天；phase 是這趟走到哪（nil 當成出發前），now 是旅途中的現在
+func localSayCards(_ d: AppState, _ phase: Phase?, _ now: TripNow?, day: Int) -> [SayCard] {
+    guard let t = d.trip else { return [] }
+    let seeds: [Seed] = d.seeds
     var out: [SayCard] = []
-    let d: Int = max(1, min(day, t.days))
-    if let n = now {
-        let effect: String = sayEffect(LIGHTEN_TODAY, t, seeds, n, "拿掉今天還沒去的一站，放進下次再來")
-        out.append(SayCard(say: LIGHTEN_TODAY, does: effect))
-    } else if (t.tweaks ?? []).contains(.easy) {
-        out.append(SayCard(say: "這趟想輕鬆一點", does: "這趟已經記著想輕鬆一點"))
-    } else {
-        out.append(SayCard(say: "這趟想輕鬆一點", does: "你點頭才記下，站不會動"))
+    if phase == Phase.done {
+        let pulled: Bool = allItems(t).contains { (x: Found) -> Bool in x.it.status == .pulled }
+        if pulled { out.append(SayCard(say: "這趟去了哪些地方", does: SAY_ONLY_ANSWER)) }
+        if !seeds.isEmpty { out.append(SayCard(say: "下次再來有哪些", does: SAY_ONLY_ANSWER)) }
+        return out
     }
-    let swap: String = "第 \(d) 天上午下午對調"
-    out.append(SayCard(say: swap, does: sayEffect(swap, t, seeds, now, "上午的站換到下午，下午的換到上午")))
-    if t.days >= 2 {
-        let other: Int = d < t.days ? d + 1 : d - 1
-        let a: Int = min(d, other)
-        let b: Int = max(d, other)
-        out.append(SayCard(say: "第 \(a) 天跟第 \(b) 天對調", does: "第 \(a) 天的站換到第 \(b) 天，第 \(b) 天的換過來"))
+    if let n = now {
+        let today: [Found] = dayStops(t, n.day)
+        if nextStopId(t, n) != nil {
+            out.append(SayCard(say: "接下來去哪", does: SAY_ONLY_ANSWER))
+        }
+        if let c = sayEdit(LIGHTEN_TODAY, t, seeds, n, "拿掉今天還沒去的一站，放進下次再來") {
+            out.append(c)
+        }
+        if !nearbyRanked(t, d.settings, n.day).isEmpty {
+            out.append(SayCard(say: SAY_NEARBY, does: "打開附近的清單，可以排進今天", nearbyDay: n.day))
+        }
+        if !today.isEmpty {
+            out.append(SayCard(say: "今天要注意什麼", does: SAY_ONLY_ANSWER))
+        }
+        if n.day < t.days && !dayStops(t, n.day + 1).isEmpty {
+            out.append(SayCard(say: "明天要注意什麼", does: SAY_ONLY_ANSWER))
+        }
+        return out
+    }
+    let k: Int = max(1, min(day, t.days))
+    if let c = sayEdit("第 \(k) 天輕鬆一點", t, seeds, nil, "拿掉第 \(k) 天的一站，放進下次再來") {
+        out.append(c)
+    }
+    if !dayStops(t, k).isEmpty {
+        out.append(SayCard(say: "第 \(k) 天要注意什麼", does: SAY_ONLY_ANSWER))
     }
     out.append(SAY_BOOKING)
+    if let c = sayEdit("第 \(k) 天上午下午對調", t, seeds, nil, "上午的站換到下午，下午的換到上午") {
+        out.append(c)
+    }
+    if t.days >= 2 {
+        let other: Int = k < t.days ? k + 1 : k - 1
+        let a: Int = min(k, other)
+        let b: Int = max(k, other)
+        let fallback: String = "第 \(a) 天的站換到第 \(b) 天，第 \(b) 天的換過來"
+        if let c = sayEdit("第 \(a) 天跟第 \(b) 天對調", t, seeds, nil, fallback) {
+            out.append(c)
+        }
+    }
     return out
 }
 
