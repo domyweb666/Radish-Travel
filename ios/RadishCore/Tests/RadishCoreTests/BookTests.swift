@@ -267,7 +267,9 @@ final class BookTests: XCTestCase {
 
         // 有票也有吃的：兩個都講。看的照舊講開賣、訂票頁
         bPut(&t, 3, .am, bStop("h", "昌德宮與後苑"))
-        let both: String = bookFooter(bookPlan(t, [:], "2026-11-25", fact: gardenFact)) ?? ""
+        // 頁尾只看查得到怎麼訂的站，所以兩站都給資料
+        let allFact: (String) -> PlaceFact? = { (_: String) -> PlaceFact? in bFact(GARDEN) }
+        let both: String = bookFooter(bookPlan(t, [:], "2026-11-25", fact: allFact)) ?? ""
         XCTAssertTrue(both.contains("訂票頁、訂位頁"), both)
         XCTAssertEqual(bookWords(.sight).opened, "已經開賣")
         XCTAssertEqual(bookWords(.cafe).page, "訂位頁")

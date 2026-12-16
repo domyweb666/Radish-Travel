@@ -33,7 +33,11 @@ final class FirstOpenUITests: RadishUITestCase {
             XCTFail("沒有分頁列", file: file, line: line)
             return
         }
-        XCTAssertLessThanOrEqual(bar.frame.maxY, tabs + 1, "釘在下面那一條疊到分頁列了", file: file, line: line)
+        // 那一條的底色會鋪進下面的安全區（分頁列後面），外框量到螢幕底，所以量看得到的「還沒填」和「幫我排」
+        let missing: XCUIElement = byId("start-missing")
+        if missing.exists {
+            XCTAssertLessThanOrEqual(missing.frame.maxY, tabs + 1, "還沒填那一行疊到分頁列了", file: file, line: line)
+        }
         let go: XCUIElement = byId("start-go")
         XCTAssertTrue(go.exists, "沒看到幫我排", file: file, line: line)
         XCTAssertLessThanOrEqual(go.frame.maxY, tabs + 1, "幫我排疊到分頁列了", file: file, line: line)
