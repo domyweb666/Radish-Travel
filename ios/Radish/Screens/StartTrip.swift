@@ -239,12 +239,6 @@ struct StartTrip: View {
         return store.aiOn ? "排好後再請 AI 照這句改。" : "沒接 AI，這句先存著。"
     }
 
-    /// 這趟實際會照哪一種的平常的我排：選的那一種有自己的一套才是它，還沒設過的照現在這一套
-    private var habitKind: TripKind {
-        if let k = form.kind, k == store.s.kind || store.s.kindSettings[k] != nil { return k }
-        return store.s.kind
-    }
-
     /// 選好的出發日已經過了（選了今天，放過午夜才按）：不排，請他重選
     private func rejectPast(_ start: String) {
         Haptic.notify(.error)
@@ -355,11 +349,9 @@ struct StartTrip: View {
                 TripForm(
                     value: formBinding, minStart: store.today, fallbackBase: store.s.settings.base,
                     starting: true, first: first)
+                // 第二趟起照哪一套平常的我排，跟誰去下面那行已經講了，這裡不再寫一次
                 if first {
                     firstCard
-                } else {
-                    DomyText("照「平常的我（\(TRIP_KIND[need: habitKind])）」排", .subheadline, tone: .secondary)
-                        .accessibilityIdentifier("start-habit")
                 }
                 WishField(text: wishText, helper: wishHelper)
                 extras
@@ -452,10 +444,11 @@ struct StartTrip: View {
     /// 釘在分頁列上方的那一條：出發日過期的那句、還沒填什麼（點了捲過去）、幫我排
     private var bar: some View {
         let lack: [String] = missing
+        // 這兩行字都靠左：兩行時置中會變成第一行滿版、第二行縮在中間，看起來像兩種對齊
         return VStack(spacing: T.Space.s1) {
             if let past = store.startDraft.expired, form.start == nil {
-                DomyText("你選的 \(fmtDay(past))已經過了，行程還沒排。重選一次出發日。", .footnote, tone: .destructive, align: .center)
-                    .frame(maxWidth: .infinity)
+                DomyText("你選的 \(fmtDay(past))已經過了，行程還沒排。重選一次出發日。", .footnote, tone: .destructive)
+                    .fillLeading()
                     .accessibilityIdentifier("start-expired")
             }
             if !lack.isEmpty {
@@ -464,8 +457,8 @@ struct StartTrip: View {
                     Haptic.select()
                     jump()
                 } label: {
-                    DomyText("還沒填：\(lack.joined(separator: "、"))", .footnote, tone: .secondary, align: .center)
-                        .frame(maxWidth: .infinity)
+                    DomyText("還沒填：\(lack.joined(separator: "、"))", .footnote, tone: .secondary)
+                        .fillLeading()
                         .frame(minHeight: T.Size.touch)
                         .contentShape(Rectangle())
                 }
@@ -504,13 +497,13 @@ struct StartTrip: View {
         }
     }
 
-    /// 表單最下面不常用的幾顆：去改平常的習慣、拿回剛剛那一趟、回原本那一趟
+    /// 表單最下面不常用的幾顆：先去改平常的我、拿回剛剛那一趟、回原本那一趟
     @ViewBuilder
     private var extras: some View {
         if !first || store.undoTrip != nil || store.s.shelf.first != nil {
             VStack(spacing: T.Space.s2) {
                 if !first {
-                    DomyButton("我先去改平常的習慣", variant: .plain, fullWidth: true) {
+                    DomyButton("先去改平常的我", variant: .plain, fullWidth: true) {
                         goSettings()
                     }
                     .accessibilityIdentifier("start-settings")

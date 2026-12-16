@@ -60,20 +60,28 @@ struct PlannedCard: View {
             trip, store.s.settings, store.s.chat, store.talkBusy, canSend: canSend)
         let held: Bool = wishStatus(trip, store.s.chat, store.talkBusy) == WishStatus.held
         let book: Int = unbookedOf(trip, store.s.checks).count
+        // 沒接 AI、那句先存著：下面那行已經講了沒接 AI，這行不再寫一次「沒有問 AI」
+        let head: String = (held && !canSend && trip.planBy != .ai) ? "手機排的" : text.head
         return Card {
-            // 放得下就一行：字在左、兩顆在右。字級大到放不下，兩顆換到下一行
+            // 放得下就一行：字在左、兩顆在右。字級大到放不下，兩顆換到下一行；兩顆並排也放不下，再上下排
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: 0) {
-                    DomyText(text.head, .footnote, tone: .secondary, lines: 1)
+                    DomyText(head, .footnote, tone: .secondary, lines: 1)
                         .fillLeading()
                     headButtons
                         // 高度只縮按鈕的：卡只有這一行時，上下不會比別的卡厚
                         .padding(.vertical, -T.Space.s2)
                 }
                 VStack(alignment: .leading, spacing: 0) {
-                    DomyText(text.head, .footnote, tone: .secondary)
-                    headButtons
-                        .padding(.leading, -T.Space.s4)
+                    DomyText(head, .footnote, tone: .secondary)
+                    ViewThatFits(in: .horizontal) {
+                        headButtons
+                        VStack(alignment: .leading, spacing: 0) {
+                            shuffleButton
+                            dropButton
+                        }
+                    }
+                    .padding(.leading, -T.Space.s4)
                 }
             }
             if let wish = text.wish {
@@ -105,19 +113,30 @@ struct PlannedCard: View {
         .accessibilityIdentifier("planned-card")
     }
 
-    /// 右邊那兩顆。最右邊那顆的字貼齊卡的內距
+    /// 右邊那兩顆並排。最右邊那顆的字貼齊卡的內距。
+    /// 照字的完整寬度定住不給壓：跟左邊那行字擠同一排時，HStack 會先只分一半寬給這兩顆，「回去改條件」就被截成「回去改…」。
+    /// 放不下時由外面的 ViewThatFits 換到下一行或上下排，不會截字
     private var headButtons: some View {
         HStack(alignment: .center, spacing: 0) {
-            DomyButton("換一版", variant: .plain, size: .compact) {
-                shuffle()
-            }
-            .accessibilityIdentifier("planned-shuffle")
-            DomyButton("回去改條件", variant: .plain, size: .compact) {
-                drop()
-            }
-            .padding(.trailing, -T.Space.s4)
-            .accessibilityIdentifier("planned-drop")
+            shuffleButton
+            dropButton
+                .padding(.trailing, -T.Space.s4)
         }
+        .fixedSize()
+    }
+
+    private var shuffleButton: some View {
+        DomyButton("換一版", variant: .plain, size: .compact) {
+            shuffle()
+        }
+        .accessibilityIdentifier("planned-shuffle")
+    }
+
+    private var dropButton: some View {
+        DomyButton("回去改條件", variant: .plain, size: .compact) {
+            drop()
+        }
+        .accessibilityIdentifier("planned-drop")
     }
 
     /// 這一版第一次出現：記下它的樣子。之後算出來對不上，就是改過了
