@@ -335,6 +335,44 @@ func bookMoreLines(_ book: BookInfo?, _ visit: String?, _ today: String, foreign
     return out
 }
 
+/// 「怎麼訂」那一句裡寫的韓國電話（例「打 02-317-7061 訂」是「02-317-7061」），給撥號那一列用。沒寫電話是 nil。
+/// 只認 0 開頭、中間有連字號、數字 9 到 11 碼的，免得把日期、價錢當成電話
+private func stopBookPhone(_ how: String) -> String? {
+    var runs: [String] = []
+    var run: String = ""
+    for ch in how {
+        if ch.isASCII && (ch.isNumber || ch == "-") {
+            run.append(ch)
+        } else if !run.isEmpty {
+            runs.append(run)
+            run = ""
+        }
+    }
+    if !run.isEmpty { runs.append(run) }
+    for one in runs {
+        let text: String = one.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+        let digits: Int = text.filter { (ch: Character) -> Bool in ch != "-" }.count
+        if text.hasPrefix("0") && text.contains("-") && digits >= 9 && digits <= 11 { return text }
+    }
+    return nil
+}
+
+/// 建議停留那一句，後面一律帶（估）：「約 2 到 3 小時（估）」。自己加的站不知道是什麼地方，是 nil，那一列不畫
+func stopStayText(_ it: Stop) -> String? {
+    guard let stay = suggestedStay(it) else { return nil }
+    return stay + "（估）"
+}
+
+/// 這一站的資料核對到哪裡，一頁只講一次，放在最上面那一行下面（一站頁的 StopCheckedLine）：
+/// 「資料看過官方頁 2026/11/25」「二手資料 2026/11/25，去之前再查一下」「資料還沒核對，去之前自己查」。
+/// 自己加的站沒有資料可以核對，AI 加的站已經有「AI 加的・未核對」小標籤，都是 nil
+func stopCheckedText(_ it: Stop) -> String? {
+    if it.mine == true || it.ai == true { return nil }
+    guard let f = factOf(it.id), f.status != FactStatus.none else { return "資料還沒核對，去之前自己查" }
+    if f.status == FactStatus.official { return "資料" + factLabel(f) }
+    return factLabel(f) + "，去之前再查一下"
+}
+
 /// 瀏覽器開得了的網址。空的、不是網頁的都是 nil
 func webURL(_ text: String?) -> URL? {
     guard let text, bookHost(text) != nil else { return nil }
@@ -363,14 +401,10 @@ struct StopFactBlocks: View {
         return fact?.book != nil
     }
 
-    private var openFooter: String? {
-        if let f = fact, f.status == FactStatus.second { return "二手資料，去之前再查一下。" }
-        return nil
-    }
-
     var body: some View {
         if !lines.isEmpty {
-            DomySection("開放", footer: openFooter) {
+            // 核對到哪裡在最上面講過一次了（StopCheckedLine），這裡不再寫「二手資料」
+            DomySection("開放") {
                 ForEach(lines) { (line: FactLine) in
                     StopInfoRow(label: line.label, text: line.text)
                 }
@@ -402,9 +436,13 @@ private struct StopBookSection: View {
         let lines: [FactLine] = bookLines(book, c, visit, store.today, Date())
         let more: [FactLine] = bookMoreLines(book, visit, store.today)
         let url: URL? = webURL(book?.url)
+        let phone: String? = book.flatMap { (b: BookInfo) -> String? in stopBookPhone(b.how) }
         DomySection("怎麼訂") {
             ForEach(lines) { (line: FactLine) in
                 StopInfoRow(label: line.label, text: line.text, muted: line.muted)
+            }
+            if let phone {
+                CallRow(label: "打電話訂", number: phone, identifier: "stop-book-call")
             }
             if !more.isEmpty {
                 SettingsRow("訂之前要知道的") {
@@ -488,7 +526,8 @@ struct StopBookLink: View {
 /* ---------- 還沒去的站：照那天排的開放、怎麼訂（改版研究 5-3） ---------- */
 
 /// 最上面那張：建議停留，下面接這站排的那天的開放。算得出那天的，整年規則收進「看全年」；
-/// 算不出來的（只有整年那一句、那天休館）照整年的寫。開放那幾列帶識別碼 stop-open，沒有開放資料就沒有
+/// 算不出來的（只有整年那一句、那天休館）照整年的寫。開放那幾列帶識別碼 stop-open，沒有開放資料就沒有。
+/// 沒資料的列不畫；自己加的站估不出停留、也沒有開放資料，整張不畫
 struct StopOpenCard: View {
     let it: Stop
     let shut: StopShut?
@@ -501,7 +540,7 @@ struct StopOpenCard: View {
     }
 
     private var stay: String? {
-        return suggestedStay(it)
+        return stopStayText(it)
     }
 
     /// 那天的開放。那天去不了的、算不出來的是 nil
@@ -511,26 +550,21 @@ struct StopOpenCard: View {
         return dayOpen(f, visit)
     }
 
-    private var footer: String? {
-        if let f = fact, f.status == FactStatus.second, !openLines(f, it.c, shut).isEmpty {
-            return "二手資料，去之前再查一下。"
-        }
-        return nil
-    }
-
     var body: some View {
         let lines: [FactLine] = openLines(fact, it.c, shut)
         let today: DayOpen? = day
-        DomySection(footer: footer) {
-            StopInfoRow(
-                label: "建議停留", text: stay ?? "自己加的站不知道是什麼地方，沒辦法估。", tag: stay == nil ? nil : "粗估",
-                muted: stay == nil
-            )
-            .accessibilityIdentifier("stop-stay")
-            if let today {
-                dayBlock(today, lines)
-            } else if !lines.isEmpty {
-                yearBlock(lines)
+        let stayText: String? = stay
+        if stayText != nil || today != nil || !lines.isEmpty {
+            DomySection {
+                if let stayText {
+                    StopInfoRow(label: "建議停留", text: stayText)
+                        .accessibilityIdentifier("stop-stay")
+                }
+                if let today {
+                    dayBlock(today, lines)
+                } else if !lines.isEmpty {
+                    yearBlock(lines)
+                }
             }
         }
     }
@@ -538,8 +572,7 @@ struct StopOpenCard: View {
     /// 那天開到幾點、最後入場，下面「看全年」
     private func dayBlock(_ d: DayOpen, _ lines: [FactLine]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            StopInfoRow(
-                label: d.head, text: ([d.hours] + d.last).joined(separator: "\n"), tag: factLabel(fact))
+            StopInfoRow(label: d.head, text: ([d.hours] + d.last).joined(separator: "\n"))
             if !lines.isEmpty {
                 yearToggle(lines)
             }
@@ -635,6 +668,7 @@ struct StopBookCard: View {
         let online: String? = bookOnlineSay(b, visit, store.today)
         let more: [FactLine] = bookMoreLines(b, visit, store.today, foreigner: false)
         let url: URL? = webURL(b.url)
+        let phone: String? = stopBookPhone(b.how)
         return DomySection("怎麼訂") {
             if opened {
                 TagRow {
@@ -649,6 +683,10 @@ struct StopBookCard: View {
                 StopInfoRow(label: "網路票", text: online)
             }
             StopInfoRow(label: "方法", text: b.how)
+            // 打電話訂的（例：無窮花）：號碼點了就撥，從台灣撥會自己換成 +82
+            if let phone {
+                CallRow(label: "打電話訂", number: phone, identifier: "stop-book-call")
+            }
             if let foreigner = b.foreigner, !foreigner.isEmpty {
                 StopInfoRow(label: "外國人訂不訂得到", text: foreigner)
             }

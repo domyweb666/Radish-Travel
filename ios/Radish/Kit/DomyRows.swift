@@ -233,6 +233,8 @@ struct DomyListRow: View {
 
 /// 有標籤的輸入框。標籤一定在框外，不拿 placeholder 當標籤。
 /// error 有值時框變紅、下方顯示紅字＋圖示；錯誤訊息要說清楚怎麼改。
+/// autoFocus：這一格一出現就開鍵盤（半頁裡為了打這一格才打開的，例：記一筆的金額）。
+/// showDone：正在打的時候，標籤那排右邊多一顆「收鍵盤」（數字鍵盤沒有完成鍵，呼叫的地方自己打開）。
 struct DomyTextField: View {
     let label: String
     @Binding var text: String
@@ -242,6 +244,8 @@ struct DomyTextField: View {
     var keyboard: UIKeyboardType = .default
     var multiline: Bool = false
     var submitLabel: SubmitLabel = .done
+    var autoFocus: Bool = false
+    var showDone: Bool = false
     var onSubmit: (() -> Void)?
     @FocusState private var focused: Bool
 
@@ -254,6 +258,8 @@ struct DomyTextField: View {
         keyboard: UIKeyboardType = .default,
         multiline: Bool = false,
         submitLabel: SubmitLabel = .done,
+        autoFocus: Bool = false,
+        showDone: Bool = false,
         onSubmit: (() -> Void)? = nil
     ) {
         self.label = label
@@ -264,6 +270,8 @@ struct DomyTextField: View {
         self.keyboard = keyboard
         self.multiline = multiline
         self.submitLabel = submitLabel
+        self.autoFocus = autoFocus
+        self.showDone = showDone
         self.onSubmit = onSubmit
     }
 
@@ -272,7 +280,19 @@ struct DomyTextField: View {
         let border: Color = error != nil ? C.destructive : (focused ? C.accent : C.controlBorder)
         let width: CGFloat = (error != nil || focused) ? T.Size.hairline * 1.5 : T.Size.hairline
         VStack(alignment: .leading, spacing: T.Space.s2) {
-            DomyText(label, .subheadline, weight: .semibold)
+            HStack(alignment: .center, spacing: T.Space.s2) {
+                DomyText(label, .subheadline, weight: .semibold)
+                    .fillLeading()
+                // 照開一趟「想怎麼玩」那一格的做法（TripForm.swift 的 WishField）：按鈕比字高，上下縮回去，不把標籤那排撐高
+                if showDone && focused {
+                    DomyButton("收鍵盤", variant: .plain, size: .compact) {
+                        focused = false
+                    }
+                    .padding(.vertical, -T.Space.s3)
+                    .padding(.trailing, -T.Space.s4)
+                    .accessibilityIdentifier("field-done")
+                }
+            }
             TextField(
                 "", text: $text,
                 prompt: Text(placeholder).foregroundStyle(C.textSecondary),
@@ -306,6 +326,13 @@ struct DomyTextField: View {
             } else if let helper {
                 DomyText(helper, .footnote, tone: .secondary)
             }
+        }
+        // 半頁還在滑上來的時候設了常常沒反應，等它滑完（一個轉場的時間再多一點）才設
+        .task {
+            guard autoFocus else { return }
+            try? await Task.sleep(for: .seconds(T.Motion.transition * 2))
+            if Task.isCancelled { return }
+            focused = true
         }
     }
 }

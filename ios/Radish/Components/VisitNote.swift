@@ -57,7 +57,7 @@ struct VisitNote: View {
             "這裡最想講的一件事",
             text: $typed,
             placeholder: "例如：湯比想像中清",
-            helper: "一句就好，不寫也可以。會收在「旅行」裡這一趟的去過的。",
+            helper: "一句就好，不寫也可以。",
             onSubmit: { commit() }
         )
         .onChange(of: typed) { _, new in
@@ -95,7 +95,7 @@ struct VisitNote: View {
                 }
             )
             .accessibilityIdentifier("visit-add-photo")
-            DomyText("照片會縮小後存在這支手機裡，沒網路也看得到。不會上傳到任何地方。", .footnote, tone: .secondary)
+            DomyText("照片只存在這支手機裡，不會上傳。", .footnote, tone: .secondary)
         }
     }
 }

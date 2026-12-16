@@ -1,6 +1,9 @@
 // 一站（S06，線框 .uiux/03-線框/線框/A5-Stop）：推進頁。
-// 還沒去的站照這站排的那天排（改版研究 .uiux/06-改版研究/ 5-3）：建議停留和那天的開放同一張、怎麼訂、須知、
-// 在這裡花的那一列、找路，後面才是想改這一站、韓文名大字、照片、來源。去過的站照原本的順序，先寫回憶。
+// 2026-12-15（.uiux/07-實用與體驗-2026-12-15/ P4）：今天要按的放最上面，沒資料的格子不畫。
+// 還沒去的站：最上面那一行（下面一行講資料核對到哪裡）→ 出狀況的修法（FixBlock）→ 排在今天的放「今天這站」
+// （從上一站怎麼來、給司機看、用 Naver 找路、去過了拔起來）→ 建議停留和那天的開放、怎麼訂、須知、在這裡花的那一列、
+// （不是今天的）交通和找路 → 想改這一站、照片、來源、用別的地圖開。
+// 去過的站：最上面那一行下面就是寫一句和照片，再來花的、須知、韓文名和找路、開放、來源。
 // QC-0013：不再顯示「為什麼排」；照片（去沒去過都能加）和「在這裡花的」在 StopScreenMine.swift。
 // 右上角是這站不去。最下面原本掛跟 AI 講的那一列，QC-0013 拿掉了，要問 AI 到問 AI 分頁。
 // 原本是彈出卡 mobile/src/sheets/StopSheet.tsx（SwiftUI 版的 Sheets/StopSheet.swift），2026-11-23 改成推進頁。
@@ -147,13 +150,21 @@ private struct StopPreview: View {
                 if later {
                     Tag("放在下次再來")
                 }
-                Tag(place.s == .L ? "主要景點" : "小地方")
                 if place.b == true {
                     Tag("要先訂", tone: .accent)
                 }
             }
+            StopCheckedLine(it: it)
         }
     }
+}
+
+/// 剛拔起來的那一站。有值的時候整個畫面是拔蘿蔔的那一下（跟下一站卡同一個做法）
+private struct StopPulled: Identifiable {
+    let id: UUID = UUID()
+    let name: String
+    let size: StopSize
+    let line: String
 }
 
 /// 找得到這一站時的整頁
@@ -169,6 +180,8 @@ private struct StopPage: View {
     @State private var driver: Bool = false
     /// 半頁收起來之後才做的事（拿掉、換掉）。在半頁還開著的時候改行程，這一頁會在收半頁的同時被拿掉，兩個動畫會撞在一起
     @State private var afterPane: (() -> Void)?
+    /// 剛拔起來的那一站。有值的時候整個畫面是拔蘿蔔的那一下
+    @State private var pulled: StopPulled? = nil
 
     private var it: Stop { found.it }
 
@@ -226,28 +239,50 @@ private struct StopPage: View {
         return found.s.day == now
     }
 
+    /// 旅途中的現在。修法不放已經過了的時段，按下去移站時 moveItem 也照這個擋。不在旅途中是 nil
+    private var now: TripNow? {
+        return store.phase.flatMap { (p: Phase) -> TripNow? in tripNow(chatClock(p)) }
+    }
+
+    /// 那天不開、這個時段不開，而且手機算得出移到哪裡（RadishCore/StopFix.swift）。沒出狀況、算不出來是 nil。
+    /// 過去的日子不講不開（shut、partShut 都是 nil），也就不給修法
+    private var fix: StopFix? {
+        if shut == nil && partShut == nil { return nil }
+        return stopFix(trip, it.id, now)
+    }
+
     @ViewBuilder
     private var content: some View {
-        StopHeader(it: it, trip: trip, slot: found.s, shut: shut, partShut: partShut, caution: caution)
-            .padding(.top, -T.Space.s4)
+        let plan: StopFix? = fix
+        StopHeader(
+            it: it, trip: trip, slot: found.s, shut: shut, partShut: partShut, caution: caution, fixed: plan != nil
+        )
+        .padding(.top, -T.Space.s4)
+        // 拔蘿蔔那一下掛在這一行上：這一行去沒去過都在，拔起來的同時下面換成去過的排法也不會跟著不見
+        .fullScreenCover(item: $pulled) { (p: StopPulled) in
+            PullMoment(name: p.name, size: p.size, line: p.line) {
+                setPulled(nil)
+            }
+            .presentationBackground(Color.clear)
+        }
         if it.status == .pulled {
             pulledContent
         } else {
-            keptContent
+            keptContent(plan)
         }
     }
 
-    /// 去過了：那一句、照片、花的排在一起，先寫回憶。開放、怎麼訂照整年的寫在後面
+    /// 去過了：最上面那一行下面就是那一句和照片，先寫回憶；再來花的、須知、韓文名和找路。開放、怎麼訂照整年的寫在後面
     @ViewBuilder
     private var pulledContent: some View {
+        StopVisitBlock(id: id, it: it, tripId: trip.id)
+        StopPhotoBlock(id: id, it: it, tripId: trip.id)
+        StopSpendBlock(id: id, it: it, trip: trip, day: found.s.day)
         StopInfoSection(
             it: it, hasOpen: opensKnown(factOf(it.id), it.c, shut), noBook: bookUnknown(it, shut))
         StopAllergyEntry(it: it, trip: trip) {
             pane = .allergy
         }
-        StopVisitBlock(id: id, it: it, tripId: trip.id)
-        StopPhotoBlock(id: id, it: it, tripId: trip.id)
-        StopSpendBlock(id: id, it: it, trip: trip, day: found.s.day)
         StopPlaceCard(it: it) {
             driver = true
         }
@@ -256,28 +291,50 @@ private struct StopPage: View {
         StopOtherMaps(it: it)
     }
 
-    /// 還沒去：照這站排的那天排（改版研究 5-3）。第一屏是建議停留和那天的開放、怎麼訂、花的那一列、找路；
-    /// 照片、韓文名大字、移到別的時段、換一個放在後面「想改這一站」那塊
+    /// 還沒去：出狀況的修法最先；排在今天的接著放「今天這站」（交通、找路、拔起來，第一屏就按得到），
+    /// 下面找路兩顆、過敏入口、實心拔起來就不再畫。再來建議停留和那天的開放、怎麼訂、須知、花的那一列；
+    /// 不是今天的站在這裡放交通和找路。移到別的時段、換一個、照片、來源放後面
     @ViewBuilder
-    private var keptContent: some View {
+    private func keptContent(_ fix: StopFix?) -> some View {
+        // 今天這塊只有旅途中的今天才有（today 看的就是旅途中第幾天）
+        let todayBlock: Bool = today
+        if let fix {
+            fixBlock(fix)
+                // 標頭下面隔 20：外框每塊隔 24，這裡縮 4
+                .padding(.top, -T.Space.s1)
+        }
+        if todayBlock {
+            StopTodayBlock(
+                trip: trip, found: found, fixed: fix != nil,
+                onDriver: { driver = true },
+                onAllergy: { pane = .allergy },
+                onPull: { pull() }
+            )
+            .padding(.top, fix == nil ? -T.Space.s1 : 0)
+        }
         StopOpenCard(it: it, shut: shut, visit: visit)
         StopBookCard(it: it, shut: shut, visit: visit)
         StopInfoSection(
             it: it, hasOpen: opensKnown(factOf(it.id), it.c, shut), noBook: bookUnknown(it, shut),
             withStay: false)
-        StopAllergyEntry(it: it, trip: trip) {
-            pane = .allergy
+        if !todayBlock {
+            StopAllergyEntry(it: it, trip: trip) {
+                pane = .allergy
+            }
         }
         StopSpendLine(id: id, it: it, trip: trip, day: found.s.day)
-        if it.kr.isEmpty {
+        // 有位置、只是韓文地址沒查到的站（自己加、Apple 地圖查的）不算「不知道在哪」：找路照給（整合補的）
+        if it.kr.isEmpty && (it.lat == nil || it.lng == nil) {
             StopNoPlace(it: it)
-        } else {
-            StopRouteButtons(it: it) {
-                driver = true
+        } else if !todayBlock {
+            VStack(alignment: .leading, spacing: T.Space.s3) {
+                StopLegText(trip: trip, found: found)
+                StopRouteButtons(it: it) {
+                    driver = true
+                }
             }
         }
         edit
-        StopKoreanName(it: it)
         StopPhotoBlock(id: id, it: it, tripId: trip.id)
         if let f = factOf(it.id), !f.src.isEmpty {
             StopSourceEntry(fact: f)
@@ -285,10 +342,67 @@ private struct StopPage: View {
         StopOtherMaps(it: it)
     }
 
+    /// 出狀況時的修法（共用的 FixBlock）：不開的那句、為什麼這樣修可行、移過去那一顆主鈕、「手機算的」。
+    /// 不開的那句沿用 stop-closed、stop-part-closed，標頭就不再講一次。移站本來就能復原，不加確認框
+    private func fixBlock(_ fix: StopFix) -> some View {
+        let dayWord: String = today ? "今天" : "這天"
+        let what: String =
+            shut.map { (s: StopShut) -> String in "\(dayWord)\(kindWords(it.c).shut)：\(s.why)" }
+            ?? partShut ?? ""
+        return FixBlock(
+            title: what, why: fix.why, source: "手機算的",
+            actionTitle: fix.title, action: { applyFix(fix) }, primary: true,
+            identifier: "stop-fix-block", titleId: shut == nil ? "stop-part-closed" : "stop-closed",
+            actionId: "stop-fix", icon: shut == nil ? "clock" : "calendar")
+    }
+
     private var edit: some View {
         StopEditBlock(
             id: id, it: it, trip: trip, today: today,
-            onSwap: { pane = .swap })
+            onSwap: { pane = .swap },
+            onPull: { pull() })
+    }
+
+    /// 拔蘿蔔那一下自己淡入淡出，所以開和關都不要系統的滑入動畫
+    private func setPulled(_ next: StopPulled?) {
+        var quiet: Transaction = Transaction()
+        quiet.disablesAnimations = true
+        withTransaction(quiet) {
+            pulled = next
+        }
+    }
+
+    /// 去過了，拔起來：先開拔蘿蔔那一下，再改狀態（跟下一站卡同一個做法）。能復原
+    private func pull() {
+        let stopId: String = id
+        let name: String = it.n
+        let line: String = PULL_LINES.randomElement() ?? ""
+        setPulled(StopPulled(name: name, size: it.s, line: line))
+        // 同一下還開著全螢幕的拔蘿蔔，資料不帶動畫，兩個才不會撞在一起
+        store.act(undoable: true, animated: false) { (d: inout AppState) -> String? in
+            guard var trip = d.trip else { return nil }
+            guard let x = findItem(trip, stopId) else { return nil }
+            trip.slots[x.si].items[x.ii].status = .pulled
+            d.trip = trip
+            return "「\(name)」拔起來了。"
+        }
+    }
+
+    /// 照算好的修法移過去。跟移到別的時段同一條規則（moveItem），按下那一刻的時段過了就不移，講原因。能復原
+    private func applyFix(_ fix: StopFix) {
+        let stopId: String = id
+        let name: String = it.n
+        let day: Int = fix.day
+        let part: Part = fix.part
+        let title: String = fix.title
+        let at: TripNow? = now
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            guard var trip = d.trip else { return nil }
+            let err: String? = moveItem(&trip, stopId, day, part, at)
+            d.trip = trip
+            if let err { return err }
+            return "「\(name)」\(title)了。"
+        }
     }
 
     /// 右上角「這站不去」（跟下一站卡同一個名字，多米 2026-12-09 決定 7）。

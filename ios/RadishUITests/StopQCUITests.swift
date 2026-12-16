@@ -1,6 +1,7 @@
 import XCTest
 
 /// QC-0013 一站頁那三筆：建議停留（不再顯示為什麼排）、照片方塊、在這裡花的（韓元、台幣、刪掉再復原）。
+/// 2026-12-15（P4）：估的寫「（估）」；沒記的時候不寫「還沒記」；記一筆一打開鍵盤就在；刪一筆改點那一筆右邊的「刪掉」。
 /// 用場景 checked（第 2 天上午景福宮）直接開到那個狀態。找、捲、點的寫法照 SceneUITests。
 final class StopQCUITests: RadishUITestCase {
     override var shotPrefix: String {
@@ -128,10 +129,10 @@ final class StopQCUITests: RadishUITestCase {
         pause()
     }
 
-    /// 在這裡花的那幾筆
+    /// 在這裡花的那幾筆：一筆右邊一顆「刪掉」（stop-spend-del-<代號>），照它數有幾筆
     private func spendRows() -> XCUIElementQuery {
         return app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier BEGINSWITH %@", "stop-spend-row-"))
+            NSPredicate(format: "identifier BEGINSWITH %@", "stop-spend-del-"))
     }
 
     /// 開第 2 天的景福宮那一頁
@@ -152,7 +153,12 @@ final class StopQCUITests: RadishUITestCase {
         let stay: XCUIElement = see("stop-stay")
         XCTAssertTrue(stay.label.contains("建議停留"), "建議停留那一列沒有小標：\(stay.label)")
         XCTAssertTrue(stay.label.contains("約"), "建議停留沒有寫約多久：\(stay.label)")
-        XCTAssertTrue(stay.label.contains("粗估"), "建議停留沒有標粗估：\(stay.label)")
+        XCTAssertTrue(stay.label.contains("（估）"), "建議停留沒有寫（估）：\(stay.label)")
+        XCTAssertFalse(stay.label.contains("粗估"), "估的一律寫（估），不用「粗估」小標籤：\(stay.label)")
+        // 沒資料的格子不畫：不該出現這幾句
+        for gone in ["還沒有須知", "還沒有資料", "還沒記"] {
+            XCTAssertEqual(anyElements(containing: gone).count, 0, "一站頁不該再寫「\(gone)」")
+        }
         XCTAssertEqual(anyElements(containing: "為什麼排").count, 0, "一站頁不該再有「為什麼排」")
         // 還沒去的站也有加照片的方塊
         bring("stop-add-photo")
@@ -164,13 +170,17 @@ final class StopQCUITests: RadishUITestCase {
         openPalace()
         // 還沒去的站收成一列，點了開半頁記（改版研究 5-3）
         let line: XCUIElement = bring("stop-spend-open")
-        XCTAssertTrue(line.label.contains("還沒記"), "花的那一列沒有寫還沒記：\(line.label)")
+        XCTAssertFalse(line.label.contains("還沒記"), "沒記的時候那一列不寫還沒記：\(line.label)")
+        XCTAssertTrue(line.label.contains("記一筆"), "花的那一列沒有寫記一筆：\(line.label)")
         shot("在這裡花的-一列")
         line.tap()
         see("stop-spend-amount")
+        // 記一筆一打開，金額那一格就在打字，不用再點一下
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8), "記一筆打開了，鍵盤沒有自己出來")
         pause()
-        bring("stop-spend-empty")
-        shot("在這裡花的-還沒記")
+        XCTAssertEqual(spendRows().count, 0, "還沒記，不該有任何一筆")
+        XCTAssertEqual(anyElements(containing: "還沒有記").count, 0, "還沒記的時候不畫「還沒有記」那一列")
+        shot("在這裡花的-一打開鍵盤就在")
 
         enter("stop-spend-amount", "12000")
         enter("stop-spend-note", "門票")
@@ -191,12 +201,12 @@ final class StopQCUITests: RadishUITestCase {
         XCTAssertTrue(anyElements(containing: "₩ 12,000 和 NT$ 300").count > 0, "合計沒有把韓元和台幣分開寫")
         shot("在這裡花的-韓元和台幣")
 
-        // 點一筆刪掉，按復原回來
+        // 點那一筆右邊的「刪掉」，按復原回來
         let row: XCUIElement = spendRows().firstMatch
         let rowId: String = row.identifier
         tapId(rowId)
         pause()
-        XCTAssertEqual(spendRows().count, 1, "點一筆沒有刪掉")
+        XCTAssertEqual(spendRows().count, 1, "點了刪掉，那一筆還在")
         see("notice-undo").tap()
         pause()
         XCTAssertEqual(spendRows().count, 2, "按了復原，那一筆沒有回來")

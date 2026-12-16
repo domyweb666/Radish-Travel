@@ -1,4 +1,5 @@
-// 一站（StopScreen.swift）的每一塊：最上面那一行、建議停留／須知／預估花費、過敏、去過之後的那一句、
+// 一站（StopScreen.swift）的每一塊：最上面那一行（下面一行講資料核對到哪裡，一頁只講這一次）、
+// 今天這站（從上一站怎麼來、找路、拔起來）、建議停留／須知／預估花費（沒資料的列不畫）、過敏、去過之後的那一句、
 // （照片和在這裡花的在 StopScreenMine.swift）
 // （開放、怎麼訂、來源在 Components/StopFacts.swift）
 // 韓文名、想改這一站、別的找路方式，還有這一頁自己開的兩張半頁：換一個、不去這一站。
@@ -7,6 +8,19 @@ import SwiftUI
 import UIKit
 
 // MARK: - 最上面那一行
+
+/// 資料核對到哪裡，一頁只講一次（字在 StopFacts.swift 的 stopCheckedText）。下面各列跟整頁同一個狀態的不再各自標，
+/// 不一樣的（例：須知是資料包那句、還沒核對）才自己標；最下面「來源」那一列照留
+struct StopCheckedLine: View {
+    let it: Stop
+
+    var body: some View {
+        if let text = stopCheckedText(it) {
+            DomyText(text, .footnote, tone: .secondary)
+                .accessibilityIdentifier("stop-checked")
+        }
+    }
+}
 
 /// 大標題下面：第幾天、哪天、哪個時段、哪一帶、哪一種，和狀態小標籤
 struct StopHeader: View {
@@ -20,6 +34,8 @@ struct StopHeader: View {
     let partShut: String?
     /// 那天要注意、但不算不開的。沒有是 nil
     let caution: String?
+    /// 下面有修法那一塊（FixBlock）：不開的那句寫在那裡，這裡不再講一次
+    var fixed: Bool = false
 
     private var line: String {
         let date: String = fmtDay(addDays(trip.start, slot.day - 1))
@@ -33,18 +49,21 @@ struct StopHeader: View {
                 DomyText(line, .subheadline, tone: .secondary)
                     .fillLeading()
             }
-            if let warn {
-                WarnTag(warn)
-                    .accessibilityIdentifier("stop-closed")
-            } else if let partShut {
-                WarnTag(partShut)
-                    .accessibilityIdentifier("stop-part-closed")
+            if !fixed {
+                if let warn {
+                    WarnTag(warn)
+                        .accessibilityIdentifier("stop-closed")
+                } else if let partShut {
+                    WarnTag(partShut)
+                        .accessibilityIdentifier("stop-part-closed")
+                }
             }
             if let caution {
                 WarnTag("這天要注意：\(caution)")
                     .accessibilityIdentifier("stop-caution")
             }
             tags
+            StopCheckedLine(it: it)
         }
     }
 
@@ -55,25 +74,101 @@ struct StopHeader: View {
         return "這天\(kindWords(it.c).shut)：\(shut.why)"
     }
 
+    /// 只放一眼要看到的狀態。「主要景點／小地方」不放了（多的字，使用者用不到）；一個都沒有就整排不畫，不留空行
+    @ViewBuilder
     private var tags: some View {
         let st: Settings = tripSettings(store.s.settings, trip.tweaks)
-        return TagRow {
-            Tag(it.s == .L ? "主要景點" : "小地方")
-            if needsBook(it) {
-                Tag("要先訂", tone: .accent)
+        let book: Bool = needsBook(it)
+        let stairs: Bool = it.up == true && st.body.contains(.stairs)
+        if book || it.ai == true || it.mine == true || it.status == .pulled || stairs {
+            TagRow {
+                if book {
+                    Tag("要先訂", tone: .accent)
+                }
+                if it.ai == true {
+                    Tag("AI 加的・未核對", tone: .warn)
+                }
+                if it.mine == true {
+                    Tag("自己加的")
+                }
+                if it.status == .pulled {
+                    Tag("去過了", tone: .accent)
+                }
+                if stairs {
+                    Tag("坡多或階梯多", tone: .warn)
+                }
             }
-            if it.ai == true {
-                Tag("AI 加的・未核對", tone: .warn)
+        }
+    }
+}
+
+// MARK: - 今天這站
+
+/// 從上一站（第一站是從住的地方）過來怎麼去、大概多久：「從仁寺洞街・地鐵或公車・15 分鐘（估）」，跟下一站卡同一句。
+/// 手機算的，一律帶（估）。這一站沒有位置（自己加的、還沒查它在哪）就沒有這一行
+func stopLegLine(_ trip: Trip, _ base: Settings, _ found: Found) -> String? {
+    if found.it.lat == nil || found.it.lng == nil { return nil }
+    let stopId: String = found.it.id
+    let day: Int = found.s.day
+    let all: [Found] = dayStops(trip, day)
+    guard let at = all.firstIndex(where: { (x: Found) -> Bool in x.it.id == stopId }) else { return nil }
+    let legs: [Leg?] = dayLegs(trip, base, day)
+    let from: String = at == 0 ? "住的地方" : all[at - 1].it.n
+    if at < legs.count, let l = legs[at] {
+        return "從\(from)・\(l.mode)・\(l.min) 分鐘（估）"
+    }
+    return "從\(from)過去的距離不明，到時候查地圖"
+}
+
+/// 排在今天、還沒拔的站，最上面那一行下面先放這一塊：一行交通、給司機看、用 Naver 找路、去過了拔起來；
+/// 吃的站有設過敏多一顆過敏告知卡。從下一站卡點進來，第一屏就按得到。
+/// 上面有修法那一塊（今天不開、這個時段不開）時，拔起來退成次要樣子，跟下一站卡同一條規則（多米 2026-12-09 決定 1）
+struct StopTodayBlock: View {
+    @Environment(AppStore.self) private var store
+    let trip: Trip
+    let found: Found
+    /// 上面有修法那一塊
+    let fixed: Bool
+    let onDriver: () -> Void
+    let onAllergy: () -> Void
+    let onPull: () -> Void
+
+    var body: some View {
+        let it: Stop = found.it
+        let allergy: [String] = tripSettings(store.s.settings, trip.tweaks).allergy
+        let eats: Bool = it.c == .eat || it.c == .cafe
+        Card {
+            FieldLabel("今天這站")
+            if let leg = stopLegLine(trip, store.s.settings, found) {
+                DomyText(leg, .subheadline)
+                    .accessibilityIdentifier("stop-leg")
             }
-            if it.mine == true {
-                Tag("自己加的")
+            if !it.kr.isEmpty || (it.lat != nil && it.lng != nil) {
+                StopRouteButtons(it: it, onDriver: onDriver)
             }
-            if it.status == .pulled {
-                Tag("去過了", tone: .accent)
+            if eats && !allergy.isEmpty {
+                DomyButton("過敏告知卡", variant: .secondary, size: .compact, fullWidth: true, action: onAllergy)
+                    .accessibilityIdentifier("stop-allergy")
             }
-            if it.up == true && st.body.contains(.stairs) {
-                Tag("坡多或階梯多", tone: .warn)
-            }
+            DomyButton(
+                "去過了，拔起來", variant: fixed ? .secondary : .primary, fullWidth: true, haptic: false, action: onPull
+            )
+            .accessibilityIdentifier("stop-pull")
+        }
+    }
+}
+
+/// 不是今天的站：找路兩顆上面那一行交通
+struct StopLegText: View {
+    @Environment(AppStore.self) private var store
+    let trip: Trip
+    let found: Found
+
+    var body: some View {
+        if let leg = stopLegLine(trip, store.s.settings, found) {
+            DomyText(leg, .subheadline, tone: .secondary)
+                .padding(.horizontal, T.Space.s1)
+                .accessibilityIdentifier("stop-leg")
         }
     }
 }
@@ -89,9 +184,21 @@ struct StopInfoSection: View {
     /// 建議停留放在這一組。還沒去的站放在最上面跟開放同一張（StopOpenCard），這裡不放
     var withStay: Bool = true
 
-    /// 建議停留多久。資料裡沒有停留時間，是照大站小站、種類粗估的（RadishCore/Stay.swift）
+    /// 建議停留多久，後面帶（估）。資料裡沒有停留時間，是照大站小站、種類估的（RadishCore/Stay.swift）。
+    /// 自己加的站估不出來，是 nil，那一列不畫
     private var stayText: String? {
-        suggestedStay(it)
+        return withStay ? stopStayText(it) : nil
+    }
+
+    /// 整頁核對到哪裡（最上面講過一次）。下面各列跟它一樣的就不再標
+    private var pageLabel: String {
+        return factLabel(factOf(it.id))
+    }
+
+    /// 須知那一列的小標籤：跟整頁同一個狀態就不標；不一樣（資料包那句、還沒核對）才標
+    private var tipTag: String? {
+        let label: String = tipSourceLabel(it)
+        return label == pageLabel ? nil : label
     }
 
     /// 核對過的須知優先，沒有才用資料包那句
@@ -106,57 +213,56 @@ struct StopInfoSection: View {
         return fullStop(extra)
     }
 
-    /// 票價（有查到才有）和原本的粗估，各一行
+    /// 票價（有查到才有；核對到哪裡跟整頁一樣，最上面講過了）和手機估的，各一行。估的一律寫（估）
     private var feeText: String? {
         var parts: [String] = []
         if let f = factOf(it.id), let price = f.price, !price.isEmpty {
-            parts.append("\(priceLead(f.status))：\(price)")
+            parts.append("\(kindWords(it.c).price)：\(price)")
         }
         if let fee = it.fee, fee != 0 {
-            let tail: String = parts.isEmpty ? "（粗估，沒核對過）" : "（粗估）"
-            parts.append("每人約 \(money(fee))\(tail)")
+            parts.append("每人約 \(money(fee))（估）")
         }
         return parts.isEmpty ? nil : parts.joined(separator: "\n")
     }
 
-    private func priceLead(_ status: FactStatus) -> String {
-        let word: String = kindWords(it.c).price
-        switch status {
-        case FactStatus.official: return "官方" + word
-        case FactStatus.second: return word + "（二手資料）"
-        case FactStatus.none: return word + "（未核對）"
-        }
-    }
-
+    /// 去過的站不用再提醒去之前要查什麼
     private var footer: String? {
+        if it.status == .pulled { return nil }
         if noBook {
             return hasOpen ? "怎麼訂還沒查到，去之前自己查一下。" : "怎麼訂、營業時間都還沒查到，去之前自己查一下。"
         }
         if hasOpen { return nil }
-        return "店家照片、招牌菜、平均消費、營業時間，要等接上地點查證才有。現在去之前請自己查一下。"
+        return "營業時間還沒查到，去之前自己查。"
     }
 
     var body: some View {
         let tip: String? = tipText
+        let extra: String? = extraText
         let fee: String? = feeText
         let stay: String? = stayText
-        DomySection(footer: footer) {
-            // 「為什麼排」不放在這一頁了（QC-0013 #96）。資料 it.why 還在，這趟的列表和 AI 會用
-            if withStay {
-                StopInfoRow(
-                    label: "建議停留", text: stay ?? "自己加的站不知道是什麼地方，沒辦法估。", tag: stay == nil ? nil : "粗估",
-                    muted: stay == nil
-                )
-                .accessibilityIdentifier("stop-stay")
+        let extraTag: String? = pageLabel == factLabel(nil) ? nil : factLabel(nil)
+        // 沒資料的列不畫（不寫「還沒有須知」「還沒有資料」）；一列都沒有，整塊不畫，只留要自己查的那一句
+        if stay != nil || tip != nil || extra != nil || fee != nil {
+            DomySection(footer: footer) {
+                // 「為什麼排」不放在這一頁了（QC-0013 #96）。資料 it.why 還在，這趟的列表和 AI 會用
+                if let stay {
+                    StopInfoRow(label: "建議停留", text: stay)
+                        .accessibilityIdentifier("stop-stay")
+                }
+                if let tip {
+                    StopInfoRow(label: "須知", text: tip, tag: tipTag)
+                }
+                if let extra {
+                    StopInfoRow(label: "另一句須知", text: extra, tag: extraTag)
+                }
+                // 這是門票、餐費的預估；實際花的記在下面「在這裡花的」
+                if let fee {
+                    StopInfoRow(label: "預估花費", text: fee)
+                }
             }
-            StopInfoRow(
-                label: "須知", text: tip ?? "這一站還沒有須知。", tag: tip == nil ? nil : tipSourceLabel(it),
-                muted: tip == nil)
-            if let extra = extraText {
-                StopInfoRow(label: "另一句須知", text: extra, tag: "未核對")
-            }
-            // 這是門票、餐費的預估；實際花的記在下面「在這裡花的」
-            StopInfoRow(label: "預估花費", text: fee ?? "還沒有資料", muted: fee == nil)
+        } else if let footer {
+            DomyText(footer, .footnote, tone: .secondary)
+                .padding(.horizontal, T.Space.s4)
         }
     }
 }
@@ -258,7 +364,7 @@ struct StopVisitBlock: View {
 // MARK: - 韓文名、找路
 
 /// 有韓文名：韓文名大字，下面給司機看、用 Naver 找路。沒有韓文名（挑一間、自己加的）就講清楚為什麼沒有，也不出現給司機看。
-/// 去過的站、不在這趟裡的地方用這張；還沒去的站把兩顆按鈕（StopRouteButtons）和韓文名（StopKoreanName）分開放
+/// 去過的站、不在這趟裡的地方用這張；還沒去的站只放兩顆按鈕（StopRouteButtons），韓文名大字在給司機看
 struct StopPlaceCard: View {
     let it: Stop
     let onDriver: () -> Void
@@ -270,6 +376,9 @@ struct StopPlaceCard: View {
                 DomyText(it.kr, .title2)
                 StopRouteButtons(it: it, onDriver: onDriver)
             }
+        } else if it.lat != nil && it.lng != nil {
+            // 有位置、沒查到韓文地址：沒有韓文可以給人看，只留找路
+            StopRouteButtons(it: it, onDriver: onDriver)
         } else {
             StopNoPlace(it: it)
         }
@@ -282,48 +391,47 @@ struct StopRouteButtons: View {
     let onDriver: () -> Void
 
     var body: some View {
-        PairLayout(spacing: T.Space.s2) {
-            DomyButton("給司機看", variant: .secondary, size: .compact, fullWidth: true, action: onDriver)
-                .accessibilityIdentifier("stop-show")
+        if it.kr.isEmpty {
+            // 有位置、沒查到韓文地址的站（自己加的）：沒有韓文可以給司機看，只留找路，目的地的名稱用站名
             DomyButton("用 Naver 找路", variant: .secondary, size: .compact, fullWidth: true) {
-                openNaver(it.kr)
+                openNaver(it.n, lat: it.lat, lng: it.lng)
             }
             .accessibilityIdentifier("stop-naver")
-        }
-    }
-}
-
-/// 還沒去的站第一屏之後那張：韓文名大字。沒有韓文名就沒有（找路那裡已經講了為什麼）
-struct StopKoreanName: View {
-    let it: Stop
-
-    var body: some View {
-        if !it.kr.isEmpty {
-            Card {
-                FieldLabel("韓文名（給司機或路人看）")
-                DomyText(it.kr, .title2)
+        } else {
+            PairLayout(spacing: T.Space.s2) {
+                DomyButton("給司機看", variant: .secondary, size: .compact, fullWidth: true, action: onDriver)
+                    .accessibilityIdentifier("stop-show")
+                // 有座標就直接開從現在的位置過去的路線，沒有才開搜尋（IO/System.swift）
+                DomyButton("用 Naver 找路", variant: .secondary, size: .compact, fullWidth: true) {
+                    openNaver(it.kr, lat: it.lat, lng: it.lng)
+                }
+                .accessibilityIdentifier("stop-naver")
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("stop-kr")
         }
     }
 }
 
-/// 沒有韓文名的站：講清楚為什麼沒有給司機看
+/// 沒有韓文名的站，找路和給司機看用不了。自己加的站給一顆「查它在哪」，開自己加一站那張半頁替它補位置（Sheets 的 .locate）；
+/// 只排到哪一帶、還沒指定店家的講一句
 struct StopNoPlace: View {
+    @Environment(Sheets.self) private var sheets
     let it: Stop
 
     var body: some View {
-        Card {
-            DomyText(
-                (it.mine == true ? "這是你自己加的，這一版還不知道它在哪。" : "這一站目前只排到「哪一帶、吃哪一種」，還沒有指定店家。")
-                    + "接上地點查證後，會給店名、韓文地址和地圖連結。",
-                .subheadline, tone: .secondary)
+        if it.mine == true {
+            DomyButton("查它在哪", variant: .secondary, size: .compact, fullWidth: true) {
+                sheets.open(.locate(id: it.id))
+            }
+            .accessibilityIdentifier("stop-locate")
+        } else {
+            Card {
+                DomyText("這一站目前只排到「哪一帶、吃哪一種」，還沒有指定店家。", .subheadline, tone: .secondary)
+            }
         }
     }
 }
 
-/// 最下面：複製韓文、Google、Apple 地圖。線框 A5 只畫了 Naver，原本卡上的這三個留在這裡
+/// 最下面一列「用別的地圖開」，點了跳選單：複製韓文名、Google 地圖、Apple 地圖。線框 A5 只畫了 Naver，這三個收在這裡
 struct StopOtherMaps: View {
     let it: Stop
     @State private var copied: Bool = false
@@ -331,21 +439,39 @@ struct StopOtherMaps: View {
     /// 查到韓文地址的站，地址在「給司機看」
     private var footer: String? {
         if factOf(it.id)?.addr != nil { return nil }
-        return "這一版只有韓文名稱，沒有門牌地址。接上地點查證後會帶出完整韓文地址。"
+        return "這一站只有韓文名稱，沒有門牌地址。"
     }
 
     var body: some View {
         if !it.kr.isEmpty {
-            DomySection("別的找路方式", footer: footer) {
-                SettingsRow("複製韓文名", value: copied ? "複製了" : nil) {
-                    UIPasteboard.general.string = it.kr
-                    copied = true
+            DomySection(footer: footer) {
+                Menu {
+                    Button("複製韓文名") {
+                        UIPasteboard.general.string = it.kr
+                        copied = true
+                    }
+                    Button("用 Google 地圖開") { openGoogle(it.kr) }
+                    Button("用 Apple 地圖開") { openApple(it.kr) }
+                } label: {
+                    HStack(spacing: T.Space.s3) {
+                        DomyText("用別的地圖開", .body)
+                            .fillLeading()
+                        if copied {
+                            DomyText("韓文名複製了", .body, tone: .secondary, align: .trailing)
+                        }
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(T.TypeScale.footnote.font.weight(.semibold))
+                            .foregroundStyle(C.textTertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.vertical, T.Space.s2)
+                    .frame(minHeight: T.Size.row)
+                    .contentShape(Rectangle())
                 }
-                .accessibilityIdentifier("stop-copy")
-                SettingsRow("用 Google 地圖開") { openGoogle(it.kr) }
-                    .accessibilityIdentifier("stop-google")
-                SettingsRow("用 Apple 地圖開") { openApple(it.kr) }
-                    .accessibilityIdentifier("stop-apple")
+                // 沒指定樣式的選單，系統會自己加灰底、把字擠成刪節號（準則 4-6）
+                .buttonStyle(.plain)
+                .accessibilityLabel("用別的地圖開")
+                .accessibilityIdentifier("stop-other-maps")
             }
         }
     }
@@ -353,9 +479,9 @@ struct StopOtherMaps: View {
 
 // MARK: - 想改這一站
 
-/// 還沒去：（出發後）拔起來、移到別的時段、換一個。去過了：按錯了改回來。
-/// 拔起來（多米 2026-12-09 決定 2 甲）：排在今天的站是實心主鈕，在「想改這一站」上面；
-/// 其他天的站收進「想改這一站」，次要樣子
+/// 還沒去：移到別的時段、換一個，（出發後、不是今天的站）拔起來。去過了：按錯了改回來。
+/// 拔起來（多米 2026-12-09 決定 2 甲）：排在今天的站是實心主鈕，放在最上面「今天這站」那一塊（StopTodayBlock），這裡不再畫；
+/// 其他天的站收進「想改這一站」，次要樣子。拔起來那一下（PullMoment）由一站頁開，這裡只叫 onPull
 struct StopEditBlock: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
@@ -365,6 +491,7 @@ struct StopEditBlock: View {
     /// 這站排在今天（旅途中）
     var today: Bool = false
     let onSwap: () -> Void
+    let onPull: () -> Void
 
     /// 出發之後每一站都可以標成去過：不照順序走、忘記按、回來才補，都從這裡
     private var started: Bool {
@@ -379,13 +506,6 @@ struct StopEditBlock: View {
     var body: some View {
         if it.status == .kept {
             VStack(alignment: .leading, spacing: T.Space.s2) {
-                if started && today {
-                    DomyButton("去過了，拔起來", fullWidth: true) {
-                        pull()
-                    }
-                    .accessibilityIdentifier("stop-pull")
-                    .padding(.bottom, T.Space.s4)
-                }
                 FieldLabel("想改這一站")
                     .padding(.horizontal, T.Space.s1)
                 PairLayout(spacing: T.Space.s2) {
@@ -398,9 +518,10 @@ struct StopEditBlock: View {
                 }
                 // 不是今天的站：不照順序走、忘記按、回來才補，都從這裡
                 if started && !today {
-                    DomyButton("去過了，拔起來", variant: .secondary, size: .compact, fullWidth: true) {
-                        pull()
-                    }
+                    DomyButton(
+                        "去過了，拔起來", variant: .secondary, size: .compact, fullWidth: true, haptic: false,
+                        action: onPull
+                    )
                     .accessibilityIdentifier("stop-pull")
                 }
             }
@@ -410,10 +531,6 @@ struct StopEditBlock: View {
             }
             .accessibilityIdentifier("stop-unpull")
         }
-    }
-
-    private func pull() {
-        setStatus(.pulled, "「\(it.n)」拔起來了。往下可以寫一句、加照片。")
     }
 
     private func setStatus(_ status: StopStatus, _ msg: String) {
@@ -442,7 +559,7 @@ struct StopSwapPane: View {
         SheetScaffold("把「\(it.n)」換成", onClose: onClose) {
             if it.swaps >= 3 {
                 Card {
-                    DomyText("這一站已經換過三輪了。前面那幾個都合你的條件，挑一個就好。想要完全不同的，用講的跟我說。")
+                    DomyText("這一站已經換過三輪了。前面那幾個都合你的條件，挑一個就好。想要完全不同的，回「這趟」自己加一站。")
                 }
             } else if !alts.isEmpty {
                 DomySection(footer: footer(alts.count)) {
@@ -475,12 +592,25 @@ struct StopSwapPane: View {
         return "\(head)沒有別的候選了。"
     }
 
-    /// 自己加的、AI 加的站沒有記在哪一帶，候選是從全首爾挑的
+    /// 自己加的、AI 加的站沒有記在哪一帶，候選是從全首爾挑的。「最多換三輪」只在最後一輪講
     private func footer(_ count: Int) -> String {
+        let last: String = it.swaps == 2 ? "一站最多換三輪，這是最後一輪。" : ""
         if it.a == nil {
-            return "這一站沒有記在哪一帶，這 \(count) 個是從全首爾挑的，差不多大小。一站最多換三輪。"
+            return "這一站沒有記在哪一帶，這 \(count) 個是從全首爾挑的，差不多大小。" + last
         }
-        return "這一帶和旁邊，差不多大小的 \(count) 個。一站最多換三輪。"
+        return "這一帶和旁邊，差不多大小的 \(count) 個。" + last
+    }
+
+    /// 候選離上一站（這天第一站是離住的地方）大概多久，手機算的。算不出來（沒有位置）是 nil
+    private func fromPrev(_ p: Place) -> String? {
+        let stopId: String = it.id
+        guard let at = findItem(trip, stopId)?.s else { return nil }
+        let all: [Found] = dayStops(trip, at.day)
+        guard let index = all.firstIndex(where: { (x: Found) -> Bool in x.it.id == stopId }) else { return nil }
+        let st: Settings = tripSettings(store.s.settings, trip.tweaks)
+        let from: GeoPt = index == 0 ? GeoPt(hotelPt(st, trip)) : GeoPt(all[index - 1].it)
+        guard let way = leg(from, GeoPt(p), st) else { return nil }
+        return "\(index == 0 ? "離住的地方" : "離上一站")約 \(way.min) 分鐘（估）"
     }
 
     private func meta(_ p: Place) -> String {
@@ -489,7 +619,10 @@ struct StopSwapPane: View {
             out += "・要先訂"
         }
         if let fee = p.fee, fee != 0 {
-            out += "・約 " + money(fee)
+            out += "・約 " + money(fee) + "（估）"
+        }
+        if let near = fromPrev(p) {
+            out += "・" + near
         }
         return out
     }
@@ -522,9 +655,7 @@ struct StopDropPane: View {
             }
             DomyButton("算了，留著", variant: .plain, fullWidth: true, action: onClose)
                 .accessibilityIdentifier("stop-drop-cancel")
-            DomyText(
-                "選「以後不排」的話，之後每一趟排行程、換一個的時候都會跳過；有引號的那一顆是整個類別都不排。記下來的在「平常的我」→「從行程學到的」，隨時可以拿掉。",
-                .footnote, tone: .secondary)
+            DomyText("「以後不排」記在「平常的我」，隨時可以拿掉。", .footnote, tone: .secondary)
         }
         .presentationDetents([.medium, .large])
     }

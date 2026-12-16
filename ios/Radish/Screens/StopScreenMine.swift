@@ -68,7 +68,7 @@ struct StopPhotoBlock: View {
         Card {
             FieldLabel(photos.isEmpty ? "照片" : "照片（\(photos.count) 張）")
             strip(photos)
-            DomyText("照片會縮小後存在這支手機裡，沒網路也看得到。不會上傳到任何地方。", .footnote, tone: .secondary)
+            DomyText("照片只存在這支手機裡，不會上傳。", .footnote, tone: .secondary)
         }
         .sheet(item: $viewing) { (v: StopPhotoPick) in
             viewer(v)
@@ -138,7 +138,6 @@ struct StopPhotoBlock: View {
                 removePhoto(ref)
             }
             .accessibilityIdentifier("stop-photo-remove")
-            DomyText("刪錯了，按提示條上的「復原」就回來。", .footnote, tone: .secondary)
         }
         .presentationDetents([.large])
     }
@@ -184,7 +183,7 @@ struct StopPhotoBlock: View {
 
 // MARK: - 在這裡花的
 
-/// 還沒去的站：收成一列「在這裡花的　還沒記　＋記一筆」（記了寫合計），點了開半頁記（改版研究 5-3、R13）
+/// 還沒去的站：收成一列「在這裡花的　＋記一筆」（記了下面寫合計，沒記不寫「還沒記」），點了開半頁記（改版研究 5-3、R13）
 struct StopSpendLine: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
@@ -196,12 +195,12 @@ struct StopSpendLine: View {
     let day: Int
 
     @State private var open: Bool = false
-    /// 在半頁裡按了「到花費」：半頁收起來之後才推進花費頁
+    /// 在半頁裡按了「換算和整趟花費」：半頁收起來之後才推進花費頁
     @State private var toCost: Bool = false
 
     var body: some View {
         let list: [Spend] = stopSpends(trip, id)
-        let value: String = list.isEmpty ? "還沒記" : spendSumText(spendSum(list, trip.rate))
+        let value: String? = list.isEmpty ? nil : spendSumText(spendSum(list, trip.rate))
         DomySection {
             Button {
                 open = true
@@ -209,7 +208,9 @@ struct StopSpendLine: View {
                 HStack(spacing: T.Space.s3) {
                     VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
                         DomyText("在這裡花的", .body)
-                        DomyText(value, .footnote, tone: .secondary)
+                        if let value {
+                            DomyText(value, .footnote, tone: .secondary)
+                        }
                     }
                     .fillLeading()
                     DomyText("＋記一筆", .body, tone: .strong, lines: 1)
@@ -222,7 +223,7 @@ struct StopSpendLine: View {
             .buttonStyle(RowPressStyle())
             .padding(.horizontal, -T.Space.s4)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("在這裡花的，\(value)，記一筆")
+            .accessibilityLabel(value.map { (v: String) -> String in "在這裡花的，\(v)，記一筆" } ?? "在這裡花的，記一筆")
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("stop-spend-open")
         }
@@ -244,11 +245,11 @@ struct StopSpendLine: View {
         }
     }
 
+    /// 花費頁推進現在這個分頁，返回就回到這一站（原本是跳去旅程須知分頁，回不來）
     private func afterSheet() {
         if toCost {
             toCost = false
-            nav.guidePart = .cost
-            nav.show(.guide)
+            nav.push(.cost)
         }
     }
 }
@@ -267,7 +268,7 @@ struct StopSpendBlock: View {
     let day: Int
     /// 那幾筆上面的標題。半頁自己有標題，給 nil
     var heading: String? = "在這裡花的"
-    /// 按了「到花費」。nil 是直接推進花費頁；在半頁裡要先收半頁
+    /// 按了「換算和整趟花費」。nil 是直接推進花費頁；在半頁裡要先收半頁
     var onCost: (() -> Void)? = nil
 
     @State private var amount: String = ""
@@ -290,29 +291,26 @@ struct StopSpendBlock: View {
         VStack(alignment: .leading, spacing: T.Space.s3) {
             // 半頁裡是為了記一筆才打開的，那一格放上面
             if heading == nil {
-                form
+                form(list)
                 records(list)
             } else {
                 records(list)
-                form
+                form(list)
             }
         }
     }
 
+    /// 那幾筆下面只寫合計
     private func footer(_ list: [Spend]) -> String {
-        if list.isEmpty {
-            return "在這裡花了錢就記一筆，韓元、台幣都可以，一站可以記好幾筆。存在手機裡，沒網路也能記，也會算進「花費」的合計。"
-        }
         let sum: SpendSum = spendSum(list, shownRate)
-        return spendSumText(sum) + "。點一筆可以刪掉，刪錯了按「復原」。"
+        return spendSumText(sum) + "。"
     }
 
+    /// 記了才有這一塊；還沒記就不畫（不寫「還沒有記」）
+    @ViewBuilder
     private func records(_ list: [Spend]) -> some View {
-        DomySection(heading, footer: footer(list)) {
-            if list.isEmpty {
-                TextRow("還沒有記")
-                    .accessibilityIdentifier("stop-spend-empty")
-            } else {
+        if !list.isEmpty {
+            DomySection(heading, footer: footer(list)) {
                 ForEach(list, id: \.id) { (x: Spend) in
                     StopSpendRow(x: x, twd: spendTwdText(x, shownRate)) {
                         removeOne(x)
@@ -322,16 +320,19 @@ struct StopSpendBlock: View {
         }
     }
 
-    private var form: some View {
-        Card {
-            FieldLabel("記一筆")
+    /// 記一筆的那一格。還沒記的時候上面沒有那幾筆的標題，這一格的小標就寫「在這裡花的」
+    private func form(_ list: [Spend]) -> some View {
+        let typed: Bool = parseKrw(amount) != 0
+        return Card {
+            FieldLabel(list.isEmpty ? (heading ?? "記一筆") : "記一筆")
             Segmented(value: cur, options: [(SpendCur.krw, "韓元"), (SpendCur.twd, "台幣")]) { (k: SpendCur) in
                 cur = k
             }
             .accessibilityIdentifier("stop-spend-cur")
             amountField
             noteField
-            DomyButton("記一筆", variant: .secondary, disabled: parseKrw(amount) == 0, fullWidth: true) {
+            // 打了金額才是這一格的主要動作：用主鈕樣子
+            DomyButton("記一筆", variant: typed ? .primary : .secondary, disabled: !typed, fullWidth: true) {
                 addOne()
             }
             .accessibilityIdentifier("stop-spend-add")
@@ -339,24 +340,20 @@ struct StopSpendBlock: View {
                 if let onCost {
                     onCost()
                 } else {
-                    nav.guidePart = .cost
-                    nav.show(.guide)
+                    nav.push(.cost)
                 }
             }
             .accessibilityIdentifier("stop-spend-cost")
         }
     }
 
-    /// 換算在花費頁，這裡只提醒真的花了再記
-    private var amountHelper: String? {
-        return parseKrw(amount) == 0 ? "真的花了再按「記一筆」。" : nil
-    }
-
+    /// 半頁是為了記一筆才打開的，金額那一格一出現就開鍵盤；去過的站攤在頁面上，不自己跳鍵盤。
+    /// 數字鍵盤沒有完成鍵，正在打的時候標籤右邊有「收鍵盤」
     private var amountField: some View {
         let krw: Bool = cur == SpendCur.krw
         return DomyTextField(
             krw ? "多少韓元" : "多少台幣", text: $amount, placeholder: krw ? "例如 12000" : "例如 300",
-            helper: amountHelper, keyboard: .numberPad
+            keyboard: .numberPad, autoFocus: heading == nil, showDone: true
         )
         .accessibilityIdentifier("stop-spend-amount")
         .onChange(of: amount) { (_: String, text: String) in
@@ -415,7 +412,7 @@ struct StopSpendBlock: View {
     }
 }
 
-/// 在這裡花的一筆：點一下刪掉
+/// 在這裡花的一筆：右邊一顆「刪掉」小字鈕，列本身點了不做事（原本整列點了就刪，容易誤刪）。刪錯了提示條上有復原
 private struct StopSpendRow: View {
     let x: Spend
     let twd: String?
@@ -433,23 +430,27 @@ private struct StopSpendRow: View {
     }
 
     var body: some View {
-        Button(action: onDelete) {
-            TextRow(title, note: sub) {
+        TextRow(title, note: sub) {
+            HStack(alignment: .center, spacing: T.Space.s2) {
                 VStack(alignment: .trailing, spacing: 0) {
                     DomyText(spendAmountText(x), .headline)
                     if let twd {
                         DomyText(twd, .footnote, tone: .secondary)
                     }
                 }
+                Button(action: onDelete) {
+                    DomyText("刪掉", .subheadline, tone: .strong, lines: 1)
+                        .padding(.leading, T.Space.s2)
+                        .frame(minWidth: T.Size.touch, minHeight: T.Size.touch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("刪掉「\(title)」\(spendAmountText(x))這一筆")
+                .accessibilityIdentifier("stop-spend-del-\(x.id)")
             }
-            .padding(.horizontal, T.Space.s4)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(RowPressStyle())
-        .padding(.horizontal, -T.Space.s4)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title)，\(spendAmountText(x))，點一下刪掉")
-        .accessibilityAddTraits(.isButton)
+        // 整列是一個容器（識別碼掛在容器上，UI 測試照它數有幾筆），裡面的字和「刪掉」各自讀得到
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("stop-spend-row-\(x.id)")
     }
 }

@@ -1,8 +1,9 @@
 import XCTest
 
 /// 場景測試：一站頁（過敏告知卡、寫一句、核對過的開放與來源、要先訂、深色大字、沒有核對資料）。歸 P4。
-/// 2026-12-15 從 SceneUITests.swift 拆出來，測試內容一字沒改。找、捲、點在 SceneShared.swift。
-/// test02 從下一站卡點進一站（next-detail）；下一站卡只留在今日之後，要先 openTab("today")
+/// 2026-12-15 從 SceneUITests.swift 拆出來。找、捲、點在 SceneShared.swift。
+/// 下一站卡只放今日（多米 2026-12-15 決定 2）：從下一站卡點進一站（next-detail）的，都先 openTab("today")。
+/// P4 補兩條：今天的站第一屏就按得到拔起來（test60）、今天的站出狀況時修法是主鈕（test61）
 final class SceneStopUITests: SceneUITestCase {
     /// 開第 2 天的景福宮那一頁
     private func openPalace() {
@@ -17,11 +18,47 @@ final class SceneStopUITests: SceneUITestCase {
 
     func test02過敏告知卡() {
         openScene("trip")
+        openTab("today")
         tapId("next-detail")
+        // 今天的站：過敏告知卡在最上面「今天這站」那一塊
         tapId("stop-allergy")
         see("allergy-copy")
         pause()
         shot("過敏告知卡")
+    }
+
+    /// 從下一站卡點進今天的站：不用捲，第一屏就有給司機看、用 Naver 找路、去過了拔起來；按了先出拔蘿蔔那一下
+    func test60今天的站第一屏與拔起來() {
+        openScene("trip")
+        openTab("today")
+        tapId("next-detail")
+        let pull: XCUIElement = see("stop-pull")
+        pause()
+        shot("今天的站-第一屏")
+        XCTAssertTrue(has("stop-show", 2), "今天這站沒有給司機看")
+        XCTAssertTrue(has("stop-naver", 2), "今天這站沒有用 Naver 找路")
+        XCTAssertTrue(placed(pull.frame), "拔起來的位置讀不到")
+        XCTAssertLessThanOrEqual(pull.frame.maxY, bottomLimit(false), "今天的站，第一屏就要按得到拔起來")
+        pull.tap()
+        see("pull-moment", timeout: 8)
+        shot("今天的站-拔蘿蔔")
+    }
+
+    /// 今天的站排的時段不開、手機算得出移到哪：修法那一塊在最上面、是主鈕，按了移過去，那一塊就不見
+    func test61今天的站出狀況的修法() {
+        openScene("part-next")
+        openTab("today")
+        tapId("next-detail")
+        see("stop-fix-block")
+        see("stop-part-closed")
+        see("stop-pull")
+        pause()
+        shot("今天的站-時段不開")
+        tapId("stop-fix")
+        pause()
+        XCTAssertFalse(has("stop-fix-block", 2), "按了修法，一站頁還寫這個時段不開")
+        XCTAssertTrue(has("notice-undo", 4), "移過去之後，提示條上沒有復原")
+        shot("今天的站-時段不開-移過去之後")
     }
 
     /* ---------- 鍵盤出來時，分頁列不蓋輸入框 ---------- */
