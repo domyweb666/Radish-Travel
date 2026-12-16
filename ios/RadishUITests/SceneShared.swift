@@ -77,8 +77,8 @@ extension SceneUITestCase {
         return !frame.isEmpty && !frame.isInfinite && frame.minY.isFinite && frame.maxY.isFinite
     }
 
-    /// 這趟分頁黏在上面的那一塊（這天的地圖到天數分頁）上下緣。不在這趟分頁就是 nil。
-    /// 捲到那一塊底下的東西 isHittable 還是對的，點下去會點到地圖
+    /// 這趟分頁的地圖到天數分頁那一塊的上下緣。不在這趟分頁、在看「整趟」（沒有地圖）就是 nil。
+    /// 2026-12-10 起這一塊不再黏在上面，會跟著整頁捲走；還留著這個判斷，是不讓 bring 把東西停在跟它疊到的位置
     func pinBand() -> (top: CGFloat, bottom: CGFloat)? {
         let map: XCUIElement = byId("open-map")
         let tab: XCUIElement = byId("day-tab-1")
@@ -86,12 +86,13 @@ extension SceneUITestCase {
         return (top: map.frame.minY, bottom: tab.frame.maxY)
     }
 
-    /// 是不是黏在上面那一塊裡面的東西（地圖、天數分頁）
+    /// 是不是地圖、天數分頁那一塊裡面的東西（含「整趟」那一格 day-tab-all）
     func inPin(_ id: String) -> Bool {
         return id == "open-map" || id.hasPrefix("day-tab-")
     }
 
-    /// 這趟分頁捲回最上面：右上角的更多點得到為止。旅途中一打開會先捲到今天
+    /// 這趟分頁捲回最上面：右上角的更多點得到為止。
+    /// 旅途中第 2 天起，打開這趟大約 0.4 秒後會自己把地圖和天數捲到頂；點天數分頁也會捲。之後要點頁頂的東西先叫這個
     func toTop() {
         for _ in 0..<10 {
             let more: XCUIElement = byId("open-more")
@@ -120,7 +121,7 @@ extension SceneUITestCase {
                 continue
             }
             let band: (top: CGFloat, bottom: CGFloat)? = inSheet || inPin(id) ? nil : pinBand()
-            // 狀態列底下那一條有遮底，藏在裡面的點不到；黏在上面的地圖和分頁底下也點不到
+            // 狀態列底下那一條有遮底，藏在裡面的點不到；跟地圖、天數分頁疊到的也不點
             if before.minY < 64 {
                 drag(0.3, 0.62)
             } else if let band, before.minY < band.bottom, before.maxY > band.top {

@@ -30,10 +30,10 @@ bash ios/tools/watch-check.sh
 | `RadishCore/Sources/RadishCore/Resources/seoul.json` | 首爾資料包，從 `mobile/src/data/seoul.ts` 轉出來的，裡面的須知和票價沒核對。p52 到 p56（路邊和市場的店）是 SwiftUI 版才加的，`export-seoul.ts` 轉的時候接在最後面 |
 | `RadishCore/Sources/RadishCore/Resources/seoul-checked.json` | 首爾的核對資料，疊在 `seoul.json` 上面，看下面「核對資料」 |
 | `RadishCore/Tests/` | 規則的測試。從 `mobile/tests/` 搬來的，加上 SwiftUI 版之後才有的（跟 AI 講、同意、句數、復原、開一趟寫的那句、核對資料、休館、要先訂、長行程） |
-| `Radish/App/` | 外殼、三個分頁（這趟／問 AI／旅行）、推進頁總管（`Nav`）、狀態儲存（`AppStore`）、彈出卡總管（`Sheets`） |
+| `Radish/App/` | 外殼、五個分頁（今日／這趟／旅程須知／問 AI 旅程／我）、推進頁總管（`Nav`）、狀態儲存（`AppStore`）、彈出卡總管（`Sheets`） |
 | `Radish/Kit/` | Domy Design 的 SwiftUI 元件、蘿蔔橘（`Theme.swift`）、圖示、蘿蔔和蘿蔔人 |
 | `Radish/Screens/` | 這趟、問 AI（`AskScreen`）、旅行、開一趟；推進頁：檢查這趟、須知、花費（`TripPages`）、平常的我（`MeScreen`）、一站（`StopScreen`）、去過的那一趟（`VisitedScreen`） |
-| `Radish/Sheets/` | 半頁：剛剛那一則、路線、附近、移到別的時段、自己加一站、更多、行程設定 |
+| `Radish/Sheets/` | 半頁：剛剛那一則、路線、附近、移到別的時段、自己加一站（打店名會比對 app 資料包、再問 Apple 地圖）、更多、行程設定 |
 | `Radish/Components/` | 講的那一列（`TalkBar`）、剛排好和回來後的卡（`TripCards`）、表單、月曆、拔蘿蔔動畫、給司機看、過敏告知卡、一站頁的開放／怎麼訂／來源（`StopFacts`） |
 | `Radish/IO/` | 照片、本機通知、外部地圖、分享 |
 | `RadishUITests/` | 截圖的測試：主流程 `FlowUITests`、一個畫面一條的 `SceneUITests` |
@@ -71,10 +71,11 @@ bash ios/tools/watch-check.sh
 **要先訂**：
 - `needsBook` 看現在的資料，舊存檔裡的標記不算；自己加的、AI 加的才看那一站自己的。
 - 知道幾點開賣的，開賣前 15 分鐘一則；只知道哪天開賣的，那天早上 9 點。免費取消的最後一天早上 9 點再一則，同一天已經有開賣那則就不重複。其他還沒打勾的併成一則，出發前七天。
+- 另外兩種跟訂票無關（`checkItems`）：電子入境卡，抵達前 2 天早上 9 點一則；過了公告期限、要再查的檢查項（例 K-ETA），出發前 7 天一則，不到 7 天就排明天。
 - 出發之後開賣和取消那兩種還在，整趟走完才停。打勾的、去過的不提醒，最多排 40 則，沒有聲音。
 - 資料寫的是韓國時間，畫面換成台灣時間並寫明。
 
-**須知跟著日期走**：檢查這趟的電子入境卡和 K-ETA 照這趟到的那天換字（`dated`）。K-ETA 免申請只公告到 2026-12-31，之後到的會變成「再查一次」，字用警告色。一站的須知用核對過的那句；資料包原本那句還要講的，另外放一列標未核對。
+**須知跟著日期走**：檢查這趟的電子入境卡和 K-ETA 照這趟到的那天換字（`dated`）。K-ETA 免申請 2026-12-16 查到延到 2027-12-31（韓國外交部 2026-11-24 的公告沒有逐一列名，台灣在裡面是照原本的免申請名單推的，寫在資料的來源欄），之後到的會變成「再查一次」，字用警告色。一站的須知用核對過的那句；資料包原本那句還要講的，另外放一列標未核對。
 
 ## 跟 Expo 版不一樣的地方
 

@@ -1,8 +1,12 @@
 import XCTest
 
-/// 主流程：從空白開一趟 → 看排好的行程 → 拔一站 → 一站、講一句、路線、附近 → 逛三個分頁和推進頁 → 關掉重開資料還在。
+/// 主流程：從空白開一趟 → 看排好的行程 → 到今日拔一站、看附近 → 一站、路線、更多 → 逛五個分頁和推進頁 → 關掉重開資料還在。
 /// 每一步截一張圖，下載回來看畫面長得對不對。
+/// 現在幾點固定在早上 9 點（-uitest-hour，UITestScenes）：下一站照現在幾點挑，不固定的話下午、晚上跑出來沒有下一站可以拔。
 final class FlowUITests: RadishUITestCase {
+    /// 每次開 app 都帶：把現在固定在早上 9 點
+    private let clock: [String] = ["-uitest-hour", "9"]
+
     /// 今天往後第幾天，yyyy-MM-dd
     private func isoAfter(_ offset: Int) -> String {
         let formatter = DateFormatter()
@@ -25,7 +29,7 @@ final class FlowUITests: RadishUITestCase {
         scrollToSee(idQuery(identifier), "識別碼 \(identifier)", file: file, line: line).tap()
     }
 
-    /// 同 tapId，但元件被畫面最下面的東西（懸浮分頁列、講的那一列）蓋住時再往下捲。
+    /// 同 tapId，但元件被畫面最下面的東西（分頁列、開一趟釘在下面的那一條）蓋住時再往下捲。
     /// isHittable 只看元件中心在不在螢幕裡，不管有沒有被蓋住；直接點會點到上面那層。
     /// 只用在分頁頁面和推進頁上；彈出卡會蓋住這兩列，用 tapId
     private func tapClear(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -47,8 +51,8 @@ final class FlowUITests: RadishUITestCase {
         return top
     }
 
-    /// 這趟分頁黏在上面的地圖和天數分頁的下緣。不在這趟分頁就是 0。
-    /// 捲到那一塊底下的站，isHittable 還是對的，點下去會點到地圖
+    /// 這趟分頁的地圖和天數分頁的下緣（2026-12-10 起不再黏住，會跟著捲走）。不在這趟分頁就是 0。
+    /// 一站要整列在它下面才點
     private func pinBottom() -> CGFloat {
         let tab = idQuery("day-tab-1").firstMatch
         if tab.exists && !tab.frame.isEmpty && tab.frame.maxY.isFinite {
@@ -75,8 +79,16 @@ final class FlowUITests: RadishUITestCase {
         return false
     }
 
+    /// 這趟頁出來了：第 1 天的分頁在（不管有沒有被捲到畫面外）。
+    /// 剛排好那張卡現在比較高（換一版、回去改條件、要先訂那一行），天數分頁不一定在第一屏
+    private func seeDayTabs(_ what: String, timeout: TimeInterval = 15, file: StaticString = #filePath, line: UInt = #line) {
+        let ok: Bool = idQuery("day-tab-1").firstMatch.waitForExistence(timeout: timeout)
+        XCTAssertTrue(ok, "沒看到\(what)", file: file, line: line)
+    }
+
     private func startTrip() {
-        launch()
+        // 沒有這趟時 app 自己停在「這趟」，就是開一趟的表單
+        launch(reset: true, clock)
         seeText("開一趟", timeout: 40)
         shot("開一趟-空白")
         tapClear("cal-\(todayISO())")
@@ -88,13 +100,16 @@ final class FlowUITests: RadishUITestCase {
         tapClear("cal-\(end)")
         tapClear("arrive-am")
         tapClear("leave-pm")
-        tapClear("people-2")
+        // 2026-12-15 起住哪一帶排在幾個人去上面
         tapClear("base-C")
-        shot("開一趟-填到住哪")
-        tapClear("start-go")
-        scrollUp()
-        scrollUp()
-        requireVisible(idQuery("day-tab-1"), "第 1 天的分頁", timeout: 20)
+        tapClear("people-2")
+        shot("開一趟-填到幾個人")
+        // 「幫我排」釘在分頁列上方（start-bar），一直看得到，不用捲
+        let go: XCUIElement = requireVisible(idQuery("start-go"), "幫我排")
+        XCTAssertTrue(go.isEnabled, "必填的都填了，幫我排還是不能按")
+        go.tap()
+        // 排好後不跳半頁，第一眼就是這趟（最上面是剛排好那張卡）
+        seeDayTabs("第 1 天的分頁", timeout: 20)
     }
 
     func test01從空白開一趟到拔第一站() {
@@ -105,7 +120,9 @@ final class FlowUITests: RadishUITestCase {
         scrollUp()
         scrollUp()
 
-        // 今天出發，所以是旅途中，「下一站」卡上可以拔
+        // 今天出發，所以是旅途中。下一站卡只放今日（多米 2026-12-15 決定 2），到今日拔
+        openTab("today")
+        shot("今日")
         tapClear("next-pull")
         requireVisible(idQuery("pull-moment"), "拔蘿蔔動畫", timeout: 8)
         shot("拔蘿蔔")
@@ -114,7 +131,7 @@ final class FlowUITests: RadishUITestCase {
         XCTAssertFalse(idQuery("pull-moment").firstMatch.exists, "拔蘿蔔動畫沒有自己關掉")
         shot("拔完之後")
 
-        // 下一站卡上的附近還有什麼（半頁）
+        // 下一站卡上的附近還有什麼（半頁），一樣在今日
         scrollUp()
         scrollUp()
         if visibleElement(in: idQuery("next-nearby")) != nil || waitUntil(timeout: 3, { self.visibleElement(in: self.idQuery("next-nearby")) != nil }) {
@@ -123,9 +140,14 @@ final class FlowUITests: RadishUITestCase {
             shot("附近還有什麼")
             tapButton("關閉")
         }
+
+        // 回這趟：清單還在，剛拔的那一站標成去過
+        openTab("trip")
+        seeDayTabs("切回這趟，第 1 天的分頁", timeout: 15)
+        shot("這趟-拔完之後")
     }
 
-    /// 行程裡整個露出來的一站：在黏在上面那一塊下面、分頁列上面。沒有就往下捲
+    /// 行程裡整個露出來的一站：在地圖和天數分頁下面、分頁列上面。沒有就往下捲
     private func clearStopRow() -> XCUIElement {
         let rows = app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier BEGINSWITH %@", "stop-row-"))
@@ -150,7 +172,7 @@ final class FlowUITests: RadishUITestCase {
         XCTAssertTrue(idQuery("stop-move").firstMatch.waitForExistence(timeout: 10), "沒有進到一站推進頁")
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         shot("一站")
-        // 有核對資料的站第一頁放不下，但最多捲兩次就要整顆看得到、不被講的那一列蓋住
+        // 有核對資料的站第一頁放不下，但最多捲兩次就要整顆看得到、不被分頁列蓋住
         let move: XCUIElement = idQuery("stop-move").firstMatch
         for _ in 0..<2 where move.frame.maxY > coverTop() - 16 {
             scrollDown()
@@ -206,7 +228,8 @@ final class FlowUITests: RadishUITestCase {
         }
         openTab("trip")
 
-        // 右上角：更多（半頁）裡的花費推進一頁；平常的我在「我」分頁
+        // 右上角：更多（半頁）裡的花費推進一頁。更多在頁頂，先捲回去
+        scrollToTop()
         tapId("open-more")
         seeText("關閉")
         tapId("more-cost")
@@ -215,18 +238,31 @@ final class FlowUITests: RadishUITestCase {
         scrollShots("花費", count: 1)
         goBack()
 
+        // 「我」最上層是短清單（2026-12-15）；平常的我是裡面的一列，推進一頁
         openTab("me")
         seeText("平常的我")
+        shot("我")
+        tapId("me-row-usual")
+        XCTAssertTrue(idQuery("me-row-stay").firstMatch.waitForExistence(timeout: 10), "沒有進到平常的我那一頁")
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
         shot("平常的我")
         scrollShots("平常的我", count: 3)
-        scrollUp()
+        // 一定要退回短清單：後面 openTrips 找的 me-row-trips 在那裡
+        goBack()
 
         openTab("ask")
         requireVisible(idQuery("chat-input"), "問 AI 分頁的輸入框")
         shot("問 AI")
+        // 沒接 AI，放的是手機做得成的說法；第一張是哪一句看行程（旅途中多半是「接下來去哪」）
         tapId("chat-hint-0")
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         shot("問 AI-講完一句")
+        // 第一張剛好是「附近還有什麼」的話開的是附近半頁，關掉再往下走
+        let close = app.buttons.matching(named("關閉"))
+        if visibleElement(in: close) != nil {
+            visibleElement(in: close)?.tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+        }
         if tapIfShown("chat-ask-apply") {
             RunLoop.current.run(until: Date().addingTimeInterval(1))
             shot("問 AI-按了套用")
@@ -241,12 +277,12 @@ final class FlowUITests: RadishUITestCase {
             goBack()
         }
         openTab("trip")
-        requireVisible(idQuery("day-tab-1"), "切回這趟，第 1 天的分頁")
+        seeDayTabs("切回這趟，第 1 天的分頁", timeout: 15)
 
         // 關掉重開：行程還在
         app.terminate()
-        launch(reset: false)
-        requireVisible(idQuery("day-tab-1"), "重開之後第 1 天的分頁", timeout: 40)
+        launch(reset: false, clock)
+        seeDayTabs("重開之後第 1 天的分頁", timeout: 40)
         shot("重開之後行程還在")
     }
 }
