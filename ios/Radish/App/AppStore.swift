@@ -552,7 +552,7 @@ extension AppStore {
         case .quota:
             return "這趟的 AI 句數用完了，這句沒有再送出去，還在對話裡。"
         case .noAI:
-            return "現在沒有接 AI，這句沒有再送出去，還在對話裡。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。"
+            return "現在沒接 AI，這句沒有再送出去，還在對話裡。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。"
         }
     }
 
@@ -758,7 +758,7 @@ extension AppStore {
         if whole && wishNoAI(msg, target) {
             keepDraft(msg, target)
             talkStage = .idle
-            show("現在沒有接 AI，這句還沒有送出去，字留著。", false)
+            show("現在沒接 AI，這句還沒有送出去，字留著。", false)
             return false
         }
         let dest: AIDest? = aiDest
@@ -826,7 +826,7 @@ extension AppStore {
                 talkStage = .wishHeld(.noAI)
             } else {
                 talkStage = .idle
-                show("現在沒有接 AI，這句沒有送出去。", false)
+                show("現在沒接 AI，這句沒有送出去。", false)
             }
         case .send(let dest):
             mutate { (d: inout AppState) -> Void in

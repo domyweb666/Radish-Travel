@@ -163,7 +163,15 @@ struct AskScreen: View {
                 }
             } label: {
                 HStack(spacing: T.Space.s1) {
-                    DomyText("這句問：第 \(day) 天・\(tripDayLabel(trip, day))", .subheadline, weight: .semibold, lines: 2)
+                    // 一行放得下就一行；放不下在「這句問：」後面斷，日期整段不拆開（CI 截圖「（六）」掉到第二行）
+                    let when: String = "第 \(day) 天・\(tripDayLabel(trip, day))"
+                    ViewThatFits(in: .horizontal) {
+                        DomyText("這句問：\(when)", .subheadline, weight: .semibold, lines: 1)
+                        VStack(alignment: .leading, spacing: 0) {
+                            DomyText("這句問：", .subheadline, weight: .semibold, lines: 1)
+                            DomyText(when, .subheadline, weight: .semibold, lines: 2)
+                        }
+                    }
                     Image(systemName: "chevron.down")
                         .font(T.TypeScale.footnote.font.weight(.semibold))
                         .foregroundStyle(C.textSecondary)
@@ -246,7 +254,7 @@ struct AskScreen: View {
     /// 最上面一行小字，只在對話是空的時候出現。接了 AI 只講它不知道什麼；還沒接就講下面是手機聽得懂的
     private func intro(_ hasCards: Bool) -> some View {
         let remote: String = "AI 不知道當天的營業時間和票價。"
-        let local: String = hasCards ? "還沒接上 AI，手機聽得懂這幾句。" : "還沒接上 AI，手機只聽得懂幾種說法。"
+        let local: String = hasCards ? "沒接 AI，手機聽得懂這幾句。" : "沒接 AI，手機只聽得懂幾種說法。"
         return TalkNote(text: store.aiOn ? remote : local)
     }
 

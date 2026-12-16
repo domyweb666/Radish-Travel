@@ -1252,7 +1252,8 @@ func talkFailWhy(_ f: TalkFail, bridge: Bool = false) -> String? {
     case .noCredit:
         return "Anthropic 帳戶沒有額度，儲值後再送。"
     case .busy:
-        return "AI 那邊沒回，等一下再送。"
+        // 上面那行已經講「這句沒有收到回覆」，這裡不再講一次「沒回」（CI 截圖 Scene-10）
+        return "AI 那邊出狀況，等一下再送。"
     case .bridgeAuth:
         return "電腦重開過，要重掃一次。"
     case .net:

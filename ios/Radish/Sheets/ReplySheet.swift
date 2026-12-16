@@ -543,7 +543,7 @@ struct ReplySheet: View {
             DomyText("這趟的 AI 句數用完了。這句沒有送出去，這趟沒有動。", .headline)
             DomyText("手機做得到的照樣改，打的字留著。", .body, tone: .secondary)
         case .noAI:
-            DomyText("現在沒有接 AI，這句沒有送出去，這趟沒有動。", .headline)
+            DomyText("現在沒接 AI，這句沒有送出去，這趟沒有動。", .headline)
         }
         closeButton("好")
     }
@@ -567,7 +567,7 @@ struct ReplySheet: View {
         case .quota:
             return "這趟的 AI 句數用完了。"
         case .noAI:
-            return "現在沒有接 AI。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。"
+            return "現在沒接 AI。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。"
         case .declined:
             return "你按了先不要，什麼都沒有送出去。"
         }

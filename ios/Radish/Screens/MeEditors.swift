@@ -637,7 +637,7 @@ private struct MeAiSheet: View {
 
     private var whereText: String {
         guard let dest = store.aiDest else {
-            return "現在沒有接 AI，你講的話不會送出去。接了之後，要 AI 幫忙的句子會連同下面這些一起送。"
+            return "現在沒接 AI，你講的話不會送出去。接了之後，要 AI 幫忙的句子會連同下面這些一起送。"
         }
         return "要 AI 幫忙的句子，會連同下面這些一起送出去。\(aiWhereText(dest))"
     }

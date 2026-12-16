@@ -192,10 +192,16 @@ struct MeScreen: View {
 
     /// 旅遊類型：個人遊、親子遊、情侶、朋友多人各一套平常的我，選哪一種下面就是那一套，整個 app 也照那一套。
     /// 換了不給「復原」：提示條的復原退不回這一步（審查 #87），再點一次原本那種就回來了
+    /// 換了不會改這趟是哪一種（switchKind 只動 kind 和 settings，這趟照自己那一套，見 tripOwnSettings），
+    /// 所以這趟跟現在這一種不同時，灰字和提示條都講清楚這趟排好的站沒動。
+    /// 不講「之後開一趟照這套排」：開一趟的表單可以另選類型（StartTrip 會 switchKind）；
+    /// 也不講「還是照某一套排」：舊檔這趟沒記類型時，tripOwnSettings 回的是現在這一套，換一版會照新的
     private var kindSection: some View {
         let now: TripKind = store.s.kind
         let tripKind: String? = store.s.trip.map { (t: Trip) -> String in
-            "這趟是\(TRIP_KIND[need: t.kind ?? TripKind.solo])。"
+            let own: TripKind = t.kind ?? TripKind.solo
+            if own == now { return "這趟是\(TRIP_KIND[need: own])。" }
+            return "這趟是\(TRIP_KIND[need: own])，排好的站沒有跟著換。"
         }
         return DomySection("旅遊類型", footer: tripKind) {
             ChipRow {
@@ -204,7 +210,11 @@ struct MeScreen: View {
                         if k == now { return }
                         Haptic.select()
                         store.act(undoable: false) { (d: inout AppState) -> String? in
-                            switchKind(&d, k) ? "換成\(TRIP_KIND[need: k])那一套。" : nil
+                            guard switchKind(&d, k) else { return nil }
+                            guard let t = d.trip, (t.kind ?? TripKind.solo) != k else {
+                                return "換成\(TRIP_KIND[need: k])那一套。"
+                            }
+                            return "換成\(TRIP_KIND[need: k])那一套。這趟還是\(TRIP_KIND[need: t.kind ?? TripKind.solo])，排好的站沒動。"
                         }
                     }
                     .accessibilityIdentifier("me-kind-\(k.rawValue)")
@@ -321,7 +331,7 @@ struct MeScreen: View {
     /// 例：Anthropic・已同意。點進去可以收回
     private var aiText: String {
         guard let dest = store.aiDest else {
-            return store.s.aiAgreed.isEmpty ? "沒有接 AI" : "沒有接 AI・可以收回"
+            return store.s.aiAgreed.isEmpty ? "沒接 AI" : "沒接 AI・可以收回"
         }
         let name: String
         switch dest.kind {
