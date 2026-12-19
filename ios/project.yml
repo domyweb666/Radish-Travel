@@ -24,6 +24,9 @@ targets:
     platform: iOS
     sources:
       - path: Radish
+        # 支援對話那一包的說明檔不放進 App
+        excludes:
+          - "SupportChat/README.md"
       # 規則引擎直接編進 app，跟 app 同一個模組（Package.swift 只給 Linux 上的 swift test 用）
       - path: RadishCore/Sources/RadishCore
     settings:

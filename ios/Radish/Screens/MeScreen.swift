@@ -52,6 +52,8 @@ struct MeScreen: View {
     @State private var importErr: String?
     /// 根頁要不要放「開發測試用」那一列。開發版一開始就是 true；正式簽的版本問過收據才知道
     @State private var showDev: Bool = DEV_ALWAYS
+    /// 多米回了幾則還沒讀，所有回報加起來（App 回到前景時問官網、清單頁撈到時加總，SupportChatUnread 存的）
+    @AppStorage(SupportChatSetup.unreadKey) private var supportUnread: Int = 0
     /// true 是「我」分頁的最上層：一張短清單。false 是推進來的平常的我
     private let root: Bool
     /// 只畫其中一區、自己一頁（MeDataScreen、MeDevScreen 用）。nil 是根頁或平常的我
@@ -130,6 +132,15 @@ struct MeScreen: View {
                 nav.push(.data)
             }
             .accessibilityIdentifier("me-row-data")
+        }
+        // 支援對話：寫意見、附截圖給多米，回覆出現在同一頁。這款 App 原本沒有寄信或表單的回饋入口
+        if SupportChatSetup.config != nil {
+            DomySection(footer: SupportChatText.settingsFooter) {
+                SettingsRow(SupportChatText.title, value: supportUnread > 0 ? SupportChatText.unreadBadge(supportUnread) : nil) {
+                    nav.push(.support)
+                }
+                .accessibilityIdentifier("me-row-support")
+            }
         }
         if showDev {
             DomySection {

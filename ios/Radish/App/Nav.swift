@@ -38,6 +38,8 @@ enum Push: Hashable {
     case dev
     /// 下次再來自己一頁（TripsScreen.swift 的 TripsLaterScreen）。從「我」進來，有東西才有那一列
     case later
+    /// 支援對話：「我的回報」清單，點一張進對話頁（SupportChatSetup.swift 的 SupportChatPage）。從「我」進來
+    case support
 }
 
 /// 跟 AI 講的那一列在看哪裡（輸入列左邊的小標）。這一天的最下面是 .day，一站的最下面是 .stop
@@ -179,6 +181,8 @@ struct PushPage: View {
                 MeDevScreen()
             case .later:
                 TripsLaterScreen()
+            case .support:
+                SupportChatPage()
             }
         }
         .toolbarBackground(C.canvas, for: .navigationBar)

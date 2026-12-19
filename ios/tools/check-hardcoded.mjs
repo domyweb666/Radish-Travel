@@ -8,6 +8,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'Radish');
 const SKIP = new Set(['DomyTokens.swift', 'Theme.swift', 'RadishBuddy.swift', 'RadishShape.swift', 'PullMoment.swift']);
+// 整包從別款 App 搬來、幾款共用同一份的資料夾：顏色字型由外面傳進去，裡面的檔不改，所以不檢查。
+// 支援對話（SupportChat/）的線寬、全螢幕看圖的黑底、圖示字級是那一包自己的，數值見 SupportChatConfig.swift 的 SupportChatMetric
+const SKIP_DIRS = new Set(['SupportChat']);
 
 const RULES = [
   [/0x[0-9A-Fa-f]{6}\b/, '色碼'],
@@ -27,7 +30,9 @@ function walk(dir) {
   const out = [];
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
-    if (statSync(full).isDirectory()) out.push(...walk(full));
+    if (statSync(full).isDirectory()) {
+      if (!SKIP_DIRS.has(name)) out.push(...walk(full));
+    }
     else if (name.endsWith('.swift') && !SKIP.has(name)) out.push(full);
   }
   return out;

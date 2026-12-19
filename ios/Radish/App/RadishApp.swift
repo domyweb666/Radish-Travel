@@ -58,12 +58,18 @@ struct RadishApp: App {
                             nav.tab = .trip
                         }
                     }
+                    // 支援對話有沒有新回覆（還沒送過訊息就不連網）
+                    await SupportChatSetup.refreshUnread()
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         store.refreshToday()
                         // 上次沒寫成功的，回來再寫一次。都寫好了就不做事
                         store.flush()
+                        // 回到前景：問一次支援對話有沒有新回覆（還沒送過訊息就不連網）
+                        Task {
+                            await SupportChatSetup.refreshUnread()
+                        }
                     } else {
                         // 要離開前景（進多工畫面、回主畫面）：排著還沒寫的那一份現在就寫，被滑掉也不會掉
                         store.flush(wait: true)
