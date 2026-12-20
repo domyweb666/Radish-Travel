@@ -125,6 +125,36 @@ final class FeelUITests: SceneUITestCase {
         shot("行李箱-拿出來")
     }
 
+    /// 要先訂的都標訂好：標題換一句，蘿蔔人揮手。其他的還沒做，不說可以出發了
+    func test15行李箱_要先訂的都訂好了() {
+        openScene("book-booked")
+        openGuide("檢查這趟")
+        XCTAssertEqual(see("suitcase-title").label, "要先訂的都訂好了")
+        pause()
+        shot("行李箱-要先訂的都訂好了")
+    }
+
+    /// 全部做完寫可以出發了；取消一項就回到平常的樣子
+    func test16行李箱_可以出發了_取消一項就收回() {
+        openScene("book-ready")
+        openGuide("檢查這趟")
+        XCTAssertEqual(see("suitcase-title").label, "可以出發了")
+        pause()
+        shot("行李箱-可以出發了")
+        tapId("check-c3")
+        bring("suitcase")
+        XCTAssertTrue(
+            waitUntil(timeout: 5) { byId("suitcase-title").label != "可以出發了" }, "護照取消打勾了，還寫可以出發了")
+    }
+
+    func test17深色大字_可以出發了() {
+        openScene("book-ready", bigDark)
+        openGuide("檢查這趟")
+        bring("suitcase")
+        pause()
+        shot("深色大字-可以出發了")
+    }
+
     /* ---------- 5. 今日的小路 ---------- */
 
     func test06今日的小路() {

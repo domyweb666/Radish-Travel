@@ -8,7 +8,7 @@ import SwiftUI
 
 /// 這張畫自己的尺寸，只在這裡用
 private enum HarvestSize {
-    static let radish: CGFloat = 1.1  // domy-ignore: 蘿蔔比清單上的大一點，還放得進 44 點的格子
+    static let radish: CGFloat = 1.4  // domy-ignore: 格子 44 點不變，蘿蔔畫大到上下排碰得到，才像堆在籃子裡，不是浮著
     static let drop: CGFloat = 120  // domy-ignore: 從多高落下來
     static let basket: CGFloat = 52  // domy-ignore: 籃子多高
     static let inside: CGFloat = 20  // domy-ignore: 最下面那排有多少在籃子裡

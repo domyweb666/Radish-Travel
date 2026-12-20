@@ -99,6 +99,9 @@
             case "book": return bookTrip()
             // 同一趟，當成旅途中第 1 天：檢查這趟的出發前的事收成一行（改版研究 5-7）
             case "book-trip": return onDay(bookTrip(), 1)
+            // 行李箱（2026-12-20）：要先訂的都標訂好、其他還沒做；全部做完
+            case "book-booked": return checkedTrip(all: false)
+            case "book-ready": return checkedTrip(all: true)
             case "late": return lateTrip()
             case "late-next": return onDay(lateTrip(), 2)
             // 2028 年才到：K-ETA 免申請公告的期限（2027/12/31）過了，檢查這趟最上面要有「再查一次」那一條
@@ -264,6 +267,21 @@
             put(&trip, "p20a", 4, .am)
             put(&trip, "p16b", 4, .eve)
             d.trip = trip
+            return d
+        }
+
+        /// 同 bookTrip，要先訂的都標訂好了。all 連要辦的事、行李也都打勾
+        private static func checkedTrip(all: Bool) -> AppState {
+            var d: AppState = bookTrip()
+            guard let trip = d.trip else { return d }
+            for x in allItems(trip) where needsBook(x.it) {
+                d.checks[bookKey(x.it.id)] = true
+            }
+            if all {
+                for r in CHECKLIST {
+                    d.checks[r.id] = true
+                }
+            }
             return d
         }
 

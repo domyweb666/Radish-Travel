@@ -129,6 +129,8 @@ struct PlannedCard: View {
                         nav.guidePart = GuidePart.check
                         nav.show(.guide)
                     }
+                    // 字放大時讓左邊那句換行，不截按鈕的字
+                    .fixedSize()
                     .padding(.vertical, -T.Space.s2)
                     .padding(.trailing, -T.Space.s4)
                     .accessibilityIdentifier("planned-book")
