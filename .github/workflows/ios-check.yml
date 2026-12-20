@@ -24,13 +24,18 @@ on:
         type: boolean
         required: false
         default: false
+      record:
+        description: "把測試過程錄成影片（artifact「radish-ui-video」），配 only_testing 用"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
 
 # 手動只跑部分 UI 測試（only_testing 有填）跟推送觸發的整輪分開排，不會互相取消
 concurrency:
-  group: ios-check-${{ github.ref }}-${{ inputs.only_testing || 'all' }}-${{ inputs.reduce_motion && 'still' || 'motion' }}
+  group: ios-check-${{ github.ref }}-${{ inputs.only_testing || 'all' }}-${{ inputs.reduce_motion && 'still' || 'motion' }}${{ inputs.record && '-record' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -140,6 +145,7 @@ jobs:
           TEST_RUNNER_RADISH_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots
           # 手動執行時填的 only_testing（逗號分隔）。推送觸發的是空的，全跑
           ONLY_TESTING: ${{ inputs.only_testing }}
+          RECORD: ${{ inputs.record }}
         run: |
           set -o pipefail
           mkdir -p screenshots
@@ -155,6 +161,16 @@ jobs:
             done
             echo "只跑這幾個：${ONLY_ARGS[*]}"
           fi
+          # 編譯要好幾分鐘，等第一條測試開始才錄
+          RECORDER=""
+          if [ "$RECORD" = "true" ]; then
+            : > build-uitest.log
+            (
+              until grep -q "^Test Case .* started" build-uitest.log; do sleep 1; done
+              exec xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$RUNNER_TEMP/radish-ui.mp4"
+            ) &
+            RECORDER=$!
+          fi
           xcodebuild test \
             -project Radish.xcodeproj \
             -scheme Radish \
@@ -167,6 +183,11 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             2>&1 | tee build-uitest.log \
             | grep -E --line-buffered "error:|warning:|Test Case|Test Suite|Executed|TEST |BUILD |XCTAssert|failed" || true
+          if [ -n "$RECORDER" ]; then
+            # recordVideo 收到 SIGINT 才會把檔案收尾
+            pkill -INT -f "simctl io $UDID recordVideo" || kill "$RECORDER" || true
+            wait "$RECORDER" || true
+          fi
           grep -q "TEST SUCCEEDED" build-uitest.log
 
       # 模擬器版留一份，之後可以上傳 Limrun 雲端模擬器親手走流程。UI 測試紅了也留，只要編得出來就有。
@@ -198,6 +219,15 @@ jobs:
         with:
           name: radish-ui-screenshots
           path: ios/screenshots
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: 留下影片
+        if: always() && inputs.record
+        uses: actions/upload-artifact@v4
+        with:
+          name: radish-ui-video
+          path: ${{ runner.temp }}/radish-ui.mp4
           if-no-files-found: warn
           retention-days: 7
 
