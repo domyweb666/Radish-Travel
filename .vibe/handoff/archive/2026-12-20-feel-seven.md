@@ -1,4 +1,4 @@
-# 2026-12-20：手感修正七項（四包做完，A 包在收，還沒跑過編譯）
+# 2026-12-20：手感修正七項（五包都提交推上，還沒編譯過，兩輪 CI 在跑）
 
 規格 `.uiux/08-手感修正-2026-12-20/做法與分工.md`。分支 `work/update-notice-1220`，直接在 E:\蘿蔔旅行 做。多米的意思：七項做完跟更新提示 0.11.0 一起出一版，出 TestFlight 前先問，commit 不帶 `[testflight]`。
 
@@ -7,23 +7,21 @@
 - E 世界地圖 1d24725；C 今日那條路 1891322（規則在 RadishCore/TodaySteps.swift）；D 這趟的回顧 0670455（畫面 HarvestSheet.swift，開在 Sheets.swift 的 `.harvest`）；B 行李箱 f05d9e4（畫面 SuitcaseCard.swift）。
 - 測試：8e78a51 是 FeelUITests 和場景 `path`、`world`；ios-check.yml 多了手動選項 `reduce_motion`（模擬器開著「減少動態效果」跑）。
 
-## 🚧 工作區沒提交的
-- A 包（換一版翻牌、換了／移了／剛改的小標、蘿蔔人歡呼／思考／聳肩）：`TripCards.swift`、`TripScreen.swift`、`TripScreenParts.swift`。子代理在寫的時候做的交接，先看 diff 是不是寫完整、讀過再提交。
-- 主會話的：`WhatsNew.swift`、`ios.yml` 的測試說明、`ios/README.md`。A 到齊後核對字再提交。
-- 不是這次的，不要加也不要刪：`.claude/worktrees/`、`.vibe/handoff/archive/HANDOFF-2026-12-15.md`、`.vibe/handoff/archive/2026-12-20-update-notice.md`。
+- A 換一版、剛改、蘿蔔人 90af337：**主會話還沒讀過這份 diff**（只跑過 check-hardcoded）。0.11.0 的新功能、測試說明、README f56ca12。
+- 工作區剩下的三個沒追蹤檔不是這次的，不要加也不要刪：`.claude/worktrees/`、`.vibe/handoff/archive/HANDOFF-2026-12-15.md`、`.vibe/handoff/archive/2026-12-20-update-notice.md`。
 
 ## ⏭️ 下一步
-1. 收 A 包，提交；主會話那三個檔提交；push（先帶 `[skip ci]`）。
-2. 補場景和截圖：行李箱「要先訂的都訂好了」「可以出發了」兩種還沒有場景；詞彙表補「行李箱」「放進 N 件」。
-3. 看三輪在跑的 CI（Linux 規則測試前兩輪都過；macOS 都在排機器）：50572455127 打底、50572814232 第 5、7 項（裡面的 test03 要等 A 才會過，紅是預期的）、50572923997 第 6 項。編譯錯就修。
-4. 同時手動跑兩輪整個 FeelUITests：`gh workflow run ios-check.yml --ref work/update-notice-1220 -f only_testing=RadishUITests/FeelUITests`，另一輪多加 `-f reduce_motion=true`。
-5. 綠了，推一筆不帶 `[skip ci]` 的跑整輪；截圖逐張看（含深色大字）。
-6. 照 `docs/handoff/HANDOFF.md`「遊戲化修正的驗收」逐條回報，再問多米一次要不要出 TestFlight。
+1. 看兩輪整個 FeelUITests（都在 f56ca12）：50573027703 一般、50573029944 開著減少動態效果。前面的舊三輪已取消；它們的 Linux 規則測試都過，含 C、D、E 的新測試。B、A 的測試第一次跑就在這兩輪。編譯錯先修。
+2. 派一個沒看過的子代理讀 90af337（TripScreenParts.swift 加了 270 行），順便看 f05d9e4。
+3. 補場景和截圖：行李箱「要先訂的都訂好了」「可以出發了」兩種還沒有場景；詞彙表補「行李箱」「放進 N 件」。
+4. 兩輪都綠，推一筆不帶 `[skip ci]` 的跑整輪（約 65 到 70 分鐘）；截圖逐張看，含深色大字。
+5. 照 `docs/handoff/HANDOFF.md`「遊戲化修正的驗收」逐條回報，再問多米一次要不要出 TestFlight。
 
 ## ⚠️ 要留意
 - RadishCore 跟 app 編在同一個模組，兩邊檔名不能一樣。
 - repo 第一次用、編譯要先看的：TodayPath 的 `anchorPreference`＋`backgroundPreferenceValue`、HarvestSheet 的 `AnyLayout`、SuitcaseCard 的 `phaseAnimator`＋`onScrollVisibilityChange`。
 - 世界地圖的 `world-radish-seoul` 在 UI 測試可能找不到（MapKit 只露外層），改用「首爾，去過 N 趟」那句找。
+- A 包自己說沒把握：`stopRow` 的 `AnyTransition.asymmetric`；`DayFixBanner` 用 `ViewThatFits` 加 `idealWidth` 260（估的），看「移到第 2 天晚上」有沒有截字；蘿蔔人一秒重畫 30 格，UI 測試會不會等不到畫面靜止。
 - 系統圖示名字打錯只會空白，行李箱截圖要看每個圖示有沒有出來。
 
 ## 報告要寫的（跟規格不同、自己決定的）
@@ -32,6 +30,8 @@
 - 時段過了又沒標去過的站不在今日那條路上，上面的下一站卡本來就有一行可以補標。
 - 回顧開的是半頁，提示條的復原在裡面；按更多選單的「這趟不排了，收起來」不演。缺口：在回顧裡補了一句之後，開一趟那頁的「復原」會不見（資料都在去過的那一趟）。
 - 世界地圖一律橘蘿蔔，下面一行「蘿蔔越大，去過越多趟。」
+- 剛排好那張卡加了蘿蔔人，一般寬度放不進一行，改成字在上、兩顆按鈕在下，大約高 34 點。
+- 換一版只翻正在看的那一天。AI 改到的站，清單還在螢幕下面時也會亮掉，只剩小標。
 - 沒驗：真機動畫順不順、震動。
 
 # 2026-12-20：更新提示模組，版號 0.11.0
