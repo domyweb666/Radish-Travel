@@ -1,5 +1,5 @@
-// 這趟分頁最上面的兩張卡：剛排好那張（S01 第一次，線框 .uiux/03-線框/線框/A4-Planned.dc.html）、
-// 回來後那張（S01 回來後，線框 A9-Done.dc.html）。TripScreen 決定放在哪，卡自己決定要不要出現。
+// 這趟分頁最上面，剛排好那張卡（S01 第一次，線框 .uiux/03-線框/線框/A4-Planned.dc.html）。
+// 回來後那張在 DoneCard.swift。TripScreen 決定放在哪，卡自己決定要不要出現。
 import SwiftUI
 
 /* ---------- 剛排好那張 ---------- */
@@ -179,89 +179,5 @@ struct PlannedCard: View {
     private func sendWish() {
         nav.tripDay = 1
         nav.show(.ask)
-    }
-}
-
-/* ---------- 回來後那張 ---------- */
-
-/// 這趟走完了：去了幾站，看這趟去過的站（推進），做成地圖網頁傳給朋友。
-/// 「收起來，開新的一趟」放在卡片外面，可以復原。只在 phase == .done 時放進來
-struct DoneCard: View {
-    @Environment(AppStore.self) private var store
-    @Environment(Nav.self) private var nav
-    @State private var busy: Bool = false
-    @State private var share: ShareItem? = nil
-    private let trip: Trip
-
-    init(trip: Trip) {
-        self.trip = trip
-    }
-
-    var body: some View {
-        let pulled: Int = visitedOf(trip).count
-        VStack(alignment: .leading, spacing: T.Space.s1) {
-            Card {
-                VStack(alignment: .leading, spacing: T.Space.s1) {
-                    DomyText("這趟走完了", .title2)
-                        .accessibilityAddTraits(.isHeader)
-                    DomyText(countLine(pulled), .subheadline, tone: .secondary)
-                }
-                if pulled > 0 {
-                    actions
-                }
-            }
-            archiveLink
-        }
-        .sheet(item: $share) { (item: ShareItem) in
-            ShareSheet(items: item.items)
-        }
-    }
-
-    private func countLine(_ pulled: Int) -> String {
-        if pulled > 0 { return "這趟去了 \(pulled) 站。" }
-        return "這趟沒有按過「去過了」的站。有去過但沒按到的，點那一站可以補。"
-    }
-
-    private var actions: some View {
-        VStack(spacing: T.Space.s2) {
-            DomyButton("看這趟去過的站", fullWidth: true) {
-                nav.push(.visited(.current))
-            }
-            .accessibilityIdentifier("done-visited")
-            DomyButton(
-                busy ? "正在做網頁檔…" : "做成地圖網頁，傳給朋友", variant: .secondary, disabled: busy, fullWidth: true
-            ) {
-                makeShare()
-            }
-            .accessibilityIdentifier("done-share")
-        }
-    }
-
-    private var archiveLink: some View {
-        HStack(spacing: 0) {
-            Spacer(minLength: 0)
-            DomyButton("收起來，開新的一趟", variant: .plain, size: .compact) {
-                store.act(undoable: true) { (d: inout AppState) -> String? in
-                    return archiveTrip(&d)
-                }
-            }
-            .padding(.trailing, -T.Space.s4)
-            .accessibilityIdentifier("trip-archive")
-        }
-    }
-
-    private func makeShare() {
-        if busy { return }
-        guard let v = visitedTrip(store.s, .current), !v.items.isEmpty else { return }
-        busy = true
-        Task { @MainActor in
-            let url: URL? = await makeAlbumFile(v)
-            busy = false
-            if let url {
-                share = ShareItem(items: [url])
-            } else {
-                store.say("網頁檔沒做成功，等一下再試一次。")
-            }
-        }
     }
 }

@@ -64,7 +64,7 @@ private func albumFile(_ v: VisitedTrip) -> URL? {
     return PhotoStore.writeTemp("radish-trip.html", html)
 }
 
-/// 在背景做網頁檔，做好回來。這一頁和回來後那張卡（TripCards.swift 的 DoneCard）共用
+/// 在背景做網頁檔，做好回來。這一頁和回來後那張卡（DoneCard.swift）共用
 func makeAlbumFile(_ v: VisitedTrip) async -> URL? {
     let work: Task<URL?, Never> = Task.detached(priority: .userInitiated) { () -> URL? in
         return albumFile(v)

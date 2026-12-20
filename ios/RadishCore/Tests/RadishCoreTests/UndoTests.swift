@@ -204,7 +204,7 @@ final class UndoTests: XCTestCase {
         k.act(true) { (d: inout AppState) -> Void in
             said = reshuffleCurrent(&d)
         }
-        XCTAssertEqual(said, "換了一版，條件一樣。")
+        XCTAssertTrue((said ?? "").hasSuffix("站，條件一樣。"), "講得出換了幾站：\(said ?? "")")
         let b: Trip = try XCTUnwrap(k.s.trip)
         XCTAssertEqual(b.id, a.id, "還是同一趟，句數、對話都跟著")
         XCTAssertEqual(draftOf(b), draftOf(a), "日期、天數、住哪、幾個人都沒變")
@@ -233,7 +233,7 @@ final class UndoTests: XCTestCase {
         switchKind(&d, .friends)
         d.settings.pace = .fast
         XCTAssertEqual(tripOwnSettings(d).pace, .slow, "這趟是個人遊，照個人遊那一套")
-        XCTAssertEqual(reshuffleCurrent(&d), "換了一版，條件一樣。")
+        XCTAssertTrue((reshuffleCurrent(&d) ?? "").hasSuffix("站，條件一樣。"))
         let t: Trip = try XCTUnwrap(d.trip)
         XCTAssertEqual(t.kind, .solo)
         XCTAssertEqual(d.kind, .friends, "現在看的那一種不動")
@@ -255,7 +255,7 @@ final class UndoTests: XCTestCase {
         // 排好之後才去改平常的我：還沒套到這趟
         d.settings.pace = .slow
         d.settingsDirty = true
-        XCTAssertEqual(reshuffleCurrent(&d), "換了一版，條件一樣。")
+        XCTAssertTrue((reshuffleCurrent(&d) ?? "").hasSuffix("站，條件一樣。"))
         XCTAssertFalse(d.settingsDirty, "新的一版已經照現在的平常的我排了")
     }
 

@@ -137,20 +137,35 @@ func tripOwnSettings(_ d: AppState) -> Settings {
     return settingsOf(d, kind) ?? d.settings
 }
 
+/// 換一版最多試幾次。洗牌剛好洗出一模一樣的，就再洗；這麼多次都一樣，才講排不出別的
+private let RESHUFFLE_TRIES: Int = 6
+
+/// 試了 RESHUFFLE_TRIES 次都跟現在這一版一樣時講的那一句
+let NO_OTHER_PLAN: String = "這個條件排不出別的版本。"
+
 /// 剛排好那張卡的「換一版」：同樣的條件洗牌重排一版（replanTrip 的 shuffle）。可以復原。
 /// 條件照這趟自己的（tripOwnSettings）：在「我」換去看別種旅行的那一套，這趟也不會照那一套重排。
-/// 有去過的站就不動，回講清楚的那一句
+/// 有去過的站就不動，回講清楚的那一句。洗不出別的版本，行程也不動。
+/// 回的話講得出結果：換了幾站；只有換時段的就講移了幾站
 func reshuffleCurrent(_ d: inout AppState) -> String? {
     guard let old = d.trip else { return nil }
     if tripVisited(old) { return NO_REGEN_VISITED }
     let st: Settings = tripOwnSettings(d)
-    d.trip = replanTrip(old, draftOf(old), st, true, visited: visitedOf(d.baskets))
+    let visited: [String: Int] = visitedOf(d.baskets)
     // 這趟就是現在這一種：新的一版已經照現在的平常的我排了，「設定改過、還沒套到這趟」不用再掛著。
     // 這趟是別種（在「我」換去看別套）的話，那個提醒照留
     if (old.kind ?? TripKind.solo) == d.kind {
         d.settingsDirty = false
     }
-    return "換了一版，條件一樣。"
+    for _ in 0..<RESHUFFLE_TRIES {
+        let next: Trip = replanTrip(old, draftOf(old), st, true, visited: visited)
+        let marks: [String: StopMark] = stopMarks(old, next)
+        if marks.isEmpty { continue }
+        d.trip = next
+        let swapped: Int = marks.values.filter { (m: StopMark) -> Bool in m == .swapped }.count
+        return swapped > 0 ? "換了 \(swapped) 站，條件一樣。" : "移了 \(marks.count) 站，條件一樣。"
+    }
+    return NO_OTHER_PLAN
 }
 
 /* ---------- 等 AI 回覆的時候換了一趟 ---------- */

@@ -7,7 +7,7 @@
 // 最下面跟 AI 講的那一列拿掉了（#95：問 AI 有自己的分頁，手機螢幕放不下），一站頁的還在。
 // 第一趟排好後的三步操作說明拿掉了（02-流程 1-4、❓38 建議刪，方向說明 A17「跟著 1-4 刪操作說明」）。
 // 對應 mobile/src/screens/TripScreen.tsx。子元件（每天的分頁、地圖、一站的列、這天有站不開、整趟）在 TripScreenParts.swift，
-// 下一站卡在 Components/TripNextStop.swift（今日用），剛排好那張卡、回來後那張卡在 Components/TripCards.swift。
+// 下一站卡在 Components/TripNextStop.swift（今日用），剛排好那張卡在 Components/TripCards.swift，回來後那張卡在 Components/DoneCard.swift。
 import SwiftUI
 
 /// 每一天那一塊的代號（換天時整塊換掉）

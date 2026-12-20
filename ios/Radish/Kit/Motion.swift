@@ -14,6 +14,14 @@
 // | 數字變化                                 | change     | 無。DomyText 加 numeric: true |
 // | 展開收合（會推動下面一整片內容）         | expand     | 無                      |
 // | 開關、選單                               | 系統自己的 | 不加，加了會重複        |
+// | 換一版：換掉的站翻一下再攤開             | flip       | Haptic.select() 一次    |
+// | AI 改到的站亮一下再退掉                  | glowIn、glowOut | 無                 |
+// | 東西放進行李箱，箱子彈一下               | settle     | 沿用打勾原本的，不多加  |
+// | 收成：蘿蔔一顆顆落進籃子                 | fall       | 全部落完 Haptic.notify(.success) 一次 |
+//
+// 最下面四列是 2026-12-20 手感修正加的。開著「減少動態效果」時都不演，直接換成最後的樣子，也不多震；
+// 畫面上的結果（小標、箱子裡的東西、回顧的數字）照樣看得到。
+// app 沒有自己的震動開關，震動跟著系統設定走。
 import SwiftUI
 
 enum Motion {
@@ -28,4 +36,22 @@ enum Motion {
     static let celebrate = Animation.bouncy(duration: 0.4)
     /// 展開收合：會推動下面一整片內容的（例：「展開」出發前的事）。不彈，下面的內容才不會晃（準則 3-41）。0.25 秒
     static let expand = Animation.smooth(duration: T.Motion.transition)
+
+    /// 換一版：翻起來、攤開各用一次，加起來 0.4 秒
+    static let flip = Animation.smooth(duration: 0.2)
+    /// 翻到一半要換內容的時間點，跟 flip 的秒數一樣
+    static let flipHalf: Double = 0.2
+    /// AI 改到的站亮起來。0.2 秒
+    static let glowIn = Animation.smooth(duration: 0.2)
+    /// 亮了之後停多久才退
+    static let glowHold: Double = 0.5
+    /// 退掉。0.6 秒
+    static let glowOut = Animation.smooth(duration: 0.6)
+    /// 行李箱彈一下。0.3 秒
+    static let settle = Animation.bouncy(duration: 0.3)
+    /// 收成：一顆蘿蔔落進籃子。0.35 秒
+    static let fall = Animation.bouncy(duration: fallSeconds)
+    static let fallSeconds: Double = 0.35
+    /// 第一顆到最後一顆開始落，前後差多久。加上 fallSeconds 在 1 秒內
+    static let fallSpread: Double = 0.55
 }

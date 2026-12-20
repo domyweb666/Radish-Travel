@@ -34,6 +34,9 @@ final class AppStore {
     private(set) var canUndo = false
     /// 復原紀錄最上面那一步的記號。對話裡那一輪的記號跟它一樣，才能按「復原這次」
     private(set) var undoTop: String?
+    /// 換一版、AI 改完之後，清單上哪幾站要標、哪幾天還沒亮過（TripMarks.swift）。
+    /// 又改了行程、復原、換趟、整包換掉就收掉。只放在記憶體，關掉 app 就沒了
+    private(set) var marks: TripMarks?
     /// 跟 AI 講的那一句現在怎樣：沒事、等同意、沒送出去（沒網路、句數用完）、送出中
     private(set) var talkStage: TalkStage = .idle
     /// 每個講的地方打到一半的字（每一天、每一站各一份），切分頁再回來還在。只放在記憶體，app 被關掉就沒了（❓39）
@@ -271,8 +274,12 @@ final class AppStore {
     /// 改狀態。fn 直接改 draft；回傳的字串會顯示在提示條（回 nil 就不顯示）。
     /// undoable 為 true 時這一步可以復原。會改到行程的動作都要 undoable: true。
     /// 換掉現在這趟的動作不管有沒有寫都會留一步，不然之後復原會把別趟蓋掉；寫了才在提示條給「復原」。
-    /// mark 是這一步的記號（跟 AI 講的那一輪用），之後拿 undoTop 比對還是不是最後一步
-    func act(undoable: Bool = false, animated: Bool = true, mark: String? = nil, _ change: (inout AppState) -> String?) {
+    /// mark 是這一步的記號（跟 AI 講的那一輪用），之後拿 undoTop 比對還是不是最後一步。
+    /// marking 有給，動到的站要在清單上標出來；joined 是跟前一步算同一輪（規則在 nextMarks）
+    func act(
+        undoable: Bool = false, animated: Bool = true, mark: String? = nil,
+        marking: MarkSource? = nil, joined: Bool = false, _ change: (inout AppState) -> String?
+    ) {
         let prev = s
         var draft = s
         let message: String? = change(&draft)
@@ -291,6 +298,9 @@ final class AppStore {
             undoTop = mark
         }
         leaveTrip(draft.trip?.id)
+        if marks != nil || marking != nil {
+            marks = nextMarks(marks, before: prev.trip, after: draft.trip, source: marking, joined: joined)
+        }
         // 資料變了要看得出哪裡動了：列表增減、數字換值都用同一條曲線
         // animated 傳 false 的情況：同一下還要開全螢幕的東西（拔蘿蔔），兩個動畫撞在一起那張會開不出來
         if animated {
@@ -304,6 +314,38 @@ final class AppStore {
         if let message, !message.isEmpty {
             show(message, undoable)
         }
+    }
+
+    /// 剛排好那張卡的「換一版」。換到了回 true，動到的站記進 marks；
+    /// 排不出別的版本、有去過的站就只講原因，不留復原，回 false（不用演洗牌）
+    @discardableResult
+    func shufflePlan() -> Bool {
+        guard let old = s.trip else { return false }
+        var next: AppState = s
+        let said: String? = reshuffleCurrent(&next)
+        let trip: Trip? = next.trip
+        let dirty: Bool = next.settingsDirty
+        if trip == old {
+            act { (d: inout AppState) -> String? in
+                d.settingsDirty = dirty
+                return nil
+            }
+            if let said { say(said) }
+            return false
+        }
+        act(undoable: true, marking: .shuffle) { (d: inout AppState) -> String? in
+            d.trip = trip
+            d.settingsDirty = dirty
+            return said
+        }
+        return true
+    }
+
+    /// 第 day 天改到的站要不要亮一下。只有第一次問會回 true，問過就當成亮過了
+    func takeFlash(_ day: Int) -> Bool {
+        guard let m = marks, m.shouldFlash(day) else { return false }
+        marks?.seen.insert(day)
+        return true
     }
 
     /// 跟 act 一樣，只是不顯示提示條
@@ -335,6 +377,7 @@ final class AppStore {
         // 復原回來的對話裡，等不到回覆的那句要能再送一次
         if !talkBusy { markUnanswered(&next) }
         leaveTrip(next.trip?.id)
+        marks = nextMarks(marks, before: s.trip, after: next.trip)
         withAnimation(Motion.change) {
             s = next
         }
@@ -438,6 +481,7 @@ final class AppStore {
         wishLine = nil
         draftBox = [:]
         startDraft = StartDraft()
+        marks = nil
         s = fresh
         refillWishes()
         save()
@@ -1060,7 +1104,7 @@ extension AppStore {
         let willChange: Bool = regen || direct > 0
         let mark: String? = willChange ? UUID().uuidString : nil
         let stamp: Double = Date().timeIntervalSince1970
-        act(undoable: willChange, mark: mark) { (d: inout AppState) -> String? in
+        act(undoable: willChange, mark: mark, marking: willChange ? .ai : nil) { (d: inout AppState) -> String? in
             guard var trip = d.trip else { return nil }
             let before: Trip = trip
             var changes: [String] = []
@@ -1155,7 +1199,7 @@ extension AppStore {
         let mark: String = UUID().uuidString
         // 這一輪直接改的那一步還在最上面，套用的這一步就跟它算同一輪
         let together: Bool = canUndoRound(s.chat[index])
-        act(undoable: true, mark: mark) { (d: inout AppState) -> String? in
+        act(undoable: true, mark: mark, marking: .ai, joined: together) { (d: inout AppState) -> String? in
             guard var trip = d.trip, index < d.chat.count, let raw = d.chat[index].askOps else { return nil }
             let before: Trip = trip
             var seeds: [Seed] = d.seeds
