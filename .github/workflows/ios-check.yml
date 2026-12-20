@@ -19,13 +19,18 @@ on:
         type: string
         required: false
         default: ""
+      reduce_motion:
+        description: "模擬器開著「減少動態效果」跑"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
 
 # 手動只跑部分 UI 測試（only_testing 有填）跟推送觸發的整輪分開排，不會互相取消
 concurrency:
-  group: ios-check-${{ github.ref }}-${{ inputs.only_testing || 'all' }}
+  group: ios-check-${{ github.ref }}-${{ inputs.only_testing || 'all' }}-${{ inputs.reduce_motion && 'still' || 'motion' }}
   cancel-in-progress: true
 
 jobs:
@@ -117,6 +122,15 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override \
             --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+
+      # 寫進模擬器的輔助使用設定，再讀回來確認。app 讀的是 accessibilityReduceMotion，跟使用者在設定裡打開的是同一個
+      - name: 打開減少動態效果
+        if: ${{ inputs.reduce_motion }}
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+          xcrun simctl spawn "$UDID" defaults read com.apple.Accessibility ReduceMotionEnabled | grep -qx 1
 
       - name: 編譯並跑 UI 測試
         working-directory: ios

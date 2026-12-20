@@ -108,6 +108,10 @@
             case "nearby-shut": return nearbyShut()
             case "nearby-road": return nearbyRoad()
             case "nobook": return noBookTrip()
+            // 手感修正（2026-12-20）：今天第一站去過了，今日的小路三種樣子都有
+            case "path": return pathTrip()
+            // 首爾去過三趟，世界地圖上是最大顆的蘿蔔
+            case "world": return worldTrips()
             default: return nil
             }
         }
@@ -144,6 +148,33 @@
             _ = addToPool(&d, "望遠市場")
             _ = addToPool(&d, "弘大那間二手書店")
             _ = addToPool(&d, "漢江公園吃泡麵")
+            return d
+        }
+
+        /// 旅途中第 2 天，今天第一站已經去過：小路上有去過的、下一站、還沒到的
+        private static func pathTrip() -> AppState {
+            var d: AppState = onTrip()
+            guard var trip = d.trip else { return d }
+            let first: Int? = trip.slots.firstIndex { (x: Slot) -> Bool in x.day == 2 && !x.items.isEmpty }
+            if let si = first { trip.slots[si].items[0].status = .pulled }
+            // 排法改了也至少還有兩站沒去
+            put(&trip, "p28", 2, .pm)
+            put(&trip, "p10", 2, .eve)
+            d.trip = trip
+            return d
+        }
+
+        /// 去過的三趟都在首爾，加上現在排好、還沒出發的一趟
+        private static func worldTrips() -> AppState {
+            var d: AppState = start()
+            for (i, ago) in [-400, -200, -40].enumerated() {
+                var old: Trip = makeTrip(ago, 4, d.settings)
+                pull(&old, [1, 2])
+                d.trip = old
+                _ = archiveTrip(&d)
+                if !d.baskets.isEmpty { d.baskets[0].id = "uitest-\(i)" }
+            }
+            d.trip = makeTrip(10, 5, d.settings)
             return d
         }
 
