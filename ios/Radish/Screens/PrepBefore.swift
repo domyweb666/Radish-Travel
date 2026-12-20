@@ -4,6 +4,7 @@
 // 照急迫排（bookUrgent）；旅途中出發前的事收成一行。
 // 2026-12-15（.uiux/07-實用與體驗 P7）：最上面一張白卡寫還剩什麼，「到時候提醒我」是卡裡的開關；
 // 過了公告期限要再查的事頂在最上面，帶「打開官方頁」；旅途中過了那天的要先訂收成一行。
+// 2026-12-20（手感修正第 2 項）：出發前最上面多一個行李箱（Components/SuitcaseCard.swift），要再查的急事還是排在它前面。
 import SwiftUI
 
 /// 出發前：還剩什麼、要先訂的、要辦的事、行李要帶的、不能帶進韓國的
@@ -112,6 +113,7 @@ struct PrepBefore: View {
         VStack(alignment: .leading, spacing: T.Space.s6) {
             lateBanners
             recheckBanner
+            suitcase
             summaryCard
             booksSection
             beforeSection
@@ -154,6 +156,15 @@ struct PrepBefore: View {
     @ViewBuilder private var recheckBanner: some View {
         if let line = recheckLine {
             Banner(line)
+        }
+    }
+
+    /* ---------- 行李箱：標訂好的、打勾的放進去 ---------- */
+
+    /// 出發前才有。旅途中、回來之後不畫
+    @ViewBuilder private var suitcase: some View {
+        if let trip, !traveling {
+            SuitcaseCard(suitcaseOf(trip, store.s.checks))
         }
     }
 
