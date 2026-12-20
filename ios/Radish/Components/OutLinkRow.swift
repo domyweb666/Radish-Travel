@@ -38,6 +38,12 @@ struct OutLinkRow: View {
         return "\(title)，\(host)"
     }
 
+    /// 信箱一行放不下時，系統會從中間斷開還補一個「-」，照抄會寄錯。在 @ 和 . 後面放看不見的斷行點，就不補了
+    private func breakable(_ text: String) -> String {
+        if !text.contains("@") { return text }
+        return text.replacingOccurrences(of: "@", with: "@\u{200B}").replacingOccurrences(of: ".", with: ".\u{200B}")
+    }
+
     private var side: CGFloat {
         return inRow ? T.Space.s4 : 0
     }
@@ -50,10 +56,10 @@ struct OutLinkRow: View {
                 VStack(alignment: .leading, spacing: T.Space.s1) {
                     DomyText(title, .body, tone: .strong)
                     if let host {
-                        DomyText(host, .footnote, tone: .secondary)
+                        DomyText(breakable(host), .footnote, tone: .secondary)
                     }
                     if let note, !note.isEmpty {
-                        DomyText(note, .footnote, tone: .secondary)
+                        DomyText(breakable(note), .footnote, tone: .secondary)
                     }
                 }
                 .fillLeading()

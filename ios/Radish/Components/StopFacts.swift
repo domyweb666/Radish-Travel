@@ -167,21 +167,21 @@ struct DayShutBanner: View {
 /* ---------- 還有幾站沒核對 ---------- */
 
 /// 這趟還沒去的站裡，沒核對的那幾站：沒有資料的、沒查到的。二手資料算核對過，自己加的不算
-func uncheckedStops(_ trip: Trip) -> [Stop] {
-    var out: [Stop] = []
+func uncheckedStops(_ trip: Trip) -> [Found] {
+    var out: [Found] = []
     for x in allItems(trip) {
         if x.it.mine == true || x.it.status == .pulled { continue }
         let status: FactStatus = factOf(x.it.id)?.status ?? FactStatus.none
-        if status == FactStatus.none { out.append(x.it) }
+        if status == FactStatus.none { out.append(x) }
     }
     return out
 }
 
-/// 這趟最下面那行小字，講的是營業時間（須知另外算，在按天的須知下面）。只有一站就寫出是哪一站。都核對過就沒有
+/// 這趟最下面那行小字，講的是營業時間（須知另外算，在按天的須知下面）。只有一站就寫出第幾天的哪一站。都核對過就沒有
 func uncheckedLine(_ trip: Trip) -> String? {
-    let list: [Stop] = uncheckedStops(trip)
+    let list: [Found] = uncheckedStops(trip)
     if list.isEmpty { return nil }
-    if list.count == 1, let one = list.first { return "「\(one.n)」的營業時間還沒核對，要自己查。" }
+    if list.count == 1, let one = list.first { return "第 \(one.s.day) 天「\(one.it.n)」的營業時間還沒核對，要自己查。" }
     return "這趟有 \(list.count) 站的營業時間還沒核對，要自己查。"
 }
 

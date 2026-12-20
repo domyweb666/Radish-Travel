@@ -151,7 +151,7 @@ final class TripsTests: XCTestCase {
         }
         XCTAssertEqual(r.on, "2026-11-24")
         XCTAssertNil(r.at, "手機當地的早上九點，不是絕對時刻")
-        XCTAssertTrue(r.title.contains("有 \(need.count) 站要先訂"), r.title)
+        XCTAssertTrue(r.title.contains("有要先訂的站"), r.title)
         XCTAssertTrue(r.body.contains(firstNeed.n))
         d.checks["b_" + firstNeed.id] = true
         let after: Reminder? = remindersOf(d, "2026-11-16", fact: noFact, checkItems: false).first

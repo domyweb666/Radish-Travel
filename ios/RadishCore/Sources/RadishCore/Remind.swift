@@ -182,13 +182,14 @@ private func tripReminders(
             out.append(decide)
         }
     }
+    // 標題不寫幾站：自己有開賣提醒的站不算在這則裡，寫了會跟今日最上面的「還有 2 站要先訂」對不起來
     if !left.isEmpty, let on = remindOn(trip.start, today) {
         out.append(
             Reminder(
                 id: "\(key)-all",
                 on: on,
                 at: nil,
-                title: "\(tripTitle(trip))・\(fmtDayFar(trip.start, today: today))出發，有 \(left.count) 站要先訂",
+                title: "\(tripTitle(trip))・\(fmtDayFar(trip.start, today: today))出發，有要先訂的站",
                 body: "還沒標訂好：\(left.joined(separator: "、"))。"
             ))
     }

@@ -239,7 +239,7 @@ struct TripNextStop: View {
         }
     }
 
-    /// 要先訂、還沒標訂好才畫：一句狀況（有網路票賣到哪天就接在後面），右邊小字鈕「訂好了」。
+    /// 要先訂、還沒標訂好才畫：一句狀況（有網路票賣到哪天就接在後面），右邊小字鈕「標訂好」。
     /// 標訂好走 store.markBooked，提示條上能復原
     @ViewBuilder
     private func bookLine(_ it: Stop) -> some View {
@@ -251,7 +251,7 @@ struct TripNextStop: View {
                 Button {
                     store.markBooked(it.id, it.n)
                 } label: {
-                    DomyText("訂好了", .subheadline, tone: .strong, lines: 1)
+                    DomyText("標訂好", .subheadline, tone: .strong, lines: 1)
                         .frame(minHeight: T.Size.touch)
                         .contentShape(Rectangle())
                 }
