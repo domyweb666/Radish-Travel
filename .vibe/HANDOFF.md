@@ -4,7 +4,7 @@
 
 ## ✅ 已提交
 - 打底 a373d72：`RadishCore/TripMarks.swift`（規格寫 TripDiff.swift，但 `TripDiff` 這個型別 Chat.swift 用掉了）、AppStore 的 `marks`／`shufflePlan()`／`takeFlash(day)`、Motion.swift 加四列、DoneCard 搬出來。
-- E 世界地圖 1d24725；C 今日那條路 1891322（規則在 RadishCore/TodaySteps.swift）；D 這趟的回顧 0670455（畫面 HarvestSheet.swift，開在 Sheets.swift 的 `.harvest`）；B 行李箱 f05d9e4（畫面 SuitcaseCard.swift）。f05d9e4 只在本機，還沒 push。
+- E 世界地圖 1d24725；C 今日那條路 1891322（規則在 RadishCore/TodaySteps.swift）；D 這趟的回顧 0670455（畫面 HarvestSheet.swift，開在 Sheets.swift 的 `.harvest`）；B 行李箱 f05d9e4（畫面 SuitcaseCard.swift）。
 - 測試：8e78a51 是 FeelUITests 和場景 `path`、`world`；ios-check.yml 多了手動選項 `reduce_motion`（模擬器開著「減少動態效果」跑）。
 
 ## 🚧 工作區沒提交的
