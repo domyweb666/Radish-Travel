@@ -108,6 +108,15 @@ func fmtDay(_ iso: String) -> String {
     return "\(p.m)/\(p.d)（\(weekday(iso))）"
 }
 
+/// 離今天超過幾天就要寫年份
+private let FAR_DAYS: Int = 300
+
+/// 離今天超過 300 天（前後都算）寫成「2028/1/10（一）」，不然跟 fmtDay 一樣
+func fmtDayFar(_ iso: String, today: String) -> String {
+    if abs(diffDays(today, iso)) <= FAR_DAYS { return fmtDay(iso) }
+    return "\(isoParts(iso).y)/\(fmtDay(iso))"
+}
+
 /// 這個月的格子：前面補空格，每格是 ISO 日期或 nil
 func monthGrid(_ year: Int, _ month: Int) -> [String?] {
     let first: Int = daysFromCivil(year, month, 1)

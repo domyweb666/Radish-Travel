@@ -37,17 +37,26 @@ struct StopHeader: View {
     /// 下面有修法那一塊（FixBlock）：不開的那句寫在那裡，這裡不再講一次
     var fixed: Bool = false
 
-    private var line: String {
+    /// 哪天哪個時段一行，哪一帶、哪一種一行：擠在同一行會從地名中間斷開
+    private var dayLine: String {
         let date: String = fmtDay(addDays(trip.start, slot.day - 1))
-        return "第 \(slot.day) 天・\(date)\(PART[need: slot.part])・\(areaOf(it))・\(kindName(it))"
+        return "第 \(slot.day) 天・\(date)\(PART[need: slot.part])"
+    }
+
+    private var placeLine: String {
+        return "\(areaOf(it))・\(kindName(it))"
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
             HStack(alignment: .center, spacing: T.Space.s3) {
                 CatIcon(it)
-                DomyText(line, .subheadline, tone: .secondary)
-                    .fillLeading()
+                VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
+                    DomyText(dayLine, .subheadline, tone: .secondary)
+                    DomyText(placeLine, .subheadline, tone: .secondary)
+                }
+                .fillLeading()
+                .accessibilityElement(children: .combine)
             }
             if !fixed {
                 if let warn {
@@ -176,6 +185,7 @@ struct StopLegText: View {
 // MARK: - 建議停留、須知、預估花費
 
 struct StopInfoSection: View {
+    @Environment(AppStore.self) private var store
     let it: Stop
     /// 下面有「開放」那組。沒有的話，這一組底下要講營業時間得自己查
     let hasOpen: Bool
@@ -195,21 +205,28 @@ struct StopInfoSection: View {
         return factLabel(factOf(it.id))
     }
 
+    /// 這一站排的那天。不在這趟裡是 nil，須知就不看有沒有過期
+    private var visit: String? {
+        guard let trip = store.s.trip, let x = findItem(trip, it.id) else { return nil }
+        return addDays(trip.start, x.s.day - 1)
+    }
+
     /// 須知那一列的小標籤：跟整頁同一個狀態就不標；不一樣（資料包那句、還沒核對）才標
     private var tipTag: String? {
-        let label: String = tipSourceLabel(it)
+        guard let tip = tipOf(it, on: visit) else { return nil }
+        let label: String = tip.status == FactStatus.none ? factLabel(nil) : pageLabel
         return label == pageLabel ? nil : label
     }
 
     /// 核對過的須知優先，沒有才用資料包那句
     private var tipText: String? {
-        guard let tip = tipOf(it) else { return nil }
+        guard let tip = tipOf(it, on: visit) else { return nil }
         return fullStop(tip.text)
     }
 
     /// 資料包那句還沒核對的，跟核對過的分開放
     private var extraText: String? {
-        guard let tip = tipOf(it), let extra = tip.extra, !extra.isEmpty else { return nil }
+        guard let tip = tipOf(it, on: visit), let extra = tip.extra, !extra.isEmpty else { return nil }
         return fullStop(extra)
     }
 

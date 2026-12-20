@@ -125,7 +125,10 @@ final class ReviewFixTests: XCTestCase {
         }
         for (id, f) in SeoulChecked.shared.facts {
             let b: BookInfo? = f.book
-            let texts: [String?] = [f.hours, f.last, f.price, f.tip, f.plainTip, b?.how, b?.cancel, b?.foreigner]
+            let texts: [String?] = [
+                f.hours, f.last, f.price, f.tip, f.tipAfter, f.closedNote, f.plainTip, b?.how, b?.howOnline, b?.cancel,
+                b?.foreigner,
+            ]
             for text in texts { XCTAssertFalse(bad(text ?? ""), "\(id) \(text ?? "")") }
         }
         for x in SeoulChecked.shared.dated {

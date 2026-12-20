@@ -84,6 +84,19 @@ final class SceneTodayUITests: SceneUITestCase {
         XCTAssertTrue(pull.isHittable, "拔起來那一顆點不到")
     }
 
+    /// 還沒出發、提醒還沒開：卡片下面講一次，按了到檢查這趟的開關
+    func test52今日去打開提醒() {
+        openScene("plan")
+        openTab("today")
+        bring("today-remind-open")
+        pause()
+        shot("今日-提醒還沒開")
+        tapId("today-remind-open")
+        bring("prep-remind")
+        pause()
+        shot("今日-去打開提醒之後")
+    }
+
     /// 下午打開，上午那站沒拔：它不當下一站，收成一行；展開後按「去過了」有拔蘿蔔那一下
     func test51下午打開上午那站沒拔() {
         openScene("trip", ["-uitest-hour", "15"])

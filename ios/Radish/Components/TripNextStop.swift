@@ -229,7 +229,7 @@ struct TripNextStop: View {
             let line = todayOpenLine(fact, dayISO, chatClock(phase, at ?? Date()))
         {
             HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
-                DomyText(line, .subheadline, lines: 2)
+                DomyText(line, .subheadline, lines: 3)
                     .fillLeading()
                 DomyText(sourceWord(fact.status), .caption, tone: .secondary, lines: 1)
                     .fixedSize()
@@ -245,7 +245,7 @@ struct TripNextStop: View {
     private func bookLine(_ it: Stop) -> some View {
         if needsBook(it) && store.s.checks[bookKey(it.id)] != true {
             HStack(alignment: .center, spacing: T.Space.s2) {
-                DomyText(bookText(it), .subheadline, lines: 2)
+                DomyText(bookText(it), .subheadline, lines: 3)
                     .fillLeading()
                     .accessibilityIdentifier("next-book")
                 Button {
@@ -266,14 +266,18 @@ struct TripNextStop: View {
 
     private func bookText(_ it: Stop) -> String {
         let head: String = "要先訂，還沒標訂好"
-        guard let book = factOf(it.id)?.book, let say = bookOnlineSay(book, dayISO, dayISO) else { return head }
+        // 過了現場起賣的時間，那句要換
+        let minute: Int? = store.phase.map { (p: Phase) -> Int in clockAt(chatClock(p, at ?? Date())) }
+        guard let book = factOf(it.id)?.book, let say = bookOnlineSay(book, dayISO, dayISO, at: minute) else {
+            return head
+        }
         return "\(head)。\(say)"
     }
 
     /// 須知一行，放在交通上面，後面帶核對到哪裡（改版研究 R07）。最多兩行，完整的在一站頁；沒有須知不畫
     @ViewBuilder
     private func tipLine(_ it: Stop) -> some View {
-        if let tip = tipOf(it) {
+        if let tip = tipOf(it, on: dayISO) {
             HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
                 DomyText(tip.text, .subheadline, lines: 2)
                     .fillLeading()
@@ -285,7 +289,7 @@ struct TripNextStop: View {
         }
     }
 
-    /// 出狀況時的淡紅區（共用的 FixBlock）：第一行狀況，第二行修法為什麼可行、後面接核對狀態，
+    /// 出狀況時的淡紅區（共用的 FixBlock）：第一行狀況，第二行修法為什麼可行，核對狀態自己一行帶日期，
     /// 下面是移過去那一顆（主鈕）和「手機算的」。移站本來就能復原，不加確認框
     private func fixBlock(_ next: Found, _ fix: StopFix) -> some View {
         let it: Stop = next.it
@@ -293,9 +297,8 @@ struct TripNextStop: View {
         let what: String =
             shut.map { (s: StopShut) -> String in "今天\(kindWords(it.c).shut)：\(s.why)" }
             ?? stopPartShut(trip, it, next.s, store.phase) ?? ""
-        let source: String = sourceWord(factOf(it.id)?.status ?? FactStatus.none)
         return FixBlock(
-            title: what, why: "\(fix.why)・\(source)", source: "手機算的",
+            title: what, why: "\(fix.why)\n\(factLabel(factOf(it.id)))", source: "手機算的",
             actionTitle: fix.title, action: { applyFix(it, fix) }, primary: true,
             identifier: "next-fix-block", titleId: shut == nil ? "next-part-closed" : "next-closed",
             whyId: "next-fix-why", actionId: "next-fix",

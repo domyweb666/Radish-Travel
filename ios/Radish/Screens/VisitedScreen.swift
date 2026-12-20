@@ -412,7 +412,7 @@ struct VisitedScreen: View {
     private func subtitle(_ v: VisitedTrip) -> String {
         let when: String = v.dates
         let head: String = when.isEmpty ? "" : when + "・"
-        return head + "去了 \(v.items.count) 個地方"
+        return head + "去了 \(v.items.count) 站"
     }
 
     private func shareNote(_ v: VisitedTrip) -> String {

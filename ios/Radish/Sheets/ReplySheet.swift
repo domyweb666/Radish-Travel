@@ -387,7 +387,7 @@ struct TalkConsent: View {
                 }
                 .accessibilityIdentifier("chat-consent")
             }
-            DomyText("同意過的地方不再問，在「我」的「送給 AI 的資料」可以收回。先不要的話，你講的都留著。", .footnote, tone: .secondary)
+            DomyText("同意過的地方不再問。要收回，到「我」的「AI 和資料」，點「送給 AI 的資料」。先不要的話，你講的都留著。", .footnote, tone: .secondary)
         }
     }
 

@@ -262,6 +262,27 @@ final class AskRedesignTests: XCTestCase {
         let cards: [SayCard] = localSayCards(state(t), nil, nil, day: 2)
         let swap: SayCard = try XCTUnwrap(cards.first { (c: SayCard) -> Bool in c.say == "第 2 天跟第 3 天對調" })
         XCTAssertTrue(swap.does.contains("改到第"), swap.does)
+        // 沒列出名字的那幾站，講清楚也會換天
+        let count: Int = dayStops(t, 2).count + dayStops(t, 3).count
+        XCTAssertGreaterThan(count, 2)
+        XCTAssertTrue(swap.does.hasSuffix("，另外 \(count - 2) 站也會換天"), swap.does)
+    }
+
+    func test接了AI的說法卡_對調做不成的那天換別句() {
+        let t: Trip = trip()
+        // 第 1 天上午在路上
+        XCTAssertNil(slotAt(t, 1, .am))
+        XCTAssertFalse(dayStops(t, 1).isEmpty)
+        let first: [SayCard] = aiSayCards(t, nil, day: 1)
+        XCTAssertEqual(says(first), ["第 1 天要注意什麼", "多排一間咖啡廳", "有哪些要先訂"])
+        XCTAssertEqual(first.first?.does, SAY_ONLY_ANSWER)
+        XCTAssertEqual(says(aiSayCards(t, nil, day: 2)), ["第 2 天上午下午對調", "多排一間咖啡廳", "有哪些要先訂"])
+        // 整天沒有站：對調和要注意什麼都不放
+        var empty: Trip = t
+        for si in empty.slots.indices where empty.slots[si].day == 1 {
+            empty.slots[si].items = []
+        }
+        XCTAssertEqual(says(aiSayCards(empty, nil, day: 1)), ["多排一間咖啡廳", "有哪些要先訂"])
     }
 
     func test要先訂的回答_不講打勾() {
@@ -338,7 +359,7 @@ final class AskRedesignTests: XCTestCase {
 
     /* ---------- AI 提的地點標在那一行（2026-12-15） ---------- */
 
-    func testAI提的地點_那一行後面標沒核對() throws {
+    func testAI提的地點_那一行後面標未核對() throws {
         let t: Trip = trip()
         var after: Trip = t
         var seeds: [Seed] = []

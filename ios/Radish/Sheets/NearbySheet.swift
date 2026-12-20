@@ -80,7 +80,9 @@ struct NearbySheet: View {
                 let part: Part? = nearbyPart(trip, day, origin, now, place: pick.place)
                 let open: [Part] = nearbyParts(trip, day, now, place: pick.place)
                 NearbyCard(
-                    pick: pick, index: i, addTitle: addTitle(trip, part, left), canAdd: part != nil,
+                    pick: pick, index: i,
+                    visit: trip.start.isEmpty ? store.today : addDays(trip.start, day - 1),
+                    addTitle: addTitle(trip, part, left), canAdd: part != nil,
                     menuTitle: "排進\(dayWord)", parts: open,
                     onAdd: { (chosen: Part?) -> Void in
                         if let to = chosen ?? part { add(pick.place, to, origin) }
@@ -178,6 +180,8 @@ struct NearbySheet: View {
 private struct NearbyCard: View {
     let pick: NearbyPick
     let index: Int
+    /// 看的這一天（YYYY-MM-DD）。有期限的須知，過了就不寫
+    let visit: String
     /// 只有一個時段能排、或不能排時那一顆的字
     let addTitle: String
     let canAdd: Bool
@@ -207,8 +211,8 @@ private struct NearbyCard: View {
                     }
                 }
                 DomyText(legText(pick.leg), .footnote)
-                if let tip = tipOf(asStop) {
-                    DomyText("須知：\(tip.text)（\(tipSourceLabel(asStop))）", .footnote, tone: .secondary)
+                if let tip = tipOf(asStop, on: visit) {
+                    DomyText("須知：\(tip.text)（\(tipSourceLabel(asStop, on: visit))）", .footnote, tone: .secondary)
                 }
             }
             buttons

@@ -255,6 +255,15 @@ final class NowTests: XCTestCase {
         XCTAssertFalse(closesSoon(["整天"], hour: 23, minute: 0), "寫得不對不猜")
     }
 
+    func test末場過了就標過了_講不準的照原句() {
+        let at: Int = 15 * 60 + 50
+        XCTAssertEqual(lastLineNow("後苑英文末場 14:30", at), "後苑英文末場 14:30（過了）")
+        XCTAssertEqual(lastLineNow("宮殿 16:30 前要進去", at), "宮殿 16:30 前要進去")
+        XCTAssertEqual(lastLineNow("午餐點到 13:00，晚餐點到 19:30", at), "午餐點到 13:00，晚餐點到 19:30", "兩個時間")
+        XCTAssertEqual(lastLineNow("平日 14:00 最後點餐", at), "平日 14:00 最後點餐", "今天不一定是平日")
+        XCTAssertEqual(lastLineNow("閉園前 1 小時停止入場", at), "閉園前 1 小時停止入場", "沒寫幾點")
+    }
+
     func test今天開放那一行_快關了或有最後入場才有_不開的那天沒有() {
         // 2026-12-06 是星期日
         let iso: String = "2026-12-06"
@@ -268,6 +277,9 @@ final class NowTests: XCTestCase {
         let entry: PlaceFact = PlaceFact(
             status: .official, checked: "2026-11-25", src: [], last: "最後入場 16:30", times: ["09:00-17:30"])
         XCTAssertEqual(todayOpenLine(entry, iso, morning), "今天 9:00 開到 17:30・最後入場 16:30")
+
+        let closing: ChatClock = ChatClock(phase: .trip(day: 3), hour: 16, minute: 30)
+        XCTAssertEqual(todayOpenLine(entry, iso, closing), "今天 9:00 開到 17:30・最後入場 16:30（過了）")
 
         let shut: PlaceFact = PlaceFact(
             status: .official, checked: "2026-11-25", src: [], closed: [0], last: "最後入場 16:30",

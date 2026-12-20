@@ -84,6 +84,8 @@ final class NearbyTests: XCTestCase {
         XCTAssertEqual(legText(museum.leg), "地鐵或公車・約 1.2 公里・13 分鐘（估）")
         let stream: NearbyPick = try XCTUnwrap(normal.first { (x: NearbyPick) -> Bool in x.place.n == "清溪川散步" })
         XCTAssertEqual(legText(stream.leg), "走路・約 0.8 公里・10 分鐘（估）")
+        XCTAssertEqual(legText(Leg(mode: LEG_BESIDE, km: 0.1, min: 2, cost: 0)), "就在旁邊・2 分鐘（估）")
+        XCTAssertEqual(legText(Leg(mode: "走路", km: 0.04, min: 1, cost: 0)), "走路・1 分鐘（估）", "不寫 0.0 公里")
 
         st.walk = .lots
         let lots: [NearbyPick] = nearbyRanked(t, st, 1)

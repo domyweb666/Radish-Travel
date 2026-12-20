@@ -31,6 +31,20 @@ final class DateCalendarTests: XCTestCase {
         XCTAssertEqual(todayISO(late, device: honolulu), "2026-11-24")
     }
 
+    func test離今天超過300天才寫年份() {
+        XCTAssertEqual(fmtDayFar("2028-01-10", today: "2026-12-20"), "2028/1/10（一）")
+        // 跨年但不遠：不寫
+        XCTAssertEqual(fmtDayFar("2027-01-03", today: "2026-12-20"), "1/3（日）")
+        // 剛好 300 天不寫，301 天才寫
+        let edge: String = addDays("2026-12-20", 300)
+        XCTAssertEqual(edge, "2027-10-16")
+        XCTAssertEqual(fmtDayFar(edge, today: "2026-12-20"), "10/16（六）")
+        XCTAssertEqual(fmtDayFar(addDays(edge, 1), today: "2026-12-20"), "2027/10/17（日）")
+        // 過去的也一樣
+        XCTAssertEqual(fmtDayFar("2026-12-20", today: edge), "12/20（日）")
+        XCTAssertEqual(fmtDayFar("2025-05-01", today: "2026-12-20"), "2025/5/1（四）")
+    }
+
     func test通知的時間寫明是西元早上九點() throws {
         let when: DateComponents = try XCTUnwrap(reminderTime("2026-11-24"))
         XCTAssertEqual(when.calendar?.identifier, Calendar.Identifier.gregorian)

@@ -166,41 +166,39 @@ struct DayShutBanner: View {
 
 /* ---------- 還有幾站沒核對 ---------- */
 
-/// 這趟還沒去的站裡，有幾站沒核對：沒有資料的、沒查到的。二手資料算核對過，自己加的不算
-func uncheckedCount(_ trip: Trip) -> Int {
-    var n: Int = 0
+/// 這趟還沒去的站裡，沒核對的那幾站：沒有資料的、沒查到的。二手資料算核對過，自己加的不算
+func uncheckedStops(_ trip: Trip) -> [Stop] {
+    var out: [Stop] = []
     for x in allItems(trip) {
         if x.it.mine == true || x.it.status == .pulled { continue }
         let status: FactStatus = factOf(x.it.id)?.status ?? FactStatus.none
-        if status == FactStatus.none { n += 1 }
+        if status == FactStatus.none { out.append(x.it) }
     }
-    return n
+    return out
 }
 
-/// 這趟最下面那行小字。都核對過就沒有
+/// 這趟最下面那行小字，講的是營業時間（須知另外算，在按天的須知下面）。只有一站就寫出是哪一站。都核對過就沒有
 func uncheckedLine(_ trip: Trip) -> String? {
-    let n: Int = uncheckedCount(trip)
-    if n == 0 { return nil }
-    return "這趟有 \(n) 站還沒核對，營業時間要自己查。"
+    let list: [Stop] = uncheckedStops(trip)
+    if list.isEmpty { return nil }
+    if list.count == 1, let one = list.first { return "「\(one.n)」的營業時間還沒核對，要自己查。" }
+    return "這趟有 \(list.count) 站的營業時間還沒核對，要自己查。"
 }
 
-/// 按天的須知下面那行：這幾站的須知核對到哪裡。都沒有須知就沒有這行
-func tipsFooter(_ stops: [Stop]) -> String? {
+/// 按天的須知下面那行：這幾站的須知核對到哪裡。on 是那一天。都沒有須知就沒有這行。
+/// 沒核對的那幾句自己標了「（未核對）」（NoteRow），這裡只講看到標記要做什麼
+func tipsFooter(_ stops: [Stop], on: String) -> String? {
     var total: Int = 0
-    var blank: Int = 0
+    var unsure: Int = 0
     var second: Int = 0
-    var partly: Int = 0
     for it in stops {
-        guard let tip = tipOf(it) else { continue }
+        guard let tip = tipOf(it, on: on) else { continue }
         total += 1
-        if tip.status == FactStatus.none { blank += 1 }
+        if tip.status == FactStatus.none || tip.extra != nil { unsure += 1 }
         if tip.status == FactStatus.second { second += 1 }
-        if tip.status != FactStatus.none && tip.extra != nil { partly += 1 }
     }
     if total == 0 { return nil }
-    if blank == total { return "這幾站的須知都還沒核對過，去之前再查一下。" }
-    let left: Int = blank + partly
-    if left > 0 { return "有 \(left) 站的須知還有沒核對過的，去之前再查一下。" }
+    if unsure > 0 { return "標未核對的，去之前再查一下。" }
     if second > 0 { return "有 \(second) 站的須知是二手資料，去之前再查一下。" }
     return "這幾站的須知都看過官方頁。"
 }
@@ -365,12 +363,16 @@ func stopStayText(_ it: Stop) -> String? {
 
 /// 這一站的資料核對到哪裡，一頁只講一次，放在最上面那一行下面（一站頁的 StopCheckedLine）：
 /// 「資料看過官方頁 2026/11/25」「二手資料 2026/11/25，去之前再查一下」「資料還沒核對，去之前自己查」。
+/// 去過的站只留核對到哪裡，不再叫人去之前查。
 /// 自己加的站沒有資料可以核對，AI 加的站已經有「AI 加的・未核對」小標籤，都是 nil
 func stopCheckedText(_ it: Stop) -> String? {
     if it.mine == true || it.ai == true { return nil }
-    guard let f = factOf(it.id), f.status != FactStatus.none else { return "資料還沒核對，去之前自己查" }
+    let been: Bool = it.status == .pulled
+    guard let f = factOf(it.id), f.status != FactStatus.none else {
+        return been ? "資料還沒核對" : "資料還沒核對，去之前自己查"
+    }
     if f.status == FactStatus.official { return "資料" + factLabel(f) }
-    return factLabel(f) + "，去之前再查一下"
+    return been ? factLabel(f) : factLabel(f) + "，去之前再查一下"
 }
 
 /// 瀏覽器開得了的網址。空的、不是網頁的都是 nil
@@ -665,7 +667,11 @@ struct StopBookCard: View {
         let words: BookWords = bookWords(it.c)
         let opened: Bool = bookOnSale(b, visit, store.today, Date())
         let sale: String? = saleLine(b, opened)
-        let online: String? = bookOnlineSay(b, visit, store.today)
+        // 去的就是今天：過了現場起賣的時間，那句要換
+        let minute: Int? = store.phase.map { (p: Phase) -> Int in clockAt(chatClock(p)) }
+        let online: String? = bookOnlineSay(b, visit, store.today, at: minute)
+        // 網路賣到哪天、現場幾點賣上面那列講過了，方法不再講一次
+        let how: String = online == nil ? b.how : (b.howOnline ?? b.how)
         let more: [FactLine] = bookMoreLines(b, visit, store.today, foreigner: false)
         let url: URL? = webURL(b.url)
         let phone: String? = stopBookPhone(b.how)
@@ -682,7 +688,7 @@ struct StopBookCard: View {
             if let online {
                 StopInfoRow(label: "網路票", text: online)
             }
-            StopInfoRow(label: "方法", text: b.how)
+            StopInfoRow(label: "方法", text: how)
             // 打電話訂的（例：無窮花）：號碼點了就撥，從台灣撥會自己換成 +82
             if let phone {
                 CallRow(label: "打電話訂", number: phone, identifier: "stop-book-call")
@@ -712,7 +718,7 @@ struct StopBookCard: View {
     }
 }
 
-/// 一行「來源」：右邊是核對到哪裡，點了看網站名和網址
+/// 一行「來源」：右邊只寫看過官方頁還是二手資料（哪天看的在這一頁最上面，點進去也有），點了看網站名和網址
 struct StopSourceEntry: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
@@ -722,7 +728,7 @@ struct StopSourceEntry: View {
 
     var body: some View {
         DomySection {
-            SettingsRow("來源", value: factLabel(fact)) {
+            SettingsRow("來源", value: bookStatusWord(fact.status)) {
                 showing = true
             }
             .accessibilityIdentifier("stop-source")

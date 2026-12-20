@@ -5,20 +5,16 @@
 // 對應 mobile/src/screens/PrepScreen.tsx。
 import SwiftUI
 
-/// 列上只放短的：二手資料・11/14，或是未核對
+/// 列上只放短的：二手資料 2026/11/14，或是未核對。日期帶年份，跟一站頁的 factLabel 同一種寫法
 func prepFactShort(_ f: Fact) -> String {
     if f.checked.isEmpty { return "未核對" }
-    let parts: [String] = f.checked.components(separatedBy: "-")
-    guard parts.count >= 3, let m = Int(parts[1]), let d = Int(parts[2]) else {
-        return "\(statusWord(f.status))・\(f.checked)"
-    }
-    return "\(statusWord(f.status))・\(m)/\(d)"
+    return "\(statusWord(f.status)) \(factYearDay(f.checked))"
 }
 
 /// 還沒核對的那幾條共用的一句，放在段落標題下面第一行
 let PREP_UNCHECKED_HINT: String = "沒寫來源的是先整理的提醒，還沒核對。"
 
-/// 列上的小字：核對過的寫「二手資料・11/14」，還沒核對的不寫（那一段標題下面統一講）
+/// 列上的小字：核對過的寫「二手資料 2026/11/14」，還沒核對的不寫（那一段標題下面統一講）
 func prepRowNote(_ f: Fact) -> String? {
     if f.checked.isEmpty { return nil }
     return prepFactShort(f)
@@ -32,7 +28,7 @@ func prepMixedHint(_ facts: [Fact]) -> String? {
 
 func prepFactFull(_ f: Fact) -> String {
     if f.checked.isEmpty { return "還沒核對過，沒有來源" }
-    return "\(statusWord(f.status)) \(f.checked)・來源：\(f.source)"
+    return "\(prepFactShort(f))・來源：\(f.source)"
 }
 
 /// 檢查表、地雷的每一條在 TS 都是 Fact 多幾欄；Swift 是不同的型別，要一起列來源時先轉成 Fact

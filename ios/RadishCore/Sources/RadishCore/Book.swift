@@ -207,9 +207,9 @@ private func bookMonthDay(_ iso: String) -> String {
     return fmtDay(iso).components(separatedBy: "（").first ?? iso
 }
 
-/// 第 2 天 12/8（二）上午
-func bookWhen(_ r: BookRow) -> String {
-    return "第 \(r.day) 天 \(fmtDay(r.visit))\(PART[need: r.part])"
+/// 第 2 天 12/8（二）上午。離今天太遠的帶年份（fmtDayFar）
+func bookWhen(_ r: BookRow, _ today: String) -> String {
+    return "第 \(r.day) 天 \(fmtDayFar(r.visit, today: today))\(PART[need: r.part])"
 }
 
 /// 講「開賣」「訂票頁」還是講訂位。吃的和咖啡講訂位，其他照票的講法
@@ -265,7 +265,7 @@ func bookOpenText(_ r: BookRow, _ today: String) -> String {
         return bookHost(r.url) == nil ? "怎麼訂，在這趟點開這一站看" : "哪天\(w.open)沒查到"
     }
     guard r.stage == BookStage.notYet, let on = r.openOn else { return "\(w.time)還不知道" }
-    let date: String = on == today ? "今天" : fmtDay(on)
+    let date: String = on == today ? "今天" : fmtDayFar(on, today: today)
     guard let at = r.openAt else { return "\(date)\(w.open)，幾點還不知道" }
     let gap: String = on == today ? " " : ""
     return "\(date)\(gap)\(at) \(w.open)（台灣時間）"
@@ -279,7 +279,7 @@ func bookDecideText(_ r: BookRow, _ today: String) -> String? {
 
 /// 要先訂的那一列的說明，最多兩行。標訂好了、去過了就不用再寫開賣（下面也沒有訂票頁那一列）
 func bookNote(_ r: BookRow, _ today: String) -> String {
-    var first: String = bookWhen(r)
+    var first: String = bookWhen(r, today)
     if let decide = bookDecideText(r, today) { first += "・" + decide }
     if r.checked || r.stop.status == StopStatus.pulled { return first }
     return first + "\n" + bookOpenText(r, today)

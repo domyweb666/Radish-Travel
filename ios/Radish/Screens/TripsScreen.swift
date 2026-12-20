@@ -170,8 +170,9 @@ struct TripsScreen: View {
             ForEach(store.s.shelf, id: \.id) { (x: Shelved) in
                 TripRow(
                     title: tripTitle(x.trip),
-                    meta: "\(range(x.trip.start, x.trip.days))・\(when(x.trip, x.debugDay))"
-                        + (x.shut == true ? "・收起來了" : ""),
+                    // 收起來的不去了，不寫還有幾天
+                    meta: "\(range(x.trip.start, x.trip.days))・"
+                        + (x.shut == true ? "收起來了" : when(x.trip, x.debugDay)),
                     cover: x.trip.cover,
                     testId: "trip-card-\(x.id)"
                 ) {

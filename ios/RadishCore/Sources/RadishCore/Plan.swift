@@ -236,9 +236,10 @@ func closedTag(_ t: Trip, _ id: String, closed: ClosedCheck = closedByFacts) -> 
     return out + ",第 " + days.joined(separator: "、") + " 天不開"
 }
 
-/// 須知那句核對到哪裡：「看過官方頁 2026/11/25」「二手資料 2026/11/25」「未核對」。資料包的那句一律未核對
-func tipSourceLabel(_ it: Stop) -> String {
-    guard let tip = tipOf(it), tip.status != FactStatus.none else { return factLabel(nil) }
+/// 須知那句核對到哪裡：「看過官方頁 2026/11/25」「二手資料 2026/11/25」「未核對」。資料包的那句一律未核對。
+/// on 是去的那天，跟 tipOf 傳同一天，標的才是畫面上那一句
+func tipSourceLabel(_ it: Stop, on: String = todayISO()) -> String {
+    guard let tip = tipOf(it, on: on), tip.status != FactStatus.none else { return factLabel(nil) }
     return factLabel(factOf(it.id))
 }
 
@@ -972,6 +973,9 @@ func km(_ a: GeoPt, _ b: GeoPt) -> Double? {
     return 2 * R * asin(h.squareRoot()) * 1.3  // 直線距離加三成，當成實際要走的路
 }
 
+/// 近到不用寫怎麼去、幾公里的那一種
+let LEG_BESIDE: String = "就在旁邊"
+
 func leg(_ a: GeoPt, _ b: GeoPt, _ st: Settings) -> Leg? {
     guard let d = km(a, b) else { return nil }
     // 走路的上限（公里）：要少走的 0.5，能走的 2，其他 1
@@ -981,7 +985,7 @@ func leg(_ a: GeoPt, _ b: GeoPt, _ st: Settings) -> Leg? {
     } else if st.move == .walk || st.walk == .lots {
         walkMax = 2
     }
-    if d < 0.15 { return Leg(mode: "就在旁邊", km: d, min: 2, cost: 0) }
+    if d < 0.15 { return Leg(mode: LEG_BESIDE, km: d, min: 2, cost: 0) }
     if d <= walkMax { return Leg(mode: "走路", km: d, min: planRound(d * 13), cost: 0) }
     if d >= 25 { return Leg(mode: "火車或巴士", km: d, min: planRound(d * 1.3 + 25), cost: 250) }
     if st.move == .taxi { return Leg(mode: "計程車", km: d, min: planRound(d * 2.4 + 6), cost: d * 30 + 110) }
@@ -1022,7 +1026,10 @@ func dayLegs(_ t: Trip, _ base: Settings, _ day: Int) -> [Leg?] {
 
 func legText(_ l: Leg?) -> String {
     guard let x = l else { return "這一段距離不明，到時候查地圖" }
-    return "\(x.mode)・約 \(String(format: "%.1f", x.km)) 公里・\(x.min) 分鐘（估）"
+    let far: String = String(format: "%.1f", x.km)
+    // 就在旁邊、近到會印成 0.0 的，不寫公里
+    if x.mode == LEG_BESIDE || far == "0.0" { return "\(x.mode)・\(x.min) 分鐘（估）" }
+    return "\(x.mode)・約 \(far) 公里・\(x.min) 分鐘（估）"
 }
 
 /* ---------- 花費（粗估） ---------- */

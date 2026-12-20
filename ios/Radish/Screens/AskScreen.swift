@@ -45,7 +45,7 @@ struct AskScreen: View {
     /// 沒接、沒網路、句數用完時給手機做得成的（Chat.swift 的 localSayCards）
     private func cards(_ trip: Trip) -> [SayCard] {
         let day: Int = askDay(trip)
-        if store.aiOn && store.talkHold == nil { return aiSayCards(day: day) }
+        if store.aiOn && store.talkHold == nil { return aiSayCards(trip, store.talkNowPublic, day: day) }
         return localSayCards(store.s, store.phase, store.talkNowPublic, day: day)
     }
 

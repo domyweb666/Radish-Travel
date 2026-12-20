@@ -230,7 +230,7 @@ func albumHtml(_ a: Album) -> String {
     let points: String = pointsRaw.replacingOccurrences(of: "<", with: "\\u003c")
 
     let title: String = albumEsc(a.title)
-    var sub: String = albumEsc(a.dates) + "・去了 \(a.stops.count) 個地方"
+    var sub: String = albumEsc(a.dates) + "・去了 \(a.stops.count) 站"
     if photos > 0 {
         sub += "・\(photos) 張照片"
     }

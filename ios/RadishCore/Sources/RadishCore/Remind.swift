@@ -23,6 +23,33 @@ func unbookedOf(_ trip: Trip, _ checks: [String: Bool], today: String? = nil) ->
     return out
 }
 
+/// 還沒訂的站全都還沒開賣時，今日最上面那句：「還有 2 站要先訂，現在都還不能訂。最早 12/25（五）9:00（台灣時間）「昌德宮與後苑」開賣。」
+/// 有一站已經開賣、不知道哪天開賣、今天開賣但不知道幾點，或沒有要訂的，都是 nil（照舊只寫還有幾站）
+func notOnSaleLine(
+    _ trip: Trip, _ checks: [String: Bool], _ today: String, now: Date? = nil,
+    fact: (String) -> PlaceFact? = factOf
+) -> String? {
+    let left: [BookRow] = bookPlan(trip, checks, today, now: now, fact: fact).filter { (r: BookRow) -> Bool in
+        return !r.checked && r.stop.status == StopStatus.kept && r.visit >= today
+    }
+    var best: (row: BookRow, on: String, at: Double)? = nil
+    for r in left {
+        guard r.stage == BookStage.notYet, let on = r.openOn else { return nil }
+        if r.openSeconds == nil && on <= today { return nil }
+        let at: Double = r.openSeconds ?? taiwanSeconds(on, 0)
+        if let b = best, b.at <= at { continue }
+        best = (row: r, on: on, at: at)
+    }
+    guard let first = best else { return nil }
+    let many: Bool = left.count > 1
+    let head: String = "還有 \(left.count) 站要先訂，現在\(many ? "都" : "")還不能訂。\(many ? "最早 " : "")"
+    let date: String = first.on == today ? "今天" : fmtDayFar(first.on, today: today)
+    let what: String = "「\(first.row.stop.n)」\(bookWords(first.row.stop.c).open)"
+    guard let clock = first.row.openAt else { return "\(head)\(date)\(what)，幾點還不知道。" }
+    let gap: String = first.on == today ? " " : ""
+    return "\(head)\(date)\(gap)\(clock)（台灣時間）\(what)。"
+}
+
 /// 哪一天提醒：出發前七天；已經不到七天就明天；明天就出發或已經出發就不提醒
 func remindOn(_ start: String, _ today: String) -> String? {
     let early: String = addDays(start, -AHEAD)
@@ -76,12 +103,12 @@ func remindSeconds(_ r: Reminder, _ zone: TimeZone = TimeZone.current) -> Double
     return r.at ?? zoneSeconds(r.on, REMIND_HOUR * 60, zone)
 }
 
-/// 給人看的時間：「12/2（三）早上 8:45（台灣時間）」「12/2（三）早上 9 點」
-func remindWhen(_ r: Reminder) -> String {
-    guard let at = r.at else { return "\(fmtDay(r.on))早上 9 點" }
+/// 給人看的時間：「12/2（三）早上 8:45（台灣時間）」「12/2（三）早上 9 點」。離今天太遠的帶年份（fmtDayFar）
+func remindWhen(_ r: Reminder, _ today: String = todayISO()) -> String {
+    guard let at = r.at else { return "\(fmtDayFar(r.on, today: today))早上 9 點" }
     let tw: (on: String, minutes: Int) = taiwanLocal(at)
     let half: Int = tw.minutes >= 13 * 60 ? tw.minutes - 12 * 60 : tw.minutes
-    return "\(fmtDay(tw.on))\(remindPart(tw.minutes)) \(bookClock(half))（台灣時間）"
+    return "\(fmtDayFar(tw.on, today: today))\(remindPart(tw.minutes)) \(bookClock(half))（台灣時間）"
 }
 
 private func remindPart(_ minutes: Int) -> String {
@@ -144,14 +171,14 @@ private func tripReminders(
     for r in rows {
         if r.checked || r.stop.status != StopStatus.kept { continue }
         var openDay: String? = nil
-        if let open = openReminder(r, key), remindSeconds(open, zone) > clock {
+        if let open = openReminder(r, key, today), remindSeconds(open, zone) > clock {
             out.append(open)
             openDay = open.on
         } else {
             left.append(r.stop.n)
         }
         // 同一天已經有開賣那則，就只留那則
-        if let decide = decideReminder(r, key), remindSeconds(decide, zone) > clock, decide.on != openDay {
+        if let decide = decideReminder(r, key, today), remindSeconds(decide, zone) > clock, decide.on != openDay {
             out.append(decide)
         }
     }
@@ -161,8 +188,8 @@ private func tripReminders(
                 id: "\(key)-all",
                 on: on,
                 at: nil,
-                title: "\(tripTitle(trip))・\(fmtDay(trip.start))出發",
-                body: "有 \(left.count) 站要先訂，還沒標訂好：\(left.joined(separator: "、"))。"
+                title: "\(tripTitle(trip))・\(fmtDayFar(trip.start, today: today))出發，有 \(left.count) 站要先訂",
+                body: "還沒標訂好：\(left.joined(separator: "、"))。"
             ))
     }
     return out
@@ -178,7 +205,7 @@ private func checkReminders(
 ) -> [Reminder] {
     if today >= trip.start { return [] }
     let clock: Double = bookNow(today, now)
-    let head: String = "\(tripTitle(trip))・\(fmtDay(trip.start))出發"
+    let head: String = "\(tripTitle(trip))・\(fmtDayFar(trip.start, today: today))出發"
     var out: [Reminder] = []
     let card: String = datedText(CARD_ID, "", trip.start, c)
     if checks[CARD_ID] != true && !card.isEmpty {
@@ -204,11 +231,11 @@ private func siteTail(_ url: String?) -> String {
 }
 
 /// 開賣前 15 分鐘；只知道哪天開賣的，那天早上九點。不知道或已經開賣就是 nil。吃的講開放訂位
-private func openReminder(_ r: BookRow, _ key: String) -> Reminder? {
+private func openReminder(_ r: BookRow, _ key: String, _ today: String) -> Reminder? {
     guard r.stage == BookStage.notYet, let on = r.openOn else { return nil }
     let open: String = bookWords(r.stop.c).open
     let id: String = "\(key)-open-\(r.id)"
-    let body: String = "\(bookWhen(r))要去。" + bookHowText(r)
+    let body: String = "\(bookWhen(r, today))要去。" + bookHowText(r)
     if let seconds = r.openSeconds, let at = r.openAt {
         let early: Double = seconds - Double(LEAD_MINUTES * 60)
         return Reminder(
@@ -229,10 +256,10 @@ private func openReminder(_ r: BookRow, _ key: String) -> Reminder? {
 }
 
 /// 最晚要決定的那天早上九點。期限照資料寫，不保證
-private func decideReminder(_ r: BookRow, _ key: String) -> Reminder? {
+private func decideReminder(_ r: BookRow, _ key: String, _ today: String) -> Reminder? {
     guard let on = r.decideOn else { return nil }
     let from: String = r.status == FactStatus.official ? "官方頁寫" : "查到的資料寫"
-    let when: String = "\(bookWhen(r))要去，還沒標訂好。"
+    let when: String = "\(bookWhen(r, today))要去，還沒標訂好。"
     return Reminder(
         id: "\(key)-decide-\(r.id)",
         on: on,

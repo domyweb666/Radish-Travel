@@ -30,12 +30,14 @@ struct PrepBefore: View {
         var only: AppState = AppState()
         only.trip = trip
         only.checks = store.s.checks
+        return remindersOf(only, tripToday, now: tripNowDate).first
+    }
+
+    /// 現在這一刻，跟 tripToday 同一天。假裝第幾天時，是那一天的現在幾點（手機當地）
+    private var tripNowDate: Date {
         let day: String = tripToday
-        // 假裝第幾天時，現在是那一天的現在幾點（手機當地）
-        let now: Date =
-            day == store.today
-            ? Date() : Date(timeIntervalSince1970: zoneSeconds(day, nowHour() * 60, TimeZone.current))
-        return remindersOf(only, day, now: now).first
+        if day == store.today { return Date() }
+        return Date(timeIntervalSince1970: zoneSeconds(day, nowHour() * 60, TimeZone.current))
     }
 
     /// 還沒出發寫「第一則」；出發了，前面的可能已經過了，寫「下一則」
@@ -45,7 +47,7 @@ struct PrepBefore: View {
 
     private var books: [BookRow] {
         guard let trip else { return [] }
-        return bookPlan(trip, store.s.checks, store.today, now: Date())
+        return bookPlan(trip, store.s.checks, tripToday, now: tripNowDate)
     }
 
     /// 七天內要出發才有值：還有幾天
@@ -194,7 +196,7 @@ struct PrepBefore: View {
     private func summaryHead(_ trip: Trip) -> String {
         switch store.phase {
         case .plan(let daysToGo)?:
-            return "還有 \(daysToGo) 天出發・\(fmtDay(trip.start))"
+            return "還有 \(daysToGo) 天出發・\(fmtDayFar(trip.start, today: tripToday))"
         case .trip(let day)?:
             return "旅途中第 \(day) 天"
         case .done?:
@@ -266,7 +268,7 @@ struct PrepBefore: View {
     }
 
     @ViewBuilder private var booksSection: some View {
-        let all: [BookRow] = bookUrgent(books, store.today, hold: hold)
+        let all: [BookRow] = bookUrgent(books, tripToday, hold: hold)
         let past: [BookRow] = traveling ? all.filter { (r: BookRow) -> Bool in isPast(r) } : []
         let list: [BookRow] = traveling ? all.filter { (r: BookRow) -> Bool in !isPast(r) } : all
         if !all.isEmpty {
@@ -292,7 +294,7 @@ struct PrepBefore: View {
 
     private func bookCard(_ r: BookRow, plain: Bool) -> some View {
         BookCard(
-            row: r, held: hold.contains(r.stop.id), today: store.today, plain: plain,
+            row: r, held: hold.contains(r.stop.id), today: tripToday, plain: plain,
             onMark: { mark(r) },
             onOpen: { nav.push(.stop(id: r.stop.id)) }
         )
@@ -414,8 +416,6 @@ private struct BookCard: View {
 
     /// 圓圈那一格：寬 48、高 56（改版研究 5-7）
     private static let markHeight: CGFloat = T.Size.row + T.Space.s1
-    /// 訂票那段往右縮到跟站名對齊：卡片左邊留白加圓圈那一格
-    private static let indent: CGFloat = T.Space.s2 + T.Space.s12
 
     private var marked: Bool {
         return row.checked
@@ -460,17 +460,23 @@ private struct BookCard: View {
 
     /* ---------- 左邊：圓圈 ---------- */
 
+    /// 圓圈和下面的字。上面留白讓圓圈跟右邊站名第一行對齊，字放大也不會貼到卡片上緣
+    private var markFace: some View {
+        VStack(spacing: T.Space.s1) {
+            CheckCircle(checked: marked)
+            DomyText(marked ? "訂好了" : "標訂好", .caption, tone: .secondary, lines: 1)
+        }
+        .padding(.vertical, T.Space.s2)
+        .frame(minWidth: T.Space.s12, minHeight: BookCard.markHeight, alignment: .top)
+        .padding(.leading, T.Space.s2)
+    }
+
     private var markButton: some View {
         Button(action: onMark) {
-            VStack(spacing: T.Space.s1) {
-                CheckCircle(checked: marked)
-                DomyText("訂好了", .caption, tone: .secondary, lines: 1)
-            }
-            .frame(minWidth: T.Space.s12, minHeight: BookCard.markHeight)
-            .contentShape(Rectangle())
+            markFace
+                .contentShape(Rectangle())
         }
         .buttonStyle(RowPressStyle())
-        .padding(.leading, T.Space.s2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.stop.n)訂好了")
         .accessibilityValue(marked ? "已標訂好" : "還沒標訂好")
@@ -517,7 +523,20 @@ private struct BookCard: View {
 
     /* ---------- 縮排的訂票那段 ---------- */
 
-    @ViewBuilder private var detail: some View {
+    /// 左邊放一個看不見的圓圈那一格，只佔寬度：字放大、那一格變寬，這段還是跟站名對齊
+    private var detail: some View {
+        HStack(alignment: .top, spacing: 0) {
+            markFace
+                .frame(height: 0)
+                .hidden()
+                .accessibilityHidden(true)
+            detailRows
+                .padding(.leading, T.Space.s2)
+        }
+        .padding(.trailing, T.Space.s4)
+    }
+
+    private var detailRows: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let link = row.url, let host = bookHost(link) {
                 Hairline()
@@ -536,8 +555,7 @@ private struct BookCard: View {
                 }
             }
         }
-        .padding(.leading, BookCard.indent)
-        .padding(.trailing, T.Space.s4)
+        .fillLeading()
     }
 
     /// 電話那一列的小字：資料寫的其他話，加核對狀態

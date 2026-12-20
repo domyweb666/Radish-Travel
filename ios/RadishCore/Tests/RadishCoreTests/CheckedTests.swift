@@ -234,6 +234,56 @@ final class CheckedTests: XCTestCase {
         XCTAssertNil(tipOf(ckStop("p23"))?.extra)
     }
 
+    func test須知_過了期限的不再講() throws {
+        // 石村湖的燈飾到 2027/2/28：最後那天還講，隔天起不講
+        let lake: Stop = ckStop("p29")
+        XCTAssertTrue(try XCTUnwrap(tipOf(lake, on: "2027-02-28")).text.contains("燈飾"))
+        XCTAssertNil(tipOf(lake, on: "2027-04-10")?.text)
+        XCTAssertNotNil(tipOf(lake)?.text, "沒給日期就不看")
+        // 國立中央博物館：展室休到 2027/1/28，之後只留還成立的那句，一樣是核對過的
+        let museum = try XCTUnwrap(tipOf(ckStop("p44"), on: "2027-02-01"))
+        XCTAssertEqual(museum.text, "固定休的那天室內展廳和兒童博物館不開，只開戶外")
+        XCTAssertEqual(museum.status, FactStatus.official)
+        XCTAssertNil(tipOf(ckStop("p45"), on: "2026-12-29")?.text)
+        // 沒寫期限的不受影響
+        XCTAssertEqual(tipOf(ckStop("p0"), on: "2028-05-04")?.text, tipOf(ckStop("p0"))?.text)
+    }
+
+    func test燈飾結束後_問要注意什麼不再講_附近標的來源也照那天() throws {
+        func answer(_ start: String) throws -> String {
+            var t: Trip = ckTrip(start, 3)
+            ckPut(&t, 2, .am, ckStop("p29"))
+            var d: AppState = AppState()
+            d.trip = t
+            return try XCTUnwrap(phoneAnswer("第 2 天要注意什麼", d, 2, nil, nil))
+        }
+        // 第 2 天是 2027/2/28，最後一天還講；第 2 天是 3/1 就不講
+        let last: String = try answer("2027-02-27")
+        XCTAssertTrue(last.contains("燈飾"), last)
+        let after: String = try answer("2027-02-28")
+        XCTAssertFalse(after.contains("燈飾"), after)
+        XCTAssertNotEqual(tipSourceLabel(ckStop("p29"), on: "2027-02-28"), factLabel(nil))
+        XCTAssertEqual(tipSourceLabel(ckStop("p29"), on: "2027-03-01"), factLabel(nil))
+    }
+
+    func test須知的期限_格式對_也真的寫在那句裡() {
+        for (id, f) in SeoulChecked.shared.facts {
+            guard let until = f.tipUntil else {
+                XCTAssertNil(f.tipAfter, "\(id) 沒有期限卻寫了過期之後的")
+                continue
+            }
+            XCTAssertEqual(addDays(until, 0), until, id)
+            XCTAssertTrue((f.tip ?? "").contains(factYearDay(until)), "\(id) \(f.tip ?? "")")
+            XCTAssertFalse((f.tipAfter ?? "").contains(factYearDay(until)), id)
+        }
+    }
+
+    func test廣藏市場_公休講清楚_週日照樣排得進去() throws {
+        let f: PlaceFact = try XCTUnwrap(factOf("p9"))
+        XCTAssertEqual(closedText(f), "小吃街沒有固定休，一般店週日休")
+        XCTAssertNil(closedWhy("p9", "2026-12-06"), "週日小吃街有開")
+    }
+
     func test檢查表_字_核對日期_來源一起換() {
         let plain: Fact = Fact(text: "原本", status: "二手核對", checked: "2026-11-14", source: "媒體")
         let k: Fact = datedFact("c2", plain, "2026-12-07")
@@ -258,11 +308,15 @@ final class CheckedTests: XCTestCase {
     func test文字長度_不寫韓國時間() {
         for (id, f) in SeoulChecked.shared.facts {
             let b: BookInfo? = f.book
-            for text in [f.hours, f.last, f.price, b?.cancel, b?.foreigner] {
+            // 票價要寫得下哪天查的，放寬一點
+            XCTAssertTrue((f.price ?? "").count <= 46, "\(id) \(f.price ?? "")")
+            XCTAssertFalse((f.price ?? "").contains("韓國時間"), id)
+            for text in [f.hours, f.last, f.closedNote, b?.cancel, b?.foreigner] {
                 XCTAssertTrue((text ?? "").count <= 40, "\(id) \(text ?? "")")
                 XCTAssertFalse((text ?? "").contains("韓國時間"), id)
             }
             XCTAssertTrue((b?.how ?? "").count <= 60, id)
+            XCTAssertTrue((b?.howOnline ?? "").count <= 60, id)
             XCTAssertFalse((b?.how ?? "").contains("韓國時間"), id)
             XCTAssertFalse((f.addr ?? "").contains("  "), id)
         }

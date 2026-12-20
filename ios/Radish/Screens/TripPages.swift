@@ -171,12 +171,14 @@ struct NotesScreen: View {
 
     private func daySection(_ trip: Trip, _ day: Int) -> some View {
         let stops: [Found] = dayStops(trip, day)
-        let footer: String? = tipsFooter(stops.map { (x: Found) -> Stop in x.it })
+        let date: String = addDays(trip.start, day - 1)
+        let footer: String? = tipsFooter(stops.map { (x: Found) -> Stop in x.it }, on: date)
         return DomySection(dayTitle(trip, day), footer: footer) {
             ForEach(stops, id: \.it.id) { (x: Found) in
+                let tip: (text: String, status: FactStatus, extra: String?)? = tipOf(x.it, on: date)
                 NoteRow(
-                    meta: PART[need: x.s.part], name: x.it.n, tip: tipOf(x.it)?.text,
-                    extra: tipOf(x.it)?.extra
+                    meta: PART[need: x.s.part], name: x.it.n, tip: tip?.text,
+                    tipUnchecked: tip?.status == FactStatus.none, extra: tip?.extra
                 ) {
                     nav.push(.stop(id: x.it.id))
                 }
@@ -191,13 +193,15 @@ private struct NoteRow: View {
     let meta: String
     let name: String
     let tip: String?
+    /// 須知那句還沒核對（資料包原本那句）：句尾標出來，才知道下面那行講的是哪一站
+    let tipUnchecked: Bool
     /// 還沒核對的另一句。沒有是 nil
     let extra: String?
     let action: () -> Void
 
     private var tipText: String? {
         guard let tip, !tip.isEmpty else { return nil }
-        return tip
+        return tipUnchecked ? "\(tip)（未核對）" : tip
     }
 
     private var extraText: String? {
