@@ -3,6 +3,7 @@
 // 現在這趟的站點一下推進到那一站（StopScreen）；已經收起來的旅行，StopScreen 找不到那一站
 // （它只看現在這趟），所以點一下在這一頁升起半頁直接補一句、加照片。
 // 原本是彈出卡 AlbumSheet（對應 mobile/src/sheets/AlbumSheet.tsx），五天一路往下捲；線框改成一次看一天。
+// 收起來的那一趟多一顆「看這趟的回顧」（Components/HarvestSheet.swift）；現在這趟還會再加，不放。
 // AlbumSource 定義在 App/Sheets.swift。
 import SwiftUI
 
@@ -173,14 +174,14 @@ private struct VisitedDayTabs: View {
 
 /* ---------- 收起來的那一趟：補一句、加照片 ---------- */
 
-/// 收起來的那一趟正在補哪一站（在那一趟清單裡是第幾個）
-private struct BasketEdit: Identifiable {
+/// 收起來的那一趟正在補哪一站（在那一趟清單裡是第幾個）。這趟的回顧點一顆蘿蔔也用這一份
+struct BasketEdit: Identifiable {
     let index: Int
     var id: Int { index }
 }
 
-/// 半頁：補一句、加照片。從 store 現讀那一站，改了直接寫回去
-private struct BasketEditSheet: View {
+/// 半頁：補一句、加照片。從 store 現讀那一站，改了直接寫回去。這一頁和這趟的回顧共用
+struct BasketEditSheet: View {
     @Environment(AppStore.self) private var store
     let basketId: String
     let index: Int
@@ -285,6 +286,7 @@ struct VisitedScreen: View {
     let source: AlbumSource
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
+    @Environment(Sheets.self) private var sheets
     /// 點了哪一天。還沒點就是旅途中的今天，或第一個有去過的那天
     @State private var picked: Int? = nil
     @State private var busy: Bool = false
@@ -322,6 +324,7 @@ struct VisitedScreen: View {
                     message: "旅途中每去過一站，按「去過了，拔起來」，它就會出現在這裡。")
             } else {
                 shareBlock(v)
+                harvestButton(v)
                 dayBlock(v)
                 keptBlock(v)
             }
@@ -425,6 +428,17 @@ struct VisitedScreen: View {
             }
             .accessibilityIdentifier("album-share")
             DomyText(shareNote(v), .footnote, tone: .secondary)
+        }
+    }
+
+    /// 收起來的那一趟才有回顧
+    @ViewBuilder
+    private func harvestButton(_ v: VisitedTrip) -> some View {
+        if let id = v.basketId {
+            DomyButton("看這趟的回顧", variant: .secondary, fullWidth: true) {
+                sheets.open(.harvest(id: id, fresh: false))
+            }
+            .accessibilityIdentifier("visited-harvest")
         }
     }
 

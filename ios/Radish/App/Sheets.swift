@@ -27,6 +27,8 @@ enum SheetReq: Identifiable, Hashable {
     case locate(id: String)
     case settings
     case more(day: Int)
+    /// 這趟的回顧（Components/HarvestSheet.swift）。id 是收起來的那一趟；fresh 是剛按收起來打開的
+    case harvest(id: String, fresh: Bool)
 
     var id: String {
         switch self {
@@ -38,6 +40,7 @@ enum SheetReq: Identifiable, Hashable {
         case .locate(let id): return "locate-\(id)"
         case .settings: return "settings"
         case .more(let day): return "more-\(day)"
+        case .harvest(let id, _): return "harvest-\(id)"
         }
     }
 }
@@ -78,6 +81,8 @@ struct SheetRouter: View {
             TripSettingsSheet()
         case .more(let day):
             MoreSheet(day: day)
+        case .harvest(let id, let fresh):
+            HarvestSheet(id: id, fresh: fresh)
         }
     }
 }

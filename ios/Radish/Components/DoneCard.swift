@@ -4,10 +4,11 @@ import SwiftUI
 /* ---------- 回來後那張 ---------- */
 
 /// 這趟走完了：去了幾站，看這趟去過的站（推進），做成地圖網頁傳給朋友。
-/// 「收起來，開新的一趟」放在卡片外面，可以復原。只在 phase == .done 時放進來
+/// 「收起來，開新的一趟」放在卡片外面，可以復原；收好之後升起這趟的回顧（HarvestSheet.swift）。只在 phase == .done 時放進來
 struct DoneCard: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
+    @Environment(Sheets.self) private var sheets
     @State private var busy: Bool = false
     @State private var share: ShareItem? = nil
     private let trip: Trip
@@ -60,13 +61,23 @@ struct DoneCard: View {
         HStack(spacing: 0) {
             Spacer(minLength: 0)
             DomyButton("收起來，開新的一趟", variant: .plain, size: .compact) {
-                store.act(undoable: true) { (d: inout AppState) -> String? in
-                    return archiveTrip(&d)
-                }
+                archive()
             }
             .padding(.trailing, -T.Space.s4)
             .accessibilityIdentifier("trip-archive")
         }
+    }
+
+    /// 先收好再開回顧，演到一半關掉 app 也不會掉。一站都沒去過的照原本收起來，沒有回顧
+    private func archive() {
+        let hasVisits: Bool = !visitedOf(trip).isEmpty
+        // 有回顧時同一下還要升起半頁，換狀態就不包動畫（理由在 AppStore 的 act）
+        store.act(undoable: true, animated: !hasVisits) { (d: inout AppState) -> String? in
+            return archiveTrip(&d)
+        }
+        // 收好了的那一趟放在最前面（archiveTrip）
+        guard hasVisits, store.s.trip == nil, let basket = store.s.baskets.first else { return }
+        sheets.open(.harvest(id: basket.id, fresh: true))
     }
 
     private func makeShare() {
