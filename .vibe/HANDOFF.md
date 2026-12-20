@@ -1,3 +1,17 @@
+# 2026-12-20：更新提示模組，版號 0.11.0
+
+- 分支 `work/update-notice-1220`（從 support-chat 的 6e29b23 開，已 push，沒併 swiftui，沒出 TestFlight）。照 `docs/handoff/HANDOFF.md`「更新提示模組」那節做的。
+- 模組在 `ios/Packages/UpdateNotice/`，從白菜記帳搬來，程式和測試一字沒改，只有 README 改成蘿蔔旅行的路徑。要修就兩邊一起修。
+- 接線：`ios/Radish/App/UpdateNoticeSetup.swift`（掛在外殼的 TabView）。新功能文字：`ios/Radish/App/WhatsNew.swift`。開關在「我」，測試開關在「我 → 開發測試用」，所以 App Store 版看不到（沿用那一頁原本的 AppTransaction 判斷）。
+- 每次發版改兩處：`ios/project.yml` 的 `MARKETING_VERSION`、`WhatsNew.swift` 加同一個版本號的幾句（不想跳新功能頁就不加）。
+- 沒有「上次打開的版本」紀錄、但手機裡有存檔的，當成從舊版更新上來，會看到新功能頁。
+- App 還沒上架，2026-12-20 實際查 App Store 回 0 筆，所以「有新版本」只能用測試開關看。
+- UI 測試預設不掛更新提示，要看帶 `-uitest-updates`；UI 測試一律不連 App Store。
+- CI：1e82ec5 完整檢查 run 50564481492 全綠（73 條 UI 測試、規則引擎）；套件單元測試 33 條過；新畫面的截圖（含深色大字）看過。之後只把 WhatsNew.swift 第二句改短，那一筆沒跑 CI。
+- 還沒驗：真機、飛航模式打開、Release 版看不到測試開關（只看程式）、往下滑關掉。
+- 下一步：等多米說出 TestFlight，推一筆帶 `[testflight]` 的 commit 就會出，測試說明已經寫在 ios.yml。
+- 交接文件的第 2 項（換一版洗牌、行李箱、AI 改到的站亮一下）還沒動工；第 3 項 Gamified 等多米選主題。
+
 # 2026-12-20：支援對話，TestFlight 0.10.0（21）
 
 - 分支 `support-chat`（從 work/ux-1215 的 4418200 開，已 push，沒併）。「我」多一列「支援對話」，程式在 `ios/Radish/SupportChat/`（跟豆鍵同一份，不要單獨改），接線在 `ios/Radish/App/SupportChatSetup.swift`。
