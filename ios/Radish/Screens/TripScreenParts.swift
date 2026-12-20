@@ -146,6 +146,154 @@ private struct StopRowMenu: ViewModifier {
     }
 }
 
+/* ---------- 換一版：翻一下再攤開 ---------- */
+
+/// 翻到多斜算翻起來。轉到剛好 90 度系統會算不出變形、閃一下平的，停在快到的地方
+private let foldAngle: Double = 89
+/// 翻的時候遠近差多少。太大整列會歪
+private let foldDepth: CGFloat = 0.4
+
+/// 按「換一版」之後，正在看的那一天怎麼演：要換掉的站翻起來（Motion.flip），翻到一半換成新的一版，再攤開。
+/// 行程按下去就換好、存好了，這裡只是讓那一天的清單晚一點點換，所以中途關掉 app、按復原都不會掉資料。
+/// TripScreen 拿著一份，傳給 PlannedCard（按的人）和 TripDayCard（翻的人）
+@MainActor
+@Observable
+final class PlanFlip {
+    /// 翻的是第幾天。別天照新的一版畫，不翻也不補演
+    private var day: Int? = nil
+    /// 翻起來的那一半，清單上還是這一版。nil 是已經換成新的了
+    private var held: Trip? = nil
+    /// 上一版原本的標記（連換兩次時，上一版也有「換了」的小標，翻起來時不能先不見）
+    private var heldMarks: TripMarks? = nil
+    /// 要換掉的站翻起來了沒
+    private(set) var up: Bool = false
+    /// 從翻起來到攤開完
+    private var busy: Bool = false
+    @ObservationIgnored private var task: Task<Void, Never>? = nil
+
+    init() {}
+
+    /// 換一版：先按住現在這一版，再做 change；換到了才演。day 是 nil 就只做 change。
+    /// 連按兩次：第一次還在翻起來，翻過去直接是最新的那一版；已經在攤開，就從現在的角度再翻一次
+    func run(_ trip: Trip, _ marks: TripMarks?, day: Int?, _ change: () -> Bool) -> Bool {
+        let fresh: Bool = day != nil && held == nil
+        if fresh {
+            // 要在行程換掉之前按住，清單才不會跟著 store.act 的動畫先換一次
+            self.day = day
+            held = trip
+            heldMarks = marks
+        }
+        let done: Bool = change()
+        if fresh {
+            if done {
+                play()
+            } else {
+                held = nil
+                heldMarks = nil
+            }
+        }
+        return done
+    }
+
+    /// 第 d 天的清單現在該畫哪一版
+    func shown(_ trip: Trip, _ d: Int) -> Trip {
+        if let held, day == d, held.id == trip.id { return held }
+        return trip
+    }
+
+    /// 第 d 天的清單還是上一版
+    func holds(_ d: Int) -> Bool {
+        return held != nil && day == d
+    }
+
+    /// 第 d 天的清單現在該畫哪一份標記
+    func marks(_ now: TripMarks?, _ d: Int) -> TripMarks? {
+        return holds(d) ? heldMarks : now
+    }
+
+    /// 第 d 天正在翻：這時候新進來的站用攤開的樣子出現，不是淡入
+    func turning(_ d: Int) -> Bool {
+        return busy && day == d
+    }
+
+    private func play() {
+        task?.cancel()
+        busy = true
+        withAnimation(Motion.flip) {
+            up = true
+        }
+        task = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Motion.flipHalf))
+            if Task.isCancelled { return }
+            self?.open()
+            try? await Task.sleep(for: .seconds(Motion.flipHalf))
+            if Task.isCancelled { return }
+            self?.rest()
+        }
+    }
+
+    /// 翻到一半：換成新的一版，攤開。列高有變的，沒動的站跟著同一條曲線移過去
+    private func open() {
+        withAnimation(Motion.flip) {
+            held = nil
+            heldMarks = nil
+            up = false
+        }
+    }
+
+    private func rest() {
+        busy = false
+        task = nil
+    }
+}
+
+/// 一站的列翻起來的樣子：繞著橫的中線往後倒到快看不見
+private struct StopFold: ViewModifier {
+    let folded: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .rotation3DEffect(
+                Angle.degrees(folded ? foldAngle : 0), axis: (x: 1, y: 0, z: 0), perspective: foldDepth)
+    }
+}
+
+/* ---------- AI 改到的站亮一下 ---------- */
+
+/// 亮起來要多久，跟 Motion.glowIn 的秒數一樣。過了這段再停 Motion.glowHold 才退
+private let glowRise: Double = 0.2  // 等亮完的時間，不是動畫
+
+/// 盯著「使用者真的看得到這一天，而且這天有 AI 剛改的站還沒亮過」，成立的那一刻叫 onSee。
+/// 在看這趟分頁、沒有推進到裡面的頁、沒有開半頁、app 在前景，都成立才算看得到；不成立時不問 takeFlash，那一次留著。
+/// 分頁建好就一直在，切回來不會再叫 onAppear，所以看 nav.tab。換天時清單整塊換新的，靠 initial 接到。
+/// 自己一個小 view：切分頁、開半頁時只重算這裡，不用整天的清單跟著重算
+private struct GlowWatch: View {
+    let day: Int
+    let onSee: () -> Void
+
+    @Environment(AppStore.self) private var store
+    @Environment(Nav.self) private var nav
+    @Environment(Sheets.self) private var sheets
+    @Environment(\.scenePhase) private var scenePhase: ScenePhase
+
+    private var ready: Bool {
+        guard nav.tab == TabKey.trip, nav.trip.isEmpty, sheets.req == nil else { return false }
+        guard scenePhase == ScenePhase.active, let marks = store.marks else { return false }
+        return marks.shouldFlash(day)
+    }
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onChange(of: ready, initial: true) { (_: Bool, now: Bool) in
+                if now && store.takeFlash(day) {
+                    onSee()
+                }
+            }
+    }
+}
+
 /// 去過的站，名稱劃掉、變淡。列上不放蘿蔔。
 /// 種類圖示左下疊號碼小圓（跟地圖同號），右邊有 ›，整列一顆按鈕（改版研究 R24、R32）
 struct TripStopRow: View {
@@ -161,6 +309,12 @@ struct TripStopRow: View {
     var caution: String? = nil
     /// 旅途中今天的下一站（nextStopId 挑的那一站）。多一顆小標「下一站」；拔起來在今日或點進這一站按
     var isNext: Bool = false
+    /// 剛剛動過的小標：「換了」「移了」「剛改」。沒動是 nil
+    var mark: String? = nil
+    /// 換一版換進來的站，外面加一圈產品色框
+    var framed: Bool = false
+    /// AI 剛改的，底色亮一下
+    var glow: Bool = false
     /// 長按選單的「移到別的時段」。沒給就沒有長按選單
     var onMove: (() -> Void)? = nil
     /// 長按選單的「這站不去」
@@ -187,6 +341,12 @@ struct TripStopRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(RowPressStyle())
+        .background(C.soft.opacity(glow ? 1 : 0))
+        .overlay {
+            if framed {
+                frameLine
+            }
+        }
         .padding(.horizontal, -T.Space.s4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken(part))
@@ -195,11 +355,23 @@ struct TripStopRow: View {
         .modifier(StopRowMenu(onMove: onMove, onSkip: onSkip))
     }
 
+    /// 換進來的站那一圈框。比列小一點，不碰到卡邊、上下的路線和號碼小圓
+    private var frameLine: some View {
+        RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous)
+            .strokeBorder(C.accent, lineWidth: T.Size.hairline * 2)
+            .padding(.horizontal, T.Space.s1)
+            .padding(.vertical, T.Space.s1 / 2)
+            .allowsHitTesting(false)
+    }
+
     /// 念給 VoiceOver 的：劃掉和小標籤看得到的，也要念得到
     private func spoken(_ part: String) -> String {
         var out: [String] = [part, it.n]
         if isNext {
             out.append("下一站")
+        }
+        if let mark {
+            out.append(mark)
         }
         if it.status == .pulled {
             out.append("去過了")
@@ -241,10 +413,13 @@ struct TripStopRow: View {
                 .strikethrough(pulled)
             // 理由行拿掉（2026-12-10 多米：「文字敘述太多」）。理由還在一站頁，VoiceOver 也照念
             warns
-            if isNext || closed || booking || fromAI {
+            if isNext || mark != nil || closed || booking || fromAI {
                 TagRow {
                     if isNext {
                         Tag("下一站", tone: .accent)
+                    }
+                    if let mark {
+                        Tag(mark, tone: .accent)
                     }
                     if closed {
                         Tag(closedLabel, tone: .warn)
@@ -447,10 +622,16 @@ struct TripDayCard: View {
     let trip: Trip
     let day: Int
     let frames: SpotFrames
+    /// 換一版時怎麼翻。翻起來的那一半，trip 收到的還是上一版（TripScreen 的 flip.shown）
+    let flip: PlanFlip
 
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
     @Environment(Sheets.self) private var sheets
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion: Bool
+    /// AI 剛改的站現在亮著
+    @State private var glow: Bool = false
+    @State private var glowTask: Task<Void, Never>? = nil
     /// 長按選了「這站不去」、要問只這次還是以後不排的那一站。跟一站頁同一個半頁
     @State private var dropping: Stop? = nil
     /// 半頁收起來之後才做的事。半頁還開著就改行程，清單會在收半頁的同時少一列，兩個動畫會撞在一起
@@ -483,6 +664,7 @@ struct TripDayCard: View {
         // 下一站只會是今天的站，別天的清單對不到，不用另外比是不是今天
         let nextId: String? = nextStopId(trip, now)
         let road: Bool = plan.stops == 0 && dayOnRoad(trip, day)
+        let folded: Set<String> = foldedIds()
         return VStack(alignment: .leading, spacing: T.Space.s2) {
             VStack(alignment: .leading, spacing: 0) {
                 if road {
@@ -490,8 +672,14 @@ struct TripDayCard: View {
                     TextRow(day == today ? "今天都在路上" : "這天都在路上")
                 } else {
                     ForEach(plan.rows) { (row: TripDayRow) in
-                        rowView(row, nextId)
+                        rowView(row, nextId, folded)
                     }
+                }
+            }
+            // 開著「減少動態效果」：哪一站變了直接換，不滑也不淡入
+            .transaction { (t: inout Transaction) -> Void in
+                if reduceMotion {
+                    t.animation = nil
                 }
             }
             // 路線那一塊自己沒有上下留白：頭尾是路線時補上跟站的列一樣的 s3，才不會貼著卡片邊
@@ -505,6 +693,11 @@ struct TripDayCard: View {
                 DomyText(total, .footnote, tone: .secondary)
                     .padding(.horizontal, T.Space.s4)
                     .accessibilityIdentifier("day-total-\(day)")
+            }
+        }
+        .background {
+            GlowWatch(day: day) {
+                playGlow()
             }
         }
         .sheet(item: $dropping, onDismiss: runAfterDrop) { (it: Stop) in
@@ -524,6 +717,37 @@ struct TripDayCard: View {
         }
     }
 
+    /// 上一版裡要翻起來的站：新的一版沒有了，或換了時段、換了天。沒動的不在裡面，停在原位。
+    /// 照現在的行程比，翻到一半按了復原就會自己放平
+    private func foldedIds() -> Set<String> {
+        guard flip.up, flip.holds(day), let now = store.s.trip else { return [] }
+        let still: Set<String> = Set(allItems(now).map { (x: Found) -> String in x.it.id })
+        var out: Set<String> = []
+        for x in dayStops(trip, day) {
+            let id: String = x.it.id
+            if !still.contains(id) || store.marks?.stops[id] != nil {
+                out.insert(id)
+            }
+        }
+        return out
+    }
+
+    /// AI 改到的站亮一下再退掉，小標留著。開著「減少動態效果」不亮，只有小標
+    private func playGlow() {
+        if reduceMotion { return }
+        glowTask?.cancel()
+        glowTask = Task { @MainActor in
+            withAnimation(Motion.glowIn) {
+                glow = true
+            }
+            try? await Task.sleep(for: .seconds(glowRise + Motion.glowHold))
+            if Task.isCancelled { return }
+            withAnimation(Motion.glowOut) {
+                glow = false
+            }
+        }
+    }
+
     /// 這一列是不是站與站之間的路線
     private func isLeg(_ row: TripDayRow?) -> Bool {
         if case .leg? = row { return true }
@@ -531,7 +755,7 @@ struct TripDayCard: View {
     }
 
     @ViewBuilder
-    private func rowView(_ row: TripDayRow, _ nextId: String?) -> some View {
+    private func rowView(_ row: TripDayRow, _ nextId: String?, _ folded: Set<String>) -> some View {
         switch row {
         case .off(let title):
             TextRow(title)
@@ -539,7 +763,7 @@ struct TripDayCard: View {
             TripLegRow(mode: mode, text: text)
                 .accessibilityIdentifier("leg-\(day)-\(at)")
         case .stop(let it, let slot, let num):
-            stopRow(it, slot, num, nextId)
+            stopRow(it, slot, num, nextId, folded.contains(it.id))
         case .blank(let part):
             blankRow(part)
         }
@@ -577,8 +801,19 @@ struct TripDayCard: View {
 
     /// 時段不開和要注意的這一列也照寫：清單自己看得出這站有狀況（改版研究 5-2）。
     /// 還沒去的站長按有「移到別的時段」「這站不去」；去過的、已經回來的沒有
-    private func stopRow(_ it: Stop, _ slot: Slot, _ num: Int?, _ nextId: String?) -> some View {
+    private func stopRow(_ it: Stop, _ slot: Slot, _ num: Int?, _ nextId: String?, _ folded: Bool) -> some View {
         let id: String = it.id
+        let marks: TripMarks? = flip.marks(store.marks, day)
+        let word: String? = marks?.word(id)
+        let byAI: Bool = marks?.source == MarkSource.ai
+        let swapped: Bool = marks?.stops[id] == StopMark.swapped
+        // 換一版翻到一半：換進來的站從翻起來的樣子攤開，換掉的直接拿走（那時候已經翻到看不見）。其他時候照舊淡入淡出
+        let change: AnyTransition =
+            flip.turning(day)
+            ? AnyTransition.asymmetric(
+                insertion: AnyTransition.modifier(active: StopFold(folded: true), identity: StopFold(folded: false)),
+                removal: AnyTransition.identity)
+            : AnyTransition.opacity
         var onMove: (() -> Void)? = nil
         var onSkip: (() -> Void)? = nil
         if it.status == .kept && store.phase != Phase.done {
@@ -589,11 +824,14 @@ struct TripDayCard: View {
             it: it, slot: slot, num: num, shut: stopShut(trip, it, slot.day, store.phase),
             partShut: stopPartShut(trip, it, slot, store.phase),
             caution: stopCaution(trip, it, slot.day, store.phase),
-            isNext: id == nextId, onMove: onMove, onSkip: onSkip
+            isNext: id == nextId, mark: word, framed: swapped && !byAI, glow: glow && byAI && word != nil,
+            onMove: onMove, onSkip: onSkip
         ) {
             nav.push(.stop(id: id))
         }
+        .modifier(StopFold(folded: folded))
         .spotTarget("stop-row-\(id)", in: frames)
+        .transition(change)
     }
 
     /// 「這站不去」：跟一站頁右上那一顆同一個動作。有「以後不排」可以選就開同一個半頁問；
@@ -729,7 +967,8 @@ func troubleDays(_ trip: Trip, _ phase: Phase?) -> Set<Int> {
 /// 這一天清單上面：有站那天不開、或排的時段不開，一站一塊（共用的 FixBlock）。都開就不出現。
 /// 手機算得出移到哪裡（stopFix）就寫狀況、為什麼可行、「手機算的」和一顆「移到第 2 天晚上」，按了直接移、可以復原；
 /// 算不出才開移站半頁；歇業的只能點進那一站看。取代原本 StopFacts.swift 的 DayShutBanner（那一份留著沒動）。
-/// 識別碼沿用 day-closed-第幾天，掛在整塊上
+/// 識別碼沿用 day-closed-第幾天，掛在整塊上。
+/// 第一塊旁邊一個聳肩的蘿蔔人（裝飾）；那一塊的按鈕會被擠到截字時就不畫
 struct DayFixBanner: View {
     let trip: Trip
     let day: Int
@@ -737,6 +976,8 @@ struct DayFixBanner: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
     @Environment(Nav.self) private var nav
+    /// 修法那一塊最少要多寬，按鈕的「移到第 2 天晚上」和旁邊的「手機算的」才放得下。跟著字級放大
+    @ScaledMetric(relativeTo: .headline) private var blockWidth: CGFloat = 260  // domy-ignore: 照最長的按鈕字量的
 
     init(trip: Trip, day: Int) {
         self.trip = trip
@@ -754,11 +995,28 @@ struct DayFixBanner: View {
         if !list.isEmpty {
             VStack(alignment: .leading, spacing: T.Space.s2) {
                 ForEach(list) { (x: DayTrouble) in
-                    block(x, first: x.id == list.first?.id)
+                    if x.id == list.first?.id {
+                        firstBlock(x)
+                    } else {
+                        block(x, first: false)
+                    }
                 }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("day-closed-\(day)")
+        }
+    }
+
+    /// 第一塊：放得下就在右邊加一個聳肩的蘿蔔人，放不下只有那一塊
+    private func firstBlock(_ x: DayTrouble) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: T.Space.s3) {
+                // 狀況那行字會換行，不能拿它一行排完的寬度去比，所以用 blockWidth 當這一塊的寬
+                block(x, first: true)
+                    .frame(idealWidth: blockWidth, maxWidth: .infinity)
+                RadishBuddy(action: .shrug, size: BUDDY_SIZE.card)
+            }
+            block(x, first: true)
         }
     }
 

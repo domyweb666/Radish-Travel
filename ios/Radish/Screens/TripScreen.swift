@@ -38,6 +38,8 @@ struct TripScreen: View {
     @State private var openedFor: Int? = nil
     /// 這次打開之後手指捲過了。等版面的那一下使用者自己捲了，就不拉回去
     @State private var touched: Bool = false
+    /// 按「換一版」時，正在看的那一天翻一下再攤開
+    @State private var flip: PlanFlip = PlanFlip()
 
     init() {}
 
@@ -86,7 +88,7 @@ struct TripScreen: View {
             if phase == Phase.done {
                 DoneCard(trip: trip)
             } else {
-                PlannedCard(trip: trip)
+                PlannedCard(trip: trip, flip: flip, day: showAll ? nil : shown)
             }
             banners(trip, phase)
             VStack(alignment: .leading, spacing: T.Space.s3) {
@@ -190,10 +192,12 @@ struct TripScreen: View {
         let canAdd: Bool = canEditDay(d) && !dayOnRoad(trip, d)
         // 今天的附近在今日分頁的下一站卡下面，這裡只放別天的
         let canNear: Bool = canEditDay(d) && d != today
+        // 換一版剛按下去、清單還沒翻過去的那一下，這裡還是上一版
+        let seen: Trip = flip.shown(trip, d)
         return VStack(alignment: .leading, spacing: T.Space.s3) {
             TripDayHead(trip: trip, day: d, today: today)
-            DayFixBanner(trip: trip, day: d)
-            TripDayCard(trip: trip, day: d, frames: frames)
+            DayFixBanner(trip: seen, day: d)
+            TripDayCard(trip: seen, day: d, frames: frames, flip: flip)
             if canAdd || canNear {
                 PairLayout(spacing: T.Space.s2) {
                     if canAdd {
