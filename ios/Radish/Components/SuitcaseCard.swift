@@ -9,6 +9,8 @@ import SwiftUI
 
 struct SuitcaseCard: View {
     let box: Suitcase
+    /// 上面還有一條要再查一次的（休館、班次）。有的話全部做完也不寫可以出發了
+    let recheck: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion: Bool
     @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
@@ -18,9 +20,13 @@ struct SuitcaseCard: View {
     @State private var bounce: Int = 0
     /// 箱子在不在畫面上。在下面打勾時常常捲到看不見，那時不用演
     @State private var visible: Bool = true
+    /// 上一次箱子裡有幾件。比它少就是拿出來，不演動畫
+    @State private var before: Int
 
-    init(_ box: Suitcase) {
+    init(_ box: Suitcase, recheck: Bool) {
         self.box = box
+        self.recheck = recheck
+        _before = State(initialValue: box.items.count)
     }
 
     /// 輔助字級：一列只放一樣，也不畫蘿蔔人
@@ -47,7 +53,7 @@ struct SuitcaseCard: View {
     }
 
     private var title: String {
-        if box.allDone { return "可以出發了" }
+        if box.allDone { return recheck ? "清單上的都做完了" : "可以出發了" }
         if box.booksDone { return "要先訂的都訂好了" }
         return "行李箱"
     }
@@ -83,6 +89,7 @@ struct SuitcaseCard: View {
 
     /// 多了東西才彈；拿出來不彈。震動沿用打勾原本的，這裡不加
     private func changed(_ old: [String], _ now: [String]) {
+        before = now.count
         let added: [String] = now.filter { (id: String) -> Bool in !old.contains(id) }
         guard let last = added.last else { return }
         withAnimation(reduceMotion ? nil : Motion.change) {
@@ -194,12 +201,18 @@ struct SuitcaseCard: View {
                 }
             }
         }
+        // 拿出來不演，減少動態效果時都不演：那一樣直接不見，後面的直接補上
+        .transaction { (t: inout Transaction) in
+            if reduceMotion || box.items.count < before {
+                t.animation = nil
+            }
+        }
         .padding(T.Space.s3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(C.soft, in: RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous))
     }
 
-    /// 放進去從小變大；拿出來只淡掉
+    /// 放進去從小變大。拿出來的動畫在 inside 關掉了
     private var itemTransition: AnyTransition {
         if reduceMotion { return AnyTransition.identity }
         return AnyTransition.asymmetric(

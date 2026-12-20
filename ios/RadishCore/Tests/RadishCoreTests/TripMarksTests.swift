@@ -101,6 +101,20 @@ final class TripMarksTests: XCTestCase {
         XCTAssertEqual(alone.stops, ["new3": .swapped])
     }
 
+    func test同一輪分兩步_亮過的天不再亮_又改到的才亮() throws {
+        let a: Trip = trip()
+        var b: Trip = a
+        _ = try moveFirst(&b)
+        var first: TripMarks = try XCTUnwrap(nextMarks(nil, before: a, after: b, source: .ai))
+        first.seen = [1, 2, 3]
+        var c: Trip = b
+        let si: Int = try XCTUnwrap(slotAt(c, 2, .pm))
+        c.slots[si].items.append(fake("new3"))
+        let both: TripMarks = try XCTUnwrap(nextMarks(first, before: b, after: c, source: .ai, joined: true))
+        XCTAssertEqual(both.seen, [1, 3])
+        XCTAssertTrue(both.shouldFlash(2))
+    }
+
     func test換一版講的站數跟標記一樣() throws {
         var d: AppState = AppState()
         d.settings = defaultSettings()

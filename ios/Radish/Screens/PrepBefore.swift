@@ -164,7 +164,7 @@ struct PrepBefore: View {
     /// 出發前才有。旅途中、回來之後不畫
     @ViewBuilder private var suitcase: some View {
         if let trip, !traveling {
-            SuitcaseCard(suitcaseOf(trip, store.s.checks))
+            SuitcaseCard(suitcaseOf(trip, store.s.checks), recheck: recheckLine != nil)
         }
     }
 

@@ -56,6 +56,20 @@ final class TripsTests: XCTestCase {
         XCTAssertEqual(d.shelf.first?.trip, second, "第二趟換到架上，沒有不見")
     }
 
+    /// 每次入境都要填：上一趟填過不算，跟著那一趟走。網卡、常用藥那些換趟不動
+    func test電子入境卡的勾跟著一趟走() throws {
+        var d: AppState = state()
+        d.checks = ["c1": true, "c5": true]
+        shelveCurrent(&d)
+        XCTAssertEqual(d.checks, ["c5": true], "新的一趟要重新填")
+        let draft2: TripDraft = TripDraft(city: "seoul", start: "2027-03-10", days: 3, arrive: .am, leave: .eve, people: 1)
+        d.trip = generate(draft2, d.settings)
+        let firstId: String = try XCTUnwrap(d.shelf.first?.id)
+        openShelved(&d, firstId)
+        XCTAssertEqual(d.checks["c1"], true, "切回來還在")
+        XCTAssertNil(d.shelf.first?.checks["c1"], "第二趟沒填過")
+    }
+
     func test收起來_去過的站帶著位置_第幾天_那一句和照片進去過的旅行() {
         var d: AppState = state()
         guard var trip = d.trip, let first = allItems(trip).first else {

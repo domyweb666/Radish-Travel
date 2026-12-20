@@ -100,8 +100,10 @@
             // 同一趟，當成旅途中第 1 天：檢查這趟的出發前的事收成一行（改版研究 5-7）
             case "book-trip": return onDay(bookTrip(), 1)
             // 行李箱（2026-12-20）：要先訂的都標訂好、其他還沒做；全部做完
-            case "book-booked": return checkedTrip(all: false)
-            case "book-ready": return checkedTrip(all: true)
+            case "book-booked": return checked(bookTrip(), all: false)
+            case "book-ready": return checked(bookTrip(), all: true)
+            // 全部做完，但三天後出發、有一站沒有核對資料：上面有再查一次，不寫可以出發了
+            case "book-recheck": return checked(noBookTrip(from: 3), all: true)
             case "late": return lateTrip()
             case "late-next": return onDay(lateTrip(), 2)
             // 2028 年才到：K-ETA 免申請公告的期限（2027/12/31）過了，檢查這趟最上面要有「再查一次」那一條
@@ -270,9 +272,9 @@
             return d
         }
 
-        /// 同 bookTrip，要先訂的都標訂好了。all 連要辦的事、行李也都打勾
-        private static func checkedTrip(all: Bool) -> AppState {
-            var d: AppState = bookTrip()
+        /// 要先訂的都標訂好了。all 連要辦的事、行李也都打勾
+        private static func checked(_ state: AppState, all: Bool) -> AppState {
+            var d: AppState = state
             guard let trip = d.trip else { return d }
             for x in allItems(trip) where needsBook(x.it) {
                 d.checks[bookKey(x.it.id)] = true
@@ -333,9 +335,9 @@
         }
 
         /// 第 2 天有一站要先訂、但沒有核對資料。資料包裡沒有這種站，拿一家餐廳改掉代號和名字
-        private static func noBookTrip() -> AppState {
+        private static func noBookTrip(from: Int = 10) -> AppState {
             var d: AppState = start()
-            var trip: Trip = makeTrip(10, 5, d.settings)
+            var trip: Trip = makeTrip(from, 5, d.settings)
             clear(&trip, [2])
             let hit: Place? = PLACES.first { (p: Place) -> Bool in p.id == "p33c" }
             if var place = hit, let si = slotAt(trip, 2, .pm) {

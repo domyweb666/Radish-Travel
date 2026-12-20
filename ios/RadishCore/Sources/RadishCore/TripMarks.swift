@@ -91,7 +91,11 @@ func nextMarks(
     if let old, old.fits(after) { return old }
     guard let source, let before, let after, before.id == after.id else { return nil }
     if joined, let old, old.source == source, old.fits(before) {
-        return TripMarks(old.base, after, source)
+        var out: TripMarks? = TripMarks(old.base, after, source)
+        // 前一步亮過的天不再亮，這一步又改到的那幾天除外
+        let again: Set<Int> = TripMarks(before, after, source)?.days ?? []
+        out?.seen = old.seen.subtracting(again)
+        return out
     }
     return TripMarks(before, after, source)
 }

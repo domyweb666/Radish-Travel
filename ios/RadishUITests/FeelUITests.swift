@@ -147,6 +147,15 @@ final class FeelUITests: SceneUITestCase {
             waitUntil(timeout: 5) { byId("suitcase-title").label != "可以出發了" }, "護照取消打勾了，還寫可以出發了")
     }
 
+    /// 全部做完，但上面還有一條再查一次：不能同時寫可以出發了
+    func test18行李箱_還有站要再查_不寫可以出發了() {
+        openScene("book-recheck")
+        openGuide("檢查這趟")
+        XCTAssertEqual(see("suitcase-title").label, "清單上的都做完了")
+        pause()
+        shot("行李箱-還有站要再查")
+    }
+
     func test17深色大字_可以出發了() {
         openScene("book-ready", bigDark)
         openGuide("檢查這趟")

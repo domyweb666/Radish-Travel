@@ -31,15 +31,21 @@ func visitedOf(_ t: Trip) -> [BasketItem] {
     return out
 }
 
-private func bookingChecks(_ checks: [String: Bool]) -> [String: Bool] {
+/// 跟著一趟走的勾：要先訂的站（b_ 開頭），和電子入境卡（每次入境都要填，上一趟填過不算）。
+/// 其他的（網卡、常用藥）換趟不動
+func checkFollowsTrip(_ key: String) -> Bool {
+    return key.hasPrefix("b_") || key == CARD_ID
+}
+
+private func tripChecks(_ checks: [String: Bool]) -> [String: Bool] {
     var out: [String: Bool] = [:]
-    for (k, v) in checks where k.hasPrefix("b_") { out[k] = v }
+    for (k, v) in checks where checkFollowsTrip(k) { out[k] = v }
     return out
 }
 
 private func otherChecks(_ checks: [String: Bool]) -> [String: Bool] {
     var out: [String: Bool] = [:]
-    for (k, v) in checks where !k.hasPrefix("b_") { out[k] = v }
+    for (k, v) in checks where !checkFollowsTrip(k) { out[k] = v }
     return out
 }
 
@@ -226,7 +232,7 @@ func shelveCurrent(_ d: inout AppState) {
         id: newId("t"),
         trip: trip,
         chat: d.chat,
-        checks: bookingChecks(d.checks),
+        checks: tripChecks(d.checks),
         debugDay: d.debugDay
     )
     d.shelf.insert(kept, at: 0)
@@ -825,12 +831,12 @@ private func unswap(_ d: inout AppState, _ snap: UndoSnap) {
     var now: [Shelved] = []
     if let t = d.trip {
         now.append(
-            Shelved(id: newId("t"), trip: t, chat: d.chat, checks: bookingChecks(d.checks), debugDay: d.debugDay))
+            Shelved(id: newId("t"), trip: t, chat: d.chat, checks: tripChecks(d.checks), debugDay: d.debugDay))
     }
     now.append(contentsOf: d.shelf)
 
     var chat: [ChatMsg] = snap.chat
-    var books: [String: Bool] = bookingChecks(snap.checks)
+    var books: [String: Bool] = tripChecks(snap.checks)
     var debugDay: Int? = snap.debugDay
     if let x = takeTrip(&now, snap.trip?.id) {
         chat = x.chat

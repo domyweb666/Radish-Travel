@@ -318,7 +318,7 @@ struct StartTrip: View {
             d.trip = trip
             d.chat = []
             var kept: [String: Bool] = [:]
-            for (k, v) in d.checks where !k.hasPrefix("b_") {
+            for (k, v) in d.checks where !checkFollowsTrip(k) {
                 kept[k] = v
             }
             d.checks = kept
