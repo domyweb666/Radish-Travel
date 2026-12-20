@@ -8,7 +8,8 @@ import SwiftUI
 
 /// 這張畫自己的尺寸，只在這裡用
 private enum HarvestSize {
-    static let radish: CGFloat = 1.4  // domy-ignore: 格子 44 點不變，蘿蔔畫大到上下排碰得到，才像堆在籃子裡，不是浮著
+    static let big: CGFloat = 1.4  // domy-ignore: 格子 44 點不變，蘿蔔畫大到上下排碰得到，才像堆在籃子裡，不是浮著
+    static let small: CGFloat = 1.7  // domy-ignore: 小的本來就矮，要再大一點才碰得到，還是比大的矮
     static let drop: CGFloat = 120  // domy-ignore: 從多高落下來
     static let basket: CGFloat = 52  // domy-ignore: 籃子多高
     static let inside: CGFloat = 20  // domy-ignore: 最下面那排有多少在籃子裡
@@ -98,7 +99,7 @@ private struct HarvestHeap: View {
         return Button {
             onTap(i)
         } label: {
-            Radish(size: it.s, scale: HarvestSize.radish)
+            Radish(size: it.s, scale: it.s == .L ? HarvestSize.big : HarvestSize.small)
                 .rotationEffect(Angle.degrees(tilt))
                 .frame(width: T.Size.touch, height: T.Size.touch)
                 .contentShape(Rectangle())
