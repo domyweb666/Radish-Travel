@@ -1,7 +1,7 @@
 import XCTest
 
 /// 手感修正七項（2026-12-20，.uiux/08-手感修正-2026-12-20/做法與分工.md）：
-/// 換一版、AI 改到的站、行李箱、蘿蔔人、今日的小路、一籃收成、世界地圖的蘿蔔。
+/// 換一版、AI 改到的站、行李箱、蘿蔔人、今日的小路、這趟的回顧、世界地圖的蘿蔔。
 /// 這裡看的是演完之後的結果和下一步按不按得到。動畫順不順、震動對不對要真機看。
 /// 規則（標哪幾站、放進幾件、回顧的數字、蘿蔔分幾級）在 RadishCore 的單元測試。
 final class FeelUITests: SceneUITestCase {
@@ -142,29 +142,57 @@ final class FeelUITests: SceneUITestCase {
         shot("今日的小路-點進那一站")
     }
 
-    /* ---------- 6. 一籃收成 ---------- */
+    /* ---------- 6. 這趟的回顧 ---------- */
 
-    func test07收起來看回顧_可以再看一次() {
+    func test07收起來看回顧() {
         openScene("done")
         tapId("trip-archive")
-        see("harvest", timeout: 10)
-        XCTAssertTrue(byId("harvest-done").exists, "一開始就要有下一步的按鈕，不等動畫")
-        shot("收成-落到一半")
+        see("harvest-done", timeout: 10)
+        XCTAssertTrue(byId("harvest-done").isHittable, "一開始就要按得到下一步，不等動畫")
+        shot("回顧-落到一半")
         pause(2)
-        shot("收成-回顧")
-        byId("harvest-done").tap()
-        gone("harvest")
+        XCTAssertTrue(byId("harvest-counts").exists, "沒有數字")
+        XCTAssertTrue(byId("harvest-longest").exists, "寫過一句，要有寫最多字的那一站")
+        shot("回顧-演完")
+        // 點一顆：升起那一站補一句的半頁
+        byId("harvest-stop-0").tap()
         pause()
-        shot("收成-關掉之後")
+        shot("回顧-點一顆看那一站")
     }
 
-    func test08去過的那一趟再看一次() {
+    /// 回顧開著時按提示條的復原：回顧收掉，那一趟回來
+    func test08在回顧裡復原() {
+        openScene("done")
+        tapId("trip-archive")
+        see("harvest-done", timeout: 10)
+        see("notice-undo", timeout: 6).tap()
+        gone("harvest-done")
+        see("done-visited")
+        pause()
+        shot("回顧-復原之後")
+    }
+
+    /// 關掉之後是開一趟那一頁；從去過的那一趟可以再看一次
+    func test14關掉回顧_從去過的那一趟再看一次() {
+        openScene("done")
+        tapId("trip-archive")
+        see("harvest-done", timeout: 10).tap()
+        gone("harvest-done")
+        pause()
+        shot("回顧-關掉之後")
+        app.terminate()
         openScene("trips")
         openTab("me")
         tapId("me-row-world")
         see("world-radish-seoul")
-        pause()
-        shot("世界地圖-一趟")
+        tapId("world-trip-uitest")
+        tapId("visited-harvest")
+        see("harvest-done", timeout: 10)
+        pause(2)
+        shot("回顧-再看一次")
+        byId("harvest-done").tap()
+        gone("harvest-done")
+        see("visited-harvest")
     }
 
     /* ---------- 7. 世界地圖 ---------- */
@@ -212,15 +240,15 @@ final class FeelUITests: SceneUITestCase {
         shot("深色大字-小路")
     }
 
-    func test13深色大字_收成與世界地圖() {
+    func test13深色大字_回顧與世界地圖() {
         openScene("done", bigDark)
         tapId("trip-archive")
-        see("harvest", timeout: 10)
+        see("harvest-done", timeout: 10)
         pause(2)
-        shot("深色大字-收成")
+        shot("深色大字-回顧")
         XCTAssertTrue(byId("harvest-done").isHittable, "大字時關掉回顧按得到")
         byId("harvest-done").tap()
-        gone("harvest")
+        gone("harvest-done")
         openTab("me")
         tapId("me-row-world")
         see("world-radish-seoul")
