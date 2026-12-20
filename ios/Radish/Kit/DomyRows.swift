@@ -57,6 +57,7 @@ struct Chevron: View {
 }
 
 /// 設定列：右邊灰字＋箭頭，點了進下一頁。沒給 action 就只是顯示。列本身保持中性。
+/// 值在右邊一行放得下就放右邊；放不下（值長、字放大）就放到標題下面，靠左，不在右邊折成兩行。
 struct SettingsRow: View {
     let label: String
     var value: String?
@@ -70,12 +71,32 @@ struct SettingsRow: View {
         self.action = action
     }
 
+    private func name(lines: Int? = nil) -> some View {
+        return DomyText(label, .body, tone: destructive ? .destructive : .primary, lines: lines).fillLeading()
+    }
+
+    /// 標題和值。ViewThatFits 拿一行排完要多寬來比，所以橫排那支兩段字都只准一行
+    @ViewBuilder private var words: some View {
+        if let value {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: T.Space.s3) {
+                    name(lines: 1)
+                    DomyText(value, .body, tone: .secondary, lines: 1, align: .trailing)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                VStack(alignment: .leading, spacing: T.Space.s1) {
+                    name()
+                    DomyText(value, .body, tone: .secondary).fillLeading()
+                }
+            }
+        } else {
+            name()
+        }
+    }
+
     private var row: some View {
         HStack(spacing: T.Space.s3) {
-            DomyText(label, .body, tone: destructive ? .destructive : .primary).fillLeading()
-            if let value {
-                DomyText(value, .body, tone: .secondary, align: .trailing)
-            }
+            words
             if action != nil {
                 Chevron()
             }
@@ -173,12 +194,14 @@ struct PickerRow<MenuItems: View>: View {
     }
 }
 
-/// 內容列：上面一行次要資訊（日期、時長），下面是內容，最多兩行
+/// 內容列：上面一行次要資訊（日期、時長），下面是內容，最多兩行。
+/// pick 是單選清單的一列（按了就選好、不會再進一頁）：右邊不畫箭頭，選中的那列畫打勾
 struct DomyListRow: View {
     var meta: String?
     let title: String
     var lines: Int = 2
     var selected: Bool = false
+    var pick: Bool = false
     /// 念給 VoiceOver 的。沒給就念標題和上面那行
     var label: String?
     var action: (() -> Void)?
@@ -188,6 +211,7 @@ struct DomyListRow: View {
         title: String,
         lines: Int = 2,
         selected: Bool = false,
+        pick: Bool = false,
         label: String? = nil,
         action: (() -> Void)? = nil
     ) {
@@ -195,6 +219,7 @@ struct DomyListRow: View {
         self.title = title
         self.lines = lines
         self.selected = selected
+        self.pick = pick
         self.label = label
         self.action = action
     }
@@ -214,7 +239,14 @@ struct DomyListRow: View {
                 DomyText(title, .body, lines: lines)
             }
             .fillLeading()
-            if action != nil {
+            if pick {
+                // 沒選中的也留著位置，字的寬度才一樣
+                Image(systemName: "checkmark")
+                    .font(T.TypeScale.body.font.weight(.semibold))
+                    .foregroundStyle(C.strong)
+                    .opacity(selected ? 1 : 0)
+                    .accessibilityHidden(true)
+            } else if action != nil {
                 Chevron()
             }
         }

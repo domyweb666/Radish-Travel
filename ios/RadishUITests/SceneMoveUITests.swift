@@ -159,10 +159,21 @@ final class SceneMoveUITests: SceneUITestCase {
         see("stop-part-closed")
         openMove()
         shot("輔助大字-移站")
+        // 大字時下面釘住的說明佔到螢幕快六成高：從那塊上面開始拖，拖到說明上清單不會捲。
+        // 起點落在格子上沒關係，拖了就不算點
+        let floor: CGFloat = see("move-summary").frame.minY / app.frame.height
+        let from: CGFloat = min(0.5, floor - 0.04)
+        XCTAssertGreaterThan(from, 0.3, "說明那一塊太高，清單沒剩多少地方可以捲")
+        let summary: String = byId("move-summary").label
+        let before: CGFloat = see("move-3-am").frame.minY
         for index in 1...3 {
-            drag(0.6, 0.35)
+            drag(from, 0.2)
+            if index == 1 {
+                XCTAssertLessThan(byId("move-3-am").frame.minY, before - 40, "清單沒有往下捲")
+            }
             shot("輔助大字-移站-往下捲\(index)")
         }
+        XCTAssertEqual(byId("move-summary").label, summary, "往下捲的時候點到了格子")
     }
 
     /* ---------- 附近：不開的、在路上的不能按 ---------- */

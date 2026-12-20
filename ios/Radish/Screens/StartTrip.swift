@@ -46,7 +46,7 @@ struct StartDraft {
     var from: String?
 }
 
-/// 可以選好幾個：點了會亮，再點一次取消
+/// 可以選好幾個：點了會亮，再點一次取消。只放在白卡上（firstCard），所以沒選的用灰底
 private struct Multi<K: Hashable>: View {
     let options: [(K, String)]
     let value: [K]
@@ -64,7 +64,7 @@ private struct Multi<K: Hashable>: View {
         ChipRow {
             ForEach(options.indices, id: \.self) { (index: Int) in
                 let option: (K, String) = options[index]
-                Chip(option.1, selected: value.contains(option.0)) {
+                Chip(option.1, selected: value.contains(option.0), onSurface: true) {
                     toggle(option.0)
                 }
             }
@@ -315,6 +315,8 @@ struct StartTrip: View {
             var trip: Trip = generate(draft, d.settings, visited: visitedOf(d.baskets))
             trip.planTweaks = draft.tweaks ?? []
             trip.wish = wish
+            // 沒選跟誰去：照現在那一套排，但不講成使用者選的（TripKind.swift 的 saidKind）
+            trip.kindUnsaid = filled.kind == nil ? true : nil
             d.trip = trip
             d.chat = []
             var kept: [String: Bool] = [:]
@@ -514,14 +516,21 @@ struct StartTrip: View {
         }
     }
 
+    /// 按鈕上講是哪一趟，只寫出發日（例：12/23）：名字加星期一行放不下會被切。名字和星期給 VoiceOver 念
+    private func shortDay(_ trip: Trip) -> String {
+        let text: String = fmtDay(trip.start)
+        return text.components(separatedBy: "（").first ?? text
+    }
+
     /// 剛拿掉的那一版、剛收進去過的旅行的那一趟：提示條過了，這裡還拿得回來
     @ViewBuilder
     private var undoButton: some View {
         if let trip = store.undoTrip {
             DomyButton(
-                "復原，拿回「\(tripTitle(trip))・\(fmtDay(trip.start))出發」",
+                "復原，拿回 \(shortDay(trip)) 那趟",
                 variant: .plain,
-                fullWidth: true
+                fullWidth: true,
+                label: "復原，拿回「\(tripTitle(trip))・\(fmtDay(trip.start))出發」"
             ) {
                 store.undo()
             }
@@ -535,9 +544,10 @@ struct StartTrip: View {
         if let back = store.s.shelf.first {
             let backId: String = back.id
             DomyButton(
-                "不排了，回「\(tripTitle(back.trip))・\(fmtDay(back.trip.start))出發」",
+                "不排了，回 \(shortDay(back.trip)) 那趟",
                 variant: .plain,
-                fullWidth: true
+                fullWidth: true,
+                label: "不排了，回「\(tripTitle(back.trip))・\(fmtDay(back.trip.start))出發」"
             ) {
                 store.act(undoable: true) { (d: inout AppState) -> String? in
                     return openShelved(&d, backId)

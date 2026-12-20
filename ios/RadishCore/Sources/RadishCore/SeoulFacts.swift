@@ -44,6 +44,7 @@ struct BookInfo: Codable, Hashable, Sendable {
     var foreigner: String?  // 外國人訂不訂得到，一句話。不知道是 nil
     var onlineUntilDays: Int?  // 網路賣到去的那天往前幾天（1 是前一天）
     var onsiteAt: String?  // 去的當天現場幾點起賣，韓國時間
+    var howOnline: String?  // 上面已經有「網路票」那一列時，「方法」寫這句：how 拿掉網路賣到哪天、現場幾點賣
 }
 
 /// 來源。name 是給人看的網站名，不帶日期；那篇是哪天寫的放 date
@@ -77,6 +78,9 @@ struct PlaceFact: Codable, Hashable, Sendable {
     var caution: [OffSpan]?  // 只提醒不擋
     var plainTip: String?  // 資料包原本的須知裡還要講的那句，沒核對過，跟 tip 分開顯示
     var season: [SeasonTimes]?  // 照月份換的開放時段和最後入場，一站頁講那天開到幾點用（DayOpen.swift）
+    var closedNote: String?  // 公休那一列要講清楚的，有寫就取代從 closed 組的那句。只給人看，排不排看 closed
+    var tipUntil: String?  // tip 講的事到哪一天為止，YYYY-MM-DD。那天以後去的不寫 tip
+    var tipAfter: String?  // 過了 tipUntil 還成立的那句，一樣核對過。沒有就不寫
 }
 
 /// 某幾個月的開放時段（蓋掉 times）和那幾個月的最後入場、末場，一句一行。只拿來講那天開到幾點，排不排看 parts
@@ -308,6 +312,7 @@ func closedOnDay(_ t: Trip, _ id: String, _ day: Int) -> String? {
 
 /// 給人看的固定休：「每週二」「每週日、一」「沒有固定休」；沒查到是 nil
 func closedText(_ f: PlaceFact) -> String? {
+    if let note = f.closedNote, !note.isEmpty { return note }
     let nth: [NthDay] = f.closedNth ?? []
     let festival: Bool = !(f.closedOn ?? []).isEmpty
     guard let weekly = f.closed else {
@@ -354,19 +359,27 @@ func statusWord(_ status: String) -> String {
     return status == "二手核對" ? "二手資料" : status
 }
 
-/// "2026-11-25" → "2026/11/25"
-private func factYearDay(_ iso: String) -> String {
+/// "2026-11-25" → "2026/11/25"。拆不出來就照原樣
+func factYearDay(_ iso: String) -> String {
     let parts: [Int] = iso.components(separatedBy: "-").compactMap { (x: String) -> Int? in Int(x) }
     guard parts.count == 3 else { return iso }
     return "\(parts[0])/\(parts[1])/\(parts[2])"
 }
 
 /// 這一站的須知：核對過的那句優先，沒有才用資料包的。
-/// extra 是資料包原本還要講的那句，沒核對過，要跟 text 分開顯示
-func tipOf(_ it: Stop) -> (text: String, status: FactStatus, extra: String?)? {
-    if let f = factOf(it.id), let t = f.tip, !t.isEmpty { return (text: t, status: f.status, extra: f.plainTip) }
+/// extra 是資料包原本還要講的那句，沒核對過，要跟 text 分開顯示。
+/// on 是去的那天（YYYY-MM-DD）：過了 tipUntil 的那句換成 tipAfter，沒有 tipAfter 就當成沒有核對過的須知。沒給就不看日期
+func tipOf(_ it: Stop, on: String? = nil) -> (text: String, status: FactStatus, extra: String?)? {
+    if let f = factOf(it.id), let t = factTip(f, on), !t.isEmpty { return (text: t, status: f.status, extra: f.plainTip) }
     if let t = it.tip, !t.isEmpty { return (text: t, status: FactStatus.none, extra: nil) }
     return nil
+}
+
+/// 核對過的須知，on 那天還成立的那句。過期又沒有 tipAfter 是 nil
+func factTip(_ f: PlaceFact, _ on: String?) -> String? {
+    // ISO 日期照字排就是照時間排
+    if let day = on, let until = f.tipUntil, day > until { return f.tipAfter }
+    return f.tip
 }
 
 /* ---------- 跟著這趟日期走的字 ---------- */

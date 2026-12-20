@@ -121,7 +121,7 @@ struct MoreSheet: View {
                 nav.push(.cost)
             }
             .accessibilityIdentifier("more-cost")
-            SettingsRow("行程設定", value: "日期、住哪、名稱、封面") {
+            SettingsRow("行程設定", value: "日期、住哪") {
                 sheets.open(.settings)
             }
             .accessibilityIdentifier("more-settings")
@@ -165,21 +165,30 @@ struct MoreSheet: View {
         }
     }
 
-    /// 順路清單的一列：名字，右邊「排進第 N 天」「拿掉」。一列放不下（名字長、字放大）就名字一行、按鈕一行。
+    /// 順路清單的一列：名字，右邊「排進第 N 天」「拿掉」。一列放不下（名字長、字放大）就名字一行、按鈕一行；
+    /// 字再大，兩顆按鈕也各一行。按鈕固定照自己的寬，不然 HStack 先對半分，「第幾天」會被切掉。
     /// 按了之後半頁留著，提示條在半頁下緣
     private func poolRow(_ index: Int, _ name: String, _ room: Bool) -> some View {
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: T.Space.s3) {
                 DomyText(name, .body, lines: 1)
                     .fillLeading()
-                poolButtons(index, name, room)
+                HStack(spacing: 0) {
+                    poolButtons(index, name, room)
+                }
+                .fixedSize(horizontal: true, vertical: false)
             }
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .trailing, spacing: 0) {
                 DomyText(name, .body)
                     .fillLeading()
-                HStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    poolButtons(index, name, room)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 0) {
+                        poolButtons(index, name, room)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .trailing, spacing: 0) {
+                        poolButtons(index, name, room)
+                    }
                 }
             }
         }
@@ -187,23 +196,23 @@ struct MoreSheet: View {
         .frame(minHeight: T.Size.row)
     }
 
+    /// 兩顆按鈕。橫的排還是直的排由外面包的 HStack、VStack 決定
+    @ViewBuilder
     private func poolButtons(_ index: Int, _ name: String, _ room: Bool) -> some View {
-        return HStack(spacing: 0) {
-            if room {
-                DomyButton(
-                    "排進第 \(day) 天", variant: .plain, size: .compact, label: "把\(name)排進第 \(day) 天"
-                ) {
-                    planPool(name)
-                }
-                .accessibilityIdentifier("pool-plan-\(index)")
+        if room {
+            DomyButton(
+                "排進第 \(day) 天", variant: .plain, size: .compact, label: "把\(name)排進第 \(day) 天"
+            ) {
+                planPool(name)
             }
-            DomyButton("拿掉", variant: .plain, size: .compact, label: "拿掉：\(name)") {
-                store.act(undoable: true) { (d: inout AppState) -> String? in
-                    return removeFromPool(&d, name)
-                }
-            }
-            .accessibilityIdentifier("pool-remove-\(index)")
+            .accessibilityIdentifier("pool-plan-\(index)")
         }
+        DomyButton("拿掉", variant: .plain, size: .compact, label: "拿掉：\(name)") {
+            store.act(undoable: true) { (d: inout AppState) -> String? in
+                return removeFromPool(&d, name)
+            }
+        }
+        .accessibilityIdentifier("pool-remove-\(index)")
     }
 
     /// 順路清單的一個名字排進這一天，同一步從清單拿掉。提示條講排到哪，可以復原

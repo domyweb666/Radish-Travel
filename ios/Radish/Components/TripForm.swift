@@ -72,7 +72,7 @@ func formOf(_ t: Trip) -> TripFormValue {
         baseDone: true,
         stayName: t.stayName ?? "",
         tweaks: t.tweaks ?? [],
-        kind: t.kind
+        kind: t.kindUnsaid == true ? nil : t.kind
     )
 }
 

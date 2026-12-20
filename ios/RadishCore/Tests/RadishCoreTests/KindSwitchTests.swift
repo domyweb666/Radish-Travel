@@ -130,6 +130,88 @@ final class KindSwitchTests: XCTestCase {
         XCTAssertEqual(d.kind, .friends, "後來才換的那一種，不跟著退")
     }
 
+    // MARK: 開一趟時沒選跟誰去（kindUnsaid）
+
+    /// 沒選跟誰去的一趟，照個人遊那一套排。跟 StartTrip.go 做的一樣
+    private func unsaid() -> AppState {
+        var d: AppState = AppState()
+        d.settings = defaultSettings()
+        d.settings.pace = .slow
+        var t: Trip = plan("沒選", "2026-12-01", .solo, d.settings)
+        t.kindUnsaid = true
+        d.trip = t
+        syncAIUsed(&d)
+        return d
+    }
+
+    func test沒選跟誰去_畫面和AI都不講_選了才講() throws {
+        let d: AppState = unsaid()
+        var t: Trip = try XCTUnwrap(d.trip)
+        XCTAssertNil(saidKind(t))
+        XCTAssertEqual(kindLine(t), "")
+        XCTAssertNil(tripKindNote(.solo, t))
+        XCTAssertEqual(tripKindNote(.couple, t), "這趟排好的站沒有跟著換。")
+        XCTAssertEqual(kindSwitchedText(.couple, t), "換成情侶那一套。這趟排好的站沒動。")
+        XCTAssertFalse(aiPrompt("第 2 天輕鬆一點", t, d.settings, []).contains("個人遊"))
+        t.kindUnsaid = nil
+        XCTAssertEqual(kindLine(t), "這趟是個人遊。")
+        XCTAssertEqual(tripKindNote(.solo, t), "這趟是個人遊。")
+        XCTAssertEqual(tripKindNote(.couple, t), "這趟是個人遊，排好的站沒有跟著換。")
+        XCTAssertEqual(kindSwitchedText(.couple, t), "換成情侶那一套。這趟還是個人遊，排好的站沒動。")
+        XCTAssertEqual(kindSwitchedText(.solo, t), "換成個人遊那一套。")
+        XCTAssertEqual(kindSwitchedText(.solo, nil), "換成個人遊那一套。")
+    }
+
+    func test沒選跟誰去_存了再讀還記得_舊檔照舊() throws {
+        let d: AppState = unsaid()
+        let data: Data = try JSONEncoder().encode(d)
+        let back: AppState = try XCTUnwrap(AppState.hydrate(data))
+        XCTAssertEqual(back.trip?.kindUnsaid, true)
+        // 舊檔沒有這一欄：讀得進來，跟以前一樣講
+        let json: Any = try JSONSerialization.jsonObject(with: data)
+        var raw: [String: Any] = try XCTUnwrap(json as? [String: Any])
+        var trip: [String: Any] = try XCTUnwrap(raw["trip"] as? [String: Any])
+        XCTAssertNotNil(trip.removeValue(forKey: "kindUnsaid"))
+        raw["trip"] = trip
+        let oldData: Data = try JSONSerialization.data(withJSONObject: raw)
+        let old: AppState = try XCTUnwrap(AppState.hydrate(oldData))
+        let oldTrip: Trip = try XCTUnwrap(old.trip)
+        XCTAssertNil(oldTrip.kindUnsaid)
+        XCTAssertEqual(kindLine(oldTrip), "這趟是個人遊。")
+    }
+
+    func test沒選跟誰去_重排還記得_換成別種再重排就會講_復原回得去() throws {
+        var d: AppState = unsaid()
+        _ = replanCurrent(&d)
+        XCTAssertEqual(d.trip?.kindUnsaid, true, "照新的設定重排，還是沒選過")
+        _ = reshuffleCurrent(&d)
+        XCTAssertEqual(d.trip?.kindUnsaid, true, "換一版，還是沒選過")
+        // 在「我」選了情侶，再照那一套重排：這趟就是情侶
+        let snap: UndoSnap = undoSnap(d, swap: false)
+        switchKind(&d, .couple)
+        XCTAssertEqual(d.trip?.kindUnsaid, true, "只換平常的我，這趟沒動")
+        _ = replanCurrent(&d)
+        XCTAssertNil(d.trip?.kindUnsaid)
+        XCTAssertEqual(kindLine(try XCTUnwrap(d.trip)), "這趟是情侶。")
+        applyUndo(&d, snap)
+        XCTAssertEqual(d.trip?.kindUnsaid, true)
+        XCTAssertEqual(kindLine(try XCTUnwrap(d.trip)), "")
+    }
+
+    func test沒選跟誰去_切去別趟再回來_照舊換回那一套() throws {
+        var d: AppState = unsaid()
+        shelveCurrent(&d)
+        switchKind(&d, .family)
+        d.settings.pace = .fast
+        d.trip = plan("B", "2027-03-10", .family, d.settings)
+        syncAIUsed(&d)
+        let back: String = try shelfId(d, "沒選")
+        openShelved(&d, back)
+        XCTAssertEqual(d.kind, .solo)
+        XCTAssertEqual(d.settings.pace, .slow)
+        XCTAssertEqual(d.trip?.kindUnsaid, true)
+    }
+
     func test每一種旅行都有先幫忙選的人數_而且是表單上有的那幾顆() {
         for k in TripKind.allCases {
             let n: Int? = TRIP_KIND_PEOPLE[k]

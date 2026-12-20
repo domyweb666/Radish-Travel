@@ -111,6 +111,10 @@ final class FormQCUITests: RadishUITestCase {
         row.tap()
         seeText("五星級飯店")
         seeText("便宜就好（青旅、民宿）")
+        // 單選清單：選中的剛好一列，VoiceOver 念得出來
+        let options: XCUIElementQuery = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "一晚大約"))
+        let picked: Int = options.allElementsBoundByIndex.filter { (x: XCUIElement) -> Bool in x.isSelected }.count
+        XCTAssertEqual(picked, 1, "住宿偏好應該剛好一列是選中的")
         shot("住宿偏好-選項")
     }
 }

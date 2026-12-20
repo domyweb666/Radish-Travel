@@ -212,28 +212,22 @@ struct MeScreen: View {
     /// 旅遊類型：個人遊、親子遊、情侶、朋友多人各一套平常的我，選哪一種下面就是那一套，整個 app 也照那一套。
     /// 換了不給「復原」：提示條的復原退不回這一步（審查 #87），再點一次原本那種就回來了
     /// 換了不會改這趟是哪一種（switchKind 只動 kind 和 settings，這趟照自己那一套，見 tripOwnSettings），
-    /// 所以這趟跟現在這一種不同時，灰字和提示條都講清楚這趟排好的站沒動。
+    /// 所以這趟跟現在這一種不同時，灰字和提示條都講清楚這趟排好的站沒動（字在 TripKind.swift）。
+    /// 開一趟時沒選跟誰去的，不講這趟是哪一種。
     /// 不講「之後開一趟照這套排」：開一趟的表單可以另選類型（StartTrip 會 switchKind）；
     /// 也不講「還是照某一套排」：舊檔這趟沒記類型時，tripOwnSettings 回的是現在這一套，換一版會照新的
     private var kindSection: some View {
         let now: TripKind = store.s.kind
-        let tripKind: String? = store.s.trip.map { (t: Trip) -> String in
-            let own: TripKind = t.kind ?? TripKind.solo
-            if own == now { return "這趟是\(TRIP_KIND[need: own])。" }
-            return "這趟是\(TRIP_KIND[need: own])，排好的站沒有跟著換。"
-        }
+        let tripKind: String? = store.s.trip.flatMap { (t: Trip) -> String? in tripKindNote(now, t) }
         return DomySection("旅遊類型", footer: tripKind) {
             ChipRow {
                 ForEach(TripKind.allCases, id: \.self) { (k: TripKind) in
-                    Chip(TRIP_KIND[need: k], selected: now == k) {
+                    Chip(TRIP_KIND[need: k], selected: now == k, onSurface: true) {
                         if k == now { return }
                         Haptic.select()
                         store.act(undoable: false) { (d: inout AppState) -> String? in
                             guard switchKind(&d, k) else { return nil }
-                            guard let t = d.trip, (t.kind ?? TripKind.solo) != k else {
-                                return "換成\(TRIP_KIND[need: k])那一套。"
-                            }
-                            return "換成\(TRIP_KIND[need: k])那一套。這趟還是\(TRIP_KIND[need: t.kind ?? TripKind.solo])，排好的站沒動。"
+                            return kindSwitchedText(k, d.trip)
                         }
                     }
                     .accessibilityIdentifier("me-kind-\(k.rawValue)")
@@ -298,8 +292,9 @@ struct MeScreen: View {
 
     /* ---------- 區塊 ---------- */
 
+    /// 住宿偏好不影響排哪幾站（PlanGenerate 不看 stay），灰字要跟點進去那張講的一樣
     private var usualSection: some View {
-        DomySection(TRIP_KIND[need: store.s.kind], footer: "設一次，之後每趟都照這個排。") {
+        DomySection(TRIP_KIND[need: store.s.kind], footer: "設一次，每趟都沿用。住宿偏好不影響排哪幾站。") {
             row("旅行回來想怎樣", purposeText, .purposes)
             row("一天排多滿", MeOptions.label(MeOptions.pace, st.pace), .pace)
             row("吃的偏好", foodText, .food)

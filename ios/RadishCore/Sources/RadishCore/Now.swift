@@ -130,9 +130,25 @@ func closesSoon(_ spans: [String], hour: Int, minute: Int, within: Int = 120) ->
     return at >= next - within
 }
 
+/// 今天的第幾分鐘
+func clockAt(_ c: ChatClock) -> Int {
+    return c.hour * 60 + c.minute
+}
+
+/// 最後入場、末場那一句照現在看是不是過了：過了就在後面接「（過了）」。
+/// 一句裡剛好一個時間才看；好幾個時間、分平日週末或月份的（「平日 22:00 最後點餐」）不知道講的是不是今天，照原句
+func lastLineNow(_ line: String, _ at: Int) -> String {
+    for word in ["平日", "週", "月"] where line.contains(word) { return line }
+    let parts: [String] = line.components(separatedBy: CharacterSet(charactersIn: "0123456789:").inverted)
+    let times: [Int] = parts.compactMap { (x: String) -> Int? in nowClockMinutes(x) }
+    guard times.count == 1, let last = times.first, at >= last else { return line }
+    return line + "（過了）"
+}
+
 /// 下一站卡的今天開放那一行：「今天 9:00 開到 17:30・最後入場 16:30」。
 /// 只在兩種時候有：2 小時內就要關了，或那天有最後入場、末場這類時間；其他時候是 nil（卡上不畫）。
-/// 那天不開、算不出開到幾點（dayOpen 是 nil）也是 nil。最後入場那幾句用資料原句，不自己算
+/// 那天不開、算不出開到幾點（dayOpen 是 nil）也是 nil。最後入場那幾句用資料原句，不自己算；
+/// 現在已經過了的接「（過了）」
 func todayOpenLine(
     _ f: PlaceFact, _ iso: String, _ clock: ChatClock, _ c: SeoulChecked = SeoulChecked.shared
 ) -> String? {
@@ -140,7 +156,9 @@ func todayOpenLine(
     let spans: [String] = dayTimes(f, iso, c) ?? []
     let soon: Bool = closesSoon(spans, hour: clock.hour, minute: clock.minute)
     if !soon && open.last.isEmpty { return nil }
-    let bits: [String] = ["今天 \(open.hours)"] + open.last
+    let at: Int = clockAt(clock)
+    let last: [String] = open.last.map { (x: String) -> String in lastLineNow(x, at) }
+    let bits: [String] = ["今天 \(open.hours)"] + last
     return bits.joined(separator: "・")
 }
 

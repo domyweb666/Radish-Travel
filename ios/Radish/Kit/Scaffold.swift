@@ -358,7 +358,9 @@ private struct NoticeCard: View {
 
     var body: some View {
         HStack(spacing: T.Space.s3) {
+            // 有「復原」時整條的上下不留空（那顆自己有 44 高）；字變兩行時靠這裡的空，才不會貼到上下邊。一行時還是 44 高
             DomyText(notice.text, .subheadline, color: C.surface)
+                .padding(.vertical, notice.canUndo ? T.Space.s2 : 0)
             if notice.canUndo {
                 Button {
                     onUndo()

@@ -27,11 +27,9 @@ func rateFromText(_ own: Bool) -> String {
     return own ? "照你填的匯率算" : "照估的匯率算"
 }
 
-/// 「2026-11-14」→「11/14」。拆不出來就照原樣
+/// 「2026-11-14」→「2026/11/14」，帶年份，跨年才不會看錯。拆不出來就照原樣
 func rateDayText(_ iso: String = EST_RATE_DATE) -> String {
-    let parts: [Int] = iso.components(separatedBy: "-").compactMap { (x: String) -> Int? in Int(x) }
-    guard parts.count == 3 else { return iso }
-    return "\(parts[1])/\(parts[2])"
+    return factYearDay(iso)
 }
 
 /// TS 的 Math.round：.5 往正的方向進位（Swift 的 rounded() 是離 0 遠的方向，負數會不一樣）
@@ -82,6 +80,8 @@ func replanTrip(
     next.pool = old.pool
     // 代購清單也是使用者自己打的，重排不能弄丟
     next.errands = old.errands
+    // 開一趟時沒選跟誰去的照樣記著；這次換成別種排的，就是使用者選過了
+    next.kindUnsaid = d.kind == old.kind ? old.kindUnsaid : nil
     keepPhotos(old, &next)
     return next
 }

@@ -40,8 +40,29 @@ func settingsOf(_ s: AppState, _ kind: TripKind) -> Settings? {
     return s.kindSettings[kind]
 }
 
+/// 使用者自己選過的「跟誰去」。開一趟時沒選（kindUnsaid）、舊檔沒記的是 nil，畫面和 AI 都不講這趟是哪一種。
+/// 照哪一套排、切趟時換哪一套還是看 kind
+func saidKind(_ t: Trip) -> TripKind? {
+    return t.kindUnsaid == true ? nil : t.kind
+}
+
+/// 「我」換了旅遊類型之後提示條的那一句。t 是現在這趟，沒有是 nil
+func kindSwitchedText(_ to: TripKind, _ t: Trip?) -> String {
+    let done: String = "換成\(TRIP_KIND[need: to])那一套。"
+    guard let t, (t.kind ?? TripKind.solo) != to else { return done }
+    guard let own = saidKind(t) else { return done + "這趟排好的站沒動。" }
+    return done + "這趟還是\(TRIP_KIND[need: own])，排好的站沒動。"
+}
+
+/// 「我」的旅遊類型下面那行灰字：這趟是哪一種。沒選過的，跟現在這一套一樣就不用講（nil）
+func tripKindNote(_ now: TripKind, _ t: Trip) -> String? {
+    let same: Bool = (t.kind ?? TripKind.solo) == now
+    guard let own = saidKind(t) else { return same ? nil : "這趟排好的站沒有跟著換。" }
+    return same ? "這趟是\(TRIP_KIND[need: own])。" : "這趟是\(TRIP_KIND[need: own])，排好的站沒有跟著換。"
+}
+
 /// 送給 AI 的一句：這趟是什麼樣的旅行。舊檔、沒選的不講
 func kindLine(_ t: Trip) -> String {
-    guard let k = t.kind else { return "" }
+    guard let k = saidKind(t) else { return "" }
     return "這趟是\(TRIP_KIND[need: k])。"
 }

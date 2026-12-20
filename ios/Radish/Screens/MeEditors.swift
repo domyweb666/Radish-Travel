@@ -133,7 +133,7 @@ struct MePickSheet<V: Hashable>: View {
         SheetScaffold(title, onClose: onClose) {
             DomySection(footer: footer) {
                 ForEach(Array(options.enumerated()), id: \.offset) { _, o in
-                    DomyListRow(meta: o.note, title: o.label, selected: o.v == value) {
+                    DomyListRow(meta: o.note, title: o.label, selected: o.v == value, pick: true) {
                         onPick(o.v)
                         onClose()
                     }
@@ -724,7 +724,7 @@ private struct MeClaudeSheet: View {
 
     var body: some View {
         SheetScaffold("Claude API 金鑰", onClose: close) {
-            DomyText("填了之後，要 AI 幫忙的句子會用這把金鑰直接問 Anthropic 的 Claude（\(CLAUDE_MODEL)），不經過蘿蔔旅行。費用算在這把金鑰的 Anthropic 帳戶，app 不另外收錢。", .body)
+            DomyText("填了之後，要 AI 幫忙的句子會用這把金鑰直接問 Anthropic 的 Claude（\(CLAUDE_MODEL)），不經過蘿蔔旅行。費用算在這把金鑰的 Anthropic 帳號，app 不另外收錢。", .body)
             DomyText("金鑰只存在這支手機的鑰匙圈裡，不會進「複製備份」；換手機要重新填。金鑰到 console.anthropic.com 的 API Keys 建一把。", .footnote, tone: .secondary)
             if store.bridgeSet {
                 DomyText("現在連著電腦，要 AI 的句子會先送到那台電腦。跟電腦斷開之後，才會用這把金鑰。", .footnote, tone: .strong)
@@ -802,7 +802,7 @@ private struct MeClaudeSheet: View {
                         err = "這把金鑰是對的，可是沒有存進手機。等一下再按一次。"
                         return
                     }
-                    err = "金鑰存起來了，但這個 Anthropic 帳戶現在沒有額度，到 console.anthropic.com 儲值之後才問得到。"
+                    err = "金鑰存起來了，但這個 Anthropic 帳號現在沒有額度，到 console.anthropic.com 儲值之後才問得到。"
                 default:
                     err = "沒試成功：\(e.description)。等一下再按一次。"
                 }
