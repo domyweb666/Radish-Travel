@@ -1,4 +1,4 @@
-// 去過的地方（設計稿 QC-0013 C 組「去過 2」）：上面一張地圖卡，每個去過的城市一個點；
+// 去過的地方（設計稿 QC-0013 C 組「去過 2」）：上面一張地圖卡，每個去過的城市一顆蘿蔔，去越多趟越大；
 // 下面照國家、城市分，列出每一趟（左邊只寫趟名，右邊「11/1（日）・10 站」），點了打開去過的那一趟。
 // 2026-12-15 起去過的趟只列在這裡，我的旅行不再放一份。2026-12-11 多米：先照預想的做。
 // 地圖用系統的 Apple 地圖，不另外放國界資料（「去過 3」整國上色要國界資料，之後再說）。
@@ -8,6 +8,44 @@ import SwiftUI
 
 private let WORLD_MAP_H: CGFloat = 220  // domy-ignore: 地圖卡的高度，照設計稿「去過 2」上面那張卡
 private let WORLD_ONE_SPAN: Double = 12  // domy-ignore: 只去過一個城市時看多大一塊（經緯度），看得出在哪一國
+/// 蘿蔔標記三級的倍率（原圖高 28 點，約 34、48、64 點高）。差距要拉開，單看一顆也看得出不是最小的；最大的加上字還放得進地圖卡
+private let WORLD_RADISH_SMALL: CGFloat = 1.2  // domy-ignore: 地圖標記的倍率，只有這裡用
+private let WORLD_RADISH_MEDIUM: CGFloat = 1.7  // domy-ignore: 地圖標記的倍率，只有這裡用
+private let WORLD_RADISH_LARGE: CGFloat = 2.3  // domy-ignore: 地圖標記的倍率，只有這裡用
+
+/// 地圖上的一顆：蘿蔔，下面寫城市名。上面放一塊一樣高的透明字，蘿蔔的正中間才會對在那個城市上
+/// （跟 DayMap 住的地方同一個做法）。不寫趟數，趟數在下面的清單；VoiceOver 會念出來
+private struct WorldRadishMark: View {
+    let city: WorldCity
+
+    private var scale: CGFloat {
+        switch worldRadishSize(city.trips.count) {
+        case .small: return WORLD_RADISH_SMALL
+        case .medium: return WORLD_RADISH_MEDIUM
+        case .large: return WORLD_RADISH_LARGE
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: T.Space.s1) {
+            tag.hidden()
+            // 一律用橘蘿蔔：白蘿蔔在淺色地圖上看不清楚，而且白的是大站的意思
+            Radish(size: .S, scale: scale)
+            tag
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(worldCityLine(city))
+        .accessibilityIdentifier("world-radish-\(city.info.key)")
+    }
+
+    private var tag: some View {
+        DomyText(city.info.name, .caption, weight: .semibold, lines: 1)
+            .fixedSize()
+            .padding(.horizontal, T.Space.s1 + T.Space.s1 / 2)
+            .padding(.vertical, T.Space.s1 / 2)
+            .background(C.surface, in: Capsule())
+    }
+}
 
 struct WorldScreen: View {
     @Environment(AppStore.self) private var store
@@ -29,7 +67,11 @@ struct WorldScreen: View {
                 DomyText(worldLine(list), .subheadline, tone: .secondary)
                     .padding(.top, -T.Space.s4)
                     .accessibilityIdentifier("world-line")
-                mapCard
+                VStack(alignment: .leading, spacing: T.Space.s3) {
+                    mapCard
+                    DomyText("蘿蔔越大，去過越多趟。", .footnote, tone: .secondary)
+                        .accessibilityIdentifier("world-radish-note")
+                }
                 ForEach(list, id: \.name) { (country: WorldCountry) in
                     // 這個國家只去過一個城市，前面就不加「首爾・」
                     let one: Bool = country.cities.count == 1
@@ -70,13 +112,21 @@ struct WorldScreen: View {
         let shape = RoundedRectangle(cornerRadius: T.Radius.xl, style: .continuous)
         return Map(initialPosition: camera) {
             ForEach(cities, id: \.info.key) { (c: WorldCity) in
-                Marker(c.info.name, coordinate: CLLocationCoordinate2D(latitude: c.info.lat, longitude: c.info.lng))
-                    .tint(C.accent)
+                // 城市名自己畫在蘿蔔下面，系統的名字收起來。系統那個名字給 VoiceOver 的句子，念到哪一層都一樣
+                Annotation(
+                    worldCityLine(c),
+                    coordinate: CLLocationCoordinate2D(latitude: c.info.lat, longitude: c.info.lng)
+                ) {
+                    WorldRadishMark(city: c)
+                }
+                .annotationTitles(.hidden)
             }
         }
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
         .frame(height: WORLD_MAP_H)
         .clipShape(shape)
+        // 地圖當一個容器：念得到整句，也走得進去念每一顆蘿蔔
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(worldLine(list))
         .accessibilityIdentifier("world-map")
     }

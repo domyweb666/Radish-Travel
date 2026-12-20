@@ -1,4 +1,4 @@
-// 去過的地方：照國家、城市分組列每一趟，地圖上一個城市一個點。
+// 去過的地方：照國家、城市分組列每一趟，地圖上一個城市一顆蘿蔔。
 // 設計稿 QC-0013 C 組「去過 2」（地圖一張卡在上，下面照國家、城市分組）。2026-12-11 多米：先照預想的做。
 // 現在只有首爾，城市資料表先放首爾；之後開其他城市，在 CITY 加一列就好。
 // 算「去過」的：收起來的旅行（去過的旅行），加上現在這趟已經拔起來的站。
@@ -12,7 +12,7 @@ struct CityInfo: Hashable, Sendable {
     let lng: Double
 }
 
-/// 城市資料表。座標是市中心，地圖上那個城市的點放這裡
+/// 城市資料表。座標是市中心，地圖上那個城市的蘿蔔放這裡
 let CITY: [String: CityInfo] = [
     "seoul": CityInfo(key: "seoul", name: "首爾", country: "韓國", lat: 37.5665, lng: 126.9780),
 ]
@@ -100,4 +100,22 @@ func worldLine(_ list: [WorldCountry]) -> String {
         n + c.cities.reduce(0) { (m: Int, x: WorldCity) -> Int in m + x.trips.count }
     }
     return "去過 \(list.count) 個國家、\(cities) 個城市，共 \(trips) 趟"
+}
+
+/// 地圖上那顆蘿蔔多大：去過 1 趟、2 趟、3 趟以上。只看去過幾趟，不看隔多久，所以放著不會變小。
+/// 到 3 趟就是最大，再去也不會更大
+enum WorldRadishSize: Hashable, Sendable {
+    case small
+    case medium
+    case large
+}
+
+func worldRadishSize(_ trips: Int) -> WorldRadishSize {
+    if trips >= 3 { return .large }
+    return trips == 2 ? .medium : .small
+}
+
+/// 地圖上那顆蘿蔔給 VoiceOver 念的。例：首爾，去過 2 趟
+func worldCityLine(_ c: WorldCity) -> String {
+    return "\(c.info.name)，去過 \(c.trips.count) 趟"
 }
