@@ -33,9 +33,10 @@ on:
 permissions:
   contents: read
 
-# 手動只跑部分 UI 測試（only_testing 有填）跟推送觸發的整輪分開排，不會互相取消
+# 手動只跑部分 UI 測試（only_testing 有填）跟推送觸發的整輪分開排，不會互相取消。
+# 錄影的用固定名字：一次點很多條測試時，整串名字塞進來會太長，整輪直接失敗
 concurrency:
-  group: ios-check-${{ github.ref }}-${{ inputs.only_testing || 'all' }}-${{ inputs.reduce_motion && 'still' || 'motion' }}${{ inputs.record && '-record' || '' }}
+  group: ios-check-${{ github.ref }}-${{ inputs.record && 'record' || inputs.only_testing || 'all' }}-${{ inputs.reduce_motion && 'still' || 'motion' }}
   cancel-in-progress: true
 
 jobs:
