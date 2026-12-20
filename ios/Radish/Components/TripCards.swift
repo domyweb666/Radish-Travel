@@ -20,18 +20,13 @@ enum PlannedSeen {
     }
 }
 
-/// 按「換一版」之後蘿蔔人想多久，再回去歡呼
-private let thinkSeconds: Double = 0.6  // 蘿蔔人換動作的時間，不是畫面的動畫曲線
-
 /// 一行寫這一版是誰排的，右邊「換一版」（同樣條件洗牌重排）和「回去改條件」（回到開一趟，剛剛填的都留著），兩顆都可以復原。
 /// 下面看情況多一行：開一趟時寫的那句現在怎樣（還沒送、又送得出去才放「到問 AI 旅程送出」）、有幾站要先訂。
-/// 只在出發前、這一版還沒動過時出現；改過一站、關掉 app 再開，就不出現了。
-/// 蘿蔔人在旁邊歡呼，按「換一版」的當下想一下再回來歡呼。它是裝飾，放不下就不畫
+/// 只在出發前、這一版還沒動過時出現；改過一站、關掉 app 再開，就不出現了
 struct PlannedCard: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
     @Environment(\.accessibilityReduceMotion) private var reduceMotion: Bool
-    @State private var buddy: BuddyBurst = BuddyBurst(.cheer)
     private let trip: Trip
     /// 換一版時，正在看的那一天怎麼翻（TripScreenParts.swift）
     private let flip: PlanFlip
@@ -75,29 +70,14 @@ struct PlannedCard: View {
         // 沒接 AI、那句先存著：下面那行已經講了沒接 AI，這行不再寫一次「沒有問 AI」
         let head: String = (held && !canSend && trip.planBy != .ai) ? "手機排的" : text.head
         return Card {
-            // 放得下就一行：蘿蔔人、字、兩顆在右。放不下，兩顆換到字的下一行，蘿蔔人站在這兩行旁邊，不另外佔一行；
-            // 字級大到連這樣都放不下，就不畫蘿蔔人；兩顆並排也放不下，再上下排
+            // 放得下就一行：字在左、兩顆在右。字級大到放不下，兩顆換到下一行；兩顆並排也放不下，再上下排
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: 0) {
-                    RadishBuddy(action: buddy.action, size: T.Size.row)
-                        // 跟右邊的按鈕一樣縮高度，人照畫，卡不會變厚
-                        .padding(.vertical, -T.Space.s3)
-                        .padding(.trailing, T.Space.s3)
                     DomyText(head, .footnote, tone: .secondary, lines: 1)
                         .fillLeading()
                     headButtons
                         // 高度只縮按鈕的：卡只有這一行時，上下不會比別的卡厚
                         .padding(.vertical, -T.Space.s2)
-                }
-                HStack(alignment: .center, spacing: T.Space.s3) {
-                    RadishBuddy(action: buddy.action, size: BUDDY_SIZE.card)
-                        .padding(.vertical, -T.Space.s2)
-                    VStack(alignment: .leading, spacing: 0) {
-                        DomyText(head, .footnote, tone: .secondary)
-                        headButtons
-                            .padding(.leading, -T.Space.s4)
-                    }
-                    .fillLeading()
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     DomyText(head, .footnote, tone: .secondary)
@@ -184,9 +164,6 @@ struct PlannedCard: View {
     /// 開著「減少動態效果」就不翻，直接換
     private func shuffle() {
         guard let now = store.s.trip else { return }
-        if !reduceMotion {
-            buddy.play(.think, seconds: thinkSeconds)
-        }
         let done: Bool = flip.run(now, store.marks, day: reduceMotion ? nil : day) { () -> Bool in
             return store.shufflePlan()
         }

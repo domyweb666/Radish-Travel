@@ -277,8 +277,6 @@ struct RadishBuddy: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion: Bool
     @State private var st: BuddyClock = BuddyClock()
-    /// 捲出畫面就停，不用一直重畫看不到的動作。不在捲動頁裡的不會變，照常播
-    @State private var visible: Bool = true
 
     init(action: BuddyAction = .idle, dir: PointDir = .right, size: CGFloat = BUDDY_SIZE.card, crop: BuddyCrop = .full) {
         self.action = action
@@ -304,15 +302,12 @@ struct RadishBuddy: View {
             if reduceMotion {
                 figure(st.still(action, dir))
             } else {
-                TimelineView(.animation(minimumInterval: FRAME, paused: !visible)) { timeline in
+                TimelineView(.animation(minimumInterval: FRAME, paused: false)) { timeline in
                     figure(st.tick(timeline.date, action, dir))
                 }
             }
         }
         .frame(width: w, height: size)
-        .onScrollVisibilityChange(threshold: 0.01) { (now: Bool) in
-            visible = now
-        }
         .accessibilityHidden(true)
     }
 }

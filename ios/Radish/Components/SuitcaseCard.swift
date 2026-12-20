@@ -29,7 +29,7 @@ struct SuitcaseCard: View {
         _before = State(initialValue: box.items.count)
     }
 
-    /// 輔助字級：一列只放一樣，也不畫蘿蔔人
+    /// 輔助字級：一列只放一樣
     private var big: Bool {
         return typeSize.isAccessibilitySize
     }
@@ -47,11 +47,6 @@ struct SuitcaseCard: View {
         return box.items.map { (x: SuitcaseItem) -> String in x.id }
     }
 
-    /// 蘿蔔人揮手的兩種時候：清單上的都做完了，或要先訂的都標訂好了
-    private var happy: Bool {
-        return box.allDone || box.booksDone
-    }
-
     private var title: String {
         if box.allDone { return recheck ? "清單上的都做完了" : "可以出發了" }
         if box.booksDone { return "要先訂的都訂好了" }
@@ -62,8 +57,6 @@ struct SuitcaseCard: View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
             DomyText(title, .title3)
                 .padding(.leading, T.Space.s1)
-                // 右邊那一塊是蘿蔔人的頭，字不要伸過去
-                .padding(.trailing, happy && !big ? BUDDY_SIZE.card : 0)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("suitcase-title")
             suitcase
@@ -128,16 +121,7 @@ struct SuitcaseCard: View {
                 .padding([.top, .horizontal], T.Space.s2)
             }
             .frame(height: T.Space.s8)
-            .overlay(alignment: .bottomTrailing) { buddy }
             .padding(.horizontal, T.Space.s3)
-    }
-
-    /// 站在箱身後面，頭在標題右邊，不多佔一行。捲出畫面就不畫，不用一直重畫看不到的動作
-    @ViewBuilder private var buddy: some View {
-        if happy && !big && visible {
-            RadishBuddy(action: .wave, size: BUDDY_SIZE.card)
-                .padding(.trailing, T.Space.s5)
-        }
     }
 
     private var shell: some View {

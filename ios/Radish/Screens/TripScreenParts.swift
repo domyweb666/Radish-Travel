@@ -968,7 +968,6 @@ func troubleDays(_ trip: Trip, _ phase: Phase?) -> Set<Int> {
 /// 手機算得出移到哪裡（stopFix）就寫狀況、為什麼可行、「手機算的」和一顆「移到第 2 天晚上」，按了直接移、可以復原；
 /// 算不出才開移站半頁；歇業的只能點進那一站看。取代原本 StopFacts.swift 的 DayShutBanner（那一份留著沒動）。
 /// 識別碼沿用 day-closed-第幾天，掛在整塊上。
-/// 第一塊旁邊一個聳肩的蘿蔔人（裝飾）；那一塊的按鈕會被擠到截字時就不畫
 struct DayFixBanner: View {
     let trip: Trip
     let day: Int
@@ -976,8 +975,6 @@ struct DayFixBanner: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
     @Environment(Nav.self) private var nav
-    /// 修法那一塊最少要多寬，按鈕的「移到第 2 天晚上」和旁邊的「手機算的」才放得下。跟著字級放大
-    @ScaledMetric(relativeTo: .headline) private var blockWidth: CGFloat = 260  // domy-ignore: 照最長的按鈕字量的
 
     init(trip: Trip, day: Int) {
         self.trip = trip
@@ -995,28 +992,11 @@ struct DayFixBanner: View {
         if !list.isEmpty {
             VStack(alignment: .leading, spacing: T.Space.s2) {
                 ForEach(list) { (x: DayTrouble) in
-                    if x.id == list.first?.id {
-                        firstBlock(x)
-                    } else {
-                        block(x, first: false)
-                    }
+                    block(x, first: x.id == list.first?.id)
                 }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("day-closed-\(day)")
-        }
-    }
-
-    /// 第一塊：放得下就在右邊加一個聳肩的蘿蔔人，放不下只有那一塊
-    private func firstBlock(_ x: DayTrouble) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: T.Space.s3) {
-                // 狀況那行字會換行，不能拿它一行排完的寬度去比，所以用 blockWidth 當這一塊的寬
-                block(x, first: true)
-                    .frame(idealWidth: blockWidth, maxWidth: .infinity)
-                RadishBuddy(action: .shrug, size: BUDDY_SIZE.card)
-            }
-            block(x, first: true)
         }
     }
 

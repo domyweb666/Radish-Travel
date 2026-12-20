@@ -1,7 +1,7 @@
 import XCTest
 
 /// 手感修正七項（2026-12-20，.uiux/08-手感修正-2026-12-20/做法與分工.md）：
-/// 換一版、AI 改到的站、行李箱、蘿蔔人、今日的小路、這趟的回顧、世界地圖的蘿蔔。
+/// 換一版、AI 改到的站、行李箱、有站不開、今日的小路、這趟的回顧、世界地圖的蘿蔔。
 /// 這裡看的是演完之後的結果和下一步按不按得到。動畫順不順、震動對不對要真機看。
 /// 規則（標哪幾站、放進幾件、回顧的數字、蘿蔔分幾級）在 RadishCore 的單元測試。
 final class FeelUITests: SceneUITestCase {
@@ -35,7 +35,7 @@ final class FeelUITests: SceneUITestCase {
         XCTAssertTrue(isGone, "\(id) 應該收掉了", file: file, line: line)
     }
 
-    /* ---------- 1. 換一版、4. 剛排好的蘿蔔人 ---------- */
+    /* ---------- 1. 換一版 ---------- */
 
     func test01換一版標出換了哪幾站_復原就收掉() {
         openScene("plan")
@@ -125,7 +125,7 @@ final class FeelUITests: SceneUITestCase {
         shot("行李箱-拿出來")
     }
 
-    /// 要先訂的都標訂好：標題換一句，蘿蔔人揮手。其他的還沒做，不說可以出發了
+    /// 要先訂的都標訂好：標題換一句。其他的還沒做，不說可以出發了
     func test15行李箱_要先訂的都訂好了() {
         openScene("book-booked")
         openGuide("檢查這趟")
