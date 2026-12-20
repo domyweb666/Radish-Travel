@@ -5,6 +5,7 @@
 // 2026-12-15（.uiux/07-實用與體驗 P7）：最上面一張白卡寫還剩什麼，「到時候提醒我」是卡裡的開關；
 // 過了公告期限要再查的事頂在最上面，帶「打開官方頁」；旅途中過了那天的要先訂收成一行。
 // 2026-12-20（手感修正第 2 項）：出發前最上面多一個行李箱（Components/SuitcaseCard.swift），要再查的急事還是排在它前面。
+// 2026-12-21（.uiux/09-出發前任務線）：出發前那張白卡不數還剩幾件，改寫先辦哪三件、哪天前（prepSteps，RadishCore/JourneyPrep.swift）。
 import SwiftUI
 
 /// 出發前：還剩什麼、要先訂的、要辦的事、行李要帶的、不能帶進韓國的
@@ -184,6 +185,7 @@ struct PrepBefore: View {
                 .fillLeading()
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("check-summary")
+                stepList(trip)
                 if let first = firstReminder {
                     Hairline()
                     remindRow(remindWhen(first))
@@ -206,20 +208,40 @@ struct PrepBefore: View {
         }
     }
 
-    /// 「還沒標訂好 6 站・要辦 8 件・要帶 4 件」。旅途中只寫站數；回來之後不寫
+    /// 旅途中只寫「還沒標訂好 6 站」；出發前還有要辦的就不寫，下面列先辦哪幾件（stepList）；回來之後不寫
     private func summaryLeft(_ trip: Trip) -> String? {
         guard let phase = store.phase, phase != Phase.done else { return nil }
         let left: CheckLeft = checkLeft(trip, store.s.checks, today: tripToday)
-        var bits: [String] = []
-        if left.stops > 0 { bits.append("還沒標訂好 \(left.stops) 站") }
-        if !traveling {
-            if left.todo > 0 { bits.append("要辦 \(left.todo) 件") }
-            if left.pack > 0 { bits.append("要帶 \(left.pack) 件") }
+        if traveling {
+            return left.stops > 0 ? "還沒標訂好 \(left.stops) 站" : "要訂的都好了"
         }
-        if bits.isEmpty {
-            return traveling ? "要訂的都好了" : "要訂的、要辦的都好了"
+        let clear: Bool = left.stops == 0 && left.todo == 0 && left.pack == 0
+        return clear ? "要訂的、要辦的都好了" : nil
+    }
+
+    /// 先辦這幾件：最多三件，每件寫哪天開賣、哪天前。只是看的，打勾、標訂好在下面。出發之後、都辦好了不畫
+    @ViewBuilder private func stepList(_ trip: Trip) -> some View {
+        let steps: [PrepStep] =
+            traveling
+            ? [] : Array(prepSteps(trip, store.s.checks, tripToday, now: tripNowDate).prefix(PREP_STEPS_SHOWN))
+        if !steps.isEmpty {
+            VStack(alignment: .leading, spacing: T.Space.s2) {
+                DomyText("先辦這幾件", .footnote, tone: .secondary)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(steps, id: \.id) { (x: PrepStep) in
+                    VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
+                        DomyText(x.title, .subheadline, weight: .semibold)
+                        DomyText(x.when, .subheadline, tone: .secondary)
+                    }
+                    .fillLeading()
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("check-next-\(x.id)")
+                }
+            }
+            .fillLeading()
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("check-next")
         }
-        return bits.joined(separator: "・")
     }
 
     /// 系統的開關，下面一行寫第一則（出發後寫下一則）什麼時候
@@ -351,14 +373,11 @@ struct PrepBefore: View {
         }
     }
 
+    /// 標題不寫做了幾件（2026-12-21 起，出發前也不寫）：只數做好的，在行李箱上
     @ViewBuilder private func checklist(_ title: String, _ group: CheckGroup) -> some View {
         let rows: [CheckItem] = items(group)
-        let todo: [CheckItem] = actionable(group)
-        let done: Int = todo.filter { (r: CheckItem) -> Bool in isChecked(r.id) }.count
-        // 出發之後不寫做了幾件，免得看起來像沒做完
-        let head: String = traveling ? title : "\(title)　\(done)／\(todo.count)"
         let facts: [Fact] = rows.map { (r: CheckItem) -> Fact in prepFact(r, trip?.start) }
-        PrepSection(head, hint: prepMixedHint(facts)) {
+        PrepSection(title, hint: prepMixedHint(facts)) {
             ForEach(rows, id: \.id) { (r: CheckItem) in
                 if infoOnly(r) {
                     infoItem(r)

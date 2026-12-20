@@ -88,7 +88,7 @@ func suitcaseHint(_ s: Suitcase) -> String {
 }
 
 /// 站名後面括號裡的說明不寫進箱子：「明洞的名店韓定食（挑一間）」只留前面
-private func suitcaseStopName(_ name: String) -> String {
+func suitcaseStopName(_ name: String) -> String {
     let head: String = name.components(separatedBy: "（").first ?? name
     return head.isEmpty ? name : head
 }

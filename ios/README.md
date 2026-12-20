@@ -26,7 +26,7 @@ bash ios/tools/watch-check.sh
 | 路徑 | 內容 |
 |---|---|
 | `project.yml` | XcodeGen 的專案定義。Xcode 專案檔不進 git，CI 每次重新產生。加 Swift 檔不用改這裡 |
-| `RadishCore/Sources/RadishCore/` | 資料型別和規則：排行程、喜好、花費、提醒、對話、地圖網頁、核對資料（`SeoulFacts`）、要先訂（`Book`）。只用 Foundation |
+| `RadishCore/Sources/RadishCore/` | 資料型別和規則：排行程、喜好、花費、提醒、對話、地圖網頁、出發前先辦哪幾件（`JourneyPrep`）、核對資料（`SeoulFacts`）、要先訂（`Book`）。只用 Foundation |
 | `RadishCore/Sources/RadishCore/Resources/seoul.json` | 首爾資料包，從 `mobile/src/data/seoul.ts` 轉出來的，裡面的須知和票價沒核對。p52 到 p56（路邊和市場的店）是 SwiftUI 版才加的，`export-seoul.ts` 轉的時候接在最後面 |
 | `RadishCore/Sources/RadishCore/Resources/seoul-checked.json` | 首爾的核對資料，疊在 `seoul.json` 上面，看下面「核對資料」 |
 | `RadishCore/Tests/` | 規則的測試。從 `mobile/tests/` 搬來的，加上 SwiftUI 版之後才有的（跟 AI 講、同意、句數、復原、開一趟寫的那句、核對資料、休館、要先訂、長行程） |
@@ -34,10 +34,10 @@ bash ios/tools/watch-check.sh
 | `Radish/Kit/` | Domy Design 的 SwiftUI 元件、蘿蔔橘（`Theme.swift`）、圖示、蘿蔔和蘿蔔人 |
 | `Radish/Screens/` | 這趟、問 AI（`AskScreen`）、旅行、開一趟；推進頁：檢查這趟、須知、花費（`TripPages`）、平常的我（`MeScreen`）、一站（`StopScreen`）、去過的那一趟（`VisitedScreen`） |
 | `Radish/Sheets/` | 半頁：剛剛那一則、路線、附近、移到別的時段、自己加一站（打店名會比對 app 資料包、再問 Apple 地圖）、更多、行程設定 |
-| `Radish/Components/` | 講的那一列（`TalkBar`）、剛排好的卡（`TripCards`）、回來後的卡（`DoneCard`）、這趟的回顧（`HarvestSheet`）、行李箱（`SuitcaseCard`）、今日那條路（`TodayPath`）、表單、月曆、拔蘿蔔動畫、給司機看、過敏告知卡、一站頁的開放／怎麼訂／來源（`StopFacts`） |
+| `Radish/Components/` | 講的那一列（`TalkBar`）、剛排好的卡（`TripCards`）、回來後的卡（`DoneCard`）、這趟的回顧（`HarvestSheet`）、行李箱（`SuitcaseCard`）、抵達那天用得到的（`TodayReadyCard`）、今日那條路（`TodayPath`）、表單、月曆、拔蘿蔔動畫、給司機看、過敏告知卡、一站頁的開放／怎麼訂／來源（`StopFacts`） |
 | `Radish/IO/` | 照片、本機通知、外部地圖、分享 |
 | `Packages/UpdateNotice/` | 更新提示：App Store 有新版本時提醒、更新後的新功能頁。跟白菜記帳同一份，怎麼運作、怎麼搬到別款 app 看裡面的 README。蘿蔔旅行的接線在 `Radish/App/UpdateNoticeSetup.swift` |
-| `RadishUITests/` | 截圖的測試：主流程 `FlowUITests`、一個畫面一條的 `SceneUITests`、手感七項的 `FeelUITests` |
+| `RadishUITests/` | 截圖的測試：主流程 `FlowUITests`、一個畫面一條的 `SceneUITests`、手感七項的 `FeelUITests`、出發前到回來每個時刻的 `JourneyPrepUITests` |
 | `tools/` | 轉資料、檢查寫死數值、等 CI 的腳本；`scan-street-dinner.mjs` 用 node 照搬排行程的規則，數只吃路邊的人有幾個晚上空著 |
 
 `RadishCore` 的原始碼是直接編進 app 的，跟 app 同一個模組。`Package.swift` 只給 Linux 上跑測試用。

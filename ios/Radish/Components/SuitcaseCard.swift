@@ -7,6 +7,27 @@
 // 裡面先用看不見的格子撐滿，東西放進去、拿出來、剛好做完，高度都一樣。
 import SwiftUI
 
+/// 箱子裡每一樣的圖示。今日抵達那天的小卡、下一站卡的「訂好了」用同一組，看得出是同一樣東西
+func suitcaseSymbol(_ kind: SuitcaseKind) -> String {
+    switch kind {
+    case .ticket: return "ticket"
+    case .meal: return "fork.knife"
+    case .card: return "person.text.rectangle"
+    case .passport: return "book.closed"
+    case .sim: return "simcard"
+    case .insurance: return "umbrella"
+    case .money: return "banknote"
+    case .transit: return "creditcard"
+    case .map: return "map"
+    case .mail: return "envelope"
+    case .plug: return "powerplug"
+    case .battery: return "battery.100"
+    case .medicine: return "pills"
+    case .clothes: return "tshirt"
+    case .other: return "checkmark"
+    }
+}
+
 struct SuitcaseCard: View {
     let box: Suitcase
     /// 上面還有一條要再查一次的（休館、班次）。有的話全部做完也不寫可以出發了
@@ -211,7 +232,7 @@ struct SuitcaseCard: View {
 
     private func cell(_ x: SuitcaseItem) -> some View {
         HStack(spacing: T.Space.s2) {
-            Image(systemName: symbol(x.kind))
+            Image(systemName: suitcaseSymbol(x.kind))
                 .font(T.TypeScale.subheadline.font)
                 .foregroundStyle(C.strong)
                 .frame(minWidth: T.Space.s6)
@@ -221,26 +242,6 @@ struct SuitcaseCard: View {
             }
         }
         .fillLeading()
-    }
-
-    private func symbol(_ kind: SuitcaseKind) -> String {
-        switch kind {
-        case .ticket: return "ticket"
-        case .meal: return "fork.knife"
-        case .card: return "person.text.rectangle"
-        case .passport: return "book.closed"
-        case .sim: return "simcard"
-        case .insurance: return "umbrella"
-        case .money: return "banknote"
-        case .transit: return "creditcard"
-        case .map: return "map"
-        case .mail: return "envelope"
-        case .plug: return "powerplug"
-        case .battery: return "battery.100"
-        case .medicine: return "pills"
-        case .clothes: return "tshirt"
-        case .other: return "checkmark"
-        }
     }
 
     /* ---------- 箱子前面那一條：放進幾件 ---------- */

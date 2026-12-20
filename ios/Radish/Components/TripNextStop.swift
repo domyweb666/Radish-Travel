@@ -240,7 +240,7 @@ struct TripNextStop: View {
     }
 
     /// 要先訂、還沒標訂好才畫：一句狀況（有網路票賣到哪天就接在後面），右邊小字鈕「標訂好」。
-    /// 標訂好走 store.markBooked，提示條上能復原
+    /// 標訂好走 store.markBooked，提示條上能復原。標了之後同一個位置換成票券圖示和「訂好了」（2026-12-21）
     @ViewBuilder
     private func bookLine(_ it: Stop) -> some View {
         if needsBook(it) && store.s.checks[bookKey(it.id)] != true {
@@ -261,6 +261,17 @@ struct TripNextStop: View {
                 .accessibilityLabel("\(it.n)，標成訂好了")
                 .accessibilityIdentifier("next-booked")
             }
+        } else if stopBooked(it, store.s.checks) {
+            HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
+                Image(systemName: suitcaseSymbol(.ticket))
+                    .font(T.TypeScale.subheadline.font)
+                    .foregroundStyle(C.strong)
+                DomyText("訂好了", .subheadline, tone: .strong)
+                    .fillLeading()
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("你標了訂好了")
+            .accessibilityIdentifier("next-ready")
         }
     }
 

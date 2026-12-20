@@ -104,6 +104,12 @@
             case "book-ready": return checked(bookTrip(), all: true)
             // 全部做完，但三天後出發、有一站沒有核對資料：上面有再查一次，不寫可以出發了
             case "book-recheck": return checked(noBookTrip(from: 3), all: true)
+            // 出發前任務線（2026-12-21）：明天出發、什麼都還沒打勾；同一趟全部辦好了，抵達那天、第 2 天、最後一天、回來後
+            case "prep-eve": return eveTrip()
+            case "ready-arrive": return onDay(checked(bookTrip(), all: true), 1)
+            case "ready-next": return onDay(checked(bookTrip(), all: true), 2)
+            case "ready-last": return onDay(checked(bookTrip(), all: true), 5)
+            case "ready-done": return onDay(checked(bookTrip(), all: true), 6)
             case "late": return lateTrip()
             case "late-next": return onDay(lateTrip(), 2)
             // 2028 年才到：K-ETA 免申請公告的期限（2027/12/31）過了，檢查這趟最上面要有「再查一次」那一條
@@ -284,6 +290,13 @@
                     d.checks[r.id] = true
                 }
             }
+            return d
+        }
+
+        /// 明天出發，什麼都還沒打勾
+        private static func eveTrip() -> AppState {
+            var d: AppState = start()
+            d.trip = makeTrip(1, 5, d.settings)
             return d
         }
 

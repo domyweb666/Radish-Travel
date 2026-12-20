@@ -31,10 +31,14 @@ func visitedOf(_ t: Trip) -> [BasketItem] {
     return out
 }
 
-/// 跟著一趟走的勾：要先訂的站（b_ 開頭），和電子入境卡（每次入境都要填，上一趟填過不算）。
-/// 其他的（網卡、常用藥）換趟不動
+/// 檢查表每一條的代號
+private let CHECK_IDS: Set<String> = Set(CHECKLIST.map { (r: CheckItem) -> String in r.id })
+
+/// 跟著一趟走的勾：要先訂的站（b_ 開頭），和檢查表的每一條（2026-12-21 起）。
+/// 上一趟買過網卡、換過錢，不能說這一趟也辦好了。認不得的鍵換趟不動。
+/// 舊存檔的檢查表勾不分趟，放在 AppState.checks，就當成現在這趟的
 func checkFollowsTrip(_ key: String) -> Bool {
-    return key.hasPrefix("b_") || key == CARD_ID
+    return key.hasPrefix("b_") || CHECK_IDS.contains(key)
 }
 
 private func tripChecks(_ checks: [String: Bool]) -> [String: Bool] {
@@ -49,7 +53,31 @@ private func otherChecks(_ checks: [String: Bool]) -> [String: Bool] {
     return out
 }
 
+/// 舊存檔、沒有現在這趟：外面的檢查表勾不知道是哪一趟的，第一個開起來的那一趟接手，不能默默清掉。
+/// 要先訂的站不接：在舊版就已經跟著一趟走，留在外面的一定是別趟的
+private func orphanChecks(_ d: AppState) -> [String: Bool] {
+    guard d.trip == nil, d.checksOf == nil else { return [:] }
+    return tripChecks(d.checks).filter { (x: (key: String, value: Bool)) -> Bool in !x.key.hasPrefix("b_") }
+}
+
+/// 開一趟：決定這一趟一開始有哪些勾。要在 d.trip 換成 trip 之前叫。
+/// from 是「回去改條件」原本那一趟的代號（StartDraft.from）：外面留著的就是那一趟的勾時，對使用者是同一趟，
+/// 檢查表全部帶過來，要先訂的只帶新的一版還有的站。真的開新的一趟是空的（舊存檔沒有主人的勾例外，orphanChecks）
+func giveChecks(_ d: inout AppState, to trip: Trip, from: String?) {
+    var out: [String: Bool] = otherChecks(d.checks)
+    if d.trip == nil, let from, d.checksOf == from {
+        let books: Set<String> = Set(allItems(trip).map { (x: Found) -> String in bookKey(x.it.id) })
+        for (k, v) in tripChecks(d.checks) where !k.hasPrefix("b_") || books.contains(k) { out[k] = v }
+    } else {
+        for (k, v) in orphanChecks(d) { out[k] = v }
+    }
+    d.checks = out
+    d.checksOf = nil
+}
+
 private func clearCurrent(_ d: inout AppState, _ keepChecks: Bool = false) {
+    // 勾留著的話，記下是哪一趟的。舊檔的趟可能還沒有代號，記空字串，不會被當成沒有主人
+    d.checksOf = keepChecks ? (d.trip?.id ?? "") : nil
     d.trip = nil
     d.chat = []
     d.debugDay = nil
@@ -245,16 +273,19 @@ func openShelved(_ d: inout AppState, _ id: String) -> String? {
     let found: Int? = d.shelf.firstIndex { (x: Shelved) -> Bool in x.id == id }
     guard let i = found else { return nil }
     let x: Shelved = d.shelf.remove(at: i)
+    let orphans: [String: Bool] = orphanChecks(d)
     shelveCurrent(&d)
-    // 收起來、不要這一版之後，要先訂的打勾還留著（給復原用）。那是上一趟的，不能併進這一趟
+    // 收起來、不要這一版之後，打的勾還留著（給復原用）。那是上一趟的，不能併進這一趟
     let rest: [String: Bool] = otherChecks(d.checks)
     d.checks = rest
     d.trip = x.trip
     d.chat = x.chat
     d.debugDay = x.debugDay
     var merged: [String: Bool] = d.checks
+    for (k, v) in orphans { merged[k] = v }
     for (k, v) in x.checks { merged[k] = v }
     d.checks = merged
+    d.checksOf = nil
     // 那一趟是哪一種旅行，平常的我就換成那一套：畫面上看的、重排、送給 AI 的都照它
     followKind(&d, x.trip.kind)
     return "切到「\(tripTitle(x.trip))・\(fmtDay(x.trip.start))出發」了。"
@@ -698,7 +729,7 @@ func removeFromPool(_ d: inout AppState, _ name: String) -> String? {
 
 /// 改之前的樣子，復原用。只放在記憶體。
 /// 只改這趟的那一步：還原行程（順路清單在裡面）、下次再來、去過的旅行、學到的；對話、打勾不動。
-/// 換掉現在這趟的那一步（切到別趟、開新的一趟、收起來、不要這一版）：連其他排好的、對話、要先訂的打勾一起還原
+/// 換掉現在這趟的那一步（切到別趟、開新的一趟、收起來、不要這一版）：連其他排好的、對話、打的勾一起還原
 struct UndoSnap: Sendable {
     var trip: Trip?
     var seeds: [Seed]
@@ -713,6 +744,8 @@ struct UndoSnap: Sendable {
     var shelf: [Shelved]
     var chat: [ChatMsg]
     var checks: [String: Bool]
+    /// 那時沒有這趟的話，留著的勾是哪一趟的（AppState.checksOf）
+    var checksOf: String? = nil
     var debugDay: Int?
     /// 這一步換掉了現在這趟
     var swap: Bool
@@ -738,7 +771,8 @@ func undoSnap(_ prev: AppState, swap: Bool, mark: String? = nil) -> UndoSnap {
     return UndoSnap(
         trip: prev.trip, seeds: prev.seeds, pool: prev.pool, errands: prev.errands, baskets: prev.baskets,
         settingsDirty: prev.settingsDirty, learned: prev.settings.learned,
-        shelf: prev.shelf, chat: prev.chat, checks: prev.checks, debugDay: prev.debugDay,
+        shelf: prev.shelf, chat: prev.chat, checks: prev.checks, checksOf: prev.checksOf,
+        debugDay: prev.debugDay,
         swap: swap, mark: mark, kind: prev.kind)
 }
 
@@ -860,6 +894,7 @@ private func unswap(_ d: inout AppState, _ snap: UndoSnap) {
     d.shelf = now + shelf
     d.chat = chat
     d.checks = checks
+    d.checksOf = snap.checksOf
     d.debugDay = debugDay
     syncAIUsed(&d)
 }

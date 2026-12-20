@@ -42,7 +42,8 @@ struct StartDraft {
     /// 選好的出發日放到過期了：哪一天。畫面上要講
     var expired: String?
     /// 剛排好那張卡按「回去改條件」帶回來的：原本那一趟的代號（Trip.id）。
-    /// 那一趟復原回來了，這份草稿就清掉（RadishApp.swift 的 DayWatch），下次開一趟不會看到上一趟的條件
+    /// 那一趟復原回來了，這份草稿就清掉（RadishApp.swift 的 DayWatch），下次開一趟不會看到上一趟的條件。
+    /// 再排的時候靠它把那一趟打的勾帶過來（TripActions.swift 的 giveChecks）
     var from: String?
 }
 
@@ -283,6 +284,7 @@ struct StartTrip: View {
         let lean: Lean? = shownLean
         let likes: [Cat] = shownLikes
         let filled: TripFormValue = form
+        let from: String? = store.startDraft.from
         let wish: String? = cleanWish(filled.wish)
         // 沒寫 undoable，提示條不放「復原」；換了一趟，act 照樣會留一步。
         // 有寫那句的話，同一下可能還要升半頁，兩個動畫不要撞在一起
@@ -317,13 +319,10 @@ struct StartTrip: View {
             trip.wish = wish
             // 沒選跟誰去：照現在那一套排，但不講成使用者選的（TripKind.swift 的 saidKind）
             trip.kindUnsaid = filled.kind == nil ? true : nil
+            // 回去改條件再排的是同一趟，打的勾帶過來；開新的一趟是空的
+            giveChecks(&d, to: trip, from: from)
             d.trip = trip
             d.chat = []
-            var kept: [String: Bool] = [:]
-            for (k, v) in d.checks where !checkFollowsTrip(k) {
-                kept[k] = v
-            }
-            d.checks = kept
             d.settingsDirty = false
             d.debugDay = nil
             // 第一趟剛答完四題、選的那一種還沒有自己的一套：只說排好了

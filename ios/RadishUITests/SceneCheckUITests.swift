@@ -36,10 +36,10 @@ final class SceneCheckUITests: SceneUITestCase {
     func test29檢查這趟要先訂的() {
         openScene("book")
         openGuide("檢查這趟")
-        // 最上面一張卡：還有幾天出發、還剩什麼；提醒是卡裡的開關
+        // 最上面一張卡：還有幾天出發、先辦哪幾件（2026-12-21 起不寫還剩幾件）；提醒是卡裡的開關
         let summary: XCUIElement = see("check-summary")
         XCTAssertTrue(summary.label.contains("出發"), "最上面那張卡沒有寫還有幾天出發：\(summary.label)")
-        XCTAssertTrue(summary.label.contains("還沒標訂好"), "最上面那張卡沒有寫還剩幾站：\(summary.label)")
+        XCTAssertTrue(has("check-next"), "最上面那張卡沒有寫先辦哪幾件")
         XCTAssertTrue(has("prep-remind"), "沒有「到時候提醒我」的開關")
         checkShots("檢查這趟-要先訂的", 5)
         // 電子入境卡下面接官方頁

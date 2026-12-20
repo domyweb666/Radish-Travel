@@ -3,6 +3,7 @@
 // 還沒出發：倒數、過期要再查的、還沒訂的、下一則提醒。旅途中：下一站卡（2026-12-15 起只放這裡，Components/TripNextStop.swift）、今天的站（Components/TodayPath.swift）、
 // 今天要訂的、晚上看明天。最後一天：回程。回來之後：去過的。沒有這趟：一顆「開一趟」。現在幾點一律走 nowHour。
 // 規則都是現成的（Remind.swift、Now.swift、Book.swift），這裡只挑今天的出來排。
+// 2026-12-21（.uiux/09-出發前任務線）：前一天提入境卡、抵達那天列打了勾用得到的（Components/TodayReadyCard.swift）、最後一天講行李。規則在 JourneyPrep.swift。
 import SwiftUI
 
 struct TodayScreen: View {
@@ -85,11 +86,17 @@ struct TodayScreen: View {
         // 全都還沒開賣的話，今天訂不了：改講最早哪天開賣
         let bookLine: String =
             notOnSaleLine(trip, store.s.checks, store.today, now: now) ?? "還有 \(unbooked.count) 站要先訂。"
+        // 明天就到、入境卡還沒打勾。前一天（抵達前 2 天）是下面的提醒在講，不重複
+        let card: [String] = cardDueLine(trip, store.s.checks, store.today).map { (x: String) -> [String] in [x] } ?? []
+        // 要先訂的都好了，接下來辦哪一件。有日期的下面的提醒會列，這裡只挑沒有日期的
+        let next: PrepStep? = prepSteps(trip, store.s.checks, store.today, now: now).first { (x: PrepStep) -> Bool in
+            x.on == nil
+        }
         Card(tone: .tint) {
             DomyText(daysToGo <= 1 ? "明天就出發" : "還有 \(daysToGo) 天出發", .title2)
                 .accessibilityIdentifier("today-focus")
             if !late.isEmpty {
-                urgent(late)
+                urgent(late + card)
                 if !unbooked.isEmpty {
                     DomyText(bookLine, .body)
                 }
@@ -98,14 +105,21 @@ struct TodayScreen: View {
                 }
                 .accessibilityIdentifier("today-open-check")
             } else if !unbooked.isEmpty {
-                urgent([bookLine])
+                urgent(card + [bookLine])
                 DomyButton("看要先訂的", fullWidth: true) {
                     nav.push(.check)
                 }
                 .accessibilityIdentifier("today-open-check")
             } else if daysToGo <= 1 {
-                urgent(["行李和證件再看一次。"])
+                urgent(card + ["行李和證件再看一次。"])
                 DomyButton("去檢查這趟", fullWidth: true) {
+                    nav.push(.check)
+                }
+                .accessibilityIdentifier("today-open-check")
+            } else if let next {
+                DomyText(prepTodayLine(trip, next), .body)
+                    .accessibilityIdentifier("today-next-step")
+                DomyButton("去檢查這趟", variant: .secondary, fullWidth: true) {
                     nav.push(.check)
                 }
                 .accessibilityIdentifier("today-open-check")
@@ -142,10 +156,18 @@ struct TodayScreen: View {
             it.id != nextId && dayStops(trip, day).contains { (x: Found) -> Bool in x.it.id == it.id }
         }
         topLine("第 \(day) 天・\(fmtDay(dayISO))\(clockText(now))", id: "today-focus")
+        let ready: [ReadyItem] = arrivalReady(trip, store.s.checks, Phase.trip(day: day), hour: hour)
+        if !ready.isEmpty {
+            TodayReadyCard(items: ready)
+        }
         if last {
             Card(tone: .tint) {
                 DomyText("今天回家", .title2)
                 DomyText("記得退房，去機場的時間留寬一點。", .body)
+                if let bag = homeBagLine(trip, store.s.checks, Phase.trip(day: day)) {
+                    DomyText(bag, .body)
+                        .accessibilityIdentifier("today-home-bag")
+                }
                 DomyButton("看回程須知", variant: .secondary, fullWidth: true) {
                     nav.push(.notes)
                 }

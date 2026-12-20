@@ -342,7 +342,7 @@ struct ChatMsg: Codable, Hashable, Sendable {
     var imgs: [String]?  // 我說的這句附的圖（截圖、照片）的檔名。2026-12-10 加的，舊檔沒有
 }
 
-/// 排好了、先放在一邊的一趟。行程、對話、要先訂的勾選都跟著它
+/// 排好了、先放在一邊的一趟。行程、對話、打的勾（要先訂的、檢查表）都跟著它
 struct Shelved: Codable, Identifiable, Hashable, Sendable {
     var id: String
     var trip: Trip
@@ -377,6 +377,9 @@ struct AppState: Codable, Hashable, Sendable {
     var pool: [String] = []  // 還沒放進哪一趟的順路清單：舊檔不分趟的、不要這一版拿下來的。有了這趟就搬進去（movePool）
     var errands: [Errand] = []  // 還沒放進哪一趟的代購清單：不要這一版拿下來的。有了這趟就搬進去（moveErrands）
     var checks: [String: Bool] = [:]
+    /// 沒有現在這趟時，checks 裡留著的勾是哪一趟的（Trip.id）。不要這一版、收起來時記下。
+    /// 有現在這趟時不看。沒有這趟、這裡又是 nil：2026-12-21 以前的舊檔，檢查表的勾不分趟，第一個開起來的那一趟接手
+    var checksOf: String?
     var chat: [ChatMsg] = []
     var baskets: [Basket] = []
     var settingsDirty: Bool = false  // 設定改過、還沒套到這趟
@@ -401,6 +404,7 @@ extension AppState {
         out.pool = try box.decodeIfPresent([String].self, forKey: .pool) ?? []
         out.errands = try box.decodeIfPresent([Errand].self, forKey: .errands) ?? []
         out.checks = try box.decodeIfPresent([String: Bool].self, forKey: .checks) ?? [:]
+        out.checksOf = try box.decodeIfPresent(String.self, forKey: .checksOf)
         out.chat = try box.decodeIfPresent([ChatMsg].self, forKey: .chat) ?? []
         out.baskets = try box.decodeIfPresent([Basket].self, forKey: .baskets) ?? []
         out.settingsDirty = try box.decodeIfPresent(Bool.self, forKey: .settingsDirty) ?? false
