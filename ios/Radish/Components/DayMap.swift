@@ -3,6 +3,7 @@
 // compact 是這一天的路線（線框 A8）用的矮版：地圖只給看、手指拖不動，手指放在上面往下滑是捲半頁。
 // 要移鏡頭按「我在哪」「看整條路線」，這兩顆是程式改鏡頭，不受拖不動影響。
 // 標記是號碼圓點（跟清單同號，太近的併成「1–2」），住的地方是黑色圓底房子加「住的地方」；店家景點圖示收起來（改版研究 2026-11-28 第 7 項）。
+// 框多大一塊、哪幾站併成一顆、圓點要不要從房子旁邊錯開，都在 RadishCore/MapFit.swift 算。
 import CoreLocation
 import MapKit
 import Observation
@@ -42,9 +43,10 @@ private let MAP_MIN_SPAN: Double = 0.01  // domy-ignore: 只有一個點時至�
 private let MAP_ME_SPAN: Double = 0.02  // domy-ignore: 移到「我在哪」時看多大一塊，TS 的 latitudeDelta
 private let MAP_LINE: CGFloat = 3  // domy-ignore: 路線的線寬，TS 的 strokeWidth
 private let MAP_DASH: [CGFloat] = [2, 8]  // domy-ignore: 虛線樣式，TS 的 lineDashPattern
-/// 兩站的距離小於框住範圍的這個比例就併成一顆。圓點 24 點：地圖約 360 寬、136 到 150 高，換算成比例
-private let MAP_MERGE_LAT: Double = 0.17  // domy-ignore: 圓點高 ÷ 地圖高
-private let MAP_MERGE_LNG: Double = 0.07  // domy-ignore: 圓點寬 ÷ 地圖寬
+private let MAP_W: CGFloat = 360  // domy-ignore: 還沒量到地圖多寬之前先用的，量到就換掉
+/// 標記上的字最大放到這一級：再大就超出圓點，地圖也放不下
+private let MAP_TYPE_CAP: DynamicTypeSize = .xxLarge
+private let MAP_EM_CAP: CGFloat = 16  // domy-ignore: caption 在 xxLarge 的字級，算圓點和字牌多寬用
 
 /// 號碼圓點：地圖上的標記和清單種類圖示左下那顆用同一個，號碼對得起來（改版研究第 7 項、R32）
 struct NumDot: View {
@@ -65,18 +67,25 @@ struct NumDot: View {
     }
 }
 
-/// 住的地方：黑色圓底房子，右邊寫「住的地方」。左邊放一塊一樣寬的透明字，圓的正中間才會對在那個點上
+/// 住的地方：黑色圓底房子，旁邊寫「住的地方」。另一邊放一塊一樣寬的透明字，圓的正中間才會對在那個點上。
+/// 右邊擠就寫左邊，兩邊都擠就只留房子（VoiceOver 念的是標記的 title，字收掉了照樣念）
 private struct HomeDot: View {
+    let side: MapTagSide
+
     var body: some View {
         HStack(spacing: T.Space.s1) {
-            tag.hidden()
+            if side != .hidden {
+                tag.opacity(side == .left ? 1 : 0)
+            }
             Image(systemName: "house.fill")
                 .font(T.TypeScale.caption.font)
                 .foregroundStyle(C.surface)
                 .frame(width: T.Space.s6, height: T.Space.s6)
                 .background(C.textPrimary, in: Circle())
                 .overlay(Circle().strokeBorder(C.surface, lineWidth: T.Size.hairline * 2))
-            tag
+            if side != .hidden {
+                tag.opacity(side == .right ? 1 : 0)
+            }
         }
         .accessibilityHidden(true)
     }
@@ -98,54 +107,62 @@ private struct MapDot: Identifiable {
     let lat: Double
     let lng: Double
     let home: Bool
+    /// 從原本的位置往右、往下挪幾點。只有疊到房子的站才挪
+    var dx: CGFloat = 0
+    var dy: CGFloat = 0
+    /// 「住的地方」寫在房子哪一邊。只有住的地方用
+    var side: MapTagSide = .hidden
 }
 
-/// 住的地方自己一顆，其他站照號碼、太近的併起來。併的遠近照框住這些點的範圍換算
-private func mapDots(_ points: [MapPoint], _ compact: Bool) -> [MapDot] {
+/// 住的地方自己一顆，其他站照號碼、會疊到的併起來，疊到房子的錯開。em 是標記上的字多大
+private func mapDots(_ points: [MapPoint], _ fit: MapFit?, em: CGFloat) -> [MapDot] {
+    guard let fit else { return [] }
     var out: [MapDot] = []
     var stops: [MapDotIn] = []
+    var home: MapDotIn? = nil
     var titles: [String: String] = [:]
     for (i, p) in points.enumerated() {
+        titles[p.key] = p.title
         if p.home == true {
-            out.append(MapDot(id: p.key, title: p.title, label: "", lat: p.lat, lng: p.lng, home: true))
+            home = MapDotIn(key: p.key, num: 0, lat: p.lat, lng: p.lng)
         } else {
             stops.append(MapDotIn(key: p.key, num: p.num ?? i, lat: p.lat, lng: p.lng))
-            titles[p.key] = p.title
         }
     }
-    let span: MKCoordinateSpan? = dayMapRegion(points, compact)?.span
-    let latGap: Double = (span?.latitudeDelta ?? 0) * MAP_MERGE_LAT
-    let lngGap: Double = (span?.longitudeDelta ?? 0) * MAP_MERGE_LNG
-    for g in mapDotGroups(stops, latGap: latGap, lngGap: lngGap) {
+    let scene: MapScene = mapScene(stops, home: home, fit, em: Double(em))
+    if let home {
+        out.append(
+            MapDot(
+                id: home.key, title: titles[home.key] ?? "", label: "", lat: home.lat, lng: home.lng, home: true,
+                side: scene.tag))
+    }
+    for d in scene.dots {
+        let g: MapDotGroup = d.group
         let names: [String] = g.keys.map { (k: String) -> String in titles[k] ?? "" }
         out.append(
             MapDot(
                 id: g.keys.joined(separator: ","), title: "\(g.label). \(names.joined(separator: "、"))",
-                label: g.label, lat: g.lat, lng: g.lng, home: false))
+                label: g.label, lat: g.lat, lng: g.lng, home: false, dx: CGFloat(d.dx), dy: CGFloat(d.dy)))
     }
     return out
 }
 
-/// 包住所有點、四邊留一點空的範圍。沒有點就回 nil
-private func dayMapRegion(_ points: [MapPoint], _ compact: Bool) -> MKCoordinateRegion? {
-    let lats: [Double] = points.map { (p: MapPoint) -> Double in p.lat }
-    let lngs: [Double] = points.map { (p: MapPoint) -> Double in p.lng }
-    guard let minLat = lats.min(), let maxLat = lats.max(), let minLng = lngs.min(), let maxLng = lngs.max() else {
-        return nil
+/// 包住所有點、四邊留一點空的範圍，跟地圖同一個寬高比。topInset 是上面被蓋住的高度。沒有點就回 nil
+private func dayMapFit(_ points: [MapPoint], _ compact: Bool, _ size: CGSize, _ topInset: CGFloat) -> MapFit? {
+    let pts: [MapDotIn] = points.map { (p: MapPoint) -> MapDotIn in
+        MapDotIn(key: p.key, num: p.num ?? 0, lat: p.lat, lng: p.lng)
     }
-    let center: CLLocationCoordinate2D = CLLocationCoordinate2D(
-        latitude: (minLat + maxLat) / 2, longitude: (minLng + maxLng) / 2)
-    let span: MKCoordinateSpan = MKCoordinateSpan(
-        latitudeDelta: max((maxLat - minLat) * (compact ? MAP_PAD_COMPACT : MAP_PAD), MAP_MIN_SPAN),
-        longitudeDelta: max((maxLng - minLng) * MAP_PAD, MAP_MIN_SPAN))
-    return MKCoordinateRegion(center: center, span: span)
+    return mapFit(
+        pts, width: Double(size.width), height: Double(size.height),
+        padLat: compact ? MAP_PAD_COMPACT : MAP_PAD, padLng: MAP_PAD, minSpan: MAP_MIN_SPAN, top: Double(topInset))
 }
 
-private func dayMapCamera(_ points: [MapPoint], _ compact: Bool) -> MapCameraPosition {
-    if let region = dayMapRegion(points, compact) {
-        return MapCameraPosition.region(region)
-    }
-    return MapCameraPosition.automatic
+private func dayMapCamera(_ fit: MapFit?) -> MapCameraPosition {
+    guard let fit else { return MapCameraPosition.automatic }
+    return MapCameraPosition.region(
+        MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: fit.centerLat, longitude: fit.centerLng),
+            span: MKCoordinateSpan(latitudeDelta: fit.spanLat, longitudeDelta: fit.spanLng)))
 }
 
 /// 問定位的允許、拿一次現在的位置。只在使用者按了「我在哪」之後才動
@@ -243,15 +260,35 @@ struct DayMap: View {
     let height: CGFloat?
     /// 下面那排「我在哪」「看整條路線」。這趟分頁最上面那張只給看、點了開路線，不放
     let controls: Bool
+    /// 地圖上面有東西蓋著時，從地圖上緣算下來蓋住多高。點和房子都會排在它下面
+    let topInset: CGFloat
     @State private var position: MapCameraPosition
     @State private var locator: MapLocator = MapLocator()
+    /// 地圖現在多寬
+    @State private var width: CGFloat = MAP_W
+    /// 標記上的字現在多大
+    @ScaledMetric(relativeTo: .caption) private var em: CGFloat = T.TypeScale.caption.size
 
-    init(points: [MapPoint], compact: Bool = false, height: CGFloat? = nil, controls: Bool = true) {
+    init(
+        points: [MapPoint], compact: Bool = false, height: CGFloat? = nil, controls: Bool = true,
+        topInset: CGFloat = 0
+    ) {
         self.points = points
         self.compact = compact
         self.height = height
         self.controls = controls
-        self._position = State(initialValue: dayMapCamera(points, compact))
+        self.topInset = topInset
+        let size: CGSize = CGSize(width: MAP_W, height: height ?? (compact ? MAP_H_COMPACT : MAP_H))
+        self._position = State(initialValue: dayMapCamera(dayMapFit(points, compact, size, topInset)))
+    }
+
+    private var mapHeight: CGFloat {
+        return height ?? (compact ? MAP_H_COMPACT : MAP_H)
+    }
+
+    /// 這張地圖框住哪一塊
+    private var frameFit: MapFit? {
+        return dayMapFit(points, compact, CGSize(width: width, height: mapHeight), topInset)
     }
 
     /// 路線的線：照點的順序連起來。第一個點是住的地方時，最後再連回住的地方（出發、回去）
@@ -268,7 +305,14 @@ struct DayMap: View {
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s3) {
             map
-                .frame(height: height ?? (compact ? MAP_H_COMPACT : MAP_H))
+                .frame(height: mapHeight)
+                // 寬度量到了（或轉向變了）：照真正的寬重新框，不用動畫
+                .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.width } action: { (w: CGFloat) in
+                    if w <= 0 || w == width { return }
+                    width = w
+                    position = dayMapCamera(
+                        dayMapFit(points, compact, CGSize(width: w, height: mapHeight), topInset))
+                }
                 .clipShape(RoundedRectangle(cornerRadius: T.Radius.xl, style: .continuous))
             if controls {
                 HStack(spacing: T.Space.s2) {
@@ -296,7 +340,7 @@ struct DayMap: View {
         let line: [CLLocationCoordinate2D] = coords
         let showMe: Bool = locator.me
         let modes: MapInteractionModes = compact ? [] : .all
-        let dots: [MapDot] = mapDots(points, compact)
+        let dots: [MapDot] = mapDots(points, frameFit, em: min(em, MAP_EM_CAP))
         // 號碼圓點自己畫（不用系統圖釘），點下面的名字收起來；地圖上的店家、景點圖示也收起來，只留這天的站
         return Map(position: $position, interactionModes: modes) {
             MapPolyline(coordinates: line)
@@ -304,6 +348,7 @@ struct DayMap: View {
             ForEach(dots) { (d: MapDot) in
                 Annotation(d.title, coordinate: CLLocationCoordinate2D(latitude: d.lat, longitude: d.lng)) {
                     dotView(d)
+                        .dynamicTypeSize(...MAP_TYPE_CAP)
                 }
                 .annotationTitles(.hidden)
             }
@@ -318,16 +363,21 @@ struct DayMap: View {
     @ViewBuilder
     private func dotView(_ d: MapDot) -> some View {
         if d.home {
-            HomeDot()
+            HomeDot(side: d.side)
         } else {
+            // 往哪邊挪，就在另一邊墊兩倍寬的空白：標記的正中間還在原本的位置，圓點看起來挪開了
             NumDot(d.label)
+                .padding(.leading, max(0, d.dx * 2))
+                .padding(.trailing, max(0, -d.dx * 2))
+                .padding(.top, max(0, d.dy * 2))
+                .padding(.bottom, max(0, -d.dy * 2))
         }
     }
 
     /// 看整條路線：鏡頭調到包住所有點
     @MainActor
     private func fit() {
-        let next: MapCameraPosition = dayMapCamera(points, compact)
+        let next: MapCameraPosition = dayMapCamera(frameFit)
         withAnimation(Motion.transition) {
             position = next
         }

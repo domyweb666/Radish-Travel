@@ -77,6 +77,11 @@ final class SceneTripUITests: SceneUITestCase {
         XCTAssertTrue(see("day-head-5").exists, "按了下一天，沒看到第 5 天")
         XCTAssertFalse(byId("day-next-5").exists, "最後一天不該有下一天那一列")
         shot("按下一天到第5天")
+        // 最後一天在路上的時段在站的後面，那一列要排在下面
+        let road: XCUIElement = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "在路上")).firstMatch
+        if road.exists && byId("leg-5-0").exists {
+            XCTAssertGreaterThan(road.frame.minY, byId("leg-5-0").frame.minY, "下午、晚上在路上要排在上午那站後面")
+        }
         // 整趟：每天一張小卡，沒有地圖
         tapDayTab("day-tab-all", toLeft: false)
         see("all-day-1")

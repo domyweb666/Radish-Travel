@@ -456,7 +456,8 @@ struct TripStopRow: View {
 
 /// 行程卡裡的一列
 enum TripDayRow: Identifiable {
-    case off(title: String)
+    /// late 是在路上的時段排在最後面（離開那天），不然放最前面（抵達那天）
+    case off(title: String, late: Bool)
     /// mode 是怎麼去（走路、地鐵…），text 是畫在路線那一塊裡的字
     case leg(at: Int, mode: String?, text: String)
     /// num 是這天第幾站，跟地圖上的號碼一樣
@@ -465,7 +466,7 @@ enum TripDayRow: Identifiable {
 
     var id: String {
         switch self {
-        case .off: return "off"
+        case .off(_, let late): return late ? "off-late" : "off"
         case .leg(let at, _, _): return "leg\(at)"
         case .stop(let it, _, _): return it.id
         case .blank(let part): return part.rawValue
@@ -510,12 +511,19 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan 
         return TripDayRow.leg(at: i, mode: l?.mode, text: lead + text)
     }
     var rows: [TripDayRow] = []
-    var off: [String] = []
-    for sl in slots where sl.off == true {
-        off.append(PART[need: sl.part])
+    // 在路上的時段照先後放：第一個能排的時段之前的放最前面，之後的放最後面（回住的地方後面）
+    let firstOpen: Int = slots.firstIndex { (x: Slot) -> Bool in x.off != true } ?? slots.count
+    var before: [String] = []
+    var after: [String] = []
+    for (i, sl) in slots.enumerated() where sl.off == true {
+        if i < firstOpen {
+            before.append(PART[need: sl.part])
+        } else {
+            after.append(PART[need: sl.part])
+        }
     }
-    if !off.isEmpty {
-        rows.append(TripDayRow.off(title: "\(off.joined(separator: "、"))在路上"))
+    if !before.isEmpty {
+        rows.append(TripDayRow.off(title: "\(before.joined(separator: "、"))在路上", late: false))
     }
     for sl in slots {
         if sl.off == true { continue }
@@ -532,6 +540,9 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan 
     }
     if !stops.isEmpty {
         rows.append(legRow(stops.count, "回住的地方・"))
+    }
+    if !after.isEmpty {
+        rows.append(TripDayRow.off(title: "\(after.joined(separator: "、"))在路上", late: true))
     }
     return TripDayPlan(rows: rows, stops: stops.count, total: total, unknown: unknown)
 }
@@ -550,6 +561,8 @@ func tripDayTotalLine(_ plan: TripDayPlan) -> String? {
     return known
 }
 
+private let MAP_BADGE: CGFloat = 42  // domy-ignore: 右上角「第 N 天的路線」從地圖上緣算下來蓋住多高：外距 8、內距上下 6、字最大一級（xxLarge）行高 22
+
 /// 這一天的地圖，在天數分頁上面（QC-0013 #107，參照去趣：地圖在最上面、下面是天數分頁、再下面是這天的站）。
 /// 只給看、手指拖不動，往下滑是捲整頁；點了開這一天的路線（MapSheet）。跟著現在看的那一天換點
 struct TripDayMap: View {
@@ -567,7 +580,7 @@ struct TripDayMap: View {
             sheets.open(.map(day: day))
         } label: {
             // 換天、站變了，DayMap 自己把鏡頭移過去框住這天的點
-            DayMap(points: points, compact: true, height: T.Size.tripMap, controls: false)
+            DayMap(points: points, compact: true, height: T.Size.tripMap, controls: false, topInset: MAP_BADGE)
                 .allowsHitTesting(false)
                 .overlay(alignment: .topTrailing) {
                     badge
@@ -581,7 +594,7 @@ struct TripDayMap: View {
         .accessibilityIdentifier("open-map")
     }
 
-    /// 地圖右上角寫這是哪一天的路線，點得出去
+    /// 地圖右上角寫這是哪一天的路線，點得出去。字最大放到 xxLarge：再大會蓋住地圖上的號碼
     private var badge: some View {
         HStack(spacing: T.Space.s1) {
             DomyText("第 \(day) 天的路線", .footnote, weight: .semibold, lines: 1)
@@ -592,6 +605,7 @@ struct TripDayMap: View {
         .background(C.surface, in: Capsule())
         .domyElevation(T.Elevation.level1)
         .padding(T.Space.s2)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private func spoken(_ count: Int) -> String {
@@ -757,7 +771,7 @@ struct TripDayCard: View {
     @ViewBuilder
     private func rowView(_ row: TripDayRow, _ nextId: String?, _ folded: Set<String>) -> some View {
         switch row {
-        case .off(let title):
+        case .off(let title, _):
             TextRow(title)
         case .leg(let at, let mode, let text):
             TripLegRow(mode: mode, text: text)
@@ -1016,12 +1030,12 @@ struct DayFixBanner: View {
     private func block(_ x: DayTrouble, first: Bool) -> FixBlock {
         let it: Stop = x.it
         let id: String = it.id
-        // 開不開是照核對資料算的，核對到哪裡照實寫
+        // 開不開是照核對資料算的，核對到哪裡照實寫。放不放得下是手機算的，所以核對狀態自己一行
         let checked: String = bookStatusWord(factOf(id)?.status ?? FactStatus.none)
         let icon: String = x.shut == nil ? "clock" : "calendar"
         if let fix = stopFix(trip, id, now) {
             return FixBlock(
-                title: title(x), why: "\(fix.why)・\(checked)", source: "手機算的",
+                title: title(x), why: "\(fix.why)\n\(factLabel(factOf(id)))", source: "手機算的",
                 actionTitle: fix.title, action: { applyFix(it, fix) }, primary: first,
                 actionId: "day-fix-\(id)", icon: icon)
         }

@@ -184,7 +184,7 @@ struct MapSheet: View {
     }
 
     private func legSection(_ rows: [RouteLeg]) -> some View {
-        DomySection(footer: "手機照直線距離估的，真的要走開 Naver。") {
+        DomySection(footer: "時間是手機照直線距離估的，出發前用 Naver 查。") {
             ForEach(rows) { (row: RouteLeg) in
                 TextRow(row.title, note: row.note)
             }
