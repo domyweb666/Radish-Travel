@@ -103,7 +103,13 @@ final class UpdateNoticeUITests: SceneUITestCase {
         see("updatePromptStore", timeout: 30)
         pause()
         byId("updatePromptStore").tap()
-        let left: Bool = waitUntil(timeout: 20) { app.state != .runningForeground }
+        // 模擬器沒有 App Store，會用 Safari 開。機器慢的時候 app.state 很久才更新，所以也直接看開起來的那一個
+        let safari: XCUIApplication = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        let appStore: XCUIApplication = XCUIApplication(bundleIdentifier: "com.apple.AppStore")
+        let left: Bool = waitUntil(timeout: 40) {
+            app.state != .runningForeground || safari.state == .runningForeground
+                || appStore.state == .runningForeground
+        }
         XCTAssertTrue(left, "按了要打開 App Store 的頁面")
         app.activate()
         gone("updatePromptTitle")
