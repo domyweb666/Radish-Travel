@@ -1,6 +1,6 @@
 // 今日（分頁最上層）：只講今天。照現在幾點放一件最重要的事，下面再列今天的提醒。
 // 2026-12-10 多米改版清單第 3 項：「需要有個今日，就是專門回答今天，然後給予提醒的，會依據時間提醒當前最重要的事或是目的。」
-// 還沒出發：倒數、過期要再查的、還沒訂的、下一則提醒。旅途中：下一站卡（2026-12-15 起只放這裡，Components/TripNextStop.swift）、
+// 還沒出發：倒數、過期要再查的、還沒訂的、下一則提醒。旅途中：下一站卡（2026-12-15 起只放這裡，Components/TripNextStop.swift）、今天的站（Components/TodayPath.swift）、
 // 今天要訂的、晚上看明天。最後一天：回程。回來之後：去過的。沒有這趟：一顆「開一趟」。現在幾點一律走 nowHour。
 // 規則都是現成的（Remind.swift、Now.swift、Book.swift），這裡只挑今天的出來排。
 import SwiftUI
@@ -119,7 +119,8 @@ struct TodayScreen: View {
         // 這趟的今天。用「假裝現在是第幾天」時 store.today 還是真的日期，所以從這趟第幾天算
         let dayISO: String = addDays(trip.start, day - 1)
         // 下一站卡已經講了那一站要先訂，這裡不重複列
-        let nextId: String? = nextStopId(trip, tripNow(chatClock(Phase.trip(day: day), now)))
+        let clock: TripNow? = tripNow(chatClock(Phase.trip(day: day), now))
+        let nextId: String? = nextStopId(trip, clock)
         let todayBook: [Stop] = unbookedOf(trip, store.s.checks, today: dayISO).filter { (it: Stop) -> Bool in
             it.id != nextId && dayStops(trip, day).contains { (x: Found) -> Bool in x.it.id == it.id }
         }
@@ -137,6 +138,8 @@ struct TodayScreen: View {
             }
         }
         TripNextStop(trip: trip, day: day, at: now)
+        // 今天的站排成一條小路（Components/TodayPath.swift）。今天沒有站可以畫時它自己不出現
+        TodayPath(trip: trip, now: clock)
         if !todayBook.isEmpty {
             Card {
                 DomyText("今天要去、還沒標訂好的", .headline)
