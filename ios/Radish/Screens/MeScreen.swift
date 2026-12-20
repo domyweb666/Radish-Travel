@@ -2,11 +2,12 @@
 // 1. 我（分頁最上層，root）：一張短清單，每列一個去處、右邊寫現在的值，不放灰字。最下面一行版本號。
 // 2. 平常的我（Push.me）：旅遊類型、每趟都沿用的十一列、從行程學到的（有才出現）、預算。每段灰字最多一行。
 // 3. AI 和資料（Push.data，MeDataScreen）：Claude API 金鑰、送給 AI 的資料、備份、全部清掉重來。
-// 4. 開發測試用（Push.dev，MeDevScreen）：連電腦的 Claude CLI、假裝現在是。只在測試版有入口。
+// 4. 開發測試用（Push.dev，MeDevScreen）：連電腦的 Claude CLI、假裝現在是、更新提示測試。只在測試版有入口。
 // 點一列打開來改的那些卡在 MeEditors.swift。對應 mobile/src/screens/MeScreen.tsx。
 import StoreKit
 import SwiftUI
 import UIKit
+import UpdateNotice
 
 /// 「我」底下自己一頁的那一區：AI 和資料（Push.data）、開發測試用（Push.dev）
 fileprivate enum MeOnly {
@@ -54,6 +55,8 @@ struct MeScreen: View {
     @State private var showDev: Bool = DEV_ALWAYS
     /// 多米回了幾則還沒讀，所有回報加起來（App 回到前景時問官網、清單頁撈到時加總，SupportChatUnread 存的）
     @AppStorage(SupportChatSetup.unreadKey) private var supportUnread: Int = 0
+    /// App Store 有新版本時要不要提醒。關掉就不查、不提醒（Packages/UpdateNotice 讀同一個鍵）
+    @AppStorage(UpdateNoticeSetup.enabledKey) private var productUpdates: Bool = true
     /// true 是「我」分頁的最上層：一張短清單。false 是推進來的平常的我
     private let root: Bool
     /// 只畫其中一區、自己一頁（MeDataScreen、MeDevScreen 用）。nil 是根頁或平常的我
@@ -142,6 +145,10 @@ struct MeScreen: View {
                 .accessibilityIdentifier("me-row-support")
             }
         }
+        DomySection(footer: "App Store 有新版本時提醒你一次。") {
+            ToggleRow(UpdateNoticeText.settingsTitle, icon: "bell.badge.fill", isOn: $productUpdates)
+                .accessibilityIdentifier("me-updates")
+        }
         if showDev {
             DomySection {
                 SettingsRow("開發測試用") {
@@ -198,6 +205,7 @@ struct MeScreen: View {
             if let trip = store.s.trip {
                 debugSection(trip)
             }
+            updateTestSection
         }
     }
 
@@ -367,6 +375,25 @@ struct MeScreen: View {
     }
 
     /* ---------- 測試用 ---------- */
+
+    /// 更新提示的測試開關。模擬的兩個不看「一天查一次、同一版只提示一次」，也不留紀錄
+    private var updateTestSection: some View {
+        DomySection(UpdateNoticeText.testSection) {
+            SettingsRow(UpdateNoticeText.simulateUpdate) {
+                UpdateNoticeSetup.center.simulateUpdate()
+            }
+            .accessibilityIdentifier("me-updates-simulate")
+            SettingsRow(UpdateNoticeText.simulateWhatsNew) {
+                UpdateNoticeSetup.center.simulateWhatsNew()
+            }
+            .accessibilityIdentifier("me-updates-whatsnew")
+            SettingsRow(UpdateNoticeText.clearRecords) {
+                UpdateNoticeSetup.center.clearRecords()
+                store.say(UpdateNoticeText.cleared)
+            }
+            .accessibilityIdentifier("me-updates-clear")
+        }
+    }
 
     private func debugText(_ trip: Trip) -> String {
         guard let day = store.s.debugDay else { return "照日期" }

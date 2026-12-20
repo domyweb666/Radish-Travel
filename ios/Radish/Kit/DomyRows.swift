@@ -102,21 +102,31 @@ struct SettingsRow: View {
     }
 }
 
-/// 設定列：開關，開啟時用產品色
+/// 設定列：開關，開啟時用產品色。icon 是 SF Symbol 的名字，沒給就不畫
 struct ToggleRow: View {
     let label: String
+    var icon: String?
     @Binding var isOn: Bool
     var disabled: Bool = false
 
-    init(_ label: String, isOn: Binding<Bool>, disabled: Bool = false) {
+    init(_ label: String, icon: String? = nil, isOn: Binding<Bool>, disabled: Bool = false) {
         self.label = label
+        self.icon = icon
         self._isOn = isOn
         self.disabled = disabled
     }
 
     var body: some View {
         Toggle(isOn: $isOn) {
-            DomyText(label, .body)
+            HStack(spacing: T.Space.s3) {
+                if let icon {
+                    Image(systemName: icon)
+                        .font(T.TypeScale.body.font)
+                        .foregroundStyle(C.textPrimary)
+                        .accessibilityHidden(true)
+                }
+                DomyText(label, .body)
+            }
         }
         .tint(C.accent)
         .disabled(disabled)

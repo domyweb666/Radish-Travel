@@ -13,10 +13,15 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.10.0"
+    MARKETING_VERSION: "0.11.0"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
     ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+
+# 更新提示（App Store 有新版本時提醒、更新後的新功能頁）。跟白菜記帳同一份，見 Packages/UpdateNotice/README.md
+packages:
+  UpdateNotice:
+    path: Packages/UpdateNotice
 
 targets:
   Radish:
@@ -29,6 +34,8 @@ targets:
           - "SupportChat/README.md"
       # 規則引擎直接編進 app，跟 app 同一個模組（Package.swift 只給 Linux 上的 swift test 用）
       - path: RadishCore/Sources/RadishCore
+    dependencies:
+      - package: UpdateNotice
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.domyweb.radish

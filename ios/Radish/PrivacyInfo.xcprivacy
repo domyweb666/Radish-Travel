@@ -70,7 +70,8 @@
 		</dict>
 	</array>
 	<!-- 需要申報理由的 API：2026-12-20 搜過 Radish、RadishCore。
-	     UserDefaults：IO/Photos.swift 記還沒刪的照片、支援對話的未讀數（@AppStorage），都是 app 自己讀寫 → CA92.1。
+	     UserDefaults：IO/Photos.swift 記還沒刪的照片、支援對話的未讀數（@AppStorage）、
+	     更新提示的開關與版本紀錄（Packages/UpdateNotice），都是 app 自己讀寫 → CA92.1。
 	     檔案時間戳、開機時間、磁碟空間、鍵盤清單沒搜到（送審前請再對一次 Apple 文件）。 -->
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>

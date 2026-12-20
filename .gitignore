@@ -9,6 +9,8 @@ ios/*.xcresult
 ios/*.log
 ios/RadishCore/.build/
 ios/RadishCore/.swiftpm/
+ios/Packages/*/.build/
+ios/Packages/*/.swiftpm/
 ios/**/xcuserdata/
 .DS_Store
 

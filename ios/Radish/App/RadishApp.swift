@@ -27,6 +27,7 @@ struct RadishApp: App {
         #if DEBUG
             // UI 測試用的場景和假的 AI（UITestScenes.swift）。要在 AppStore 建起來之前
             UITestScenes.prepare(args)
+            UpdateNoticeSetup.prepareForUITests(args)
         #endif
         _store = State(initialValue: AppStore())
     }
@@ -171,6 +172,8 @@ struct RootView: View {
                     }
                 }
                 .tint(C.accent)
+                // 更新提示：讀完存檔、外殼畫出來之後才開始，查詢在背景，不擋打開的畫面（UpdateNoticeSetup.swift）
+                .updateNotices()
                 DayWatch()
                 NoticeVoice()
             }

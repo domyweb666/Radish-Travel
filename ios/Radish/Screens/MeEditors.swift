@@ -616,6 +616,8 @@ private struct MeResetSheet: View {
                 store.setClaudeKey(nil)
                 store.setBridge(nil)
                 store.replaceAll(AppState(), imported: false)
+                // 「產品更新」開關回到開著，查詢和提示的紀錄清掉
+                UpdateNoticeSetup.center.reset()
                 close()
                 store.say("全部清掉了，金鑰和電腦連線也清了。")
             }

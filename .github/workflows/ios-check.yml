@@ -65,6 +65,9 @@ jobs:
       - name: 畫面裡不准寫死色碼
         run: node ios/tools/check-hardcoded.mjs
 
+      - name: 更新提示套件的單元測試
+        run: swift test --package-path ios/Packages/UpdateNotice
+
       - name: 產生 Xcode 專案
         working-directory: ios
         run: |
