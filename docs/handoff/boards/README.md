@@ -8,7 +8,7 @@
 | --- | --- |
 | `Radish.html` | 蘿蔔旅行：換一版與出發前（第一批建議） |
 | `RadishMore.html` | 蘿蔔旅行：更多點子 |
-| `RadishGame.html` | 蘿蔔旅行：Gamified 方向（出發前任務線＋蘿蔔田）。**方向討論，這一輪不實作** |
+| `RadishGame.html` | 蘿蔔旅行：Gamified 方向（出發前任務線＋蘿蔔田）。**方向討論，主題由多米決定後再做**，內容在 `../gamified-changes.md` |
 | `ref-product-update-toggle.jpeg` | 多米給的參考圖：設定頁的「產品更新」開關 |
 
 做的時候以 app 現有的顏色、字和元件為準，畫板只用來看「要長什麼樣、手感發生在哪裡」。
