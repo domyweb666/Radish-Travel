@@ -1,14 +1,354 @@
 // 貼上別處排好的行程（更多 → 貼上別處排好的行程，SheetReq.pasteTrip(day:)）。day 是從哪一天打開的。
-// 現在是空殼：入口那一列（PasteTripRow）還沒畫，沒有地方會打開這一張。
+// 第一步一個大輸入框。第二步照天列出每一站會排到哪，看不懂的每一行由使用者選「當成一站」或「不用」，都選完才能排進去。
+// 拆字、排哪一格都在 RadishCore/PasteTrip.swift，只在手機上看字，不連網。
+// 第二步的清單是拿一份複本真的排一次（pasteRun）的結果，按下去再對這趟排一次，所以看到的就是會排成的樣子。
 import SwiftUI
 
 struct PasteTripSheet: View {
+    @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
     let day: Int
 
+    @State private var text: String = ""
+    @State private var error: String?
+    /// 拆好的。nil 是還在第一步
+    @State private var read: PasteRead?
+    /// 使用者選的：PasteRead.lines 的位置 → 要不要。看不懂的沒選就是還沒決定，讀懂的沒選就是要
+    @State private var picks: [Int: Bool] = [:]
+    @FocusState private var focused: Bool
+
+    init(day: Int) {
+        self.day = day
+    }
+
     var body: some View {
         SheetScaffold("貼上別處排好的行程", onClose: { sheets.close() }) {
-            EmptyView()
+            if let trip = store.s.trip {
+                if let read {
+                    check(trip, read)
+                } else {
+                    input
+                }
+            } else {
+                DomyText("現在沒有這趟，還不能加。", .body, tone: .secondary)
+            }
         }
+        // 半頁開著的時候復原、換了一趟：第幾天對不上了，回第一步重看，貼的字留著
+        .onChange(of: tripMark) { (_: String, _: String) in
+            if read == nil { return }
+            read = nil
+            picks = [:]
+            error = "這趟剛剛改過了，再按一次「看看分得對不對」。"
+        }
+        .task {
+            prefill()
+        }
+    }
+
+    /// 哪一趟、哪天出發、幾天。這三樣變了，拆好的天數就不算數
+    private var tripMark: String {
+        guard let trip = store.s.trip else { return "" }
+        return "\(trip.id ?? "")|\(trip.start)|\(trip.days)"
+    }
+
+    /// 旅途中的現在；出發前、回來後是 nil
+    private var now: TripNow? {
+        guard let phase = store.phase else { return nil }
+        return tripNow(chatClock(phase))
+    }
+
+    /* ---------- 第一步：貼字 ---------- */
+
+    private var blank: Bool {
+        return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    @ViewBuilder
+    private var input: some View {
+        VStack(alignment: .leading, spacing: T.Space.s2) {
+            HStack(alignment: .center, spacing: T.Space.s2) {
+                DomyText("行程的文字", .subheadline, weight: .semibold)
+                    .fillLeading()
+                // 照開一趟「想怎麼玩」那一格的做法：按鈕比字高，上下縮回去，不把標籤那排撐高
+                if focused {
+                    DomyButton("收鍵盤", variant: .plain, size: .compact) {
+                        focused = false
+                    }
+                    .padding(.vertical, -T.Space.s3)
+                    .padding(.trailing, -T.Space.s4)
+                    .accessibilityIdentifier("paste-done")
+                }
+            }
+            field
+            if let error {
+                DomyText(error, .footnote, tone: .destructive)
+                    .accessibilityIdentifier("paste-error")
+            }
+            DomyText("只在這支手機上看，不會傳出去。", .footnote, tone: .secondary)
+        }
+        .onChange(of: text) { (_: String, _: String) in
+            error = nil
+        }
+        DomyButton("看看分得對不對", disabled: blank, fullWidth: true) {
+            look()
+        }
+        .accessibilityIdentifier("paste-look")
+    }
+
+    private var field: some View {
+        let shape = RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous)
+        let hint: Text = Text("把 LINE、備忘錄或 ChatGPT 給你的行程貼進來").foregroundStyle(C.textSecondary)
+        return TextField("", text: $text, prompt: hint, axis: .vertical)
+            .lineLimit(8...12)  // domy-ignore: 貼一整段字的大框，多的在框裡捲
+            .font(T.TypeScale.body.font)
+            .foregroundStyle(C.textPrimary)
+            .tint(C.accent)
+            .focused($focused)
+            .padding(.horizontal, T.Space.s4)
+            .padding(.vertical, T.Space.s3)
+            .background {
+                shape.fill(C.surface)
+                    .onTapGesture { focused = true }
+                    .accessibilityHidden(true)
+            }
+            .overlay(
+                shape.strokeBorder(
+                    focused ? C.accent : C.controlBorder,
+                    lineWidth: focused ? T.Size.hairline * 1.5 : T.Size.hairline)
+            )
+            .accessibilityLabel("行程的文字")
+            .accessibilityHint("把 LINE、備忘錄或 ChatGPT 給你的行程貼進來")
+            .accessibilityIdentifier("paste-text")
+    }
+
+    private func prefill() {
+        #if DEBUG
+            // UI 測試：當成剛貼上這段字（UITestScenes+Link.swift 的 -uitest-paste）
+            if text.isEmpty, let given = UITestScenes.pasted { text = given }
+        #endif
+    }
+
+    private func look() {
+        guard let trip = store.s.trip else { return }
+        focused = false
+        if pasteTooLong(text) {
+            error = PASTE_LONG_TEXT
+            return
+        }
+        let got: PasteRead = readPaste(text, start: trip.start, days: trip.days, from: max(1, min(day, trip.days)))
+        if got.lines.isEmpty {
+            error = "這段裡沒有看到字，再貼一次。"
+            return
+        }
+        error = nil
+        picks = [:]
+        read = got
+    }
+
+    /* ---------- 第二步：看分得對不對 ---------- */
+
+    /// 拿複本排一次，看每一站會到哪
+    private func tryOut(_ read: PasteRead) -> [PasteDone] {
+        var copy: AppState = store.s
+        return pasteRun(&copy, pasteChosen(read.lines, picks), now)
+    }
+
+    @ViewBuilder
+    private func check(_ trip: Trip, _ read: PasteRead) -> some View {
+        let done: [PasteDone] = tryOut(read)
+        let open: Int = pasteOpen(read.lines, picks).count
+        ForEach(notes(trip, read), id: \.self) { (line: String) in
+            DomyText(line, .subheadline, tone: .strong)
+        }
+        ForEach(dayList(trip, done), id: \.self) { (d: Int) in
+            DomySection("第 \(d) 天 \(tripDayLabel(trip, d))") {
+                ForEach(inDay(done, d), id: \.line) { (x: PasteDone) in
+                    stopRow(x)
+                }
+            }
+        }
+        let later: [PasteDone] = pooled(done)
+        if !later.isEmpty {
+            DomySection("順路有空再去", footer: laterNote(later)) {
+                ForEach(later, id: \.line) { (x: PasteDone) in
+                    stopRow(x)
+                }
+            }
+        }
+        unsureSection(read)
+        offSection(read)
+        VStack(alignment: .leading, spacing: T.Space.s3) {
+            DomyText("會加進這趟，原本排的不動。站名和時刻會記下來，後面的說明不會，原文自己留一份。", .footnote, tone: .secondary)
+            DomyButton(goTitle(open, done), disabled: open > 0 || !pasteAdds(done), fullWidth: true) {
+                put()
+            }
+            .accessibilityIdentifier("paste-go")
+            DomyButton("回去改文字", variant: .secondary, fullWidth: true) {
+                self.read = nil
+                picks = [:]
+            }
+            .accessibilityIdentifier("paste-back")
+        }
+    }
+
+    private func notes(_ trip: Trip, _ read: PasteRead) -> [String] {
+        var out: [String] = read.notes
+        if let line = pasteOverLine(read.lines, trip.days) { out.append(line) }
+        return out
+    }
+
+    /// 這一站列在哪一天底下。放進順路清單的不在這裡
+    private func inDay(_ done: [PasteDone], _ d: Int) -> [PasteDone] {
+        return done.filter { (x: PasteDone) -> Bool in
+            return x.spot != PasteSpot.pool && x.stop.day == d
+        }
+    }
+
+    private func dayList(_ trip: Trip, _ done: [PasteDone]) -> [Int] {
+        return (1...max(1, trip.days)).filter { (d: Int) -> Bool in !inDay(done, d).isEmpty }
+    }
+
+    /// 順路清單那一組：放進去的，加上天數超過、但本來就有的
+    private func pooled(_ done: [PasteDone]) -> [PasteDone] {
+        let days: Int = store.s.trip?.days ?? 1
+        return done.filter { (x: PasteDone) -> Bool in
+            return x.spot == PasteSpot.pool || x.stop.day < 1 || x.stop.day > days
+        }
+    }
+
+    private func laterNote(_ list: [PasteDone]) -> String? {
+        let lost: Bool = list.contains { (x: PasteDone) -> Bool in x.spot == PasteSpot.pool && x.stop.link != nil }
+        return lost ? "這份清單只記名字，連結不會留。" : nil
+    }
+
+    private func goTitle(_ open: Int, _ done: [PasteDone]) -> String {
+        if open > 0 { return "還有 \(open) 行沒決定" }
+        return pasteAdds(done) ? "排進這趟" : "沒有新的站可以排"
+    }
+
+    /// 上面一行：哪個時段、有沒有資料；或已經有了
+    private func meta(_ x: PasteDone) -> String {
+        if case .dup(let place) = x.spot { return "已經在\(place)，不重複加" }
+        var from: String = "只記名字，之後可以查它在哪"
+        if x.stop.place != nil { from = "有資料" }
+        if x.stop.place == nil && x.stop.lat != nil { from = "位置是連結給的" }
+        if case .slot(_, let part) = x.spot { return "\(PART[need: part])・\(from)" }
+        return "只記名字，不排時間"
+    }
+
+    /// 會排進去的一站。讀錯了可以按「不要」，移到最下面那一組，還可以加回來
+    private func stopRow(_ x: PasteDone) -> some View {
+        let title: String = pasteTitle(x.stop)
+        let said: String? = pasteSaid(x.stop)
+        return HStack(spacing: T.Space.s3) {
+            VStack(alignment: .leading, spacing: T.Space.s1) {
+                DomyText(meta(x), .footnote, tone: .secondary)
+                DomyText(title, .body)
+                if let said {
+                    DomyText("原本寫：\(said)", .footnote, tone: .secondary, lines: 3)
+                }
+                if let note = x.note {
+                    DomyText(note, .footnote, tone: .destructive)
+                }
+            }
+            .fillLeading()
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("paste-stop-\(x.line)")
+            if !unsure(x.line) {
+                DomyButton("不要", variant: .plain, size: .compact, label: "不要加\(title)") {
+                    picks[x.line] = false
+                }
+                .accessibilityIdentifier("paste-drop-\(x.line)")
+            }
+        }
+        .padding(.vertical, T.Space.s3)
+        .frame(minHeight: T.Size.row)
+    }
+
+    private func unsure(_ line: Int) -> Bool {
+        guard let read, read.lines.indices.contains(line) else { return false }
+        if case .unsure = read.lines[line] { return true }
+        return false
+    }
+
+    /* ---------- 看不懂的、拿掉的 ---------- */
+
+    @ViewBuilder
+    private func unsureSection(_ read: PasteRead) -> some View {
+        let list: [Int] = read.lines.indices.filter { (i: Int) -> Bool in unsure(i) }
+        if !list.isEmpty {
+            DomySection("這幾行看不懂") {
+                ForEach(list, id: \.self) { (i: Int) in
+                    unsureRow(i, read.lines[i])
+                }
+            }
+            // ChatGPT 給的常有一長串交通、餐費，不用一行一行按
+            if pasteOpen(read.lines, picks).count > 1 {
+                DomyButton("剩下的都不用", variant: .secondary, size: .compact) {
+                    for i in pasteOpen(read.lines, picks) { picks[i] = false }
+                }
+                .accessibilityIdentifier("paste-skip-all")
+            }
+        }
+    }
+
+    private func unsureRow(_ i: Int, _ line: PasteLine) -> some View {
+        return VStack(alignment: .leading, spacing: T.Space.s2) {
+            DomyText(pasteShow(pasteText(line)), .body)
+                .fillLeading()
+            ChipRow {
+                Chip("當成一站", selected: picks[i] == true, onSurface: true) {
+                    Haptic.select()
+                    picks[i] = true
+                }
+                .accessibilityIdentifier("paste-keep-\(i)")
+                Chip("不用", selected: picks[i] == false, onSurface: true) {
+                    Haptic.select()
+                    picks[i] = false
+                }
+                .accessibilityIdentifier("paste-skip-\(i)")
+            }
+        }
+        .padding(.vertical, T.Space.s3)
+    }
+
+    /// 讀懂了、但使用者按「不要」的
+    @ViewBuilder
+    private func offSection(_ read: PasteRead) -> some View {
+        let list: [Int] = read.lines.indices.filter { (i: Int) -> Bool in picks[i] == false && !unsure(i) }
+        if !list.isEmpty {
+            DomySection("不要的") {
+                ForEach(list, id: \.self) { (i: Int) in
+                    offRow(i, read.lines[i])
+                }
+            }
+        }
+    }
+
+    private func offRow(_ i: Int, _ line: PasteLine) -> some View {
+        var name: String = pasteShow(pasteText(line))
+        if case .stop(let s) = line { name = pasteTitle(s) }
+        return HStack(spacing: T.Space.s3) {
+            DomyText(name, .body, tone: .secondary)
+                .fillLeading()
+            DomyButton("加回來", variant: .plain, size: .compact, label: "把\(name)加回來") {
+                picks[i] = nil
+            }
+            .accessibilityIdentifier("paste-again-\(i)")
+        }
+        .padding(.vertical, T.Space.s3)
+        .frame(minHeight: T.Size.row)
+    }
+
+    /* ---------- 排進去 ---------- */
+
+    private func put() {
+        guard let read, pasteOpen(read.lines, picks).isEmpty else { return }
+        let chosen: [PastePick] = pasteChosen(read.lines, picks)
+        let at: TripNow? = now
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            return applyPaste(&d, chosen, at)
+        }
+        sheets.close()
     }
 }
