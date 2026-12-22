@@ -100,6 +100,17 @@ struct DatedText: Codable, Hashable, Sendable {
     var checked: String?
     var source: String?
     var url: String?  // 辦這件事的官方頁（https 開頭）。畫面上接一列「打開官方頁」，沒有是 nil
+    var pause: DatedPause?  // 官網停用的那一段。只有電子入境卡有，沒有是 nil
+}
+
+/// 電子入境卡官網停用的那一段（2026-12-23）。這趟到的那天落在裡面要填紙本；怎麼判斷只看 cardMode。
+/// 句子裡的 {until} 換成最後一天，{start} 換成這趟到的那天
+struct DatedPause: Codable, Hashable, Sendable {
+    var from: String  // 停用的第一天（含）
+    var until: String  // 停用的最後一天（含）
+    var during: String  // 停用期間到的那句
+    var edge: String  // 剛恢復那幾天到的那句：可以填的 72 小時跟停用期重疊
+    var url: String?  // 官方的停用公告
 }
 
 struct AddedPlace: Codable, Hashable, Sendable {
@@ -384,9 +395,65 @@ func factTip(_ f: PlaceFact, _ on: String?) -> String? {
 
 /* ---------- 跟著這趟日期走的字 ---------- */
 
-/// 這一條檢查項的官方頁（例 c1 是電子入境卡的官網）。資料沒寫是 nil
-func datedURL(_ id: String, _ c: SeoulChecked = SeoulChecked.shared) -> String? {
+/// 這趟的入境卡怎麼填
+enum CardMode: Equatable, Sendable {
+    /// 線上填，平常的樣子
+    case online
+    /// 官網停用中，填紙本。出發前沒有事要辦
+    case paper
+    /// 停用剛結束那幾天到：之後再試線上填，不能填就填紙本
+    case retry
+}
+
+/// 線上填的卡 72 小時有效，停用結束後這幾天內到的，可以填的時間跟停用期重疊
+private let CARD_OVERLAP: Int = 3
+
+private func cardPause(_ c: SeoulChecked) -> DatedPause? {
+    let hit: DatedText? = c.dated.first { (d: DatedText) -> Bool in d.id == CARD_ID }
+    return hit?.pause
+}
+
+/// 這趟到的那天（trip.start）該怎麼填入境卡。清單、件數、今日、提醒、抵達那天的卡、AI 都問這一個。
+/// 資料沒寫停用、沒有這趟，照平常線上填
+func cardMode(_ start: String?, _ c: SeoulChecked = SeoulChecked.shared) -> CardMode {
+    guard let on = start, let p = cardPause(c) else { return .online }
+    // ISO 日期照字排就是照時間排
+    if on < p.from { return .online }
+    if on <= p.until { return .paper }
+    return on <= addDays(p.until, CARD_OVERLAP) ? .retry : .online
+}
+
+/// 線上的入境卡從哪天起叫人填：抵達前 2 天（不管幾點到都在 72 小時內），停用還沒結束的等結束隔天
+func cardFillDay(_ start: String, _ c: SeoulChecked = SeoulChecked.shared) -> String {
+    let early: String = addDays(start, -CARD_AHEAD)
+    guard cardMode(start, c) == .retry, let p = cardPause(c) else { return early }
+    return max(early, addDays(p.until, 1))
+}
+
+/// 停用的最後一天，給人看的：「1/6（三）」。資料沒寫是 nil
+func cardPauseEnd(_ c: SeoulChecked = SeoulChecked.shared) -> String? {
+    guard let p = cardPause(c) else { return nil }
+    return fmtDay(p.until)
+}
+
+/// 這趟碰到停用才有的那一句，平常是 nil
+func cardPauseText(_ start: String, _ c: SeoulChecked = SeoulChecked.shared) -> String? {
+    guard let p = cardPause(c) else { return nil }
+    let text: String
+    switch cardMode(start, c) {
+    case .online: return nil
+    case .paper: text = p.during
+    case .retry: text = p.edge
+    }
+    return text.replacingOccurrences(of: "{until}", with: factYearDay(p.until))
+        .replacingOccurrences(of: "{start}", with: fmtDay(start))
+}
+
+/// 這一條檢查項的官方頁（例 c1 是電子入境卡的官網）。資料沒寫是 nil。
+/// start 是這趟到的那天：入境卡要填紙本的那段時間換成停用公告
+func datedURL(_ id: String, _ start: String? = nil, _ c: SeoulChecked = SeoulChecked.shared) -> String? {
     let hit: DatedText? = c.dated.first { (d: DatedText) -> Bool in d.id == id }
+    if id == CARD_ID && cardMode(start, c) == .paper { return hit?.pause?.url ?? hit?.url }
     return hit?.url
 }
 
@@ -395,6 +462,7 @@ func datedText(_ id: String, _ plain: String, _ start: String?, _ c: SeoulChecke
     guard let on = start else { return plain }
     let hit: DatedText? = c.dated.first { (d: DatedText) -> Bool in d.id == id }
     guard let rule = hit else { return plain }
+    if id == CARD_ID, let paused = cardPauseText(on, c) { return paused }
     let inTime: Bool = on <= rule.until
     let text: String = inTime ? rule.before : rule.after
     let day: String = inTime ? fmtDay(on) : lateDay(on, rule.until)

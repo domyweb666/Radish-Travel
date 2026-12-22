@@ -556,9 +556,11 @@ func datedLate(_ id: String, _ start: String?, _ c: SeoulChecked = SeoulChecked.
 }
 
 /// 只是說明、不用辦的那一條（K-ETA 在免申請的期限內）：不畫圓圈、不算進要辦的件數。
-/// 照這趟到的那天用的那句有沒有寫「不用辦」。過了期限就是要再查一次，要辦
+/// 照這趟到的那天用的那句有沒有寫「不用辦」。過了期限就是要再查一次，要辦。
+/// 入境卡官網停用、要填紙本的那段時間也是：出發前沒有事要辦
 func checkInfoOnly(_ id: String, _ start: String?, _ c: SeoulChecked = SeoulChecked.shared) -> Bool {
     guard let on = start else { return false }
+    if id == CARD_ID && cardMode(on, c) == .paper { return true }
     let hit: DatedText? = c.dated.first { (d: DatedText) -> Bool in d.id == id }
     guard let rule = hit, on <= rule.until else { return false }
     return rule.before.contains("不用辦")

@@ -2684,13 +2684,22 @@
    "until": "9999-12-31",
    "before": "每次入境都要填電子入境卡（免費）。你 {start}到，抵達前 72 小時內可以線上填",
    "after": "",
-   "source": "多家 2026 入境整理，未直接讀官方頁；官網 e-arrivalcard.go.kr",
-   "url": "https://www.e-arrivalcard.go.kr"
+   "status": "看過官方頁",
+   "checked": "2026-12-23",
+   "source": "韓國出入境外國人政策本部：抵達前 3 天起可以填、免費、送出後 72 小時有效 https://www.immigration.go.kr/immigration/3509/subview.do；維護期間：官網公告，2026/12/14 21:30 到 2027/1/6，時間可能變動 https://www.e-arrivalcard.go.kr/err/503_eac.html",
+   "url": "https://www.e-arrivalcard.go.kr",
+   "pause": {
+    "from": "2026-12-14",
+    "until": "2027-01-06",
+    "during": "電子入境卡官網維護中，官方公告到 {until}，時間可能變動。在機上或抵達後填紙本就好",
+    "edge": "電子入境卡官網公告維護到 {until}，之後再試線上填（免費）。還不能填，就在機上或抵達後填紙本",
+    "url": "https://www.e-arrivalcard.go.kr/err/503_eac.html"
+   }
   },
   {
    "id": "c2",
    "until": "2027-12-31",
-   "before": "K-ETA 不用辦：台灣免申請到 2027/12/31，你 {start}到，在期限內",
+   "before": "K-ETA 不用辦：台灣免申請到 2027/12/31。你 {start}到，入境卡要填",
    "after": "K-ETA 再查一次：免申請只公告到 2027/12/31，你 {start}到",
    "status": "看過官方頁",
    "checked": "2026-12-16",

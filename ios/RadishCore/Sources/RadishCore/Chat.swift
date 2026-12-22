@@ -1135,6 +1135,8 @@ func aiPrompt(
     var mid: String = "\n\n使用者的習慣：\(habit)。這趟 \(people) 人，\(t.start) 出發。\(kindLine(t))\(tweakLine)"
     if !nowText.isEmpty { mid += "\n" + nowText }
     if !focus.isEmpty { mid += "\n" + focus }
+    // 入境卡官網停用碰到這趟才講，免得 AI 照舊的叫人線上填
+    if let card = cardPauseText(t.start) { mid += "\n使用者問到入境卡，照這句講：\(card)。" }
     mid += "\n\n目前行程（方括號裡是 id）：\n\(plan)\n還沒用到的候選：\n\(cand)"
     mid += "\n\n\(histBlock)使用者現在說：\(msg)\n\n"
 

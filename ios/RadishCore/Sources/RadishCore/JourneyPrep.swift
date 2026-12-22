@@ -28,7 +28,7 @@ let PREP_NO_DATE: String = "出發前"
 /// 2. 要先訂的站，跟下面「這趟要先訂的」同一個順序（bookUrgent）：已經開賣的、還沒開賣的、不知道哪天開賣的
 /// 3. 要辦的、行李，照檢查表的順序
 /// 4. 還不能填的電子入境卡
-/// 只是說明的、過了公告期限要再查的（lateChecks）不列：後面那種檢查這趟最上面已經整段講了
+/// 只是說明的（入境卡要填紙本的那段時間也算）、過了公告期限要再查的（lateChecks）不列：後面那種檢查這趟最上面已經整段講了
 func prepSteps(
     _ trip: Trip, _ checks: [String: Bool], _ today: String, now: Date? = nil,
     _ c: SeoulChecked = SeoulChecked.shared, list: [CheckItem] = CHECKLIST,
@@ -50,13 +50,13 @@ func prepSteps(
     for r in todo + pack where checks[r.id] != true {
         if late.contains(r.id) || checkInfoOnly(r.id, trip.start, c) { continue }
         if r.id == CARD_ID {
-            card = cardStep(trip.start, today)
+            card = cardStep(trip.start, today, c)
             continue
         }
         out.append(PrepStep(id: r.id, title: checkTitle(r), when: PREP_NO_DATE, on: nil))
     }
     guard let card else { return out }
-    return cardOpen(trip.start, today) ? [card] + out : out + [card]
+    return cardOpen(trip.start, today, c) ? [card] + out : out + [card]
 }
 
 /// 「今天」或「12/18（五）」，太遠的帶年份
@@ -91,17 +91,24 @@ private func gap(_ on: String, _ today: String) -> String {
     return on == today ? "今天" : " " + stepDay(on, today)
 }
 
-/// 電子入境卡可以填了沒。跟提醒同一天（抵達前 2 天，不管幾點到都在 72 小時內）
-private func cardOpen(_ start: String, _ today: String) -> Bool {
-    return addDays(start, -CARD_AHEAD) <= today
+/// 電子入境卡可以填了沒。跟提醒同一天（cardFillDay）
+private func cardOpen(_ start: String, _ today: String, _ c: SeoulChecked) -> Bool {
+    return cardFillDay(start, c) <= today
 }
 
-/// 電子入境卡：還不能填的寫哪天填就來得及（那天填，不管幾點到都在 72 小時內），可以填了換一句
-private func cardStep(_ start: String, _ today: String) -> PrepStep {
-    if cardOpen(start, today) {
+/// 電子入境卡：還不能填的寫哪天填就來得及（那天填，不管幾點到都在 72 小時內），可以填了換一句。
+/// 官網停用剛結束那幾天到的，多講一句不能填就填紙本
+private func cardStep(_ start: String, _ today: String, _ c: SeoulChecked) -> PrepStep {
+    let from: String = cardFillDay(start, c)
+    let open: Bool = cardOpen(start, today, c)
+    if cardMode(start, c) == .retry {
+        let day: String = open ? "現在" : stepDay(from, today)
+        return PrepStep(
+            id: CARD_ID, title: "填電子入境卡", when: "\(day)再試線上填，還不能填就填紙本", on: open ? today : from)
+    }
+    if open {
         return PrepStep(id: CARD_ID, title: "填電子入境卡", when: "現在可以填，抵達前填好", on: today)
     }
-    let from: String = addDays(start, -CARD_AHEAD)
     return PrepStep(id: CARD_ID, title: "填電子入境卡", when: "\(stepDay(from, today))填就來得及", on: from)
 }
 
@@ -156,10 +163,22 @@ func prepTodayIdle(_ trip: Trip) -> String {
     return prepHasBooks(trip) ? "要先訂的都訂好了，今天沒有要做的。" : "今天沒有要做的。"
 }
 
-/// 明天就到、電子入境卡還沒打勾：今日最要緊多這一句。其他日子、打了勾是 nil
-func cardDueLine(_ trip: Trip, _ checks: [String: Bool], _ today: String) -> String? {
-    guard diffDays(today, trip.start) == 1, checks[CARD_ID] != true else { return nil }
-    return "電子入境卡還沒打勾，抵達前要線上填好。"
+/// 明天就到、電子入境卡還沒打勾：今日最要緊多這一句。其他日子、打了勾是 nil。
+/// 官網停用要填紙本的，打過勾也講：那個勾是線上填的，用不到
+func cardDueLine(
+    _ trip: Trip, _ checks: [String: Bool], _ today: String, _ c: SeoulChecked = SeoulChecked.shared
+) -> String? {
+    guard diffDays(today, trip.start) == 1 else { return nil }
+    let end: String = cardPauseEnd(c) ?? ""
+    switch cardMode(trip.start, c) {
+    case .paper:
+        return "電子入境卡官網公告維護到 \(end)，在機上或抵達後填紙本就好。"
+    case .retry:
+        if checks[CARD_ID] == true { return nil }
+        return "電子入境卡 \(end)後再試線上填，還不能填就在機上或抵達後填紙本。"
+    case .online:
+        return checks[CARD_ID] == true ? nil : "電子入境卡還沒打勾，抵達前要線上填好。"
+    }
 }
 
 /* ---------- 旅途中：辦好的用得到的那一天 ---------- */
@@ -185,7 +204,7 @@ private let ARRIVAL_USES: [(id: String, use: String)] = [
 private let HOME_BAG: [String] = ["c4", "c12"]
 private let POWER_BANK_ID: String = "c9"
 
-/// 抵達那天，打了勾用得到的。不是第 1 天、一個都沒勾是空的。人已經在市區了就收掉：
+/// 抵達那天，打了勾用得到的。入境卡要填紙本的那段時間，以前打的勾不算（suitcaseOf 不放）。不是第 1 天、一個都沒勾是空的。人已經在市區了就收掉：
 /// 今天去過一站，或是上午就到、現在已經晚上（第一站排在晚上、或沒有按去過了的，不會掛一整天）。
 /// 上午到的下午還留著：班機中午前落地，過海關、買票進市區常常過了中午。hour 是現在幾點（nowHour）
 func arrivalReady(

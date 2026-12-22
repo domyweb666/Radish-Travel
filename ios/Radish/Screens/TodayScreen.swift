@@ -86,7 +86,7 @@ struct TodayScreen: View {
         // 全都還沒開賣的話，今天訂不了：改講最早哪天開賣
         let bookLine: String =
             notOnSaleLine(trip, store.s.checks, store.today, now: now) ?? "還有 \(unbooked.count) 站要先訂。"
-        // 明天就到、入境卡還沒打勾。前一天（抵達前 2 天）是下面的提醒在講，不重複
+        // 明天就到、入境卡還沒打勾（官網停用的那段時間是講填紙本）。前一天（抵達前 2 天）是下面的提醒在講，不重複
         let card: [String] = cardDueLine(trip, store.s.checks, store.today).map { (x: String) -> [String] in [x] } ?? []
         // 沒有要訂的了，接下來辦哪一件：今天辦得了的第一件。入境卡可以填的那天起排最前面，還不能填的不算
         let next: PrepStep? = prepTodayStep(prepSteps(trip, store.s.checks, store.today, now: now), store.today)

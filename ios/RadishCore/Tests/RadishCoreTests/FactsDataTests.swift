@@ -93,6 +93,16 @@ final class FactsDataTests: XCTestCase {
         XCTAssertEqual(lateCheckLines("2028-01-05", ["c2": true]), [])
     }
 
+    /// 免申請 K-ETA 的人還是要填入境卡
+    func testKETA不用辦_也講入境卡要填() {
+        for start in ["2026-12-07", "2026-12-28", "2027-12-20"] {
+            XCTAssertTrue(datedText("c2", "x", start).contains("入境卡要填"), datedText("c2", "x", start))
+        }
+        for r in CHECKLIST {
+            XCTAssertFalse(r.text.contains("S.e.S"), r.text)
+        }
+    }
+
     func test入境卡_不寫從哪天起_有官方頁() {
         let text: String = datedText("c1", "x", "2026-12-07")
         XCTAssertTrue(text.contains("抵達前 72 小時內"), text)
@@ -117,7 +127,9 @@ final class FactsDataTests: XCTestCase {
         for word in ["氣候同行卡", "T-money", "現金"] {
             XCTAssertTrue(text("c8").contains(word), "交通卡那條沒講\(word)：\(text("c8"))")
         }
-        XCTAssertTrue(text("c14").contains("在台灣先註冊"), text("c14"))
+        for word in ["在台灣先註冊", "KakaoTalk"] {
+            XCTAssertTrue(text("c14").contains(word), "Kakao T 那條沒講\(word)：\(text("c14"))")
+        }
         XCTAssertTrue(text("c3").hasPrefix("看一下護照到期日"), text("c3"))
     }
 

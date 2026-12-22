@@ -291,8 +291,9 @@ final class CheckedTests: XCTestCase {
         XCTAssertEqual(k.checked, "2026-12-16")
         XCTAssertTrue(k.source.contains("overseas.mofa.go.kr"), k.source)
         let a: Fact = datedFact("c1", plain, "2026-12-07")
-        XCTAssertEqual(a.checked, "2026-11-14")
-        XCTAssertEqual(a.status, "二手核對")
+        XCTAssertEqual(a.checked, "2026-12-23")
+        XCTAssertEqual(a.status, "看過官方頁")
+        XCTAssertTrue(a.source.contains("immigration.go.kr"), a.source)
         XCTAssertEqual(datedFact("c2", plain, nil), plain)
         XCTAssertEqual(datedFact("c9", plain, "2026-12-07"), plain)
         for id in ["c1", "c2"] {
