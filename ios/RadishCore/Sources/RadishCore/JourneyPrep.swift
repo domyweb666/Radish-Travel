@@ -14,16 +14,20 @@ struct PrepStep: Identifiable, Equatable, Sendable {
     var id: String
     /// 做什麼：訂「昌德宮與後苑」、填電子入境卡、看一下護照到期日
     var title: String
-    /// 哪天：12/18（五）9:00 開賣（台灣時間）。沒有日期的是「出發前」
+    /// 哪天：12/18（五）9:00 開賣（台灣時間）、12/20（日）填就來得及。沒有日期的是「出發前」
     var when: String
-    /// 排先後用的日期。算不出來是 nil
+    /// 這一件的日期：開賣、網路賣到、去的那天、入境卡哪天可以填。算不出來是 nil。今日用它挑今天辦得了的（prepTodayStep）
     var on: String?
 }
 
 /// 沒有日期的那幾件寫的字
 let PREP_NO_DATE: String = "出發前"
 
-/// 這趟還沒辦的，有日期的照日期排在前面，沒有日期的照原本的順序（要先訂的、要辦的、行李）接在後面。
+/// 這趟還沒辦的，現在辦得了的排前面：
+/// 1. 電子入境卡，到了可以填的那天才排最前面
+/// 2. 要先訂的站，跟下面「這趟要先訂的」同一個順序（bookUrgent）：已經開賣的、還沒開賣的、不知道哪天開賣的
+/// 3. 要辦的、行李，照檢查表的順序
+/// 4. 還不能填的電子入境卡
 /// 只是說明的、過了公告期限要再查的（lateChecks）不列：後面那種檢查這趟最上面已經整段講了
 func prepSteps(
     _ trip: Trip, _ checks: [String: Bool], _ today: String, now: Date? = nil,
@@ -32,28 +36,27 @@ func prepSteps(
 ) -> [PrepStep] {
     var out: [PrepStep] = []
     var seen: Set<String> = []
-    for r in bookPlan(trip, checks, today, now: now, fact: fact) {
-        if r.checked || r.stop.status != StopStatus.kept || r.visit < today { continue }
+    let rows: [BookRow] = bookPlan(trip, checks, today, now: now, fact: fact).filter { (r: BookRow) -> Bool in
+        return !r.checked && r.stop.status == StopStatus.kept && r.visit >= today
+    }
+    for r in bookUrgent(rows, today) {
         guard seen.insert(r.stop.id).inserted else { continue }
         out.append(bookStep(r, today))
     }
     let late: Set<String> = Set(lateChecks(trip.start, checks, c).map { (x: LateCheck) -> String in x.id })
     let todo: [CheckItem] = list.filter { (r: CheckItem) -> Bool in r.group == .todo }
     let pack: [CheckItem] = list.filter { (r: CheckItem) -> Bool in r.group == .pack }
+    var card: PrepStep? = nil
     for r in todo + pack where checks[r.id] != true {
         if late.contains(r.id) || checkInfoOnly(r.id, trip.start, c) { continue }
-        out.append(r.id == CARD_ID ? cardStep(trip.start, today) : PrepStep(
-            id: r.id, title: checkHead(r.text), when: PREP_NO_DATE, on: nil))
-    }
-    let order: [Int] = Array(out.indices).sorted { (a: Int, b: Int) -> Bool in
-        switch (out[a].on, out[b].on) {
-        case (let x?, let y?): return x == y ? a < b : x < y
-        case (_?, nil): return true
-        case (nil, _?): return false
-        case (nil, nil): return a < b
+        if r.id == CARD_ID {
+            card = cardStep(trip.start, today)
+            continue
         }
+        out.append(PrepStep(id: r.id, title: checkTitle(r), when: PREP_NO_DATE, on: nil))
     }
-    return order.map { (i: Int) -> PrepStep in out[i] }
+    guard let card else { return out }
+    return cardOpen(trip.start, today) ? [card] + out : out + [card]
 }
 
 /// 「今天」或「12/18（五）」，太遠的帶年份
@@ -61,8 +64,8 @@ private func stepDay(_ on: String, _ today: String) -> String {
     return on == today ? "今天" : fmtDayFar(on, today: today)
 }
 
-/// 要先訂的一站。還沒開賣的看哪天開賣；開賣了的看網路賣到哪天、免費取消到哪天，先到的先講；
-/// 都沒有就看哪天去。不知道哪天開賣、也沒有期限的沒有日期
+/// 要先訂的一站。還沒開賣的寫哪天開賣；開賣了的寫網路賣到哪天，沒有分網路和現場的寫哪天去。
+/// 不知道哪天開賣的沒有日期。免費取消到哪天是取消的期限，跟哪天前要訂沒有關係，這裡不寫
 private func bookStep(_ r: BookRow, _ today: String) -> PrepStep {
     var step: PrepStep = PrepStep(
         id: bookKey(r.stop.id), title: "訂「\(suitcaseStopName(r.stop.n))」", when: PREP_NO_DATE, on: nil)
@@ -72,18 +75,11 @@ private func bookStep(_ r: BookRow, _ today: String) -> PrepStep {
         step.when = bookOpenText(r, today)
         return step
     }
-    var due: [(on: String, text: String)] = []
-    if let on = r.onlineUntil, on >= today { due.append((on: on, text: "網路賣到\(gap(on, today))")) }
-    if let on = r.decideOn, on >= today { due.append((on: on, text: "免費取消到\(gap(on, today))")) }
-    var first: (on: String, text: String)? = nil
-    for x in due {
-        if let f = first, f.on <= x.on { continue }
-        first = x
-    }
-    if let first {
-        step.on = first.on
-        step.when = first.text
-    } else if r.stage == BookStage.open {
+    guard r.stage == BookStage.open else { return step }
+    if let on = r.onlineUntil, on >= today {
+        step.on = on
+        step.when = "網路賣到\(gap(on, today))"
+    } else {
         step.on = r.visit
         step.when = "\(bookOpenText(r, today))，\(stepDay(r.visit, today))要去"
     }
@@ -95,25 +91,68 @@ private func gap(_ on: String, _ today: String) -> String {
     return on == today ? "今天" : " " + stepDay(on, today)
 }
 
-/// 電子入境卡：哪天起可以填。跟提醒同一天（抵達前 2 天，不管幾點到都在 72 小時內）
+/// 電子入境卡可以填了沒。跟提醒同一天（抵達前 2 天，不管幾點到都在 72 小時內）
+private func cardOpen(_ start: String, _ today: String) -> Bool {
+    return addDays(start, -CARD_AHEAD) <= today
+}
+
+/// 電子入境卡：還不能填的寫哪天填就來得及（那天填，不管幾點到都在 72 小時內），可以填了換一句
 private func cardStep(_ start: String, _ today: String) -> PrepStep {
-    let from: String = addDays(start, -CARD_AHEAD)
-    if from > today {
-        return PrepStep(id: CARD_ID, title: "填電子入境卡", when: "\(stepDay(from, today))起可以填", on: from)
+    if cardOpen(start, today) {
+        return PrepStep(id: CARD_ID, title: "填電子入境卡", when: "現在可以填，抵達前填好", on: today)
     }
-    return PrepStep(id: CARD_ID, title: "填電子入境卡", when: "現在可以填，抵達前填好", on: today)
+    let from: String = addDays(start, -CARD_AHEAD)
+    return PrepStep(id: CARD_ID, title: "填電子入境卡", when: "\(stepDay(from, today))填就來得及", on: from)
 }
 
-/// 檢查表那一條第一個標點前面那段：「換錢：先帶少量韓元…」→ 換錢
-private func checkHead(_ text: String) -> String {
-    let head: String = text.components(separatedBy: CharacterSet(charactersIn: "：。，")).first ?? text
-    return head.isEmpty ? text : head
+/// 檢查表那一條在「先辦這幾件」和今日叫什麼：一句短的、接得進句子的話（做法同 Suitcase.swift 的 suitcaseLook）。
+/// 清單多了一條、這裡還沒配的，用原句第一個標點前面那段
+private func checkTitle(_ r: CheckItem) -> String {
+    switch r.id {
+    case "c1": return "填電子入境卡"
+    case "c2": return "查 K-ETA 要不要辦"
+    case "c3": return "看一下護照到期日"
+    case "c4": return "帶轉接頭"
+    case "c5": return "買好 eSIM 或網卡"
+    case "c6": return "保好旅遊險"
+    case "c7": return "換一點韓元"
+    case "c8": return "準備交通卡"
+    case "c9": return "帶行動電源"
+    case "c10": return "裝好 Naver 地圖"
+    case "c11": return "把訂房和機票的確認信存在手機"
+    case "c12": return "帶常用藥"
+    case "c13": return "看天氣決定衣服"
+    default:
+        let marks: CharacterSet = CharacterSet(charactersIn: "：。，")
+        let head: String = r.text.components(separatedBy: marks).first ?? r.text
+        return head.isEmpty ? r.text : head
+    }
 }
 
-/// 今日、還沒出發、沒有要訂的了：接下來辦哪一件。這趟本來就沒有要先訂的，就不說都訂好了
+/// 這趟有沒有要先訂的站。沒有的話不說「都訂好了」，沒有的事不講成做完了
+private func prepHasBooks(_ trip: Trip) -> Bool {
+    return allItems(trip).contains { (x: Found) -> Bool in needsBook(x.it) }
+}
+
+/// 今日、還沒出發、沒有要訂的了：今天辦得了的第一件。還不能填的入境卡不算，可以填的那天下面的提醒會講
+func prepTodayStep(_ steps: [PrepStep], _ today: String) -> PrepStep? {
+    return steps.first { (x: PrepStep) -> Bool in
+        guard let on = x.on else { return true }
+        return on <= today
+    }
+}
+
+/// 今日那一句：接下來辦哪一件。沒有日期的寫出發前弄好就行；有日期的（入境卡可以填了）用那一件自己的話。
+/// 這趟本來就沒有要先訂的，就不說都訂好了
 func prepTodayLine(_ trip: Trip, _ step: PrepStep) -> String {
-    let hasBooks: Bool = allItems(trip).contains { (x: Found) -> Bool in needsBook(x.it) }
-    return "\(hasBooks ? "要先訂的都訂好了。" : "")接下來：\(step.title)，出發前弄好就行。"
+    let head: String = prepHasBooks(trip) ? "要先訂的都訂好了。" : ""
+    let tail: String = step.on == nil ? "出發前弄好就行" : step.when
+    return "\(head)接下來：\(step.title)，\(tail)。"
+}
+
+/// 今日、還沒出發、今天一件都沒有：這趟本來就沒有要先訂的，一樣不說都訂好了
+func prepTodayIdle(_ trip: Trip) -> String {
+    return prepHasBooks(trip) ? "要先訂的都訂好了，今天沒有要做的。" : "今天沒有要做的。"
 }
 
 /// 明天就到、電子入境卡還沒打勾：今日最要緊多這一句。其他日子、打了勾是 nil

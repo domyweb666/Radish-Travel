@@ -88,10 +88,8 @@ struct TodayScreen: View {
             notOnSaleLine(trip, store.s.checks, store.today, now: now) ?? "還有 \(unbooked.count) 站要先訂。"
         // 明天就到、入境卡還沒打勾。前一天（抵達前 2 天）是下面的提醒在講，不重複
         let card: [String] = cardDueLine(trip, store.s.checks, store.today).map { (x: String) -> [String] in [x] } ?? []
-        // 要先訂的都好了，接下來辦哪一件。有日期的下面的提醒會列，這裡只挑沒有日期的
-        let next: PrepStep? = prepSteps(trip, store.s.checks, store.today, now: now).first { (x: PrepStep) -> Bool in
-            x.on == nil
-        }
+        // 沒有要訂的了，接下來辦哪一件：今天辦得了的第一件。入境卡可以填的那天起排最前面，還不能填的不算
+        let next: PrepStep? = prepTodayStep(prepSteps(trip, store.s.checks, store.today, now: now), store.today)
         Card(tone: .tint) {
             DomyText(daysToGo <= 1 ? "明天就出發" : "還有 \(daysToGo) 天出發", .title2)
                 .accessibilityIdentifier("today-focus")
@@ -124,7 +122,7 @@ struct TodayScreen: View {
                 }
                 .accessibilityIdentifier("today-open-check")
             } else {
-                DomyText("要先訂的都訂好了，今天沒有要做的。", .body, tone: .secondary)
+                DomyText(prepTodayIdle(trip), .body, tone: .secondary)
             }
         }
         remindSection(upcoming: true, now)

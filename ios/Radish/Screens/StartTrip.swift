@@ -45,6 +45,8 @@ struct StartDraft {
     /// 那一趟復原回來了，這份草稿就清掉（RadishApp.swift 的 DayWatch），下次開一趟不會看到上一趟的條件。
     /// 再排的時候靠它把那一趟打的勾帶過來（TripActions.swift 的 giveChecks）
     var from: String?
+    /// 原本那一趟要先訂的每一站哪天去（bookVisits）。再排的時候，去的日期沒變的站才帶著「訂好了」
+    var fromVisits: [String: String] = [:]
 }
 
 /// 可以選好幾個：點了會亮，再點一次取消。只放在白卡上（firstCard），所以沒選的用灰底
@@ -285,6 +287,7 @@ struct StartTrip: View {
         let likes: [Cat] = shownLikes
         let filled: TripFormValue = form
         let from: String? = store.startDraft.from
+        let visits: [String: String] = store.startDraft.fromVisits
         let wish: String? = cleanWish(filled.wish)
         // 沒寫 undoable，提示條不放「復原」；換了一趟，act 照樣會留一步。
         // 有寫那句的話，同一下可能還要升半頁，兩個動畫不要撞在一起
@@ -319,8 +322,8 @@ struct StartTrip: View {
             trip.wish = wish
             // 沒選跟誰去：照現在那一套排，但不講成使用者選的（TripKind.swift 的 saidKind）
             trip.kindUnsaid = filled.kind == nil ? true : nil
-            // 回去改條件再排的是同一趟，打的勾帶過來；開新的一趟是空的
-            giveChecks(&d, to: trip, from: from)
+            // 回去改條件再排的是同一趟，打的勾帶過來（要先訂的只帶去的日期沒變的）；開新的一趟是空的
+            giveChecks(&d, to: trip, from: from, visits: visits)
             d.trip = trip
             d.chat = []
             d.settingsDirty = false

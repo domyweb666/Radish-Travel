@@ -219,11 +219,11 @@ struct PrepBefore: View {
         return clear ? "要訂的、要辦的都好了" : nil
     }
 
-    /// 先辦這幾件：最多三件，每件寫哪天開賣、哪天前。只是看的，打勾、標訂好在下面。出發之後、都辦好了不畫
+    /// 先辦這幾件：最多三件，每件寫哪天開賣、哪天前。只是看的，打勾、標訂好在下面。出發之後、都辦好了不畫。
+    /// 三件後面還有的話多一句「其他的在下面。」，不寫還有幾件
     @ViewBuilder private func stepList(_ trip: Trip) -> some View {
-        let steps: [PrepStep] =
-            traveling
-            ? [] : Array(prepSteps(trip, store.s.checks, tripToday, now: tripNowDate).prefix(PREP_STEPS_SHOWN))
+        let all: [PrepStep] = traveling ? [] : prepSteps(trip, store.s.checks, tripToday, now: tripNowDate)
+        let steps: [PrepStep] = Array(all.prefix(PREP_STEPS_SHOWN))
         if !steps.isEmpty {
             VStack(alignment: .leading, spacing: T.Space.s2) {
                 DomyText("先辦這幾件", .footnote, tone: .secondary)
@@ -236,6 +236,10 @@ struct PrepBefore: View {
                     .fillLeading()
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("check-next-\(x.id)")
+                }
+                if all.count > steps.count {
+                    DomyText("其他的在下面。", .footnote, tone: .secondary)
+                        .accessibilityIdentifier("check-next-more")
                 }
             }
             .fillLeading()

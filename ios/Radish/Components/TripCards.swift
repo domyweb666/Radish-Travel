@@ -186,6 +186,8 @@ struct PlannedCard: View {
         draft.first = false
         // 記下是從哪一趟帶回來的：按復原拿回那一趟時，這份草稿跟著清掉
         draft.from = trip.id
+        // 那一趟每一站哪天去：再排的時候，日期沒變的站才帶著「訂好了」
+        draft.fromVisits = bookVisits(trip)
         store.startDraft = draft
     }
 

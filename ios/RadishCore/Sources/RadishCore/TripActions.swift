@@ -54,20 +54,41 @@ private func otherChecks(_ checks: [String: Bool]) -> [String: Bool] {
 }
 
 /// 舊存檔、沒有現在這趟：外面的檢查表勾不知道是哪一趟的，第一個開起來的那一趟接手，不能默默清掉。
-/// 要先訂的站不接：在舊版就已經跟著一趟走，留在外面的一定是別趟的
+/// 要先訂的站不接：在舊版就已經跟著一趟走，留在外面的一定是別趟的。
+/// 電子入境卡也不接：每次入境都要重填，不知道是哪一趟的勾不能算這一趟填過了
 private func orphanChecks(_ d: AppState) -> [String: Bool] {
     guard d.trip == nil, d.checksOf == nil else { return [:] }
-    return tripChecks(d.checks).filter { (x: (key: String, value: Bool)) -> Bool in !x.key.hasPrefix("b_") }
+    return tripChecks(d.checks).filter { (x: (key: String, value: Bool)) -> Bool in
+        return !x.key.hasPrefix("b_") && x.key != CARD_ID
+    }
+}
+
+/// 這趟每一站哪天去：「訂好了」存勾的鍵（b_p6）對日期，不用先訂的站也在裡面。同一站排了兩次記前面那一次。
+/// 「回去改條件」時先記下來（StartDraft.fromVisits），再排的時候交給 giveChecks 比
+func bookVisits(_ trip: Trip) -> [String: String] {
+    var out: [String: String] = [:]
+    for x in allItems(trip) {
+        let key: String = bookKey(x.it.id)
+        if out[key] == nil { out[key] = addDays(trip.start, x.s.day - 1) }
+    }
+    return out
 }
 
 /// 開一趟：決定這一趟一開始有哪些勾。要在 d.trip 換成 trip 之前叫。
 /// from 是「回去改條件」原本那一趟的代號（StartDraft.from）：外面留著的就是那一趟的勾時，對使用者是同一趟，
-/// 檢查表全部帶過來，要先訂的只帶新的一版還有的站。真的開新的一趟是空的（舊存檔沒有主人的勾例外，orphanChecks）
-func giveChecks(_ d: inout AppState, to trip: Trip, from: String?) {
+/// 檢查表全部帶過來。要先訂的只帶新的一版還有、而且去的日期沒變的站：票和訂位是綁日期的，
+/// 換了一天去就要重訂。visits 是原本那一趟每一站哪天去（bookVisits），沒給就一站都不帶。
+/// 真的開新的一趟是空的（舊存檔沒有主人的勾例外，orphanChecks）
+func giveChecks(_ d: inout AppState, to trip: Trip, from: String?, visits: [String: String] = [:]) {
     var out: [String: Bool] = otherChecks(d.checks)
     if d.trip == nil, let from, d.checksOf == from {
-        let books: Set<String> = Set(allItems(trip).map { (x: Found) -> String in bookKey(x.it.id) })
-        for (k, v) in tripChecks(d.checks) where !k.hasPrefix("b_") || books.contains(k) { out[k] = v }
+        let next: [String: String] = bookVisits(trip)
+        for (k, v) in tripChecks(d.checks) {
+            if k.hasPrefix("b_") {
+                guard let was = visits[k], let now = next[k], was == now else { continue }
+            }
+            out[k] = v
+        }
     } else {
         for (k, v) in orphanChecks(d) { out[k] = v }
     }
