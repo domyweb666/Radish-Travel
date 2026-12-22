@@ -171,6 +171,45 @@ final class SceneTripUITests: SceneUITestCase {
         XCTAssertTrue(has("stop-row-p0", 6), "按了復原，那一站要回到這天")
     }
 
+    /* ---------- 排太滿的那天、走完問一句（2026-12-23） ---------- */
+
+    func test53排太滿的那天有一句() {
+        openScene("full")
+        see("day-head-1")
+        XCTAssertFalse(byId("day-full-1").exists, "第 1 天沒有排太滿，不該有那一句")
+        tapDayTab("day-tab-2")
+        let line: XCUIElement = see("day-full-2")
+        XCTAssertTrue(line.label.contains("3 個主要景點"), line.label)
+        XCTAssertGreaterThan(line.frame.minY, see("day-head-2").frame.minY, "那一句要在第 2 天那一行下面")
+        pause(2)
+        shot("排太滿-那天")
+        tapDayTab("day-tab-all", toLeft: false)
+        let card: XCUIElement = bring("all-day-2")
+        XCTAssertTrue(card.label.contains("3 個主要景點"), card.label)
+        pause()
+        shot("排太滿-整趟")
+    }
+
+    func test54走完問下次要記得什麼() {
+        openScene("done")
+        bring("next-time-pace")
+        XCTAssertTrue(byId("next-time-walk").exists, "少了「少走一點路」")
+        XCTAssertTrue(byId("next-time-wake").exists, "少了「晚一點出門」")
+        XCTAssertTrue(byId("next-time-same").exists, "少了「這次這樣就好」")
+        pause()
+        shot("下次要記得-選項")
+        tapId("next-time-pace")
+        let line: XCUIElement = see("next-time-done")
+        XCTAssertTrue(line.label.contains("一天少排一點"), line.label)
+        XCTAssertFalse(byId("next-time-walk").exists, "答過了，選項還在")
+        XCTAssertFalse(app.buttons["照新的設定重排"].exists, "走完的這趟不該叫人重排")
+        shot("下次要記得-答過")
+        see("notice-undo", timeout: 6).tap()
+        see("next-time-pace")
+        pause()
+        shot("下次要記得-復原")
+    }
+
     /* ---------- 大字 ---------- */
 
     func test20大字級的這趟() {

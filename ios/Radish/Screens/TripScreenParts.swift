@@ -1072,7 +1072,7 @@ struct DayFixBanner: View {
 /* ---------- 整趟：每天一張小卡 ---------- */
 
 /// 天數分頁最前面那一格「整趟」選了之後看到的：每天一張小卡，第 N 天・日期，下面上午、下午、晚上各一行寫排了哪幾站。
-/// 在路上寫「在路上」、沒排寫「空著」，有站那天不開用紅字標。純文字，沒有數字、沒有圖；點小卡切到那一天（多米 2026-12-15 決定 4）
+/// 在路上寫「在路上」、沒排寫「空著」，有站那天不開用紅字標，排太滿用灰字講一句。純文字，沒有數字、沒有圖；點小卡切到那一天（多米 2026-12-15 決定 4）
 struct TripAllDays: View {
     let trip: Trip
     let today: Int?
@@ -1117,11 +1117,12 @@ struct TripAllDays: View {
         }
     }
 
-    private func spoken(_ d: Int, _ troubles: [String]) -> String {
+    private func spoken(_ d: Int, _ full: String?, _ troubles: [String]) -> String {
         var out: [String] = [head(d)]
         for p in PARTS {
             out.append("\(PART[need: p])：\(partText(d, p).text)")
         }
+        if let full { out.append(full) }
         out.append(contentsOf: troubles)
         out.append("點了看這一天")
         return out.joined(separator: "，")
@@ -1129,6 +1130,7 @@ struct TripAllDays: View {
 
     private func card(_ d: Int) -> some View {
         let troubles: [String] = troubleLines(d)
+        let full: String? = dayFullLine(trip, d, store.phase)
         return Button {
             onPick(d)
         } label: {
@@ -1141,6 +1143,9 @@ struct TripAllDays: View {
                 ForEach(PARTS, id: \.self) { (p: Part) in
                     partLine(d, p)
                 }
+                if let full {
+                    DomyText(full, .footnote, tone: .secondary)
+                }
                 ForEach(troubles, id: \.self) { (line: String) in
                     DomyText(line, .footnote, tone: .destructive)
                 }
@@ -1152,7 +1157,7 @@ struct TripAllDays: View {
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken(d, troubles))
+        .accessibilityLabel(spoken(d, full, troubles))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("all-day-\(d)")
     }

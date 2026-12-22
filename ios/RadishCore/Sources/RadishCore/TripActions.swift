@@ -778,6 +778,8 @@ struct UndoSnap: Sendable {
     var checkWas: Bool? = nil
     /// 那一步之前，平常的我是哪一種旅行的那一套。換趟的那一步退回去時跟著換回來。nil 是沒記（照退回來的那一趟）
     var kind: TripKind? = nil
+    /// 還沒答「下次要記得什麼」時，那一種旅行的平常的我。退掉答案時一起退（NextTime.swift）
+    var nextWas: NextTimeWas? = nil
 }
 
 /// 這一步有沒有換掉現在這趟，或動到其他排好的。兩份都要先補好代號（syncAIUsed）
@@ -794,7 +796,7 @@ func undoSnap(_ prev: AppState, swap: Bool, mark: String? = nil) -> UndoSnap {
         settingsDirty: prev.settingsDirty, learned: prev.settings.learned,
         shelf: prev.shelf, chat: prev.chat, checks: prev.checks, checksOf: prev.checksOf,
         debugDay: prev.debugDay,
-        swap: swap, mark: mark, kind: prev.kind)
+        swap: swap, mark: mark, kind: prev.kind, nextWas: nextTimeWas(prev))
 }
 
 /// 退回那一步之前。句數不跟著退（Chat.swift 的 restoreTrip、syncAIUsed）。回提示條要講的那一句
@@ -817,6 +819,8 @@ func applyUndo(_ d: inout AppState, _ snap: UndoSnap) -> String {
         // 換回別趟：平常的我也換回那一步之前的那一種（開新的一趟、切到別趟時跟著換過）
         followKind(&d, snap.kind ?? d.trip?.kind)
     } else {
+        // 這一步是答「下次要記得什麼」：改到的平常的我跟答案一起退
+        if let pick = d.trip?.nextTime, let was = snap.nextWas { undoNextTime(&d, was, pick) }
         restoreTrip(&d, snap.trip)
     }
     d.seeds = snap.seeds

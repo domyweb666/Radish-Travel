@@ -329,6 +329,16 @@ func dayStops(_ t: Trip, _ day: Int) -> [Found] {
     return out
 }
 
+/// 那天排太滿的一句，放在那天最上面。跟 warnings 同一條規則：主要景點超過 2 個。沒有太滿回 nil。
+/// 只是說明：已經回來、旅途中已經過去的天不講
+func dayFullLine(_ t: Trip, _ day: Int, _ phase: Phase?) -> String? {
+    if phase == Phase.done { return nil }
+    if case .trip(let today)? = phase, day < today { return nil }
+    let n: Int = bigCount(t, day)
+    if n <= 2 { return nil }
+    return "這天有 \(n) 個主要景點，會很累。"
+}
+
 /// 這趟要提醒的：一天太多主要景點、排到休館那天
 func warnings(_ t: Trip, closed: ClosedCheck = closedByFacts) -> [String] {
     var w: [String] = []

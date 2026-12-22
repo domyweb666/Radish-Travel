@@ -202,6 +202,7 @@ struct Trip: Codable, Hashable, Sendable {
     var errands: [Errand]?  // 代購清單：別人託這趟幫買的東西。重排、放一邊都留著。空的是 nil，舊檔沒有
     var kind: TripKind?  // 這趟跟誰去，照哪一套平常的我排的。2026-12-10 加的，舊檔沒有（當成個人遊）
     var kindUnsaid: Bool?  // true 是開一趟時沒選跟誰去，kind 是照現在那一套補的，不能講成使用者選的。選過的、舊檔是 nil
+    var nextTime: NextTime?  // 走完問的「下次要記得什麼」答了哪一個（NextTime.swift）。沒答是 nil，舊檔也沒有
 }
 
 /// 代購清單的一列：誰託的、買什麼、幾個、買了沒。不算進花費（定稿不做記帳）

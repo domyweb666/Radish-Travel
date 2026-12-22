@@ -121,6 +121,8 @@
             case "nobook": return noBookTrip()
             // 手感修正（2026-12-20）：今天第一站去過了，今日的小路三種樣子都有
             case "path": return pathTrip()
+            // 第 2 天三個主要景點，排太滿
+            case "full": return fullTrip()
             // 首爾去過三趟，世界地圖上是最大顆的蘿蔔
             case "world": return worldTrips()
             default: return nil
@@ -262,6 +264,15 @@
             clear(&trip, [2])
             put(&trip, "p0", 2, .am)
             put(&trip, "p6", 2, .pm)
+            d.trip = trip
+            return d
+        }
+
+        /// 第 2 天排了三個主要景點：景福宮、昌德宮與後苑、國立現代美術館
+        private static func fullTrip() -> AppState {
+            var d: AppState = palace(shut: false)
+            guard var trip = d.trip else { return d }
+            put(&trip, "p1", 2, .pm)
             d.trip = trip
             return d
         }
