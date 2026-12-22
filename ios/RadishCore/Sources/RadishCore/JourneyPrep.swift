@@ -117,7 +117,7 @@ private func checkTitle(_ r: CheckItem) -> String {
     case "c6": return "保好旅遊險"
     case "c7": return "換一點韓元"
     case "c8": return "準備交通卡"
-    case "c9": return "帶行動電源"
+    case "c9": return "帶行動電源和暖暖包"
     case "c10": return "裝好 Naver 地圖"
     case "c11": return "把訂房和機票的確認信存在手機"
     case "c12": return "帶常用藥"
