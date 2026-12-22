@@ -4,11 +4,15 @@
 // 今天要訂的、晚上看明天。最後一天：回程。回來之後：去過的。沒有這趟：一顆「開一趟」。現在幾點一律走 nowHour。
 // 規則都是現成的（Remind.swift、Now.swift、Book.swift），這裡只挑今天的出來排。
 // 2026-12-21（.uiux/09-出發前任務線）：前一天提入境卡、抵達那天列打了勾用得到的（Components/TodayReadyCard.swift）、最後一天講行李。規則在 JourneyPrep.swift。
+// 2026-12-23：旅途中 18 點以後，明天第一站下面多一行末班，點開看全部。什麼時候出現在 RadishCore/Hints.swift 的 nightHint。
 import SwiftUI
 
 struct TodayScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
+    /// 點開的末班清單。沒打開是空的
+    @State private var night: [NightLine] = []
+    @State private var nightOpen: Bool = false
 
     var body: some View {
         Screen("今日", actions: { TopActions() }) {
@@ -16,6 +20,11 @@ struct TodayScreen: View {
             TimelineView(.periodic(from: Date(), by: 60)) { ctx in
                 content(ctx.date)
             }
+        }
+        .sheet(isPresented: $nightOpen) {
+            NightSheet(lines: night, onClose: { nightOpen = false })
+                .environment(store)
+                .tint(C.accent)
         }
     }
 
@@ -187,14 +196,49 @@ struct TodayScreen: View {
                 .accessibilityIdentifier("today-book")
             }
         }
-        if hour >= 18 && !last, let next = tomorrowFirst(trip, day) {
-            tomorrowCard(trip, next)
-        }
+        tonight(trip, day, hour)
         remindSection(upcoming: false, now)
         DomyButton("問 AI 今天的事", variant: .secondary, fullWidth: true) {
             nav.show(.ask)
         }
         .accessibilityIdentifier("today-ask")
+    }
+
+    /// 晚上才有的：明天第一站那張卡，下面一行末班。兩個都沒有就不畫，不多佔一格間距
+    @ViewBuilder
+    private func tonight(_ trip: Trip, _ day: Int, _ hour: Int) -> some View {
+        let next: Found? = hour >= 18 && day < trip.days ? tomorrowFirst(trip, day) : nil
+        let hint: NightHint? = nightHint(trip, day, hour: hour)
+        if next != nil || hint != nil {
+            VStack(alignment: .leading, spacing: T.Space.s2) {
+                if let next {
+                    tomorrowCard(trip, next)
+                }
+                if let hint {
+                    nightRow(hint)
+                }
+            }
+        }
+    }
+
+    /// 末班那一行：不另外放一張卡，點開看全部
+    private func nightRow(_ hint: NightHint) -> some View {
+        return Button {
+            night = hint.lines
+            nightOpen = true
+        } label: {
+            HStack(alignment: .center, spacing: T.Space.s3) {
+                DomyText(hint.line, .subheadline, tone: .secondary)
+                    .fillLeading()
+                Chevron()
+            }
+            .padding(.horizontal, T.Space.s4)
+            .frame(minHeight: T.Size.touch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("\(hint.line)看全部")
+        .accessibilityIdentifier("today-night")
     }
 
     private func tomorrowFirst(_ trip: Trip, _ day: Int) -> Found? {
@@ -312,5 +356,32 @@ struct TodayScreen: View {
             }
         }
         .padding(.horizontal, T.Space.s4)
+    }
+}
+
+/// 末班的全部（半頁）：每一條一列，只有二手來源的標出來，最下面寫來源
+private struct NightSheet: View {
+    let lines: [NightLine]
+    let onClose: () -> Void
+
+    private var footer: String {
+        var names: [String] = []
+        for x in lines {
+            if let s = x.source, !s.isEmpty, !names.contains(s) { names.append(s) }
+        }
+        let head: String = "過節的時間會不一樣，搭之前用 Naver 再查一次。"
+        return names.isEmpty ? head : head + "來源：\(names.joined(separator: "、"))。"
+    }
+
+    var body: some View {
+        SheetScaffold("晚上怎麼回去", onClose: onClose) {
+            DomySection(footer: footer) {
+                ForEach(lines, id: \.name) { (x: NightLine) in
+                    StopInfoRow(
+                        label: x.name, text: fullStop(x.text),
+                        tag: x.status == FactStatus.official ? nil : bookStatusWord(x.status))
+                }
+            }
+        }
     }
 }

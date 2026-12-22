@@ -4,7 +4,22 @@
 
     extension UITestScenes {
         static func sceneHints(_ name: String) -> AppState? {
-            return nil
+            switch name {
+            case "rain": return rainScene()
+            default: return nil
+            }
+        }
+
+        /// 十天後出發，第 2 天上午石村湖、下午首爾林（都在戶外），晚上弘大（不在戶外，不會被換）
+        private static func rainScene() -> AppState {
+            var d: AppState = plan()
+            guard var trip = d.trip else { return d }
+            clear(&trip, [2])
+            put(&trip, "p29", 2, .am)
+            put(&trip, "p25", 2, .pm)
+            put(&trip, "p21", 2, .eve)
+            d.trip = trip
+            return d
         }
     }
 #endif
