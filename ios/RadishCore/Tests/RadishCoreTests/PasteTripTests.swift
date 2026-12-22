@@ -329,4 +329,10 @@ final class PasteTripTests: XCTestCase {
         _ = applyPaste(&d, pasteChosen(read("第 2 天\n上午 10:00 景福宮\n下午 某某咖啡").lines, [:]))
         XCTAssertEqual(dayHeld(try XCTUnwrap(d.trip), 2, [:]).count, 2)
     }
+
+    func testLookupNameDropsClock() {
+        XCTAssertEqual(pasteLookupName("景福宮 10:00–11:30"), "景福宮")
+        XCTAssertEqual(pasteLookupName("Cafe Onion 下午2點"), "Cafe Onion")
+        XCTAssertEqual(pasteLookupName("廣藏市場"), "廣藏市場")
+    }
 }

@@ -1037,6 +1037,12 @@ func pasteTitle(_ s: PasteStop) -> String {
     return "\(s.name) \(clock)"
 }
 
+/// 拿名字去查地圖時，把接在後面的時刻拿掉：「景福宮 10:00–11:30」查「景福宮」
+func pasteLookupName(_ name: String) -> String {
+    guard let cut = pasteCut(PASTE_TIME_TAIL, name), let head = cut.groups[1], pasteWords(head) else { return name }
+    return head
+}
+
 /// 原本那一行跟排進去的名字不一樣時，原本寫什麼。一樣就是 nil
 func pasteSaid(_ s: PasteStop) -> String? {
     let shown: String = pasteShow(s.raw)

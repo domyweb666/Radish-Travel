@@ -534,7 +534,7 @@ struct AddSheet: View {
             }
         #endif
         guard let id = locateId, name.isEmpty, let x = located(id) else { return }
-        name = String(x.it.n.prefix(AddSheet.maxName))
+        name = String(pasteLookupName(x.it.n).prefix(AddSheet.maxName))
     }
 
     private func typed(_ before: String, _ next: String) {
