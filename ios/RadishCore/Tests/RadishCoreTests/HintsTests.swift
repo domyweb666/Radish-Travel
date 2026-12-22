@@ -179,11 +179,24 @@ final class HintsTests: XCTestCase {
         XCTAssertFalse(leaving.lines.contains { (x: NightLine) -> Bool in x.name.contains("進市區") })
     }
 
-    /// 剛到那晚還排了站：回住處的末班接在後面，機場線只到數位媒體城那句還在
-    func test晚上到又有排站_機場線那句不會被蓋掉() throws {
-        var d: AppState = hintState("2027-04-13", .eve, .pm)
-        try hintPut(&d, 1, .eve, try hintStop("p46"))
-        let tops: [String] = try XCTUnwrap(nightHint(try XCTUnwrap(d.trip), d.settings, 1, hour: 20)).tops
+    /// 晚上才到的那天整天在路上，排不進站，只有機場線那一行。
+    /// 例外是第 1 天晚上去過一站，才到行程設定把到達改成晚上：去過的站會留著（reslotEnds），
+    /// 回住處的末班接在後面，機場線只到數位媒體城那句還在
+    func test晚上到又有去過的站_機場線那句不會被蓋掉() throws {
+        let plain: Trip = try XCTUnwrap(hintState("2027-04-13", .eve, .pm).trip)
+        XCTAssertNil(slotAt(plain, 1, .eve))
+        XCTAssertEqual(nightHint(plain, defaultSettings(), 1, hour: 20)?.tops.count, 1)
+
+        var d: AppState = hintState("2027-04-13", .pm, .pm)
+        var been: Stop = try hintStop("p46")
+        been.status = .pulled
+        try hintPut(&d, 1, .eve, been)
+        var t: Trip = try XCTUnwrap(d.trip)
+        var seeds: [Seed] = []
+        let now: TripNow = TripNow(day: 1, part: .eve, clock: "20:00")
+        XCTAssertEqual(reslotEnds(&t, &seeds, arrive: .eve, leave: .pm, now: now), [])
+        XCTAssertEqual(t.arrive, .eve)
+        let tops: [String] = try XCTUnwrap(nightHint(t, d.settings, 1, hour: 20)).tops
         XCTAssertEqual(tops.count, 2)
         XCTAssertTrue(tops[0].contains("只到數位媒體城"), tops[0])
         XCTAssertTrue(tops[1].hasPrefix("回去的末班大概 "), tops[1])

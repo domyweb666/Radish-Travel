@@ -67,8 +67,8 @@ final class RouteSuggestTests: XCTestCase {
     }
 
     func test手機算的_省不到5分鐘就不給_AI提的有比較省就給() throws {
-        // 這三站怎麼排最多只省 3 分鐘（估）
-        let t: Trip = try routeTrip(am: [routeStop("梨泰院・經理團路")], pm: [routeStop("廣藏市場")], eve: [routeStop("首爾林")])
+        // 這三站怎麼排最多只省 3 分鐘（估），下午晚上對調就是省 3 分的那個
+        let t: Trip = try routeTrip(am: [routeStop("明洞逛街")], pm: [routeStop("首爾林")], eve: [routeStop("益善洞韓屋巷")])
         let st: Settings = defaultSettings()
         guard case .smooth = routePhone(t, st, 1, nil) else { return XCTFail("省不到 \(ROUTE_MIN_SAVE) 分鐘，不該給") }
 
