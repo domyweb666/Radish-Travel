@@ -388,6 +388,9 @@ struct TripStopRow: View {
         if needsBook(it) {
             out.append("要先訂")
         }
+        if held {
+            out.append("不動")
+        }
         if let word = aiTag(it) {
             out.append(word)
         }
@@ -395,6 +398,11 @@ struct TripStopRow: View {
             out.append(it.why)
         }
         return out.joined(separator: "，")
+    }
+
+    /// 說過重排時不要動它。去過的站本來就不會動，不用標
+    private var held: Bool {
+        return stopLocked(it) && it.status != .pulled
     }
 
     /// 那天不開的小標籤
@@ -413,7 +421,7 @@ struct TripStopRow: View {
                 .strikethrough(pulled)
             // 理由行拿掉（2026-12-10 多米：「文字敘述太多」）。理由還在一站頁，VoiceOver 也照念
             warns
-            if isNext || mark != nil || closed || booking || aiWord != nil {
+            if isNext || mark != nil || closed || booking || held || aiWord != nil {
                 TagRow {
                     if isNext {
                         Tag("下一站", tone: .accent)
@@ -426,6 +434,9 @@ struct TripStopRow: View {
                     }
                     if booking {
                         Tag("要先訂", tone: .accent)
+                    }
+                    if held {
+                        Tag("不動")
                     }
                     if let aiWord {
                         Tag(aiWord, tone: .warn)

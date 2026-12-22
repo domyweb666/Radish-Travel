@@ -1,7 +1,7 @@
 // 「我」這一包四個畫面，同一個 MeScreen 照模式畫（2026-12-15 拆開，原本一頁七區要捲四個螢幕）：
 // 1. 我（分頁最上層，root）：一張短清單，每列一個去處、右邊寫現在的值，不放灰字。最下面一行版本號。
 // 2. 平常的我（Push.me）：旅遊類型、每趟都沿用的十一列、從行程學到的（有才出現）、預算。每段灰字最多一行。
-// 3. AI 和資料（Push.data，MeDataScreen）：Claude API 金鑰、送給 AI 的資料、備份、全部清掉重來。
+// 3. AI 和資料（Push.data，MeDataScreen）：Claude API 金鑰、送給 AI 的資料、備份檔（BackupRows.swift）、文字備份、全部清掉重來。
 // 4. 開發測試用（Push.dev，MeDevScreen）：連電腦的 Claude CLI、假裝現在是、更新提示測試。只在測試版有入口。
 // 點一列打開來改的那些卡在 MeEditors.swift。對應 mobile/src/screens/MeScreen.tsx。
 import StoreKit
@@ -325,16 +325,20 @@ struct MeScreen: View {
     }
 
     private var dataSection: some View {
-        DomySection(footer: "都存在這支手機裡。換手機前先複製備份，照片要另外留。") {
+        DomySection(footer: "手機有開 iCloud 備份的話，行程和照片也會跟著備份。那是 Apple 在做，這裡看不到有沒有成功。") {
             // 填了就直接問 Claude；金鑰存在鑰匙圈，不進備份
             row("Claude API 金鑰", store.claudeKeySet ? maskedClaudeKey(CLAUDE_KEY) : "沒有填", .claude)
             // 線框 A17：寫現在會送去哪裡、那個地方同意了沒。收回之後下次要送給 AI 前會再問一次
             row("送給 AI 的資料", aiText, .ai)
-            SettingsRow("複製備份") {
+            BackupRows()
+            BackupRow("複製備份", note: "只有文字，沒有照片") {
                 copyBackup()
             }
             .accessibilityIdentifier("me-row-backup")
-            row("貼上備份還原", nil, .importBackup)
+            BackupRow("貼上備份還原", note: "只有文字，沒有照片") {
+                editing = .importBackup
+            }
+            .accessibilityIdentifier("me-row-import")
             PackDateRow()
             SettingsRow("全部清掉重來", destructive: true) {
                 editing = .reset
@@ -419,7 +423,7 @@ struct MeScreen: View {
     }
 }
 
-/// AI 和資料（Push.data）：Claude API 金鑰、送給 AI 的資料、複製備份、貼上備份還原、全部清掉重來。從「我」的那一列進來
+/// AI 和資料（Push.data）：Claude API 金鑰、送給 AI 的資料、備份檔、複製備份、貼上備份還原、全部清掉重來。從「我」的那一列進來
 struct MeDataScreen: View {
     var body: some View {
         MeScreen(only: .data)

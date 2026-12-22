@@ -223,11 +223,12 @@ func moveFromText(_ f: MoveFrom) -> String {
 /* ---------- 今天排輕一點：拿哪一站 ---------- */
 
 /// 第 day 天排輕一點要先不去的那一站：還沒去的第一個主要景點（isBig，自己加的不算）。
-/// 那天還沒去的只剩自己加的，才拿自己加的第一站。沒有就是 nil
+/// 那天還沒去的只剩自己加的，才拿自己加的第一站。鎖住的不拿。沒有就是 nil
 func lightenPick(_ t: Trip, _ day: Int) -> Stop? {
     let kept: [Found] = dayStops(t, day).filter { (x: Found) -> Bool in x.it.status == .kept }
-    let big: Found? = kept.first { (x: Found) -> Bool in isBig(x.it) }
+    let free: [Found] = kept.filter { (x: Found) -> Bool in !stopLocked(x.it) }
+    let big: Found? = free.first { (x: Found) -> Bool in isBig(x.it) }
     if let hit = big { return hit.it }
     let onlyMine: Bool = !kept.isEmpty && kept.allSatisfy { (x: Found) -> Bool in x.it.mine == true }
-    return onlyMine ? kept.first?.it : nil
+    return onlyMine ? free.first?.it : nil
 }

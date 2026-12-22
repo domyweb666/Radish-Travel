@@ -3,6 +3,7 @@
 // 開一趟時填一次，排好之後在「行程設定」可以回來改。用講的改行程時 AI 也看得到這些。
 // 2026-12-15：開一趟（starting）只放必填的和兩題可以不選的，順序是月曆、幾點到、幾點走、住哪一帶、跟誰去、幾個人去、
 // 這趟有什麼不一樣；去哪、住宿名稱、取名字、封面只在行程設定放。「想怎麼玩」那一格搬到 StartTrip.swift。
+// 2026-12-23：住宿多一列「查它在哪」（StayPick.swift）。開一趟放在住哪一帶下面，行程設定放在住宿名稱下面。
 // 對應 mobile/src/components/TripForm.tsx。
 import SwiftUI
 
@@ -12,7 +13,8 @@ private let PEOPLE: [(Int, String)] = [(1, "我一個人"), (2, "兩個人"), (4
 /// TS 是 Object.keys(HOTEL)，順序是 C、D、G、I，跟 BaseKey 宣告的順序一樣
 private let BASES: [BaseKey] = BaseKey.allCases
 private let COVER_H: CGFloat = T.Size.heroButton * 2  // domy-ignore: 封面照的高度，只有這裡用
-private let STAY_NAME_MAX: Int = 40
+/// 住宿名稱最多幾個字。查它在哪（StayPick.swift）也用
+let STAY_NAME_MAX: Int = 40
 private let TRIP_NAME_MAX: Int = 20
 
 struct TripFormValue: Equatable {
@@ -140,6 +142,8 @@ struct TripForm: View {
     let first: Bool
     /// 月曆上剛剛那一下沒選上的原因（太近、太遠）。選上了就清掉
     @State private var rangeNote: String?
+    /// 剛剛手動改了住哪一帶，住宿的位置跟著拿掉了：講的那句
+    @State private var stayGone: String?
 
     init(
         value: Binding<TripFormValue>, minStart: String, fallbackBase: BaseKey, starting: Bool = false,
@@ -167,7 +171,27 @@ struct TripForm: View {
         value = next
     }
 
+    /// 選住哪一帶。換到別帶，住宿查到的位置就對不起來了，一起拿掉
+    private func pickBase(_ k: BaseKey?) {
+        let spot: StaySpot? = stayAfterBase(value.staySpot, from: value.base, to: k)
+        if value.staySpot != nil && spot == nil {
+            let word: String = k.map { (x: BaseKey) -> String in "\(HOTEL[need: x].n)一帶" } ?? "還沒決定"
+            stayGone = "改成\(word)了，剛才那個位置拿掉了。"
+        } else {
+            stayGone = nil
+        }
+        var next: TripFormValue = value
+        next.base = k
+        next.baseDone = true
+        next.staySpot = spot
+        value = next
+    }
+
     private var baseNote: String {
+        if value.staySpot != nil, let k = value.base {
+            return "離\(HOTEL[need: k].n)最近，先算\(HOTEL[need: k].n)一帶。"
+        }
+        if let stayGone { return stayGone }
         if value.baseDone && value.base == nil {
             return "先當作住\(HOTEL[need: fallbackBase].n)，之後可以改。"
         }
@@ -177,7 +201,13 @@ struct TripForm: View {
     private var stayNameText: Binding<String> {
         return Binding<String>(
             get: { value.stayName },
-            set: { (text: String) in value.stayName = String(text.prefix(STAY_NAME_MAX)) }
+            set: { (text: String) in
+                var next: TripFormValue = value
+                next.stayName = String(text.prefix(STAY_NAME_MAX))
+                // 名稱清空了，查到的位置也一起拿掉
+                next.staySpot = stayAfterName(value.staySpot, next.stayName)
+                value = next
+            }
         )
     }
 
@@ -220,6 +250,10 @@ struct TripForm: View {
                 nameField
                 coverField
             }
+        }
+        // 又選好位置了：上次「位置拿掉了」那句不算了
+        .onChange(of: value.staySpot) { (_: StaySpot?, next: StaySpot?) in
+            if next != nil { stayGone = nil }
         }
     }
 
@@ -346,18 +380,21 @@ struct TripForm: View {
             ChipRow {
                 ForEach(BASES, id: \.self) { (k: BaseKey) in
                     Chip(HOTEL[need: k].n, selected: value.baseDone && value.base == k) {
-                        value.base = k
-                        value.baseDone = true
+                        pickBase(k)
                     }
                     .accessibilityIdentifier("base-\(k.rawValue)")
                 }
                 Chip("還沒決定", selected: value.baseDone && value.base == nil) {
-                    value.base = nil
-                    value.baseDone = true
+                    pickBase(nil)
                 }
                 .accessibilityIdentifier("base-none")
             }
             DomyText(baseNote, .footnote, tone: .secondary)
+                .accessibilityIdentifier("base-note")
+            if starting {
+                StayPickRow(value: $value, fallbackBase: fallbackBase, starting: true)
+                    .padding(.top, T.Space.s1)
+            }
         }
     }
 
@@ -398,13 +435,16 @@ struct TripForm: View {
         }
     }
 
+    /// 住宿名稱和它在哪。路線照哪裡估寫在下面那一列
     private var stayNameField: some View {
-        DomyTextField(
-            "住宿名稱（可以不填）",
-            text: stayNameText,
-            placeholder: "例如：明洞某某飯店",
-            helper: "先記著，還不會用它算路線。路線照上面選的那一帶估。"
-        )
+        VStack(alignment: .leading, spacing: T.Space.s3) {
+            DomyTextField(
+                "住宿名稱（可以不填）",
+                text: stayNameText,
+                placeholder: "例如：明洞某某飯店"
+            )
+            StayPickRow(value: $value, fallbackBase: fallbackBase, starting: false)
+        }
     }
 
     private var nameField: some View {

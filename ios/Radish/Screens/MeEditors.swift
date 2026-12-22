@@ -544,19 +544,6 @@ private struct MePlaySheet: View {
 
 /* ---------- 貼上備份 ---------- */
 
-/// TS 的 !!JSON.parse(backup).settings：是一包東西，而且裡面有 settings
-private func hasSettings(_ raw: String) -> Bool {
-    guard let data = raw.data(using: .utf8) else { return false }
-    guard let parsed = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else {
-        return false
-    }
-    guard let object = parsed as? [String: Any], let value = object["settings"] else { return false }
-    if value is NSNull { return false }
-    if let text = value as? String { return !text.isEmpty }
-    if let number = value as? NSNumber { return number.doubleValue != 0 }
-    return true
-}
-
 private struct MeImportSheet: View {
     @Environment(AppStore.self) private var store
     @Binding var backup: String
@@ -568,7 +555,7 @@ private struct MeImportSheet: View {
             DomyTextField(
                 "備份內容",
                 text: $backup,
-                helper: "把之前複製的備份整段貼進來。現在手機裡的資料會被換掉。",
+                helper: "把之前複製的備份整段貼進來。現在手機裡的資料會被換掉，換之前會先留一份。",
                 error: importErr,
                 multiline: true
             )
@@ -584,15 +571,26 @@ private struct MeImportSheet: View {
     }
 
     private func restore() {
-        var next: AppState?
-        if hasSettings(backup), let data = backup.data(using: .utf8) {
-            next = AppState.hydrate(data)
-        }
-        guard let state = next else {
-            importErr = "這段不是蘿蔔旅行的備份。請回備忘錄把整段重新複製一次。"
+        let state: AppState
+        switch readBackup(Data(backup.utf8)) {
+        case .ok(let found, _, let photos):
+            if !photos.isEmpty {
+                importErr = "這份有照片，貼上的話照片會不見。請用「用備份檔換回來」選那個檔。"
+                return
+            }
+            state = found
+        case .newer:
+            importErr = "這份是比較新的版本存的，先更新 app 再換。"
+            return
+        case .broken, .bad:
+            importErr = "這段不是蘿蔔旅行的備份，或沒有複製完整。請回備忘錄把整段重新複製一次。"
             return
         }
-        store.replaceAll(state, imported: true)
+        // 先把現在的留一份再換，「換回剛才那份」拿得回來
+        guard BackupIO.swapIn(store, state) else {
+            importErr = BackupIO.failedSwap
+            return
+        }
         backup = ""
         close()
         store.say("還原好了。")
@@ -609,13 +607,15 @@ private struct MeResetSheet: View {
         SheetScaffold("全部清掉？", onClose: close) {
             DomyText("所有的旅行、下次再來、設定、跟 AI 的對話、送給 AI 的同意都會清掉，回到一開始的樣子，救不回來。", .body)
             DomyText("你填的 Claude API 金鑰、連電腦的 Claude CLI 也會從這支手機清掉，要用再填一次、再連一次。", .body)
-            DomyText("想留著行程的話，先回上一頁按「複製備份」。備份裡沒有金鑰、電腦連線和照片。", .body)
-            DomyText("照片檔不會清，還留在手機裡，之後貼回備份看得到。要連照片一起清，把 app 刪掉。", .footnote, tone: .secondary)
+            DomyText("想留著行程和照片的話，先回上一頁按「存一份備份檔」。備份檔裡沒有金鑰和電腦連線。", .body)
+            DomyText("照片檔不會清，還留在手機裡，之後換回備份看得到。要連照片一起清，把 app 刪掉。", .footnote, tone: .secondary)
             DomyButton("清掉", variant: .destructive, fullWidth: true) {
                 // 金鑰和電腦連線在鑰匙圈，不在存檔裡，刪 app 也可能還在，要另外清
                 store.setClaudeKey(nil)
                 store.setBridge(nil)
                 store.replaceAll(AppState(), imported: false)
+                // 換備份之前留的那一份也清掉，不然「換回剛才那份」還拿得回來
+                BackupIO.dropKept()
                 // 「產品更新」開關回到開著，查詢和提示的紀錄清掉
                 UpdateNoticeSetup.center.reset()
                 close()
@@ -725,7 +725,7 @@ private struct MeClaudeSheet: View {
     var body: some View {
         SheetScaffold("Claude API 金鑰", onClose: close) {
             DomyText("填了之後，要 AI 幫忙的句子會用這把金鑰直接問 Anthropic 的 Claude（\(CLAUDE_MODEL)），不經過蘿蔔旅行。費用算在這把金鑰的 Anthropic 帳號，app 不另外收錢。", .body)
-            DomyText("金鑰只存在這支手機的鑰匙圈裡，不會進「複製備份」；換手機要重新填。金鑰到 console.anthropic.com 的 API Keys 建一把。", .footnote, tone: .secondary)
+            DomyText("金鑰只存在這支手機的鑰匙圈裡，不會進備份；換手機要重新填。金鑰到 console.anthropic.com 的 API Keys 建一把。", .footnote, tone: .secondary)
             if store.bridgeSet {
                 DomyText("現在連著電腦，要 AI 的句子會先送到那台電腦。跟電腦斷開之後，才會用這把金鑰。", .footnote, tone: .strong)
                     .accessibilityIdentifier("me-claude-bridge-first")

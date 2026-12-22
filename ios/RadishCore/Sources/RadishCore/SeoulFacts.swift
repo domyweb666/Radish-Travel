@@ -158,7 +158,10 @@ struct SeoulChecked: Codable, Sendable {
     var refund: [RefundKind]?  // 退稅單分類
     var festival: [FestivalTip]?  // 春節、中秋怎麼辦
 
-    static let shared: SeoulChecked = load()
+    /// 跟著 app 打包的那一份
+    static let bundled: SeoulChecked = load()
+    /// 這次開 app 用的那一份，跟 SeoulData.shared 一起換（SeoulPack.swift）
+    static let shared: SeoulChecked = PackStore.current?.checked ?? bundled
 
     private static func load() -> SeoulChecked {
         #if SWIFT_PACKAGE

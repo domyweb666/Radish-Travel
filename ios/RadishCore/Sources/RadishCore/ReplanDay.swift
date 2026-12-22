@@ -1,0 +1,367 @@
+// 鎖住某一站、只重排一天（2026-12-23，docs/競品研究-2026-12-22/07-實作分工.md 第 5 節）。
+// 鎖住記在 Stop.lock：換一版、整趟重排、AI、路線建議、今天排輕一點都不動它；使用者自己移、換、不去可以。
+// 純函式，不碰畫面。SwiftUI 版才有，mobile/ 沒有對應的 TS。
+import Foundation
+
+/* ---------- 鎖住 ---------- */
+
+/// 使用者說過重排時不要動它
+func stopLocked(_ it: Stop) -> Bool {
+    return it.lock == true
+}
+
+/// 一站頁那個開關。回提示條那一句；找不到那一站回 nil。呼叫端用 act(undoable: true) 包起來
+func setStopLock(_ d: inout AppState, _ id: String, _ on: Bool) -> String? {
+    guard var trip = d.trip, let x = findItem(trip, id) else { return nil }
+    trip.slots[x.si].items[x.ii].lock = on ? true : nil
+    d.trip = trip
+    return on ? "重排時不會動「\(x.it.n)」。" : "重排時可以動「\(x.it.n)」了。"
+}
+
+/// 這幾個代號，加上資料包裡同名的地點（自己加的、AI 加的站代號不一樣，照名字認）
+private func replanTaken(_ ids: Set<String>, _ names: [String]) -> Set<String> {
+    var out: Set<String> = ids
+    var keys: Set<String> = []
+    for name in names {
+        let key: String = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !key.isEmpty { keys.insert(key) }
+    }
+    for p in PLACES where keys.contains(p.n) || keys.contains(p.kr) { out.insert(p.id) }
+    return out
+}
+
+/// 整趟重排時 generate 不能再排的：鎖住的每一站
+func lockedPlaces(_ t: Trip) -> Set<String> {
+    var ids: Set<String> = []
+    var names: [String] = []
+    for x in allItems(t) where stopLocked(x.it) {
+        ids.insert(x.it.id)
+        names.append(x.it.n)
+        names.append(x.it.kr)
+    }
+    return ids.isEmpty ? [] : replanTaken(ids, names)
+}
+
+/* ---------- 不動的站留在原位，新的補進去 ---------- */
+
+/// 這一天還能放幾個：主要景點一天最多 2 個，白天吃的最多 1 站
+private struct ReplanRoom {
+    var big: Int = 2
+    var lunch: Int = 1
+
+    func fits(_ it: Stop, _ part: Part) -> Bool {
+        if isBig(it) && big <= 0 { return false }
+        return !(it.c == .eat && part != .eve && lunch <= 0)
+    }
+
+    mutating func use(_ it: Stop, _ part: Part) {
+        if isBig(it) { big -= 1 }
+        if it.c == .eat && part != .eve { lunch -= 1 }
+    }
+}
+
+/// 一個時段：old 裡 keep 的站留在原本的順序，空出來的位置照順序放 fresh 的。
+/// 站數不超過原本的和新排的裡面比較多的那個；這天放不下的主要景點、第二站白天吃的、第二頓晚餐不放
+private func replanFill(
+    _ old: [Stop], _ keep: Set<String>, _ fresh: [Stop], _ part: Part, _ room: inout ReplanRoom
+) -> [Stop] {
+    let held: [Stop] = old.filter { (it: Stop) -> Bool in keep.contains(it.id) }
+    let space: Int = max(old.count, fresh.count) - held.count
+    let eatHeld: Bool = held.contains { (it: Stop) -> Bool in it.c == .eat }
+    var picks: [Stop] = []
+    var skipped: [String] = []
+    for it in fresh {
+        if picks.count >= space { break }
+        if !room.fits(it, part) || (it.c == .eat && eatHeld) {
+            skipped.append(it.n)
+            continue
+        }
+        var one: Stop = it
+        // 「跟「某站」同一帶」的那一站沒放進來，這句就不對了
+        let stale: Bool = skipped.contains { (n: String) -> Bool in it.why.contains("「\(n)」") }
+        if stale { one.why = "\(areaOf(it))這一帶的小地方" }
+        picks.append(one)
+        room.use(it, part)
+    }
+    var out: [Stop] = []
+    var next: Int = 0
+    for it in old {
+        if keep.contains(it.id) {
+            out.append(it)
+        } else if next < picks.count {
+            out.append(picks[next])
+            next += 1
+        }
+    }
+    while next < picks.count {
+        out.append(picks[next])
+        next += 1
+    }
+    return out
+}
+
+/* ---------- 整趟重排：鎖住的放回去 ---------- */
+
+/// 整趟重排之後，把 old 裡鎖住的站放回原本那天那個時段，擠掉新排在那裡的。
+/// 那天沒有了、那個時段在路上的，放進 next 的順路清單。回放不下的站名，照行程順序
+func putLocked(_ old: Trip, _ next: inout Trip) -> [String] {
+    let locked: [Found] = allItems(old).filter { (x: Found) -> Bool in stopLocked(x.it) }
+    if locked.isEmpty { return [] }
+    let ids: Set<String> = Set<String>(locked.map { (x: Found) -> String in x.it.id })
+    // 新的這一版萬一也排到同一站，先拿掉，不要出現兩次
+    for si in next.slots.indices {
+        next.slots[si].items.removeAll { (it: Stop) -> Bool in ids.contains(it.id) }
+    }
+    for day in stride(from: 1, through: next.days, by: 1) {
+        let here: [Found] = locked.filter { (x: Found) -> Bool in
+            return x.s.day == day && slotAt(next, day, x.s.part) != nil
+        }
+        if here.isEmpty { continue }
+        var room: ReplanRoom = ReplanRoom()
+        for x in here { room.use(x.it, x.s.part) }
+        for part in PARTS {
+            guard let si = slotAt(next, day, part) else { continue }
+            let mine: Found? = here.first { (x: Found) -> Bool in x.s.part == part }
+            let items: [Stop] = replanFill(mine?.s.items ?? [], ids, next.slots[si].items, part, &room)
+            next.slots[si].items = items
+            if items.isEmpty {
+                next.slots[si].rest = true
+            } else if mine != nil && part != .eve {
+                next.slots[si].rest = false
+            }
+        }
+    }
+    var lost: [String] = []
+    for x in locked where findItem(next, x.it.id) == nil {
+        lost.append(x.it.n)
+        if !poolHas(next, x.it.n) { next.pool = (next.pool ?? []) + [x.it.n] }
+    }
+    return lost
+}
+
+/// 整趟重排之後，鎖住的站放不下要講的話，一站一句。都放得下是空字串
+func lockedLost(_ old: Trip, _ next: Trip) -> String {
+    var out: String = ""
+    for x in allItems(old) where stopLocked(x.it) && findItem(next, x.it.id) == nil {
+        if x.s.day > next.days {
+            out += "「\(x.it.n)」原本在第 \(x.s.day) 天，現在沒有那天了，先放進順路有空再去。"
+        } else {
+            let at: String = "第 \(x.s.day) 天\(PART[need: x.s.part])"
+            out += "「\(x.it.n)」原本在\(at)，現在那時候在路上，先放進順路有空再去。"
+        }
+    }
+    return out
+}
+
+/// 整趟重排的提示條後面接的：鎖住的幾站還在原位，和放不下的。沒有鎖住的站是空字串
+func lockedAfter(_ old: Trip, _ next: Trip) -> String {
+    let kept: Int = allItems(old).filter { (x: Found) -> Bool in
+        return stopLocked(x.it) && findItem(next, x.it.id) != nil
+    }.count
+    let head: String = kept > 0 ? "你說不要動的 \(kept) 站還在原位。" : ""
+    return head + lockedLost(old, next)
+}
+
+/* ---------- 只重排一天 ---------- */
+
+/// 只重排一天最多試幾版
+private let REPLAN_DAY_TRIES: Int = 8
+
+/// 使用者自己挑進來、但沒有標 mine 的站，「為什麼排這一站」是這兩句（Plan.swift 的 addKnown、addNearby）
+private let REPLAN_OWN_WHY: Set<String> = ["你自己加進來的", "你從「附近還有什麼」排進來的"]
+
+/// 重排這一天時不動的站：鎖住的、標訂好的、自己加的、拔起來的。checks 是 AppState.checks。
+/// 加過照片、寫過那一句的也不動：換掉的話那些就跟著不見了
+func dayHeld(_ t: Trip, _ day: Int, _ checks: [String: Bool]) -> Set<String> {
+    var out: Set<String> = []
+    for x in dayStops(t, day) {
+        let it: Stop = x.it
+        let booked: Bool = checks[bookKey(it.id)] == true
+        let own: Bool = it.mine == true || it.link != nil || REPLAN_OWN_WHY.contains(it.why)
+        let left: Bool = !(it.photos ?? []).isEmpty || !(it.say ?? "").isEmpty
+        if stopLocked(it) || booked || own || left || it.status == .pulled { out.insert(it.id) }
+    }
+    return out
+}
+
+/// 這一天可以重排的時段（t.slots 的位置）：不在路上、還沒過
+private func replanOpen(_ t: Trip, _ day: Int, _ now: TripNow?) -> [Int] {
+    return t.slots.indices.filter { (i: Int) -> Bool in
+        let s: Slot = t.slots[i]
+        return s.day == day && s.off != true && !slotPast(now, day, s.part)
+    }
+}
+
+/// 更多裡要不要有「重排這一天」：還有沒過的時段才有
+func canReplanDay(_ t: Trip, _ day: Int, _ now: TripNow?) -> Bool {
+    return !replanOpen(t, day, now).isEmpty
+}
+
+/// 只產這一天用的短行程：日期對著真的那一天，前後各一天整天在路上，不會先把候選用掉。
+/// at 是這一天在短行程裡的第幾天。第一天還是第一天、最後一天還是最後一天，照樣只排小地方
+private func replanDraft(_ t: Trip, _ day: Int) -> (draft: TripDraft, at: Int) {
+    var d: TripDraft = draftOf(t)
+    // 慶祝的那一餐只在行程正中間那天（跟 generate 同一個算法）
+    let treatDay: Int = Int((Double(t.days) / 2).rounded(.up))
+    if treatDay != day {
+        d.tweaks = (t.tweaks ?? []).filter { (k: Tweak) -> Bool in k != .treat }
+    }
+    if t.days <= 1 { return (draft: d, at: 1) }
+    if day == 1 {
+        d.days = 2
+        d.leave = .am
+        return (draft: d, at: 1)
+    }
+    if !t.start.isEmpty { d.start = addDays(t.start, day - 2) }
+    d.arrive = .eve
+    if day == t.days {
+        d.days = 2
+        return (draft: d, at: 2)
+    }
+    d.days = 3
+    d.leave = .am
+    return (draft: d, at: 2)
+}
+
+/// 整趟排的時候，這一天是不是排輕一點、不放主要景點的那天（跟 generate 的 lightDay 同一個算法）
+private func replanLight(_ t: Trip, _ day: Int, _ st: Settings) -> Bool {
+    if day <= 1 || day >= t.days { return false }
+    let full: Int = day - 2
+    return tripSettings(st, t.tweaks).pace == .fast ? full % 6 == 5 : full % 3 == 2
+}
+
+/// 把 fresh 第 at 天的站放進 old 的第 day 天。held 不動，open 以外的時段不動。
+/// 新的排不滿的時段，用那個時段原本的站補回來，不會越排越少
+private func replanMerge(
+    _ old: Trip, _ day: Int, _ open: [Int], _ held: Set<String>, _ fresh: Trip, _ at: Int
+) -> Trip {
+    var next: Trip = old
+    var room: ReplanRoom = ReplanRoom()
+    for x in dayStops(old, day) where held.contains(x.it.id) { room.use(x.it, x.s.part) }
+    let edge: Bool = day == 1 || day == old.days
+    var rests: [Int: Bool] = [:]
+    for si in open {
+        let part: Part = old.slots[si].part
+        let from: Slot? = slotAt(fresh, at, part).map { (i: Int) -> Slot in fresh.slots[i] }
+        rests[si] = from?.rest ?? false
+        next.slots[si].items = replanFill(old.slots[si].items, held, from?.items ?? [], part, &room)
+    }
+    var placed: Set<String> = usedIds(next)
+    // 這天已經有同一組的（「挑一間」拆成的那幾間）就不補，免得一天兩個很像的
+    var groups: Set<String> = Set<String>(dayStops(next, day).map { (x: Found) -> String in placeGroup(x.it.id) })
+    for si in open {
+        let part: Part = old.slots[si].part
+        for it in old.slots[si].items where next.slots[si].items.count < old.slots[si].items.count {
+            if placed.contains(it.id) || groups.contains(placeGroup(it.id)) { continue }
+            if !room.fits(it, part) || (edge && isBig(it)) { continue }
+            let hasEat: Bool = next.slots[si].items.contains { (x: Stop) -> Bool in x.c == .eat }
+            if it.c == .eat && hasEat { continue }
+            if closedOnTripDay(old.start, day, it.id, closedByFacts) != nil { continue }
+            if closedAtTripPart(old.start, day, part, it.id, partClosedByFacts) != nil { continue }
+            next.slots[si].items.append(it)
+            room.use(it, part)
+            placed.insert(it.id)
+            groups.insert(placeGroup(it.id))
+        }
+        // 這個時段的站沒變，留白也不動
+        if next.slots[si].items != old.slots[si].items {
+            next.slots[si].rest = next.slots[si].items.isEmpty || rests[si] == true
+        }
+    }
+    return next
+}
+
+/// 這一版好不好，越小越好：跟別天去同一帶、離這天不動的站太遠、又排回原本那幾站、站變少，都扣分
+private func replanScore(_ old: Trip, _ next: Trip, _ day: Int, _ held: Set<String>) -> Int {
+    var elsewhere: Set<AreaKey> = []
+    for x in allItems(old) where x.s.day != day {
+        if let a = x.it.a { elsewhere.insert(a) }
+    }
+    var near: Set<AreaKey> = []
+    for x in dayStops(old, day) where held.contains(x.it.id) {
+        guard let a = x.it.a else { continue }
+        near.insert(a)
+        near.formUnion(ADJ[a] ?? [])
+    }
+    let was: Set<String> = Set<String>(dayStops(old, day).map { (x: Found) -> String in x.it.id })
+    let stops: [Found] = dayStops(next, day)
+    var out: Int = max(0, was.count - stops.count) * 3
+    for x in stops where !held.contains(x.it.id) {
+        if was.contains(x.it.id) { out += 1 }
+        guard let a = x.it.a else { continue }
+        if near.contains(a) { continue }
+        if !near.isEmpty { out += 2 }
+        if elsewhere.contains(a) { out += 1 }
+    }
+    return out
+}
+
+/// 只重排第 day 天，回提示條那一句。別天、已經過了的時段、dayHeld 的站都不動；新的站不跟別天、順路清單、
+/// 下次再來重複，那天不開的不排。條件照這趟自己的（tripOwnSettings）。
+/// 沒有別的可以排就不動 d，只回原因。呼叫端先在複本上試，行程真的變了才用 act(undoable: true) 換上去
+func replanDay(
+    _ d: inout AppState, _ day: Int, _ now: TripNow?, rnd: () -> Double = { Double.random(in: 0..<1) }
+) -> String? {
+    guard let old = d.trip, day >= 1, day <= old.days else { return nil }
+    let open: [Int] = replanOpen(old, day, now)
+    if open.isEmpty { return "第 \(day) 天沒有還能排的時段，沒有動。" }
+    var held: Set<String> = dayHeld(old, day, d.checks)
+    for x in dayStops(old, day) where slotPast(now, day, x.s.part) { held.insert(x.it.id) }
+
+    var ids: Set<String> = []
+    var names: [String] = old.pool ?? []
+    var free: Set<String> = []
+    var big: Int = 0
+    for x in allItems(old) {
+        if x.s.day == day && !held.contains(x.it.id) {
+            free.insert(x.it.id)
+            continue
+        }
+        if x.s.day == day && isBig(x.it) { big += 1 }
+        ids.insert(x.it.id)
+        names.append(x.it.n)
+        names.append(x.it.kr)
+    }
+    for s in d.seeds {
+        names.append(s.n)
+        guard let it = s.stop else { continue }
+        ids.insert(it.id)
+        names.append(it.kr)
+    }
+    var avoid: Set<String> = replanTaken(ids, names)
+    let st: Settings = tripOwnSettings(d)
+    // 本來就排輕的那天，或不動的站已經有 2 個主要景點：只挑小地方
+    if big >= 2 || replanLight(old, day, st) {
+        for p in PLACES where p.s == .L { avoid.insert(p.id) }
+    }
+    let visited: [String: Int] = visitedOf(d.baskets)
+    let plan: (draft: TripDraft, at: Int) = replanDraft(old, day)
+
+    var best: Trip? = nil
+    var bestScore: Int = 0
+    var bestMin: Int = 0
+    for i in 0..<REPLAN_DAY_TRIES {
+        // 一半的版本連這天原本的站都不排，才換得到新的；另一半可以排回來，免得候選不夠
+        let skip: Set<String> = i % 2 == 0 ? avoid.union(free) : avoid
+        let fresh: Trip = generate(plan.draft, st, true, rnd, visited: visited, avoid: skip)
+        let next: Trip = replanMerge(old, day, open, held, fresh, plan.at)
+        let isNew: Bool = dayStops(next, day).contains { (x: Found) -> Bool in
+            return !free.contains(x.it.id) && !held.contains(x.it.id)
+        }
+        if !isNew { continue }
+        let score: Int = replanScore(old, next, day, held)
+        // 一樣好的，路上花的時間少的先
+        let minutes: Int = routeMinutes(next, st, day) ?? Int.max
+        if best == nil || score < bestScore || (score == bestScore && minutes < bestMin) {
+            best = next
+            bestScore = score
+            bestMin = minutes
+        }
+    }
+    guard let done = best else { return "附近沒有別的可以換了，第 \(day) 天沒有動。" }
+    d.trip = done
+    var was: [String: Part] = [:]
+    for x in dayStops(old, day) { was[x.it.id] = x.s.part }
+    let still: Int = dayStops(done, day).filter { (x: Found) -> Bool in was[x.it.id] == x.s.part }.count
+    return still > 0 ? "第 \(day) 天重排好了，\(still) 站沒動" : "第 \(day) 天重排好了"
+}

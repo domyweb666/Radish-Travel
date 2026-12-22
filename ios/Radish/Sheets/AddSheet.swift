@@ -5,6 +5,8 @@
 // 第二步選了才出現：上午、下午、晚上三顆（在路上、過了的不能按），一顆主鈕「排進第 2 天下午」，
 // 次要那顆：只記名字的放進順路清單，有位置的整站放進下次再來（位置留著）。
 // 同一張半頁也替沒有位置的站補位置（sheets.open(.locate(id:))）：查到了只補座標、韓文、哪一帶。
+// 打字框也可以貼地圖連結（2026-12-23）：先讀網址和分享文字，短網址才連出去看它轉到哪（IO/LinkFetch.swift 的 LinkPaste），
+// 讀到的店名填回打字框，候選多「Apple 地圖查到的」「用你貼的連結給的位置」，一樣要點了才加。連結跟著存進那一站（Stop.link）。
 // 查不到、沒網路不擋，照樣可以只記名字。規則在 RadishCore/Plan.swift（addOwn、addPlaced、addKnown、locateStop、keepForLater）。
 // 跟 Apple 地圖拿座標、韓文地址的那一段在 IO/AppleMap.swift，跟別的地方共用。
 // UI 測試帶 -uitest-places 時不打網路，固定給三筆明洞附近的假地點（MapFake）。
@@ -18,13 +20,15 @@ enum AddPick: Equatable {
     case known(Place)
     /// Apple 地圖查到位置的
     case found(AddFound)
+    /// 位置是使用者貼的連結給的
+    case linked(AddFound)
     /// 只記名字，沒有位置
     case name(String)
 
     var title: String {
         switch self {
         case .known(let p): return p.n
-        case .found(let f): return f.name
+        case .found(let f), .linked(let f): return f.name
         case .name(let text): return text
         }
     }
@@ -137,6 +141,8 @@ struct AddSheet: View {
     @State private var lookup: AddPlaceLookup = AddPlaceLookup()
     /// 正在跟 Apple 地圖拿位置的那一筆候選（AddPlaceHit.id）
     @State private var resolving: String?
+    /// 貼了地圖連結：看到哪了、讀到什麼
+    @State private var paste: LinkPaste = LinkPaste()
 
     /// 自己打的名稱最多幾個字（TS 的 maxLength）
     static let maxName: Int = 30
@@ -174,8 +180,8 @@ struct AddSheet: View {
         .onChange(of: store.s.trip?.id) { (_: String?, _: String?) in
             tripChanged()
         }
-        .onChange(of: name) { (_: String, next: String) in
-            typed(next)
+        .onChange(of: name) { (before: String, next: String) in
+            typed(before, next)
         }
         .task {
             prefill()
@@ -189,16 +195,22 @@ struct AddSheet: View {
         if let id = locateId, located(id) == nil {
             DomyText("這一站不在這趟裡了，可能剛被拿掉或換掉。", .body, tone: .secondary)
         } else {
+            let holds: Bool = holdsLink(name)
             DomyTextField(
                 adding ? "想去哪" : "它叫什麼、在哪",
                 text: $name,
-                placeholder: "店名、地方，或貼上韓文地址",
-                helper: adding ? nil : "查到了只補位置和韓文，其他不動。",
-                error: error
+                placeholder: adding ? "打店名，或貼地圖連結" : "店名、韓文地址，或貼連結",
+                helper: fieldHelper,
+                error: error,
+                onSubmit: { submitted() }
             )
             .accessibilityIdentifier("add-name")
-            if n.isEmpty {
-                if adding {
+            LinkNote(paste: paste, holds: holds, keeps: true)
+            if holds || paste.reading {
+                // 還在看連結：先不列候選，免得把網址當店名
+                EmptyView()
+            } else if n.isEmpty {
+                if adding && paste.read == nil {
                     laterSection
                 }
             } else {
@@ -207,14 +219,39 @@ struct AddSheet: View {
         }
     }
 
+    private var fieldHelper: String? {
+        if !adding { return "查到了只補位置和韓文，其他不動。" }
+        return n.isEmpty && paste.read == nil ? "Google、Naver、Kakao、Apple 地圖的連結都可以貼。" : nil
+    }
+
+    /// 打字的候選。連結已經查到同名的那一筆時，只有一筆同名就不重複列；好幾筆（分店）照樣都列
+    private func hitsBeside(_ found: AddFound?) -> [AddPlaceHit] {
+        guard let found else { return lookup.hits }
+        let same: [AddPlaceHit] = lookup.hits.filter { (x: AddPlaceHit) -> Bool in x.title == found.name }
+        if same.count != 1 { return lookup.hits }
+        return lookup.hits.filter { (x: AddPlaceHit) -> Bool in x.title != found.name }
+    }
+
     @ViewBuilder
     private var candidates: some View {
         let known: [Place] = matchPlaces(n)
-        let hits: [AddPlaceHit] = lookup.hits
-        if !known.isEmpty || !hits.isEmpty || adding {
-            DomySection(footer: hits.isEmpty ? nil : "Apple 地圖查的位置沒有核對過，加進來之後看一下地圖對不對。") {
+        let found: AddFound? = paste.found(n)
+        let spot: AddFound? = paste.spot(n)
+        let hits: [AddPlaceHit] = hitsBeside(found)
+        let listed: Bool = !known.isEmpty || found != nil || spot != nil || !hits.isEmpty
+        if listed || adding {
+            DomySection(
+                listed && paste.read != nil ? "是這裡嗎？" : nil,
+                footer: mapNote(apple: found != nil || !hits.isEmpty, link: spot != nil)
+            ) {
                 ForEach(Array(known.enumerated()), id: \.element.id) { index, place in
                     knownRow(index, place)
+                }
+                if let found {
+                    foundRow(found)
+                }
+                if let spot {
+                    spotRow(spot)
                 }
                 ForEach(Array(hits.enumerated()), id: \.element.id) { index, hit in
                     hitRow(index, hit)
@@ -224,10 +261,35 @@ struct AddSheet: View {
                 }
             }
         }
-        if let line = statusLine(known.isEmpty) {
+        if found == nil && spot == nil, let line = statusLine(known.isEmpty) {
             DomyText(line, .footnote, tone: .secondary)
                 .accessibilityIdentifier("add-status")
         }
+    }
+
+    /// 候選下面那句：位置哪裡來的，都沒有核對過
+    private func mapNote(apple: Bool, link: Bool) -> String? {
+        if !apple && !link { return nil }
+        let from: String = apple && link ? "Apple 地圖和連結" : (apple ? "Apple 地圖查" : "連結給")
+        return "\(from)的位置沒有核對過，加進來之後看一下地圖對不對。"
+    }
+
+    /// 拿連結裡的店名問 Apple 地圖查到的
+    private func foundRow(_ place: AddFound) -> some View {
+        DomyListRow(meta: place.kr.isEmpty ? "Apple 地圖查到的" : place.kr, title: place.name) {
+            error = nil
+            pick = .found(place)
+        }
+        .accessibilityIdentifier("add-link-found")
+    }
+
+    /// 連結自己帶的位置，名字用打字框的
+    private func spotRow(_ place: AddFound) -> some View {
+        DomyListRow(meta: "用你貼的連結給的位置", title: place.name) {
+            error = nil
+            pick = .linked(place)
+        }
+        .accessibilityIdentifier("add-link-spot")
     }
 
     /// app 資料包裡的地點。已經排在這趟的寫排在哪，不能再加一次（補位置的時候照樣能選）
@@ -393,6 +455,9 @@ struct AddSheet: View {
         case .found(let f):
             if f.kr.isEmpty { return "位置是 Apple 地圖查的，沒有核對過。韓文地址沒查到" }
             return "\(f.kr)（Apple 地圖查的，沒有核對過）"
+        case .linked(let f):
+            let from: String = "位置是你貼的連結給的，沒有核對過"
+            return f.kr.isEmpty ? "\(from)。韓文地址沒有" : "\(f.kr)（\(from)）"
         case .name:
             return "只記名字，還不知道它在哪。地圖上不會有它，之後可以補"
         }
@@ -423,7 +488,11 @@ struct AddSheet: View {
     }
 
     private func laterNote(_ sel: AddPick) -> String {
-        if case .name = sel { return "順路有空再去：放進這趟的順路清單，不排時間。" }
+        if case .name = sel {
+            // 順路清單只存得下名字
+            let lost: String = paste.link == nil ? "" : "清單只記名字，連結不會留。"
+            return "順路有空再去：放進這趟的順路清單，不排時間。" + lost
+        }
         return "先放進下次再來：這趟先不排，位置留著，之後可以排回來。"
     }
 
@@ -457,17 +526,43 @@ struct AddSheet: View {
 
     /// 補位置：打開時先把那一站的名字填進去查
     private func prefill() {
+        #if DEBUG
+            // UI 測試：當成剛貼上這段字
+            if adding, name.isEmpty, let text = UITestScenes.pasted {
+                name = text
+                return
+            }
+        #endif
         guard let id = locateId, name.isEmpty, let x = located(id) else { return }
         name = String(x.it.n.prefix(AddSheet.maxName))
     }
 
-    private func typed(_ next: String) {
+    private func typed(_ before: String, _ next: String) {
+        // 網址比店名長，要在截字之前先看是不是連結
+        if holdsLink(next) {
+            error = nil
+            lookup.ask("")
+            readLinkText(next, typing: next.count - before.count < LINK_PASTE_JUMP)
+            return
+        }
+        paste.halt()
         if next.count > AddSheet.maxName {
             name = String(next.prefix(AddSheet.maxName))
             return
         }
         error = nil
         lookup.ask(next)
+    }
+
+    /// 按了鍵盤的完成：框裡還是連結就馬上看，不用等
+    private func submitted() {
+        if holdsLink(name) { readLinkText(name, typing: false) }
+    }
+
+    private func readLinkText(_ text: String, typing: Bool) {
+        paste.take(text, typing: typing, max: AddSheet.maxName) { (got: String) in
+            name = got
+        }
     }
 
     /// 半頁開著的時候按復原換了一趟：打的字留著，先講清楚會排進哪一趟
@@ -516,18 +611,23 @@ struct AddSheet: View {
         let day: Int = targetDay(trip)
         let at: Part? = usePart(trip, day)
         let clock: TripNow? = now
+        let link: String? = paste.link
         store.act(undoable: true) { (d: inout AppState) -> String? in
             guard var next = d.trip else { return nil }
             var seeds: [Seed] = d.seeds
             let message: String
             switch sel {
             case .known(let p):
-                message = addKnown(&next, &seeds, p, day, clock, part: at)
+                message = addKnown(&next, &seeds, p, day, clock, part: at, link: link)
             case .found(let f):
                 message = addPlaced(
-                    &next, &seeds, f.name, kr: f.kr, lat: f.lat, lng: f.lng, c: f.cat, day, clock, part: at)
+                    &next, &seeds, f.name, kr: f.kr, lat: f.lat, lng: f.lng, c: f.cat, day, clock, part: at,
+                    link: link)
+            case .linked(let f):
+                message = addLinked(
+                    &next, &seeds, f.name, kr: f.kr, lat: f.lat, lng: f.lng, day, clock, part: at, link: link)
             case .name(let text):
-                message = addOwn(&next, &seeds, text, day, clock, part: at)
+                message = addOwn(&next, &seeds, text, day, clock, part: at, link: link)
             }
             d.trip = next
             d.seeds = seeds
@@ -553,7 +653,7 @@ struct AddSheet: View {
             sheets.close()
             return
         }
-        let stop: Stop
+        var stop: Stop
         switch sel {
         case .known(let p):
             if let dup = findItem(trip, p.id) {
@@ -563,9 +663,12 @@ struct AddSheet: View {
             stop = planToStop(p, "你自己加進來的")
         case .found(let f):
             stop = placedStop(f.name, kr: f.kr, lat: f.lat, lng: f.lng, c: f.cat)
+        case .linked(let f):
+            stop = linkedStop(f.name, kr: f.kr, lat: f.lat, lng: f.lng, link: paste.link)
         case .name:
             return
         }
+        stop.link = paste.link
         var seeds: [Seed] = store.s.seeds
         let before: Int = seeds.count
         let message: String = keepForLater(&seeds, stop)
@@ -598,6 +701,11 @@ struct AddSheet: View {
             lat = f.lat
             lng = f.lng
             why = OWN_PLACED_WHY
+        case .linked(let f):
+            kr = f.kr
+            lat = f.lat
+            lng = f.lng
+            why = LINK_PLACED_WHY
         case .name:
             return
         }
@@ -605,9 +713,13 @@ struct AddSheet: View {
             error = "這一站不在這趟裡了，沒有補上。"
             return
         }
+        let link: String? = paste.link
         store.act(undoable: true) { (d: inout AppState) -> String? in
             guard var next = d.trip else { return nil }
             guard let message = locateStop(&next, id, kr: kr, lat: lat, lng: lng, why: why) else { return nil }
+            if let link, let x = findItem(next, id) {
+                next.slots[x.si].items[x.ii].link = link
+            }
             d.trip = next
             return message
         }

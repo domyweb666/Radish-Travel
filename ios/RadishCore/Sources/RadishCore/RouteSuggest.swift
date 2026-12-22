@@ -179,11 +179,11 @@ func routeTry(
 
 /* ---------- 手機自己算 ---------- */
 
-/// 這個時段能不能動：不在路上、還沒過、裡面沒有拔起來的站
+/// 這個時段能不能動：不在路上、還沒過、裡面沒有拔起來的站、沒有鎖住的站
 private func routeSlotOpen(_ t: Trip, _ day: Int, _ part: Part, _ now: TripNow?) -> Bool {
     guard let si = slotAt(t, day, part) else { return false }
     if slotPast(now, day, part) { return false }
-    return !t.slots[si].items.contains { (it: Stop) -> Bool in it.status == .pulled }
+    return !t.slots[si].items.contains { (it: Stop) -> Bool in it.status == .pulled || stopLocked(it) }
 }
 
 /// 這一站放在這個時段合不合理：主要景點不放晚上（多半關了），夜生活只放晚上。
@@ -267,9 +267,10 @@ private func routeDayText(_ t: Trip, _ day: Int, _ now: TripNow?) -> String {
             let size: String = isBig(i) ? "主要景點" : "小地方"
             let pulled: String = i.status == .pulled ? ",拔起來了" : ""
             let mine: String = i.mine == true ? ",自己加的" : ""
+            let locked: String = stopLocked(i) ? ",不要動" : ""
             var at: String = ",位置不明"
             if let lat = i.lat, let lng = i.lng { at = ",約 " + String(format: "%.4f,%.4f", lat, lng) }
-            items.append("[\(i.id)] \(i.n)(\(size),\(CAT[need: i.c]),\(areaOf(i))\(at)\(mine)\(pulled))")
+            items.append("[\(i.id)] \(i.n)(\(size),\(CAT[need: i.c]),\(areaOf(i))\(at)\(mine)\(locked)\(pulled))")
         }
         var line: String = items.joined(separator: "、")
         if line.isEmpty { line = sl.rest ? "留白" : "空的" }
@@ -300,8 +301,12 @@ private func routeLegText(_ t: Trip, _ base: Settings, _ day: Int) -> String {
     return s
 }
 
-/// 只給「這一天的路線」用的提示詞。clock 是按下那一刻的「現在」，沒給就不講現在
-func routePrompt(_ t: Trip, _ base: Settings, _ day: Int, _ clock: ChatClock? = nil) -> String {
+/// 只給「這一天的路線」用的提示詞。clock 是按下那一刻的「現在」，沒給就不講現在。
+/// 住宿查到精準位置（staySpot）也不拿來算：每一段的距離從飯店算起，幾段合起來推得出飯店在哪。
+/// 送出去的一律從住的那一帶算；手機上自己顯示、比改前改後的分鐘還是照精準位置
+func routePrompt(_ trip: Trip, _ base: Settings, _ day: Int, _ clock: ChatClock? = nil) -> String {
+    var t: Trip = trip
+    t.staySpot = nil
     let st: Settings = tripSettings(base, t.tweaks)
     let h: HotelPt = hotelPt(st, t)
     let now: TripNow? = tripNow(clock)
@@ -314,7 +319,7 @@ func routePrompt(_ t: Trip, _ base: Settings, _ day: Int, _ clock: ChatClock? = 
 這次只做一件事：在第 \(day) 天裡調換時段，讓這天路上花的時間少一點。規則：
 - 只准動第 \(day) 天。只能用兩種動作：把這天的一站移到這天別的時段（move，day 一定是 \(day)），或把這天兩個時段整個對調（swapParts，day 一定是 \(day)）。
 - 不准加站、拿站、換成別的地方、整天對調、改留白、改這趟的調整，也不准動別天。
-- 標「在路上」的時段不能排東西。標「已經過了」的時段、標「拔起來了」的站不能動，也不能把東西移進已經過了的時段。
+- 標「在路上」的時段不能排東西。標「已經過了」的時段、標「拔起來了」「不要動」的站不能動，那個時段也不能跟別的時段對調。也不能把東西移進已經過了的時段。
 - 主要景點不要移到晚上（多半關了），夜生活類的留在晚上。
 - 分鐘數是 app 照直線距離加三成估的，你也只能估。你不知道即時交通、營業時間，不要講成確定的事。
 - 真的會比較省才提。這天的順序已經算順、或你不確定，ops 給空陣列，reply 說這天已經算順。

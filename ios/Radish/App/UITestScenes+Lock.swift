@@ -4,7 +4,22 @@
 
     extension UITestScenes {
         static func sceneLock(_ name: String) -> AppState? {
-            return nil
+            switch name {
+            case "lock": return lockDayScene()
+            default: return nil
+            }
+        }
+
+        /// 十天後出發，第 2 天固定三站：上午 p28、下午 p10、晚上 p29。都沒鎖
+        private static func lockDayScene() -> AppState {
+            var d: AppState = plan()
+            guard var trip = d.trip else { return d }
+            clear(&trip, [2])
+            put(&trip, "p28", 2, .am)
+            put(&trip, "p10", 2, .pm)
+            put(&trip, "p29", 2, .eve)
+            d.trip = trip
+            return d
         }
     }
 #endif

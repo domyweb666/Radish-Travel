@@ -60,11 +60,12 @@ func ownOf(_ t: Trip) -> (flight: Double, spend: [Spend]?, rate: Double?) {
 
 /// 同一趟整趟重排：照 d 和 st 重新排，ownOf 那三樣、這趟的代號、問了 AI 幾句、順路清單都留著。
 /// 重排同一趟一律走這裡，不要直接用 generate() 換掉（那是開新的一趟，句數從 0 算）。
-/// visited 是以前去過的地點（visitedOf(d.baskets)），沒給就當第一次來
+/// visited 是以前去過的地點（visitedOf(d.baskets)），沒給就當第一次來。
+/// 鎖住的站（Stop.lock）留在原本那天那個時段；放不下的進順路清單，要講的那句是 lockedAfter（ReplanDay.swift）
 func replanTrip(
     _ old: Trip, _ d: TripDraft, _ st: Settings, _ shuffle: Bool = false, visited: [String: Int] = [:]
 ) -> Trip {
-    var next: Trip = generate(d, st, shuffle, visited: visited)
+    var next: Trip = generate(d, st, shuffle, visited: visited, avoid: lockedPlaces(old))
     let own: (flight: Double, spend: [Spend]?, rate: Double?) = ownOf(old)
     next.flight = own.flight
     next.spend = own.spend
@@ -82,6 +83,8 @@ func replanTrip(
     next.errands = old.errands
     // 開一趟時沒選跟誰去的照樣記著；這次換成別種排的，就是使用者選過了
     next.kindUnsaid = d.kind == old.kind ? old.kindUnsaid : nil
+    // 要在順路清單帶過來之後：放不下的會加在清單後面
+    _ = putLocked(old, &next)
     keepPhotos(old, &next)
     return next
 }

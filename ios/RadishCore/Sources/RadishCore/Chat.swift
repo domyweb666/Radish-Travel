@@ -371,9 +371,11 @@ func localBrain(_ raw: String, _ t: Trip, _ now: TripNow? = nil) -> BrainOut {
     if let m = chatMatch("第\\s*([0-9]+)\\s*天.*(輕鬆|少一點|太累|好累|太滿)", msg), let d1 = chatGroup(m, 1) {
         let day: Int = chatInt(d1)
         if let no = localNoDay(t, [day]) { return no }
-        let stops: [Found] = dayStops(t, day).filter { (s: Found) -> Bool in
+        let left: [Found] = dayStops(t, day).filter { (s: Found) -> Bool in
             return s.it.status != .pulled && !slotPast(now, s.s.day, s.s.part)
         }
+        // 鎖住的不拿，但還是算那天的一站
+        let stops: [Found] = left.filter { (s: Found) -> Bool in !stopLocked(s.it) }
         if stops.isEmpty {
             return BrainOut(reply: "第 \(day) 天沒有還能拿掉的站，這趟沒有動。", ops: [])
         }
@@ -382,7 +384,7 @@ func localBrain(_ raw: String, _ t: Trip, _ now: TripNow? = nil) -> BrainOut {
         let small: Found? = stops.first { (s: Found) -> Bool in
             return s.it.c != Cat.eat && s.it.c != Cat.cafe && s.it.mine != true
         }
-        guard stops.count >= 2, let x = big ?? small else {
+        guard left.count >= 2, let x = big ?? small else {
             return BrainOut(reply: "第 \(day) 天已經很鬆了，這趟沒有動。", ops: [])
         }
         return localStep(t, Op.remove(id: x.it.id), now, "第 \(day) 天拿掉「\(x.it.n)」，鬆一點。")
@@ -713,7 +715,19 @@ private func chatApplyOne(_ t: inout Trip, _ seeds: inout [Seed], _ o: [String: 
     return err
 }
 
-/* ---------- 旅途中不能動的：過去的時段、拔起來的站 ---------- */
+/* ---------- 不能動的：旅途中過去的時段、拔起來的站、使用者說過不要動的站 ---------- */
+
+/// 使用者鎖住的站，AI、手機指令要動它時講的那一句
+private func chatLockedWhy(_ it: Stop) -> String {
+    return "「\(it.n)」你說過不要動，沒有動它"
+}
+
+/// 這個時段裡鎖住的站，有好幾站就講第一站。沒有回 nil
+private func chatSlotLocked(_ t: Trip, _ day: Int, _ part: Part) -> String? {
+    guard let si = slotAt(t, day, part) else { return nil }
+    let hit: Stop? = t.slots[si].items.first { (it: Stop) -> Bool in stopLocked(it) }
+    return hit.map { (it: Stop) -> String in chatLockedWhy(it) }
+}
 
 private func chatSlotPulled(_ t: Trip, _ day: Int, _ part: Part) -> Bool {
     return t.slots.contains { (s: Slot) -> Bool in
@@ -726,6 +740,7 @@ private func chatStopFrozen(_ t: Trip, _ id: Any?, _ now: TripNow?) -> String? {
     guard let id = id as? String, let x = findItem(t, id) else { return nil }
     if x.it.status == .pulled { return "「\(x.it.n)」已經拔起來了，不動它" }
     if slotPast(now, x.s.day, x.s.part) { return "「\(x.it.n)」在已經過了的時段，不動它" }
+    if stopLocked(x.it) { return chatLockedWhy(x.it) }
     return nil
 }
 
@@ -754,6 +769,7 @@ private func chatFrozen(_ t: Trip, _ o: [String: Any], _ now: TripNow?) -> Strin
             if slotPast(now, day, part) || chatSlotPulled(t, day, part) {
                 return "第 \(day) 天\(PART[need: part])已經過了或有拔起來的站，不能對調"
             }
+            if let why = chatSlotLocked(t, day, part) { return why }
         }
         return nil
     }
@@ -762,6 +778,9 @@ private func chatFrozen(_ t: Trip, _ o: [String: Any], _ now: TripNow?) -> Strin
             guard let day = chatWhole(chatNum(raw)) else { continue }
             if dayFrozen(t, now, day) {
                 return "第 \(day) 天有已經過了的時段或拔起來的站，不能整天對調"
+            }
+            for part in PARTS {
+                if let why = chatSlotLocked(t, day, part) { return why }
             }
         }
         return nil
@@ -779,7 +798,7 @@ struct OpsOver {
 
 /// 把一串動作套到行程上。changes 是給人看的「哪一站從哪到哪」，notes 是沒做成的原因。
 /// ops 是 JSONSerialization 解出來的東西（AI 回的，不可信），也可以直接給 [Op]
-/// now 有給（旅途中）時，過去的時段不動；拔起來的站不管什麼時候都不動
+/// now 有給（旅途中）時，過去的時段不動；拔起來的站、鎖住的站不管什麼時候都不動，按了「套用」也一樣
 /// 一次最多 OPS_MAX 步。超過的、看不懂的（不是物件、權限表上沒有的 op）不做，在 notes 寫有幾步沒做
 /// 權限表（Permit.swift）上沒有的 op 不做；要確認的 op 只有 confirmed 是 true（使用者按了套用）才做
 @discardableResult
@@ -1168,6 +1187,13 @@ func aiPrompt(
     var mid: String = "\n\n使用者的習慣：\(habit)。這趟 \(people) 人，\(t.start) 出發。\(kindLine(t))\(tweakLine)"
     if !nowText.isEmpty { mid += "\n" + nowText }
     if !focus.isEmpty { mid += "\n" + focus }
+    // 鎖住的站先講清楚，免得 AI 說改好了、app 又擋下來
+    let locked: [String] = allItems(t).compactMap { (x: Found) -> String? in
+        return stopLocked(x.it) && x.it.status != .pulled ? "[\(x.it.id)] \(x.it.n)" : nil
+    }
+    if !locked.isEmpty {
+        mid += "\n使用者說過不要動這幾站：\(locked.joined(separator: "、"))。不能移、換、拿掉它，它在的時段和那一天也不能整個對調。使用者要動它，請他先到那一站把「重排時不要動它」關掉。"
+    }
     // 入境卡官網停用碰到這趟才講，免得 AI 照舊的叫人線上填
     if let card = cardPauseText(t.start) { mid += "\n使用者問到入境卡，照這句講：\(card)。" }
     mid += "\n\n目前行程（方括號裡是 id）：\n\(plan)\n還沒用到的候選：\n\(cand)"
@@ -1907,6 +1933,7 @@ func dayDeltas(_ before: Trip, _ after: Trip, _ base: Settings) -> [String] {
 
 /// AI 自己提的地點，寫在卡上那一行後面
 let AI_UNCHECKED_MARK: String = "（AI 提的，未核對）"
+let AI_SEEN_MARK: String = "（AI 提的，位置查得到）"
 
 /// 一站的改動。from 是改之前在哪（新加的是 nil），to 是改之後在哪（拿掉的是 nil）
 struct StopChange: Equatable, Sendable {
@@ -1921,10 +1948,12 @@ struct StopChange: Equatable, Sendable {
     var seeded: Bool = false
     /// 新來的那一站（加的、換上來的）是 AI 自己提的，還沒核對
     var ai: Bool = false
+    /// AI 提的，但 Apple 地圖查得到位置
+    var seen: Bool = false
 
     /// 卡上那一行：「景福宮　上午 → 下午」、跨天的寫天數、拿掉的、換的、加的
     var line: String {
-        let mark: String = ai ? AI_UNCHECKED_MARK : ""
+        let mark: String = ai ? (seen ? AI_SEEN_MARK : AI_UNCHECKED_MARK) : ""
         if let w = with { return "\(name)　換成「\(w)」\(mark)" }
         if let fd = fromDay, let fp = fromPart, let td = toDay, let tp = toPart {
             if fd == td { return "\(name)　\(PART[need: fp]) → \(PART[need: tp])" }
@@ -1986,6 +2015,7 @@ func tripDiff(_ before: Trip, _ after: Trip, seeds: [Seed] = []) -> TripDiff {
             var c: StopChange = StopChange(name: x.it.n, fromDay: x.s.day, fromPart: x.s.part)
             c.with = added[k].it.n
             c.ai = added[k].it.ai == true
+            c.seen = added[k].it.seen == true
             c.toDay = x.s.day
             c.toPart = x.s.part
             out.stops.append(c)
@@ -1999,6 +2029,7 @@ func tripDiff(_ before: Trip, _ after: Trip, seeds: [Seed] = []) -> TripDiff {
     for a in added {
         var c: StopChange = StopChange(name: a.it.n, toDay: a.s.day, toPart: a.s.part)
         c.ai = a.it.ai == true
+        c.seen = a.it.seen == true
         out.stops.append(c)
     }
     for s in after.slots {

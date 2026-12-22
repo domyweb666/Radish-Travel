@@ -178,6 +178,16 @@ final class RouteSuggestTests: XCTestCase {
         XCTAssertTrue(prompt.contains("（估）"))
     }
 
+    /// 每一段的公里和分鐘從飯店算起，幾段合起來推得出飯店在哪：送給 AI 的跟沒查到位置時一字不差
+    func test提示詞的距離從那一帶算_推不出飯店位置() throws {
+        let plain: Trip = try detourTrip()
+        var t: Trip = plain
+        t.staySpot = StaySpot(name: "測試旅館", kr: "서울 어딘가", lat: 37.6512, lng: 127.0771, link: nil)
+        let st: Settings = defaultSettings()
+        XCTAssertNotEqual(routeMinutes(t, st, 1), routeMinutes(plain, st, 1), "手機上算的要照精準位置")
+        XCTAssertEqual(routePrompt(t, st, 1), routePrompt(plain, st, 1))
+    }
+
     /// 2026-12-15：自己加的站不算主要景點（isBig）。舊存檔裡存成大站的，給 AI 看也寫小地方
     func test提示詞_自己加的站不講成主要景點() throws {
         var mine: Stop = try routeStop("景福宮")

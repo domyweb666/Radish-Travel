@@ -181,9 +181,10 @@ func replanCurrent(_ d: inout AppState) -> String? {
     // 照現在那一種旅行的平常的我排，這趟就算那一種
     var draft: TripDraft = draftOf(old)
     draft.kind = d.kind
-    d.trip = replanTrip(old, draft, d.settings, visited: visitedOf(d.baskets))
+    let next: Trip = replanTrip(old, draft, d.settings, visited: visitedOf(d.baskets))
+    d.trip = next
     d.settingsDirty = false
-    return "照新的設定重排了。手動改過的地方也一起重排了。"
+    return "照新的設定重排了。手動改過的地方也一起重排了。" + lockedAfter(old, next)
 }
 
 /// 這趟自己那一種旅行的平常的我：這趟是哪一種就拿那一套；舊檔沒記哪一種、或那一套找不到，才是現在這一套
@@ -218,7 +219,8 @@ func reshuffleCurrent(_ d: inout AppState) -> String? {
         if marks.isEmpty { continue }
         d.trip = next
         let swapped: Int = marks.values.filter { (m: StopMark) -> Bool in m == .swapped }.count
-        return swapped > 0 ? "換了 \(swapped) 站，條件一樣。" : "移了 \(marks.count) 站，條件一樣。"
+        let said: String = swapped > 0 ? "換了 \(swapped) 站，條件一樣。" : "移了 \(marks.count) 站，條件一樣。"
+        return said + lockedLost(old, next)
     }
     return NO_OTHER_PLAN
 }

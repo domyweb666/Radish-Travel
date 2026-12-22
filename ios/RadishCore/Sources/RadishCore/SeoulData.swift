@@ -101,7 +101,11 @@ struct SeoulData: Codable, Sendable {
     var gifts: [Tip]
     var giftRules: [String]
 
-    static let shared: SeoulData = load()
+    /// 跟著 app 打包的那一份
+    static let bundled: SeoulData = load()
+    /// 這次開 app 用的那一份：下載的資料包驗過了就用它，沒有就用打包的。
+    /// 只讀一次，跟 SeoulChecked.shared 看同一個 PackStore.current，兩份一定一起換（SeoulPack.swift）
+    static let shared: SeoulData = PackStore.current?.seoul ?? bundled
 
     private static func load() -> SeoulData {
         #if SWIFT_PACKAGE

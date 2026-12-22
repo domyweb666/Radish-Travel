@@ -17,6 +17,7 @@ struct RadishApp: App {
         // UI 測試用：從空白開始。平常不會帶這個參數
         if args.contains("-uitest-reset") {
             try? FileManager.default.removeItem(at: AppStore.defaultURL())
+            BackupIO.dropKept()
         }
         if let endpoint = Bundle.main.object(forInfoDictionaryKey: "RadishAIEndpoint") as? String {
             AI_ENDPOINT = endpoint
@@ -54,6 +55,7 @@ struct RadishApp: App {
                     if !store.ready {
                         store.load()
                         PhotoStore.sweepRemoved(store.s, file: AppStore.defaultURL())
+                        PackUpdate.shared.start()
                         // 還沒有這趟：今日是空的，直接打開在「這趟」，那裡就是開一趟。有這趟照舊打開在今日
                         if store.s.trip == nil {
                             nav.tab = .trip

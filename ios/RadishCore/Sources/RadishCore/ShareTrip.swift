@@ -1,0 +1,383 @@
+// 傳給旅伴的行程檔、給長輩看的大字列印版（更多 → 傳給旅伴看，Radish/Sheets/ShareTripSheet.swift）。
+// 兩段：sharePlan 先從這趟挑出要放的欄位（白名單），sharePlanHtml、bigPrintHtml 只吃挑好的那一份，
+// 之後 Trip、Stop 多了欄位也不會自己跑進檔案裡。純函式，不碰檔案。
+// 住的地方預設不放：不寫名字、地址，也不寫從那裡出發、回去要多久（好幾天的距離湊起來推得出住哪）。
+// 網頁是一個檔，不載任何外部的東西，沒網路也打得開。它有自己的樣式，不受「不准寫死數值」檢查。
+import Foundation
+
+/// 住的地方。打開「放上住的地方」才有
+struct ShareStay: Hashable, Sendable {
+    var name: String
+    /// 韓文地址。沒查到是空字串
+    var kr: String
+    var lat: Double?
+    var lng: Double?
+}
+
+/// 一站要放的字
+struct ShareStop: Hashable, Sendable {
+    /// 這天第幾站，跟路線圖上的號碼一樣
+    var num: Int
+    var name: String
+    /// 韓文名（自己加、查過位置的站是韓文地址）。沒有是空字串
+    var kr: String
+    /// 核對過的韓文地址。沒有是 nil
+    var addr: String?
+    /// 從上一站怎麼去，算出來的都帶（估）。空字串是沒什麼好寫（第一站就是住的地方）
+    var way: String
+    /// 要先訂
+    var book: Bool
+    /// 那天、那個時段不開的原因。有開或不知道是 nil
+    var shut: String?
+    /// AI 加的小標，跟 app 裡同一句（aiTag）
+    var ai: String?
+    var lat: Double?
+    var lng: Double?
+}
+
+/// 上午、下午、晚上其中一段
+struct SharePart: Hashable, Sendable {
+    var name: String
+    /// 沒有站的時段寫什麼：在路上、留白、空著。有站是 nil
+    var note: String?
+    var stops: [ShareStop]
+}
+
+struct ShareDay: Hashable, Sendable {
+    var day: Int
+    /// 12/4（五）。沒有出發日是空字串
+    var date: String
+    /// 整天一句講完的：留白、這天都在路上。有這句就沒有 parts
+    var note: String?
+    var parts: [SharePart]
+    /// 最後一站怎麼回住的地方。沒放住的地方是 nil
+    var back: String?
+}
+
+struct SharePlan: Hashable, Sendable {
+    var title: String
+    /// 哪一天存的，YYYY-MM-DD
+    var made: String
+    var stay: ShareStay?
+    var days: [ShareDay]
+}
+
+/* ---------- 挑欄位 ---------- */
+
+/// 這趟填了住的地方就回名字和韓文地址。沒填是 nil，半頁不畫那個開關
+func shareStay(_ t: Trip) -> ShareStay? {
+    let typed: String = (t.stayName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let spot = t.staySpot else {
+        return typed.isEmpty ? nil : ShareStay(name: typed, kr: "", lat: nil, lng: nil)
+    }
+    let found: String = spot.name.trimmingCharacters(in: .whitespacesAndNewlines)
+    var name: String = found.isEmpty ? typed : found
+    if name.isEmpty { name = "住的地方" }
+    return ShareStay(name: name, kr: spot.kr, lat: spot.lat, lng: spot.lng)
+}
+
+/// 這一站就是住的地方（有人會把旅館排成一站）。名字一樣才算
+private func shareIsStay(_ t: Trip, _ it: Stop) -> Bool {
+    let name: String = it.n.trimmingCharacters(in: .whitespacesAndNewlines)
+    if name.isEmpty { return false }
+    let own: [String] = [t.stayName ?? "", t.staySpot?.name ?? ""]
+    return own.contains { (s: String) -> Bool in s.trimmingCharacters(in: .whitespacesAndNewlines) == name }
+}
+
+/// 這一站那天、那個時段不開的原因。跟 closedNotes 同一套規則
+private func shareShut(_ t: Trip, _ x: Found) -> String? {
+    if x.it.status == .pulled { return nil }
+    if let why = closedOnTripDay(t.start, x.s.day, x.it.id, closedByFacts) {
+        return "這天\(closedWord(x.it.c))：\(why)"
+    }
+    return closedAtTripPart(t.start, x.s.day, x.s.part, x.it.id, partClosedByFacts)
+}
+
+private func shareDay(_ t: Trip, _ st: Settings, _ day: Int, _ withStay: Bool) -> ShareDay {
+    let date: String = t.start.isEmpty ? "" : fmtDay(addDays(t.start, day - 1))
+    let slots: [Slot] = t.slots.filter { (s: Slot) -> Bool in s.day == day }
+    let open: [Slot] = slots.filter { (s: Slot) -> Bool in s.off != true }
+    let found: [Found] = dayStops(t, day)
+    if !slots.isEmpty && open.isEmpty {
+        return ShareDay(day: day, date: date, note: "這天都在路上", parts: [], back: nil)
+    }
+    if found.isEmpty && open.count == slots.count {
+        return ShareDay(day: day, date: date, note: "留白", parts: [], back: nil)
+    }
+
+    let legs: [Leg?] = dayLegs(t, st, day)
+    // 沒打開開關時，排進行程裡的旅館只寫「住的地方」，前後兩段也不寫多遠
+    let hidden: [Bool] = found.map { (x: Found) -> Bool in !withStay && shareIsStay(t, x.it) }
+    var made: [ShareStop] = []
+    for (i, x) in found.enumerated() {
+        let far: String = legText(i < legs.count ? legs[i] : nil)
+        var way: String = far
+        if i == 0 && hidden[i] {
+            way = ""
+        } else if i == 0 {
+            way = withStay ? "從住的地方・" + far : "從住的地方出發"
+        } else if hidden[i] {
+            way = "回住的地方"
+        } else if hidden[i - 1] {
+            way = "從住的地方出發"
+        }
+        if hidden[i] {
+            made.append(
+                ShareStop(
+                    num: i + 1, name: "住的地方", kr: "", addr: nil, way: way, book: false, shut: nil, ai: nil,
+                    lat: nil, lng: nil))
+            continue
+        }
+        made.append(
+            ShareStop(
+                num: i + 1, name: x.it.n, kr: x.it.kr, addr: factOf(x.it.id)?.addr, way: way,
+                book: x.it.status != .pulled && needsBook(x.it), shut: shareShut(t, x), ai: aiTag(x.it),
+                lat: x.it.lat, lng: x.it.lng))
+    }
+
+    // dayStops 照 slots 的順序排，這裡也照同一個順序一段一段拿
+    var parts: [SharePart] = []
+    var next: Int = 0
+    for s in slots {
+        let name: String = PART[need: s.part]
+        if s.off == true {
+            parts.append(SharePart(name: name, note: "在路上", stops: []))
+            continue
+        }
+        let end: Int = min(next + s.items.count, made.count)
+        let mine: [ShareStop] = Array(made[next..<end])
+        next = end
+        var note: String? = nil
+        if mine.isEmpty { note = s.rest || found.isEmpty ? "留白" : "空著" }
+        parts.append(SharePart(name: name, note: note, stops: mine))
+    }
+    var back: String? = nil
+    if withStay && !found.isEmpty {
+        back = "回住的地方・" + legText(legs.last ?? nil)
+    }
+    return ShareDay(day: day, date: date, note: nil, parts: parts, back: back)
+}
+
+/// 從這趟挑出要放進檔案的欄位。沒列在 Share… 這幾個型別裡的都不會出去
+func sharePlan(_ t: Trip, _ st: Settings, made: String, withStay: Bool) -> SharePlan {
+    var days: [ShareDay] = []
+    for d in stride(from: 1, through: t.days, by: 1) {
+        days.append(shareDay(t, st, d, withStay))
+    }
+    return SharePlan(title: tripTitle(t), made: made, stay: withStay ? shareStay(t) : nil, days: days)
+}
+
+/* ---------- 共用的小東西 ---------- */
+
+/// 放進 HTML 之前跳脫。跟 AlbumHtml.swift 的 albumEsc 一樣
+func shareEsc(_ s: String) -> String {
+    var o: String = s.replacingOccurrences(of: "&", with: "&amp;")
+    o = o.replacingOccurrences(of: "<", with: "&lt;")
+    o = o.replacingOccurrences(of: ">", with: "&gt;")
+    o = o.replacingOccurrences(of: "\"", with: "&quot;")
+    o = o.replacingOccurrences(of: "'", with: "&#39;")
+    return o
+}
+
+/// 檔名開頭：趟名拿掉空白和不能放進檔名的字，太長就截斷。例：首爾5天
+func shareFileName(_ title: String) -> String {
+    let bad: Set<Character> = ["/", "\\", ":", "*", "?", "\"", "<", ">", "|", "."]
+    var out: String = ""
+    for ch in title {
+        if ch.isWhitespace || ch.isNewline || bad.contains(ch) { continue }
+        // 檔名上限 255 個位元組，後面還要接「-行程.html」
+        if out.utf8.count + ch.utf8.count > 120 { break }
+        out.append(ch)
+    }
+    return out.isEmpty ? "行程" : out
+}
+
+private func shareP(_ cls: String, _ text: String) -> String {
+    return "<p class=\"" + cls + "\">" + shareEsc(text) + "</p>"
+}
+
+private func shareMadeLine(_ p: SharePlan) -> String {
+    return p.made + " 存的，之後改了這份不會跟著變"
+}
+
+/// 12/4（五）–12/8（二）。沒有出發日是空字串
+private func shareDates(_ p: SharePlan) -> String {
+    guard let first = p.days.first, let last = p.days.last, !first.date.isEmpty else { return "" }
+    return first.date == last.date ? first.date : first.date + "–" + last.date
+}
+
+/* ---------- 整份行程：一個網頁檔 ---------- */
+
+/// 那一天的路線圖。有位置的站不到兩個就不畫
+private func shareMap(_ d: ShareDay, _ stay: ShareStay?) -> String {
+    let stops: [ShareStop] = d.parts.flatMap { (x: SharePart) -> [ShareStop] in x.stops }
+    var pins: [AlbumStop] = stops.map { (s: ShareStop) -> AlbumStop in
+        AlbumStop(n: s.name, lat: s.lat, lng: s.lng, photos: [])
+    }
+    let located: Int = stops.filter { (s: ShareStop) -> Bool in s.lat != nil && s.lng != nil }.count
+    if located < 2 { return "" }
+    var note: String = "照位置畫的示意圖，線不是真的路。"
+    if located < stops.count { note += "有 \(stops.count - located) 站沒有位置，圖上沒有。" }
+    let home: Bool = stay?.lat != nil && stay?.lng != nil
+    if home {
+        // 住的地方接在最後，圖上寫「住」
+        pins.append(AlbumStop(n: "", lat: stay?.lat, lng: stay?.lng, photos: []))
+        note += "「住」是住的地方。"
+    }
+    var svg: String = sketchSvg(pins)
+    svg = svg.replacingOccurrences(of: "這趟走過的路線", with: "第 \(d.day) 天的路線示意圖")
+    if home {
+        svg = svg.replacingOccurrences(of: ">\(pins.count)</text>", with: ">住</text>")
+    }
+    return "<div class=\"map\">" + svg + "</div>" + shareP("mapnote", note)
+}
+
+private func shareCard(_ s: ShareStop) -> String {
+    var tags: String = ""
+    if s.book { tags += "<span class=\"tag\">要先訂</span>" }
+    if let ai = s.ai { tags += "<span class=\"tag ai\">" + shareEsc(ai) + "</span>" }
+    var out: String = s.way.isEmpty ? "" : shareP("way", s.way)
+    out += "<article><div class=\"num\">\(s.num)</div><div class=\"body\"><h4>" + shareEsc(s.name) + "</h4>"
+    if !s.kr.isEmpty { out += "<p class=\"kr\" lang=\"ko\">" + shareEsc(s.kr) + "</p>" }
+    if !tags.isEmpty { out += "<p class=\"tags\">" + tags + "</p>" }
+    if let shut = s.shut { out += shareP("shut", shut) }
+    return out + "</div></article>"
+}
+
+private func shareDayHtml(_ d: ShareDay, _ stay: ShareStay?) -> String {
+    var out: String = "<section id=\"d\(d.day)\"><h2>第 \(d.day) 天<span>" + shareEsc(d.date) + "</span></h2>"
+    if let note = d.note { return out + shareP("blank", note) + "</section>" }
+    out += shareMap(d, stay)
+    for x in d.parts {
+        out += "<h3>" + shareEsc(x.name) + "</h3>"
+        if let note = x.note { out += shareP("blank", note) }
+        for s in x.stops { out += shareCard(s) }
+    }
+    if let back = d.back { out += shareP("way", back) }
+    return out + "</section>"
+}
+
+private let SHARE_CSS: String = """
+    :root{--bg:#F7F3EC;--card:#fff;--ink:#2B2329;--muted:#75695f;--line:#E8DFD2;--accent:#B5501B;--on:#fff;--soft:#F8E2D2;--red:#B3261E}
+    @media (prefers-color-scheme:dark){:root{--bg:#1c1814;--card:#2a241e;--ink:#f3ede6;--muted:#b3a698;--line:#3d342b;--accent:#F0A064;--on:#1c1814;--soft:#40281A;--red:#FF9A8F}}
+    *{box-sizing:border-box}
+    html{-webkit-text-size-adjust:100%}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;font-size:17px;line-height:1.6;overflow-wrap:anywhere}
+    .wrap{max-width:720px;margin:0 auto;padding:28px 16px 56px}
+    p{margin:0}
+    header{padding:0 4px}
+    h1{font-size:30px;line-height:1.25;margin:0 0 6px}
+    .muted{color:var(--muted);font-size:15px}
+    .stay{background:var(--card);border-radius:18px;padding:14px 16px;margin:16px 0 0}
+    .stay b{display:block;font-size:19px}
+    nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 0}
+    nav a{color:var(--accent);background:var(--soft);border-radius:22px;padding:9px 16px;font-size:16px;text-decoration:none}
+    section{margin:36px 0 0;scroll-margin-top:12px}
+    h2{font-size:24px;line-height:1.3;margin:0 4px 12px}
+    h2 span{color:var(--muted);font-size:17px;font-weight:400;margin-left:10px}
+    h3{font-size:17px;margin:20px 4px 8px;color:var(--accent)}
+    h4{font-size:19px;line-height:1.4;margin:0}
+    .map{background:var(--soft);border-radius:18px;overflow:hidden}
+    .map svg{width:100%;height:auto;display:block}
+    .route{fill:none;stroke:var(--accent);stroke-width:4;stroke-dasharray:2 10;stroke-linecap:round;stroke-linejoin:round}
+    .pin circle{r:21px;fill:var(--accent);stroke:var(--bg);stroke-width:3}
+    .pin text{fill:var(--on);font-size:24px;font-weight:700;text-anchor:middle;transform:translateY(3px)}
+    .mapnote{font-size:14px;color:var(--muted);margin:8px 4px 0}
+    .way{font-size:15px;color:var(--muted);margin:0 4px 8px}
+    article+.way{margin-top:12px}
+    article{display:flex;gap:12px;background:var(--card);border-radius:18px;padding:14px 16px;margin:0 0 8px}
+    .num{flex:none;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--on);font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center}
+    .body{flex:1;min-width:0}
+    .kr{color:var(--muted);font-size:17px}
+    .tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}
+    .tag{background:var(--soft);border-radius:10px;padding:2px 10px;font-size:14px}
+    .shut{color:var(--red);margin:6px 0 0;font-size:16px}
+    .blank{color:var(--muted);margin:0 4px}
+    footer{margin:40px 4px 0;color:var(--muted);font-size:14px}
+    footer p{margin:0 0 6px}
+    @media print{section,article{break-inside:avoid-page}nav{display:none}}
+    """
+
+/// 一個檔就能看的網頁，不載任何外部資源
+func sharePlanHtml(_ p: SharePlan) -> String {
+    let title: String = shareEsc(p.title)
+    let stops: [ShareStop] = p.days.flatMap { (d: ShareDay) -> [ShareStop] in
+        d.parts.flatMap { (x: SharePart) -> [ShareStop] in x.stops }
+    }
+    var out: String = "<!DOCTYPE html>\n<html lang=\"zh-Hant\">\n<head>\n<meta charset=\"utf-8\">\n"
+    out += "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+    // 不然 Safari 會把日期、號碼變成可以撥打的連結
+    out += "<meta name=\"format-detection\" content=\"telephone=no, date=no, address=no, email=no\">\n"
+    out += "<title>" + title + "</title>\n<style>\n" + SHARE_CSS + "\n</style>\n</head>\n<body>\n<div class=\"wrap\">\n"
+    out += "<header><h1>" + title + "</h1>"
+    let dates: String = shareDates(p)
+    if !dates.isEmpty { out += shareP("dates", dates) }
+    out += shareP("muted", shareMadeLine(p)) + "</header>\n"
+    if let stay = p.stay {
+        out += "<div class=\"stay\"><span class=\"muted\">住的地方</span><b>" + shareEsc(stay.name) + "</b>"
+        if !stay.kr.isEmpty { out += "<p class=\"kr\" lang=\"ko\">" + shareEsc(stay.kr) + "</p>" }
+        out += "</div>\n"
+    }
+    if p.days.count > 1 {
+        out += "<nav>"
+        for d in p.days { out += "<a href=\"#d\(d.day)\">第 \(d.day) 天</a>" }
+        out += "</nav>\n"
+    }
+    for d in p.days { out += shareDayHtml(d, p.stay) + "\n" }
+    out += "<footer>"
+    if stops.contains(where: { (s: ShareStop) -> Bool in s.way.contains("（估）") }) {
+        out += "<p>寫（估）的距離和時間，是手機照直線距離估的，出門前再查一次地圖。</p>"
+    }
+    if stops.contains(where: { (s: ShareStop) -> Bool in s.ai != nil }) {
+        out += "<p>寫「AI 加的」的站沒有核對過開放時間，去之前先查。</p>"
+    }
+    out += "<p>用蘿蔔旅行排的。</p></footer>\n</div>\n</body>\n</html>\n"
+    return out
+}
+
+/* ---------- 大字版：給長輩看的列印檔 ---------- */
+
+/// 每個字級都不能小於 20pt。UIMarkupTextPrintFormatter 只認簡單的樣式，不要用 flex、變數
+private let BIG_CSS: String = """
+    body{margin:0;color:#000;background:#fff;font-family:"PingFang TC","Apple SD Gothic Neo",sans-serif;font-size:22pt;line-height:1.35;word-wrap:break-word}
+    p{margin:0}
+    h1{font-size:36pt;line-height:1.25;margin:0 0 6pt}
+    h2{font-size:24pt;margin:18pt 0 4pt;border-bottom:1pt solid #000;page-break-after:avoid}
+    .stop{margin:0 0 14pt;page-break-inside:avoid}
+    .name{font-size:30pt;font-weight:bold}
+    .kr{font-size:26pt}
+    .small{font-size:20pt}
+    .shut{font-size:22pt;font-weight:bold}
+    """
+
+private func shareBigStop(_ s: ShareStop) -> String {
+    var out: String = "<div class=\"stop\">" + shareP("name", "\(s.num). \(s.name)")
+    if !s.kr.isEmpty { out += shareP("kr", s.kr) }
+    if let addr = s.addr, !addr.isEmpty, addr != s.kr { out += shareP("addr", addr) }
+    if let shut = s.shut { out += shareP("shut", shut) }
+    if let ai = s.ai { out += shareP("small", ai) }
+    return out + "</div>"
+}
+
+/// 一天一份：日期、時段、站名、韓文名和地址。不放路線圖、怎麼去、要先訂
+func bigPrintHtml(_ p: SharePlan) -> [String] {
+    return p.days.map { (d: ShareDay) -> String in
+        var out: String = "<!DOCTYPE html>\n<html lang=\"zh-Hant\">\n<head>\n<meta charset=\"utf-8\">\n<style>\n"
+        out += BIG_CSS + "\n</style>\n</head>\n<body>\n"
+        out += shareP("small", p.title)
+        out += "<h1>第 \(d.day) 天　" + shareEsc(d.date) + "</h1>\n"
+        if let note = d.note { out += shareP("blank", note) }
+        for x in d.parts {
+            out += "<h2>" + shareEsc(x.name) + "</h2>\n"
+            if let note = x.note { out += shareP("blank", note) }
+            for s in x.stops { out += shareBigStop(s) + "\n" }
+        }
+        if let stay = p.stay {
+            out += "<div class=\"stop\"><h2>住的地方</h2>" + shareP("name", stay.name)
+            if !stay.kr.isEmpty { out += shareP("kr", stay.kr) }
+            out += "</div>\n"
+        }
+        out += shareP("small", shareMadeLine(p))
+        return out + "\n</body>\n</html>\n"
+    }
+}
