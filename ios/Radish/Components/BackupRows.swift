@@ -70,7 +70,7 @@ struct BackupRows: View {
     private var saveRow: some View {
         BackupRow(
             "存一份備份檔",
-            note: busy == .saving ? "正在把行程和照片收成一個檔…" : "行程和照片存成一個檔案，可以放進 iCloud 雲碟",
+            note: busy == .saving ? "正在把行程和照片收成一個檔…" : "行程、照片、設定和問 AI 的對話都在裡面，可以放進 iCloud 雲碟",
             disabled: busy != .none
         ) {
             save()

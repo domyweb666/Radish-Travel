@@ -223,6 +223,7 @@ struct PasteTripSheet: View {
 
     private func goTitle(_ open: Int, _ done: [PasteDone]) -> String {
         if open > 0 { return "還有 \(open) 行沒決定" }
+        if done.isEmpty && picks.isEmpty { return "這段字裡沒讀到站" }
         return pasteAdds(done) ? "排進這趟" : "沒有新的站可以排"
     }
 

@@ -21,12 +21,12 @@ final class SceneHintsUITests: SceneUITestCase {
         shot("下雨換室內-先列出來")
         byId("rain-go").tap()
 
-        let undo: XCUIElement = see("notice-undo")
+        see("notice-undo")
         XCTAssertTrue(waitUntil(timeout: 5) { !self.byId("stop-row-p29").exists }, "石村湖還在")
         XCTAssertFalse(byId("stop-row-p25").exists, "首爾林還在")
         see("stop-row-p21")
         shot("換好了")
-        undo.tap()
+        undoFromMore()
         see("stop-row-p29")
         see("stop-row-p25")
     }

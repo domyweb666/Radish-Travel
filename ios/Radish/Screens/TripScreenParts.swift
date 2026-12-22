@@ -347,6 +347,8 @@ struct TripStopRow: View {
                 frameLine
             }
         }
+        // 有框的那站上下多留一點，框才不會貼到路線那一塊
+        .padding(.vertical, framed ? T.Space.s2 : 0)
         .padding(.horizontal, -T.Space.s4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken(part))

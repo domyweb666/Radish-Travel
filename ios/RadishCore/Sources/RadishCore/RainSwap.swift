@@ -108,5 +108,5 @@ func applyRain(_ d: inout AppState, _ day: Int, _ picks: [RainPick]) -> String? 
     }
     if n == 0 { return RAIN_NONE }
     d.trip = trip
-    return "第 \(day) 天換了 \(n) 站，都在室內"
+    return "第 \(day) 天換了 \(n) 站，換上的都在室內"
 }

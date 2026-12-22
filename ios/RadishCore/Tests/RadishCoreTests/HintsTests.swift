@@ -199,7 +199,7 @@ final class HintsTests: XCTestCase {
         let tops: [String] = try XCTUnwrap(nightHint(t, d.settings, 1, hour: 20)).tops
         XCTAssertEqual(tops.count, 2)
         XCTAssertTrue(tops[0].contains("只到數位媒體城"), tops[0])
-        XCTAssertTrue(tops[1].hasPrefix("回去的末班大概 "), tops[1])
+        XCTAssertTrue(tops[1].hasPrefix("回去的末班大概"), tops[1])
     }
 
     /// 末班那句寫了從哪站回去，不能跟著行程檔傳出去

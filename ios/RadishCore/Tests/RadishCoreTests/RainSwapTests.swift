@@ -45,7 +45,7 @@ final class RainSwapTests: XCTestCase {
             XCTAssertFalse(outdoor(p.place), p.place.n)
             XCTAssertNotEqual(p.place.b, true, "要先訂的當天訂不到：\(p.place.n)")
         }
-        XCTAssertEqual(applyRain(&d, 3, picks), "第 3 天換了 2 站，都在室內")
+        XCTAssertEqual(applyRain(&d, 3, picks), "第 3 天換了 2 站，換上的都在室內")
         let t: Trip = try XCTUnwrap(d.trip)
         let ids: [String] = allItems(t).map { (x: Found) -> String in x.it.id }
         XCTAssertEqual(ids.count, 3)

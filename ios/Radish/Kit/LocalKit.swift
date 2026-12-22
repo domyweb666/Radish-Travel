@@ -181,7 +181,8 @@ struct FlowLayout: Layout {
                 proposal = ProposedViewSize(width: width, height: nil)
                 size = sub.sizeThatFits(proposal)
             }
-            if cursorX > 0 && cursorX + size.width > width {
+            // 差不到 0.5 點算放得下：量高度和擺放時的寬度會差一點點小數，擺的時候多換一排就掉出卡片外
+            if cursorX > 0 && cursorX + size.width > width + 0.5 {
                 cursorX = 0
                 cursorY += rowHeight + lineSpacing
                 rowHeight = 0

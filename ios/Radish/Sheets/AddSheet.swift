@@ -457,7 +457,7 @@ struct AddSheet: View {
             return "\(f.kr)（Apple 地圖查的，沒有核對過）"
         case .linked(let f):
             let from: String = "位置是你貼的連結給的，沒有核對過"
-            return f.kr.isEmpty ? "\(from)。韓文地址沒有" : "\(f.kr)（\(from)）"
+            return f.kr.isEmpty ? "\(from)。韓文地址沒查到" : "\(f.kr)（\(from)）"
         case .name:
             return "只記名字，還不知道它在哪。地圖上不會有它，之後可以補"
         }
