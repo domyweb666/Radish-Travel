@@ -94,8 +94,8 @@ struct StopHeader: View {
                 if book {
                     Tag("要先訂", tone: .accent)
                 }
-                if it.ai == true {
-                    Tag("AI 加的・未核對", tone: .warn)
+                if let word = aiTag(it) {
+                    Tag(word, tone: .warn)
                 }
                 if it.mine == true {
                     Tag("自己加的")
@@ -541,6 +541,7 @@ struct StopEditBlock: View {
                     )
                     .accessibilityIdentifier("stop-pull")
                 }
+                StopLockRow(it: it)
             }
         } else {
             DomyButton("按錯了，這站還沒去", variant: .plain, fullWidth: true) {

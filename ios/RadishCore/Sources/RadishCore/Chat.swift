@@ -528,6 +528,35 @@ private func chatStop(_ p: Place, _ why: String) -> Stop {
     )
 }
 
+/// AI 提的地點物件裡，app 查過位置的記號。只有 app（IO/PlaceVet.swift）能寫，AI 自己回的先用 stripSeen 拿掉
+let AI_SEEN_KEY: String = "_seen"
+
+/// 一層一層往下找，把 AI_SEEN_KEY 拿掉
+private func chatDropSeen(_ v: Any) -> Any {
+    if let obj = v as? [String: Any] {
+        var out: [String: Any] = [:]
+        for (key, value) in obj where key != AI_SEEN_KEY {
+            out[key] = chatDropSeen(value)
+        }
+        return out
+    }
+    if let list = v as? [Any] {
+        return list.map { (x: Any) -> Any in chatDropSeen(x) }
+    }
+    return v
+}
+
+/// 把 AI 回的每一步裡的 _seen 拿掉。地點放在 id、place、with 哪一格都拿得掉
+func stripSeen(_ ops: [Any]) -> [Any] {
+    return ops.map { (o: Any) -> Any in chatDropSeen(o) }
+}
+
+/// AI 加的站要掛的小標。不是 AI 加的回 nil
+func aiTag(_ it: Stop) -> String? {
+    if it.ai != true { return nil }
+    return it.seen == true ? "AI 加的・位置查得到" : "AI 加的・未核對"
+}
+
 /// o 是候選清單的代號（字串），或 AI 自己提的地點（物件）。其他的都不收
 private func chatMkPlace(_ t: Trip, _ o: Any?) -> Stop? {
     guard let raw = o else { return nil }
@@ -548,6 +577,9 @@ private func chatMkPlace(_ t: Trip, _ o: Any?) -> Stop? {
     let tip: String = chatSlice(chatTextOrEmpty(obj["tip"]), 80)
     let latOut: Double? = okLL ? lat : nil
     let lngOut: Double? = okLL ? lng : nil
+    // app 查過、Apple 地圖有這個地方（AI 自己寫的在進來時就拿掉了）
+    var found: Bool = false
+    if let mark = obj[AI_SEEN_KEY] { found = chatBool(mark) == true }
     return Stop(
         id: newId("ai"),
         n: chatSlice(chatText(obj["n"]), 40),
@@ -560,8 +592,9 @@ private func chatMkPlace(_ t: Trip, _ o: Any?) -> Stop? {
         tip: tip.isEmpty ? nil : tip,  // TS 存的是空字串；Swift 這邊空的一律 nil（跟 a 一樣）
         status: .kept,
         swaps: 0,
-        why: "AI 提的，還沒核對過",
-        ai: true
+        why: found ? "AI 提的，位置在 Apple 地圖查得到" : "AI 提的，還沒核對過",
+        ai: true,
+        seen: found ? true : nil
     )
 }
 

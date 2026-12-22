@@ -196,6 +196,7 @@ struct TripScreen: View {
         let seen: Trip = flip.shown(trip, d)
         return VStack(alignment: .leading, spacing: T.Space.s3) {
             TripDayHead(trip: trip, day: d, today: today)
+            FestivalLine(day: d)
             if let full = dayFullLine(seen, d, store.phase) {
                 DomyText(full, .subheadline, tone: .secondary)
                     .accessibilityIdentifier("day-full-\(d)")

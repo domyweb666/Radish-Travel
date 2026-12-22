@@ -34,6 +34,8 @@ struct TripFormValue: Equatable {
     var kind: TripKind?
     /// 幾個人是選了跟誰去之後先幫忙選的（TRIP_KIND_PEOPLE），旁邊要寫「先幫你選的」。自己點過人數就不是了
     var peopleGuess: Bool = false
+    /// 住的地方查到的位置。沒查到是 nil，照住哪一帶算
+    var staySpot: StaySpot?
 }
 
 extension TripFormValue {
@@ -72,7 +74,8 @@ func formOf(_ t: Trip) -> TripFormValue {
         baseDone: true,
         stayName: t.stayName ?? "",
         tweaks: t.tweaks ?? [],
-        kind: t.kindUnsaid == true ? nil : t.kind
+        kind: t.kindUnsaid == true ? nil : t.kind,
+        staySpot: t.staySpot
     )
 }
 

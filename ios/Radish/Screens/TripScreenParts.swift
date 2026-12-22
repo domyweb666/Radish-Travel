@@ -388,8 +388,8 @@ struct TripStopRow: View {
         if needsBook(it) {
             out.append("要先訂")
         }
-        if it.ai == true {
-            out.append("AI 加的・未核對")
+        if let word = aiTag(it) {
+            out.append(word)
         }
         if !it.why.isEmpty {
             out.append(it.why)
@@ -405,7 +405,7 @@ struct TripStopRow: View {
     private func texts(_ part: String) -> some View {
         let pulled: Bool = it.status == .pulled
         let booking: Bool = needsBook(it)
-        let fromAI: Bool = it.ai == true
+        let aiWord: String? = aiTag(it)
         let closed: Bool = shut?.gone == false
         return VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
             DomyText("\(part)・\(areaOf(it))", .footnote, tone: .secondary)
@@ -413,7 +413,7 @@ struct TripStopRow: View {
                 .strikethrough(pulled)
             // 理由行拿掉（2026-12-10 多米：「文字敘述太多」）。理由還在一站頁，VoiceOver 也照念
             warns
-            if isNext || mark != nil || closed || booking || fromAI {
+            if isNext || mark != nil || closed || booking || aiWord != nil {
                 TagRow {
                     if isNext {
                         Tag("下一站", tone: .accent)
@@ -427,8 +427,8 @@ struct TripStopRow: View {
                     if booking {
                         Tag("要先訂", tone: .accent)
                     }
-                    if fromAI {
-                        Tag("AI 加的・未核對", tone: .warn)
+                    if let aiWord {
+                        Tag(aiWord, tone: .warn)
                     }
                 }
             }

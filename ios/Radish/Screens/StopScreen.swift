@@ -108,6 +108,7 @@ private struct StopPreview: View {
                 .padding(.top, -T.Space.s4)
             StopInfoSection(
                 it: it, hasOpen: opensKnown(factOf(place.id), place.c, shut), noBook: bookUnknown(it, shut))
+            StopHintRows(it: it)
             if let trip = store.s.trip {
                 StopAllergyEntry(it: it, trip: trip) {
                     allergy = true
@@ -280,6 +281,8 @@ private struct StopPage: View {
         StopSpendBlock(id: id, it: it, trip: trip, day: found.s.day)
         StopInfoSection(
             it: it, hasOpen: opensKnown(factOf(it.id), it.c, shut), noBook: bookUnknown(it, shut))
+        StopHintRows(it: it)
+        StopLinkRow(it: it)
         StopAllergyEntry(it: it, trip: trip) {
             pane = .allergy
         }
@@ -317,6 +320,8 @@ private struct StopPage: View {
         StopInfoSection(
             it: it, hasOpen: opensKnown(factOf(it.id), it.c, shut), noBook: bookUnknown(it, shut),
             withStay: false)
+        StopHintRows(it: it)
+        StopLinkRow(it: it)
         if !todayBlock {
             StopAllergyEntry(it: it, trip: trip) {
                 pane = .allergy

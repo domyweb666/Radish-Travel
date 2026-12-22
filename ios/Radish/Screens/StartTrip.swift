@@ -314,7 +314,7 @@ struct StartTrip: View {
                 tweaks: filled.cleanTweaks, city: "seoul", base: filled.base,
                 stayName: filled.cleanStayName, name: filled.cleanName, cover: filled.cover,
                 start: start, days: days, arrive: arrive, leave: leave, people: people,
-                kind: filled.kind ?? d.kind
+                kind: filled.kind ?? d.kind, staySpot: filled.staySpot
             )
             // 以前收起來的旅行裡去過的，這趟往後排；一個都沒有就是第一次來，熱門的先排
             var trip: Trip = generate(draft, d.settings, visited: visitedOf(d.baskets))

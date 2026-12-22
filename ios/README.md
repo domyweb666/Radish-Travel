@@ -35,7 +35,7 @@ bash ios/tools/watch-check.sh
 | `Radish/Screens/` | 這趟、問 AI（`AskScreen`）、旅行、開一趟；推進頁：檢查這趟、須知、花費（`TripPages`）、平常的我（`MeScreen`）、一站（`StopScreen`）、去過的那一趟（`VisitedScreen`） |
 | `Radish/Sheets/` | 半頁：剛剛那一則、路線、附近、移到別的時段、自己加一站（打店名會比對 app 資料包、再問 Apple 地圖）、更多、行程設定 |
 | `Radish/Components/` | 講的那一列（`TalkBar`）、剛排好的卡（`TripCards`）、回來後的卡（`DoneCard`）、這趟的回顧（`HarvestSheet`）、行李箱（`SuitcaseCard`）、抵達那天用得到的（`TodayReadyCard`）、今日那條路（`TodayPath`）、表單、月曆、拔蘿蔔動畫、給司機看、過敏告知卡、一站頁的開放／怎麼訂／來源（`StopFacts`） |
-| `Radish/IO/` | 照片、本機通知、外部地圖、分享 |
+| `Radish/IO/` | 照片、本機通知、外部地圖、分享、跟 Apple 地圖查一個地方在哪（`AppleMap`）、AI 提的地點先查證（`PlaceVet`） |
 | `Packages/UpdateNotice/` | 更新提示：App Store 有新版本時提醒、更新後的新功能頁。跟白菜記帳同一份，怎麼運作、怎麼搬到別款 app 看裡面的 README。蘿蔔旅行的接線在 `Radish/App/UpdateNoticeSetup.swift` |
 | `RadishUITests/` | 截圖的測試：主流程 `FlowUITests`、一個畫面一條的 `SceneUITests`、手感七項的 `FeelUITests`、出發前到回來每個時刻的 `JourneyPrepUITests` |
 | `tools/` | 轉資料、檢查寫死數值、等 CI 的腳本；`scan-street-dinner.mjs` 用 node 照搬排行程的規則，數只吃路邊的人有幾個晚上空著 |

@@ -335,6 +335,7 @@ struct MeScreen: View {
             }
             .accessibilityIdentifier("me-row-backup")
             row("貼上備份還原", nil, .importBackup)
+            PackDateRow()
             SettingsRow("全部清掉重來", destructive: true) {
                 editing = .reset
             }

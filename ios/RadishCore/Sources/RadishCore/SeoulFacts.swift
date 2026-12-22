@@ -81,6 +81,9 @@ struct PlaceFact: Codable, Hashable, Sendable {
     var closedNote: String?  // 公休那一列要講清楚的，有寫就取代從 closed 組的那句。只給人看，排不排看 closed
     var tipUntil: String?  // tip 講的事到哪一天為止，YYYY-MM-DD。那天以後去的不寫 tip
     var tipAfter: String?  // 過了 tipUntil 還成立的那句，一樣核對過。沒有就不寫
+    var exit: String?  // 從哪個出口出來：「3 號線景福宮站 5 號出口」
+    var lift: String?  // 電梯、手扶梯、階梯，或大行李建議搭計程車
+    var queue: String?  // 現場怎麼取號
 }
 
 /// 某幾個月的開放時段（蓋掉 times）和那幾個月的最後入場、末場，一句一行。只拿來講那天開到幾點，排不排看 parts
@@ -118,6 +121,30 @@ struct AddedPlace: Codable, Hashable, Sendable {
     var place: Place
 }
 
+/// 末班的一條（今日頁，旅途中晚上用）
+struct NightLine: Codable, Hashable, Sendable {
+    var name: String
+    var text: String
+    var status: FactStatus
+    var source: String?
+}
+
+/// 退稅單的一種和它怎麼辦
+struct RefundKind: Codable, Hashable, Sendable {
+    var name: String
+    var text: String
+    var status: FactStatus
+    var source: String?
+}
+
+/// 春節、中秋碰到的時候怎麼辦。lunar 填 SeoulChecked.lunar 的鍵（seollal3、chuseok3），日期不另外存一份
+struct FestivalTip: Codable, Hashable, Sendable {
+    var lunar: String
+    var name: String
+    var text: String
+    var source: String?
+}
+
 struct SeoulChecked: Codable, Sendable {
     var checked: String
     var facts: [String: PlaceFact]
@@ -126,6 +153,10 @@ struct SeoulChecked: Codable, Sendable {
     var lunar: [String: [String]]  // 農曆節日每年落在哪幾天
     var holidays: [String]  // 韓國國定假日（含替代假日）
     var dated: [DatedText]
+    // 以下 2026-12-23 加的，JSON 沒寫就是 nil，畫面上不畫
+    var night: [NightLine]?  // 末班
+    var refund: [RefundKind]?  // 退稅單分類
+    var festival: [FestivalTip]?  // 春節、中秋怎麼辦
 
     static let shared: SeoulChecked = load()
 

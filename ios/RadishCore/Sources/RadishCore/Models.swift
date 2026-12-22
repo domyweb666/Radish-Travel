@@ -130,6 +130,19 @@ struct Stop: Codable, Identifiable, Hashable, Sendable {
     var photos: [String]?  // 自己加的照片，只記檔名。去沒去過都能加（QC-0013 起）
     var mine: Bool?  // 自己加的
     var ai: Bool?  // AI 加的
+    // 以下 2026-12-23 加的，舊檔沒有
+    var lock: Bool?  // 鎖住：重排、AI 都不動它
+    var link: String?  // 使用者貼的連結
+    var seen: Bool?  // AI 提的，Apple 地圖查得到位置。true 只有 app 能寫（Chat.swift 的 AI_SEEN_KEY）
+}
+
+/// 這趟住的地方，查到位置的。沒查到位置的只有 stayName
+struct StaySpot: Codable, Hashable, Sendable {
+    var name: String
+    var kr: String  // 韓文地址，沒有就空字串
+    var lat: Double
+    var lng: Double
+    var link: String?  // 從哪個連結貼來的
 }
 
 struct Slot: Codable, Hashable, Sendable {
@@ -153,6 +166,7 @@ struct TripDraft: Codable, Hashable, Sendable {
     var leave: Part
     var people: Int
     var kind: TripKind?  // 這趟跟誰去。沒選是 nil
+    var staySpot: StaySpot?  // 住的地方查到的位置，每天的頭尾從這裡算（hotelPt）。沒查到是 nil，照 base 那一帶算
 }
 
 /// 一筆花費記的是哪一種錢。存檔裡不另外存這一欄：有 twd 的是台幣，其他都是韓元（舊檔也都是韓元）
@@ -203,6 +217,7 @@ struct Trip: Codable, Hashable, Sendable {
     var kind: TripKind?  // 這趟跟誰去，照哪一套平常的我排的。2026-12-10 加的，舊檔沒有（當成個人遊）
     var kindUnsaid: Bool?  // true 是開一趟時沒選跟誰去，kind 是照現在那一套補的，不能講成使用者選的。選過的、舊檔是 nil
     var nextTime: NextTime?  // 走完問的「下次要記得什麼」答了哪一個（NextTime.swift）。沒答是 nil，舊檔也沒有
+    var staySpot: StaySpot?  // 住的地方查到的位置，重排要帶著（draftOf）。沒查到是 nil，舊檔也沒有
 }
 
 /// 代購清單的一列：誰託的、買什麼、幾個、買了沒。不算進花費（定稿不做記帳）

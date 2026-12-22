@@ -1067,8 +1067,10 @@ extension AppStore {
                     let pics: [String] = sentImgs.compactMap { (ref: String) -> String? in PhotoStore.base64(ref) }
                     let asked: String = pics.isEmpty ? msg : "\(msg)\n（我附了 \(pics.count) 張圖，在這則訊息前面，請一起看。）"
                     let prompt: String = aiPrompt(asked, trip, settings, history, clock, focus, visited: visited)
-                    let out: BrainOut = try await askAI(prompt, dest, images: pics)
+                    let raw: BrainOut = try await askAI(prompt, dest, images: pics)
                     self.countAISentence(trip.id)
+                    // AI 提的地點先查證。查的時候他可能又送了一句，所以下面那個檢查要留在這之後
+                    let out: BrainOut = await vetPlaces(raw)
                     if self.talkSeq != seq { return }
                     self.talkFinish(out, local: false, tripId: tripId, me: me, said: msg, day: day, stop: stop, clock: clock)
                 } catch {

@@ -1,6 +1,7 @@
 // 「更多」：不常用的動作收在這裡，從這趟右上角打開（線框 A7）。
 // 最上面：復原上一步（有得復原才有，單獨一列）。
-// 這一天：上午和下午對調、今天排輕一點、整天跟別天對調、自己加一站；這趟：花費、行程設定、傳給旅伴看、換一趟或開新的一趟；
+// 這一天：上午和下午對調、今天排輕一點、整天跟別天對調、自己加一站、重排這一天、下雨換室內（後兩列在 Components/ 各自的檔）；
+// 這趟：花費、行程設定、傳給旅伴看（開 ShareTripSheet）、貼上別處排好的行程、換一趟或開新的一趟；
 // 這趟的順路清單（有加過才有，每一列可以排進這一天、可以拿掉）；「這趟不排了」單獨放最下面。
 // 對調不能做的時候（有已經過了的時段、有拔起來的站，Now.swift 的 dayFrozen）那一列不出現。
 // 對應 mobile/src/sheets/MoreSheet.tsx。TS 的 onAdd、onSettings 改成 sheets.open(.add(day:part:))、sheets.open(.settings)。
@@ -10,7 +11,6 @@ struct MoreSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
     @Environment(Nav.self) private var nav
-    @State private var share: ShareItem?
     private let day: Int
 
     init(day: Int) {
@@ -49,9 +49,6 @@ struct MoreSheet: View {
             tripSection(trip)
             poolSection(trip)
             archiveSection
-        }
-        .sheet(item: $share) { (item: ShareItem) in
-            ShareSheet(items: item.items)
         }
     }
 
@@ -111,6 +108,8 @@ struct MoreSheet: View {
                 sheets.open(.add(day: day, part: nil))
             }
             .accessibilityIdentifier("more-add")
+            ReplanDayRow(day: day)
+            RainRow(day: day)
         }
     }
 
@@ -126,9 +125,10 @@ struct MoreSheet: View {
             }
             .accessibilityIdentifier("more-settings")
             SettingsRow("傳給旅伴看") {
-                share = ShareItem(items: [shareText(trip)])
+                sheets.open(.shareTrip)
             }
             .accessibilityIdentifier("more-share")
+            PasteTripRow(day: day)
             SettingsRow("換一趟或開新的一趟") {
                 sheets.close()
                 nav.push(.trips)

@@ -125,6 +125,7 @@ struct TripSettingsSheet: View {
                 next.people = people
                 next.base = form.base
                 next.stayName = form.cleanStayName
+                next.staySpot = form.staySpot
                 next.name = form.cleanName
                 next.cover = form.cover
                 // 重排不該弄丟的（機票、花費紀錄、匯率、問了 AI 幾句）replanTrip 會帶著
@@ -140,6 +141,7 @@ struct TripSettingsSheet: View {
             trip.people = people
             trip.base = form.base
             trip.stayName = form.cleanStayName
+            trip.staySpot = form.staySpot
             trip.name = form.cleanName
             trip.cover = form.cover
             var said: String = "行程設定改好了。"

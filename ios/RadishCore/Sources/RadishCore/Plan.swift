@@ -616,14 +616,15 @@ private func ownPut(
 /// 自己加一站，只有名字、沒有位置。day 有給就先排那一天，那天沒有能排的時段才排別天（會講清楚）。
 /// part 有給（上午、下午、晚上）而且那一格能排，就排那一格；在路上、已經過了就照舊找那天最空的，並講清楚。
 /// now 有給（旅途中）時，過了的時段不放；都不行就放到下次再來。
-/// 自己加的站算小站（.S），不算主要景點：「輕鬆一點」不會先拿它，一天兩個主要景點的上限也不算它
+/// 自己加的站算小站（.S），不算主要景點：「輕鬆一點」不會先拿它，一天兩個主要景點的上限也不算它。
+/// link 是使用者貼的連結，記在那一站上（addPlaced、addKnown 一樣）。
 func addOwn(
     _ t: inout Trip, _ seeds: inout [Seed], _ name: String, _ day: Int? = nil, _ now: TripNow? = nil,
-    part: Part? = nil
+    part: Part? = nil, link: String? = nil
 ) -> String {
     let it: Stop = Stop(
         id: newId("m"), n: name, kr: "", a: nil, s: .S, c: .shop, lat: nil, lng: nil,
-        status: .kept, swaps: 0, why: "你自己加的", mine: true
+        status: .kept, swaps: 0, why: "你自己加的", mine: true, link: link
     )
     return ownPut(&t, &seeds, it, day, now, part)
 }
@@ -663,22 +664,25 @@ func placedStop(_ name: String, kr: String, lat: Double, lng: Double, c: Cat) ->
 /// 自己加一站，帶位置（Apple 地圖查的）：上得了地圖、算得出前後的交通。排哪一格跟 addOwn 同一套
 func addPlaced(
     _ t: inout Trip, _ seeds: inout [Seed], _ name: String, kr: String, lat: Double, lng: Double, c: Cat,
-    _ day: Int? = nil, _ now: TripNow? = nil, part: Part? = nil
+    _ day: Int? = nil, _ now: TripNow? = nil, part: Part? = nil, link: String? = nil
 ) -> String {
-    let it: Stop = placedStop(name, kr: kr, lat: lat, lng: lng, c: c)
+    var it: Stop = placedStop(name, kr: kr, lat: lat, lng: lng, c: c)
+    it.link = link
     return ownPut(&t, &seeds, it, day, now, part)
 }
 
 /// 自己加一站，選到的是 app 資料包裡的地點：整份資料（開放、要先訂、須知）帶著排進去，不當成自己加的站。
-/// 這趟已經有同一站就不加。排哪一格跟 addOwn 同一套；排進去的那天、那個時段它不開，照排並且講出來
+/// 這趟已經有同一站就不加（連結也不記）。排哪一格跟 addOwn 同一套；排進去的那天、那個時段它不開，照排並且講出來
 func addKnown(
     _ t: inout Trip, _ seeds: inout [Seed], _ p: Place, _ day: Int? = nil, _ now: TripNow? = nil,
-    part: Part? = nil, closed: ClosedCheck = closedByFacts, parts: PartCheck = partClosedByFacts
+    part: Part? = nil, closed: ClosedCheck = closedByFacts, parts: PartCheck = partClosedByFacts,
+    link: String? = nil
 ) -> String {
     if let dup = findItem(t, p.id) {
         return "「\(dup.it.n)」已經排在第 \(dup.s.day) 天\(PART[need: dup.s.part])，沒有再加一次"
     }
-    let it: Stop = planToStop(p, "你自己加進來的")
+    var it: Stop = planToStop(p, "你自己加進來的")
+    it.link = link
     let message: String = ownPut(&t, &seeds, it, day, now, part)
     guard let x = findItem(t, p.id) else { return message }
     if let why = closedOnTripDay(t.start, x.s.day, p.id, closed) {
@@ -1006,15 +1010,20 @@ func baseOf(_ t: Trip?, _ st: Settings) -> BaseKey {
     return t?.base ?? st.base
 }
 
+/// 每一天的起終點，全 app 只有這一個來源。住宿查到位置就從那裡算，沒有就照那一帶。
+/// n 一律是「明洞」這種那一帶的名字：routePrompt 會把它送給 AI，不能換成飯店名
 func hotelPt(_ st: Settings, _ t: Trip? = nil) -> HotelPt {
-    return HOTEL[need: baseOf(t, st)]
+    let area: HotelPt = HOTEL[need: baseOf(t, st)]
+    guard let spot = t?.staySpot else { return area }
+    return HotelPt(lat: spot.lat, lng: spot.lng, n: area.n, kr: spot.kr.isEmpty ? area.kr : spot.kr)
 }
 
 /// 重排時要帶回去的那幾項
 func draftOf(_ t: Trip) -> TripDraft {
     return TripDraft(
         tweaks: t.tweaks, city: t.city, base: t.base, stayName: t.stayName, name: t.name, cover: t.cover,
-        start: t.start, days: t.days, arrive: t.arrive, leave: t.leave, people: t.people, kind: t.kind
+        start: t.start, days: t.days, arrive: t.arrive, leave: t.leave, people: t.people, kind: t.kind,
+        staySpot: t.staySpot
     )
 }
 

@@ -83,6 +83,7 @@
         }
 
         /* ---------- 場景 ---------- */
+        // 沒寫 private 的，UITestScenes+….swift 也會用
 
         private static func state(_ name: String) -> AppState? {
             switch name {
@@ -125,26 +126,37 @@
             case "full": return fullTrip()
             // 首爾去過三趟，世界地圖上是最大顆的蘿蔔
             case "world": return worldTrips()
-            default: return nil
+            default: return more(name)
             }
         }
 
+        /// 上面沒有的，依序問各包自己的檔（UITestScenes+….swift）。名字不要跟上面的重複，上面的先算
+        private static func more(_ name: String) -> AppState? {
+            let packs: [(String) -> AppState?] = [
+                sceneBackup, sceneShare, sceneLink, sceneLock, scenePack, scenePaste, sceneHints,
+            ]
+            for make in packs {
+                if let out = make(name) { return out }
+            }
+            return nil
+        }
+
         /// 還沒有這趟，平常的我設過了（開一趟的表單不用答四題）
-        private static func start() -> AppState {
+        static func start() -> AppState {
             var d: AppState = AppState()
             d.settings = usual()
             return d
         }
 
         /// 剛排好、十天後出發。還沒看過剛排好那張卡
-        private static func plan() -> AppState {
+        static func plan() -> AppState {
             var d: AppState = start()
             d.trip = makeTrip(10, 5, d.settings)
             return d
         }
 
         /// 旅途中第 2 天，第 1 天去過了。下一站是有韓文名的吃的站，設了過敏
-        private static func onTrip() -> AppState {
+        static func onTrip() -> AppState {
             var d: AppState = start()
             let names: [String] = ALLERGENS.prefix(2).map { (a: Allergen) -> String in a.n }
             d.settings.allergy = names
@@ -257,7 +269,7 @@
         }
 
         /// 第 2 天第一站是景福宮、下午是昌德宮與後苑。shut 是景福宮那天休館（固定的週二），不然是有開的日子
-        private static func palace(shut: Bool) -> AppState {
+        static func palace(shut: Bool) -> AppState {
             var d: AppState = start()
             let from: String = shut ? fixedDay("2027-04-12") : addDays(todayISO(), palaceFrom())
             var trip: Trip = tripOn(from, 5, d.settings)
@@ -386,7 +398,7 @@
         }
 
         /// 固定日期。快到了（不到十天）就整個往後 52 週，星期幾不變
-        private static func fixedDay(_ iso: String) -> String {
+        static func fixedDay(_ iso: String) -> String {
             var on: String = iso
             while diffDays(todayISO(), on) < 10 {
                 on = addDays(on, 364)
@@ -395,7 +407,7 @@
         }
 
         /// 當成旅途中的第 day 天，不管真的今天是哪天
-        private static func onDay(_ state: AppState, _ day: Int) -> AppState {
+        static func onDay(_ state: AppState, _ day: Int) -> AppState {
             var d: AppState = state
             d.debugDay = day
             return d
@@ -411,12 +423,12 @@
         }
 
         /// from 是從今天起幾天後出發，負的是幾天前
-        private static func makeTrip(_ from: Int, _ days: Int, _ st: Settings) -> Trip {
+        static func makeTrip(_ from: Int, _ days: Int, _ st: Settings) -> Trip {
             return tripOn(addDays(todayISO(), from), days, st)
         }
 
         /// 指定哪天出發
-        private static func tripOn(_ start: String, _ days: Int, _ st: Settings, _ arrive: Part = .am) -> Trip {
+        static func tripOn(_ start: String, _ days: Int, _ st: Settings, _ arrive: Part = .am) -> Trip {
             let draft: TripDraft = TripDraft(
                 city: "seoul", base: .C, start: start, days: days, arrive: arrive, leave: .pm, people: 2)
             var trip: Trip = generate(draft, st)
@@ -425,14 +437,14 @@
         }
 
         /// 這幾天的站都拿掉
-        private static func clear(_ trip: inout Trip, _ days: [Int]) {
+        static func clear(_ trip: inout Trip, _ days: [Int]) {
             for i in trip.slots.indices where days.contains(trip.slots[i].day) {
                 trip.slots[i].items = []
             }
         }
 
         /// 這幾天的站都當成去過了，每天第一站寫一句
-        private static func pull(_ trip: inout Trip, _ days: [Int]) {
+        static func pull(_ trip: inout Trip, _ days: [Int]) {
             var said: Set<Int> = []
             for i in trip.slots.indices {
                 let day: Int = trip.slots[i].day
@@ -458,14 +470,14 @@
         }
 
         /// 放進那一天的那個時段
-        private static func put(_ trip: inout Trip, _ id: String, _ day: Int, _ part: Part) {
+        static func put(_ trip: inout Trip, _ id: String, _ day: Int, _ part: Part) {
             guard let si = slotAt(trip, day, part), let it = takeStop(&trip, id) else { return }
             trip.slots[si].items.append(it)
             trip.slots[si].rest = false
         }
 
         /// 放在那一天的第一站
-        private static func putFirst(_ trip: inout Trip, _ id: String, _ day: Int) {
+        static func putFirst(_ trip: inout Trip, _ id: String, _ day: Int) {
             let found: Int? = trip.slots.firstIndex { (s: Slot) -> Bool in s.day == day && s.off != true }
             guard let si = found, let it = takeStop(&trip, id) else { return }
             trip.slots[si].items.insert(it, at: 0)

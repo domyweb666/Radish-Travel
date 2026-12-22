@@ -6,20 +6,11 @@
 // 次要那顆：只記名字的放進順路清單，有位置的整站放進下次再來（位置留著）。
 // 同一張半頁也替沒有位置的站補位置（sheets.open(.locate(id:))）：查到了只補座標、韓文、哪一帶。
 // 查不到、沒網路不擋，照樣可以只記名字。規則在 RadishCore/Plan.swift（addOwn、addPlaced、addKnown、locateStop、keepForLater）。
-// UI 測試帶 -uitest-places 時不打網路，固定給三筆明洞附近的假地點。
-import CoreLocation
+// 跟 Apple 地圖拿座標、韓文地址的那一段在 IO/AppleMap.swift，跟別的地方共用。
+// UI 測試帶 -uitest-places 時不打網路，固定給三筆明洞附近的假地點（MapFake）。
 import MapKit
 import Observation
 import SwiftUI
-
-/// 查到位置的一個地方。kr 是韓文地址，查不到是空字串
-struct AddFound: Equatable {
-    let name: String
-    let kr: String
-    let lat: Double
-    let lng: Double
-    let cat: Cat
-}
 
 /// 第一步選到的那一個
 enum AddPick: Equatable {
@@ -39,88 +30,8 @@ enum AddPick: Equatable {
     }
 }
 
-/// Apple 地圖的一筆候選。fixed 是 UI 測試用的假地點，有它就不打網路
-struct AddPlaceHit: Identifiable {
-    let id: String
-    let title: String
-    let note: String
-    let completion: MKLocalSearchCompletion?
-    let fixed: AddFound?
-}
-
-/// 首爾市廳。只查這附近，不讀使用者的位置
-private let SEOUL_LAT: Double = 37.5665
-private let SEOUL_LNG: Double = 126.9780
-/// 查的範圍：市廳四周大約 40 公里
-private let SEOUL_SPAN_M: Double = 80_000
-/// 查到的位置離市廳超過這麼遠（公尺）就不算首爾附近，當成查不到
-private let SEOUL_REACH_M: Double = 60_000
 /// Apple 地圖的候選最多列幾筆
 private let ADD_HIT_MAX: Int = 5
-
-private func seoulRegion() -> MKCoordinateRegion {
-    let center: CLLocationCoordinate2D = CLLocationCoordinate2D(latitude: SEOUL_LAT, longitude: SEOUL_LNG)
-    return MKCoordinateRegion(center: center, latitudinalMeters: SEOUL_SPAN_M, longitudinalMeters: SEOUL_SPAN_M)
-}
-
-/// Apple 地圖的類別對到 app 的種類。對不到的用購物（自己加的站圖示一律是圖釘，畫面上看不出差別）
-private func addCat(_ kind: MKPointOfInterestCategory?) -> Cat {
-    guard let kind else { return .shop }
-    if kind == .restaurant || kind == .foodMarket { return .eat }
-    if kind == .cafe || kind == .bakery { return .cafe }
-    if kind == .museum { return .art }
-    if kind == .park || kind == .nationalPark { return .nature }
-    if kind == .nightlife { return .night }
-    return .shop
-}
-
-/// 韓文地址：從大到小接起來（서울특별시 중구 명동길 14），重複的不寫兩次
-private func koreanAddress(_ mark: CLPlacemark) -> String {
-    let parts: [String?] = [
-        mark.administrativeArea, mark.locality, mark.subLocality, mark.thoroughfare, mark.subThoroughfare,
-    ]
-    var bits: [String] = []
-    for part in parts {
-        guard let text = part, !text.isEmpty, !bits.contains(text) else { continue }
-        bits.append(text)
-    }
-    if bits.isEmpty { return mark.name ?? "" }
-    return bits.joined(separator: " ")
-}
-
-/// 點了一筆候選：跟 Apple 地圖拿座標和類別，再拿韓文地址。查不到、沒網路、不在首爾附近都回 nil。
-/// 韓文地址拿不到不算失敗，位置照樣有
-@MainActor
-private func resolveAddHit(_ hit: AddPlaceHit) async -> AddFound? {
-    if let fixed = hit.fixed { return fixed }
-    guard let completion = hit.completion else { return nil }
-    let request: MKLocalSearch.Request = MKLocalSearch.Request(completion: completion)
-    request.region = seoulRegion()
-    request.resultTypes = [.pointOfInterest, .address]
-    request.regionPriority = .required
-    let response: MKLocalSearch.Response
-    do {
-        response = try await MKLocalSearch(request: request).start()
-    } catch {
-        return nil
-    }
-    guard let item = response.mapItems.first else { return nil }
-    let spot: CLLocationCoordinate2D = item.placemark.coordinate
-    let here: CLLocation = CLLocation(latitude: spot.latitude, longitude: spot.longitude)
-    let center: CLLocation = CLLocation(latitude: SEOUL_LAT, longitude: SEOUL_LNG)
-    if here.distance(from: center) > SEOUL_REACH_M { return nil }
-    var kr: String = ""
-    let korean: Locale = Locale(identifier: "ko_KR")
-    // 韓文地址查不到就空著：位置已經有了，不擋
-    if let marks = try? await CLGeocoder().reverseGeocodeLocation(here, preferredLocale: korean),
-        let mark = marks.first
-    {
-        kr = koreanAddress(mark)
-    }
-    let name: String = String(completion.title.prefix(AddSheet.maxPlaceName))
-    return AddFound(
-        name: name, kr: kr, lat: spot.latitude, lng: spot.longitude, cat: addCat(item.pointOfInterestCategory))
-}
 
 /// 打字時跟 Apple 地圖要首爾的候選。系統在主執行緒回呼，畫面看 hits 和 stage
 @Observable
@@ -164,7 +75,7 @@ final class AddPlaceLookup: NSObject, MKLocalSearchCompleterDelegate {
             return
         }
         #if DEBUG
-            if AddPlaceLookup.fake {
+            if MapFake.on {
                 hits = AddPlaceLookup.fakeHits()
                 stage = .listed
                 return
@@ -199,20 +110,10 @@ final class AddPlaceLookup: NSObject, MKLocalSearchCompleterDelegate {
     }
 
     #if DEBUG
-        /// UI 測試不靠網路：帶 -uitest-places 就固定給三筆假的
-        static var fake: Bool {
-            return ProcessInfo.processInfo.arguments.contains("-uitest-places")
-        }
-
-        /// 三筆明洞附近的假地點，座標是固定的
+        /// 三筆明洞附近的假地點（MapFake，跟 lookupPlace 同一份）
         static func fakeHits() -> [AddPlaceHit] {
-            let spots: [AddFound] = [
-                AddFound(name: "測試咖啡店", kr: "서울특별시 중구 명동길 14", lat: 37.5636, lng: 126.9834, cat: .cafe),
-                AddFound(name: "測試烤肉店", kr: "서울특별시 중구 명동8길 27", lat: 37.5627, lng: 126.9853, cat: .eat),
-                AddFound(name: "測試選物店", kr: "서울특별시 중구 명동10길 19", lat: 37.5641, lng: 126.9861, cat: .shop),
-            ]
             var out: [AddPlaceHit] = []
-            for (index, spot) in spots.enumerated() {
+            for (index, spot) in MapFake.spots.enumerated() {
                 out.append(
                     AddPlaceHit(
                         id: "fake-\(index)", title: spot.name, note: "\(spot.kr)（測試用的假地點）", completion: nil,
@@ -240,7 +141,7 @@ struct AddSheet: View {
     /// 自己打的名稱最多幾個字（TS 的 maxLength）
     static let maxName: Int = 30
     /// Apple 地圖給的名稱最多留幾個字
-    static let maxPlaceName: Int = 40
+    static let maxPlaceName: Int = MAP_NAME_MAX
 
     /// 從哪一天打開的、想排哪個時段（.add(day:part:)）；替哪一站補位置（.locate(id:)）
     private let fromDay: Int?
