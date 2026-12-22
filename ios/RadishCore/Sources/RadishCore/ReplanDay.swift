@@ -350,8 +350,8 @@ func replanDay(
         }
         if !isNew { continue }
         let score: Int = replanScore(old, next, day, held)
-        // 一樣好的，路上花的時間少的先
-        let minutes: Int = routeMinutes(next, st, day) ?? Int.max
+        // 一樣好的，路上花的時間少的先。這裡照直線估：同樣的行程要排出同樣的結果，不看班表
+        let minutes: Int = routeMinutes(next, st, day, rough: true) ?? Int.max
         if best == nil || score < bestScore || (score == bestScore && minutes < bestMin) {
             best = next
             bestScore = score

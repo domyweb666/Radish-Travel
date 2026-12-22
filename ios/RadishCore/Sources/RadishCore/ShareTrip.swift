@@ -326,7 +326,7 @@ func sharePlanHtml(_ p: SharePlan) -> String {
     for d in p.days { out += shareDayHtml(d, p.stay) + "\n" }
     out += "<footer>"
     if stops.contains(where: { (s: ShareStop) -> Bool in s.way.contains("（估）") }) {
-        out += "<p>寫（估）的距離和時間，是手機照直線距離估的，出門前再查一次地圖。</p>"
+        out += "<p>寫（估）的時間，地鐵照班表算，其他照直線距離估，出門前再查一次地圖。</p>"
     }
     if stops.contains(where: { (s: ShareStop) -> Bool in s.ai != nil }) {
         out += "<p>寫「AI 加的」的站沒有核對過開放時間，去之前先查。</p>"

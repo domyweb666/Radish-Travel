@@ -517,7 +517,7 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan 
         let l: Leg? = i < legs.count ? legs[i] : nil
         var text: String = "距離不明，到時查地圖"
         if let l {
-            text = "\(l.mode) \(l.min) 分鐘（估）"
+            text = legBrief(l, " ")
         }
         return TripDayRow.leg(at: i, mode: l?.mode, text: lead + text)
     }
@@ -685,6 +685,8 @@ struct TripDayCard: View {
     /// 站與站之間是一條虛線加一塊淡灰的路線（TripLegRow），跟站長得不一樣，一眼看出是路上（2026-12-10 多米改版）；
     /// 最後一行只留站數和路上幾分鐘，不再用說明字教怎麼點（多米 2026-12-09 決定 12）
     var body: some View {
+        // 地鐵班表在背景讀好了要重畫
+        let _: Bool = store.subwayReady
         let plan: TripDayPlan = tripDayRows(trip, store.s.settings, day)
         // 下一站只會是今天的站，別天的清單對不到，不用另外比是不是今天
         let nextId: String? = nextStopId(trip, now)
@@ -916,13 +918,13 @@ struct TripLegRow: View {
     }
 }
 
-/// 畫在路線那一塊的字：「15 分鐘（估）」黏成一段不拆開，換行時整段一起往下，「（估）」不會自己掉到下一行。
+/// 畫在路線那一塊的字：「15 分鐘（估）」「35 分（估）」黏成一段不拆開，換行時整段一起往下，「（估）」不會自己掉到下一行。
 /// 數字和分鐘中間換成不換行的空格，其餘字中間塞看不見的連字號（U+2060）。只給畫面用，念給 VoiceOver 的照原字
 func legGlued(_ text: String) -> String {
-    let tail: String = " 分鐘（估）"
+    let tail: String = text.hasSuffix(" 分（估）") ? " 分（估）" : " 分鐘（估）"
     // 只處理字尾就是這段的：不是字尾就照原字，免得把後面的字吃掉
     guard text.hasSuffix(tail), let r = text.range(of: tail, options: .backwards) else { return text }
-    let joined: String = "分鐘（估）".map { (ch: Character) -> String in String(ch) }.joined(separator: "\u{2060}")
+    let joined: String = tail.dropFirst().map { (ch: Character) -> String in String(ch) }.joined(separator: "\u{2060}")
     let head: String = String(text[..<r.lowerBound])
     return head + "\u{00A0}" + joined
 }

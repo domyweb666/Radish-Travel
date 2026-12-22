@@ -195,7 +195,7 @@ struct MoveFrom: Equatable, Sendable {
 }
 
 /// 把 id 那一站移到第 day 天的 part 之後，它前面是誰：那一天排到那個時段為止的最後一站（它自己不算，移站是接在那個時段最後面）；
-/// 前面沒有站就是住的地方。距離照 leg() 估，走路上限照這趟實際拿來排的偏好
+/// 前面沒有站就是住的地方。怎麼去照 tripLeg()，走路上限照這趟實際拿來排的偏好
 func moveFrom(_ t: Trip, _ base: Settings, _ id: String, _ day: Int, _ part: Part) -> MoveFrom {
     let st: Settings = tripSettings(base, t.tweaks)
     let h: HotelPt = hotelPt(st, t)
@@ -208,9 +208,9 @@ func moveFrom(_ t: Trip, _ base: Settings, _ id: String, _ day: Int, _ part: Par
         if at <= toIndex { prev = x.it }
     }
     if let p = prev {
-        return MoveFrom(name: p.n, leg: leg(GeoPt(p), GeoPt(me.it), st))
+        return MoveFrom(name: p.n, leg: tripLeg(t, st, day, part, GeoPt(p), GeoPt(me.it)))
     }
-    return MoveFrom(name: home, leg: leg(GeoPt(h), GeoPt(me.it), st))
+    return MoveFrom(name: home, leg: tripLeg(t, st, day, part, GeoPt(h), GeoPt(me.it)))
 }
 
 /// 「從北村韓屋村過去・走路約 12 分鐘（估）」。算不出來就講距離不明

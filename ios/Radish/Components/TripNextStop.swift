@@ -453,12 +453,13 @@ struct TripNextStop: View {
 
     /// 從上一站（第一站是從住的地方）過來怎麼去、大概多久。手機算的，一律帶（估）
     private func legText(_ next: Found, _ all: [Found]) -> String {
+        _ = store.subwayReady  // 地鐵班表在背景讀好了要重畫
         let legs: [Leg?] = dayLegs(trip, store.s.settings, day)
         let found: Int? = all.firstIndex { (x: Found) -> Bool in x.it.id == next.it.id }
         let at: Int = found ?? 0
         let from: String = at == 0 ? "住的地方" : all[at - 1].it.n
         if at < legs.count, let l = legs[at] {
-            return "從\(from)・\(l.mode)・\(l.min) 分鐘（估）"
+            return "從\(from)・\(legBrief(l))"
         }
         return "從\(from)過去的距離不明，到時候查地圖"
     }

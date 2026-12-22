@@ -30,6 +30,8 @@ final class AppStore {
 
     private(set) var s = AppState()
     private(set) var ready = false
+    /// 地鐵班表讀好了沒。剛開 app 那一下先照直線估，讀好了變 true，寫怎麼去的畫面讀了它就會重畫
+    private(set) var subwayReady: Bool = false
     private(set) var notice: Notice?
     private(set) var canUndo = false
     /// 復原紀錄最上面那一步的記號。對話裡那一輪的記號跟它一樣，才能按「復原這次」
@@ -200,6 +202,22 @@ final class AppStore {
         syncReminderList()
         // 先開始盯網路，第一次要送給 AI 時才知道有沒有網路
         _ = NetWatch.shared
+    }
+
+    /// 讀完存檔之後叫一次：在背景讀地鐵班表、把這趟每一段先算好，第一個畫面不等它（Plan.swift 的 subwayWarm）。
+    /// 換成班表和重畫都在主執行緒，同一次計算裡不會一半照直線、一半照班表
+    func warmSubway() {
+        if subwayReady { return }
+        let trip: Trip? = s.trip
+        let base: Settings = s.settings
+        Task { @MainActor [weak self] in
+            let job: Task<Void, Never> = Task.detached(priority: .userInitiated) { () async -> Void in
+                subwayWarm(trip, base)
+            }
+            await job.value
+            SubwayGate.open()
+            self?.subwayReady = true
+        }
     }
 
     /// 排一次存檔。連著改好幾下只寫最後那一份，寫檔在背景做，畫面不用等它。

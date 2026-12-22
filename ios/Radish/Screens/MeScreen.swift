@@ -198,6 +198,7 @@ struct MeScreen: View {
         switch part {
         case .data:
             dataSection
+            subwaySection
         case .dev:
             DomySection(footer: "TestFlight 和開發版才有這一頁。") {
                 row("連電腦的 Claude CLI", store.bridgeSet ? maskedBridge(BRIDGE_URL) : "沒有連", .bridge)
@@ -344,6 +345,20 @@ struct MeScreen: View {
                 editing = .reset
             }
             .accessibilityIdentifier("me-reset")
+        }
+    }
+
+    /// 地鐵班表的出處，授權要求要列。字在 subway.json 的 sources
+    @ViewBuilder private var subwaySection: some View {
+        let _: Bool = store.subwayReady
+        if let net = SubwayGate.net {
+            DomySection("地鐵班表的出處", footer: "\(net.checked) 整理。走路、等車是手機估的。") {
+                ForEach(net.sources, id: \.self) { (source: String) in
+                    TextRow(source)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("me-subway-sources")
         }
     }
 

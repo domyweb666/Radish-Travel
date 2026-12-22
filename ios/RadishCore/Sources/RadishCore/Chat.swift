@@ -1796,7 +1796,7 @@ private func phoneCount(_ t: Trip, _ base: Settings, _ day: Int, _ left: Bool, _
     for i in 1..<stops.count {
         let a: Stop = stops[i - 1].it
         let b: Stop = stops[i].it
-        if let l = leg(GeoPt(a), GeoPt(b), st) {
+        if let l = tripLeg(t, st, day, stops[i].s.part, GeoPt(a), GeoPt(b)) {
             legs.append("\(talkBare(a.n))到\(talkBare(b.n))，\(l.mode) \(l.min) 分鐘（估）")
         } else {
             legs.append("\(talkBare(a.n))到\(talkBare(b.n))距離不明")
@@ -1828,7 +1828,7 @@ private func phoneNext(_ t: Trip, _ base: Settings, _ now: TripNow?) -> String {
     out += "。"
     if i > 0 {
         let prev: Stop = stops[i - 1].it
-        if let l = leg(GeoPt(prev), GeoPt(x.it), tripSettings(base, t.tweaks)) {
+        if let l = tripLeg(t, tripSettings(base, t.tweaks), n.day, x.s.part, GeoPt(prev), GeoPt(x.it)) {
             let from: String = talkBare(prev.n)
             out += l.mode == LEG_BESIDE ? "就在\(from)旁邊（估）。" : "從\(from)過去，\(l.mode) \(l.min) 分鐘（估）。"
         }

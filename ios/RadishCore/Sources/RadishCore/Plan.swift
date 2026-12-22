@@ -849,7 +849,7 @@ struct NearbyOrigin: Equatable, Sendable {
     }
 }
 
-/// 附近的一個地方，和從起點怎麼去（估）
+/// 附近的一個地方，和從起點怎麼去（照直線估的，拿來排遠近；畫面上寫的用 nearbyWay）
 struct NearbyPick: Hashable, Sendable {
     var place: Place
     var leg: Leg
@@ -870,7 +870,7 @@ func nearbyOrigin(_ t: Trip, _ base: Settings, _ day: Int) -> NearbyOrigin {
 }
 
 /// 這趟還沒排的地方，照離起點的距離排（近的在前）。每一個都帶怎麼去：
-/// 超過平常的我「一天能走多少」的走路上限，就是地鐵或公車（照 leg()）。
+/// 超過平常的我「一天能走多少」的走路上限，就是地鐵或公車（照 legRough()：這裡一百多個地方，不一個一個查班表）。
 /// 跟 alternatives 一樣跳過不排的、要爬坡的、這天休館的；這天已經有 2 個大站就不給大站。起點沒有座標回空的
 func nearbyRanked(
     _ t: Trip, _ base: Settings, _ day: Int, closed: ClosedCheck = closedByFacts
@@ -888,13 +888,25 @@ func nearbyRanked(
         if noUp && p.up == true { continue }
         if bigFull && p.s == .L { continue }
         if closedOnTripDay(t.start, day, p.id, closed) != nil { continue }
-        guard let l = leg(origin.pt, GeoPt(p), st) else { continue }
+        guard let l = legRough(origin.pt, GeoPt(p), st) else { continue }
         if l.km > NEARBY_MAX_KM { continue }
         picks.append(NearbyPick(place: p, leg: l))
     }
     return planStableSorted(picks) { (a: NearbyPick, b: NearbyPick) -> Bool in
         return a.leg.km < b.leg.km
     }
+}
+
+/// 卡片上寫的怎麼去：只有畫出來的這幾個才查地鐵。順序還是照 nearbyRanked 的遠近
+func nearbyWay(_ t: Trip, _ base: Settings, _ day: Int, _ origin: NearbyOrigin, _ pick: NearbyPick) -> Leg {
+    let st: Settings = tripSettings(base, t.tweaks)
+    return tripLeg(t, st, day, origin.part ?? .am, origin.pt, GeoPt(pick.place)) ?? pick.leg
+}
+
+/// 附近是照遠近排的，搭地鐵的也要寫幾公里：「約 2.4 公里・3 號線 2 站，約 20 分（估）」
+func nearbyWayText(_ l: Leg) -> String {
+    guard l.sub != nil else { return legText(l) }
+    return "約 \(String(format: "%.1f", l.km)) 公里・\(legText(l))"
 }
 
 /// 第幾組三個（「再看三個」）。看完了從頭再來
@@ -972,6 +984,7 @@ struct Leg: Hashable, Sendable {
     var km: Double
     var min: Int
     var cost: Double
+    var sub: SubwayRoute? = nil  // 查得到班表的地鐵才有：哪條線、哪裡轉、末班
 }
 
 func km(_ a: GeoPt, _ b: GeoPt) -> Double? {
@@ -990,7 +1003,22 @@ func km(_ a: GeoPt, _ b: GeoPt) -> Double? {
 /// 近到不用寫怎麼去、幾公里的那一種
 let LEG_BESIDE: String = "就在旁邊"
 
-func leg(_ a: GeoPt, _ b: GeoPt, _ st: Settings) -> Leg? {
+/// 畫面上寫的一段路：搭地鐵的照班表算（SubwayNet.swift），走路、計程車、附近沒有站的照直線估。
+/// minute 是幾點出發，day 是哪一種班表，不知道哪天給 nil。行程裡的站用 tripLeg，不用自己算這兩個。
+/// 算過的 SubwayNet 會記著（起點、終點、時間、哪種班表），清單重畫不會重算
+func leg(_ a: GeoPt, _ b: GeoPt, _ st: Settings, minute: Int = 840, day: SubwayDay? = nil) -> Leg? {
+    return legBy(SubwayGate.net, a, b, st, minute, day)
+}
+
+/// 只照直線估，不查班表。拿來排行程、算花費、寫給 AI 看：同樣的行程每次都要一樣，
+/// 不能因為班表讀好了沒、換了一份就排出別的
+func legRough(_ a: GeoPt, _ b: GeoPt, _ st: Settings) -> Leg? {
+    return legBy(nil, a, b, st, 840, nil)
+}
+
+private func legBy(
+    _ net: SubwayNet?, _ a: GeoPt, _ b: GeoPt, _ st: Settings, _ minute: Int, _ day: SubwayDay?
+) -> Leg? {
     guard let d = km(a, b) else { return nil }
     // 走路的上限（公里）：要少走的 0.5，能走的 2，其他 1
     var walkMax: Double = 1
@@ -1001,9 +1029,38 @@ func leg(_ a: GeoPt, _ b: GeoPt, _ st: Settings) -> Leg? {
     }
     if d < 0.15 { return Leg(mode: LEG_BESIDE, km: d, min: 2, cost: 0) }
     if d <= walkMax { return Leg(mode: "走路", km: d, min: planRound(d * 13), cost: 0) }
-    if d >= 25 { return Leg(mode: "火車或巴士", km: d, min: planRound(d * 1.3 + 25), cost: 250) }
-    if st.move == .taxi { return Leg(mode: "計程車", km: d, min: planRound(d * 2.4 + 6), cost: d * 30 + 110) }
-    return Leg(mode: "地鐵或公車", km: d, min: planRound(d * 2.6 + 10), cost: 35)
+    var plain: Leg = Leg(mode: "地鐵或公車", km: d, min: planRound(d * 2.6 + 10), cost: 35)
+    if d >= 25 {
+        plain = Leg(mode: "火車或巴士", km: d, min: planRound(d * 1.3 + 25), cost: 250)
+    } else if st.move == .taxi {
+        plain = Leg(mode: "計程車", km: d, min: planRound(d * 2.4 + 6), cost: d * 30 + 110)
+    }
+    if st.move == .taxi { return plain }
+    // 那個時間沒有車的不用：分鐘是照晚上 8 點算的，寫出來會騙人
+    guard let r = net?.route(from: a, to: b, minute: minute, day: day), r.running else { return plain }
+    return Leg(mode: "地鐵", km: d, min: r.total, cost: plain.cost, sub: r)
+}
+
+/// 查地鐵用的時間：上午 10 點、下午 2 點、晚上 7 點。app 不知道實際幾點出發，抓中間
+func legMinute(_ part: Part) -> Int {
+    switch part {
+    case .am: return 600
+    case .pm: return 840
+    case .eve: return 1140
+    }
+}
+
+/// 回住的地方抓晚上 9 點
+private let LEG_HOME_MINUTE: Int = 1260
+
+/// 這趟第 day 天看哪一種班表。還沒選出發日是 nil
+func legDay(_ t: Trip, _ day: Int) -> SubwayDay? {
+    return t.start.isEmpty ? nil : subwayDay(addDays(t.start, day - 1))
+}
+
+/// 這趟第 day 天、part 時段的一段路。跟 dayLegs 同一個算法，同一段在哪裡看都是同一個數字。st 是套過這趟調整的
+func tripLeg(_ t: Trip, _ st: Settings, _ day: Int, _ part: Part, _ a: GeoPt, _ b: GeoPt) -> Leg? {
+    return leg(a, b, st, minute: legMinute(part), day: legDay(t, day))
 }
 
 func baseOf(_ t: Trip?, _ st: Settings) -> BaseKey {
@@ -1027,8 +1084,21 @@ func draftOf(_ t: Trip) -> TripDraft {
     )
 }
 
-/// 這一天每一段：住的地方 → 第 1 站 → … → 住的地方。長度是站數＋1
-func dayLegs(_ t: Trip, _ base: Settings, _ day: Int) -> [Leg?] {
+/// 這一天每一段：住的地方 → 第 1 站 → … → 住的地方。長度是站數＋1。
+/// 時間照要去的那一站排在哪個時段。rough 是只照直線估，什麼時候用見 legRough
+func dayLegs(_ t: Trip, _ base: Settings, _ day: Int, rough: Bool = false) -> [Leg?] {
+    return dayLegsBy(rough ? nil : SubwayGate.net, t, base, day)
+}
+
+/// 開 app 時在背景叫一次：讀班表，順便把這趟每一段先算好，換成地鐵的那一下畫面才不會頓
+func subwayWarm(_ trip: Trip?, _ base: Settings) {
+    guard let net = SubwayNet.shared, let t = trip else { return }
+    for day in stride(from: 1, through: t.days, by: 1) {
+        _ = dayLegsBy(net, t, base, day)
+    }
+}
+
+private func dayLegsBy(_ net: SubwayNet?, _ t: Trip, _ base: Settings, _ day: Int) -> [Leg?] {
     let st: Settings = tripSettings(base, t.tweaks)
     let stops: [Found] = dayStops(t, day)
     if stops.isEmpty { return [] }
@@ -1036,19 +1106,28 @@ func dayLegs(_ t: Trip, _ base: Settings, _ day: Int) -> [Leg?] {
     var pts: [GeoPt] = [hotel]
     for x in stops { pts.append(GeoPt(x.it)) }
     pts.append(hotel)
+    let kind: SubwayDay? = legDay(t, day)
     var out: [Leg?] = []
     for i in 0..<(pts.count - 1) {
-        out.append(leg(pts[i], pts[i + 1], st))
+        let minute: Int = i < stops.count ? legMinute(stops[i].s.part) : LEG_HOME_MINUTE
+        out.append(legBy(net, pts[i], pts[i + 1], st, minute, kind))
     }
     return out
 }
 
 func legText(_ l: Leg?) -> String {
     guard let x = l else { return "這一段距離不明，到時候查地圖" }
+    if let r = x.sub { return subwayText(r) }
     let far: String = String(format: "%.1f", x.km)
     // 就在旁邊、近到會印成 0.0 的，不寫公里
     if x.mode == LEG_BESIDE || far == "0.0" { return "\(x.mode)・\(x.min) 分鐘（估）" }
     return "\(x.mode)・約 \(far) 公里・\(x.min) 分鐘（估）"
+}
+
+/// 清單、下一站卡、一站頁上的一行，不寫幾公里。gap 是怎麼去和幾分鐘中間放什麼
+func legBrief(_ l: Leg, _ gap: String = "・") -> String {
+    if let r = l.sub { return subwayShort(r) }
+    return "\(l.mode)\(gap)\(l.min) 分鐘（估）"
 }
 
 /* ---------- 花費（粗估） ---------- */
@@ -1078,7 +1157,7 @@ func cost(_ t: Trip, _ base: Settings) -> (rows: [CostRow], total: Double, peopl
     var move: Double = 600
     for d in stride(from: 1, through: t.days, by: 1) {
         // TS 這裡傳的是已經套過這趟調整的 st，照搬
-        let legs: [Leg?] = dayLegs(t, st, d)
+        let legs: [Leg?] = dayLegs(t, st, d, rough: true)
         for one in legs {
             guard let l = one else { continue }
             move += l.mode == "計程車" ? l.cost / Double(n) : l.cost

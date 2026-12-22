@@ -89,6 +89,21 @@ func subwayText(_ r: SubwayRoute) -> String {
     return "\(way)，約 \(r.total) 分（估）"
 }
 
+/// 清單上只放一行的短寫。不用轉的跟 subwayText 一樣；要轉的只寫線，坐幾站點進一站頁看。
+/// 「2 號線轉 4 號線，約 35 分（估）」；轉兩次以上寫「4 號線，轉 2 次，約 50 分（估）」
+func subwayShort(_ r: SubwayRoute) -> String {
+    guard r.running, let first = r.legs.first, let end = r.legs.last, r.transfers > 0 else { return subwayText(r) }
+    let way: String =
+        r.transfers == 1 ? "\(first.line.name)轉 \(end.line.name)" : "\(first.line.name)，轉 \(r.transfers) 次"
+    return "\(way)，約 \(r.total) 分（估）"
+}
+
+/// 起點或終點是仁川機場。班表算出來的比官網短 6 到 11 分鐘（08-交通路線資料來源.md 第八節），要另外提醒
+func subwayAirport(_ r: SubwayRoute) -> Bool {
+    guard let first = r.legs.first, let end = r.legs.last else { return false }
+    return first.from.kr.hasPrefix("인천공항") || end.to.kr.hasPrefix("인천공항")
+}
+
 /// 一步一步：走到哪一站、搭什麼往哪邊、哪裡轉、出站走幾分
 func subwaySteps(_ r: SubwayRoute) -> [String] {
     guard let first = r.legs.first, let end = r.legs.last else { return [] }
@@ -304,6 +319,32 @@ private struct SubwayQueue {
             i = low
         }
         return top
+    }
+}
+
+/// 開 app 時讀檔要一點時間，不能讓第一個畫面等。RadishApp 一開始先 hold()，背景讀好了再 open()，
+/// 中間問到的是 nil，leg() 就照直線估。沒有人 hold() 的時候（測試）直接就是 SubwayNet.shared
+enum SubwayGate {
+    private static let lock: NSLock = NSLock()
+    private static var held: Bool = false
+
+    static func hold() {
+        lock.lock()
+        held = true
+        lock.unlock()
+    }
+
+    static func open() {
+        lock.lock()
+        held = false
+        lock.unlock()
+    }
+
+    static var net: SubwayNet? {
+        lock.lock()
+        let wait: Bool = held
+        lock.unlock()
+        return wait ? nil : SubwayNet.shared
     }
 }
 

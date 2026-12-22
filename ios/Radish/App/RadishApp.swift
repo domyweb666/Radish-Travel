@@ -30,6 +30,8 @@ struct RadishApp: App {
             UITestScenes.prepare(args)
             UpdateNoticeSetup.prepareForUITests(args)
         #endif
+        // 地鐵班表等第一個畫面出來再到背景讀（AppStore.warmSubway），讀好之前先照直線估
+        SubwayGate.hold()
         _store = State(initialValue: AppStore())
     }
 
@@ -54,6 +56,7 @@ struct RadishApp: App {
                     // 只有剛開 app 那一次：讀完檔，再刪以前拿掉的照片。之後復原紀錄可能還用得到，不能刪
                     if !store.ready {
                         store.load()
+                        store.warmSubway()
                         PhotoStore.sweepRemoved(store.s, file: AppStore.defaultURL())
                         PackUpdate.shared.start()
                         // 還沒有這趟：今日是空的，直接打開在「這趟」，那裡就是開一趟。有這趟照舊打開在今日

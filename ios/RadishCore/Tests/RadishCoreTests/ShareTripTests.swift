@@ -126,6 +126,22 @@ final class ShareTripTests: XCTestCase {
         XCTAssertNotEqual(plan(here, stay: true), plan(there, stay: true))
     }
 
+    /// 住江南要搭新盆唐線，別的站之間都不搭：寫出這條線就等於講了住哪。頭尾兩段的線名、末班都不能出去
+    func test開關關著_頭尾兩段的地鐵不寫() {
+        var t: Trip = shareTrip()
+        t.staySpot = StaySpot(name: "秘密旅館", kr: "", lat: 37.498, lng: 127.0276, link: nil)
+        let off: SharePlan = plan(t)
+        XCTAssertEqual(stops(off.days[1])[0].way, "從住的地方出發")
+        XCTAssertNil(off.days[1].back)
+        XCTAssertTrue(stops(off.days[1])[1].way.contains("號線"), "站和站之間照寫")
+        for word in ["新盆唐線", "末班", "江南"] {
+            XCTAssertFalse(files(off).contains(word), word)
+        }
+        let on: SharePlan = plan(t, stay: true)
+        XCTAssertTrue(stops(on.days[1])[0].way.contains("新盆唐線"), "打開開關就照寫")
+        XCTAssertTrue(on.days[1].back?.contains("新盆唐線") == true)
+    }
+
     func test旅館排成一站_開關關著也不寫名字和位置() {
         var t: Trip = shareTrip()
         var hotel: Stop = shareStop("m9", "秘密旅館", lat: 37.5501, lng: 126.9402)
@@ -213,8 +229,9 @@ final class ShareTripTests: XCTestCase {
     func test估的都寫估() {
         for stay in [false, true] {
             let html: String = sharePlanHtml(plan(shareTrip(), stay: stay))
-            XCTAssertGreaterThan(count(html, " 分鐘"), 0)
-            XCTAssertEqual(count(html, " 分鐘"), count(html, " 分鐘（估）"))
+            // 地鐵寫「約 35 分（估）」，其他寫「15 分鐘（估）」
+            XCTAssertGreaterThan(count(html, " 分"), 0)
+            XCTAssertEqual(count(html, " 分"), count(html, " 分（估）") + count(html, " 分鐘（估）"))
         }
     }
 

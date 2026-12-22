@@ -97,7 +97,8 @@ final class AddStopUITests: SceneUITestCase {
         pause()
         shot("排進第2天晚上")
         XCTAssertEqual(legCount(2, "距離不明"), 0, "有位置的站，這天不該有算不出來的交通")
-        XCTAssertGreaterThan(legCount(2, "分鐘"), 0, "這天的交通要有分鐘數")
+        // 搭地鐵的寫「約 35 分（估）」，其他寫「15 分鐘（估）」
+        XCTAssertGreaterThan(legCount(2, "（估）"), 0, "這天的交通要有分鐘數")
         XCTAssertTrue(see("day-total-2").label.contains("分鐘"), "這天路上大約幾分鐘要算得出來")
     }
 

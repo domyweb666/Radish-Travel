@@ -206,7 +206,7 @@ struct MeEditorSheet: View {
         case .walk:
             MePickSheet<Walk>(
                 "一天能走多少", options: MeOptions.walk, value: st.walk,
-                footer: "站和站之間的距離是照直線估的；逛一個景點裡面要走多少，這裡算不到。",
+                footer: "站和站之間要不要用走的，是照直線距離估的；逛一個景點裡面要走多少，這裡算不到。",
                 onPick: { (v: Walk) in store.setSettings { (s: inout Settings) in s.walk = v } },
                 onClose: close)
         case .move:

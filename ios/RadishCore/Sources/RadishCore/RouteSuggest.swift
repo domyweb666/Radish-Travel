@@ -6,7 +6,7 @@
 // 這個檔是 SwiftUI 版才有的，mobile/ 沒有對應的 TS。
 import Foundation
 
-/// 手機算的改法至少要省這麼多分鐘（估）才拿出來講。分鐘數本來就是粗估，差一兩分鐘不值得動行程
+/// 手機算的改法至少要省這麼多分鐘（估）才拿出來講。分鐘數本來就是估的，差一兩分鐘不值得動行程
 let ROUTE_MIN_SAVE: Int = 5
 
 /// 這個改法是誰提的。畫面上標「AI 提的」或「手機算的，沒有問 AI」
@@ -84,10 +84,11 @@ func routeMoveLine(_ m: RouteMove) -> String {
 
 /* ---------- 分鐘數 ---------- */
 
-/// 這一天路上大約幾分鐘（估），含從住的地方出發和回去。有一段距離不明就回 nil：少算一段的總數拿來比會騙人
-func routeMinutes(_ t: Trip, _ base: Settings, _ day: Int) -> Int? {
+/// 這一天路上大約幾分鐘（估），含從住的地方出發和回去。有一段距離不明就回 nil：少算一段的總數拿來比會騙人。
+/// 改法要看的是省幾分鐘，跟這天清單上寫的分鐘同一種算法（有班表照班表）。rough 是只照直線估
+func routeMinutes(_ t: Trip, _ base: Settings, _ day: Int, rough: Bool = false) -> Int? {
     var total: Int = 0
-    for l in dayLegs(t, base, day) {
+    for l in dayLegs(t, base, day, rough: rough) {
         guard let l = l else { return nil }
         total += l.min
     }
@@ -280,7 +281,7 @@ private func routeDayText(_ t: Trip, _ day: Int, _ now: TripNow?) -> String {
     return s
 }
 
-/// 這一天每一段怎麼去、幾分鐘（估）
+/// 這一天每一段怎麼去、幾分鐘（估）。照直線估，不寫地鐵：提示詞裡講的就是直線加三成，站名也不用送出去
 private func routeLegText(_ t: Trip, _ base: Settings, _ day: Int) -> String {
     let st: Settings = tripSettings(base, t.tweaks)
     let h: HotelPt = hotelPt(st, t)
@@ -288,12 +289,12 @@ private func routeLegText(_ t: Trip, _ base: Settings, _ day: Int) -> String {
     var names: [String] = [home]
     for x in dayStops(t, day) { names.append(x.it.n) }
     names.append(home)
-    let legs: [Leg?] = dayLegs(t, base, day)
+    let legs: [Leg?] = dayLegs(t, base, day, rough: true)
     var s: String = ""
     for (i, l) in legs.enumerated() where i + 1 < names.count {
         s += "  \(names[i]) → \(names[i + 1])：\(legText(l))\n"
     }
-    if let total = routeMinutes(t, base, day) {
+    if let total = routeMinutes(t, base, day, rough: true) {
         s += "  合計大約 \(total) 分鐘（估）\n"
     } else {
         s += "  有一段距離不明，合計算不出來\n"
