@@ -23,6 +23,7 @@ private func sourceWord(_ s: FactStatus) -> String {
 }
 
 /// 旅途中的下一站卡（線框 A2，改版研究 2026-11-28 第 4 項）。「這站不去」在卡的右上角，跟會改行程的按鈕拉開（02-流程 9-1）；
+/// 字放到輔助大小、沒有修法時，拔起來提到站名下面（2026-12-22）。
 /// 點站名進一站；再來是今天開放、要先訂（都是有才畫）、須知（帶核對狀態，沒有不畫）、交通、給司機看和找路兩顆，最下面是拔起來。
 /// 那天或那個時段不開、手機又算得出移到哪裡時，找路下面多一塊淡紅區（共用的 FixBlock）：狀況、修法為什麼可行、移過去那一顆當主鈕，
 /// 拔起來退成次要（多米 2026-12-09 決定 1）。卡外面是時段已過還沒標去過的站、之後那一站和附近還有什麼
@@ -35,6 +36,7 @@ struct TripNextStop: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
     @Environment(Nav.self) private var nav
+    @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
     // 剛拔起來的那一站。有值的時候整個畫面是拔蘿蔔的那一下
     @State private var pulled: PulledStop? = nil
     /// 給司機看的那一站。有值的時候是全螢幕的韓文名稱
@@ -162,8 +164,14 @@ struct TripNextStop: View {
             .padding(.vertical, -T.Space.s2)
             .accessibilityIdentifier("next-skip")
         }
+        // 字放到輔助大小時，開放、須知、交通、找路加起來超過一屏，「去過了，拔起來」要捲才看得到。
+        // 這時候把它提到站名下面，其他照原本的順序排在後面（多米 2026-12-22）。有修法的時候不提：移過去那一顆才是主鈕
+        let pullFirst: Bool = typeSize.isAccessibilitySize && fix == nil
         titleButton(it)
         warns(next, fixed: fix != nil)
+        if pullFirst {
+            pullButton(it, primary: true)
+        }
         openLine(it)
         bookLine(it)
         tipLine(it)
@@ -190,7 +198,13 @@ struct TripNextStop: View {
         if let fix {
             fixBlock(next, fix)
         }
-        DomyButton("去過了，拔起來", variant: fix == nil ? .primary : .secondary, fullWidth: true, haptic: false) {
+        if !pullFirst {
+            pullButton(it, primary: fix == nil)
+        }
+    }
+
+    private func pullButton(_ it: Stop, primary: Bool) -> some View {
+        return DomyButton("去過了，拔起來", variant: primary ? .primary : .secondary, fullWidth: true, haptic: false) {
             pull(it)
         }
         .accessibilityIdentifier("next-pull")
