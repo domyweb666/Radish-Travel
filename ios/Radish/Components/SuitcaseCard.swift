@@ -20,6 +20,7 @@ func suitcaseSymbol(_ kind: SuitcaseKind) -> String {
     case .transit: return "creditcard"
     case .map: return "map"
     case .mail: return "envelope"
+    case .taxi: return "car"
     case .plug: return "powerplug"
     case .battery: return "battery.100"
     case .medicine: return "pills"

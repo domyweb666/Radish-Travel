@@ -86,6 +86,8 @@ final class JourneyPrepTests: XCTestCase {
         XCTAssertEqual(try step(list, "c12").title, "帶常用藥")
         XCTAssertEqual(try step(list, "c13").title, "看天氣決定衣服")
         XCTAssertEqual(try step(list, "c7").title, "換一點韓元")
+        XCTAssertEqual(try step(list, "c8").title, "準備交通卡")
+        XCTAssertEqual(try step(list, "c14").title, "在台灣先註冊 Kakao T")
         for x in list {
             let cut: Bool = ["：", "，", "。", "（", "、"].contains { (m: String) -> Bool in x.title.contains(m) }
             XCTAssertFalse(cut, "\(x.id)：\(x.title)")

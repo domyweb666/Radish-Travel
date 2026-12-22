@@ -108,13 +108,16 @@ final class FactsDataTests: XCTestCase {
 
     func test檢查表的代號沒變_每一條都是一句要做的事() {
         let ids: [String] = CHECKLIST.map { (r: CheckItem) -> String in r.id }
-        XCTAssertEqual(ids, (1...13).map { (n: Int) -> String in "c\(n)" }, "勾是照代號存的，不能改")
+        XCTAssertEqual(ids, (1...14).map { (n: Int) -> String in "c\(n)" }, "勾是照代號存的，不能改")
         func text(_ id: String) -> String {
             return CHECKLIST.first { (r: CheckItem) -> Bool in r.id == id }?.text ?? ""
         }
         XCTAssertEqual(text("c5"), "買好 eSIM 或網卡")
         XCTAssertEqual(text("c6"), "保好旅遊險")
-        XCTAssertEqual(text("c8"), "準備交通卡")
+        for word in ["氣候同行卡", "T-money", "現金"] {
+            XCTAssertTrue(text("c8").contains(word), "交通卡那條沒講\(word)：\(text("c8"))")
+        }
+        XCTAssertTrue(text("c14").contains("在台灣先註冊"), text("c14"))
         XCTAssertTrue(text("c3").hasPrefix("看一下護照到期日"), text("c3"))
     }
 

@@ -122,6 +122,7 @@ private func checkTitle(_ r: CheckItem) -> String {
     case "c11": return "把訂房和機票的確認信存在手機"
     case "c12": return "帶常用藥"
     case "c13": return "看天氣決定衣服"
+    case "c14": return "在台灣先註冊 Kakao T"
     default:
         let marks: CharacterSet = CharacterSet(charactersIn: "：。，")
         let head: String = r.text.components(separatedBy: marks).first ?? r.text
