@@ -117,6 +117,9 @@ private let PASTE_PART_EN: String = #"^((?i:morning|noon|afternoon|evening|night
 /// 一行裡又換了時段：「中午吃土俗村，下午北村」從逗號切開
 private let PASTE_TURN: String = #"[，,；;。]\s*(?=(?:上午|早上|中午|下午(?!茶)|傍晚|晚上|然後|接著|再去|最後去))"#
 
+/// 接著上一句講的
+private let PASTE_THEN: String = #"^(?:然後|接著|接下來|再去|再到)"#
+
 private let PASTE_DAY_EN: String = #"^(?i:day\s*[.#]?\s*|d)0?(\d{1,2})(?![0-9A-Za-z:/])"#
 private let PASTE_DAY_ZH: String = #"^第\s*(\d{1,2}|[一二三四五六七八九十]{1,3})\s*[天日]"#
 private let PASTE_DAY_LAST: String = #"^最後\s*[一1]\s*[天日]"#
@@ -139,7 +142,7 @@ private let PASTE_VERB: String = #"^(?:(?:先|再|然後|接著|之後|最後|�
 private let PASTE_VERB_OWN: String = #"^(?:先|再|然後|接著|之後|最後|接下來)*(?:前往|參觀|走訪|漫步|造訪|去(?!過|了)|吃(?=\S{3})|(?i:at|visit)\s+)\s*"#
 private let PASTE_DOING: String = #"\s*(?:參觀|逛街|散步|拍照|野餐|半日遊|一日遊|看夜景|夜景|商圈|購物|一帶|周邊)$"#
 /// 自己的店名裡不用留的括號：停多久、多少錢、要先訂
-private let PASTE_ASIDE: String = #"\s*[（(][^（()）]*(?:分鐘|小時|韓元|韓幣|₩|\d\s*元|要先訂)[^（()）]*[）)]"#
+private let PASTE_ASIDE: String = #"\s*[（(][^（()）]*(?:分鐘|小時|韓元|韓幣|₩|\d\s*元|要先訂|AI 加的|不開)[^（()）]*[）)]"#
 /// 站名後面接這些，指的是它旁邊的別的地方
 private let PASTE_NEAR: String = #"^\s*(?:站|旁|附近|對面|出口|\d+\s*號|周邊|樓下|樓上|裡|內|外|往|到|的|前|後|店)"#
 
@@ -766,6 +769,7 @@ private struct PasteReader {
             heading(h, whole, url)
             return
         }
+        followHead(text)
         let before: Part? = st.part
         var got: [PasteLine] = pasteBody(text, raw: whole, ours: ours, &st)
         // 「# 首爾五天」這種大標題不是一站，除非認得、或寫了時間
@@ -775,6 +779,17 @@ private struct PasteReader {
             got = [.unsure(whole, day: st.day, part: st.part)]
         }
         out.append(contentsOf: linked(got, url))
+    }
+
+    /// 「第二天早上聖水」下一行「然後首爾林」：講了是接著去的，跟標題那行最後的時段。
+    /// 沒寫「然後」的看不出是哪個時段，留著不寫，排的時候照順序分
+    private mutating func followHead(_ text: String) {
+        guard st.part == nil, let at = top, out.count == at + 1, !topRest.isEmpty, pasteHas(PASTE_THEN, text) else {
+            return
+        }
+        var side: PasteState = PasteState(day: st.day)
+        let read: [PasteLine] = pasteBody(topRest, raw: topRest, ours: ours, &side)
+        if let last = read.last, case .stop(let s) = last { st.part = s.part }
     }
 
     /// 連結記在這一行的第一站上

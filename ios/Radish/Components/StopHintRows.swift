@@ -7,8 +7,13 @@ struct StopHintRows: View {
     @Environment(AppStore.self) private var store
     let it: Stop
 
+    /// 讀 subwayReady：班表讀好了，路線可能在別的站下車，出口那列要跟著換
+    private var hints: [StopHint] {
+        _ = store.subwayReady
+        return stopHints(store.s, it)
+    }
+
     var body: some View {
-        let hints: [StopHint] = stopHints(store.s, it)
         if !hints.isEmpty {
             DomySection {
                 ForEach(hints, id: \.id) { (h: StopHint) in

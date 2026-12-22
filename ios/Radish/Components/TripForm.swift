@@ -13,8 +13,6 @@ private let PEOPLE: [(Int, String)] = [(1, "我一個人"), (2, "兩個人"), (4
 /// TS 是 Object.keys(HOTEL)，順序是 C、D、G、I，跟 BaseKey 宣告的順序一樣
 private let BASES: [BaseKey] = BaseKey.allCases
 private let COVER_H: CGFloat = T.Size.heroButton * 2  // domy-ignore: 封面照的高度，只有這裡用
-/// 住宿名稱最多幾個字。查它在哪（StayPick.swift）也用
-let STAY_NAME_MAX: Int = 40
 private let TRIP_NAME_MAX: Int = 20
 
 struct TripFormValue: Equatable {
@@ -45,6 +43,11 @@ extension TripFormValue {
     var cleanStayName: String? {
         let text: String = stayName.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? nil : text
+    }
+
+    /// 存進這趟的住宿位置。名稱已經不是查到的那一家就不存，存檔都要拿這個，不要直接拿 staySpot
+    var cleanStaySpot: StaySpot? {
+        return stayAfterName(staySpot, stayName)
     }
 
     /// TS 的 form.name.trim() || undefined
@@ -144,6 +147,8 @@ struct TripForm: View {
     @State private var rangeNote: String?
     /// 剛剛手動改了住哪一帶，住宿的位置跟著拿掉了：講的那句
     @State private var stayGone: String?
+    /// 改了住宿名稱，查到的位置跟著拿掉了：改成的那個名稱。跟現在的名稱一樣才講
+    @State private var stayRenamed: String?
 
     init(
         value: Binding<TripFormValue>, minStart: String, fallbackBase: BaseKey, starting: Bool = false,
@@ -204,8 +209,13 @@ struct TripForm: View {
             set: { (text: String) in
                 var next: TripFormValue = value
                 next.stayName = String(text.prefix(STAY_NAME_MAX))
-                // 名稱清空了，查到的位置也一起拿掉
-                next.staySpot = stayAfterName(value.staySpot, next.stayName)
+                // 名稱改了或清空了，查到的位置不是這一家的，一起拿掉
+                next.staySpot = next.cleanStaySpot
+                if next.staySpot != nil || next.cleanStayName == nil {
+                    stayRenamed = nil
+                } else if value.staySpot != nil || stayRenamed != nil {
+                    stayRenamed = next.stayName
+                }
                 value = next
             }
         )
@@ -253,7 +263,10 @@ struct TripForm: View {
         }
         // 又選好位置了：上次「位置拿掉了」那句不算了
         .onChange(of: value.staySpot) { (_: StaySpot?, next: StaySpot?) in
-            if next != nil { stayGone = nil }
+            if next != nil {
+                stayGone = nil
+                stayRenamed = nil
+            }
         }
     }
 
@@ -443,6 +456,10 @@ struct TripForm: View {
                 text: stayNameText,
                 placeholder: "例如：明洞某某飯店"
             )
+            if value.staySpot == nil, let renamed = stayRenamed, renamed == value.stayName {
+                DomyText("名稱改了，之前查到的位置拿掉了。要從新的住處算，點下面的「查它在哪」再查一次。", .footnote, tone: .secondary)
+                    .accessibilityIdentifier("stay-renamed")
+            }
             StayPickRow(value: $value, fallbackBase: fallbackBase, starting: false)
         }
     }

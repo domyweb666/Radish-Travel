@@ -304,10 +304,10 @@ private func routeLegText(_ t: Trip, _ base: Settings, _ day: Int) -> String {
 
 /// 只給「這一天的路線」用的提示詞。clock 是按下那一刻的「現在」，沒給就不講現在。
 /// 住宿查到精準位置（staySpot）也不拿來算：每一段的距離從飯店算起，幾段合起來推得出飯店在哪。
+/// 飯店排成一站的，名字寫「住的地方」、座標換成那一帶（tripHidingStay）。
 /// 送出去的一律從住的那一帶算；手機上自己顯示、比改前改後的分鐘還是照精準位置
 func routePrompt(_ trip: Trip, _ base: Settings, _ day: Int, _ clock: ChatClock? = nil) -> String {
-    var t: Trip = trip
-    t.staySpot = nil
+    let t: Trip = tripHidingStay(trip, base)
     let st: Settings = tripSettings(base, t.tweaks)
     let h: HotelPt = hotelPt(st, t)
     let now: TripNow? = tripNow(clock)

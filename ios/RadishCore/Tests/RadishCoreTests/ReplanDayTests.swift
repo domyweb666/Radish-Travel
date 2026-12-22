@@ -196,21 +196,172 @@ final class ReplanDayTests: XCTestCase {
             for day in 1...5 { XCTAssertLessThanOrEqual(bigCount(now, day), 2) }
         }
         let said: String = try XCTUnwrap(replanCurrent(&d))
-        XCTAssertTrue(said.hasSuffix("你說不要動的 2 站還在原位。"), said)
+        XCTAssertEqual(said, "照新的設定重排了。2 站留在原位，其他重新排過。")
         XCTAssertEqual(findItem(try XCTUnwrap(d.trip), "p9")?.s.day, 2)
     }
 
-    func test天數改短_鎖住的進順路清單_講出來() throws {
-        var t: Trip = try XCTUnwrap(state().trip)
-        try lockPut(&t, 5, .am, [lockStop("p9", locked: true)])
+    func test天數改短_整站進下次再來_照片備份帶得到_排回來還原() throws {
+        var d: AppState = state()
+        var t: Trip = try XCTUnwrap(d.trip)
+        var it: Stop = try lockStop("p9", locked: true)
+        it.photos = ["a.jpg"]
+        it.say = "綠豆煎餅"
+        it.link = "https://example.com/place"
+        try lockPut(&t, 5, .am, [it])
         t.pool = ["望遠市場"]
+        d.trip = t
+        d.checks[bookKey("p9")] = true
+        let before: AppState = d
         var draft: TripDraft = draftOf(t)
         draft.days = 3
-        let next: Trip = replanTrip(t, draft, defaultSettings())
+        let next: Trip = replanTrip(t, draft, d.settings, checks: d.checks)
+        let said: ReplanSaid = settleReplan(&d, t, next)
+        XCTAssertEqual(said.kept, "")
+        XCTAssertEqual(
+            said.lost,
+            "「廣藏市場」原本那天沒有了，放進下次再來。「廣藏市場」不在原本那天了，「訂好了」的勾拿掉了，訂位記得改。")
         XCTAssertNil(findItem(next, "p9"))
-        XCTAssertEqual(next.pool, ["望遠市場", "廣藏市場"])
-        XCTAssertEqual(lockedLost(t, next), "「廣藏市場」原本在第 5 天，現在沒有那天了，先放進順路有空再去。")
-        XCTAssertEqual(lockedAfter(t, next), lockedLost(t, next))
+        XCTAssertEqual(d.trip?.pool, ["望遠市場"], "順路清單只留得住名字，不放那裡")
+        XCTAssertNil(d.checks[bookKey("p9")])
+        XCTAssertEqual(d.seeds.count, 1)
+        XCTAssertEqual(d.seeds.first?.from, SeedFrom(day: 5, part: .am))
+        XCTAssertTrue(photoRefs(d).contains("a.jpg"), "清照片、做備份都看這個")
+
+        let saved: AppState = try XCTUnwrap(AppState.hydrate(try JSONEncoder().encode(d)))
+        XCTAssertEqual(saved.seeds, d.seeds)
+        var back: Trip = try XCTUnwrap(saved.trip)
+        var seeds: [Seed] = saved.seeds
+        _ = restoreSeed(&back, &seeds, try XCTUnwrap(seeds.first).id)
+        let got: Stop = try XCTUnwrap(findItem(back, "p9")).it
+        XCTAssertTrue(seeds.isEmpty)
+        it.back = true
+        XCTAssertEqual(got, it, "照片、那一句、位置、連結、鎖都要還原")
+
+        _ = applyUndo(&d, undoSnap(before, swap: false))
+        XCTAssertEqual(d.trip?.slots, before.trip?.slots)
+        XCTAssertTrue(d.seeds.isEmpty)
+        XCTAssertEqual(d.checks, before.checks, "復原一次，勾也要回來")
+    }
+
+    func test整趟重排_訂好_自己加_有照片_寫過的都在原位() throws {
+        var start: AppState = state()
+        var t: Trip = try XCTUnwrap(start.trip)
+        var own: Stop = placedStop("巷口那家", kr: "", lat: 37.56, lng: 126.98, c: .cafe)
+        own.id = "mine-1"
+        var photo: Stop = try lockStop("p44")
+        photo.photos = ["a.jpg"]
+        var said: Stop = try lockStop("p9")
+        said.say = "好吃"
+        try lockPut(&t, 3, .am, [photo])
+        try lockPut(&t, 3, .pm, [own, lockStop("p10")])
+        try lockPut(&t, 3, .eve, [said])
+        start.trip = t
+        start.checks[bookKey("p10")] = true
+        let ids: [String] = ["p44", "mine-1", "p10", "p9"]
+
+        var once: AppState = start
+        var again: AppState = start
+        let line: String = try XCTUnwrap(replanCurrent(&once))
+        XCTAssertEqual(line, "照新的設定重排了。4 站留在原位，其他重新排過。")
+        _ = replanCurrent(&again)
+        XCTAssertEqual(once.trip, again.trip, "同樣的條件排出同樣的結果")
+
+        var d: AppState = start
+        for _ in 0..<10 {
+            _ = reshuffleCurrent(&d)
+            for now in [try XCTUnwrap(d.trip), try XCTUnwrap(once.trip)] {
+                for id in ids {
+                    let x: Found = try XCTUnwrap(findItem(now, id), "\(id) 不見了")
+                    XCTAssertEqual(x.s.day, 3, id)
+                    XCTAssertEqual(x.s.part, findItem(t, id)?.s.part, id)
+                    XCTAssertEqual(x.it, findItem(t, id)?.it, "\(id) 的資料不能變")
+                }
+                XCTAssertEqual(lockIds(now).count, Set<String>(lockIds(now)).count)
+            }
+        }
+        XCTAssertEqual(d.checks, start.checks, "日期沒變，勾留著")
+        XCTAssertTrue(d.seeds.isEmpty)
+    }
+
+    func test日期變了_訂好的站留著_勾拿掉_復原打回來() throws {
+        var d: AppState = state()
+        var t: Trip = try XCTUnwrap(d.trip)
+        try lockPut(&t, 3, .pm, [lockStop("p10")])
+        d.trip = t
+        d.checks[bookKey("p10")] = true
+        d.checks["c1"] = true
+        let before: AppState = d
+        var draft: TripDraft = draftOf(t)
+        draft.start = addDays(t.start, 1)
+        let next: Trip = replanTrip(t, draft, d.settings, checks: d.checks)
+        let said: ReplanSaid = settleReplan(&d, t, next)
+        let name: String = try XCTUnwrap(findItem(t, "p10")).it.n
+        XCTAssertEqual(findItem(next, "p10")?.s.day, 3)
+        XCTAssertEqual(said.kept, "1 站留在原位，其他重新排過。")
+        XCTAssertEqual(said.lost, "「\(name)」不在原本那天了，「訂好了」的勾拿掉了，訂位記得改。")
+        XCTAssertEqual(d.checks, ["c1": true])
+        _ = applyUndo(&d, undoSnap(before, swap: false))
+        XCTAssertEqual(d.checks, before.checks)
+    }
+
+    func test只改日期不重排_日期變了的勾拿掉_沒變的留著_復原打回來() throws {
+        var d: AppState = state()
+        var t: Trip = try XCTUnwrap(d.trip)
+        try lockPut(&t, 1, .pm, [lockStop("p9")])
+        try lockPut(&t, 3, .pm, [lockStop("p10")])
+        d.trip = t
+        d.checks = [bookKey("p9"): true, bookKey("p10"): true, "c1": true]
+        let before: AppState = d
+
+        // 只改到的時間：第 1 天下午變成在路上，那一站放到下次再來，別站的日期沒變
+        var late: Trip = t
+        XCTAssertTrue(reslotEnds(&late, &d.seeds, arrive: .pm, leave: t.leave).contains("廣藏市場"))
+        XCTAssertEqual(dropMovedBooks(&d, t, late), "「廣藏市場」不在原本那天了，「訂好了」的勾拿掉了，訂位記得改。")
+        d.trip = late
+        XCTAssertEqual(d.checks, [bookKey("p10"): true, "c1": true])
+        _ = applyUndo(&d, undoSnap(before, swap: false))
+        XCTAssertEqual(d.checks, before.checks)
+
+        // 改出發日：每一站的日期都變了
+        var moved: Trip = t
+        moved.start = addDays(t.start, 1)
+        XCTAssertEqual(
+            dropMovedBooks(&d, t, moved), "「廣藏市場」、「明洞逛街」不在原本那天了，「訂好了」的勾拿掉了，訂位記得改。")
+        d.trip = moved
+        XCTAssertEqual(d.checks, ["c1": true])
+        _ = applyUndo(&d, undoSnap(before, swap: false))
+        XCTAssertEqual(d.checks, before.checks)
+        XCTAssertEqual(dropMovedBooks(&d, t, t), "", "日期沒變，勾留著")
+        XCTAssertEqual(d.checks, before.checks)
+    }
+
+    func test換一個選的_下次再來排回來的_算自己挑的() throws {
+        var t: Trip = try XCTUnwrap(state().trip)
+        for i in t.slots.indices { t.slots[i].items = [] }
+        let list: [Place] = Array(PLACES.prefix(3))
+        try lockPut(&t, 3, .am, [planToStop(list[0], "測試"), planToStop(list[1], "測試")])
+        XCTAssertEqual(tripHeld(t, [:]), [])
+        XCTAssertNil(replaceWith(&t, list[0].id, list[2]))
+        XCTAssertEqual(tripHeld(t, [:]), [list[2].id])
+        var seeds: [Seed] = []
+        XCTAssertNotNil(seedOut(&t, &seeds, list[1].id, "測試"))
+        let seedId: String = try XCTUnwrap(seeds.first).id
+        _ = restoreSeed(&t, &seeds, seedId)
+        XCTAssertEqual(tripHeld(t, [:]), [list[1].id, list[2].id])
+    }
+
+    func test舊檔的下次再來_沒有記號_讀進來補上() throws {
+        let seed: Seed = Seed(id: "s1", n: "廣藏市場", a: "", why: "測試", stop: try lockStop("p9"), from: nil)
+        let json: Any = try JSONSerialization.jsonObject(with: try JSONEncoder().encode(seed))
+        var raw: [String: Any] = try XCTUnwrap(json as? [String: Any])
+        var stop: [String: Any] = try XCTUnwrap(raw["stop"] as? [String: Any])
+        XCTAssertNotNil(stop.removeValue(forKey: "back"))
+        raw["stop"] = stop
+        let old: Seed = try JSONDecoder().decode(Seed.self, from: try JSONSerialization.data(withJSONObject: raw))
+        XCTAssertEqual(old, seed)
+        let bare: Seed = try JSONDecoder().decode(
+            Seed.self, from: Data(#"{"id":"s2","n":"某家店","a":"","why":"測試"}"#.utf8))
+        XCTAssertNil(bare.stop)
     }
 
     /* ---------- AI、路線建議、今天排輕一點 ---------- */

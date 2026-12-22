@@ -6,6 +6,7 @@
         static func sceneHints(_ name: String) -> AppState? {
             switch name {
             case "rain": return rainScene()
+            case "night": return nightScene()
             default: return nil
             }
         }
@@ -18,6 +19,16 @@
             put(&trip, "p29", 2, .am)
             put(&trip, "p25", 2, .pm)
             put(&trip, "p21", 2, .eve)
+            d.trip = trip
+            return d
+        }
+
+        /// 旅途中第 2 天，晚上在梨泰院，要搭地鐵回明洞。配 -uitest-hour 20 看末班
+        private static func nightScene() -> AppState {
+            var d: AppState = onTrip()
+            guard var trip = d.trip else { return d }
+            clear(&trip, [2])
+            put(&trip, "p46", 2, .eve)
             d.trip = trip
             return d
         }

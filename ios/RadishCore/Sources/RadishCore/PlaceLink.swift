@@ -631,7 +631,11 @@ func stayAfterBase(_ spot: StaySpot?, from: BaseKey?, to: BaseKey?) -> StaySpot?
     return from == to ? spot : nil
 }
 
-/// 住宿名稱清空了，位置也一起拿掉
+/// 住宿名稱改了或清空了，位置就不是這一家的，一起拿掉。只差空白、大小寫的不算改。
+/// 名稱存的時候最多 STAY_NAME_MAX 個字，查到的名字比較長也照那麼長比
 func stayAfterName(_ spot: StaySpot?, _ name: String) -> StaySpot? {
-    return name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : spot
+    guard let spot else { return nil }
+    let typed: String = stayNameKey(name)
+    if typed.isEmpty { return nil }
+    return typed == stayNameKey(String(spot.name.prefix(STAY_NAME_MAX))) ? spot : nil
 }

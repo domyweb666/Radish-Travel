@@ -1,5 +1,5 @@
 // 小提醒什麼時候出現（2026-12-23，docs/競品研究-2026-12-22/07-實作分工.md 第 8 節）：
-// 一站頁的從哪出來、電梯、取號；今日的末班；這趟清單的春節中秋。內容在 seoul-checked.json，沒查到的是 nil，就不出現。
+// 一站頁的從哪出來、電梯、取號；今日的末班（時間照 StopWay.swift 的 dayLasts）；這趟清單的春節中秋。內容在 seoul-checked.json，沒查到的是 nil，就不出現。
 // 純函式，不碰畫面。SwiftUI 版才有，mobile/ 沒有對應的 TS。
 import Foundation
 
@@ -20,15 +20,23 @@ func liftWanted(_ d: AppState, _ it: Stop) -> Bool {
     return x.s.day == 1 || x.s.day == trip.days
 }
 
-/// 一站頁的小提醒，照順序。從哪出來一直在；電梯看 liftWanted；取號、電梯去過了就不講
+/// 一站頁的小提醒，照順序。從哪出來一直在，除了路線在別的站下車；電梯看 liftWanted；取號、電梯去過了就不講
 func stopHints(_ d: AppState, _ it: Stop, fact: (String) -> PlaceFact? = factOf) -> [StopHint] {
     guard let f = fact(it.id) else { return [] }
     let kept: Bool = it.status == .kept
-    var out: [StopHint] = []
-    if let text = f.exit, !text.isEmpty {
-        out.append(StopHint(id: "exit", label: "從哪出來", text: text))
+    // 路線在別的站下車：講這一站出口的句子都不寫，同一頁才不會有兩個下車站。去過的站沒有寫路線，照留
+    let named: String? = exitStation(f.exit ?? "") ?? exitStation(f.lift ?? "")
+    var other: Bool = false
+    if kept, let name = named, let t = d.trip, let end = arriveStation(t, d.settings, it.id) {
+        other = !subwayNamed(end, name)
     }
-    if let text = f.lift, !text.isEmpty, kept, liftWanted(d, it) {
+    let exit: String? = other ? withoutExits(f.exit) : f.exit
+    let lift: String? = other ? withoutExits(f.lift) : f.lift
+    var out: [StopHint] = []
+    if let text = exit, !text.isEmpty {
+        out.append(StopHint(id: "exit", label: other ? "先知道" : "從哪出來", text: text))
+    }
+    if let text = lift, !text.isEmpty, kept, liftWanted(d, it) {
         out.append(StopHint(id: "lift", label: "少走一點", text: text))
     }
     if let text = f.queue, !text.isEmpty, kept {
@@ -37,43 +45,78 @@ func stopHints(_ d: AppState, _ it: Stop, fact: (String) -> PlaceFact? = factOf)
     return out
 }
 
+/// 拿掉講出口、講從車站怎麼走的句子，剩下的照留（「別叫計程車直接上塔」）
+private func withoutExits(_ text: String?) -> String? {
+    let kept: [String] = (text ?? "").components(separatedBy: "。").filter { (x: String) -> Bool in
+        return !x.isEmpty && !x.contains("出口") && !x.contains("從車站")
+    }
+    return kept.isEmpty ? nil : kept.joined(separator: "。")
+}
+
 /* ---------- 末班 ---------- */
 
 /// 晚上幾點起講末班
 private let NIGHT_FROM: Int = 18
+/// 講到凌晨幾點：地鐵收班之後再留一下，那時候算前一天的晚上
+private let NIGHT_UNTIL: Int = 3
+/// 算出來的末班已經過了，接在後面的那一句
+let NIGHT_GONE: String = "這班應該已經開走了，點開看深夜怎麼回去。"
 /// 平常晚上的那一句
 let NIGHT_TEXT: String = "地鐵末班多半在午夜前後，每站不同，回程先查 Naver。"
 /// 名字裡有這個字的是機場線、機場巴士，晚上到、晚上走的那天才講
 private let NIGHT_AIR: String = "機場"
 private let NIGHT_AIR_IN: String = "進市區"
 
-/// 今日頁的末班：line 是那一行，lines 是點開看的全部
+/// 今日頁的末班：tops 是直接看得到的那幾行，lines 是點開看的全部
 struct NightHint: Hashable, Sendable {
-    var line: String
+    var tops: [String]
     var lines: [NightLine]
 }
 
-/// 旅途中第 day 天、現在 hour 點，要不要講末班。18 點以前不講。
-/// 晚上才到、晚上才走的那天講機場線；其他天今晚有排站才講，沒有就不佔位子
+/// 旅途中第 today 天、現在 hour 點 minute 分，要不要講末班。18 點起，到凌晨 3 點前（算前一天的晚上）。
+/// 今晚有排站才講，寫最後一站回住處那段算出來的末班，跟一站頁同一句；算不出來才寫 NIGHT_TEXT。
+/// 晚上才到、晚上才走的那天多講機場線，放最前面，算出來的回住處末班不會蓋掉它
 func nightHint(
-    _ t: Trip, _ day: Int, hour: Int, _ c: SeoulChecked = SeoulChecked.shared
+    _ t: Trip, _ base: Settings, _ today: Int, hour: Int, minute: Int = 0, _ c: SeoulChecked = SeoulChecked.shared
 ) -> NightHint? {
-    if hour < NIGHT_FROM { return nil }
+    let late: Bool = hour < NIGHT_UNTIL
+    if !late && hour < NIGHT_FROM { return nil }
+    let day: Int = late ? today - 1 : today
+    if day < 1 { return nil }
+    let now: Int = (late ? hour + 24 : hour) * 60 + minute
     let all: [NightLine] = c.night ?? []
-    let city: [NightLine] = all.filter { (x: NightLine) -> Bool in !x.name.contains(NIGHT_AIR) }
+    var lines: [NightLine] = all.filter { (x: NightLine) -> Bool in !x.name.contains(NIGHT_AIR) }
     let landing: Bool = day == 1 && t.arrive == .eve
     let leaving: Bool = day == t.days && t.leave == .eve
+    let out: Bool = dayStops(t, day).contains { (x: Found) -> Bool in x.s.part == .eve }
+    if !landing && !leaving && !out { return nil }
+
+    let lasts: [DayLast] = dayLasts(t, base, day)
+    var tops: [String] = []
+    var gone: Int? = nil  // 最後寫的那一班幾點開
     if landing || leaving {
         let air: [NightLine] = all.filter { (x: NightLine) -> Bool in
             return x.name.contains(NIGHT_AIR) && x.name.contains(NIGHT_AIR_IN) == landing
         }
-        if let first = air.first {
-            return NightHint(line: "\(first.name)：\(first.text)。", lines: air + city)
+        // 機場排成一站的，寫那一段算出來的，跟一站頁同一句
+        let own: DayLast? = lasts.first { (x: DayLast) -> Bool in landing ? x.fromAir : x.toAir }
+        if let x = own {
+            tops.append(x.text)
+            gone = x.minute
+        } else if let x = air.first {
+            let mark: String = x.status == FactStatus.official ? "" : "（\(bookStatusWord(x.status))）"
+            tops.append("\(x.name)：\(x.text)\(mark)。")
         }
+        lines = air + lines
     }
-    let out: Bool = dayStops(t, day).contains { (x: Found) -> Bool in x.s.part == .eve }
-    if city.isEmpty || !out { return nil }
-    return NightHint(line: NIGHT_TEXT, lines: city)
+    if out && !leaving, let home = lasts.last, home.home, !tops.contains(home.text) {
+        tops.append(home.text)
+        gone = home.minute
+    }
+    if tops.isEmpty && out { tops.append(NIGHT_TEXT) }
+    if tops.isEmpty || lines.isEmpty { return nil }
+    if let x = gone, now >= x { tops.append(NIGHT_GONE) }
+    return NightHint(tops: tops, lines: lines)
 }
 
 /* ---------- 春節、中秋 ---------- */

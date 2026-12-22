@@ -29,6 +29,7 @@ import re
 import statistics
 import sys
 import tempfile
+import unicodedata
 import urllib.parse
 import urllib.request
 
@@ -106,10 +107,15 @@ B36 = "0123456789abcdefghijklmnopqrstuvwxyz"
 S2T = dict(zip(
     "尔圣东门庙钟阁阳岛狮岘罗贤乡场运动汉龙泻广乐云义学厅区务数码园远亲儿图书馆苏见间诊疗纪驿湾艺术览会议员险军体剧医"
     "国县华岩丰庄滨镇顺无树临风传统边从处实业团宝恩济护写关开农产卫绿马鹤鸭鹊惊喜树长设计发车头站贸兴宁杨丽权钓鱼龟龄蚕渡"
-    "时线环灵启选战进达连宫号迈参训练讲滩岭弥桥赛养",
+    "时线环灵启选战进达连宫号迈参训练讲滩岭弥桥赛养"
+    "历鹭坟轮报勋韩创奥産"
+    # 韓國漢字的異體，換成台灣常用的那個字
+    "淸靑敎鎭郞鄕凉氷彦餠鍾",
     "爾聖東門廟鐘閣陽島獅峴羅賢鄉場運動漢龍瀉廣樂雲義學廳區務數碼園遠親兒圖書館蘇見間診療紀驛灣藝術覽會議員險軍體劇醫"
     "國縣華岩豐莊濱鎮順無樹臨風傳統邊從處實業團寶恩濟護寫關開農產衛綠馬鶴鴨鵲驚喜樹長設計發車頭站貿興寧楊麗權釣魚龜齡蠶渡"
-    "時線環靈啟選戰進達連宮號邁參訓練講灘嶺彌橋賽養",
+    "時線環靈啟選戰進達連宮號邁參訓練講灘嶺彌橋賽養"
+    "歷鷺墳輪報勳韓創奧產"
+    "清青教鎮郎鄉涼冰彥餅鐘",
 ))
 
 
@@ -275,14 +281,22 @@ def load_trips(raw):
     return out, codes, dates
 
 
+def tidy(name):
+    """站名只留字：括號連裡面的拿掉（括號裡還有括號的也算）、空白拿掉，簡體和異體換成台灣用的字"""
+    s = unicodedata.normalize("NFC", re.sub(r"[\s\u200b\ufeff]", "", str(name or "")))
+    while re.search(r"[(（][^()（）]*[)）]", s):
+        s = re.sub(r"[(（][^()（）]*[)）]", "", s)
+    s = re.sub(r"[(（].*$|[)）].*$", "", s)  # 只剩一邊的括號：後面都不要
+    return "".join(S2T.get(x, x) for x in s)
+
+
 def zh_name(hanja, official):
     """繁體站名和它的來源：h 官方繁體、c 官方簡體逐字轉、空字串是沒有官方中文"""
-    clean = lambda s: "".join(S2T.get(x, x) for x in re.sub(r"[\s\u200b]", "", re.sub(r"[(（].*?[)）]", "", str(s or "")))).replace("淸", "清")
     for h in hanja:
-        h = clean(h)
+        h = tidy(h)
         if h and h != "None" and not re.search(r"[가-힣A-Za-z-]", h):
             return h, "h"
-    c = clean(official)
+    c = tidy(official)
     if c and not re.search(r"[가-힣]", c):
         return c, "c"
     return "", ""

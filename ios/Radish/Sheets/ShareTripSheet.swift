@@ -1,6 +1,6 @@
 // 傳給旅伴看（更多 → 傳給旅伴看，SheetReq.shareTrip）。三顆：
-// 整份行程（一個網頁檔）、大字版（A4 的 PDF，給長輩印出來看）、用文字傳（TripActions.swift 的 shareText）。
-// 檔案放哪些欄位由 RadishCore/ShareTrip.swift 的 sharePlan 挑。住的地方預設不放，每次打開都是關的。
+// 整份行程（一個網頁檔）、大字版（A4 的 PDF，給長輩印出來看）、用文字傳（貼在聊天裡的純文字）。
+// 三種放哪些欄位都由 RadishCore/ShareTrip.swift 的 sharePlan 挑。住的地方預設不放，每次打開都是關的。
 import SwiftUI
 
 struct ShareTripSheet: View {
@@ -13,6 +13,12 @@ struct ShareTripSheet: View {
     @State private var busy: Bool = false
 
     private let privacy: String = "照片、那一句、花費、訂位、過敏都不會放進去。"
+
+    /// 住處也排成一站時，開關沒開會寫成什麼先講
+    private func stayFooter(_ stayStop: Bool) -> String {
+        if !stayStop || withStay { return privacy }
+        return "行程裡的飯店、民宿會寫成「\(STAY_WORD)」。" + privacy
+    }
 
     var body: some View {
         SheetScaffold("傳給旅伴看", onClose: { sheets.close() }) {
@@ -29,13 +35,14 @@ struct ShareTripSheet: View {
                     }
                     .accessibilityIdentifier("share-big")
                     ShareWayRow("用文字傳", note: nil, disabled: busy) {
-                        share = ShareItem(items: [shareText(trip)])
+                        share = ShareItem(items: [sharePlanText(plan(trip))])
                     }
                     .accessibilityIdentifier("share-text")
                 }
-                // 沒填住宿就沒有東西可以放，開關不畫
-                if shareStay(trip) != nil {
-                    DomySection(footer: privacy) {
+                // 沒填住宿、也沒有把住處排成一站，就沒有東西可以放，開關不畫
+                let stayStop: Bool = tripHasStayStop(trip)
+                if shareStay(trip) != nil || stayStop {
+                    DomySection(footer: stayFooter(stayStop)) {
                         ToggleRow("放上住的地方", isOn: $withStay, disabled: busy)
                             .accessibilityIdentifier("share-stay")
                     }

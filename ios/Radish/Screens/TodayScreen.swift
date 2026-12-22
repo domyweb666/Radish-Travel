@@ -4,15 +4,19 @@
 // 今天要訂的、晚上看明天。最後一天：回程。回來之後：去過的。沒有這趟：一顆「開一趟」。現在幾點一律走 nowHour。
 // 規則都是現成的（Remind.swift、Now.swift、Book.swift），這裡只挑今天的出來排。
 // 2026-12-21（.uiux/09-出發前任務線）：前一天提入境卡、抵達那天列打了勾用得到的（Components/TodayReadyCard.swift）、最後一天講行李。規則在 JourneyPrep.swift。
-// 2026-12-23：旅途中 18 點以後，明天第一站下面多一行末班，點開看全部。什麼時候出現在 RadishCore/Hints.swift 的 nightHint。
+// 2026-12-23：旅途中 18 點到凌晨 3 點，明天第一站下面多一行末班，點開看全部。什麼時候出現在 RadishCore/Hints.swift 的 nightHint。
 import SwiftUI
+
+/// 點開的末班清單。內容跟著打開那一下一起給，半頁才不會拿到舊的空清單
+private struct NightOpen: Identifiable {
+    let id: UUID = UUID()
+    let lines: [NightLine]
+}
 
 struct TodayScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
-    /// 點開的末班清單。沒打開是空的
-    @State private var night: [NightLine] = []
-    @State private var nightOpen: Bool = false
+    @State private var night: NightOpen? = nil
 
     var body: some View {
         Screen("今日", actions: { TopActions() }) {
@@ -21,8 +25,8 @@ struct TodayScreen: View {
                 content(ctx.date)
             }
         }
-        .sheet(isPresented: $nightOpen) {
-            NightSheet(lines: night, onClose: { nightOpen = false })
+        .sheet(item: $night) { (x: NightOpen) in
+            NightSheet(lines: x.lines, onClose: { night = nil })
                 .environment(store)
                 .tint(C.accent)
         }
@@ -196,7 +200,7 @@ struct TodayScreen: View {
                 .accessibilityIdentifier("today-book")
             }
         }
-        tonight(trip, day, hour)
+        tonight(trip, day, chatClock(Phase.trip(day: day), now))
         remindSection(upcoming: false, now)
         DomyButton("問 AI 今天的事", variant: .secondary, fullWidth: true) {
             nav.show(.ask)
@@ -206,9 +210,9 @@ struct TodayScreen: View {
 
     /// 晚上才有的：明天第一站那張卡，下面一行末班。兩個都沒有就不畫，不多佔一格間距
     @ViewBuilder
-    private func tonight(_ trip: Trip, _ day: Int, _ hour: Int) -> some View {
-        let next: Found? = hour >= 18 && day < trip.days ? tomorrowFirst(trip, day) : nil
-        let hint: NightHint? = nightHint(trip, day, hour: hour)
+    private func tonight(_ trip: Trip, _ day: Int, _ at: ChatClock) -> some View {
+        let next: Found? = at.hour >= 18 && day < trip.days ? tomorrowFirst(trip, day) : nil
+        let hint: NightHint? = lastTrains(trip, day, at)
         if next != nil || hint != nil {
             VStack(alignment: .leading, spacing: T.Space.s2) {
                 if let next {
@@ -221,15 +225,24 @@ struct TodayScreen: View {
         }
     }
 
+    /// 讀 subwayReady：地鐵班表在背景讀好了要重畫，末班的時間才算得出來
+    private func lastTrains(_ trip: Trip, _ day: Int, _ at: ChatClock) -> NightHint? {
+        _ = store.subwayReady
+        return nightHint(trip, store.s.settings, day, hour: at.hour, minute: at.minute)
+    }
+
     /// 末班那一行：不另外放一張卡，點開看全部
     private func nightRow(_ hint: NightHint) -> some View {
         return Button {
-            night = hint.lines
-            nightOpen = true
+            night = NightOpen(lines: hint.lines)
         } label: {
             HStack(alignment: .center, spacing: T.Space.s3) {
-                DomyText(hint.line, .subheadline, tone: .secondary)
-                    .fillLeading()
+                VStack(alignment: .leading, spacing: T.Space.s1) {
+                    ForEach(hint.tops, id: \.self) { (x: String) in
+                        DomyText(x, .subheadline, tone: .secondary)
+                    }
+                }
+                .fillLeading()
                 Chevron()
             }
             .padding(.horizontal, T.Space.s4)
@@ -237,7 +250,7 @@ struct TodayScreen: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
-        .accessibilityLabel("\(hint.line)看全部")
+        .accessibilityLabel("\(hint.tops.joined())看全部")
         .accessibilityIdentifier("today-night")
     }
 

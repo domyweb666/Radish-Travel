@@ -98,10 +98,38 @@ func subwayShort(_ r: SubwayRoute) -> String {
     return "\(way)，約 \(r.total) 分（估）"
 }
 
+/// 從仁川機場出來
+func subwayFromAir(_ r: SubwayRoute) -> Bool {
+    return r.legs.first?.from.kr.hasPrefix(AIRPORT_KR) == true
+}
+
+/// 去仁川機場
+func subwayToAir(_ r: SubwayRoute) -> Bool {
+    return r.legs.last?.to.kr.hasPrefix(AIRPORT_KR) == true
+}
+
+private let AIRPORT_KR: String = "인천공항"
+
 /// 起點或終點是仁川機場。班表算出來的比官網短 6 到 11 分鐘（08-交通路線資料來源.md 第八節），要另外提醒
 func subwayAirport(_ r: SubwayRoute) -> Bool {
-    guard let first = r.legs.first, let end = r.legs.last else { return false }
-    return first.from.kr.hasPrefix("인천공항") || end.to.kr.hasPrefix("인천공항")
+    return subwayFromAir(r) || subwayToAir(r)
+}
+
+/// 出口那句裡的站名：「2、8 號線蠶室站 2 號出口」是蠶室，「弘大入口站 9 號出口」是弘大入口。沒寫是 nil
+func exitStation(_ text: String) -> String? {
+    guard let end = text.range(of: "站") else { return nil }
+    let head: String = String(text[..<end.lowerBound])
+    let name: String = head.components(separatedBy: CharacterSet(charactersIn: "線、 ")).last ?? ""
+    return name.isEmpty ? nil : name
+}
+
+/// 出口那句寫的中文站名，班表檔沒有官方中文的
+private let STATION_KR: [String: String] = ["首爾林": "서울숲", "狎鷗亭羅德奧": "압구정로데오"]
+
+/// 這一站是不是 name（exitStation 拿出來的那種中文站名）
+func subwayNamed(_ s: SubwayStop, _ name: String) -> Bool {
+    if let z = s.zh { return z == name }
+    return STATION_KR[name] == s.kr
 }
 
 /// 一步一步：走到哪一站、搭什麼往哪邊、哪裡轉、出站走幾分
@@ -123,8 +151,9 @@ func subwayClock(_ minute: Int) -> String {
     return minute >= 1440 ? "凌晨 \(m / 60):\(two)" : "\(m / 60):\(two)"
 }
 
-/// 「末班 23:41 從弘大入口站開（平日班表）」
-func subwayLastText(_ r: SubwayRoute) -> String? {
+/// 「末班大概 23:41 從弘大入口站開（平日班表），出發前再查一次。」回住處的那段前面加「回去的」。
+/// 一站頁和今日頁都用這一句。機場線最晚的幾班坐不到底，跟在後面講
+func subwayLastText(_ r: SubwayRoute, home: Bool = false) -> String? {
     guard let x = r.last else { return nil }
     let kind: String
     switch r.day {
@@ -132,7 +161,16 @@ func subwayLastText(_ r: SubwayRoute) -> String? {
     case .saturday: kind = "週六班表"
     case .holiday: kind = "假日班表"
     }
-    return "末班 \(subwayClock(x.minute)) 從\(x.from.name)開（\(kind)）"
+    let head: String = home ? "回去的末班" : "末班"
+    let main: String = "\(head)大概 \(subwayClock(x.minute)) 從\(x.from.name)開（\(kind)），出發前再查一次。"
+    // 這兩句的來源跟 seoul-checked.json 的 night 一樣，是二手的
+    if subwayFromAir(r) && !subwayToAir(r) {
+        return main + "機場線再晚的車只到數位媒體城，到不了弘大和首爾站（二手資料）。"
+    }
+    if subwayToAir(r) && !subwayFromAir(r) {
+        return main + "機場線再晚的車只到黔岩，到不了機場（二手資料）。"
+    }
+    return main
 }
 
 /* ---------- 算路用的數字，跟 check_subway.py 一樣 ---------- */
@@ -141,6 +179,9 @@ private let EXIT_SEC: Int = 60  // 出站走到地面
 private let PENALTY_SEC: Int = 300  // 挑路線時一次轉乘多算這麼多，不算進總時間
 private let XFER_SEC: Int = 240  // 查不到轉乘要走多久時用的
 private let XFER_SAME_SEC: Int = 60  // 同一條線換車（快車換普通車、支線）
+private let XFER_SPARE_SEC: Int = 300  // 算末班時每次轉乘多留的。轉乘是估的，錯過末班代價大，寧可報早
+private let PIN_MAX_MIN: Int = 5  // 指定的下車站最多可以多花幾分鐘，再多就照最省的走
+private let PIN_REACH_KM: Double = 2.5  // 指定的下車站離目的地最多這麼遠
 private let REACH_KM: Double = 2  // 走到站最多這麼遠（km() 算的，直線加三成）
 private let WALK_SEC_KM: Double = 780  // 一公里走 13 分鐘，跟 leg() 一樣
 private let NEAR_STOPS: Int = 8  // 起點、終點各看最近幾站
@@ -281,6 +322,7 @@ private struct SubwayAsk: Hashable {
     var to: GeoPt
     var minute: Int
     var day: SubwayDay?
+    var exit: String?  // 指定的下車站
 }
 
 /// 最便宜的先拿出來。一樣便宜時號碼小的先，結果才固定
@@ -479,9 +521,12 @@ final class SubwayNet: @unchecked Sendable {
 
     /// 從這裡到那裡搭地鐵怎麼走。走路更快、附近 2 公里內沒有站、沒有座標，都回 nil。
     /// minute 是當地幾點幾分（0 到 1439），凌晨 3 點前算前一天的末班車，day 也要給前一天的。
-    /// day 不知道就給 nil，照平日算，結果的 dayGuessed 會是 true
-    func route(from: GeoPt, to: GeoPt, minute: Int, day: SubwayDay?) -> SubwayRoute? {
-        let ask: SubwayAsk = SubwayAsk(from: from, to: to, minute: ((minute % 1440) + 1440) % 1440, day: day)
+    /// day 不知道就給 nil，照平日算，結果的 dayGuessed 會是 true。
+    /// exit 是核對過的出口那句（PlaceFact.exit），有給就盡量在那一站下車；到不了、多花太多時間就照最省的走
+    func route(from: GeoPt, to: GeoPt, minute: Int, day: SubwayDay?, exit: String? = nil) -> SubwayRoute? {
+        let ask: SubwayAsk = SubwayAsk(
+            from: from, to: to, minute: ((minute % 1440) + 1440) % 1440, day: day,
+            exit: exit.flatMap { (x: String) -> String? in exitStation(x) })
         lock.lock()
         let kept: [SubwayRoute]? = memo[ask]
         lock.unlock()
@@ -507,10 +552,34 @@ final class SubwayNet: @unchecked Sendable {
 
     private func work(_ ask: SubwayAsk) -> SubwayRoute? {
         guard let straight = km(ask.from, ask.to), straight.isFinite else { return nil }
-        let day: SubwayDay = ask.day ?? .weekday
         let src: [SubwayNear] = near(ask.from, ENTER_SEC)
         let dst: [SubwayNear] = near(ask.to, EXIT_SEC)
         if src.isEmpty || dst.isEmpty { return nil }
+        let onFoot: Int = SubwayNet.minutes(Int(straight * WALK_SEC_KM))
+        guard let best = solve(ask, src, dst), best.total < onFoot else { return nil }
+        guard let name = ask.exit, let end = best.legs.last?.to, !subwayNamed(end, name),
+            let pin = pinned(ask.to, name), let other = solve(ask, src, [pin])
+        else { return best }
+        let fine: Bool =
+            other.running == best.running && other.total < onFoot && other.total <= best.total + PIN_MAX_MIN
+        return fine ? other : best
+    }
+
+    /// 指定的下車站和從那裡走過去多久。找不到、太遠是 nil。同名的拿近的
+    private func pinned(_ p: GeoPt, _ name: String) -> SubwayNear? {
+        var hit: SubwayNear? = nil
+        var least: Double = PIN_REACH_KM
+        for (i, s) in stops.enumerated() where subwayNamed(s, name) {
+            guard let k = km(p, points[i]), k <= least else { continue }
+            least = k
+            hit = SubwayNear(stop: i, sec: Int(k * WALK_SEC_KM) + EXIT_SEC)
+        }
+        return hit
+    }
+
+    /// 從這幾站到那幾站最省的一條。這個時間沒車就照晚上 8 點的班算
+    private func solve(_ ask: SubwayAsk, _ src: [SubwayNear], _ dst: [SubwayNear]) -> SubwayRoute? {
+        let day: SubwayDay = ask.day ?? .weekday
         let dep: Int = (ask.minute < 180 ? ask.minute + 1440 : ask.minute) * 60
         var got: SubwayPlan? = plan(src, dst, day.rawValue, dep)
         let running: Bool = got?.ok ?? false
@@ -534,12 +603,10 @@ final class SubwayNet: @unchecked Sendable {
         let change: Int = p.legs.reduce(0) { (n: Int, x: SubwayDraftLeg) -> Int in n + x.change }
         let wait: Int = p.legs.reduce(0) { (n: Int, x: SubwayDraftLeg) -> Int in n + x.wait }
         let ride: Int = p.legs.reduce(0) { (n: Int, x: SubwayDraftLeg) -> Int in n + x.ride }
-        let out: SubwayRoute = SubwayRoute(
+        return SubwayRoute(
             legs: legs, walkFrom: SubwayNet.minutes(p.walkFrom), walkTo: SubwayNet.minutes(p.walkTo),
             change: SubwayNet.minutes(change), wait: SubwayNet.minutes(wait), ride: SubwayNet.minutes(ride),
             last: last, running: running, day: day, dayGuessed: ask.day == nil)
-        let onFoot: Int = SubwayNet.minutes(Int(straight * WALK_SEC_KM))
-        return onFoot <= out.total ? nil : out
     }
 
     private static func minutes(_ sec: Int) -> Int {
@@ -771,7 +838,7 @@ final class SubwayNet: @unchecked Sendable {
             ok: ok, walkFrom: walkFrom, walkTo: walkTo, legs: legs, lastRun: lastRun(cut, day))
     }
 
-    /// 從最後一段往回推：每一段都搭趕得上下一段的最晚一班。回第一段那一班
+    /// 從最後一段往回推：每一段都搭趕得上下一段的最晚一班，每次轉乘多留 XFER_SPARE_SEC。回第一段那一班
     private func lastRun(_ cut: [SubwayPiece], _ day: Int) -> SubwayRun? {
         var limit: Int = HUGE_COST
         var out: SubwayRun? = nil
@@ -782,7 +849,7 @@ final class SubwayNet: @unchecked Sendable {
                 best = x
             }
             guard let hit = best else { return nil }
-            limit = hit.dep - p.change
+            limit = hit.dep - p.change - (p.stay ? 0 : XFER_SPARE_SEC)
             out = hit
         }
         return out

@@ -181,10 +181,10 @@ func replanCurrent(_ d: inout AppState) -> String? {
     // 照現在那一種旅行的平常的我排，這趟就算那一種
     var draft: TripDraft = draftOf(old)
     draft.kind = d.kind
-    let next: Trip = replanTrip(old, draft, d.settings, visited: visitedOf(d.baskets))
-    d.trip = next
+    let next: Trip = replanTrip(old, draft, d.settings, visited: visitedOf(d.baskets), checks: d.checks)
+    let said: ReplanSaid = settleReplan(&d, old, next)
     d.settingsDirty = false
-    return "照新的設定重排了。手動改過的地方也一起重排了。" + lockedAfter(old, next)
+    return "照新的設定重排了。" + said.kept + said.lost
 }
 
 /// 這趟自己那一種旅行的平常的我：這趟是哪一種就拿那一套；舊檔沒記哪一種、或那一套找不到，才是現在這一套
@@ -214,13 +214,13 @@ func reshuffleCurrent(_ d: inout AppState) -> String? {
         d.settingsDirty = false
     }
     for _ in 0..<RESHUFFLE_TRIES {
-        let next: Trip = replanTrip(old, draftOf(old), st, true, visited: visited)
+        let next: Trip = replanTrip(old, draftOf(old), st, true, visited: visited, checks: d.checks)
         let marks: [String: StopMark] = stopMarks(old, next)
         if marks.isEmpty { continue }
-        d.trip = next
+        let after: ReplanSaid = settleReplan(&d, old, next)
         let swapped: Int = marks.values.filter { (m: StopMark) -> Bool in m == .swapped }.count
         let said: String = swapped > 0 ? "換了 \(swapped) 站，條件一樣。" : "移了 \(marks.count) 站，條件一樣。"
-        return said + lockedLost(old, next)
+        return said + after.lost
     }
     return NO_OTHER_PLAN
 }
@@ -751,7 +751,8 @@ func removeFromPool(_ d: inout AppState, _ name: String) -> String? {
 /* ---------- 復原 ---------- */
 
 /// 改之前的樣子，復原用。只放在記憶體。
-/// 只改這趟的那一步：還原行程（順路清單在裡面）、下次再來、去過的旅行、學到的；對話、打勾不動。
+/// 只改這趟的那一步：還原行程（順路清單在裡面）、下次再來、去過的旅行、學到的；對話、打勾不動，
+/// 只有這一步因為日期變了拿掉的「訂好了」（dropMovedBooks）會打回來。
 /// 換掉現在這趟的那一步（切到別趟、開新的一趟、收起來、不要這一版）：連其他排好的、對話、打的勾一起還原
 struct UndoSnap: Sendable {
     var trip: Trip?
@@ -824,6 +825,8 @@ func applyUndo(_ d: inout AppState, _ snap: UndoSnap) -> String {
         // 這一步是答「下次要記得什麼」：改到的平常的我跟答案一起退
         if let pick = d.trip?.nextTime, let was = snap.nextWas { undoNextTime(&d, was, pick) }
         restoreTrip(&d, snap.trip)
+        // 日期變了拿掉的「訂好了」打回來。dropMovedBooks 是整個拿掉（nil），使用者自己取消的記成 false，不動
+        for (k, v) in snap.checks where v && k.hasPrefix("b_") && d.checks[k] == nil { d.checks[k] = true }
     }
     d.seeds = snap.seeds
     d.pool = snap.pool

@@ -134,6 +134,7 @@ struct Stop: Codable, Identifiable, Hashable, Sendable {
     var lock: Bool?  // 鎖住：重排、AI 都不動它
     var link: String?  // 使用者貼的連結
     var seen: Bool?  // AI 提的，Apple 地圖查得到位置。true 只有 app 能寫（Chat.swift 的 AI_SEEN_KEY）
+    var back: Bool?  // 進過下次再來。那裡的站只有使用者自己排得回來，所以排回來就算他挑的（Seed 放進去時記，dayHeld 看）
 }
 
 /// 這趟住的地方，查到位置的。沒查到位置的只有 stayName
@@ -310,6 +311,32 @@ struct Seed: Codable, Identifiable, Hashable, Sendable {
     var why: String
     var stop: Stop?
     var from: SeedFrom?
+
+    init(id: String, n: String, a: String, why: String, stop: Stop? = nil, from: SeedFrom? = nil) {
+        self.id = id
+        self.n = n
+        self.a = a
+        self.why = why
+        self.stop = stop
+        self.from = from
+        // 之後排回這趟，重排才認得出是使用者自己挑的
+        self.stop?.back = true
+    }
+}
+
+extension Seed {
+    /// 讀檔也走上面那個 init：舊檔裡的站沒有 back，讀進來就補上
+    init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try box.decode(String.self, forKey: .id),
+            n: try box.decode(String.self, forKey: .n),
+            a: try box.decode(String.self, forKey: .a),
+            why: try box.decode(String.self, forKey: .why),
+            stop: try box.decodeIfPresent(Stop.self, forKey: .stop),
+            from: try box.decodeIfPresent(SeedFrom.self, forKey: .from)
+        )
+    }
 }
 
 struct BasketItem: Codable, Hashable, Sendable {

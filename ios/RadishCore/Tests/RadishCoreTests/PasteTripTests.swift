@@ -115,6 +115,8 @@ final class PasteTripTests: XCTestCase {
             defaultSettings())
         for i in t.slots.indices { t.slots[i].items = [] }
         d.trip = t
+        // app 裡每一趟一開就有代號（AppStore.act 會補）。這裡先補，復原前後才能整趟逐欄比
+        syncAIUsed(&d)
         return d
     }
 
@@ -173,6 +175,13 @@ final class PasteTripTests: XCTestCase {
             ])
         XCTAssertEqual(unsure(r), ["記得帶護照喔"])
         XCTAssertEqual(pasteOverLine(r.lines, 5), "這趟只有 5 天。第 7 天的先放順路有空再去。")
+    }
+
+    func test接著去的跟前一句的時段_沒講的不猜() {
+        XCTAssertEqual(short(read("第二天早上聖水，然後去首爾林")), ["2 am p23", "2 am p25"], "同一行")
+        XCTAssertEqual(short(read("第二天早上聖水\n然後首爾林")), ["2 am p23", "2 am p25"], "下一行接著講")
+        XCTAssertEqual(short(read("第二天早上聖水\n首爾林")), ["2 am p23", "2 - p25"], "沒說接著去，不假裝知道是上午")
+        XCTAssertEqual(short(read("第二天聖水\n然後首爾林")), ["2 - p23", "2 - p25"], "前一句也沒寫時段")
     }
 
     func test只有日期() {

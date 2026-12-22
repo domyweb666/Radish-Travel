@@ -1111,11 +1111,13 @@ func claudeContent(_ prompt: String, _ images: [String]) -> Any {
 
 /// clock 是按下送出那一刻的「現在」。沒給（舊的測試）就不講現在、不標日期。
 /// focus 是使用者講這句時在看哪裡（talkFocus 組的一行），沒給就不講。
-/// visited 是以前去過的地點（visitedOf 從收起來的旅行算），候選上標「去過幾次」；沒給就當第一次來
+/// visited 是以前去過的地點（visitedOf 從收起來的旅行算），候選上標「去過幾次」；沒給就當第一次來。
+/// 住哪一家不送：行程、對話、這一句裡的住宿名稱都換成「住的地方」（StayStop.swift）
 func aiPrompt(
-    _ msg: String, _ t: Trip, _ base: Settings, _ chat: [ChatMsg], _ clock: ChatClock? = nil, _ focus: String = "",
+    _ msg: String, _ trip: Trip, _ base: Settings, _ chat: [ChatMsg], _ clock: ChatClock? = nil, _ focus: String = "",
     visited: [String: Int] = [:]
 ) -> String {
+    let t: Trip = tripHidingStay(trip, base)
     let st: Settings = tripSettings(base, t.tweaks)
     let tweak: String = tweakSummary(t)
     let used: Set<String> = usedIds(t)
@@ -1138,7 +1140,7 @@ func aiPrompt(
     let histLines: [String] = recent.map { (m: ChatMsg) -> String in
         return (m.r == .me ? "使用者：" : "你：") + m.t
     }
-    let hist: String = histLines.joined(separator: "\n")
+    let hist: String = textHidingStay(histLines.joined(separator: "\n"), trip)
     let habit: String = settingsSummary(st)
     let people: Int = t.people == 0 ? 1 : t.people
     let tweakLine: String = tweak.isEmpty ? "" : "這趟特別的地方：" + tweak + "。"
@@ -1146,8 +1148,7 @@ func aiPrompt(
     let dated: Bool = clock != nil && !t.start.isEmpty
     var fmt: ((Int) -> String)? = nil
     if dated {
-        let trip: Trip = t
-        fmt = { (d: Int) -> String in tripDayLabel(trip, d) }
+        fmt = { (d: Int) -> String in tripDayLabel(t, d) }
     }
     let plan: String = planText(t, true, fmt, now)
     let histBlock: String = hist.isEmpty ? "" : "前面的對話：\n" + hist + "\n\n"
@@ -1194,10 +1195,13 @@ func aiPrompt(
     if !locked.isEmpty {
         mid += "\n使用者說過不要動這幾站：\(locked.joined(separator: "、"))。不能移、換、拿掉它，它在的時段和那一天也不能整個對調。使用者要動它，請他先到那一站把「重排時不要動它」關掉。"
     }
+    if tripHasStayStop(trip) {
+        mid += "\n行程裡寫「\(STAY_WORD)」的站是他的住處或旅館，叫什麼、在哪沒有給你。reply 裡照樣叫它「\(STAY_WORD)」。"
+    }
     // 入境卡官網停用碰到這趟才講，免得 AI 照舊的叫人線上填
     if let card = cardPauseText(t.start) { mid += "\n使用者問到入境卡，照這句講：\(card)。" }
     mid += "\n\n目前行程（方括號裡是 id）：\n\(plan)\n還沒用到的候選：\n\(cand)"
-    mid += "\n\n\(histBlock)使用者現在說：\(msg)\n\n"
+    mid += "\n\n\(histBlock)使用者現在說：\(textHidingStay(msg, trip))\n\n"
 
     let tail: String = """
 只回一個 JSON 物件，不要有其他文字：
@@ -1601,11 +1605,12 @@ func talkLocal(_ msg: String, _ t: Trip, _ day: Int?, _ stopId: String?, _ prefi
     return out
 }
 
-/// 給 AI 的那一行：使用者講這句的時候在看哪裡（輸入列左邊的小標）
+/// 給 AI 的那一行：使用者講這句的時候在看哪裡（輸入列左邊的小標）。在看住處那一站時不寫名字
 func talkFocus(_ t: Trip, _ day: Int?, _ stopId: String?) -> String {
     if let id = stopId, let x = findItem(t, id) {
         let part: String = PART[need: x.s.part]
-        return "使用者現在在看「\(x.it.n)」[\(x.it.id)] 這一站（第 \(x.s.day) 天\(part)）。他說「這一站」「這裡」就是它。"
+        let name: String = stopIsStay(t, x.it) ? STAY_WORD : x.it.n
+        return "使用者現在在看「\(name)」[\(x.it.id)] 這一站（第 \(x.s.day) 天\(part)）。他說「這一站」「這裡」就是它。"
     }
     if let d = day, d >= 1, d <= t.days {
         let label: String = t.start.isEmpty ? "" : "（\(tripDayLabel(t, d))）"

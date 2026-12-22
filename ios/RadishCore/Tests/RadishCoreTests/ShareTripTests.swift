@@ -166,6 +166,73 @@ final class ShareTripTests: XCTestCase {
         XCTAssertNil(shareStay(t))
     }
 
+    /// 名稱改成別家、位置還是舊的：舊飯店的名字和地址不能寫出去
+    func test名稱跟位置不是同一家_只放名稱() {
+        var t: Trip = shareTrip()
+        t.stayName = "新的旅館"
+        XCTAssertEqual(shareStay(t), ShareStay(name: "新的旅館", kr: "", lat: nil, lng: nil))
+        XCTAssertFalse(files(plan(t, stay: true)).contains("秘密旅館"))
+        t.stayName = " 秘密 旅館 "
+        XCTAssertEqual(shareStay(t)?.name, "秘密旅館")
+    }
+
+    /// 住宿只打了中文名字，那一站是 Apple 地圖的韓文名字
+    func test旅館排成一站_名字寫法不同也藏得住() {
+        var t: Trip = shareTrip()
+        t.stayName = "樂天"
+        t.staySpot = nil
+        var hotel: Stop = shareStop("m9", "롯데호텔 서울", lat: 37.5654, lng: 126.981)
+        hotel.kr = "서울특별시 중구 을지로 30"
+        t.slots[3].items.append(hotel)
+        let p: SharePlan = plan(t)
+        let text: String = files(p) + sharePlanText(p)
+        for word in ["롯데", "을지로 30"] { XCTAssertFalse(text.contains(word), word) }
+        XCTAssertEqual(stops(p.days[1])[2].name, "住的地方")
+    }
+
+    /* ---------- 用文字傳 ---------- */
+
+    func test文字版_私人的東西一樣不放() {
+        var t: Trip = shareTrip()
+        t.slots[3].items.append(shareStop("m9", "秘密旅館", lat: 37.5501, lng: 126.9402))
+        for stay in [false, true] {
+            let text: String = sharePlanText(plan(t, stay: stay))
+            for word in SHARE_NEVER { XCTAssertFalse(text.contains(word), "\(word)，開關是 \(stay)") }
+            XCTAssertEqual(text.contains("秘密旅館"), stay)
+            XCTAssertEqual(text.contains("비밀로"), stay)
+        }
+        XCTAssertTrue(sharePlanText(plan(t)).contains("、住的地方\n"))
+    }
+
+    func test文字版_標記和寫法() {
+        let text: String = sharePlanText(plan(shareTrip()))
+        XCTAssertTrue(text.hasPrefix("首爾 3 天　4/12（一）–4/14（三）\n"), text)
+        XCTAssertTrue(text.contains("第 2 天 4/13（二）\n"), text)
+        XCTAssertTrue(text.contains("AI 說的咖啡（AI 加的・未核對）"), text)
+        XCTAssertTrue(text.contains("要訂的餐廳（要先訂）"), text)
+        XCTAssertTrue(text.contains("（那時候不開）、AI 說的咖啡"), "週二景福宮休館")
+        XCTAssertTrue(text.contains("  上午：在路上\n"), text)
+        XCTAssertTrue(text.contains("  下午：留白\n"), text)
+        XCTAssertTrue(text.contains("  晚上：空的\n"), text)
+    }
+
+    func test文字版_幾站看過官方頁_住處不算() {
+        var t: Trip = shareTrip()
+        for i in t.slots.indices { t.slots[i].items = [] }
+        XCTAssertFalse(sharePlanText(plan(t)).contains("官方頁"), "一站都沒有就不講")
+        t.slots[1].items = [shareStop("m1", "那家店"), shareStop("m9", "秘密旅館")]
+        XCTAssertTrue(sharePlanText(plan(t)).contains("這 1 站都還沒看過官方頁"))
+    }
+
+    func test文字版_貼得回來() {
+        let r: PasteRead = readPaste(sharePlanText(plan(shareTrip())), start: "2027-04-12", days: 3)
+        var got: [String] = []
+        for line in r.lines {
+            if case .stop(let s) = line, let id = s.place { got.append("\(s.day) \(id)") }
+        }
+        XCTAssertEqual(got, ["2 p0"])
+    }
+
     /* ---------- 網頁 ---------- */
 
     func test離線打得開_不載外部的東西() {

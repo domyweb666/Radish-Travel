@@ -1,5 +1,6 @@
 // 鎖住某一站、只重排一天（2026-12-23，docs/競品研究-2026-12-22/07-實作分工.md 第 5 節）。
 // 鎖住記在 Stop.lock：換一版、整趟重排、AI、路線建議、今天排輕一點都不動它；使用者自己移、換、不去可以。
+// 重排時訂好的、自己挑的、有照片或寫過一句的也不動（dayHeld），重排一天、整趟重排同一套。
 // 純函式，不碰畫面。SwiftUI 版才有，mobile/ 沒有對應的 TS。
 import Foundation
 
@@ -30,16 +31,14 @@ private func replanTaken(_ ids: Set<String>, _ names: [String]) -> Set<String> {
     return out
 }
 
-/// 整趟重排時 generate 不能再排的：鎖住的每一站
-func lockedPlaces(_ t: Trip) -> Set<String> {
-    var ids: Set<String> = []
+/// 整趟重排時 generate 不能再排的：留著的每一站（held 是 tripHeld 算的）
+func heldPlaces(_ t: Trip, _ held: Set<String>) -> Set<String> {
     var names: [String] = []
-    for x in allItems(t) where stopLocked(x.it) {
-        ids.insert(x.it.id)
+    for x in allItems(t) where held.contains(x.it.id) {
         names.append(x.it.n)
         names.append(x.it.kr)
     }
-    return ids.isEmpty ? [] : replanTaken(ids, names)
+    return held.isEmpty ? [] : replanTaken(held, names)
 }
 
 /* ---------- 不動的站留在原位，新的補進去 ---------- */
@@ -100,20 +99,26 @@ private func replanFill(
     return out
 }
 
-/* ---------- 整趟重排：鎖住的放回去 ---------- */
+/* ---------- 整趟重排：留著的放回去 ---------- */
 
-/// 整趟重排之後，把 old 裡鎖住的站放回原本那天那個時段，擠掉新排在那裡的。
-/// 那天沒有了、那個時段在路上的，放進 next 的順路清單。回放不下的站名，照行程順序
-func putLocked(_ old: Trip, _ next: inout Trip) -> [String] {
-    let locked: [Found] = allItems(old).filter { (x: Found) -> Bool in stopLocked(x.it) }
-    if locked.isEmpty { return [] }
-    let ids: Set<String> = Set<String>(locked.map { (x: Found) -> String in x.it.id })
+/// 整趟重排時留著的站：每一天的 dayHeld 加起來
+func tripHeld(_ t: Trip, _ checks: [String: Bool]) -> Set<String> {
+    var out: Set<String> = []
+    for day in stride(from: 1, through: t.days, by: 1) { out.formUnion(dayHeld(t, day, checks)) }
+    return out
+}
+
+/// 整趟重排之後，把 old 裡 held 的站放回原本那天那個時段，擠掉新排在那裡的。
+/// 那天沒有了、那個時段在路上的放不下，這裡不放，由 settleReplan 整站放進下次再來
+func putHeld(_ old: Trip, _ next: inout Trip, _ held: Set<String>) {
+    if held.isEmpty { return }
+    let keep: [Found] = allItems(old).filter { (x: Found) -> Bool in held.contains(x.it.id) }
     // 新的這一版萬一也排到同一站，先拿掉，不要出現兩次
     for si in next.slots.indices {
-        next.slots[si].items.removeAll { (it: Stop) -> Bool in ids.contains(it.id) }
+        next.slots[si].items.removeAll { (it: Stop) -> Bool in held.contains(it.id) }
     }
     for day in stride(from: 1, through: next.days, by: 1) {
-        let here: [Found] = locked.filter { (x: Found) -> Bool in
+        let here: [Found] = keep.filter { (x: Found) -> Bool in
             return x.s.day == day && slotAt(next, day, x.s.part) != nil
         }
         if here.isEmpty { continue }
@@ -122,7 +127,7 @@ func putLocked(_ old: Trip, _ next: inout Trip) -> [String] {
         for part in PARTS {
             guard let si = slotAt(next, day, part) else { continue }
             let mine: Found? = here.first { (x: Found) -> Bool in x.s.part == part }
-            let items: [Stop] = replanFill(mine?.s.items ?? [], ids, next.slots[si].items, part, &room)
+            let items: [Stop] = replanFill(mine?.s.items ?? [], held, next.slots[si].items, part, &room)
             next.slots[si].items = items
             if items.isEmpty {
                 next.slots[si].rest = true
@@ -131,35 +136,68 @@ func putLocked(_ old: Trip, _ next: inout Trip) -> [String] {
             }
         }
     }
-    var lost: [String] = []
-    for x in locked where findItem(next, x.it.id) == nil {
-        lost.append(x.it.n)
-        if !poolHas(next, x.it.n) { next.pool = (next.pool ?? []) + [x.it.n] }
-    }
-    return lost
 }
 
-/// 整趟重排之後，鎖住的站放不下要講的話，一站一句。都放得下是空字串
-func lockedLost(_ old: Trip, _ next: Trip) -> String {
-    var out: String = ""
-    for x in allItems(old) where stopLocked(x.it) && findItem(next, x.it.id) == nil {
-        if x.s.day > next.days {
-            out += "「\(x.it.n)」原本在第 \(x.s.day) 天，現在沒有那天了，先放進順路有空再去。"
-        } else {
-            let at: String = "第 \(x.s.day) 天\(PART[need: x.s.part])"
-            out += "「\(x.it.n)」原本在\(at)，現在那時候在路上，先放進順路有空再去。"
+/// 整趟重排之後，提示條要接著講的
+struct ReplanSaid: Equatable, Sendable {
+    /// 幾站留在原位。沒有是空字串
+    var kept: String = ""
+    /// 哪幾站放進下次再來、哪幾站的「訂好了」拿掉了。都沒有是空字串
+    var lost: String = ""
+}
+
+private func replanNames(_ names: [String]) -> String {
+    return names.map { (n: String) -> String in "「\(n)」" }.joined(separator: "、")
+}
+
+/// 標訂好的站，去的日期變了或不在 next 裡，勾拿掉（票和訂位綁日期，跟 giveChecks 同一條規則）；日期沒變的留著。
+/// 去過的不動。回提示條那一句，沒有拿掉是空字串。整趟重排、行程設定只改日期都用這個
+func dropMovedBooks(_ d: inout AppState, _ old: Trip, _ next: Trip) -> String {
+    let was: [String: String] = bookVisits(old)
+    let now: [String: String] = bookVisits(next)
+    var names: [String] = []
+    for x in allItems(old) where x.it.status != .pulled {
+        let key: String = bookKey(x.it.id)
+        if d.checks[key] != true || was[key] == now[key] { continue }
+        // 整個拿掉，不是記成 false：applyUndo 靠這個認出是這一步拿掉的
+        d.checks.removeValue(forKey: key)
+        names.append(x.it.n)
+    }
+    if names.isEmpty { return "" }
+    return "\(replanNames(names))不在原本那天了，「訂好了」的勾拿掉了，訂位記得改。"
+}
+
+/// 把 replanTrip 排好的 next 換上去。old 裡該留著、但 next 放不下的站，連照片、那一句、位置、連結整站放進下次再來。
+/// 訂好的勾照 dropMovedBooks。
+/// 整趟重排都要走這裡，不要自己寫 d.trip = next。呼叫端用 act(undoable: true) 包起來，勾也退得回去（applyUndo）
+func settleReplan(_ d: inout AppState, _ old: Trip, _ next: Trip) -> ReplanSaid {
+    let held: Set<String> = tripHeld(old, d.checks)
+    var kept: Int = 0
+    var noDay: [String] = []
+    var onRoad: [String] = []
+    for x in allItems(old) where held.contains(x.it.id) {
+        if findItem(next, x.it.id) != nil {
+            kept += 1
+            continue
         }
+        let gone: Bool = x.s.day > next.days
+        let seed: Seed = Seed(
+            id: newId("s"), n: x.it.n, a: areaOf(x.it), why: gone ? "天數改了，沒有那天了" : "到離時間改了，那個時段在路上",
+            stop: x.it, from: SeedFrom(day: x.s.day, part: x.s.part)
+        )
+        d.seeds.insert(seed, at: 0)
+        if gone { noDay.append(x.it.n) } else { onRoad.append(x.it.n) }
     }
-    return out
-}
 
-/// 整趟重排的提示條後面接的：鎖住的幾站還在原位，和放不下的。沒有鎖住的站是空字串
-func lockedAfter(_ old: Trip, _ next: Trip) -> String {
-    let kept: Int = allItems(old).filter { (x: Found) -> Bool in
-        return stopLocked(x.it) && findItem(next, x.it.id) != nil
-    }.count
-    let head: String = kept > 0 ? "你說不要動的 \(kept) 站還在原位。" : ""
-    return head + lockedLost(old, next)
+    let unbooked: String = dropMovedBooks(&d, old, next)
+    d.trip = next
+
+    var out: ReplanSaid = ReplanSaid()
+    if kept > 0 { out.kept = "\(kept) 站留在原位，其他重新排過。" }
+    if !noDay.isEmpty { out.lost += "\(replanNames(noDay))原本那天沒有了，放進下次再來。" }
+    if !onRoad.isEmpty { out.lost += "\(replanNames(onRoad))原本的時段在路上，放進下次再來。" }
+    out.lost += unbooked
+    return out
 }
 
 /* ---------- 只重排一天 ---------- */
@@ -170,14 +208,16 @@ private let REPLAN_DAY_TRIES: Int = 8
 /// 使用者自己挑進來、但沒有標 mine 的站，「為什麼排這一站」是這兩句（Plan.swift 的 addKnown、addNearby）
 private let REPLAN_OWN_WHY: Set<String> = ["你自己加進來的", "你從「附近還有什麼」排進來的"]
 
-/// 重排這一天時不動的站：鎖住的、標訂好的、自己加的、拔起來的。checks 是 AppState.checks。
+/// 重排時不動的站：鎖住的、標訂好的、自己加的、拔起來的。重排這一天、整趟重排（tripHeld）、下雨換室內都看這個。
+/// 自己加的包括「換一個」換上的（swaps，下雨換室內按了換上的也算）、從下次再來排回來的（back）。checks 是 AppState.checks。
 /// 加過照片、寫過那一句的也不動：換掉的話那些就跟著不見了
 func dayHeld(_ t: Trip, _ day: Int, _ checks: [String: Bool]) -> Set<String> {
     var out: Set<String> = []
     for x in dayStops(t, day) {
         let it: Stop = x.it
         let booked: Bool = checks[bookKey(it.id)] == true
-        let own: Bool = it.mine == true || it.link != nil || REPLAN_OWN_WHY.contains(it.why)
+        let added: Bool = it.mine == true || it.link != nil || REPLAN_OWN_WHY.contains(it.why)
+        let own: Bool = added || it.swaps > 0 || it.back == true
         let left: Bool = !(it.photos ?? []).isEmpty || !(it.say ?? "").isEmpty
         if stopLocked(it) || booked || own || left || it.status == .pulled { out.insert(it.id) }
     }

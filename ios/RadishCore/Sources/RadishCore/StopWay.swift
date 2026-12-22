@@ -21,7 +21,7 @@ private func stopWay(_ from: String, _ l: Leg, home: Bool, late: Bool) -> StopWa
     let line: String = from + "・" + legBrief(l)
     guard let r = l.sub else { return StopWay(home: home, line: line, tips: [], steps: []) }
     var tips: [String] = []
-    if late, let last = subwayLastText(r) { tips.append(last) }
+    if late, let last = subwayLastText(r, home: home) { tips.append(last) }
     if subwayAirport(r) { tips.append(AIRPORT_WAY_TIP) }
     var steps: [String] = subwaySteps(r)
     if r.dayGuessed { steps.append(GUESSED_DAY_TIP) }
@@ -46,4 +46,36 @@ func stopWays(_ t: Trip, _ base: Settings, _ found: Found) -> [StopWay] {
         out.append(stopWay("回住的地方", back, home: true, late: true))
     }
     return out
+}
+
+/// 這天某一段的末班。text 跟一站頁那一段寫的是同一句
+struct DayLast: Hashable, Sendable {
+    var home: Bool  // 最後一站回住的地方那一段
+    var fromAir: Bool
+    var toAir: Bool
+    var minute: Int  // 從那天 0 點起第幾分鐘，過了半夜會超過 1440
+    var text: String
+}
+
+/// 這天每一段搭地鐵的末班，今日頁挑來用（Hints.swift 的 nightHint）。班表還沒讀好、不搭地鐵是空的
+func dayLasts(_ t: Trip, _ base: Settings, _ day: Int) -> [DayLast] {
+    let legs: [Leg?] = dayLegs(t, base, day)
+    var out: [DayLast] = []
+    for (i, l) in legs.enumerated() {
+        let home: Bool = i == legs.count - 1
+        guard let r = l?.sub, let last = r.last, let text = subwayLastText(r, home: home) else { continue }
+        out.append(
+            DayLast(home: home, fromAir: subwayFromAir(r), toAir: subwayToAir(r), minute: last.minute, text: text))
+    }
+    return out
+}
+
+/// 這一站的路線在哪一站下車。不在這趟裡、不搭地鐵、班表還沒讀好是 nil
+func arriveStation(_ t: Trip, _ base: Settings, _ stopId: String) -> SubwayStop? {
+    guard let x = findItem(t, stopId) else { return nil }
+    let all: [Found] = dayStops(t, x.s.day)
+    guard let at = all.firstIndex(where: { (f: Found) -> Bool in f.it.id == stopId }) else { return nil }
+    let legs: [Leg?] = dayLegs(t, base, x.s.day)
+    guard at < legs.count, let r = legs[at]?.sub else { return nil }
+    return r.legs.last?.to
 }

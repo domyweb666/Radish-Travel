@@ -1,5 +1,5 @@
 // 傳給旅伴的行程檔、給長輩看的大字列印版（更多 → 傳給旅伴看，Radish/Sheets/ShareTripSheet.swift）。
-// 兩段：sharePlan 先從這趟挑出要放的欄位（白名單），sharePlanHtml、bigPrintHtml 只吃挑好的那一份，
+// 兩段：sharePlan 先從這趟挑出要放的欄位（白名單），sharePlanHtml、bigPrintHtml、sharePlanText 只吃挑好的那一份，
 // 之後 Trip、Stop 多了欄位也不會自己跑進檔案裡。純函式，不碰檔案。
 // 住的地方預設不放：不寫名字、地址，也不寫從那裡出發、回去要多久（好幾天的距離湊起來推得出住哪）。
 // 網頁是一個檔，不載任何外部的東西，沒網路也打得開。它有自己的樣式，不受「不准寫死數值」檢查。
@@ -31,6 +31,8 @@ struct ShareStop: Hashable, Sendable {
     var shut: String?
     /// AI 加的小標，跟 app 裡同一句（aiTag）
     var ai: String?
+    /// 看過官方頁。藏起來的住處是 nil，不算進「幾站看過官方頁」
+    var official: Bool?
     var lat: Double?
     var lng: Double?
 }
@@ -70,18 +72,14 @@ func shareStay(_ t: Trip) -> ShareStay? {
     guard let spot = t.staySpot else {
         return typed.isEmpty ? nil : ShareStay(name: typed, kr: "", lat: nil, lng: nil)
     }
+    // 名稱後來改成別家、位置還是舊的：只放名稱，不把舊飯店的名字和地址寫出去
+    if !typed.isEmpty && stayAfterName(spot, typed) == nil {
+        return ShareStay(name: typed, kr: "", lat: nil, lng: nil)
+    }
     let found: String = spot.name.trimmingCharacters(in: .whitespacesAndNewlines)
     var name: String = found.isEmpty ? typed : found
     if name.isEmpty { name = "住的地方" }
     return ShareStay(name: name, kr: spot.kr, lat: spot.lat, lng: spot.lng)
-}
-
-/// 這一站就是住的地方（有人會把旅館排成一站）。名字一樣才算
-private func shareIsStay(_ t: Trip, _ it: Stop) -> Bool {
-    let name: String = it.n.trimmingCharacters(in: .whitespacesAndNewlines)
-    if name.isEmpty { return false }
-    let own: [String] = [t.stayName ?? "", t.staySpot?.name ?? ""]
-    return own.contains { (s: String) -> Bool in s.trimmingCharacters(in: .whitespacesAndNewlines) == name }
 }
 
 /// 這一站那天、那個時段不開的原因。跟 closedNotes 同一套規則
@@ -107,7 +105,7 @@ private func shareDay(_ t: Trip, _ st: Settings, _ day: Int, _ withStay: Bool) -
 
     let legs: [Leg?] = dayLegs(t, st, day)
     // 沒打開開關時，排進行程裡的旅館只寫「住的地方」，前後兩段也不寫多遠
-    let hidden: [Bool] = found.map { (x: Found) -> Bool in !withStay && shareIsStay(t, x.it) }
+    let hidden: [Bool] = found.map { (x: Found) -> Bool in !withStay && stopIsStay(t, x.it) }
     var made: [ShareStop] = []
     for (i, x) in found.enumerated() {
         let far: String = legText(i < legs.count ? legs[i] : nil)
@@ -124,15 +122,15 @@ private func shareDay(_ t: Trip, _ st: Settings, _ day: Int, _ withStay: Bool) -
         if hidden[i] {
             made.append(
                 ShareStop(
-                    num: i + 1, name: "住的地方", kr: "", addr: nil, way: way, book: false, shut: nil, ai: nil,
-                    lat: nil, lng: nil))
+                    num: i + 1, name: STAY_WORD, kr: "", addr: nil, way: way, book: false, shut: nil, ai: nil,
+                    official: nil, lat: nil, lng: nil))
             continue
         }
         made.append(
             ShareStop(
                 num: i + 1, name: x.it.n, kr: x.it.kr, addr: factOf(x.it.id)?.addr, way: way,
                 book: x.it.status != .pulled && needsBook(x.it), shut: shareShut(t, x), ai: aiTag(x.it),
-                lat: x.it.lat, lng: x.it.lng))
+                official: factOf(x.it.id)?.status == FactStatus.official, lat: x.it.lat, lng: x.it.lng))
     }
 
     // dayStops 照 slots 的順序排，這裡也照同一個順序一段一段拿
@@ -333,6 +331,58 @@ func sharePlanHtml(_ p: SharePlan) -> String {
     }
     out += "<p>用蘿蔔旅行排的。</p></footer>\n</div>\n</body>\n</html>\n"
     return out
+}
+
+/* ---------- 用文字傳 ---------- */
+
+/// 站名後面的標記：要先訂、那時候不開、AI 加的。一個標記一個括號，自己貼回來時（PasteTrip.swift）才拿得掉
+private func shareTextStop(_ s: ShareStop) -> String {
+    var out: String = s.name
+    if s.book { out += "（要先訂）" }
+    if s.shut != nil { out += "（那時候不開）" }
+    if let ai = s.ai { out += "（" + ai + "）" }
+    return out
+}
+
+/// 有幾站看過官方頁，照實寫。二手資料、沒查到的都算沒有
+private func shareTextTail(_ p: SharePlan) -> String {
+    let seen: [Bool] = p.days.flatMap { (d: ShareDay) -> [Bool] in
+        d.parts.flatMap { (x: SharePart) -> [Bool] in x.stops.compactMap { (s: ShareStop) -> Bool? in s.official } }
+    }
+    let all: Int = seen.count
+    let yes: Int = seen.filter { (b: Bool) -> Bool in b }.count
+    var out: String = "蘿蔔旅行排的。"
+    if all > 0 && yes == 0 {
+        out += "這 \(all) 站都還沒看過官方頁，"
+    } else if all > 0 && yes == all {
+        out += "這 \(all) 站都看過官方頁，"
+    } else if all > 0 {
+        out += "這 \(all) 站裡有 \(yes) 站看過官方頁，\(all - yes) 站沒有，"
+    }
+    return "（" + out + "看完跟我說哪天想改。）"
+}
+
+/// 貼在聊天裡的純文字版。第一行和一個時段一行的寫法不能改，貼上行程（PasteTrip.swift）靠它認出是自己傳的
+func sharePlanText(_ p: SharePlan) -> String {
+    var out: String = "首爾 \(p.days.count) 天　" + shareDates(p) + "\n"
+    if let stay = p.stay {
+        out += "住宿：" + stay.name + (stay.kr.isEmpty ? "" : "　" + stay.kr) + "\n"
+    }
+    out += "\n"
+    for d in p.days {
+        out += "第 \(d.day) 天" + (d.date.isEmpty ? "" : " " + d.date) + "\n"
+        if let note = d.note {
+            out += "  " + (note.contains("在路上") ? "在路上" : note) + "\n"
+            continue
+        }
+        for x in d.parts {
+            let names: [String] = x.stops.map { (s: ShareStop) -> String in shareTextStop(s) }
+            var line: String = names.joined(separator: "、")
+            if let note = x.note { line = note == "空著" ? "空的" : note }
+            out += "  " + x.name + "：" + line + "\n"
+        }
+    }
+    return out + "\n" + shareTextTail(p)
 }
 
 /* ---------- 大字版：給長輩看的列印檔 ---------- */

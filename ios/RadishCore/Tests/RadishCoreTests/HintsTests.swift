@@ -54,7 +54,7 @@ final class HintsTests: XCTestCase {
 
     func test第一天最後一天講電梯_去過了只留出口() throws {
         for (day, part) in [(1, Part.pm), (3, Part.am)] {
-            var it: Stop = try hintStop("p9")
+            var it: Stop = try hintStop("p0")
             var d: AppState = hintState("2027-04-13")
             try hintPut(&d, day, part, it)
             XCTAssertEqual(hintIds(d, it), ["exit", "lift"], "第 \(day) 天")
@@ -75,30 +75,128 @@ final class HintsTests: XCTestCase {
         XCTAssertEqual(stopHints(d, it, fact: { (_: String) -> PlaceFact? in f }), [])
     }
 
+    /// 住明洞去延南洞那邊的上水站要多轉一次、多十幾分，路線在弘大入口下車，就不寫上水站的出口和電梯
+    func test路線在別的站下車_不寫另一站的出口() throws {
+        var it: Stop = try hintStop("p21")
+        var d: AppState = hintState("2027-04-13")
+        d.settings.walk = .less
+        try hintPut(&d, 2, .pm, it)
+        let t: Trip = try XCTUnwrap(d.trip)
+        XCTAssertEqual(arriveStation(t, d.settings, "p21")?.name, "弘大入口站")
+        XCTAssertEqual(hintIds(d, it), [])
+        it.status = .pulled
+        XCTAssertEqual(hintIds(d, it), ["exit"], "去過的站沒有寫路線，出口照留")
+        XCTAssertEqual(hintIds(hintState("2027-04-13"), try hintStop("p21")), ["exit"], "不在這趟裡")
+    }
+
+    func test路線照核對過的出口下車() throws {
+        var d: AppState = hintState("2027-04-13")
+        let it: Stop = try hintStop("p19")
+        try hintPut(&d, 2, .pm, it)
+        XCTAssertEqual(arriveStation(try XCTUnwrap(d.trip), d.settings, "p19")?.name, "望遠站", "明洞到望遠市場")
+        XCTAssertEqual(hintIds(d, it), ["exit"])
+    }
+
+    /// 不講出口的那句提醒要留著
+    func test出口拿掉了_提醒的那句還在() throws {
+        var d: AppState = hintState("2027-04-13")
+        var t: Trip = try XCTUnwrap(d.trip)
+        t.base = .D
+        d.trip = t
+        let it: Stop = try hintStop("p11")
+        try hintPut(&d, 2, .pm, it)
+        let first: StopHint = try XCTUnwrap(stopHints(d, it).first)
+        XCTAssertEqual(first.text, "別叫計程車直接上塔")
+        XCTAssertEqual(first.label, "先知道")
+    }
+
     /* ---------- 末班 ---------- */
 
-    func test末班_十八點起_今晚有排站才講() throws {
+    /// 住弘大，第 2 天（2027-04-14 週三）晚上在梨泰院
+    private func itaewonTrip() throws -> Trip {
         var d: AppState = hintState("2027-04-13")
-        XCTAssertNil(nightHint(try XCTUnwrap(d.trip), 2, hour: 20), "今晚沒有排站")
-        try hintPut(&d, 2, .eve, try hintStop("p9"))
-        let t: Trip = try XCTUnwrap(d.trip)
-        XCTAssertNil(nightHint(t, 2, hour: 17))
-        let hint: NightHint = try XCTUnwrap(nightHint(t, 2, hour: 18))
-        XCTAssertEqual(hint.line, NIGHT_TEXT)
+        try hintPut(&d, 2, .eve, try hintStop("p46"))
+        var t: Trip = try XCTUnwrap(d.trip)
+        t.base = .D
+        return t
+    }
+
+    func test末班_十八點起_今晚有排站才講() throws {
+        let st: Settings = defaultSettings()
+        XCTAssertNil(nightHint(try XCTUnwrap(hintState("2027-04-13").trip), st, 2, hour: 20), "今晚沒有排站")
+        let t: Trip = try itaewonTrip()
+        XCTAssertNil(nightHint(t, st, 2, hour: 17))
+        let hint: NightHint = try XCTUnwrap(nightHint(t, st, 2, hour: 18))
         XCTAssertFalse(hint.lines.isEmpty)
         XCTAssertTrue(hint.lines.allSatisfy { (x: NightLine) -> Bool in !x.name.contains("機場") }, "平常晚上不講機場線")
         var none: SeoulChecked = file
         none.night = nil
-        XCTAssertNil(nightHint(t, 2, hour: 18, none), "沒有資料就沒有這一行")
+        XCTAssertNil(nightHint(t, st, 2, hour: 18, minute: 0, none), "沒有資料就沒有這一行")
+    }
+
+    func test末班_今日頁和一站頁同一句() throws {
+        let st: Settings = defaultSettings()
+        let t: Trip = try itaewonTrip()
+        let hint: NightHint = try XCTUnwrap(nightHint(t, st, 2, hour: 20))
+        XCTAssertEqual(hint.tops, ["回去的末班大概 23:39 從梨泰院站開（平日班表），出發前再查一次。"])
+        let home: StopWay = try XCTUnwrap(stopWays(t, st, try XCTUnwrap(dayStops(t, 2).last)).last)
+        XCTAssertTrue(home.home)
+        XCTAssertEqual(home.tips.first, hint.tops.first)
+    }
+
+    func test末班_算不出來才用通則() throws {
+        let t: Trip = try itaewonTrip()
+        var st: Settings = defaultSettings()
+        st.move = .taxi
+        XCTAssertEqual(nightHint(t, st, 2, hour: 20)?.tops, [NIGHT_TEXT])
+    }
+
+    func test末班_過了午夜還在_收班後才不見() throws {
+        let st: Settings = defaultSettings()
+        let t: Trip = try itaewonTrip()
+        let before: NightHint = try XCTUnwrap(nightHint(t, st, 2, hour: 23, minute: 38))
+        XCTAssertEqual(before.tops.count, 1)
+        let after: NightHint = try XCTUnwrap(nightHint(t, st, 2, hour: 23, minute: 39))
+        XCTAssertEqual(after.tops, before.tops + [NIGHT_GONE])
+        // 過了午夜手機算第 3 天，講的還是第 2 天晚上那一句
+        for hour in 0...2 {
+            XCTAssertEqual(nightHint(t, st, 3, hour: hour, minute: 30), after, "\(hour) 點")
+        }
+        XCTAssertNil(nightHint(t, st, 3, hour: 3))
+        XCTAssertNil(nightHint(t, st, 1, hour: 1), "第 1 天凌晨沒有前一晚")
     }
 
     func test晚上到講進市區_晚上走講去機場() throws {
+        let st: Settings = defaultSettings()
         let t: Trip = try XCTUnwrap(hintState("2027-04-13", .eve, .eve).trip)
-        let landing: NightHint = try XCTUnwrap(nightHint(t, 1, hour: 21))
-        XCTAssertTrue(landing.line.contains("只到數位媒體城，到不了弘大和首爾站"), landing.line)
-        let leaving: NightHint = try XCTUnwrap(nightHint(t, 3, hour: 19))
-        XCTAssertTrue(leaving.line.contains("到不了機場"), leaving.line)
+        let landing: String = try XCTUnwrap(nightHint(t, st, 1, hour: 21)?.tops.first)
+        XCTAssertTrue(landing.contains("只到數位媒體城，到不了弘大和首爾站"), landing)
+        XCTAssertTrue(landing.hasSuffix("（二手資料）。"), landing)
+        let leaving: NightHint = try XCTUnwrap(nightHint(t, st, 3, hour: 19))
+        let line: String = try XCTUnwrap(leaving.tops.first)
+        XCTAssertTrue(line.contains("到不了機場"), line)
+        XCTAssertTrue(line.hasSuffix("（二手資料）。"), line)
         XCTAssertFalse(leaving.lines.contains { (x: NightLine) -> Bool in x.name.contains("進市區") })
+    }
+
+    /// 剛到那晚還排了站：回住處的末班接在後面，機場線只到數位媒體城那句還在
+    func test晚上到又有排站_機場線那句不會被蓋掉() throws {
+        var d: AppState = hintState("2027-04-13", .eve, .pm)
+        try hintPut(&d, 1, .eve, try hintStop("p46"))
+        let tops: [String] = try XCTUnwrap(nightHint(try XCTUnwrap(d.trip), d.settings, 1, hour: 20)).tops
+        XCTAssertEqual(tops.count, 2)
+        XCTAssertTrue(tops[0].contains("只到數位媒體城"), tops[0])
+        XCTAssertTrue(tops[1].hasPrefix("回去的末班大概 "), tops[1])
+    }
+
+    /// 末班那句寫了從哪站回去，不能跟著行程檔傳出去
+    func test末班不會出現在傳給旅伴的檔() throws {
+        let t: Trip = try itaewonTrip()
+        for stay in [false, true] {
+            let p: SharePlan = sharePlan(t, defaultSettings(), made: "2026-12-23", withStay: stay)
+            let text: String = sharePlanHtml(p) + bigPrintHtml(p).joined()
+            XCTAssertFalse(text.contains("末班"), "withStay \(stay)")
+        }
     }
 
     /* ---------- 春節、中秋 ---------- */

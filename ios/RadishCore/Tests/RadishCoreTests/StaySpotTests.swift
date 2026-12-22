@@ -25,7 +25,20 @@ final class StaySpotTests: XCTestCase {
     func test名稱清空_位置一起拿掉() {
         XCTAssertNil(stayAfterName(spot, ""))
         XCTAssertNil(stayAfterName(spot, "  "))
-        XCTAssertEqual(stayAfterName(spot, "測試旅館 別館"), spot)
+    }
+
+    func test名稱改成別家_位置拿掉_只改空白大小寫不算() {
+        XCTAssertNil(stayAfterName(spot, "另一家旅館"))
+        XCTAssertNil(stayAfterName(spot, "測試旅館 別館"))
+        XCTAssertNil(stayAfterName(nil, "測試旅館"))
+        XCTAssertEqual(stayAfterName(spot, " 測試 旅館 "), spot)
+        var hotel: StaySpot = spot
+        hotel.name = "L7 Hongdae"
+        XCTAssertEqual(stayAfterName(hotel, "l7hongdae"), hotel)
+        XCTAssertEqual(stayAfterName(hotel, "Ｌ７ HONGDAE"), hotel, "全形半形也不算改")
+        // 名稱那一格只存得下 40 個字
+        hotel.name = String(repeating: "長", count: STAY_NAME_MAX + 5)
+        XCTAssertEqual(stayAfterName(hotel, String(hotel.name.prefix(STAY_NAME_MAX))), hotel)
     }
 
     func test有位置時_第一段路從那裡算() throws {

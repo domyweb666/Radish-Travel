@@ -957,6 +957,7 @@ func addNearby(_ t: inout Trip, _ p: Place, _ day: Int, _ part: Part, _ afterId:
 struct GeoPt: Hashable, Sendable {
     var lat: Double?
     var lng: Double?
+    var id: String? = nil  // 地點的代號。搭地鐵過去時拿來查核對過的出口（PlaceFact.exit），住的地方沒有
 
     init(lat: Double?, lng: Double?) {
         self.lat = lat
@@ -966,11 +967,13 @@ struct GeoPt: Hashable, Sendable {
     init(_ s: Stop) {
         self.lat = s.lat
         self.lng = s.lng
+        self.id = s.id
     }
 
     init(_ p: Place) {
         self.lat = p.lat
         self.lng = p.lng
+        self.id = p.id
     }
 
     init(_ h: HotelPt) {
@@ -1037,7 +1040,9 @@ private func legBy(
     }
     if st.move == .taxi { return plain }
     // 那個時間沒有車的不用：分鐘是照晚上 8 點算的，寫出來會騙人
-    guard let r = net?.route(from: a, to: b, minute: minute, day: day), r.running else { return plain }
+    guard let net else { return plain }
+    let exit: String? = b.id.flatMap { (x: String) -> String? in factOf(x)?.exit }
+    guard let r = net.route(from: a, to: b, minute: minute, day: day, exit: exit), r.running else { return plain }
     return Leg(mode: "地鐵", km: d, min: r.total, cost: plain.cost, sub: r)
 }
 

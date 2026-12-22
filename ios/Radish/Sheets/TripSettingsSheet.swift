@@ -125,14 +125,15 @@ struct TripSettingsSheet: View {
                 next.people = people
                 next.base = form.base
                 next.stayName = form.cleanStayName
-                next.staySpot = form.staySpot
+                next.staySpot = form.cleanStaySpot
                 next.name = form.cleanName
                 next.cover = form.cover
                 // 重排不該弄丟的（機票、花費紀錄、匯率、問了 AI 幾句）replanTrip 會帶著
-                let made: Trip = replanTrip(trip, next, d.settings, visited: visitedOf(d.baskets))
-                d.trip = made
+                let made: Trip = replanTrip(
+                    trip, next, d.settings, visited: visitedOf(d.baskets), checks: d.checks)
+                let after: ReplanSaid = settleReplan(&d, trip, made)
                 d.settingsDirty = false
-                return "行程設定改了，整趟重排了。手動改過的地方也一起重排了。" + lockedAfter(trip, made)
+                return "行程設定改了，整趟重排了。" + after.kept + after.lost
             }
             let before: Trip = trip
             let ends: Bool = arrive != trip.arrive || leave != trip.leave
@@ -142,7 +143,7 @@ struct TripSettingsSheet: View {
             trip.people = people
             trip.base = form.base
             trip.stayName = form.cleanStayName
-            trip.staySpot = form.staySpot
+            trip.staySpot = form.cleanStaySpot
             trip.name = form.cleanName
             trip.cover = form.cover
             var said: String = "行程設定改好了。"
@@ -155,6 +156,8 @@ struct TripSettingsSheet: View {
                     said += "在路上的時段關掉了，\(quoted(moved))放到下次再來了。"
                 }
             }
+            // 去的日期變了的，「訂好了」的勾不能照舊算數
+            said += dropMovedBooks(&d, before, trip)
             d.trip = trip
             // 只改日期、不重排：星期幾變了，可能排到休館那天
             return said + closedTail(before, trip)
@@ -251,6 +254,11 @@ struct TripSettingsSheet: View {
         return base ? "存起來，照新住的地方重排" : "存起來，照新的條件重排"
     }
 
+    /// 整趟重排留著哪些站，跟 dayHeld（RadishCore/ReplanDay.swift）同一套
+    private var keptWords: String {
+        return "訂好的、自己挑的、有照片或寫過一句的、你說不要動的站"
+    }
+
     /// 兩顆上面那段話：只存起來會怎樣、重排會怎樣。不把沒照新條件排的講成排好了
     private func chooseText(_ form: TripFormValue, _ trip: Trip, _ visited: Bool) -> String {
         let base: Bool = baseChanged(form, trip)
@@ -266,7 +274,7 @@ struct TripSettingsSheet: View {
         if visited {
             return out + "這趟已經有去過的站，不能整趟重排，去過的紀錄會不見。"
         }
-        return out + "要照新的重排也可以，手動改過的地方會一起重排。存完都可以復原。"
+        return out + "要照新的重排也可以，\(keptWords)會留著，其他重新排。存完都可以復原。"
     }
 
     @ViewBuilder
@@ -277,7 +285,7 @@ struct TripSettingsSheet: View {
             Banner("這趟已經有去過的站。天數現在不能改，改了會整趟重排，去過的紀錄會不見。其他欄位可以改。")
                 .accessibilityIdentifier("settings-blocked")
         } else if regen {
-            Banner("你改了天數。存了會整趟重排，手動改過的地方也會重排。存完可以復原。")
+            Banner("你改了天數。存了會整趟重排，\(keptWords)會留著，放不下的放到下次再來。存完可以復原。")
                 .accessibilityIdentifier("settings-regen")
         } else {
             if endsChanged(form, trip) {

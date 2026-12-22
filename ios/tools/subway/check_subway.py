@@ -27,6 +27,11 @@ XFER_DEFAULT, XFER_SAME = 240, 60
 REACH = 2.0                    # 走到站最多幾公里（直線加三成）
 NEAR = 8                       # 起點、終點各看最近幾站
 EVENING = 20 * 3600            # 收班之後改拿晚上 8 點的班算給人參考
+XFER_SPARE = 300               # 算末班時每次轉乘多留幾秒，寧可報早不報晚
+PIN_MAX = 5                    # 指定的下車站最多可以多花幾分鐘，再多就照最省的走
+PIN_REACH = 2.5                # 指定的下車站離目的地最多幾公里（N 首爾塔到東大入口站 2.2）
+# 出口那句寫的中文站名，班表檔沒有官方中文的
+ALIAS = {"首爾林": "서울숲", "狎鷗亭羅德奧": "압구정로데오"}
 
 
 def km(a, b):
@@ -210,7 +215,7 @@ class Net:
                 last = None
                 break
             last = max(runs, key=lambda x: (x[0], -x[2]))
-            limit = last[0] - walk
+            limit = last[0] - walk - (0 if stay else XFER_SPARE)
         first = self.d["dirs"][cut[0][0]]["l"]
         return {
             "ok": ok, "from": walk_from, "to": dst[self.node_stop[path[-1]]], "legs": legs,
@@ -221,11 +226,33 @@ class Net:
         rows = sorted((km(p, (s["lat"], s["lng"])), i) for i, s in enumerate(self.stops))
         return [(i, int(k * 780) + extra) for k, i in rows[:NEAR] if k <= REACH]
 
-    def route(self, a, b, day, minute):
-        """跟 SubwayNet.route 一樣的結果，分鐘都四捨五入過"""
+    def pin(self, p, exit_):
+        """指定的下車站：出口那句裡的站名，找得到、走得到才有。同名的拿近的"""
+        m = re.search(r"([^\s、線]+?)站", exit_ or "")
+        if not m:
+            return None
+        rows = sorted((km(p, (s["lat"], s["lng"])), i) for i, s in enumerate(self.stops)
+                      if s["zh"] == m[1] or s["kr"] == ALIAS.get(m[1]))
+        return (rows[0][1], int(rows[0][0] * 780) + EXIT) if rows and rows[0][0] <= PIN_REACH else None
+
+    def route(self, a, b, day, minute, exit_=None):
+        """跟 SubwayNet.route 一樣的結果，分鐘都四捨五入過。exit_ 是核對過的出口那句"""
         src, dst = self.near(a, ENTER), dict(self.near(b, EXIT))
         if not src or not dst:
             return None
+        on_foot = (int(km(a, b) * 780) + 30) // 60
+        best = self.solve(src, dst, day, minute)
+        if not best or on_foot <= best["total"]:
+            return None
+        want = self.pin(b, exit_)
+        if want and self.kr(want[0]) != best["legs"][-1][3]:
+            other = self.solve(src, dict([want]), day, minute)
+            if other and other["running"] == best["running"] and other["total"] < on_foot \
+                    and other["total"] <= best["total"] + PIN_MAX:
+                return other
+        return best
+
+    def solve(self, src, dst, day, minute):
         dep = (minute + 1440 if minute < 180 else minute) * 60
         got = self.plan(src, dst, day, dep)
         ok = bool(got and got["ok"])
@@ -244,7 +271,7 @@ class Net:
                      for x in got["legs"]],
         }
         out["total"] = sum(out[k] for k in ("walkFrom", "walkTo", "ride", "wait", "change"))
-        return None if r(int(km(a, b) * 780)) <= out["total"] else out
+        return out
 
     def kr(self, s):
         return self.stops[s]["kr"]

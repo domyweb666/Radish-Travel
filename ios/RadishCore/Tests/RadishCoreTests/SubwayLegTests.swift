@@ -121,8 +121,8 @@ final class SubwayLegTests: XCTestCase {
         XCTAssertTrue(night[0].line.hasPrefix("從聖水・"), night[0].line)
         XCTAssertTrue(night[1].line.hasPrefix("回住的地方・"), night[1].line)
         for w in night {
-            XCTAssertTrue(w.tips.first?.hasPrefix("末班 ") == true, "\(w)")
-            XCTAssertTrue(w.tips.first?.hasSuffix("（平日班表）") == true, "\(w)")
+            XCTAssertTrue(w.tips.first?.hasPrefix(w.home ? "回去的末班大概 " : "末班大概 ") == true, "\(w)")
+            XCTAssertTrue(w.tips.first?.hasSuffix("（平日班表），出發前再查一次。") == true, "\(w)")
         }
     }
 

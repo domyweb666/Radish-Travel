@@ -63,7 +63,7 @@ private struct AreaScore {
 /// closed 是休館判斷、parts 是時段判斷，平常照核對資料；測試會換成假的。
 /// visited 是以前去過的地點（代號 → 去過幾趟，visitedOf 從收起來的旅行算）。
 /// 空的就是第一次來：三星的優先。去過的往後排，真的沒別的可排才排，而且那一站會講。
-/// avoid 是一定不排的地點代號，跟它同一組的也不排（重排一天、鎖住的站用，見 ReplanDay.swift）
+/// avoid 是一定不排的地點代號，跟它同一組的也不排（重排一天、整趟重排留著的站用，見 ReplanDay.swift）
 func generate(
     _ d: TripDraft, _ base0: Settings, _ shuffle: Bool = false,
     _ rnd: () -> Double = { Double.random(in: 0..<1) },

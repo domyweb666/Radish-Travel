@@ -1,0 +1,175 @@
+// 哪一站其實就是住的地方。有人會把飯店也排成一站，名字和位置跟著行程出去就等於講了住哪。
+// 傳給旅伴的檔（ShareTrip.swift）、問 AI（Chat.swift）、請 AI 看路線（RouteSuggest.swift）都用這裡的判斷。
+// 判斷寧可多藏：看起來像旅館的就算，不管跟填的住宿對不對得上。純函式，不連網。
+import Foundation
+
+/// 住宿名稱最多幾個字。表單（TripForm.swift）、查它在哪（StayPick.swift）也用
+let STAY_NAME_MAX: Int = 40
+
+/// 住處那一站對外寫的字
+let STAY_WORD: String = "住的地方"
+
+/// 離查到的住宿直線這麼近（公里）就當成同一個地方。吃的、咖啡廳不看距離，飯店樓下多半就有
+let STAY_NEAR_KM: Double = 0.1
+
+/// 名字裡有這些就當成住宿（Stop 沒有住宿這一類，Apple 地圖的旅館進來是「逛街」）。都是 stayKey 整理過的樣子
+private let STAY_KINDS: [String] = [
+    "飯店", "酒店", "旅館", "旅店", "旅社", "旅舍", "旅宿", "民宿", "青旅", "客棧", "賓館", "度假村", "公寓",
+    "住宿", "住處", "住的地方", "入住", "退房",
+    "호텔", "모텔", "호스텔", "여관", "민박", "게스트하우스", "레지던스", "리조트", "펜션", "에어비앤비", "숙소",
+    "hotel", "motel", "hostel", "guesthouse", "residence", "resort", "airbnb", "checkin", "checkout",
+]
+
+/// 地名。「明洞某某飯店」裡有「明洞」，不代表明洞那一站就是飯店
+private let STAY_AREAS: [String] = [
+    "首爾", "明洞", "弘大", "江南", "東大門", "南大門", "聖水", "梨泰院", "鍾路", "鐘路", "乙支路", "蠶室", "仁寺洞", "北村",
+    "서울", "명동", "홍대", "강남", "동대문", "남대문", "성수", "이태원", "종로", "을지로", "잠실", "인사동", "북촌",
+    "seoul", "myeongdong", "hongdae", "gangnam", "dongdaemun", "itaewon", "jongno", "euljiro", "jamsil", "insadong",
+]
+
+/// 只有地名、種類、資料包景點名的字：短的那個是這些，就不能用「互相包含」認
+private let STAY_LOOSE: Set<String> = stayLooseSet()
+
+private func stayLooseSet() -> Set<String> {
+    var out: Set<String> = Set<String>(STAY_KINDS + STAY_AREAS)
+    for p in PLACES {
+        out.insert(stayKey(p.n))
+        out.insert(stayKey(p.kr))
+    }
+    for h in HOTEL.values {
+        out.insert(stayKey(h.n))
+        out.insert(stayKey(h.kr))
+    }
+    return out
+}
+
+/// 資料包裡的地點都是景點和店，沒有住宿
+private let STAY_PACK: Set<String> = Set<String>(PLACES.map { (p: Place) -> String in p.id })
+
+/// 比對用：全形半形、大小寫、空白、標點都不算
+private func stayKey(_ s: String) -> String {
+    return vetKey(s.precomposedStringWithCompatibilityMapping)
+}
+
+/// 住宿名稱有沒有改過用的：只有空白、大小寫、全形半形不一樣的當成沒改
+func stayNameKey(_ s: String) -> String {
+    let flat: String = s.precomposedStringWithCompatibilityMapping.lowercased()
+    return flat.filter { (ch: Character) -> Bool in !ch.isWhitespace }
+}
+
+/// 這趟填的住宿叫什麼：使用者打的、地圖查到的
+private func stayNames(_ t: Trip) -> [String] {
+    return [t.stayName ?? "", t.staySpot?.name ?? ""]
+}
+
+private func stayLooks(_ name: String) -> Bool {
+    let key: String = stayKey(name)
+    if STAY_KINDS.contains(where: { (w: String) -> Bool in key.contains(w) }) { return true }
+    // 「신라스테이」是旅館，「스테이크」是牛排
+    if key.replacingOccurrences(of: "스테이크", with: "").contains("스테이") { return true }
+    // 英文的 stay、inn 要整個字才算，不然 dinner 也中
+    let words: [Substring] = name.lowercased().split { (ch: Character) -> Bool in !(ch.isLetter || ch.isNumber) }
+    return words.contains { (w: Substring) -> Bool in w == "stay" || w == "inn" }
+}
+
+/// 拿掉地名和「飯店」這種字，剩下牌子：「明洞樂天」和「樂天飯店」都剩「樂天」
+private func stayCore(_ key: String) -> String {
+    var out: String = key
+    for w in STAY_KINDS + STAY_AREAS { out = out.replacingOccurrences(of: w, with: "") }
+    return out
+}
+
+/// 兩個整理過的名字是不是同一家：一樣、互相包含，或拿掉地名和種類之後一樣
+private func staySame(_ a: String, _ b: String) -> Bool {
+    if a.isEmpty || b.isEmpty { return false }
+    if a == b { return true }
+    let short: String = a.count <= b.count ? a : b
+    let long: String = a.count <= b.count ? b : a
+    if short.count >= 2 && !STAY_LOOSE.contains(short) && long.contains(short) { return true }
+    let core: String = stayCore(a)
+    return core.count >= 2 && core == stayCore(b)
+}
+
+/// 自己加的站，kr 放的是韓文地址，不是名字
+private func stayIsAddress(_ key: String) -> Bool {
+    return ["서울특별시", "서울시", "경기도", "인천광역시"].contains { (w: String) -> Bool in key.hasPrefix(w) }
+}
+
+/// 這一站是不是住的地方。名字對得上、看起來就是旅館、地址或連結一樣、離查到的住宿很近，有一個就算
+func stopIsStay(_ t: Trip, _ it: Stop) -> Bool {
+    let own: [String] = stayNames(t).map { (s: String) -> String in stayKey(s) }
+        .filter { (s: String) -> Bool in !s.isEmpty }
+    let name: String = stayKey(it.n)
+    let kr: String = stayKey(it.kr)
+    // 資料包的地點名字一模一樣才算
+    if STAY_PACK.contains(it.id) { return own.contains(name) }
+    if stayLooks(it.n) || stayLooks(it.kr) { return true }
+    let names: [String] = stayIsAddress(kr) ? [name] : [name, kr]
+    for a in names {
+        if own.contains(where: { (b: String) -> Bool in staySame(a, b) }) { return true }
+    }
+    // 地址要有門牌才比，只寫到哪一洞的很多家都一樣
+    let homes: [String] = own + [stayKey(t.staySpot?.kr ?? "")]
+    if kr.contains(where: { (ch: Character) -> Bool in ch.isNumber }) && homes.contains(kr) { return true }
+    guard let spot = t.staySpot else { return false }
+    if let link = it.link, !link.isEmpty, link == spot.link { return true }
+    if it.c == .eat || it.c == .cafe { return false }
+    guard let lat = it.lat, let lng = it.lng else { return false }
+    return linkKm((lat: lat, lng: lng), (lat: spot.lat, lng: spot.lng)) <= STAY_NEAR_KM
+}
+
+/// 這趟有沒有哪一站是住的地方
+func tripHasStayStop(_ t: Trip) -> Bool {
+    return allItems(t).contains { (x: Found) -> Bool in stopIsStay(t, x.it) }
+}
+
+/// 送給 AI 之前的那一份：住宿名稱和查到的位置拿掉，住處那一站只寫「住的地方」，座標換成住的那一帶。
+/// 代號不變，AI 照樣能移它。本來就沒有位置的還是沒有
+func tripHidingStay(_ trip: Trip, _ base: Settings) -> Trip {
+    var t: Trip = trip
+    t.stayName = nil
+    t.staySpot = nil
+    let area: HotelPt = hotelPt(tripSettings(base, t.tweaks), t)
+    for si in t.slots.indices {
+        for ii in t.slots[si].items.indices {
+            var it: Stop = t.slots[si].items[ii]
+            if !stopIsStay(trip, it) { continue }
+            let placed: Bool = it.lat != nil && it.lng != nil
+            it.n = STAY_WORD
+            it.kr = ""
+            it.a = nil
+            it.lat = placed ? area.lat : nil
+            it.lng = placed ? area.lng : nil
+            it.tip = nil
+            it.say = nil
+            it.link = nil
+            t.slots[si].items[ii] = it
+        }
+    }
+    return t
+}
+
+/// 一段要送給 AI 的字（對話、使用者講的那句）裡的住宿名稱和地址換成「住的地方」。
+/// 只有地名或「飯店」這種字的不換，不然「推薦飯店」會變樣
+func textHidingStay(_ text: String, _ trip: Trip) -> String {
+    var names: [String] = stayNames(trip) + [trip.staySpot?.kr ?? ""]
+    for x in allItems(trip) where stopIsStay(trip, x.it) {
+        names.append(x.it.n)
+        names.append(x.it.kr)
+    }
+    // 對話裡的站名有時候不帶括號裡的補充
+    let bare: [String] = names.map { (s: String) -> String in
+        String(s.prefix(while: { (ch: Character) -> Bool in ch != "（" && ch != "(" }))
+    }
+    var words: [String] = []
+    for s in names + bare {
+        let word: String = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        let key: String = stayKey(word)
+        if key.count >= 2 && !STAY_LOOSE.contains(key) { words.append(word) }
+    }
+    // 長的先換，免得只換掉一半
+    words.sort { (a: String, b: String) -> Bool in a.count > b.count }
+    var out: String = text
+    for w in words { out = out.replacingOccurrences(of: w, with: STAY_WORD, options: .caseInsensitive) }
+    return out
+}

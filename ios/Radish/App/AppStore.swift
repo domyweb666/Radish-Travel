@@ -358,6 +358,8 @@ final class AppStore {
         let said: String? = reshuffleCurrent(&next)
         let trip: Trip? = next.trip
         let dirty: Bool = next.settingsDirty
+        let seeds: [Seed] = next.seeds
+        let checks: [String: Bool] = next.checks
         if trip == old {
             act { (d: inout AppState) -> String? in
                 d.settingsDirty = dirty
@@ -368,6 +370,8 @@ final class AppStore {
         }
         act(undoable: true, marking: .shuffle) { (d: inout AppState) -> String? in
             d.trip = trip
+            d.seeds = seeds
+            d.checks = checks
             d.settingsDirty = dirty
             return said
         }
@@ -1144,9 +1148,12 @@ extension AppStore {
             let before: Trip = trip
             var changes: [String] = []
             if regen {
-                trip = replanTrip(trip, draftOf(trip), d.settings, true, visited: visitedOf(d.baskets))
+                trip = replanTrip(
+                    trip, draftOf(trip), d.settings, true, visited: visitedOf(d.baskets), checks: d.checks)
+                let after: ReplanSaid = settleReplan(&d, before, trip)
                 d.settingsDirty = false
                 changes.append("整趟照現在的設定重排了")
+                if !after.lost.isEmpty { changes.append(after.lost) }
             }
             var seeds: [Seed] = d.seeds
             // 權限表上要確認的先不改，放進確認卡
