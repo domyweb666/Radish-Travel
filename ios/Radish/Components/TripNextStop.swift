@@ -243,7 +243,8 @@ struct TripNextStop: View {
             let line = todayOpenLine(fact, dayISO, chatClock(phase, at ?? Date()))
         {
             HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
-                DomyText(line, .subheadline, lines: 3)
+                // 輔助大小時不限行數，不然最後入場那半句會被截掉（2026-12-23）
+                DomyText(line, .subheadline, lines: typeSize.isAccessibilitySize ? nil : 3)
                     .fillLeading()
                 DomyText(sourceWord(fact.status), .caption, tone: .secondary, lines: 1)
                     .fixedSize()
@@ -259,7 +260,7 @@ struct TripNextStop: View {
     private func bookLine(_ it: Stop) -> some View {
         if needsBook(it) && store.s.checks[bookKey(it.id)] != true {
             HStack(alignment: .center, spacing: T.Space.s2) {
-                DomyText(bookText(it), .subheadline, lines: 3)
+                DomyText(bookText(it), .subheadline, lines: typeSize.isAccessibilitySize ? nil : 3)
                     .fillLeading()
                     .accessibilityIdentifier("next-book")
                 Button {
@@ -293,7 +294,10 @@ struct TripNextStop: View {
         let head: String = "要先訂，還沒標訂好"
         // 過了現場起賣的時間，那句要換
         let minute: Int? = store.phase.map { (p: Phase) -> Int in clockAt(chatClock(p, at ?? Date())) }
-        guard let book = factOf(it.id)?.book, let say = bookOnlineSay(book, dayISO, dayISO, at: minute) else {
+        let last: [String] = dayOpen(it.id, dayISO)?.last ?? []
+        guard let book = factOf(it.id)?.book,
+            let say = bookOnlineSay(book, dayISO, dayISO, at: minute, last: last)
+        else {
             return head
         }
         return "\(head)。\(say)"

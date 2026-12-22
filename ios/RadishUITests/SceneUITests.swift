@@ -103,6 +103,21 @@ final class SceneUITests: SceneUITestCase {
 
     /* ---------- 2026-12-15：「我」拆成短清單，各自一頁 ---------- */
 
+    func test47深色大字的平常的我() {
+        openScene(
+            "trips",
+            ["-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        openTab("me")
+        tapId("me-row-usual")
+        see("me-kind-solo")
+        pause()
+        shot("深色大字-平常的我")
+        for index in 1...3 {
+            drag(0.68, 0.22)
+            shot("深色大字-平常的我-往下捲\(index)")
+        }
+    }
+
     func test46我的短清單和各頁() {
         openScene("trips")
         openTab("me")

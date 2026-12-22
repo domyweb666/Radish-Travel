@@ -36,9 +36,7 @@ struct PrepBefore: View {
 
     /// 現在這一刻，跟 tripToday 同一天。假裝第幾天時，是那一天的現在幾點（手機當地）
     private var tripNowDate: Date {
-        let day: String = tripToday
-        if day == store.today { return Date() }
-        return Date(timeIntervalSince1970: zoneSeconds(day, nowHour() * 60, TimeZone.current))
+        return store.tripNowDate
     }
 
     /// 還沒出發寫「第一則」；出發了，前面的可能已經過了，寫「下一則」
@@ -69,10 +67,7 @@ struct PrepBefore: View {
 
     /// 這趟的今天。「假裝現在是第幾天」時 store.today 還是真的日期，旅途中照第幾天算
     private var tripToday: String {
-        if let trip, case .trip(let day)? = store.phase {
-            return addDays(trip.start, day - 1)
-        }
-        return store.today
+        return store.tripToday
     }
 
     /// 開頭那句「還有 N 天出發」上面那張卡已經寫了，這裡不重複

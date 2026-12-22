@@ -160,6 +160,21 @@ final class AppStore {
         return phaseOf(trip.start, trip.days, today, s.debugDay)
     }
 
+    /// 這趟的今天。「假裝現在是第幾天」時 today 還是真的日期，旅途中照第幾天算
+    var tripToday: String {
+        if let trip = s.trip, case .trip(let day)? = phase {
+            return addDays(trip.start, day - 1)
+        }
+        return today
+    }
+
+    /// 現在這一刻，跟 tripToday 同一天。假裝第幾天時，是那一天的現在幾點（手機當地）
+    var tripNowDate: Date {
+        let day: String = tripToday
+        if day == today { return Date() }
+        return Date(timeIntervalSince1970: zoneSeconds(day, nowHour() * 60, TimeZone.current))
+    }
+
     /// 開 app 時讀檔。檔案在但讀不出來時，把它改名留著（不蓋掉），從空白開始並說清楚
     func load() {
         guard !ready else { return }

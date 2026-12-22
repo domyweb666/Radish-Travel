@@ -189,6 +189,8 @@ final class BookTests: XCTestCase {
         XCTAssertEqual(note("2026-12-05", [:]), "第 2 天 12/8（二）上午・免費取消到 12/5\n已經開賣")
         XCTAssertEqual(note("2026-12-06", [:]), "第 2 天 12/8（二）上午・免費取消的期限過了\n已經開賣")
         XCTAssertEqual(note("2026-11-25", ["b_g": true]), "第 2 天 12/8（二）上午・免費取消到 12/5")
+        XCTAssertEqual(
+            note("2025-12-25", ["b_g": true]), "第 2 天 2026/12/8（二）上午・免費取消到 2026/12/5", "離今天太遠，兩個日期都帶年份")
     }
 
     func test那一列的字_不知道的照實講() throws {

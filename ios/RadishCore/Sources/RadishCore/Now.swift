@@ -145,6 +145,11 @@ func lastLineNow(_ line: String, _ at: Int) -> String {
     return line + "（過了）"
 }
 
+/// 這一句講的是末場，而且現在已經過了。看得出過了沒的規則跟 lastLineNow 一樣，講不準的當還沒過
+func lastShowPassed(_ line: String, _ at: Int) -> Bool {
+    return line.contains("末場") && lastLineNow(line, at) != line
+}
+
 /// 下一站卡的今天開放那一行：「今天 9:00 開到 17:30・最後入場 16:30」。
 /// 只在兩種時候有：2 小時內就要關了，或那天有最後入場、末場這類時間；其他時候是 nil（卡上不畫）。
 /// 那天不開、算不出開到幾點（dayOpen 是 nil）也是 nil。最後入場那幾句用資料原句，不自己算；
