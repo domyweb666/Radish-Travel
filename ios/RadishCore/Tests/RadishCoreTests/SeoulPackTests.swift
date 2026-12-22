@@ -49,6 +49,22 @@ final class SeoulPackTests: XCTestCase {
         XCTAssertEqual(got.pack?.checked.facts.count, base.checked.facts.count)
     }
 
+    /// ios/tools/build-pack.mjs 是把兩個資料檔原封不動合起來，這條照同樣做法合一次
+    func test兩個資料檔直接合起來_app收得下() throws {
+        let dir: URL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Sources/RadishCore/Resources").standardizedFileURL
+        func file(_ name: String) throws -> [String: Any] {
+            let data: Data = try Data(contentsOf: dir.appendingPathComponent(name))
+            return try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        }
+        var checked: [String: Any] = try file("seoul-checked.json")
+        checked["checked"] = newer
+        let raw: [String: Any] = [
+            "schema": PACK_SCHEMA, "made": newer, "seoul": try file("seoul.json"), "checked": checked,
+        ]
+        XCTAssertEqual(verdict(try JSONSerialization.data(withJSONObject: raw)), PackVerdict.ok)
+    }
+
     func test日期沒有比較新_不收() throws {
         XCTAssertEqual(verdict(try pack(base.made)), PackVerdict.older)
         XCTAssertEqual(verdict(try pack(addDays(base.made, -30))), PackVerdict.older)

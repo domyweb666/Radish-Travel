@@ -78,6 +78,15 @@ bash ios/tools/watch-check.sh
 
 **須知跟著日期走**：檢查這趟的電子入境卡和 K-ETA 照這趟到的那天換字（`dated`）。入境卡官網停用的起訖日寫在 `dated` 的 `pause`，怎麼填一律問 `cardMode`：停用期間到的填紙本、不算件數，結束後 3 天內到的先試線上填，其他照平常。K-ETA 免申請 2026-12-16 查到延到 2027-12-31（韓國外交部 2026-11-24 的公告沒有逐一列名，台灣在裡面是照原本的免申請名單推的，寫在資料的來源欄），之後到的會變成「再查一次」，字用警告色。一站的須知用核對過的那句；資料包原本那句還要講的，另外放一列標未核對。
 
+## 更新景點資料（0.12）
+
+app 一天去 `https://domyweb666.github.io/Radish-Travel/pack/v1.json` 看一次，比打包的新才收，下次開 app 換上。只抓檔，不送任何行程。檢查在 `SeoulPack.swift`，有一項不對就整份不用。
+
+1. 改 `seoul.json`、`seoul-checked.json`，`checked` 的日期一定要往後改，不然 app 當成舊的。
+2. 規則測試要綠。
+3. `node ios/tools/build-pack.mjs 輸出路徑`，把產出的檔放到 `gh-pages` 分支的 `pack/v1.json`。那個分支只放這個檔。
+4. `PACK_SCHEMA` 加一的時候開新檔名（`v2.json`），舊的留著給舊版 app。
+
 ## 跟 Expo 版不一樣的地方
 
 - 沒有網頁預覽，也不能用 Expo Go 掃碼。要看畫面就看 CI 截圖，或把模擬器版丟上 Limrun。

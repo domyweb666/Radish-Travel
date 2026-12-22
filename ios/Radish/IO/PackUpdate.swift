@@ -5,8 +5,9 @@ import Foundation
 import Observation
 import UIKit
 
-/// 資料包的網址，要 https。空的就完全不連線。放哪裡等多米決定（07-實作分工.md 第 10 節第 4 項）
-let PACK_URL: String = ""
+/// 資料包的網址，要 https。空的就完全不連線。放在這個倉庫的 gh-pages 分支（多米 2026-12-23 定），
+/// 裡面只有景點資料。檔名的 v1 跟 PACK_SCHEMA 走，格式改了就開新檔，舊版 app 還抓得到舊的
+let PACK_URL: String = "https://domyweb666.github.io/Radish-Travel/pack/v1.json"
 
 @MainActor
 @Observable
