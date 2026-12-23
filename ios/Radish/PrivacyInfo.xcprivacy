@@ -13,7 +13,8 @@
 	     對話靠 app 自己產生的隨機代碼辨認（存在 Keychain），不要名字、信箱、帳號；
 	     但同一支手機的訊息都掛在同一串代碼底下，照 Apple 的定義不算去識別，所以四項都填連結身分（不用於追蹤）。
 	     沒用過支援對話的人，支援對話不會送出任何東西。
-	     注意：「用講的改行程」送給 AI（Anthropic、自己的電腦、之後的後端）那條路沒有在這次申報，送審前要另外對一次。 -->
+	     2026-12-23 加後端：「用講的改行程」走蘿蔔旅行的後端時，會送一組隨機的手機代號，只用來算試用句數（最下面 DeviceID 那項）。
+	     講的話和行程由後端轉給 Anthropic，後端不存。送審前隱私問卷要再對一次。 -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
 		<dict>
@@ -59,6 +60,19 @@
 			<!-- app 版本、build、iOS 版本、機型代號、語言 -->
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherDiagnosticData</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<!-- AI 試用句數用的隨機手機代號（server/） -->
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeDeviceID</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>

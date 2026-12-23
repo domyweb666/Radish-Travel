@@ -268,7 +268,7 @@ struct MapSheet: View {
     private var phoneWhy: String? {
         if !store.aiOn { return nil }
         if let hold = store.talkHold {
-            return hold == .offline ? "現在沒網路，這次先用手機算。" : "這趟問 AI 的句數用完了，這次先用手機算。"
+            return hold == .offline ? "現在沒網路，這次先用手機算。" : "\(AI_USED_UP)，這次先用手機算。"
         }
         if !store.aiAgreedHere {
             return store.s.aiAgreed.isEmpty ? ROUTE_NEED_CONSENT : ROUTE_NEW_DEST
@@ -301,7 +301,8 @@ struct MapSheet: View {
         asking = true
         Task { @MainActor in
             do {
-                let out: BrainOut = try await askAI(prompt, dest)
+                let out: BrainOut = try await askAI(prompt, dest, say: AIServer.sayId([trip.id ?? "", prompt]))
+                app.noteAILeft(out.left)
                 app.countAISentence(trip.id)
                 asking = false
                 // 等的時候這趟可能變了（例：別的地方改了），照現在的行程試套
@@ -309,6 +310,7 @@ struct MapSheet: View {
                 show(routeTry(current, app.s.settings, d, out.ops, now, by: .ai, reply: out.reply), by: .ai, why: nil)
             } catch {
                 asking = false
+                if let e = error as? AskError, e == AskError.quota { app.noteAILeft(0) }
                 Haptic.notify(.error)
                 withAnimation(Motion.change) {
                     note = RouteNote(text: ROUTE_ASK_FAILED, detail: failWhy(error, dest))

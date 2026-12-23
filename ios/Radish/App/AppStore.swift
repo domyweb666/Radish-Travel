@@ -93,11 +93,22 @@ final class AppStore {
         return aiAllowed(s, aiDest)
     }
 
-    /// 這趟還剩幾句可以問 AI。nil 是不限（自己的金鑰、自己電腦的 CLI、沒接 AI）。規則在 Chat.swift 的 aiLeft
+    /// 後端上次講的試用還剩幾句，nil 是還沒問過。不進存檔、不進備份
+    static let aiKnownKey: String = "org.domyweb.radish.ai-left"
+    private var aiKnown: Int? = UserDefaults.standard.object(forKey: AppStore.aiKnownKey) as? Int
+
+    /// 記下後端講的剩幾句。沒講（不是走後端）就不動
+    func noteAILeft(_ left: Int?) {
+        guard let left else { return }
+        aiKnown = left
+        UserDefaults.standard.set(left, forKey: AppStore.aiKnownKey)
+    }
+
+    /// 還剩幾句可以問 AI。nil 是不限（自己的金鑰、自己電腦的 CLI、沒接 AI）。規則在 Chat.swift 的 aiLeft
     var talkLeft: Int? {
-        guard let trip = s.trip else { return nil }
+        guard s.trip != nil else { return nil }
         _ = aiDest
-        return aiLeft(trip, firstTrip: s.baskets.isEmpty && s.shelf.isEmpty, metered: aiMetered())
+        return aiLeft(aiKnown, metered: aiMetered())
     }
 
     /// AI 有回一句：那一趟的句數加一，沒給代號就是現在這趟。不留復原，復原行程也不退句數。
@@ -541,7 +552,7 @@ final class AppStore {
 enum TalkHold: Equatable {
     /// 沒網路（線框 A19）
     case offline
-    /// 這趟的 AI 句數用完了（線框 A20）
+    /// 試用的 AI 句數用完了（線框 A20）
     case quota
     /// 沒接 AI。只有再送一次開一趟時寫的那句才會有
     case noAI
@@ -631,7 +642,7 @@ extension AppStore {
         case .offline:
             return "剛剛沒網路，這句沒有再送出去，還在對話裡。連上網路再按一次。"
         case .quota:
-            return "這趟的 AI 句數用完了，這句沒有再送出去，還在對話裡。"
+            return "\(AI_USED_UP)，這句沒有再送出去，還在對話裡。"
         case .noAI:
             return "現在沒接 AI，這句沒有再送出去，還在對話裡。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。"
         }
@@ -1089,13 +1100,17 @@ extension AppStore {
                     let pics: [String] = sentImgs.compactMap { (ref: String) -> String? in PhotoStore.base64(ref) }
                     let asked: String = pics.isEmpty ? msg : "\(msg)\n（我附了 \(pics.count) 張圖，在這則訊息前面，請一起看。）"
                     let prompt: String = aiPrompt(asked, trip, settings, history, clock, focus, visited: visited)
-                    let raw: BrainOut = try await askAI(prompt, dest, images: pics)
+                    // 再送一次的時候，同一趟、同一則、同樣的字，代號就一樣
+                    let say: String = AIServer.sayId([tripId ?? "", String(me), msg])
+                    let raw: BrainOut = try await askAI(prompt, dest, images: pics, say: say)
+                    self.noteAILeft(raw.left)
                     self.countAISentence(trip.id)
                     // AI 提的地點先查證。查的時候他可能又送了一句，所以下面那個檢查要留在這之後
                     let out: BrainOut = await vetPlaces(raw)
                     if self.talkSeq != seq { return }
                     self.talkFinish(out, local: false, tripId: tripId, me: me, said: msg, day: day, stop: stop, clock: clock)
                 } catch {
+                    if let e = error as? AskError, e == AskError.quota { self.noteAILeft(0) }
                     // 沒回好、讀不懂：這趟不動，不退回本機指令（線框 A21）
                     if self.talkSeq != seq { return }
                     self.talkFail(tripId: tripId, me: me, said: msg, error)

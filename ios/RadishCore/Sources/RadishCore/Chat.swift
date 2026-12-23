@@ -44,6 +44,8 @@ struct BrainOut {
     var reply: String
     var ops: [Any]
     var regen: Bool?
+    /// 後端講的：試用還剩幾句
+    var left: Int?
 }
 
 let LOCAL_HINTS: [String] = ["這趟想輕鬆一點", "第 2 天上午下午對調", "第 2 天跟第 3 天對調", "第 3 天輕鬆一點", "重排"]
@@ -859,6 +861,10 @@ func applyOps(
 /// 後端的網址。TS 是讀環境變數，這裡由 app 啟動時設
 var AI_ENDPOINT: String = ""
 
+/// 送去後端要用 App Attest 簽章，只有 app 做得到，所以由 app 啟動時放進來（IO/AIServer.swift）。
+/// 收提示詞、圖、這一句的代號。沒放就照普通的 POST 送（UI 測試、Linux 上的測試）
+var AI_SIGNED_SEND: ((String, [String], String) async throws -> (body: Data, status: Int))?
+
 /// 使用者在「平常的我」自己填的 Claude API 金鑰。app 啟動和改設定時從鑰匙圈讀進來，不進存檔、不進備份。
 /// 有填就直接問 Anthropic，不經過蘿蔔旅行的後端
 var CLAUDE_KEY: String = ""
@@ -991,9 +997,10 @@ func aiWhereText(_ dest: AIDest) -> String {
 
 /* ---------- 句數（❓28，2026-11-23 多米說「幫我設定好」，Agent 先定的） ---------- */
 
-/// 一趟可以問 AI 幾句。照 HANDOFF：第一趟 20 句、之後每趟 100 句
-let AI_FIRST_TRIP_LIMIT: Int = 20
-let AI_NEXT_TRIP_LIMIT: Int = 100
+/// 走後端的試用句數，這支手機總共一次，不是每趟都有（HANDOFF 第 8 節）。後端也是這個數字（server/src/app.ts 的 FREE_SAYS）
+let AI_FREE_SAYS: Int = 20
+/// 試用句數用完時講的那句，後面自己接標點
+let AI_USED_UP: String = "試用的 \(AI_FREE_SAYS) 句 AI 用完了"
 
 /// 只有走蘿蔔旅行後端的才算句數（那是 app 出的錢）。
 /// 自己填 Claude API 金鑰、連自己電腦的 Claude CLI，費用是自己的，不限句數
@@ -1001,15 +1008,12 @@ func aiMetered() -> Bool {
     return aiRoute()?.kind == AIKind.server
 }
 
-/// 這趟還剩幾句。nil 是不限。
-/// 算法：AI 有回的才算一句（改了、沒改、只是回答都算）；手機答的、本機指令、沒網路沒送、
-/// 沒回好、被結束沒收到、Claude 不回答的都不算。
-/// 一趟的句數只多不少：復原、整趟重排、照新設定重排、放一邊再切回來、收掉再復原，都不退也不歸零。
-/// 每一趟各算各的，用 Trip.id 認，開新的一趟從 0 算
-func aiLeft(_ trip: Trip, firstTrip: Bool, metered: Bool) -> Int? {
+/// 還剩幾句。nil 是不限。
+/// 算數的是後端：known 是它上次講的，還沒問過就是全部。AI 有回好的才算一句；手機答的、沒送出去、沒回好的都不算。
+/// 每一趟問了幾句另外記在 Trip.aiUsed 和 aiLog，不拿來擋
+func aiLeft(_ known: Int?, metered: Bool) -> Int? {
     if !metered { return nil }
-    let limit: Int = firstTrip ? AI_FIRST_TRIP_LIMIT : AI_NEXT_TRIP_LIMIT
-    return max(0, limit - (trip.aiUsed ?? 0))
+    return max(0, known ?? AI_FREE_SAYS)
 }
 
 /// 還沒有代號的趟補一個代號（剛開的、舊檔裡的），再把每一趟的 aiUsed 和 aiLog 對齊，取多的那個。
@@ -1081,7 +1085,8 @@ func carryAILog(_ next: inout AppState, _ old: AppState) {
 
 /// 走哪條路看 aiRoute。dest 是使用者同意過的那個地方：跟現在會送去的不一樣就不送。
 /// images 是附的圖（JPEG 的 base64）。連電腦的 CLI 沒有看圖的工具，送之前 app 就擋下來，這裡不送圖
-func askAI(_ prompt: String, _ dest: AIDest, images: [String] = []) async throws -> BrainOut {
+/// say 是這一句的代號，斷線再送一次要給一樣的，後端才不會算兩句
+func askAI(_ prompt: String, _ dest: AIDest, images: [String] = [], say: String = "") async throws -> BrainOut {
     // 路和金鑰先抓下來，後面都用這一份，等回覆時改設定也不會換地方
     let key: String = CLAUDE_KEY
     guard let route = aiRoute(), aiDestOf(route) == dest else { throw AskError.destChanged }
@@ -1095,7 +1100,10 @@ func askAI(_ prompt: String, _ dest: AIDest, images: [String] = []) async throws
     case .key:
         return try await askClaude(prompt, key, images: images)
     case .server:
-        return try await askRemote(prompt, route.url, images: images)
+        guard let send = AI_SIGNED_SEND else { return try await askRemote(prompt, route.url, images: images) }
+        let got: (body: Data, status: Int) = try await send(prompt, images, say)
+        if !(got.status >= 200 && got.status < 300) { throw serverError(got.status, got.body) }
+        return try brainFromServer(got.body)
     }
 }
 
@@ -1241,6 +1249,12 @@ enum AskError: Error, Equatable, CustomStringConvertible {
     case bridgeAuth
     /// 送之前發現會送去的地方跟同意的不一樣，沒有送
     case destChanged
+    /// 後端：這支手機的試用句數用完了
+    case quota
+    /// 後端：這個月的花費到上限了
+    case budget
+    /// 後端認不出這支手機（App Attest 沒過）
+    case attest
 
     var description: String {
         switch self {
@@ -1264,6 +1278,12 @@ enum AskError: Error, Equatable, CustomStringConvertible {
             return "電腦上的轉接程式重開過了，到「我」的開發測試用重掃一次 QR code"
         case .destChanged:
             return "送去的地方剛剛換了，所以沒有送出去"
+        case .quota:
+            return AI_USED_UP
+        case .budget:
+            return "這個月的 AI 額度用完了"
+        case .attest:
+            return "這支手機驗證沒過"
         }
     }
 }
@@ -1281,6 +1301,12 @@ enum TalkFail: String, Equatable, Sendable {
     case bridgeAuth
     /// 沒連上（網路斷了、連不到那台電腦）
     case net
+    /// 試用句數用完
+    case quota
+    /// 後端這個月的花費到上限
+    case budget
+    /// 這支手機驗證沒過
+    case attest
     case other
 }
 
@@ -1301,6 +1327,12 @@ func talkFailCode(_ e: AskError) -> TalkFail {
         return .busy
     case .bridgeAuth:
         return .bridgeAuth
+    case .quota:
+        return .quota
+    case .budget:
+        return .budget
+    case .attest:
+        return .attest
     case .http(let status):
         return status == 429 || status >= 500 ? TalkFail.busy : TalkFail.other
     case .badURL, .badReply, .cutOff, .refused, .destChanged:
@@ -1323,6 +1355,12 @@ func talkFailWhy(_ f: TalkFail, bridge: Bool = false) -> String? {
         return "電腦重開過，要重掃一次。"
     case .net:
         return bridge ? "連不到你的電腦，要跟電腦在同一個 Wi-Fi。" : "網路斷了，連上再送。"
+    case .quota:
+        return AI_USED_UP + "。"
+    case .budget:
+        return "這個月的 AI 額度用完了，下個月一號再開。"
+    case .attest:
+        return "這支手機驗證沒過，等一下再送。"
     case .other:
         return nil
     }
@@ -1331,9 +1369,9 @@ func talkFailWhy(_ f: TalkFail, bridge: Bool = false) -> String? {
 /// 「再送一次」只在再送有機會成的時候放：太忙、沒連上、不知道原因。金鑰、額度、電腦重開要先處理
 func talkFailCanRetry(_ f: TalkFail) -> Bool {
     switch f {
-    case .busy, .net, .other:
+    case .busy, .net, .attest, .other:
         return true
-    case .badKey, .noCredit, .bridgeAuth:
+    case .badKey, .noCredit, .bridgeAuth, .quota, .budget:
         return false
     }
 }
@@ -1395,7 +1433,30 @@ func brainFromServer(_ body: Data) throws -> BrainOut {
     else { throw AskError.badReply }
     if (obj["stop_reason"] as? String) == "max_tokens" { throw AskError.cutOff }
     if let text = obj["text"] as? String { return try brainFromText(text) }
-    return try brainFromDict(obj)
+    var out: BrainOut = try brainFromDict(obj)
+    out.left = obj["left"] as? Int
+    return out
+}
+
+/// 後端回的錯誤代號（server/src/app.ts）換成看得懂的錯。認不得的照狀態碼
+func serverError(_ status: Int, _ body: Data) -> AskError {
+    let obj: [String: Any]? = (try? JSONSerialization.jsonObject(with: body, options: [])) as? [String: Any]
+    switch (obj?["error"] as? String) ?? "" {
+    case "quota":
+        return .quota
+    case "budget":
+        return .budget
+    case "attest_failed", "not_registered":
+        return .attest
+    case "refused":
+        return .refused
+    case "cut_off":
+        return .cutOff
+    case "bad_output":
+        return .badReply
+    default:
+        return .http(status)
+    }
 }
 
 /// Claude（Messages API）回的那一包。被擋下、回到一半被切斷、沒有文字，都算沒回好
@@ -2268,7 +2329,7 @@ func aiWhereRows(_ dest: AIDest) -> [AIWhereRow] {
             : AIWhereRow(icon: .unlocked, title: "這一段沒有加密", note: nil, warn: true)
         return [
             AIWhereRow(icon: .server, title: "先送到蘿蔔旅行的伺服器\(tail)", note: "再交給 Anthropic 的 Claude"),
-            AIWhereRow(icon: .quota, title: "這趟會算 AI 句數", note: "手機答得出的不算"),
+            AIWhereRow(icon: .quota, title: "試用共 \(AI_FREE_SAYS) 句", note: "手機答得出的不算。會多送一組這支手機的代號，只用來算句數"),
             lock,
         ]
     }

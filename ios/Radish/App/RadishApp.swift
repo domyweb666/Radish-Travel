@@ -22,6 +22,9 @@ struct RadishApp: App {
         if let endpoint = Bundle.main.object(forInfoDictionaryKey: "RadishAIEndpoint") as? String {
             AI_ENDPOINT = endpoint
         }
+        AI_SIGNED_SEND = { (prompt: String, images: [String], say: String) async throws -> (body: Data, status: Int) in
+            return try await AIServer.shared.ask(prompt, images, say)
+        }
         // 平常的我裡填的 Claude API 金鑰（存在鑰匙圈）。UI 測試從空白開始，不讀
         CLAUDE_KEY = args.contains("-uitest-reset") ? "" : SecretStore.load(.claudeKey)
         BRIDGE_URL = args.contains("-uitest-reset") ? "" : SecretStore.load(.bridge)

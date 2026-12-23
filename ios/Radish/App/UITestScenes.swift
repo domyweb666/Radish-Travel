@@ -25,6 +25,8 @@
             pinHour(args)
             if let dest = value("-uitest-dest", args) {
                 setDest(dest)
+                // 每次從沒問過開始，上一個場景寫的不留
+                UserDefaults.standard.removeObject(forKey: AppStore.aiKnownKey)
                 UITestAIProtocol.mode = value("-uitest-ai", args) ?? "fail"
                 _ = URLProtocol.registerClass(UITestAIProtocol.self)
             }
@@ -65,6 +67,8 @@
                 CLAUDE_KEY = "uitest-fake-not-a-key"
             case "endpoint":
                 AI_ENDPOINT = "https://ai.example.invalid/ask"
+                // 模擬器沒有 App Attest，測試的假後端照普通的送
+                AI_SIGNED_SEND = nil
             default:
                 break
             }
@@ -244,14 +248,10 @@
             return d
         }
 
-        /// 這趟的 AI 句數用完了（要配 -uitest-dest endpoint，只有走後端的算句數）
+        /// 試用句數用完了（要配 -uitest-dest endpoint，只有走後端的算句數）。AppStore 還沒建，先寫進它會讀的那一格
         private static func quota() -> AppState {
-            var d: AppState = plan()
-            if var trip = d.trip {
-                trip.aiUsed = AI_FIRST_TRIP_LIMIT
-                d.trip = trip
-            }
-            return d
+            UserDefaults.standard.set(0, forKey: AppStore.aiKnownKey)
+            return plan()
         }
 
         /// 第 2 天故意繞路：遠、住的地方旁邊、又跑回遠的。手機算得出改法

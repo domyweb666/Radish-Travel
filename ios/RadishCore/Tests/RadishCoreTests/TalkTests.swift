@@ -107,13 +107,7 @@ final class TalkTests: XCTestCase {
         XCTAssertEqual(AskError.badKey(401).description, "Claude API 金鑰不能用（HTTP 401），到「我」的「AI 和資料」重新填")
     }
 
-    func test句數_只有走後端才算_第一趟20句之後100句() {
-        var t: Trip = trip()
-        XCTAssertNil(aiLeft(t, firstTrip: true, metered: false), "自己的金鑰或電腦 CLI 不限")
-        XCTAssertEqual(aiLeft(t, firstTrip: true, metered: true), 20)
-        XCTAssertEqual(aiLeft(t, firstTrip: false, metered: true), 100)
-        t.aiUsed = 25
-        XCTAssertEqual(aiLeft(t, firstTrip: true, metered: true), 0, "用超過也不會變負的")
+    func test句數_只有走後端才算() {
         let oldKey: String = CLAUDE_KEY
         let oldEnd: String = AI_ENDPOINT
         let oldBridge: String = BRIDGE_URL

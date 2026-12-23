@@ -9,6 +9,8 @@ enum SecretSlot: String {
     case claudeKey = "org.domyweb.radish.claude-api-key"
     /// 連電腦 Claude CLI 的網址（含密碼）
     case bridge = "org.domyweb.radish.claude-bridge"
+    /// 後端算試用句數用的代號，隨機產生。清除全部資料時不清，不然試用會重新算
+    case aiDevice = "org.domyweb.radish.ai-device"
 }
 
 enum SecretStore {

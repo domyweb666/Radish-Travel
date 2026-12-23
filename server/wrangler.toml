@@ -1,0 +1,23 @@
+# 蘿蔔旅行的 AI 後端。部署步驟看 README.md。金鑰不寫在這裡，用 npx wrangler secret put
+name = "radish-ai"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# TEAMID 換成 Apple 的 Team ID
+APP_ID = "TEAMID.org.domyweb.radish"
+# TestFlight、App Store 裝的是 production
+ATTEST_ENVS = "production"
+MODEL = "claude-haiku-5-5"
+# 每月花費上限，美元。台灣時間每月一號重算
+MONTHLY_USD = "10"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "radish-ai"
+# npx wrangler d1 create radish-ai 之後把 id 貼過來
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[observability]
+enabled = true

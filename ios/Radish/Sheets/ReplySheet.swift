@@ -540,7 +540,7 @@ struct ReplySheet: View {
             DomyText("打的字留在輸入框，連上網路再送。手機做得到的照樣改。", .body, tone: .secondary)
         case .quota:
             // ❓29：要不要賣、在哪賣，閘門 4 定。線框那格［ ］不放上來
-            DomyText("這趟的 AI 句數用完了。這句沒有送出去，這趟沒有動。", .headline)
+            DomyText("\(AI_USED_UP)。這句沒有送出去，這趟沒有動。", .headline)
             DomyText("手機做得到的照樣改，打的字留著。", .body, tone: .secondary)
         case .noAI:
             DomyText("現在沒接 AI，這句沒有送出去，這趟沒有動。", .headline)
@@ -565,7 +565,7 @@ struct ReplySheet: View {
         case .offline:
             return "現在沒網路。"
         case .quota:
-            return "這趟的 AI 句數用完了。"
+            return "\(AI_USED_UP)。"
         case .noAI:
             return "現在沒接 AI。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。"
         case .declined:

@@ -32,7 +32,6 @@ final class AIQuotaTests: XCTestCase {
         XCTAssertEqual(d.trip?.id, id)
         let t: Trip = try XCTUnwrap(d.trip)
         XCTAssertNil(t.aiUsed, "還沒問過")
-        XCTAssertEqual(aiLeft(t, firstTrip: true, metered: true), 20)
     }
 
     func test復原_行程退回去_句數不退() throws {
