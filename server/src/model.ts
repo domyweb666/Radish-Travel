@@ -7,7 +7,7 @@ export interface ModelResult {
   usage: Usage;
 }
 
-/** Anthropic 明確回了錯誤碼：這一次沒有產出，不收錢 */
+/** 請求被擋在門口（4xx）或太忙沒收（529）：沒有產出，不收錢 */
 export class NotBilled extends Error {}
 
 export type ModelCaller = (prompt: string, images: string[]) => Promise<ModelResult>;
@@ -39,7 +39,9 @@ export function anthropicCaller(apiKey: string, model: string): ModelCaller {
         usage: { input: u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output: u.output_tokens },
       };
     } catch (e) {
-      if (e instanceof Anthropic.APIError && typeof e.status === 'number') throw new NotBilled(`HTTP ${e.status}`);
+      // 500、504 這些可能是做到一半才壞，不確定有沒有收錢，照原樣丟出去，當成收了
+      const status = e instanceof Anthropic.APIError ? e.status : undefined;
+      if (status && ((status >= 400 && status < 500) || status === 529)) throw new NotBilled(`HTTP ${status}`);
       throw e;
     }
   };

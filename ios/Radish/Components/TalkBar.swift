@@ -106,6 +106,8 @@ struct TalkBar: View {
             return "沒網路：手機做得到的照樣改，要 AI 的先打好"
         case .quota?:
             return "\(AI_USED_UP)。手機做得到的照樣改，打的字留著。"
+        case .unsupported?:
+            return "\(AI_NO_ATTEST)。手機做得到的照樣改。"
         case .noAI?, nil:
             // 走後端、算句數的時候，剩 5 句以內才講（❓29 先這樣定）
             if let left = store.talkLeft, left <= 5 {

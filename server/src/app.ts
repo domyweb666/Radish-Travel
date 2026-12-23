@@ -1,30 +1,27 @@
-import { AttestError, b64, verifyAssertion, verifyAttestation, type AttestEnv } from './attest/appattest';
+import { AttestError, b64, verifyAssertion, verifyAttestation, type AttestEnv, type RegisteredKey } from './attest/appattest';
+import { makeChallenge, readChallenge } from './challenge';
+import { ipKey } from './ip';
 import { NotBilled, type ModelCaller, type ModelResult } from './model';
 import { MAX_IMAGES, MAX_PROMPT, cost, worst, type Price } from './money';
 import { readReply } from './reply';
-import type { Storage } from './storage';
+import { FREE_SAYS, type D1Storage } from './storage';
 
 // 請求處理，不依賴 Cloudflare，測試直接呼叫。
 //
-// POST /v1/attest/challenge  → { ok, challenge }                 一次性，五分鐘
+// POST /v1/attest/challenge  → { ok, challenge }                 五分鐘，註冊成功就用掉
 // POST /v1/attest/register   { keyId, attestation, challenge }   驗 App Attest，存公鑰
 // POST /v1/ask               { ts, device, say, prompt, images? }
 //      header 帶 x-radish-key、x-radish-assertion，簽的是整個 body 的原始位元組
 //      → { ok: true, reply, ops, left }
 // 出錯一律 { ok: false, error }。error 是短代號，給人看的字由 app 寫
 
-/** 試用句數，每支手機總共一次 */
-export const FREE_SAYS = 20;
 /** 一支手機一天最多送幾次，沒回好的也算。擋一直送壞的來燒錢 */
 export const DAILY_TRIES = 100;
-/** 同一句斷線重送，幾次以內不再算一句 */
-export const REPEATS = 3;
 
 const MAX_BODY = 8 * 1024 * 1024;
 const MAX_REGISTER = 32 * 1024;
 const TS_SKEW = 5 * 60;
 const HOUR = 3600 * 1000;
-const FOREVER = Date.UTC(9999, 11, 31);
 
 export interface Config {
   appId: string;
@@ -32,14 +29,18 @@ export interface Config {
   price: Price;
   /** 每月上限，nano 美元 */
   monthlyCap: number;
+  /** 挑戰的 HMAC 金鑰從這裡導出 */
+  secret: string;
   /** 測試用：換掉 Apple 根憑證 */
   rootPem?: string;
 }
 
 export interface Deps {
-  storage: Storage;
+  storage: D1Storage;
   caller: ModelCaller;
   config: Config;
+  /** 短時間送太多就回 false */
+  allow: (key: string) => Promise<boolean>;
   now?: () => Date;
   log?: (entry: Record<string, unknown>) => void;
 }
@@ -85,15 +86,9 @@ function parse(bytes: Uint8Array): any {
   }
 }
 
-export function createApp({ storage, caller, config, now = () => new Date(), log = (e) => console.log(JSON.stringify(e)) }: Deps) {
-  async function challenge(req: Request): Promise<Response> {
-    const n = now();
-    const ip = req.headers.get('cf-connecting-ip') ?? 'unknown';
-    if ((await storage.incr(`ch:${ip}:${taipei(n)}`, n.getTime() + 24 * HOUR, n.getTime())) > 200) return fail(429, 'too_many');
-    const raw = crypto.getRandomValues(new Uint8Array(32));
-    const c = b64.encode(raw).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    await storage.putChallenge(c, n.getTime() + 5 * 60 * 1000);
-    return json(200, { ok: true, challenge: c });
+export function createApp({ storage, caller, config, allow, now = () => new Date(), log = (e) => console.log(JSON.stringify(e)) }: Deps) {
+  async function challenge(): Promise<Response> {
+    return json(200, { ok: true, challenge: await makeChallenge(config.secret, now().getTime()) });
   }
 
   async function register(req: Request): Promise<Response> {
@@ -101,45 +96,49 @@ export function createApp({ storage, caller, config, now = () => new Date(), log
     const body = bytes && parse(bytes);
     if (typeof body?.keyId !== 'string' || typeof body.attestation !== 'string' || typeof body.challenge !== 'string') return fail(400, 'bad_request');
     const n = now();
-    if (!(await storage.takeChallenge(body.challenge, n.getTime()))) return fail(401, 'attest_failed');
+    const expires = await readChallenge(config.secret, body.challenge, n.getTime());
+    if (expires === null) return fail(401, 'attest_failed');
     // 註冊過的不重寫，不然計數器會歸零
     if (await storage.getKey(body.keyId)) return json(200, { ok: true });
+    // try 只包驗證。資料庫出錯要往外丟成 503，回 401 的話 app 會把好的金鑰丟掉
+    let key: RegisteredKey;
     try {
-      const key = await verifyAttestation(body.keyId, body.attestation, body.challenge, {
+      key = await verifyAttestation(body.keyId, body.attestation, body.challenge, {
         appId: config.appId,
         allowEnvs: config.allowEnvs,
         now: n,
         rootPem: config.rootPem,
       });
-      await storage.putKey(key, n.getTime());
-      return json(200, { ok: true });
     } catch (e) {
       log({ ev: 'register_fail', reason: e instanceof AttestError ? e.message : 'unreadable' });
       return fail(401, 'attest_failed');
     }
+    return (await storage.register(key, body.challenge, expires, n.getTime())) ? json(200, { ok: true }) : fail(401, 'attest_failed');
   }
 
-  async function authenticate(req: Request, body: Uint8Array): Promise<Response | null> {
+  async function authenticate(req: Request, body: Uint8Array): Promise<RegisteredKey | Response> {
     const keyId = req.headers.get('x-radish-key');
     const assertion = req.headers.get('x-radish-assertion');
     if (!keyId || !assertion) return fail(401, 'attest_failed');
     const key = await storage.getKey(keyId);
     if (!key) return fail(401, 'not_registered');
+    let counter: number;
     try {
-      const counter = await verifyAssertion(key, assertion, body, config.appId);
-      if (!(await storage.bumpCounter(keyId, counter))) throw new AttestError('計數器沒有往前（重放？）');
-      return null;
+      counter = await verifyAssertion(key, assertion, body, config.appId);
     } catch (e) {
       log({ ev: 'assert_fail', reason: e instanceof AttestError ? e.message : 'unreadable' });
       return fail(401, 'attest_failed');
     }
+    if (await storage.bumpCounter(keyId, counter)) return key;
+    log({ ev: 'assert_fail', reason: '計數器沒有往前（重放？）' });
+    return fail(401, 'attest_failed');
   }
 
   async function ask(req: Request): Promise<Response> {
     const bytes = await readBody(req, MAX_BODY);
     if (!bytes) return fail(413, 'too_long');
-    const denied = await authenticate(req, bytes);
-    if (denied) return denied;
+    const key = await authenticate(req, bytes);
+    if (key instanceof Response) return key;
 
     const body = parse(bytes);
     const n = now();
@@ -154,30 +153,26 @@ export function createApp({ storage, caller, config, now = () => new Date(), log
     const size = new TextEncoder().encode(prompt).length;
     if (size > MAX_PROMPT) return fail(413, 'too_long');
 
-    // 句數記在 device：app 存在鑰匙圈的代號，刪掉重裝還在。請求有 App Attest 簽章，代號不是外面亂填的
+    // 句數記在 device：app 存在鑰匙圈的代號，刪掉重裝還在
     const id = device.toLowerCase();
     const day = taipei(n);
     const month = day.slice(0, 7);
-    if ((await storage.incr(`try:${id}:${day}`, ms + 24 * HOUR, ms)) > DAILY_TRIES) return fail(429, 'too_many');
-
-    // 同一句斷線重送：第一次已經算過，前幾次重送不再算
-    const freeKey = `free:${id}`;
-    const sayKey = `say:${id}:${say}`;
-    const times = await storage.incr(sayKey, ms + 24 * HOUR, ms);
-    const charged = times === 1 || times > REPEATS;
-    const giveBack = async () => {
-      if (!charged) return;
-      await storage.decr(freeKey);
-      await storage.decr(sayKey);
-    };
-    if (charged && (await storage.incr(freeKey, FOREVER, ms)) > FREE_SAYS) {
-      await giveBack();
-      return fail(402, 'quota', { left: 0 });
+    // 次數兩邊都記：重裝會換金鑰，改過的 app 會亂填代號
+    if ((await storage.addTry(`key:${key.keyId}:${day}`, ms)) > DAILY_TRIES) return fail(429, 'too_many');
+    if (!(await storage.bindDevice(key.keyId, id))) {
+      log({ ev: 'assert_fail', reason: '金鑰換了手機代號' });
+      return fail(401, 'attest_failed');
     }
+    if ((await storage.addTry(`device:${id}:${day}`, ms)) > DAILY_TRIES) return fail(429, 'too_many');
+
+    const hold = crypto.randomUUID();
+    const got = await storage.holdSay(hold, id, say, ms);
+    if (got === 'quota') return fail(402, 'quota', { left: 0 });
+    if (got === 'busy') return fail(409, 'busy');
 
     const held = worst(config.price, size, images.length);
     if (!(await storage.reserve(month, held, config.monthlyCap))) {
-      await giveBack();
+      await storage.dropHold(hold);
       log({ ev: 'budget', month });
       return fail(503, 'budget');
     }
@@ -186,9 +181,9 @@ export function createApp({ storage, caller, config, now = () => new Date(), log
     try {
       r = await caller(prompt, images as string[]);
     } catch (e) {
-      // 有回錯誤碼的不收錢，退回去。逾時、斷線不知道收了沒，當成收了
+      // 確定沒收錢的才退。逾時、斷線、5xx 不知道收了沒，當成收了
       if (e instanceof NotBilled) await storage.release(month, held);
-      await giveBack();
+      await storage.dropHold(hold);
       log({ ev: 'model_error', reason: e instanceof NotBilled ? e.message : (e as Error).name });
       return fail(502, 'ai_down');
     }
@@ -198,21 +193,34 @@ export function createApp({ storage, caller, config, now = () => new Date(), log
     const answer = r.stop === 'refusal' || r.stop === 'max_tokens' ? null : readReply(r.text);
     log({ ev: 'ask', stop: r.stop, ok: answer !== null, usage: r.usage, nano: spent });
     if (!answer) {
-      await giveBack();
+      await storage.dropHold(hold);
       if (r.stop === 'refusal') return fail(422, 'refused');
       return fail(502, r.stop === 'max_tokens' ? 'cut_off' : 'bad_output');
     }
-    const used = await storage.count(freeKey, ms);
-    return json(200, { ok: true, ...answer, left: Math.max(0, FREE_SAYS - used) });
+    const used = await storage.countSay(hold, id, say, now().getTime());
+    return json(200, { ok: true, ...answer, left: FREE_SAYS - used });
   }
+
+  const routes: Record<string, (req: Request) => Promise<Response>> = {
+    '/v1/attest/challenge': challenge,
+    '/v1/attest/register': register,
+    '/v1/ask': ask,
+  };
 
   return async function handle(req: Request): Promise<Response> {
     const path = new URL(req.url).pathname;
     if (req.method === 'GET' && path === '/v1/health') return json(200, { ok: true });
     if (req.method !== 'POST') return fail(405, 'bad_request');
-    if (path === '/v1/attest/challenge') return challenge(req);
-    if (path === '/v1/attest/register') return register(req);
-    if (path === '/v1/ask') return ask(req);
-    return fail(404, 'bad_request');
+    const route = Object.hasOwn(routes, path) ? routes[path] : null;
+    if (!route) return fail(404, 'bad_request');
+    try {
+      // 每條路分開數，讀內容和查資料庫之前就擋。過一分鐘就能再送，所以回 busy，too_many 留給每日上限
+      if (!(await allow(`${path} ${ipKey(req.headers.get('cf-connecting-ip') ?? 'unknown')}`))) return fail(429, 'busy');
+      return await route(req);
+    } catch (e) {
+      // 會到這裡的多半是資料庫出錯。只記錯誤種類，訊息裡可能有不該留的東西
+      log({ ev: 'crash', reason: (e as Error).name });
+      return fail(503, 'ai_down');
+    }
   };
 }

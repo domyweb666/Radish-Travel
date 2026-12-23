@@ -93,15 +93,27 @@ final class AppStore {
         return aiAllowed(s, aiDest)
     }
 
-    /// 後端上次講的試用還剩幾句，nil 是還沒問過。不進存檔、不進備份
-    static let aiKnownKey: String = "org.domyweb.radish.ai-left"
-    private var aiKnown: Int? = UserDefaults.standard.object(forKey: AppStore.aiKnownKey) as? Int
+    /// 後端上次講的試用還剩幾句，nil 是還沒問過。不進存檔。
+    /// UserDefaults 會跟著 iCloud 備份到新手機，所以附著手機代號存，對不上就當沒問過（Chat.swift 的 aiLeftLoad）
+    nonisolated static let aiKnownKey: String = "org.domyweb.radish.ai-left"
+    private var aiKnown: Int? = aiLeftLoad(
+        UserDefaults.standard.string(forKey: AppStore.aiKnownKey), device: AppStore.aiDevice())
+
+    /// 這支手機算句數用的代號，還沒送過是空字串
+    nonisolated private static func aiDevice() -> String {
+        #if DEBUG
+            if let fake = UITestScenes.aiDevice { return fake }
+        #endif
+        return SecretStore.load(.aiDevice)
+    }
 
     /// 記下後端講的剩幾句。沒講（不是走後端）就不動
     func noteAILeft(_ left: Int?) {
         guard let left else { return }
         aiKnown = left
-        UserDefaults.standard.set(left, forKey: AppStore.aiKnownKey)
+        let device: String = AppStore.aiDevice()
+        if device.isEmpty { return }
+        UserDefaults.standard.set(aiLeftSave(left, device: device), forKey: AppStore.aiKnownKey)
     }
 
     /// 還剩幾句可以問 AI。nil 是不限（自己的金鑰、自己電腦的 CLI、沒接 AI）。規則在 Chat.swift 的 aiLeft
@@ -554,6 +566,8 @@ enum TalkHold: Equatable {
     case offline
     /// 試用的 AI 句數用完了（線框 A20）
     case quota
+    /// 這支手機不支援後端的驗證，走後端的 AI 都不能用
+    case unsupported
     /// 沒接 AI。只有再送一次開一趟時寫的那句才會有
     case noAI
 }
@@ -576,10 +590,26 @@ struct TalkPending: Equatable {
 enum WishHold: Equatable {
     case offline
     case quota
+    /// 這支手機不支援後端的驗證
+    case unsupported
     /// 沒接 AI，本機指令也做不了
     case noAI
     /// 按了先不要
     case declined
+}
+
+/// 送不出去的原因，換成開一趟時寫的那句用的
+private func wishHoldOf(_ hold: TalkHold) -> WishHold {
+    switch hold {
+    case .offline:
+        return .offline
+    case .quota:
+        return .quota
+    case .unsupported:
+        return .unsupported
+    case .noAI:
+        return .noAI
+    }
 }
 
 enum TalkStage: Equatable {
@@ -619,6 +649,8 @@ extension AppStore {
     /// 要 AI 的句子現在送不送得出去。nil 是送得出去，或根本沒接 AI（全部本機指令，不用網路）
     var talkHold: TalkHold? {
         if !aiOn { return nil }
+        // 連上網路、還有句數也送不了，所以先看這個
+        if aiMetered() && !AIServer.supported { return .unsupported }
         if !NetWatch.shared.online { return .offline }
         if let left = talkLeft, left <= 0 { return .quota }
         return nil
@@ -643,6 +675,8 @@ extension AppStore {
             return "剛剛沒網路，這句沒有再送出去，還在對話裡。連上網路再按一次。"
         case .quota:
             return "\(AI_USED_UP)，這句沒有再送出去，還在對話裡。"
+        case .unsupported:
+            return "\(AI_NO_ATTEST)，這句沒有再送出去，還在對話裡。"
         case .noAI:
             return "現在沒接 AI，這句沒有再送出去，還在對話裡。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。"
         }
@@ -721,7 +755,7 @@ extension AppStore {
             first.wish = true
             talkStage = .consent(text: text, ask: first)
         case .held(let why, again: _):
-            talkStage = .wishHeld(why == .offline ? WishHold.offline : WishHold.quota)
+            talkStage = .wishHeld(wishHoldOf(why))
         case .idle, .busy, .wishHeld:
             break
         }
@@ -928,7 +962,7 @@ extension AppStore {
             if let hold = talkHold {
                 keepPending(text, ask)
                 if ask.wish {
-                    talkStage = .wishHeld(hold == .offline ? WishHold.offline : WishHold.quota)
+                    talkStage = .wishHeld(wishHoldOf(hold))
                 } else {
                     var again: Bool = false
                     if let i = ask.retry { again = canRetry(i, text) }

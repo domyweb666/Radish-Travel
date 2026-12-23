@@ -19,5 +19,24 @@ database_name = "radish-ai"
 # npx wrangler d1 create radish-ai 之後把 id 貼過來
 database_id = "00000000-0000-0000-0000-000000000000"
 
+# 擋短時間一直送的。同一個 IP、同一條路，60 秒最多 60 次。Cloudflare 各機房分開數，是大概的數字。
+# namespace_id 自己取，同一個帳號裡別的 Worker 不要用同一個號碼
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1223"
+simple = { limit = 60, period = 60 }
+
+# 每天台灣時間凌晨三點清過期資料（這裡寫的是 UTC）
+[triggers]
+crons = ["0 19 * * *"]
+
+# 只留程式自己寫的 log。invocation_logs 會記下請求標頭，裡面有 IP 和簽章，要關掉
 [observability]
 enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false
+
+[observability.traces]
+enabled = false

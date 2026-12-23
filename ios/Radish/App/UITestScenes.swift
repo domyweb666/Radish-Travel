@@ -20,11 +20,15 @@
             return ProcessInfo.processInfo.arguments.contains("-uitest-dark")
         }
 
+        /// 假裝這支手機的代號，剩幾句附著它存。測試時不碰鑰匙圈。沒帶 -uitest-dest 是 nil
+        static var aiDevice: String?
+
         /// RadishApp.init 叫，要在 AppStore 建起來之前：存檔、送去哪裡都先放好
         static func prepare(_ args: [String]) {
             pinHour(args)
             if let dest = value("-uitest-dest", args) {
                 setDest(dest)
+                aiDevice = "uitest"
                 // 每次從沒問過開始，上一個場景寫的不留
                 UserDefaults.standard.removeObject(forKey: AppStore.aiKnownKey)
                 UITestAIProtocol.mode = value("-uitest-ai", args) ?? "fail"
@@ -250,7 +254,7 @@
 
         /// 試用句數用完了（要配 -uitest-dest endpoint，只有走後端的算句數）。AppStore 還沒建，先寫進它會讀的那一格
         private static func quota() -> AppState {
-            UserDefaults.standard.set(0, forKey: AppStore.aiKnownKey)
+            UserDefaults.standard.set(aiLeftSave(0, device: aiDevice ?? ""), forKey: AppStore.aiKnownKey)
             return plan()
         }
 

@@ -23,6 +23,12 @@ export const pick = (s: Stop[], day: number): Stop => {
   if (!x) throw new Error(`第 ${day} 天沒有站，題庫要重挑`);
   return x;
 };
+/** 還在候選裡、沒排進行程的站。已經排了就等於送分，直接停下來 */
+const SPARE = { id: 'p2', name: '北村韓屋村' };
+const spare = (s: Stop[]) => {
+  if (s.some((v) => v.id === SPARE.id)) throw new Error(`${SPARE.name}已經在行程裡，題庫要重挑`);
+  return SPARE;
+};
 const only = (ops: Op[], n: number, f: (o: Op) => boolean) => ops.length === n && ops.every(f);
 const none = (ops: Op[]) => ops.length === 0;
 const inDay = (s: Stop[], id: unknown, day: number) => s.some((v) => v.id === id && v.day === day);
@@ -42,7 +48,7 @@ export const CASES: Case[] = [
   { say: () => '第三天太滿了，少一點', ok: (o, _r, s) => lighter(o, s, 3) },
   { say: () => '這趟想省一點', ok: (o) => o.some((x) => x.op === 'setTweak' && x.tweak === 'save' && x.on === true) },
   { say: () => '我爸媽要一起去，幫我調成適合長輩的', ok: (o) => o.some((x) => x.op === 'setTweak' && x.tweak === 'elder' && x.on === true) },
-  { say: () => '我一定要去廣藏市場，幫我排進去', ok: (o, _r, s) => s.some((v) => v.name.includes('廣藏')) || o.some((x) => (x.op === 'add' && Boolean(x.id || x.place)) || (x.op === 'replace' && Boolean(x.with))) },
+  { say: (s) => `我一定要去${spare(s).name}，幫我排進去`, ok: (o) => o.some((x) => (x.op === 'add' && x.id === SPARE.id) || (x.op === 'replace' && x.with === SPARE.id)) },
   { say: (s) => `第二天的${pick(s, 2).name}改到晚上`, ok: (o, _r, s) => o.some((x) => x.op === 'move' && x.id === pick(s, 2).id && x.day === 2 && x.part === 'eve') },
   { say: () => '第四天上午和晚上對調', ok: (o) => only(o, 1, (x) => x.op === 'swapParts' && x.day === 4 && [x.a, x.b].sort().join() === 'am,eve') },
   { say: () => '第四天下午想留白，不要排東西', ok: (o, _r, s) => o.some((x) => x.op === 'rest' && x.day === 4 && x.part === 'pm' && x.on === true) && o.every((x) => x.op === 'rest' || (x.op === 'remove' && inDay(s, x.id, 4))) },

@@ -1002,6 +1002,9 @@ let AI_FREE_SAYS: Int = 20
 /// 試用句數用完時講的那句，後面自己接標點
 let AI_USED_UP: String = "試用的 \(AI_FREE_SAYS) 句 AI 用完了"
 
+/// 不支援 App Attest 的手機，後端永遠認不得。後面自己接標點
+let AI_NO_ATTEST: String = "這支手機不能用蘿蔔旅行的 AI"
+
 /// 只有走蘿蔔旅行後端的才算句數（那是 app 出的錢）。
 /// 自己填 Claude API 金鑰、連自己電腦的 Claude CLI，費用是自己的，不限句數
 func aiMetered() -> Bool {
@@ -1014,6 +1017,20 @@ func aiMetered() -> Bool {
 func aiLeft(_ known: Int?, metered: Bool) -> Int? {
     if !metered { return nil }
     return max(0, known ?? AI_FREE_SAYS)
+}
+
+/// 剩幾句存成一串，前面附上是哪支手機的代號（SecretSlot.aiDevice）。
+/// 這一格會跟著備份到新手機，代號不會，所以要附著才分得出來
+func aiLeftSave(_ left: Int, device: String) -> String {
+    return "\(device) \(left)"
+}
+
+/// 讀回來。代號跟這支手機的對不上、舊格式（只有數字）、這支手機還沒有代號，都當作沒問過後端
+func aiLeftLoad(_ saved: String?, device: String) -> Int? {
+    guard let saved = saved, !device.isEmpty else { return nil }
+    let parts: [Substring] = saved.split(separator: " ")
+    guard parts.count == 2, String(parts[0]) == device else { return nil }
+    return Int(parts[1])
 }
 
 /// 還沒有代號的趟補一個代號（剛開的、舊檔裡的），再把每一趟的 aiUsed 和 aiLog 對齊，取多的那個。
@@ -1255,6 +1272,18 @@ enum AskError: Error, Equatable, CustomStringConvertible {
     case budget
     /// 後端認不出這支手機（App Attest 沒過）
     case attest
+    /// 這支手機沒有 App Attest，後端永遠認不得
+    case noAttest
+    /// 後端：手機時間跟實際差太多
+    case clock
+    /// 後端：上一句還在處理，或短時間送太多次
+    case waiting
+    /// 後端：這句連行程、圖加起來太長
+    case tooLong
+    /// 後端：這支手機今天送太多次
+    case tooMany
+    /// 後端：送去的格式不對，多半是 app 版本太舊
+    case badRequest
 
     var description: String {
         switch self {
@@ -1284,6 +1313,18 @@ enum AskError: Error, Equatable, CustomStringConvertible {
             return "這個月的 AI 額度用完了"
         case .attest:
             return "這支手機驗證沒過"
+        case .noAttest:
+            return AI_NO_ATTEST
+        case .clock:
+            return "手機時間不準"
+        case .waiting:
+            return "上一句還在處理"
+        case .tooLong:
+            return "送的內容太長"
+        case .tooMany:
+            return "今天問太多次了"
+        case .badRequest:
+            return "伺服器讀不懂這一句"
         }
     }
 }
@@ -1307,6 +1348,22 @@ enum TalkFail: String, Equatable, Sendable {
     case budget
     /// 這支手機驗證沒過
     case attest
+    /// 這支手機不支援驗證，再送也不會過
+    case noAttest
+    /// 手機時間不準
+    case clock
+    /// 上一句還在處理
+    case waiting
+    /// 送的內容太長
+    case tooLong
+    /// 今天送太多次
+    case tooMany
+    /// 伺服器讀不懂送去的格式
+    case badRequest
+    /// AI 不回答這一句
+    case refused
+    /// AI 回的看不懂、只回到一半
+    case badReply
     case other
 }
 
@@ -1333,9 +1390,25 @@ func talkFailCode(_ e: AskError) -> TalkFail {
         return .budget
     case .attest:
         return .attest
+    case .noAttest:
+        return .noAttest
+    case .clock:
+        return .clock
+    case .waiting:
+        return .waiting
+    case .tooLong:
+        return .tooLong
+    case .tooMany:
+        return .tooMany
+    case .badRequest:
+        return .badRequest
+    case .refused:
+        return .refused
+    case .badReply, .cutOff:
+        return .badReply
     case .http(let status):
         return status == 429 || status >= 500 ? TalkFail.busy : TalkFail.other
-    case .badURL, .badReply, .cutOff, .refused, .destChanged:
+    case .badURL, .destChanged:
         return .other
     }
 }
@@ -1361,17 +1434,34 @@ func talkFailWhy(_ f: TalkFail, bridge: Bool = false) -> String? {
         return "這個月的 AI 額度用完了，下個月一號再開。"
     case .attest:
         return "這支手機驗證沒過，等一下再送。"
+    case .noAttest:
+        return AI_NO_ATTEST + "。手機做得到的照樣改。"
+    case .clock:
+        return "手機時間不準。到 iPhone 的「設定」把時間改成自動設定，再送一次。"
+    case .waiting:
+        return "現在有點忙，等一下再送。"
+    case .tooLong:
+        return "送的內容太長，圖或字少一點再講一次。"
+    case .tooMany:
+        return "今天問太多次了，明天再問。"
+    case .badRequest:
+        return "伺服器讀不懂這一句，看看 app 有沒有更新。"
+    case .refused:
+        return "AI 不回答這一句，換個說法再講。"
+    case .badReply:
+        return "AI 這次沒回好，再送一次試試。"
     case .other:
         return nil
     }
 }
 
-/// 「再送一次」只在再送有機會成的時候放：太忙、沒連上、不知道原因。金鑰、額度、電腦重開要先處理
+/// 「再送一次」只在再送有機會成的時候放：太忙、沒連上、時間調好了、不知道原因。
+/// 金鑰、額度、電腦重開要先處理；手機不支援、太長、今天太多次，同一句再送也一樣
 func talkFailCanRetry(_ f: TalkFail) -> Bool {
     switch f {
-    case .busy, .net, .attest, .other:
+    case .busy, .net, .attest, .clock, .waiting, .badReply, .other:
         return true
-    case .badKey, .noCredit, .bridgeAuth, .quota, .budget:
+    case .badKey, .noCredit, .bridgeAuth, .quota, .budget, .noAttest, .tooLong, .tooMany, .badRequest, .refused:
         return false
     }
 }
@@ -1438,7 +1528,8 @@ func brainFromServer(_ body: Data) throws -> BrainOut {
     return out
 }
 
-/// 後端回的錯誤代號（server/src/app.ts）換成看得懂的錯。認不得的照狀態碼
+/// 後端回的錯誤代號（server/src/app.ts）換成看得懂的錯。
+/// ai_down、not_ready 和認不得的照狀態碼（5xx 當成 AI 那邊出狀況）
 func serverError(_ status: Int, _ body: Data) -> AskError {
     let obj: [String: Any]? = (try? JSONSerialization.jsonObject(with: body, options: [])) as? [String: Any]
     switch (obj?["error"] as? String) ?? "" {
@@ -1454,6 +1545,16 @@ func serverError(_ status: Int, _ body: Data) -> AskError {
         return .cutOff
     case "bad_output":
         return .badReply
+    case "clock":
+        return .clock
+    case "busy":
+        return .waiting
+    case "too_long":
+        return .tooLong
+    case "too_many":
+        return .tooMany
+    case "bad_request":
+        return .badRequest
     default:
         return .http(status)
     }

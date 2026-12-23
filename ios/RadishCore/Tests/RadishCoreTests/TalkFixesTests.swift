@@ -278,7 +278,8 @@ final class TalkFixesTests: XCTestCase {
         XCTAssertEqual(talkFailCode(AskError.http(500)), TalkFail.busy, "後端、電腦回 5xx 也是那邊沒回好")
         XCTAssertEqual(talkFailCode(AskError.http(404)), TalkFail.other)
         XCTAssertEqual(talkFailCode(AskError.bridgeAuth), TalkFail.bridgeAuth)
-        XCTAssertEqual(talkFailCode(AskError.badReply), TalkFail.other)
+        XCTAssertEqual(talkFailCode(AskError.badReply), TalkFail.badReply)
+        XCTAssertEqual(talkFailCode(AskError.badURL), TalkFail.other)
         XCTAssertEqual(talkFailOf("busy"), TalkFail.busy)
         XCTAssertEqual(talkFailOf("HTTP 500"), TalkFail.other)
         XCTAssertEqual(talkFailOf("URLError -1009"), TalkFail.other)
@@ -287,7 +288,10 @@ final class TalkFixesTests: XCTestCase {
     }
 
     func test沒收到回覆_白話原因不寫HTTP數字_再送一次只在有機會成的時候放() {
-        let all: [TalkFail] = [.badKey, .noCredit, .busy, .bridgeAuth, .net, .other]
+        let all: [TalkFail] = [
+            .badKey, .noCredit, .busy, .bridgeAuth, .net, .noAttest, .clock, .waiting, .tooLong, .tooMany, .badRequest,
+            .refused, .badReply, .other,
+        ]
         for f in all {
             let why: String = talkFailWhy(f) ?? ""
             XCTAssertFalse(why.contains("HTTP"), why)

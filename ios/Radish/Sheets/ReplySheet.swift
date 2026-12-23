@@ -15,7 +15,7 @@ let AI_SENDS: [String] = [
     "前面幾句你跟 AI 說的話，最多 8 則",
     "請 AI 看某一天的路線時：那天每一站的大概座標、每一段怎麼走",
 ]
-let AI_NOT_SENT: String = "不會送：手機的定位、名字、聯絡方式、照片。"
+let AI_NOT_SENT: String = "不會送：手機的定位、名字、聯絡方式、你沒有附上的照片。"
 
 /// 幾點說的：兩分鐘內寫「剛剛」，今天寫幾點幾分，更早的加日期
 private func talkWhen(_ at: Double) -> String {
@@ -399,7 +399,7 @@ struct TalkConsent: View {
             }
         } label: {
             HStack(spacing: T.Space.s1) {
-                DomyText("看會送出的內容", .subheadline, tone: .strong, weight: .semibold)
+                DomyText("看會送出的內容（含過敏）", .subheadline, tone: .strong, weight: .semibold)
                 Image(systemName: open ? "chevron.up" : "chevron.down")
                     .font(T.TypeScale.footnote.font.weight(.semibold))
                     .foregroundStyle(C.strong)
@@ -542,6 +542,9 @@ struct ReplySheet: View {
             // ❓29：要不要賣、在哪賣，閘門 4 定。線框那格［ ］不放上來
             DomyText("\(AI_USED_UP)。這句沒有送出去，這趟沒有動。", .headline)
             DomyText("手機做得到的照樣改，打的字留著。", .body, tone: .secondary)
+        case .unsupported:
+            DomyText("\(AI_NO_ATTEST)。這句沒有送出去，這趟沒有動。", .headline)
+            DomyText("手機做得到的照樣改，打的字留著。", .body, tone: .secondary)
         case .noAI:
             DomyText("現在沒接 AI，這句沒有送出去，這趟沒有動。", .headline)
         }
@@ -556,7 +559,10 @@ struct ReplySheet: View {
             TalkMine(text: wish)
         }
         DomyText("\(wishWhy(why))這趟是手機照你選的排的。", .body, tone: .secondary)
-        DomyText("那句在「問 AI 旅程」的輸入框，隨時可以送。", .body, tone: .secondary)
+        // 這支手機不能用的，不叫他再送
+        if why != WishHold.unsupported {
+            DomyText("那句在「問 AI 旅程」的輸入框，隨時可以送。", .body, tone: .secondary)
+        }
         closeButton("好")
     }
 
@@ -566,6 +572,8 @@ struct ReplySheet: View {
             return "現在沒網路。"
         case .quota:
             return "\(AI_USED_UP)。"
+        case .unsupported:
+            return "\(AI_NO_ATTEST)。"
         case .noAI:
             return "現在沒接 AI。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。"
         case .declined:

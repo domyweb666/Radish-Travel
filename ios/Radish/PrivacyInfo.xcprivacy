@@ -8,13 +8,15 @@
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
-	<!-- 收集的資料：這裡只申報「我 → 支援對話」。使用者自己按傳送時，把寫的字、附的截圖、
+	<!-- 收集的資料：兩個地方會送出去，「我 → 支援對話」和「用講的改行程」。
+	     支援對話：使用者自己按傳送時，把寫的字、附的截圖、
 	     app 版本／build／iOS 版本／機型代號／語言送到 domyweb.org，給多米看和回覆。
 	     對話靠 app 自己產生的隨機代碼辨認（存在 Keychain），不要名字、信箱、帳號；
 	     但同一支手機的訊息都掛在同一串代碼底下，照 Apple 的定義不算去識別，所以四項都填連結身分（不用於追蹤）。
 	     沒用過支援對話的人，支援對話不會送出任何東西。
-	     2026-12-23 加後端：「用講的改行程」走蘿蔔旅行的後端時，會送一組隨機的手機代號，只用來算試用句數（最下面 DeviceID 那項）。
-	     講的話和行程由後端轉給 Anthropic，後端不存。送審前隱私問卷要再對一次。 -->
+	     2026-12-23 加後端：「用講的改行程」走蘿蔔旅行的後端時，會送一組隨機的手機代號，只用來算試用句數（DeviceID 那項）。
+	     講的話、附的圖、行程、平常的我裡的習慣（包括過敏、身體上要避開的，Health 那項）由後端轉給 Anthropic，後端不存。
+	     這些跟手機代號在同一個請求裡，所以也填連結身分。送審前隱私問卷要再對一次。 -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
 		<dict>
@@ -31,7 +33,7 @@
 			</array>
 		</dict>
 		<dict>
-			<!-- 使用者自己選的截圖 -->
+			<!-- 使用者自己選的截圖；問 AI 時自己附的圖 -->
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypePhotosorVideos</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
@@ -44,7 +46,7 @@
 			</array>
 		</dict>
 		<dict>
-			<!-- 訊息文字本身（跟客戶支援是同一份內容，分開申報較保守） -->
+			<!-- 訊息文字本身（跟客戶支援是同一份內容，分開申報較保守）；問 AI 時講的話和行程 -->
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherUserContent</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
@@ -60,6 +62,19 @@
 			<!-- app 版本、build、iOS 版本、機型代號、語言 -->
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherDiagnosticData</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<!-- 使用者自己填的過敏、身體上要避開的，問 AI 時跟著行程送（server/） -->
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeHealth</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>

@@ -38,13 +38,33 @@ actor AIServer {
         return SHA256.hash(data: Data(joined.utf8)).map { (b: UInt8) -> String in String(format: "%02x", b) }.joined()
     }
 
-    /// 送一句，回內容和狀態碼。網路斷了照丟 URLError，不自己重送（使用者按「再送一次」才送）
+    /// 這支手機走不走得了後端。沒放簽章的（UI 測試的假後端）不用驗，算可以
+    static var supported: Bool {
+        return AI_SIGNED_SEND == nil || DCAppAttestService.shared.isSupported
+    }
+
+    /// 排在最後面的那一句。actor 在 await 的時候別句會插進來，所以要自己排
+    private var tail: Task<Void, Never>?
+
+    /// 送一句，回內容和狀態碼。一次只送一句，後來的等前一句有結果才開始：
+    /// 後端要計數器一直往前，後簽的先到，先簽的會被當成重放；註冊也才不會同時跑兩份。
+    /// 網路斷了照丟 URLError，不自己重送（使用者按「再送一次」才送）
     func ask(_ prompt: String, _ images: [String], _ say: String) async throws -> (body: Data, status: Int) {
+        let before: Task<Void, Never>? = tail
+        let mine: Task<(body: Data, status: Int), Error> = Task {
+            _ = await before?.value
+            return try await self.send(prompt, images, say)
+        }
+        tail = Task { _ = await mine.result }
+        return try await mine.value
+    }
+
+    private func send(_ prompt: String, _ images: [String], _ say: String) async throws -> (body: Data, status: Int) {
         guard let url = URL(string: AI_ENDPOINT) else { throw AskError.badURL }
-        guard DCAppAttestService.shared.isSupported else { throw AskError.attest }
+        guard DCAppAttestService.shared.isSupported else { throw AskError.noAttest }
         let device: String = try Self.device()
         var last: (body: Data, status: Int) = (body: Data(), status: 0)
-        // 後端不認得這把、或兩句同時送讓計數器亂了：重簽一次再送
+        // 後端不認得這把、或計數器對不上：重簽一次再送
         for attempt in 0..<2 {
             let ask: AskBody = AskBody(
                 ts: Int(Date().timeIntervalSince1970), device: device, say: say, prompt: prompt, images: images)
@@ -56,7 +76,7 @@ actor AIServer {
             guard last.status == 401 else { return last }
             let code: String? = (try? JSONDecoder().decode(ErrorBody.self, from: last.body))?.error
             // 重簽還是不過：這把丟掉，下次換新的
-            if code == "not_registered" || attempt == 1 { forget() }
+            if code == "not_registered" || attempt == 1 { forget(signed.key) }
         }
         return last
     }
@@ -70,7 +90,9 @@ actor AIServer {
         return made
     }
 
-    private func forget() {
+    /// 丟掉這把。現在存的已經是別把就不動
+    private func forget(_ key: String) {
+        guard UserDefaults.standard.string(forKey: Self.keyId) == key else { return }
         UserDefaults.standard.removeObject(forKey: Self.keyId)
         UserDefaults.standard.removeObject(forKey: Self.registered)
     }
@@ -83,7 +105,7 @@ actor AIServer {
             return (key: key, assertion: made.base64EncodedString())
         } catch {
             // 重裝、換手機還原之後，舊的那把不能用了：換一把再簽
-            forget()
+            forget(key)
         }
         let fresh: String = try await registeredKey(url)
         do {
@@ -105,7 +127,7 @@ actor AIServer {
         else { throw AskError.badURL }
         let got: (body: Data, status: Int) = try await post(challengeURL, Data("{}".utf8), timeout: 30, headers: [:])
         guard got.status == 200, let given = try? JSONDecoder().decode(Challenge.self, from: got.body) else {
-            throw AskError.http(got.status)
+            throw got.status == 200 ? AskError.badReply : serverError(got.status, got.body)
         }
 
         let key: String
@@ -125,7 +147,7 @@ actor AIServer {
             proof = try await service.attestKey(key, clientDataHash: Data(SHA256.hash(data: Data(given.challenge.utf8))))
         } catch {
             // Apple 那邊暫時連不上的，同一把留著下次再試；其他的這把不能用了
-            if (error as? DCError)?.code != DCError.Code.serverUnavailable { forget() }
+            if (error as? DCError)?.code != DCError.Code.serverUnavailable { forget(key) }
             throw AskError.attest
         }
         let form: RegisterBody = RegisterBody(
@@ -135,12 +157,12 @@ actor AIServer {
             done = try await post(registerURL, try JSONEncoder().encode(form), timeout: 30, headers: [:])
         } catch {
             // 一把只能證明一次，沒送到就換一把
-            forget()
+            forget(key)
             throw error
         }
         guard done.status == 200 else {
-            forget()
-            throw done.status == 401 ? AskError.attest : AskError.http(done.status)
+            forget(key)
+            throw serverError(done.status, done.body)
         }
         store.set(true, forKey: Self.registered)
         return key

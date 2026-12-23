@@ -15,6 +15,16 @@ final class ServerTests: XCTestCase {
         XCTAssertNil(aiLeft(3, metered: false))
     }
 
+    func test剩幾句_附著代號存_換手機和舊格式當沒問過() {
+        let saved: String = aiLeftSave(0, device: "AAAA-1")
+        XCTAssertEqual(aiLeftLoad(saved, device: "AAAA-1"), 0)
+        XCTAssertNil(aiLeftLoad(saved, device: "BBBB-2"), "備份還原到新手機，代號不一樣")
+        XCTAssertNil(aiLeftLoad(saved, device: ""), "新手機還沒有代號")
+        XCTAssertNil(aiLeftLoad("0", device: "AAAA-1"), "舊格式只有數字")
+        XCTAssertNil(aiLeftLoad(nil, device: "AAAA-1"))
+        XCTAssertEqual(aiLeft(aiLeftLoad(saved, device: "BBBB-2"), metered: true), AI_FREE_SAYS)
+    }
+
     func test回答裡帶剩幾句() throws {
         let out: BrainOut = try brainFromServer(Data("{\"ok\":true,\"reply\":\"好\",\"ops\":[],\"left\":7}".utf8))
         XCTAssertEqual(out.reply, "好")
@@ -31,6 +41,12 @@ final class ServerTests: XCTestCase {
         XCTAssertEqual(serverError(502, body("cut_off")), AskError.cutOff)
         XCTAssertEqual(serverError(502, body("bad_output")), AskError.badReply)
         XCTAssertEqual(serverError(502, body("ai_down")), AskError.http(502))
+        XCTAssertEqual(serverError(503, body("not_ready")), AskError.http(503))
+        XCTAssertEqual(serverError(400, body("clock")), AskError.clock)
+        XCTAssertEqual(serverError(400, body("bad_request")), AskError.badRequest)
+        XCTAssertEqual(serverError(409, body("busy")), AskError.waiting)
+        XCTAssertEqual(serverError(413, body("too_long")), AskError.tooLong)
+        XCTAssertEqual(serverError(429, body("too_many")), AskError.tooMany)
         XCTAssertEqual(serverError(500, Data("壞的".utf8)), AskError.http(500))
     }
 
@@ -41,6 +57,28 @@ final class ServerTests: XCTestCase {
         XCTAssertFalse(talkFailCanRetry(talkFailCode(AskError.budget)))
         XCTAssertTrue(talkFailCanRetry(talkFailCode(AskError.attest)))
         XCTAssertEqual(talkFailOf("quota"), TalkFail.quota, "存進對話再讀回來是同一種")
+    }
+
+    func test每個後端代號都有白話原因_再送有用的才放再送一次() {
+        let all: [(code: String, status: Int, retry: Bool)] = [
+            ("bad_request", 400, false), ("clock", 400, true), ("not_registered", 401, true),
+            ("attest_failed", 401, true), ("quota", 402, false), ("too_long", 413, false), ("refused", 422, false),
+            ("too_many", 429, false), ("ai_down", 502, true), ("cut_off", 502, true), ("bad_output", 502, true),
+            ("budget", 503, false), ("not_ready", 503, true), ("busy", 409, true),
+        ]
+        for x in all {
+            let fail: TalkFail = talkFailCode(serverError(x.status, body(x.code)))
+            XCTAssertNotNil(talkFailWhy(fail), x.code)
+            XCTAssertEqual(talkFailCanRetry(fail), x.retry, x.code)
+            XCTAssertEqual(fail == TalkFail.quota, x.code == "quota", "只有 quota 算用完：\(x.code)")
+            XCTAssertEqual(talkFailOf(fail.rawValue), fail, x.code)
+        }
+    }
+
+    func test手機不支援_講明不能用_不叫他再送() {
+        let fail: TalkFail = talkFailCode(AskError.noAttest)
+        XCTAssertEqual(talkFailWhy(fail), "這支手機不能用蘿蔔旅行的 AI。手機做得到的照樣改。")
+        XCTAssertFalse(talkFailCanRetry(fail))
     }
 
     /// 題庫用：把真的會送出去的提示詞和行程寫成檔，給 server/eval 用。只有 CI 設了 RADISH_EVAL_OUT 才寫

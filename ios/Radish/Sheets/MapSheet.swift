@@ -268,7 +268,16 @@ struct MapSheet: View {
     private var phoneWhy: String? {
         if !store.aiOn { return nil }
         if let hold = store.talkHold {
-            return hold == .offline ? "現在沒網路，這次先用手機算。" : "\(AI_USED_UP)，這次先用手機算。"
+            switch hold {
+            case .offline:
+                return "現在沒網路，這次先用手機算。"
+            case .quota:
+                return "\(AI_USED_UP)，這次先用手機算。"
+            case .unsupported:
+                return "\(AI_NO_ATTEST)，這次先用手機算。"
+            case .noAI:
+                return nil
+            }
         }
         if !store.aiAgreedHere {
             return store.s.aiAgreed.isEmpty ? ROUTE_NEED_CONSENT : ROUTE_NEW_DEST
