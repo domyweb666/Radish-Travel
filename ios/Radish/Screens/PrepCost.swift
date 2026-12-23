@@ -75,7 +75,10 @@ struct PrepCost: View {
     }
 
     private func estimateCard(_ trip: Trip) -> some View {
-        let label: String = "每人粗估" + (trip.flight != 0 ? "" : "（不含機票）")
+        // 沒資料的城市住宿、交通、門票都沒算，標題就要講只算了什麼
+        let scope: String =
+            trip.hasPack ? (trip.flight != 0 ? "" : "（不含機票）") : (trip.flight != 0 ? "（只算吃喝和機票）" : "（只算吃喝）")
+        let label: String = "每人粗估" + scope
         return Card {
             DomyText(label, .footnote, tone: .secondary)
             DomyText(costRange(trip, store.s.settings), .title1, numeric: true)

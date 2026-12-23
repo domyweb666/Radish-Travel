@@ -64,6 +64,9 @@ extension SceneUITestCase {
             if let top = tabBarTop() {
                 limit = min(limit, top - 8)
             }
+        } else if let top = noticeTop() {
+            // 半頁裡的提示條也會蓋住下緣
+            limit = min(limit, top - 8)
         }
         let keyboard: XCUIElement = app.keyboards.firstMatch
         if keyboard.exists && !keyboard.frame.isEmpty {
@@ -167,6 +170,13 @@ extension SceneUITestCase {
         let ok: Bool = placed(last.frame) && last.isHittable
         XCTAssertTrue(ok, "捲不到輸入框 \(id)", file: file, line: line)
         return last
+    }
+
+    /// 等打的字全部進到框裡。慢的機器上 typeText 回來時，字可能還沒打完；字真的掉了會停在這裡，寫出框裡剩什麼
+    func waitTyped(_ id: String, _ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let done: Bool = waitUntil(timeout: 60) { (self.fieldById(id).value as? String) == text }
+        let now: String = (fieldById(id).value as? String) ?? "讀不到"
+        XCTAssertTrue(done, "\(id) 打了「\(text)」，框裡是「\(now)」", file: file, line: line)
     }
 
     /// 打開鍵盤，截圖，確認分頁列沒有露在鍵盤上面、輸入框整個在鍵盤上面

@@ -46,8 +46,10 @@ class RadishUITestCase: XCTestCase {
 
     /// 開 app。reset 為 true 時從空白開始；重開看資料還在不在時傳 false。
     /// toTrip 傳 false 就不先切到「這趟」，停在 app 自己打開的那個分頁（測第一次打開在哪用）
-    func launch(reset: Bool = true, _ extra: [String] = [], toTrip: Bool = true) {
-        app.launchArguments = (reset ? ["-uitest-reset"] : []) + ["-uitest"] + extra
+    /// longNotice：提示條停 30 秒，慢的雲端機器才按得到「復原」。要測提示條自己收掉就傳 false，照正式的 8 秒
+    func launch(reset: Bool = true, _ extra: [String] = [], toTrip: Bool = true, longNotice: Bool = true) {
+        let base: [String] = (reset ? ["-uitest-reset"] : []) + ["-uitest"]
+        app.launchArguments = base + (longNotice ? ["-uitest-notice-long"] : []) + extra
         app.launch()
         if !toTrip { return }
         // 2026-12-10 起 app 打開在「今日」（沒有這趟時在「這趟」）。原本的測試都從「這趟」開始，先切過去
@@ -217,14 +219,24 @@ extension RadishUITestCase {
     }
 
     /// 分頁列的上緣。內容（不在半頁裡的）要在這上面才點得到。沒有分頁列回 nil。
-    /// 開一趟有一條釘在分頁列上方（start-bar：還沒填、幫我排），它也會蓋住內容：畫面上有它就回它的上緣
+    /// 開一趟有一條釘在分頁列上方（start-bar：還沒填、幫我排），它也會蓋住內容：畫面上有它就回它的上緣。提示條一樣
     func tabBarTop() -> CGFloat? {
-        guard let top = systemTabBarTop() else { return nil }
+        guard let bar = systemTabBarTop() else { return nil }
+        let top: CGFloat = min(bar, noticeTop() ?? bar)
         let pinned = app.descendants(matching: .any).matching(identifier: "start-bar").firstMatch
         guard pinned.exists else { return top }
         let frame = pinned.frame
         guard !frame.isEmpty, frame.minY.isFinite else { return top }
         return min(top, frame.minY)
+    }
+
+    /// 提示條的上緣，沒有提示條回 nil。被它蓋住的東西點下去會點到提示條
+    func noticeTop() -> CGFloat? {
+        let notice = app.descendants(matching: .any).matching(identifier: "notice-bar").firstMatch
+        guard notice.exists else { return nil }
+        let frame = notice.frame
+        guard !frame.isEmpty, frame.minY.isFinite else { return nil }
+        return frame.minY
     }
 
     /// 系統分頁列自己的上緣，不管上面有沒有釘東西

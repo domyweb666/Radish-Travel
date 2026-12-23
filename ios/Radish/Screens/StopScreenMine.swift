@@ -106,7 +106,8 @@ struct StopPhotoBlock: View {
                     tone: full ? .disabled : .strong, lines: 2, align: .center)
             }
             .padding(T.Space.s2)
-            .frame(width: edge, height: edge)
+            // 字放大時方塊跟著長，字才不會頂到虛線
+            .frame(minWidth: edge, minHeight: edge)
             .overlay(shape.strokeBorder(full ? C.fieldBorder : C.strong, style: dash))
             .contentShape(shape)
         }

@@ -30,6 +30,13 @@ final class AppStore {
     private static let noticeSeconds: Double = 8  // 提示停留時間，不是動畫
     /// 開著 VoiceOver 時停留多久：要先聽完那句，再一格一格滑到「復原」，8 秒來不及
     private static let noticeSecondsSpoken: Double = 30
+    /// 這一則要停多久。UI 測試帶 -uitest-notice-long 時跟 VoiceOver 一樣久：雲端機器查一次畫面要好幾秒，8 秒內按不到「復原」
+    private static var noticeStay: Double {
+        #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-uitest-notice-long") { return noticeSecondsSpoken }
+        #endif
+        return UIAccessibility.isVoiceOverRunning ? noticeSecondsSpoken : noticeSeconds
+    }
 
     private(set) var s = AppState()
     private(set) var ready = false
@@ -293,7 +300,7 @@ final class AppStore {
         withAnimation(Motion.transition) {
             notice = Notice(id: id, text: text, canUndo: undoable)
         }
-        let stay: Double = UIAccessibility.isVoiceOverRunning ? AppStore.noticeSecondsSpoken : AppStore.noticeSeconds
+        let stay: Double = AppStore.noticeStay
         noticeTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(stay))
             guard !Task.isCancelled else { return }

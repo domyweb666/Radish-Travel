@@ -203,6 +203,7 @@ final class AnyCityUITests: SceneUITestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8), "點了打字框，鍵盤沒有出來")
         // 最後按完成收鍵盤，候選才不會被蓋住
         fieldById("add-name").typeText("ramen\n")
+        waitTyped("add-name", "ramen")
         _ = waitUntil(timeout: 5) { !self.app.keyboards.firstMatch.exists }
         let rule: NSPredicate = NSPredicate(
             format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "add-hit-", "測試拉麵店")
@@ -314,7 +315,9 @@ final class AnyCityUITests: SceneUITestCase {
         fieldById("spend-krw").tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8), "點了金額格，鍵盤沒有出來")
         fieldById("spend-krw").typeText("300")
-        see("field-done").tap()
+        waitTyped("spend-krw", "300")
+        // 整格掛了 spend-krw，裡面那顆的識別碼會被它蓋掉，用字找
+        tapButton("收鍵盤")
         _ = waitUntil(timeout: 5) { !self.app.keyboards.firstMatch.exists }
         tapId("spend-add")
         let paid: XCUIElement = app.descendants(matching: .any).matching(
@@ -412,6 +415,7 @@ final class AnyCityUITests: SceneUITestCase {
         fieldById("stay-name").tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8), "點了住宿名稱，鍵盤沒有出來")
         fieldById("stay-name").typeText("Test Inn\n")
+        waitTyped("stay-name", "Test Inn")
         tapId("stay-name-only", inSheet: true)
         see("stay-remove")
         bring("stay-pick")

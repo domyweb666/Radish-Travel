@@ -492,6 +492,8 @@ struct TripDayPlan {
     var rows: [TripDayRow]
     /// 這天有幾站
     var stops: Int
+    /// 這一天列出來的有幾段路
+    let legs: Int
     /// 路上大約幾分鐘（只加算得出來的那幾段）
     var total: Int
     /// 有幾段算不出多遠（沒有位置的站前後那兩段）
@@ -507,7 +509,10 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan 
     var unknown: Int = 0
     // 每一站前面一段，最後一站後面再一段回住的地方
     let legCount: Int = stops.isEmpty ? 0 : stops.count + 1
+    // 別的城市還不知道住哪，頭尾兩段不列也不算，免得每天都有兩行距離不明
+    let knowsHome: Bool = homeSpot(settings, trip) != nil
     for i in 0..<legCount {
+        if !knowsHome && (i == 0 || i == legCount - 1) { continue }
         if i < legs.count, let l = legs[i] {
             total += l.min
         } else {
@@ -542,7 +547,7 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan 
         if sl.off == true { continue }
         for it in sl.items {
             let at: Int? = stops.firstIndex { (x: Found) -> Bool in x.it.id == it.id }
-            if let at {
+            if let at, at > 0 || knowsHome {
                 rows.append(legRow(at, at == 0 ? "從住的地方・" : ""))
             }
             rows.append(TripDayRow.stop(it: it, slot: sl, num: at.map { (i: Int) -> Int in i + 1 }))
@@ -551,20 +556,21 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan 
             rows.append(TripDayRow.blank(part: sl.part))
         }
     }
-    if !stops.isEmpty {
+    if !stops.isEmpty && knowsHome {
         rows.append(legRow(stops.count, "回住的地方・"))
     }
     if !after.isEmpty {
         rows.append(TripDayRow.off(title: "\(after.joined(separator: "、"))在路上", late: true))
     }
-    return TripDayPlan(rows: rows, stops: stops.count, total: total, unknown: unknown)
+    let shownLegs: Int = knowsHome ? legCount : max(0, stops.count - 1)
+    return TripDayPlan(rows: rows, stops: stops.count, legs: shownLegs, total: total, unknown: unknown)
 }
 
 /// 這一天清單最下面那一行：幾站、路上大約多久（估）。有算不出的段照實講有幾段；每一段都算不出就不寫分鐘。沒有站是 nil
 func tripDayTotalLine(_ plan: TripDayPlan) -> String? {
     if plan.stops == 0 { return nil }
-    let legs: Int = plan.stops + 1
-    if plan.unknown >= legs {
+    if plan.legs == 0 { return "\(plan.stops) 站" }
+    if plan.unknown >= plan.legs {
         return "\(plan.stops) 站・路上多遠都不知道，到時查地圖"
     }
     let known: String = "\(plan.stops) 站・路上大約 \(plan.total) 分鐘（估）"
@@ -588,6 +594,8 @@ struct TripDayMap: View {
     var body: some View {
         let stops: [Stop] = dayStops(trip, day).map { (x: Found) -> Stop in x.it }
         let points: [MapPoint] = dayMapPoints(trip, store.s.settings, stops)
+        // 別的城市空白的那天沒有路線可看，只留地圖
+        let noRoute: Bool = stops.isEmpty && !trip.hasPack
         return Button {
             sheets.open(.map(day: day))
         } label: {
@@ -596,14 +604,15 @@ struct TripDayMap: View {
                 city: trip.cityNow)
                 .allowsHitTesting(false)
                 .overlay(alignment: .topTrailing) {
-                    badge
+                    if !noRoute { badge }
                 }
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
+        .allowsHitTesting(!noRoute)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken(stops.count))
-        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(noRoute ? "第 \(day) 天的地圖，這天沒有排站" : spoken(stops.count))
+        .accessibilityAddTraits(noRoute ? AccessibilityTraits() : AccessibilityTraits.isButton)
         .accessibilityIdentifier("open-map")
     }
 

@@ -43,7 +43,9 @@ struct StopHeader: View {
         return "第 \(slot.day) 天・\(date)\(PART[need: slot.part])"
     }
 
-    private var placeLine: String {
+    /// 自己加的站下面有「自己加的」小標籤，這裡只寫哪一帶；不知道哪一帶就不畫這行，不重複講
+    private var placeLine: String? {
+        if it.mine == true { return it.a == nil ? nil : areaOf(it) }
         return "\(areaOf(it))・\(kindName(it))"
     }
 
@@ -53,7 +55,9 @@ struct StopHeader: View {
                 CatIcon(it)
                 VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
                     DomyText(dayLine, .subheadline, tone: .secondary)
-                    DomyText(placeLine, .subheadline, tone: .secondary)
+                    if let placeLine {
+                        DomyText(placeLine, .subheadline, tone: .secondary)
+                    }
                 }
                 .fillLeading()
                 .accessibilityElement(children: .combine)
