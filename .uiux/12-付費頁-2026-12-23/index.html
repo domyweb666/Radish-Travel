@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>付費頁草稿：這趟通行證</title>
+<style>
+:root{--canvas:#F7F4EC;--surface:#FFF;--muted:#EFEBE3;--line:#E5E1D8;--t1:#1D1D1F;--t2:#66666D;--accent:#B5501B;--on:#FFF;--strong:#96400F;--soft:#F8E2D2;--red:#C4372C}
+.dark{--canvas:#14130F;--surface:#1C1C1E;--muted:#2C2C2E;--line:#38383A;--t1:#F5F5F7;--t2:#A1A1A8;--accent:#F0A064;--on:#3A1A04;--strong:#F7BE93;--soft:#40281A;--red:#FF6B5E}
+*{box-sizing:border-box}
+body{margin:0;background:#E9E6DF;color:#1D1D1F;font:16px/1.6 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+main{max-width:1320px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:28px;line-height:1.3;margin:0 0 8px}
+h2{font-size:22px;line-height:1.4;margin:48px 0 4px}
+main>p{margin:0 0 20px;max-width:760px;color:#55555B}
+.row{display:flex;flex-wrap:wrap;gap:32px}
+figure{margin:0;width:393px;max-width:100%}
+figcaption{padding:0 4px 12px;font-size:15px;min-height:84px}
+figcaption b{display:block;font-size:17px}
+.phone{width:393px;max-width:100%;height:852px;border-radius:44px;overflow:hidden;background:var(--canvas);color:var(--t1);display:flex;flex-direction:column;padding:59px 0 34px;border:1px solid #CFCABF}
+.nav{height:44px;display:flex;align-items:center;justify-content:flex-end;padding:0 12px;flex:none}
+.x{width:44px;height:44px;border:0;border-radius:22px;background:none;display:grid;place-items:center;color:var(--t1);padding:0}
+.x span{width:32px;height:32px;border-radius:16px;background:var(--muted);display:grid;place-items:center}
+.body{flex:1;padding:8px 20px 0;overflow:hidden}
+.why{font-size:15px;line-height:22px;color:var(--t2);margin:0 0 8px}
+.title{font-size:28px;line-height:36px;font-weight:700;margin:0}
+.sub{font-size:17px;line-height:25px;margin:8px 0 20px}
+.card{background:var(--surface);border-radius:20px;padding:4px 16px}
+.item{display:flex;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.ic{width:36px;height:36px;border-radius:12px;background:var(--soft);color:var(--strong);display:grid;place-items:center;flex:none}
+.item b{display:block;font-size:17px;line-height:24px;font-weight:600}
+.item small{display:block;font-size:15px;line-height:21px;color:var(--t2)}
+.free{font-size:15px;line-height:22px;color:var(--t2);margin:20px 0 0}
+.foot{padding:12px 20px 0;flex:none}
+.once{font-size:15px;line-height:22px;color:var(--t2);text-align:center;margin:0 0 12px}
+.err{font-size:15px;line-height:22px;color:var(--red);text-align:center;margin:0 0 12px}
+.btn{display:block;width:100%;height:52px;border:0;border-radius:26px;background:var(--accent);color:var(--on);font-family:inherit;font-weight:600;font-size:17px}
+.quiet{display:block;width:100%;height:44px;margin-top:8px;border:0;background:none;color:var(--strong);font-family:inherit;font-size:17px}
+.tiny{display:block;margin:0 auto;height:44px;padding:0 12px;border:0;background:none;color:var(--t2);font-family:inherit;font-size:15px}
+.cmp{width:100%;border-collapse:collapse;font-size:15px;line-height:21px}
+.cmp th,.cmp td{padding:11px 0;border-top:1px solid var(--line);text-align:center;width:72px}
+.cmp tr:first-child th{border-top:0}
+.cmp th:first-child,.cmp td:first-child{text-align:left;width:auto}
+.cmp .p{color:var(--strong);font-weight:600}
+.cmp .no{color:var(--t2)}
+.big{font-size:34px;line-height:41px;font-weight:700;margin:0 0 20px}
+.say{max-width:290px;padding:12px 16px;border-radius:20px;font-size:17px;line-height:25px;margin:0 0 12px}
+.me{background:var(--soft);margin-left:auto}
+.ai{background:var(--surface)}
+.box{background:var(--surface);border-radius:20px;padding:16px}
+.box p{margin:0 0 12px;font-size:15px;line-height:22px}
+.half{height:44px;border:0;border-radius:22px;padding:0 20px;background:var(--accent);color:var(--on);font-family:inherit;font-weight:600;font-size:16px}
+.input{margin-top:12px;height:48px;border-radius:24px;background:var(--muted);padding:0 16px;display:flex;align-items:center;font-size:17px}
+.toast{background:var(--t1);color:var(--canvas);border-radius:16px;padding:12px 16px;font-size:15px;line-height:22px;margin:0 0 12px}
+.t{width:100%;max-width:980px;border-collapse:collapse;background:#FFF;border-radius:16px;overflow:hidden;margin-top:16px}
+.t th,.t td{text-align:left;padding:12px 16px;border-top:1px solid #E5E1D8;vertical-align:top}
+.t tr:first-child th{border-top:0;background:#EFEBE3}
+</style>
+</head>
+<body>
+<main>
+<h1>付費頁草稿：這趟通行證</h1>
+<p>2026-12-23。先選方向 A 或 B，再看最下面的承諾句，逐句回「可以」或「改成⋯」。畫面上的 NT$120 是示意，做進 app 後顯示 Apple 回傳的價格。行程是範例。</p>
+
+<h2>先選方向</h2>
+<p>兩個都是從「AI 句數用完」點進來。推薦 A：字少，付款前要知道的都在第一眼。</p>
+<div class="row" id="pick"></div>
+
+<h2>前後的畫面</h2>
+<p>點進去之前、買好之後、沒買成的時候。三個都用方向 A 畫，選 B 也是同一套。</p>
+<div class="row" id="flow"></div>
+
+<h2>承諾句，請逐句回</h2>
+<table class="t">
+<tr><th>#</th><th>畫面上的字</th><th>寫了就要做到</th></tr>
+<tr><td>1</td><td>付一次，不會自動續扣</td><td>以後不能把這張改成訂閱</td></tr>
+<tr><td>2</td><td>只算這一趟，改日期不用再買</td><td>改期到明年也要能用</td></tr>
+<tr><td>3</td><td>可以再問 100 句，有回答才算</td><td>AI 沒回、回到一半斷掉都不扣</td></tr>
+<tr><td>4</td><td>不買也可以照看、照改這趟，沒網路也看得到</td><td>離線和手動改以後不能拿去收費</td></tr>
+</table>
+
+<h2>買的時候會遇到的狀況</h2>
+<table class="t">
+<tr><th>狀況</th><th>按鈕上面那行字</th></tr>
+<tr><td>價格還沒讀到</td><td>價格還沒讀到，點一下重試。（這時按鈕是「重試」，不會跳付款）</td></tr>
+<tr><td>自己按取消</td><td>什麼都不說，留在原頁</td></tr>
+<tr><td>付款失敗</td><td>這次沒有買成，沒有扣款。可以再試一次。</td></tr>
+<tr><td>等家長核准</td><td>還沒扣款，等家長核准。核准後這趟就能用。</td></tr>
+<tr><td>手機關掉了購買</td><td>沒有扣款。這台手機關掉了 App 內購買，要到「螢幕使用時間」打開。</td></tr>
+<tr><td>交易驗證不過</td><td>沒有完成購買。如果已經扣款，按「找回購買」。</td></tr>
+<tr><td>找不到購買紀錄</td><td>這個 Apple 帳號沒有買過。用別的帳號買的，先到 App Store 換成那個帳號再試。</td></tr>
+</table>
+
+<h2>還沒解決的</h2>
+<p>換手機怎麼拿回通行證，要先做技術驗證。驗過之前，付費頁不寫「換手機也能用」，「找回購買」也只是先留位置。</p>
+</main>
+<script>
+const svg=d=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const I={chat:'M4 5h16v11H9l-5 4z',rain:'M4 12a8 8 0 0 1 16 0zM12 12v6a2 2 0 0 0 4 0M12 4V3',paste:'M8 5H6v16h12V5h-2M8 3h8v4H8zM9 12h6M9 16h6',print:'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z',x:'M7 7l10 10M17 7L7 17'};
+const nav=`<div class="nav"><button class="x" aria-label="關閉"><span>${svg(I.x)}</span></button></div>`;
+const item=(i,b,s)=>`<div class="item"><span class="ic">${svg(I[i])}</span><div><b>${b}</b><small>${s}</small></div></div>`;
+const foot=err=>`<div class="foot">${err?`<p class="err">${err}</p>`:'<p class="once">付一次，不會自動續扣</p>'}<button class="btn">購買 NT$120</button><button class="quiet">先不用</button><button class="tiny">找回購買</button></div>`;
+const A=err=>nav+`<div class="body"><p class="why">這趟的 AI 句數用完了</p><h3 class="title">這趟通行證</h3><p class="sub">只算「首爾 5 天」這一趟，改日期不用再買。</p><div class="card">${item('chat','可以再問 AI 100 句','有回答才算')}${item('rain','下雨換室內','一次換好那天的戶外站')}${item('paste','貼上現成行程','貼文字，轉成這趟的站')}${item('print','大字版 PDF','給爸媽看，可以列印')}</div><p class="free">不買也可以照看、照改這趟，沒網路也看得到。</p></div>`+foot(err);
+const r=(n,f,p)=>`<tr><td>${n}</td><td class="${f==='—'?'no':''}">${f}</td><td class="p">${p}</td></tr>`;
+const B=nav+`<div class="body"><p class="why">這趟的 AI 句數用完了</p><h3 class="title">這趟通行證</h3><p class="sub">只算「首爾 5 天」這一趟，改日期不用再買。</p><div class="card"><table class="cmp"><tr><th></th><th>免費</th><th class="p">通行證</th></tr>${r('排行程、手動改','有','有')}${r('沒網路也看得到','有','有')}${r('訂票提醒、末班車','有','有')}${r('問 AI','20 句','再 100 句')}${r('下雨換室內','—','有')}${r('貼上現成行程','—','有')}${r('大字版 PDF','—','有')}</table></div></div>`+foot();
+const ask=(mid,end)=>`<div class="nav"></div><div class="body"><h3 class="big">問 AI 旅程</h3><p class="say me">第 3 天想輕鬆一點</p><p class="say ai">把下午的北村拿掉了，放進下次再來。第 3 天剩三站。</p>${mid}</div><div class="foot">${end}</div>`;
+const typed='<div class="input">第 4 天晚上想吃烤肉</div>';
+const before=ask('',`<div class="box"><p>這趟的 AI 句數用完了。手機做得到的照樣改，打的字留著。</p><button class="half">看通行證</button></div>${typed}`);
+const after=ask('',`<p class="toast">買好了。這趟可以再問 100 句。</p>${typed}`);
+const fig=(t,s,h,d)=>`<figure><figcaption><b>${t}</b>${s}</figcaption><div class="phone ${d||''}">${h}</div></figure>`;
+pick.innerHTML=fig('A　只講買了多什麼（推薦）','代價：免費有哪些只用一行帶過，想逐項比的人要自己想。',A())+fig('B　免費和通行證並排','代價：字多一倍，第一眼像規格表。',B)+fig('A 的深色','同一頁，手機開深色模式時。',A(),'dark');
+flow.innerHTML=fig('1　句數用完','打的字留著。他自己按「看通行證」才會打開付費頁。',before)+fig('2　買好了','回到原本的地方，那句還在，送不送由他按。',after)+fig('3　沒買成','第一句先講有沒有扣款，寫在按鈕上面。',A('這次沒有買成，沒有扣款。可以再試一次。'));
+</script>
+</body>
+</html>
