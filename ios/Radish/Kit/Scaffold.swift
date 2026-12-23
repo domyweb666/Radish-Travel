@@ -11,7 +11,8 @@ private let noticeHeight: CGFloat = T.Size.touch
 
 /// 分頁裡捲動內容底部要留的空間。系統分頁列已經把自己的高度算進安全區（內容不會被它蓋住），
 /// 這裡只留提示條的位置：提示條貼在分頁列上方 12，捲到底時最後一塊停在提示條上面再空 12，
-/// 「復原」不會疊在頁底的按鈕上（改版研究第 8 項、R27）。原本懸浮列時是 92
+/// 「復原」不會疊在頁底的按鈕上（改版研究第 8 項、R27）。原本懸浮列時是 92。
+/// 這是一行提示條的位置；提示條折成好幾行時照量到的高度留（NoticeStage.room）
 let tabBarClearance: CGFloat = noticeHeight + T.Space.s3 + T.Space.s3
 
 /// 整頁內容的代號：再點一次分頁時捲回這裡
@@ -44,6 +45,11 @@ struct Screen<Actions: View, Content: View>: View {
     @Environment(Nav.self) private var nav: Nav?
     @Environment(\.shellTab) private var shellTab: TabKey?
 
+    /// 頁底要留多少：平常留一行提示條的位置，提示條比較高的時候照它真的高度
+    private var bottomRoom: CGFloat {
+        return max(tabBarClearance, NoticeStage.shared.room(shellTab))
+    }
+
     init(
         _ title: String, scrollTo: String? = nil, scrollAnchor: UnitPoint = .center,
         onScrollPhase: ((ScrollPhase) -> Void)? = nil,
@@ -73,7 +79,7 @@ struct Screen<Actions: View, Content: View>: View {
                 }
                 .padding(.top, T.Space.s2)
                 .padding(.horizontal, T.Size.screenMargin)
-                .padding(.bottom, tabBarClearance)
+                .padding(.bottom, bottomRoom)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .id(screenTop)
             }
@@ -346,8 +352,24 @@ final class NoticeStage {
     static let shared: NoticeStage = NoticeStage()
     /// Notice.id。nil 是沒有半頁在顯示
     var inSheet: Int?
+    /// 每個分頁的提示條量到多高。沒有提示條的分頁不在裡面
+    private var heights: [TabKey: CGFloat] = [:]
 
     private init() {}
+
+    /// 這個分頁的捲動內容底部要讓出多少：提示條的高度，加上下各 12。沒有提示條是 0
+    func room(_ tab: TabKey?) -> CGFloat {
+        guard let tab, let height = heights[tab] else { return 0 }
+        return height + T.Space.s3 + T.Space.s3
+    }
+
+    /// NoticeBar 回報。nil 是提示條收掉了
+    func report(_ tab: TabKey, _ height: CGFloat?) {
+        if heights[tab] == height { return }
+        withAnimation(Motion.transition) {
+            heights[tab] = height
+        }
+    }
 }
 
 /// 提示條的樣子，外殼和半頁共用
@@ -401,10 +423,18 @@ struct NoticeBar: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            if nav.tab == tab, let notice = store.notice, NoticeStage.shared.inSheet != notice.id {
+            if let notice = shown {
                 NoticeCard(notice: notice) {
                     store.dismissNotice()
                     store.undo()
+                }
+                // 回報量到的高度，頁底照這個讓出來（NoticeStage.room）
+                .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.height } action: { (h: CGFloat) in
+                    NoticeStage.shared.report(tab, h)
+                }
+                .onDisappear {
+                    // 前一則淡出時下一則可能已經在了，那就不清
+                    if shown == nil { NoticeStage.shared.report(tab, nil) }
                 }
                 .padding(.horizontal, T.Size.screenMargin)
                 .padding(.bottom, bottom)
@@ -412,6 +442,12 @@ struct NoticeBar: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+    }
+
+    /// 這個分頁現在要畫的那一則。別的分頁、半頁接手的不畫
+    private var shown: Notice? {
+        guard nav.tab == tab, let notice = store.notice, NoticeStage.shared.inSheet != notice.id else { return nil }
+        return notice
     }
 
     /// 這一頁最下面有沒有講的那一列：問 AI 分頁最上層、有這趟的時候（AskScreen 照這個放 TalkBar）
@@ -475,6 +511,15 @@ private struct SheetNotice: View {
                 }
                 .padding(.horizontal, T.Size.screenMargin)
                 .padding(.vertical, T.Space.s3)
+                .frame(maxWidth: .infinity)
+                // 這一條有底色，捲到底下的內容不會從提示條旁邊露出半截；上緣淡出，不會一刀切。
+                // 捲動內容讓出的就是這一條的高度，往下捲都看得到
+                .background(C.canvas)
+                .overlay(alignment: .top) {
+                    CanvasFade()
+                        .rotationEffect(.degrees(180))
+                        .offset(y: -T.Space.s4)
+                }
                 .transition(.opacity)
             }
         }

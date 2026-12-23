@@ -181,7 +181,8 @@ struct PickerRow<MenuItems: View>: View {
                         .foregroundStyle(C.strong)
                 }
                 .padding(.horizontal, T.Space.s3)
-                .frame(height: T.Size.pickerHeight)
+                .controlPad()
+                .frame(minHeight: T.Size.pickerHeight)
                 .background(C.soft, in: Capsule())
                 .frame(minHeight: T.Size.touch)
                 .contentShape(Rectangle())

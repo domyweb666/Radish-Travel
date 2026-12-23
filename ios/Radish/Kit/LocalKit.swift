@@ -103,8 +103,11 @@ struct Chip: View {
         } label: {
             DomyText(label, .callout, tone: tone, lines: 1)
                 .padding(.horizontal, T.Space.s4)
+                .controlPad()
                 .frame(minHeight: T.Size.buttonCompact)
                 .background(fill, in: Capsule())
+                // 換行排的兩排之間靠這裡的空，字放大長高之後才不會黏在一起
+                .padding(.vertical, T.Space.s1)
                 .frame(minHeight: T.Size.touch)
                 .contentShape(Rectangle())
         }
@@ -134,9 +137,11 @@ struct EntryChip: View {
                 DomyText(label, .subheadline, weight: .semibold, lines: 1)
             }
             .padding(.horizontal, T.Space.s4 - T.Space.s1 / 2)
+            .controlPad()
             .frame(minHeight: T.Size.buttonCompact)
             .background(C.surface, in: Capsule())
             .overlay(Capsule().strokeBorder(C.separator, lineWidth: T.Size.hairline))
+            .padding(.vertical, T.Space.s1)
             .frame(minHeight: T.Size.touch)
             .contentShape(Rectangle())
         }

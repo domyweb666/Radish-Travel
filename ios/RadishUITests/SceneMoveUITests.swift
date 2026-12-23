@@ -126,6 +126,20 @@ final class SceneMoveUITests: SceneUITestCase {
         shot("更多-往下捲")
     }
 
+    func test65深色大字_更多() {
+        openScene(
+            "plan",
+            ["-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        toTop()
+        see("open-more").tap()
+        see("more-add")
+        pause()
+        shot("深色大字-更多")
+        bring("more-trips", inSheet: true)
+        pause()
+        shot("深色大字-更多-往下捲")
+    }
+
     /* ---------- 移站碰到休館、時段不開 ---------- */
 
     func test32移到休館那天() {

@@ -499,15 +499,17 @@ private struct BookCard: View {
 
     /* ---------- 左邊：圓圈 ---------- */
 
-    /// 圓圈和下面的字。上面留白讓圓圈跟右邊站名第一行對齊，字放大也不會貼到卡片上緣
+    /// 圓圈和下面的字。上面留白讓圓圈跟右邊站名第一行對齊，字放大也不會貼到卡片上緣。
+    /// 左邊照卡片內距 16；右邊 4 加站名那一格的 8 是 12，字放大把這格撐寬時也不會貼到日期
     private var markFace: some View {
         VStack(spacing: T.Space.s1) {
             CheckCircle(checked: marked)
             DomyText(marked ? "訂好了" : "標訂好", .caption, tone: .secondary, lines: 1)
         }
         .padding(.vertical, T.Space.s2)
-        .frame(minWidth: T.Space.s12, minHeight: BookCard.markHeight, alignment: .top)
-        .padding(.leading, T.Space.s2)
+        .padding(.leading, T.Space.s4)
+        .padding(.trailing, T.Space.s1)
+        .frame(minWidth: T.Space.s12 + T.Space.s2, minHeight: BookCard.markHeight, alignment: .top)
     }
 
     private var markButton: some View {

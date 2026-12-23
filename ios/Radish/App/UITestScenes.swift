@@ -107,6 +107,8 @@
             case "book-recheck": return checked(noBookTrip(from: 3), all: true)
             // 出發前任務線（2026-12-21）：明天出發、什麼都還沒打勾；同一趟全部辦好了，抵達那天、第 2 天、最後一天、回來後
             case "prep-eve": return eveTrip()
+            // 入境卡官網停用剛結束那幾天到（公告到 2027/1/6，到 1/9 為止算剛恢復）。固定日期，過了就沒有這種畫面
+            case "card-retry": return cardRetryTrip()
             case "ready-arrive": return onDay(checked(bookTrip(), all: true), 1)
             case "ready-next": return onDay(checked(bookTrip(), all: true), 2)
             case "ready-last": return onDay(checked(bookTrip(), all: true), 5)
@@ -320,6 +322,13 @@
         private static func eveTrip() -> AppState {
             var d: AppState = start()
             d.trip = makeTrip(1, 5, d.settings)
+            return d
+        }
+
+        /// 2027-01-09 到：入境卡官網公告恢復的第三天
+        private static func cardRetryTrip() -> AppState {
+            var d: AppState = start()
+            d.trip = tripOn("2027-01-09", 5, d.settings)
             return d
         }
 

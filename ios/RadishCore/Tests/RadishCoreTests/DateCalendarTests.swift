@@ -45,6 +45,13 @@ final class DateCalendarTests: XCTestCase {
         XCTAssertEqual(fmtDayFar("2025-05-01", today: "2026-12-20"), "2025/5/1（四）")
     }
 
+    /// 去過的地方那幾列：跟今天不同年才寫年份，不看差幾天
+    func test不同年才寫年份() {
+        XCTAssertEqual(fmtDayYear("2025-11-18", today: "2026-12-23"), "2025/11/18（二）")
+        XCTAssertEqual(fmtDayYear("2026-01-01", today: "2026-12-23"), "1/1（四）")
+        XCTAssertEqual(fmtDayYear("2026-12-31", today: "2027-01-01"), "2026/12/31（四）")
+    }
+
     func test通知的時間寫明是西元早上九點() throws {
         let when: DateComponents = try XCTUnwrap(reminderTime("2026-11-24"))
         XCTAssertEqual(when.calendar?.identifier, Calendar.Identifier.gregorian)

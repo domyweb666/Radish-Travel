@@ -1,5 +1,5 @@
 // 去過的地方（設計稿 QC-0013 C 組「去過 2」）：上面一張地圖卡，每個去過的城市一顆蘿蔔，去越多趟越大；
-// 下面照國家、城市分，列出每一趟（左邊只寫趟名，右邊「11/1（日）・10 站」），點了打開去過的那一趟。
+// 下面照國家、城市分，列出每一趟（左邊只寫趟名，右邊「11/1（日）・10 站」，不是今年的前面加年份），點了打開去過的那一趟。
 // 2026-12-15 起去過的趟只列在這裡，我的旅行不再放一份。2026-12-11 多米：先照預想的做。
 // 地圖用系統的 Apple 地圖，不另外放國界資料（「去過 3」整國上色要國界資料，之後再說）。
 // 算「去過」的跟 RadishCore 的 worldOf 一樣：收起來的旅行，加上現在這趟已經拔起來的站。
@@ -99,7 +99,7 @@ struct WorldScreen: View {
 
     private func tripValue(_ t: WorldTrip) -> String {
         var bits: [String] = []
-        if let start = t.start, !start.isEmpty { bits.append(fmtDay(start)) }
+        if let start = t.start, !start.isEmpty { bits.append(fmtDayYear(start, today: store.today)) }
         bits.append("\(t.stops) 站")
         return bits.joined(separator: "・")
     }

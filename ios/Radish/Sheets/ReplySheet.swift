@@ -376,7 +376,10 @@ struct TalkConsent: View {
                 }
             }
             .padding(.top, T.Space.s1)
-            HStack(spacing: T.Space.s2) {
+            // 最後一列到按鈕 20，按鈕不黏在清單上
+            .padding(.bottom, T.Space.s5 - T.Space.s3)
+            // 字放大到並排放不下就一顆一列，「同意並送出」不會被切掉
+            PairLayout(spacing: T.Space.s2) {
                 DomyButton("先不要", variant: .secondary, fullWidth: true) {
                     store.talkDecline()
                     onDecline()

@@ -215,6 +215,8 @@ final class FlowUITests: RadishUITestCase {
 
         // 2026-12-10 起檢查這趟、須知、代購、花費收在「旅程須知」分頁
         openGuide("檢查這趟")
+        // 分段鈕的白底是淡入的，馬上截會拍到一半
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
         shot("檢查這趟")
         scrollShots("檢查這趟", count: 2)
         scrollUp()
@@ -222,6 +224,7 @@ final class FlowUITests: RadishUITestCase {
         openGuide("須知")
         for part in ["在當地", "按天", "回程"] {
             tapButton(part)
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
             shot("須知-\(part)")
             scrollShots("須知-\(part)", count: 1)
             scrollUp()

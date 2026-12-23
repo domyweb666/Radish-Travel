@@ -6,6 +6,7 @@
 import Foundation
 import Observation
 import SwiftUI
+import UIKit
 
 struct Notice: Equatable {
     let id: Int
@@ -27,6 +28,8 @@ final class AppStore {
     nonisolated static let fileName = "radish-travel-v1.json"
     private static let undoMax = 20
     private static let noticeSeconds: Double = 8  // 提示停留時間，不是動畫
+    /// 開著 VoiceOver 時停留多久：要先聽完那句，再一格一格滑到「復原」，8 秒來不及
+    private static let noticeSecondsSpoken: Double = 30
 
     private(set) var s = AppState()
     private(set) var ready = false
@@ -290,8 +293,9 @@ final class AppStore {
         withAnimation(Motion.transition) {
             notice = Notice(id: id, text: text, canUndo: undoable)
         }
+        let stay: Double = UIAccessibility.isVoiceOverRunning ? AppStore.noticeSecondsSpoken : AppStore.noticeSeconds
         noticeTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(AppStore.noticeSeconds))
+            try? await Task.sleep(for: .seconds(stay))
             guard !Task.isCancelled else { return }
             self?.clearNotice(id)
         }

@@ -398,10 +398,13 @@ struct StartTrip: View {
     private var firstCard: some View {
         Card {
             DomyText("第一次排，多問四題（可以不選）", .headline)
-            purposeGroup
-            paceGroup
-            leanGroup
-            likesGroup
+            // 題跟題 20，比題目裡面的空大，一天排多少那句才看得出是上一題的
+            VStack(alignment: .leading, spacing: T.Space.s5) {
+                purposeGroup
+                paceGroup
+                leanGroup
+                likesGroup
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("start-first")
@@ -430,6 +433,8 @@ struct StartTrip: View {
                 }
             }
             DomyText("\(PACE_TEXT[need: shownPace].note)。", .footnote, tone: .secondary)
+                // 膠囊下面本來就有 4 的點擊空間，扣掉才是 8
+                .padding(.top, -T.Space.s1)
         }
     }
 

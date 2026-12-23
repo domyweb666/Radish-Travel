@@ -15,8 +15,8 @@ final class StopQCUITests: RadishUITestCase {
 
     /* ---------- 找、捲、點（照 SceneUITests） ---------- */
 
-    private func openScene(_ scene: String) {
-        launch(reset: true, ["-uitest-scene", scene])
+    private func openScene(_ scene: String, _ extra: [String] = []) {
+        launch(reset: true, ["-uitest-scene", scene] + extra)
         seeTabBar(timeout: 40)
     }
 
@@ -136,8 +136,8 @@ final class StopQCUITests: RadishUITestCase {
     }
 
     /// 開第 2 天的景福宮那一頁
-    private func openPalace() {
-        openScene("checked")
+    private func openPalace(_ extra: [String] = []) {
+        openScene("checked", extra)
         tapId("day-tab-2")
         pause()
         tapId("stop-row-p0")
@@ -169,6 +169,19 @@ final class StopQCUITests: RadishUITestCase {
         see("stop-leg-step-0")
         pause()
         shot("一站-地鐵怎麼搭")
+    }
+
+    func test03深色大字_怎麼搭() {
+        openPalace([
+            "-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
+        ])
+        bring("stop-leg").tap()
+        bring("stop-leg-step-0")
+        pause()
+        shot("深色大字-地鐵怎麼搭")
+        drag(0.66, 0.4)
+        pause()
+        shot("深色大字-地鐵怎麼搭-往下捲")
     }
 
     func test02在這裡花的_韓元台幣_刪掉再復原() {

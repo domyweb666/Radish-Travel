@@ -117,6 +117,13 @@ func fmtDayFar(_ iso: String, today: String) -> String {
     return "\(isoParts(iso).y)/\(fmtDay(iso))"
 }
 
+/// 跟今天不同年寫成「2025/11/18（二）」，同一年跟 fmtDay 一樣。去過的趟用：隔幾年的列在一起，要分得出是哪一年
+func fmtDayYear(_ iso: String, today: String) -> String {
+    let year: Int = isoParts(iso).y
+    if year == isoParts(today).y { return fmtDay(iso) }
+    return "\(year)/\(fmtDay(iso))"
+}
+
 /// 這個月的格子：前面補空格，每格是 ISO 日期或 nil
 func monthGrid(_ year: Int, _ month: Int) -> [String?] {
     let first: Int = daysFromCivil(year, month, 1)

@@ -231,7 +231,8 @@ struct AskScreen: View {
                             keyCard
                         }
                     }
-                    Color.clear.frame(height: 0).id(ASK_END)
+                    // 提示條浮在講的那一列上面：在的時候讓出它的高度，最後一則捲得上來
+                    Color.clear.frame(height: NoticeStage.shared.room(.ask)).id(ASK_END)
                 }
                 .padding(.horizontal, T.Size.screenMargin)
                 .padding(.vertical, T.Space.s2)

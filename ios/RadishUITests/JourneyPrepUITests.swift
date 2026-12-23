@@ -126,4 +126,35 @@ final class JourneyPrepUITests: SceneUITestCase {
         pause()
         shot("深色大字-最後一天")
     }
+
+    /* ---------- 入境卡官網剛恢復那幾天到 ---------- */
+
+    /// 場景 card-retry 固定 2027-01-09 到。過了那幾天就沒有這種畫面，跳過
+    private func openCardRetry(_ extra: [String] = []) throws {
+        let parts: DateComponents = DateComponents(year: 2027, month: 1, day: 8)
+        let last: Date = try XCTUnwrap(Calendar(identifier: .gregorian).date(from: parts))
+        try XCTSkipIf(Date() >= last, "入境卡剛恢復的那幾天過了")
+        openScene("card-retry", extra)
+        openGuide("檢查這趟")
+        bring("check-next")
+    }
+
+    func test13入境卡剛恢復() throws {
+        try openCardRetry()
+        pause()
+        shot("入境卡剛恢復-先辦這幾件")
+        let row: XCUIElement = bring("check-c1")
+        XCTAssertTrue(row.label.contains("再試線上填"), "入境卡那一列沒有講之後再試：\(row.label)")
+        pause()
+        shot("入境卡剛恢復-要辦的事")
+    }
+
+    func test14深色大字_入境卡剛恢復() throws {
+        try openCardRetry(bigDark)
+        pause()
+        shot("深色大字-入境卡剛恢復-先辦這幾件")
+        bring("check-c1")
+        pause()
+        shot("深色大字-入境卡剛恢復-要辦的事")
+    }
 }

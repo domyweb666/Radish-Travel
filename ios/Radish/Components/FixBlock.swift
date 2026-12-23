@@ -72,6 +72,8 @@ struct FixBlock: View {
                         .fixBlockId(actionId)
                     sourceText
                 }
+                // 上面的字到按鈕 12
+                .padding(.top, T.Space.s3 - T.Space.s2)
             } else {
                 sourceText
             }

@@ -276,9 +276,11 @@ private struct NearbyCard: View {
             }
             .padding(.horizontal, T.Space.s4)
             .frame(maxWidth: .infinity)
-            .frame(height: T.Size.buttonCompact)
+            .controlPad()
+            .frame(minHeight: T.Size.buttonCompact)
             .background(C.surfaceMuted, in: Capsule())
             .controlFrame(Capsule())
+            .padding(.vertical, T.Space.s1)
             .frame(minHeight: T.Size.touch)
             .contentShape(Rectangle())
         }

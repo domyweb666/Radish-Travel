@@ -72,6 +72,51 @@ final class SceneAskUITests: SceneUITestCase {
         consent("endpoint", "同意-後端")
     }
 
+    /* ---------- 深色大字 ---------- */
+
+    private let bigDark: [String] = [
+        "-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
+    ]
+
+    /// 對話裡往下捲到點得到。bring 只避開分頁列，這裡還有講的那一列蓋在上面
+    private func reach(_ id: String) -> XCUIElement {
+        let element: XCUIElement = see(id)
+        for _ in 0..<8 where !element.isHittable {
+            drag(0.5, 0.3)
+            pause(0.5)
+        }
+        return element
+    }
+
+    private func consentBig(_ dest: String, _ title: String) {
+        openScene("plan", ["-uitest-dest", dest, "-uitest-ai", "fail"] + bigDark)
+        openAsk()
+        reach("chat-hint-1").tap()
+        see("chat-consent-where")
+        pause()
+        shot("深色大字-" + title)
+        let yes: XCUIElement = reach("chat-consent")
+        pause()
+        shot("深色大字-" + title + "-按鈕")
+        XCTAssertTrue(yes.isHittable, "大字時「同意並送出」捲不到")
+    }
+
+    func test48深色大字_同意電腦CLI() {
+        consentBig("bridge", "同意-電腦CLI")
+    }
+
+    func test49深色大字_同意後端() {
+        consentBig("endpoint", "同意-後端")
+    }
+
+    func test50深色大字_句數用完() {
+        openScene("quota", ["-uitest-dest", "endpoint", "-uitest-agreed"] + bigDark)
+        openAsk()
+        see("chat-hold")
+        pause()
+        shot("深色大字-句數用完")
+    }
+
     /* ---------- 沒接 AI：說法卡都是手機做得成的（2026-12-15） ---------- */
 
     /// 出發前、沒接 AI：列的是手機做得成的幾句，點第一張，回的那則接在對話裡

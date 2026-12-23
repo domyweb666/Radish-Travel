@@ -5,7 +5,7 @@ import SwiftUI
 
 struct PackDateRow: View {
     private var text: String {
-        return PackUpdate.shared.waiting ? "有新的，下次打開 app 換上" : "\(packMade()) 的"
+        return PackUpdate.shared.waiting ? "有新的，下次打開 app 換上" : "\(factYearDay(packMade())) 的"
     }
 
     var body: some View {

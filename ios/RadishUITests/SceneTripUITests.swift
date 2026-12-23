@@ -212,6 +212,22 @@ final class SceneTripUITests: SceneUITestCase {
 
     /* ---------- 大字 ---------- */
 
+    func test55深色大字_下次要記得什麼() {
+        openScene(
+            "done",
+            ["-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        bring("next-time-pace")
+        pause()
+        shot("深色大字-下次要記得-選項")
+        bring("next-time-same")
+        pause()
+        shot("深色大字-下次要記得-選項-往下")
+        tapId("next-time-pace")
+        see("next-time-done")
+        pause()
+        shot("深色大字-下次要記得-答過")
+    }
+
     func test20大字級的這趟() {
         openScene(
             "trip", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"])

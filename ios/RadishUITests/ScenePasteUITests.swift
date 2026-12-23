@@ -39,4 +39,30 @@ final class ScenePasteUITests: SceneUITestCase {
         XCTAssertTrue(waitUntil(timeout: 10) { !self.byId("stop-row-p0").exists }, "復原之後貼的站還在")
         XCTAssertTrue(byId("stop-row-p29").exists, "復原把原本的站弄不見了")
     }
+
+    func test92深色大字_貼行程兩步() {
+        openScene(
+            "paste",
+            [
+                "-uitest-paste", ScenePasteUITests.text, "-uitest-dark", "-UIPreferredContentSizeCategoryName",
+                "UICTContentSizeCategoryAccessibilityL",
+            ])
+        see("day-tab-1")
+        toTop()
+        see("open-more").tap()
+        tapId("more-paste", inSheet: true)
+        see("paste-text")
+        pause()
+        shot("深色大字-貼行程-輸入框")
+        tapId("paste-look", inSheet: true)
+        see("paste-stop-1")
+        pause()
+        shot("深色大字-貼行程-看分得對不對")
+        bring("paste-skip-3", inSheet: true)
+        pause()
+        shot("深色大字-貼行程-看不懂的")
+        bring("paste-go", inSheet: true)
+        pause()
+        shot("深色大字-貼行程-最下面")
+    }
 }

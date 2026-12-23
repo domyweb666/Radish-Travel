@@ -103,6 +103,23 @@ enum Haptic {
     }
 }
 
+/// 膠囊按鈕、選項的字離上下框的空，跟著系統字級一起變大。一般字級時比最小高度小，看起來跟固定高度一樣；
+/// 字放大後膠囊跟著長高，字不會貼到框
+private struct ControlPad: ViewModifier {
+    @ScaledMetric(relativeTo: .callout) private var gap: CGFloat = T.Space.s1 + T.Space.s1 / 2
+
+    func body(content: Content) -> some View {
+        content.padding(.vertical, gap)
+    }
+}
+
+extension View {
+    /// 膠囊的字上下留的空。後面接 `.frame(minHeight:)`，不要用固定的 height
+    func controlPad() -> some View {
+        modifier(ControlPad())
+    }
+}
+
 /// 按下時的回饋：一般縮小一點；系統開了「減少動態」就改成變淡，不做縮放
 struct PressStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -198,10 +215,13 @@ struct DomyButton: View {
                 .lineLimit(1)
                 .padding(.horizontal, size == .compact ? T.Space.s4 : T.Space.s6)
                 .frame(maxWidth: fullWidth ? .infinity : nil)
-                .frame(height: height)
+                .controlPad()
+                .frame(minHeight: height)
                 .background(background, in: Capsule())
                 // App 本地：次要按鈕只有一種樣子，淡底加 1 點能按的框（LocalKit.swift 的 controlFrame）
                 .controlFrame(Capsule(), on: variant == .secondary && !disabled)
+                // 小顆的上下各讓 4：一般字級剛好湊滿點擊高度，字放大長高之後跟旁邊的還有空
+                .padding(.vertical, size == .compact ? T.Space.s1 : 0)
                 .frame(minHeight: T.Size.touch)
                 .contentShape(Rectangle())
         }
@@ -239,13 +259,14 @@ struct DomyIconButton: View {
             Group {
                 if let title {
                     Text(title).font(T.TypeScale.callout.font).foregroundStyle(color)
+                        .lineLimit(1)
                         .padding(.horizontal, T.Space.s4)
+                        .controlPad()
                 } else if let icon {
                     LineIcon(icon, color: color)
                 }
             }
-            .frame(minWidth: T.Size.iconButton)
-            .frame(height: T.Size.iconButton)
+            .frame(minWidth: T.Size.iconButton, minHeight: T.Size.iconButton)
             .background(C.surface, in: Capsule())
             .domyElevation(T.Elevation.level1)
         }
