@@ -150,19 +150,22 @@ final class ErrandsUITests: RadishUITestCase {
         XCTAssertTrue(anyElements(containing: "媽媽").count > 0, "沒有照誰託的分組")
         shot("代購-加了一樣")
 
-        // 點一下勾買到
+        // 點一下勾買到，馬上按提示條的復原，退回還沒買。
+        // 提示條只留 8 秒，雲端機器查一次畫面要一兩秒：中間不要插別的檢查或截圖，不然還沒按到它就收了。
+        // 沒勾到的話這裡一定紅：沒有復原可按，或復原到的是「加一樣」，那一列會不見
         let rowId: String = rows().firstMatch.identifier
+        tapId(rowId)
+        see("notice-undo").tap()
+        pause()
+        XCTAssertEqual(state(see(rowId)), "還沒買", "按了復原，那一列沒有退回還沒買")
+        XCTAssertTrue(see("errands-left").label.contains("還差 1 樣"), "復原之後最上面沒有改回還差 1 樣")
+        shot("代購-復原之後")
+
+        // 再勾一次，這次留著，慢慢看勾起來的樣子
         tapId(rowId)
         pause()
         XCTAssertEqual(state(byId(rowId)), "買到了", "點了那一列沒有勾起來")
         XCTAssertTrue(see("errands-left").label.contains("都買到了"), "勾完最上面沒有寫都買到了")
         shot("代購-勾買到")
-
-        // 按提示條的復原，退回還沒買
-        see("notice-undo").tap()
-        pause()
-        XCTAssertEqual(state(byId(rowId)), "還沒買", "按了復原，那一列沒有退回還沒買")
-        XCTAssertTrue(see("errands-left").label.contains("還差 1 樣"), "復原之後最上面沒有改回還差 1 樣")
-        shot("代購-復原之後")
     }
 }
