@@ -1106,6 +1106,25 @@ func pasteLookupName(_ name: String) -> String {
     return head
 }
 
+/// 站名裡有沒有寫時刻：「晴空塔 10:00」「10:00 晴空塔」「拉麵 下午 2 點」。
+/// 只有數字的（109 百貨）、數字直接接字的（3 點水、滿 100 點）不算
+func nameHasClock(_ name: String) -> Bool {
+    let text: String = pasteTidy(pasteFlat(name))
+    if let cut = pasteCut(PASTE_TIME_TAIL, text), let head = cut.groups[1], let tail = cut.groups[2],
+        pasteWords(head), head.last?.isNumber != true, pasteTime(tail, nil) != nil
+    {
+        return true
+    }
+    // 「10:00-11」這種後半沒寫幾分的，上面那條認不出來
+    for at in text.indices where text[at].isWhitespace {
+        let tail: String = pasteTidy(String(text[at...]))
+        if let hit = pasteTime(tail, nil), !pasteWords(hit.rest) { return true }
+    }
+    guard let hit = pasteTime(text, nil), pasteWords(hit.rest) else { return false }
+    let lead: String = String(text.dropLast(hit.rest.count))
+    return lead.contains(":") || lead.last?.isWhitespace == true
+}
+
 /// 原本那一行跟排進去的名字不一樣時，原本寫什麼。一樣就是 nil
 func pasteSaid(_ s: PasteStop) -> String? {
     let shown: String = pasteShow(s.raw)

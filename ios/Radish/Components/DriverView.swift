@@ -12,14 +12,18 @@ struct DriverView: View {
     /// 韓文地址，有查到才有
     private let addr: String?
 
-    /// 首爾是韓文；其他城市是當地文字，下面那句韓文不放
-    private let pack: Bool
+    /// 這趟的城市。首爾是韓文；其他城市看得出是當地文字才標「當地」，下面那句韓文不放
+    private let city: CityInfo
 
-    init(name: String, kr: String, addr: String? = nil, pack: Bool = true) {
+    private var pack: Bool {
+        return cityHasPack(city.key)
+    }
+
+    init(name: String, kr: String, addr: String? = nil, city: CityInfo = SEOUL_CITY) {
         self.name = name
         self.kr = kr
         self.addr = addr
-        self.pack = pack
+        self.city = city
     }
 
     var body: some View {
@@ -67,10 +71,10 @@ struct DriverView: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
                 .minimumScaleFactor(0.3)  // domy-ignore: 名字長的站（例：동대문디자인플라자）縮到放得下
-                .accessibilityLabel("\(pack ? "韓文名稱" : "當地名稱")：\(kr)")
+                .accessibilityLabel("\(localNameWord(kr, city))：\(kr)")
             if let addr {
                 DomyText(addr, .title1, align: .center)
-                    .accessibilityLabel("\(pack ? "韓文地址" : "當地地址")：\(addr)")
+                    .accessibilityLabel("\(localAddrWord(addr, city))：\(addr)")
                     .accessibilityIdentifier("driver-addr")
             }
             VStack(spacing: T.Space.s2) {

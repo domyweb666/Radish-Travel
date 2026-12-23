@@ -85,12 +85,12 @@ private func inCity(_ here: CLLocation, _ city: CityInfo) -> Bool {
     return linkInCity(city, here.coordinate.latitude, here.coordinate.longitude)
 }
 
-/// 地圖上的一筆變成 AddFound，再多問一次地址。首爾問韓文的，其他城市不指定語言。地址查不到就空著：位置已經有了，不擋
+/// 地圖上的一筆變成 AddFound，再多問一次地址。語言照 cityLocale（首爾是韓文），不在表上的照手機。地址查不到就空著：位置已經有了，不擋
 @MainActor
 private func mapFound(_ item: MKMapItem, _ name: String, _ city: CityInfo) async -> AddFound {
     let here: CLLocation = mapSpot(item)
     var kr: String = ""
-    let speak: Locale? = cityHasPack(city.key) ? Locale(identifier: "ko_KR") : nil
+    let speak: Locale? = cityLocale(city).map { (id: String) -> Locale in Locale(identifier: id) }
     if !Task.isCancelled,
         let marks = try? await CLGeocoder().reverseGeocodeLocation(here, preferredLocale: speak),
         let mark = marks.first

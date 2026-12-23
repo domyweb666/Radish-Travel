@@ -277,6 +277,7 @@ func talkWantsRegen(_ raw: String) -> Bool {
 private func localRegen(_ t: Trip, _ now: TripNow?) -> BrainOut {
     if now != nil { return BrainOut(reply: NO_REGEN_ON_TRIP, ops: []) }
     if tripVisited(t) { return BrainOut(reply: NO_REGEN_VISITED, ops: []) }
+    if !t.hasPack && allItems(t).isEmpty { return BrainOut(reply: OWN_REGEN_EMPTY, ops: []) }
     return BrainOut(reply: "好，整趟重排一次。", ops: [], regen: true)
 }
 
@@ -326,6 +327,9 @@ func localBrain(_ raw: String, _ t: Trip, _ now: TripNow? = nil) -> BrainOut {
     // 「這趟想輕鬆一點」這種講整趟的，是這趟的調整，要確認。講到第幾天的留給下面
     if msg.contains("這趟") && !msg.contains("第") {
         for w in TWEAK_WORDS where msg.contains(w.word) {
+            if !t.hasPack {
+                return BrainOut(reply: NO_TWEAK_TEXT + "。這趟沒有動，要拿掉哪一站可以直接說。", ops: [])
+            }
             if (t.tweaks ?? []).contains(w.tweak) {
                 return BrainOut(reply: "這趟已經有「\(TWEAK_TEXT[need: w.tweak].name)」了，這趟沒有動。", ops: [])
             }
@@ -690,6 +694,8 @@ private func chatApplyOne(_ t: inout Trip, _ seeds: inout [Seed], _ o: [String: 
                 changes.append("加了「\(p.n)」在\(chatWhere(day, part))")
             } else {
                 err = t.hasPack ? "要加的地方不在候選裡" : "要加的地方不在\(t.cityNow.name)附近，沒有加"
+                // 只給了代號：不是太遠，是對不到
+                if !t.hasPack && src is String { err = "找不到要加的那個地方，沒有加" }
             }
         } else {
             err = "\(chatWhereRaw(dayRaw, part))你在路上"
@@ -1187,6 +1193,8 @@ func aiPrompt(
     let allergyRule: String = pack ? "提醒他點餐前出示過敏告知卡、自己確認" : "提醒他點餐前先跟店家確認"
     let stayRule: String = pack ? "照習慣裡的「住宿偏好」和住的那一帶推薦" : "照習慣裡的「住宿偏好」推薦\(city)"
 
+    let tweakRule: String = pack ? "、或用 setTweak 改這趟的調整" : ""
+
     let head: String = """
 你是旅遊行程 app「蘿蔔旅行」裡的助手，幫一位台灣使用者調整他的\(city)行程。用繁體中文、口語、簡短回答（三句內），不要用 markdown、不要用表情符號。
 
@@ -1201,7 +1209,7 @@ func aiPrompt(
 - 「絕對不吃」的不要排；「不愛吃」的盡量避開，真的排了要在 reply 裡先講。
 - 使用者說過「以後都不排」的站或類別，不要加回來。
 - 使用者問住哪、要你推薦旅館時，\(stayRule)真實存在的旅館；價錢只說大概，請他訂之前自己查。推薦旅館不用動行程，ops 給空陣列。
-- 動到標「自己加的」站、或用 setTweak 改這趟的調整，app 會跳一張卡讓他按「套用」才改。這種時候 reply 說要他確認，不要說已經改好。
+- 動到標「自己加的」站\(tweakRule)，app 會跳一張卡讓他按「套用」才改。這種時候 reply 說要他確認，不要說已經改好。
 """
 
     var rules: String = ""
@@ -1215,6 +1223,10 @@ func aiPrompt(
         rules += "\n- 旅途中不要整趟重排。"
     } else {
         rules += "\n- 你沒有整趟重排的動作。使用者想整趟重排，ops 給空陣列，reply 請他只說「重排」兩個字，app 會自己排。"
+    }
+
+    if !pack {
+        rules += "\n- 你沒有記下整趟調整的動作。使用者說這趟想輕鬆一點、省一點，只能移動或拿掉站；做不到的在 reply 直說，不要說重排會照這個排。"
     }
 
     let nowText: String = nowLine(t, clock)
@@ -1238,6 +1250,10 @@ func aiPrompt(
 
     let addLine: String =
         pack ? "\n{\"op\":\"add\",\"day\":3,\"part\":\"pm\",\"id\":\"p12\"}        從候選加進來" : ""
+    let tweakLineOp: String =
+        pack
+        ? "\n{\"op\":\"setTweak\",\"tweak\":\"easy\",\"on\":true}         這趟加上或拿掉一個調整（tweak: elder 帶長輩／easy 想輕鬆一點／save 想省一點／treat 有要慶祝的事），要使用者確認"
+        : ""
     let localWord: String = pack ? "韓文名" : "當地名稱"
     let at: String = pack ? "\"lat\":37.5,\"lng\":127.0" : chatSampleSpot(t.cityNow)
     let swapLine: String =
@@ -1255,8 +1271,7 @@ ops 可用的動作：
 {"op":"remove","id":"p3"}                          拿掉（會放進下次再來）\(addLine)
 {"op":"add","day":3,"part":"pm","place":{"n":"中文名","kr":"\(localWord)","c":"eat|shop|fun|sight|art|nature|cafe|night|kpop","s":"L|S","tip":"一句須知",\(at)}}
 \(swapLine)
-{"op":"rest","day":3,"part":"pm","on":true}        把某個時段設成留白或取消留白
-{"op":"setTweak","tweak":"easy","on":true}         這趟加上或拿掉一個調整（tweak: elder 帶長輩／easy 想輕鬆一點／save 想省一點／treat 有要慶祝的事），要使用者確認
+{"op":"rest","day":3,"part":"pm","on":true}        把某個時段設成留白或取消留白\(tweakLineOp)
 """
 
     return head + rules + mid + tail

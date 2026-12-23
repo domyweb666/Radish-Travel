@@ -133,6 +133,8 @@ struct TripSettingsSheet: View {
                     trip, next, d.settings, visited: visitedOf(d.baskets), checks: d.checks)
                 let after: ReplanSaid = settleReplan(&d, trip, made)
                 d.settingsDirty = false
+                // 沒資料的城市：站都在原位就不說重排了
+                if !trip.hasPack && sameSpots(trip, made) { return "行程設定改好了，站都沒有動。" + after.lost }
                 return "行程設定改了，整趟重排了。" + after.kept + after.lost
             }
             let before: Trip = trip
@@ -257,7 +259,7 @@ struct TripSettingsSheet: View {
     /// 整趟重排留著哪些站，跟 dayHeld（RadishCore/ReplanDay.swift）同一套
     /// 沒資料的城市每一站都是自己挑的，照樣會換位置，不能講成留著
     private func keptWords(_ trip: Trip) -> String {
-        if !trip.hasPack { return "訂好的、有照片或寫過一句的、你說不要動的站" }
+        if !trip.hasPack { return "訂好的、名字寫了幾點的、有照片或寫過一句的、你說不要動的站" }
         return "訂好的、自己挑的、有照片或寫過一句的、你說不要動的站"
     }
 

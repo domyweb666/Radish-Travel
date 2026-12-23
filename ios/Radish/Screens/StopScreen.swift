@@ -211,7 +211,7 @@ private struct StopPage: View {
                 .tint(C.accent)
         }
         .fullScreenCover(isPresented: $driver) {
-            DriverView(name: it.n, kr: it.kr, addr: factOf(it.id)?.addr, pack: trip.hasPack)
+            DriverView(name: it.n, kr: it.kr, addr: factOf(it.id)?.addr, city: trip.cityNow)
         }
     }
 

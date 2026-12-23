@@ -40,7 +40,7 @@ func mapDotGroups(_ pts: [MapDotIn], latGap: Double, lngGap: Double) -> [MapDotG
     var members: [[MapDotIn]] = []
     for p in pts {
         let hit: Int? = heads.firstIndex { (h: MapDotIn) -> Bool in
-            return abs(h.lat - p.lat) <= latGap && abs(h.lng - p.lng) <= lngGap
+            return abs(h.lat - p.lat) <= latGap && abs(lngWrap(h.lng - p.lng)) <= lngGap
         }
         if let i = hit {
             members[i].append(p)
@@ -53,13 +53,11 @@ func mapDotGroups(_ pts: [MapDotIn], latGap: Double, lngGap: Double) -> [MapDotG
         let n: Double = Double(list.count)
         var lat: Double = 0
         var lng: Double = 0
-        for p in list {
-            lat += p.lat
-            lng += p.lng
-        }
+        for p in list { lat += p.lat }
+        for x in lngUnfold(list.map { (p: MapDotIn) -> Double in p.lng }) { lng += x }
         let nums: [Int] = list.map { (p: MapDotIn) -> Int in p.num }
         return MapDotGroup(
             keys: list.map { (p: MapDotIn) -> String in p.key }, nums: nums,
-            lat: lat / n, lng: lng / n, label: numsLabel(nums))
+            lat: lat / n, lng: lngWrap(lng / n), label: numsLabel(nums))
     }
 }

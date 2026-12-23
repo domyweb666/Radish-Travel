@@ -56,7 +56,8 @@ func reslotEnds(
         if open == wasOpen { continue }
         if open {
             t.slots[si].off = nil
-            t.slots[si].rest = true
+            // 沒有資料的城市先空著，不寫留白
+            t.slots[si].rest = t.hasPack
             t.slots[si].items = []
             continue
         }
@@ -65,7 +66,7 @@ func reslotEnds(
         for it in s.items {
             let seed: Seed = Seed(
                 id: newId("s"), n: it.n, a: areaOf(it), why: "到離時間改了，那個時段在路上", stop: it,
-                from: SeedFrom(day: s.day, part: s.part)
+                from: SeedFrom(day: s.day, part: s.part), city: t.cityNow.key
             )
             seeds.insert(seed, at: 0)
             out.append(it.n)

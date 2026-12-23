@@ -182,9 +182,17 @@ final class CitySearch: NSObject, MKLocalSearchCompleterDelegate {
         let whole: Bool = mark.locality == nil && mark.administrativeArea == nil
         if whole && !CITY_STATES.contains(cc ?? "") { return nil }
         let spot: CLLocationCoordinate2D = mark.coordinate
+        // 那一區多大：圓心不一定在市中心，加上兩點的距離才包得住
+        var regionKm: Double? = nil
+        if let round = mark.region as? CLCircularRegion {
+            let from: CLLocation = CLLocation(latitude: spot.latitude, longitude: spot.longitude)
+            let mid: CLLocation = CLLocation(latitude: round.center.latitude, longitude: round.center.longitude)
+            regionKm = (from.distance(from: mid) + round.radius) / 1_000
+        }
         return newCity(
             hit.name, cc: cc, country: mark.country, lat: spot.latitude, lng: spot.longitude,
-            zone: item.timeZone?.identifier)
+            zone: item.timeZone?.identifier,
+            reach: cityReachFrom(hit.name, cc: cc, area: mark.locality == nil, regionKm: regionKm))
     }
 
     /// 「Springfield, IL」只留城市名，後面那段寫在第二行

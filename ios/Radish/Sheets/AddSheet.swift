@@ -714,7 +714,7 @@ struct AddSheet: View {
         if !trip.hasPack { stop.a = nil }
         var seeds: [Seed] = store.s.seeds
         let before: Int = seeds.count
-        let message: String = keepForLater(&seeds, stop)
+        let message: String = keepForLater(&seeds, stop, city: trip.cityNow.key)
         if seeds.count == before {
             error = message + "。"
             return

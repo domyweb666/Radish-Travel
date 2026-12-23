@@ -313,14 +313,18 @@ struct Seed: Codable, Identifiable, Hashable, Sendable {
     var why: String
     var stop: Stop?
     var from: SeedFrom?
+    var city: String?  // 哪個城市的那趟收進來的（CityInfo.key）。舊檔沒有
 
-    init(id: String, n: String, a: String, why: String, stop: Stop? = nil, from: SeedFrom? = nil) {
+    init(
+        id: String, n: String, a: String, why: String, stop: Stop? = nil, from: SeedFrom? = nil, city: String? = nil
+    ) {
         self.id = id
         self.n = n
         self.a = a
         self.why = why
         self.stop = stop
         self.from = from
+        self.city = city
         // 之後排回這趟，重排才認得出是使用者自己挑的
         self.stop?.back = true
     }
@@ -336,7 +340,8 @@ extension Seed {
             a: try box.decode(String.self, forKey: .a),
             why: try box.decode(String.self, forKey: .why),
             stop: try box.decodeIfPresent(Stop.self, forKey: .stop),
-            from: try box.decodeIfPresent(SeedFrom.self, forKey: .from)
+            from: try box.decodeIfPresent(SeedFrom.self, forKey: .from),
+            city: try box.decodeIfPresent(String.self, forKey: .city)
         )
     }
 }

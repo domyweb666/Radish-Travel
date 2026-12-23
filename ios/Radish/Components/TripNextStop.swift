@@ -101,7 +101,7 @@ struct TripNextStop: View {
                 }
             }
             .fullScreenCover(item: $driver) { (it: Stop) in
-                DriverView(name: it.n, kr: it.kr, addr: factOf(it.id)?.addr, pack: trip.hasPack)
+                DriverView(name: it.n, kr: it.kr, addr: factOf(it.id)?.addr, city: trip.cityNow)
             }
             .sheet(item: $dropping, onDismiss: runAfterDrop) { (it: Stop) in
                 StopDropPane(

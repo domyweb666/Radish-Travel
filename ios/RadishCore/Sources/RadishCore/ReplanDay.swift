@@ -185,7 +185,7 @@ func settleReplan(_ d: inout AppState, _ old: Trip, _ next: Trip) -> ReplanSaid 
         let gone: Bool = x.s.day > next.days
         let seed: Seed = Seed(
             id: newId("s"), n: x.it.n, a: areaOf(x.it), why: gone ? "天數改了，沒有那天了" : "到離時間改了，那個時段在路上",
-            stop: x.it, from: SeedFrom(day: x.s.day, part: x.s.part)
+            stop: x.it, from: SeedFrom(day: x.s.day, part: x.s.part), city: old.cityNow.key
         )
         d.seeds.insert(seed, at: 0)
         if gone { noDay.append(x.it.n) } else { onRoad.append(x.it.n) }
@@ -213,7 +213,8 @@ private let REPLAN_OWN_WHY: Set<String> = ["你自己加進來的", "你從「�
 /// 重排時不動的站：鎖住的、標訂好的、自己加的、拔起來的。重排這一天、整趟重排（tripHeld）、下雨換室內都看這個。
 /// 自己加的包括「換一個」換上的（swaps，下雨換室內按了換上的也算）、從下次再來排回來的（back）。checks 是 AppState.checks。
 /// 加過照片、寫過那一句的也不動：換掉的話那些就跟著不見了。
-/// 沒有資料的城市每一站都是自己加的，自己加的照樣可以換位置，不然重排什麼都不會動
+/// 沒有資料的城市每一站都是自己加的，自己加的照樣可以換位置，不然重排什麼都不會動；
+/// 名字寫了時刻的（晴空塔 10:00）是約好的，不動
 func dayHeld(_ t: Trip, _ day: Int, _ checks: [String: Bool]) -> Set<String> {
     var out: Set<String> = []
     for x in dayStops(t, day) {
@@ -221,8 +222,9 @@ func dayHeld(_ t: Trip, _ day: Int, _ checks: [String: Bool]) -> Set<String> {
         let booked: Bool = checks[bookKey(it.id)] == true
         let added: Bool = it.mine == true || it.link != nil || REPLAN_OWN_WHY.contains(it.why)
         let own: Bool = t.hasPack && (added || it.swaps > 0 || it.back == true)
+        let timed: Bool = !t.hasPack && nameHasClock(it.n)
         let left: Bool = !(it.photos ?? []).isEmpty || !(it.say ?? "").isEmpty
-        if stopLocked(it) || booked || own || left || it.status == .pulled { out.insert(it.id) }
+        if stopLocked(it) || booked || own || timed || left || it.status == .pulled { out.insert(it.id) }
     }
     return out
 }

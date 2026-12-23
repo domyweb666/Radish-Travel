@@ -443,10 +443,16 @@ struct StopPlaceCard: View {
     let it: Stop
     let onDriver: () -> Void
 
+    /// 別的城市看得出是當地文字才寫「當地名稱」
+    private var nameWord: String {
+        guard let trip = store.s.trip, !trip.hasPack else { return "韓文名" }
+        return localNameWord(it.kr, trip.cityNow)
+    }
+
     var body: some View {
         if !it.kr.isEmpty {
             Card {
-                FieldLabel(store.s.trip?.hasPack ?? true ? "韓文名（給司機或路人看）" : "當地名稱（給司機或路人看）")
+                FieldLabel("\(nameWord)（給司機或路人看）")
                 DomyText(it.kr, .title2)
                 StopRouteButtons(it: it, onDriver: onDriver)
             }
@@ -536,6 +542,12 @@ struct StopOtherMaps: View {
         return store.s.trip?.hasPack ?? true
     }
 
+    /// 別的城市看得出是當地文字才寫「當地名稱」
+    private var nameWord: String {
+        guard let trip = store.s.trip, !trip.hasPack else { return "韓文名" }
+        return localNameWord(it.kr, trip.cityNow)
+    }
+
     /// 查到韓文地址的站，地址在「給司機看」
     private var footer: String? {
         if !pack { return nil }
@@ -547,7 +559,7 @@ struct StopOtherMaps: View {
         if !it.kr.isEmpty {
             DomySection(footer: footer) {
                 Menu {
-                    Button(pack ? "複製韓文名" : "複製當地名稱") {
+                    Button("複製\(nameWord)") {
                         UIPasteboard.general.string = it.kr
                         copied = true
                     }
@@ -561,7 +573,7 @@ struct StopOtherMaps: View {
                         DomyText("用別的地圖開", .body)
                             .fillLeading()
                         if copied {
-                            DomyText(pack ? "韓文名複製了" : "當地名稱複製了", .body, tone: .secondary, align: .trailing)
+                            DomyText("\(nameWord)複製了", .body, tone: .secondary, align: .trailing)
                         }
                         Image(systemName: "chevron.up.chevron.down")
                             .font(T.TypeScale.footnote.font.weight(.semibold))

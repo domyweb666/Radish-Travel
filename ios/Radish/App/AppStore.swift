@@ -1137,26 +1137,38 @@ extension AppStore {
         let blockRegen: Bool = out.regen == true && (now != nil || tripVisited(current))
         let blockText: String = now != nil ? NO_REGEN_ON_TRIP : NO_REGEN_VISITED
         // 本機指令回的是「好，整趟重排一次。」，沒重排就不能這樣回
-        let reply: String = blockRegen && local ? blockText : out.reply
-        let regen: Bool = out.regen == true && !blockRegen
+        var reply: String = blockRegen && local ? blockText : out.reply
+        // 沒資料的城市先排好再看有沒有變。沒變就照實說，不留復原
+        let own: Bool = !current.hasPack
+        let wantsOwn: Bool = own && out.regen == true && !blockRegen
+        let made: Trip? = wantsOwn ? ownRegen(s) : nil
+        let still: Bool = wantsOwn && made == nil
+        let regen: Bool = out.regen == true && !blockRegen && !still
         // 開一趟時寫的那句：照它改了哪些記在這一版上，剛排好那張卡要寫
         let whole: Bool = s.chat[me].wish == true
         let fresh: Bool = whole && !regen && PlannedSeen.fresh(current)
         // 只有要確認的改動時，這一步還沒改到行程，不留復原
-        let direct: Int = splitOps(current, out.ops).direct.count
+        let direct: Int = splitOps(current, out.ops).direct.filter { (o: Any) -> Bool in
+            return !opHopeless(current, o)
+        }.count
         let willChange: Bool = regen || direct > 0
         let mark: String? = willChange ? UUID().uuidString : nil
         let stamp: Double = Date().timeIntervalSince1970
+        let stillText: String = ownRegenText(current)
+        if still && local { reply = stillText }
+        let answer: String = reply
         act(undoable: willChange, mark: mark, marking: willChange ? .ai : nil) { (d: inout AppState) -> String? in
             guard var trip = d.trip else { return nil }
             let before: Trip = trip
             var changes: [String] = []
             if regen {
-                trip = replanTrip(
-                    trip, draftOf(trip), d.settings, true, visited: visitedOf(d.baskets), checks: d.checks)
+                trip =
+                    made
+                    ?? replanTrip(
+                        trip, draftOf(trip), d.settings, true, visited: visitedOf(d.baskets), checks: d.checks)
                 let after: ReplanSaid = settleReplan(&d, before, trip)
                 d.settingsDirty = false
-                changes.append("整趟照現在的設定重排了")
+                changes.append(own ? "整趟重排了" : "整趟照現在的設定重排了")
                 if !after.lost.isEmpty { changes.append(after.lost) }
             }
             var seeds: [Seed] = d.seeds
@@ -1183,7 +1195,7 @@ extension AppStore {
                 }
                 changes.append(contentsOf: dayDeltas(before, trip, d.settings))
             }
-            var said: ChatMsg = ChatMsg(r: .ai, t: reply, changes: changes, day: seeDay, stop: stop)
+            var said: ChatMsg = ChatMsg(r: .ai, t: answer, changes: changes, day: seeDay, stop: stop)
             said.local = local ? true : nil
             said.at = stamp
             if regen || !r.changes.isEmpty { said.undo = mark }
@@ -1195,6 +1207,9 @@ extension AppStore {
             d.chat.append(said)
             if blockRegen && !local {
                 d.chat.append(ChatMsg(r: .sys, t: blockText))
+            }
+            if still && !local {
+                d.chat.append(ChatMsg(r: .sys, t: stillText))
             }
             // 太滿、休館只講這一輪才出現的，不要每句都重複
             let notes: [String] = r.notes + newWarnings(before, trip)
@@ -1275,8 +1290,8 @@ extension AppStore {
             for n in notes {
                 d.chat.append(ChatMsg(r: .sys, t: n))
             }
-            // 旅途中不整趟重排，就不提重排
-            if tweaked && now == nil && !tripVisited(trip) {
+            // 旅途中不整趟重排，就不提重排。沒資料的城市沒有這種調整
+            if tweaked && trip.hasPack && now == nil && !tripVisited(trip) {
                 d.chat.append(ChatMsg(r: .sys, t: "之後改行程會照這個排。想整趟照這個重排，說「重排」。"))
             }
             return nil

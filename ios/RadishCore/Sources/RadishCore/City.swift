@@ -14,6 +14,8 @@ struct CityInfo: Codable, Hashable, Sendable {
     var cc: String? = nil
     /// 時區代號，例 Asia/Tokyo。這一段只存著，第二段才用
     var zone: String? = nil
+    /// 離市中心多遠（公里）以內算這一趟，選城市時照那一區的大小算（cityReachFrom）。沒有就 150，舊檔沒有
+    var reach: Double? = nil
 
     var isLocated: Bool {
         return lat != 0 || lng != 0
@@ -80,9 +82,10 @@ private let CITY_SAME_KM: Double = 12
 private let SEOUL_NAMES: Set<String> = ["首爾", "首爾市", "首爾特別市", "서울", "서울시", "서울특별시", "seoul"]
 
 /// 地圖上查到的城市變成 CityInfo。選到首爾就回 SEOUL_CITY，資料才接得上。
-/// 名字空的、座標不對的是 nil。country 是給人看的國名，沒有就用國碼
+/// 名字空的、座標不對的是 nil。country 是給人看的國名，沒有就用國碼。reach 是 cityReachFrom 算的
 func newCity(
-    _ name: String, cc: String?, country: String? = nil, lat: Double, lng: Double, zone: String? = nil
+    _ name: String, cc: String?, country: String? = nil, lat: Double, lng: Double, zone: String? = nil,
+    reach: Double? = nil
 ) -> CityInfo? {
     let title: String = name.trimmingCharacters(in: .whitespacesAndNewlines)
     if title.isEmpty || !lat.isFinite || !lng.isFinite { return nil }
@@ -102,13 +105,48 @@ func newCity(
     let head: String = code.isEmpty ? "xx" : code.lowercased()
     return CityInfo(
         key: "\(head)-\(plain)-\(spot)", name: title, country: land, lat: lat, lng: lng,
-        cc: code.isEmpty ? nil : code, zone: zone)
+        cc: code.isEmpty ? nil : code, zone: zone, reach: reach)
 }
 
 /* ---------- 離這個城市多遠 ---------- */
 
 /// 沒有資料的城市，離市中心直線這麼遠（公里）以內都收：住東京、去日光也算這一趟
 private let CITY_REACH_KM: Double = 150
+/// 選的是一大區（沖繩、北海道）時，最遠收到這裡
+private let CITY_REACH_MAX_KM: Double = 700
+/// 選到的是一個行政區，地圖給的半徑比這還小就不採信
+private let CITY_AREA_MIN_KM: Double = 30
+/// 州、省很大的國家。選到整個州、地圖又沒給半徑時，收這麼遠
+private let CITY_BIG_CC: Set<String> = ["US", "CA", "AU", "CN", "RU", "BR", "IN"]
+private let CITY_BIG_KM: Double = 300
+/// 台灣人會直接選、境內又特別遠的兩個。地圖的半徑常常只算到本島，所以寫死至少多遠：
+/// 那霸到石垣約 410、到與那國約 510；札幌到知床約 340
+private let CITY_WIDE_JP: [(names: Set<String>, km: Double)] = [
+    (names: ["沖繩", "沖繩縣", "沖縄", "沖縄県", "沖繩本島", "okinawa", "okinawa prefecture"], km: 550),
+    (names: ["北海道", "hokkaido"], km: 400),
+]
+/// 東京都的範圍算到小笠原（一千公里外），照它算會連大阪都收
+private let CITY_TOKYO: Set<String> = ["東京", "東京都", "tokyo"]
+
+/// 選到的地方要收多遠（公里），150 到 700。area 是選到整個行政區（縣、州），不是一個市。
+/// regionKm 是地圖上那一區的半徑（從市中心量到最遠），拿不到是 nil。
+/// 半徑拿不到或太小：沖繩、北海道照上面那張表，州很大的國家 300，其他 nil（就是 150）
+func cityReachFrom(_ name: String, cc: String?, area: Bool, regionKm: Double?) -> Double? {
+    let code: String = (cc ?? "").uppercased()
+    let title: String = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    if code == "JP" && CITY_TOKYO.contains(title) { return nil }
+    var out: Double = 0
+    if let km = regionKm, km.isFinite, !area || km >= CITY_AREA_MIN_KM {
+        out = km
+    } else if area && CITY_BIG_CC.contains(code) {
+        out = CITY_BIG_KM
+    }
+    if code == "JP" {
+        for row in CITY_WIDE_JP where row.names.contains(title) { out = max(out, row.km) }
+    }
+    if out <= CITY_REACH_KM { return nil }
+    return min(out, CITY_REACH_MAX_KM)
+}
 
 /// 離市中心直線幾公里
 private func cityFar(_ c: CityInfo, _ lat: Double, _ lng: Double) -> Double {
@@ -117,7 +155,9 @@ private func cityFar(_ c: CityInfo, _ lat: Double, _ lng: Double) -> Double {
 
 /// 查地點、貼連結時，離市中心多遠（公里）以內才收
 func cityReachKm(_ c: CityInfo) -> Double {
-    return c.key == SEOUL_CITY.key ? LINK_SEOUL_KM : CITY_REACH_KM
+    if c.key == SEOUL_CITY.key { return LINK_SEOUL_KM }
+    guard let km = c.reach, km.isFinite else { return CITY_REACH_KM }
+    return min(max(km, CITY_REACH_KM), CITY_REACH_MAX_KM)
 }
 
 /// 這個位置算不算在這個城市附近。不知道城市在哪就不擋
@@ -191,8 +231,13 @@ func costGap(_ t: Trip) -> String? {
 /// 首爾那趟：離這麼遠（公里）才算別的城市。以前 AI 可以加釜山、濟州的站，照樣排得回來
 private let SEED_SEOUL_KM: Double = 500
 
-/// 下次再來是每一趟共用的：這一個排不排得進這趟。只有名字、不知道在哪的不擋
+/// 下次再來是每一趟共用的：這一個排不排得進這趟。記了城市的只排回同一個城市；
+/// 舊檔沒記的照距離看，只有名字、不知道在哪的不擋。首爾自己收的照原本的距離看
 func seedFits(_ s: Seed, _ t: Trip) -> Bool {
+    if let from = s.city {
+        if !t.hasPack { return from == t.cityNow.key }
+        if !cityHasPack(from) { return false }
+    }
     guard let it = s.stop else { return true }
     if !t.hasPack && PLACES.contains(where: { (p: Place) -> Bool in p.id == it.id }) { return false }
     guard let lat = it.lat, let lng = it.lng else { return true }
@@ -219,4 +264,86 @@ func homePt(_ st: Settings, _ t: Trip) -> GeoPt {
 /// 給人看的：「住的地方（明洞）」。別的城市沒有分哪一帶，只寫「住的地方」
 func homeName(_ st: Settings, _ t: Trip) -> String {
     return t.hasPack ? "住的地方（\(hotelPt(st, t).n)）" : "住的地方"
+}
+
+/* ---------- 當地文字 ---------- */
+
+/// 國碼 → 跟 Apple 地圖要地址時指定的語言。只放一種語言走遍全國的；
+/// 瑞士、比利時、加拿大、新加坡、香港這種好幾種語言的不猜，不在表上就照手機的語言
+private let CITY_LOCALE: [String: String] = [
+    "KR": "ko_KR", "JP": "ja_JP", "TW": "zh_TW", "CN": "zh_CN", "TH": "th_TH", "VN": "vi_VN", "ID": "id_ID",
+    "FR": "fr_FR", "DE": "de_DE", "AT": "de_AT", "IT": "it_IT", "ES": "es_ES", "PT": "pt_PT", "NL": "nl_NL",
+    "GR": "el_GR", "TR": "tr_TR", "GB": "en_GB", "US": "en_US", "AU": "en_AU", "NZ": "en_NZ",
+]
+
+/// 用羅馬字母的語言，沒有重音符號時靠這幾個字認。認不出來就不說是當地文字
+private let LOCAL_WORDS: [String: Set<String>] = [
+    "fr": ["rue", "avenue", "boulevard", "quai", "du", "des", "les", "le", "musée", "gare"],
+    "de": ["strasse", "platz", "der", "die", "das", "am", "bahnhof", "allee"],
+    "it": ["via", "piazza", "corso", "viale", "di", "della", "del"],
+    "es": ["calle", "plaza", "avenida", "paseo", "del", "los", "las", "el"],
+    "pt": ["rua", "avenida", "largo", "do", "da", "dos"],
+    "nl": ["straat", "plein", "gracht", "het", "van"],
+    "id": ["jalan", "jl", "kota", "kabupaten", "pantai"],
+    "tr": ["caddesi", "sokak", "mahallesi", "cad", "sok"],
+    "vi": ["quan", "phuong"],
+]
+
+/// 日文才這樣寫、繁體中文不這樣寫的漢字
+private let LOCAL_KANJI: Set<Character> = ["県", "駅", "沢", "渋", "桜", "図", "広", "浜", "区", "浅", "郷", "斎"]
+
+/// 反查地址要指定哪一種語言。nil 是照手機的
+func cityLocale(_ c: CityInfo) -> String? {
+    guard let cc = c.cc else { return nil }
+    return CITY_LOCALE[cc.uppercased()]
+}
+
+/// 這段字看得出是當地文字嗎。使用者打的中文、地圖回的英文都不算；看不出來就回 false，寧可不標
+func localText(_ text: String, _ c: CityInfo) -> Bool {
+    guard let locale = cityLocale(c) else { return false }
+    let flat: String = text.precomposedStringWithCanonicalMapping
+    let codes: [UInt32] = flat.unicodeScalars.filter { (u: Unicode.Scalar) -> Bool in
+        return u.properties.isAlphabetic
+    }.map { (u: Unicode.Scalar) -> UInt32 in u.value }
+    if codes.isEmpty { return false }
+    func holds(_ range: ClosedRange<UInt32>) -> Bool {
+        return codes.contains { (v: UInt32) -> Bool in range.contains(v) }
+    }
+    let lang: String = String(locale.prefix(2))
+    switch lang {
+    case "ko":
+        return holds(0xAC00...0xD7A3)
+    case "ja":
+        if holds(0x3041...0x3096) || holds(0x30A1...0x30FA) || flat.contains("丁目") { return true }
+        return flat.contains { (ch: Character) -> Bool in LOCAL_KANJI.contains(ch) }
+    case "zh":
+        if !holds(0x4E00...0x9FFF) { return false }
+        if locale == "zh_TW" { return true }
+        // 中國用簡體：換成簡體還是一樣才算
+        return flat.applyingTransform(StringTransform(rawValue: "Hant-Hans"), reverse: false) == flat
+    case "th":
+        return holds(0x0E01...0x0E4E)
+    case "el":
+        return holds(0x0370...0x03FF)
+    default:
+        let latin: Bool = codes.allSatisfy { (v: UInt32) -> Bool in v <= 0x024F || (0x1E00...0x1EFF).contains(v) }
+        if !latin { return false }
+        if lang == "en" { return true }
+        if codes.contains(where: { (v: UInt32) -> Bool in v > 0x7F }) { return true }
+        let words: [String] = flat.lowercased().components(separatedBy: CharacterSet.letters.inverted)
+        let known: Set<String> = LOCAL_WORDS[lang] ?? []
+        return words.contains { (w: String) -> Bool in known.contains(w) }
+    }
+}
+
+/// 給司機看的那個名稱前面怎麼標。看不出是當地文字就只寫「名稱」
+func localNameWord(_ text: String, _ c: CityInfo) -> String {
+    if cityHasPack(c.key) { return "韓文名稱" }
+    return localText(text, c) ? "當地名稱" : "名稱"
+}
+
+/// 地址前面怎麼標
+func localAddrWord(_ text: String, _ c: CityInfo) -> String {
+    if cityHasPack(c.key) { return "韓文地址" }
+    return localText(text, c) ? "當地地址" : "地址"
 }

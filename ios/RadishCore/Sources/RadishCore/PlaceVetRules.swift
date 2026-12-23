@@ -18,6 +18,8 @@ struct VetAsk: Hashable, Sendable {
     var kr: String
     var lat: Double?
     var lng: Double?
+    /// 沒有資料的城市：AI 給的位置離市中心太遠（位置當作沒給）。查不到時要說太遠，不說查不到
+    var far: Bool = false
 }
 
 /// 查完的結果
@@ -183,6 +185,10 @@ func vetAsk(_ place: [String: Any], city: CityInfo = SEOUL_CITY) -> VetAsk? {
     {
         out.lat = lat
         out.lng = lng
+    } else if !cityHasPack(city.key), let lat = vetNumber(place["lat"]), let lng = vetNumber(place["lng"]),
+        lat != 0 || lng != 0, abs(lat) <= 90, abs(lng) <= 180
+    {
+        out.far = true
     }
     return out
 }
@@ -241,6 +247,12 @@ func vetMissingText(_ names: [String]) -> String {
     return "Apple 地圖查不到\(list)，\(which)沒有排進去。要去的話可以自己加。"
 }
 
+/// AI 給的位置離這個城市太遠、附近也查不到的那幾個
+func vetFarText(_ names: [String], _ city: CityInfo) -> String {
+    let list: String = names.map { (n: String) -> String in "「\(n.prefix(40))」" }.joined()
+    return "\(list)看起來離\(city.name)超過 \(Int(cityReachKm(city))) 公里，太遠了，沒有排進去。"
+}
+
 private func vetHasHangul(_ s: String) -> Bool {
     return s.contains { (ch: Character) -> Bool in vetScriptOf(ch) == VetScript.hangul }
 }
@@ -253,6 +265,7 @@ func vetApply(
     var next: BrainOut = out
     var ops: [Any] = []
     var missing: [String] = []
+    var far: [String] = []
     for raw in out.ops {
         guard var o = raw as? [String: Any], let slot = vetSlot(o),
             var place = o[slot] as? [String: Any], let ask = vetAsk(place, city: city), let answer = answers[ask]
@@ -264,7 +277,11 @@ func vetApply(
         case .unsure:
             ops.append(raw)
         case .missing:
-            if !missing.contains(ask.n) { missing.append(ask.n) }
+            if ask.far {
+                if !far.contains(ask.n) { far.append(ask.n) }
+            } else if !missing.contains(ask.n) {
+                missing.append(ask.n)
+            }
         case .found(let name, let kr, let lat, let lng):
             place["lat"] = lat
             place["lng"] = lng
@@ -276,8 +293,11 @@ func vetApply(
         }
     }
     next.ops = ops
-    if !missing.isEmpty {
-        let line: String = vetMissingText(missing)
+    var lines: [String] = []
+    if !missing.isEmpty { lines.append(vetMissingText(missing)) }
+    if !far.isEmpty { lines.append(vetFarText(far, city)) }
+    if !lines.isEmpty {
+        let line: String = lines.joined(separator: "\n")
         next.reply = out.reply.isEmpty ? line : "\(out.reply)\n\(line)"
     }
     return next

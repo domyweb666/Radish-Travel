@@ -414,7 +414,7 @@ func seedOut(_ t: inout Trip, _ seeds: inout [Seed], _ id: String, _ why: String
     guard let x = findItem(t, id) else { return nil }
     let seed: Seed = Seed(
         id: newId("s"), n: x.it.n, a: areaOf(x.it), why: why, stop: x.it,
-        from: SeedFrom(day: x.s.day, part: x.s.part)
+        from: SeedFrom(day: x.s.day, part: x.s.part), city: t.cityNow.key
     )
     seeds.insert(seed, at: 0)
     t.slots[x.si].items.remove(at: x.ii)
@@ -433,6 +433,9 @@ func restoreSeed(
     guard let i = found else { return "找不到那一站" }
     let seed: Seed = seeds[i]
     // 別的城市的站不排進來
+    if !t.hasPack, let from = seed.city, from != t.cityNow.key {
+        return "「\(seed.n)」是別的城市那趟的，先留在下次再來"
+    }
     if !seedFits(seed, t) { return "「\(seed.n)」不在\(t.cityNow.name)附近，先留在下次再來" }
     // 下次再來是每一趟共用的，這趟可能早就排了同一站
     if let kept = seed.stop, let dup = findItem(t, kept.id) {
@@ -604,7 +607,7 @@ private func ownPut(
     let name: String = it.n
     let spot: (slot: Int?, miss: String) = ownSlot(t, day, part, now)
     guard let to = spot.slot else {
-        let seed: Seed = Seed(id: newId("s"), n: name, a: areaOf(it), why: "這趟排不進去", stop: it, from: nil)
+        let seed: Seed = Seed(id: newId("s"), n: name, a: areaOf(it), why: "這趟排不進去", stop: it, from: nil, city: t.cityNow.key)
         seeds.insert(seed, at: 0)
         if hasAnySlot(t) { return "這趟能排的時段都過了，「\(name)」先放到下次再來" }
         return "這趟排不進去，「\(name)」先放到下次再來"
@@ -719,14 +722,16 @@ func locateStop(
 }
 
 /// 自己加一站選了有位置的地方、但這趟先不排：整站放進下次再來，位置留著，之後排回這趟還在。
-/// 下次再來已經有同一站（同代號，或同名）就不重複放，seeds 不動
-func keepForLater(_ seeds: inout [Seed], _ it: Stop) -> String {
+/// 下次再來已經有同一站（同代號，或同名）就不重複放，seeds 不動。
+/// city 是這趟的城市代號；兩邊都記了、又是不同城市的，同名不算同一站
+func keepForLater(_ seeds: inout [Seed], _ it: Stop, city: String? = nil) -> String {
     let dup: Bool = seeds.contains { (s: Seed) -> Bool in
         if let kept = s.stop, kept.id == it.id { return true }
+        if let a = s.city, let b = city, a != b { return false }
         return s.n == it.n
     }
     if dup { return "「\(it.n)」已經在下次再來裡，沒有再放一次" }
-    let seed: Seed = Seed(id: newId("s"), n: it.n, a: areaOf(it), why: "你說有空再去", stop: it, from: nil)
+    let seed: Seed = Seed(id: newId("s"), n: it.n, a: areaOf(it), why: "你說有空再去", stop: it, from: nil, city: city)
     seeds.insert(seed, at: 0)
     return "「\(it.n)」放進下次再來，位置留著，之後可以排回這趟"
 }

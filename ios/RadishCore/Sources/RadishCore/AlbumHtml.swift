@@ -138,7 +138,8 @@ func sketchSvg(_ stops: [AlbumStop]) -> String {
     let lats: [Double] = pts.map { (p: (i: Int, lat: Double, lng: Double)) -> Double in p.lat }
     let midLat: Double = ((lats.min() ?? 0) + (lats.max() ?? 0)) / 2
     let kx: Double = cos((midLat * Double.pi) / 180)  // 經度在這個緯度上比較短
-    let xs: [Double] = pts.map { (p: (i: Int, lat: Double, lng: Double)) -> Double in p.lng * kx }
+    let lngs: [Double] = lngUnfold(pts.map { (p: (i: Int, lat: Double, lng: Double)) -> Double in p.lng })
+    let xs: [Double] = lngs.map { (x: Double) -> Double in x * kx }
     let ys: [Double] = pts.map { (p: (i: Int, lat: Double, lng: Double)) -> Double in -p.lat }
     let minX: Double = xs.min() ?? 0
     let minY: Double = ys.min() ?? 0

@@ -182,6 +182,7 @@ func replanCurrent(_ d: inout AppState) -> String? {
     var draft: TripDraft = draftOf(old)
     draft.kind = d.kind
     let next: Trip = replanTrip(old, draft, d.settings, visited: visitedOf(d.baskets), checks: d.checks)
+    if !old.hasPack && sameSpots(old, next) { return ownRegenText(old) }
     let said: ReplanSaid = settleReplan(&d, old, next)
     d.settingsDirty = false
     return "照新的設定重排了。" + said.kept + said.lost

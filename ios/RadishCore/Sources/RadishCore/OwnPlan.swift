@@ -106,14 +106,16 @@ private func ownStart(_ t: Trip, _ st: Settings, _ day: Int) -> GeoPt? {
     let spots: [Stop] = dayStops(t, day).map { (x: Found) -> Stop in x.it }.filter(ownPlaced)
     if !spots.isEmpty {
         let lat: Double = spots.reduce(0) { (n: Double, x: Stop) -> Double in n + (x.lat ?? 0) }
-        let lng: Double = spots.reduce(0) { (n: Double, x: Stop) -> Double in n + (x.lng ?? 0) }
-        return GeoPt(lat: lat / Double(spots.count), lng: lng / Double(spots.count))
+        // 跨過經度 180 度的先展開再平均
+        let lngs: [Double] = lngUnfold(spots.map { (x: Stop) -> Double in x.lng ?? 0 })
+        let lng: Double = lngs.reduce(0) { (n: Double, x: Double) -> Double in n + x }
+        return GeoPt(lat: lat / Double(spots.count), lng: lngWrap(lng / Double(spots.count)))
     }
     let home: GeoPt = homePt(st, t)
     return home.lat == nil ? nil : home
 }
 
-/// 整趟重排：held（鎖住、訂好、去過、寫過一句或有照片）和不知道在哪的站留在原位，
+/// 整趟重排：held（鎖住、訂好、去過、名字寫了時刻、寫過一句或有照片）和不知道在哪的站留在原位，
 /// 其他的平均分到每一天，近的排同一天。放得下就一站都不會少；放不下的由 settleReplan 收進下次再來
 func ownReplan(
     _ old: Trip, _ d: TripDraft, _ base: Settings, _ held: Set<String>, _ shuffle: Bool,
@@ -160,6 +162,39 @@ func ownReplan(
         if let j = was, old.slots[j].items.isEmpty { next.slots[i].rest = old.slots[j].rest }
     }
     return next
+}
+
+/* ---------- 說「重排」 ---------- */
+
+/// 沒有資料的城市，一站都沒有時說「重排」回的話
+let OWN_REGEN_EMPTY: String = "這趟還沒有站，沒有東西可以重排。這趟沒有動。"
+/// 排完每一站都在原本的位置
+let OWN_REGEN_SAME: String = "重排出來跟現在一樣，這趟沒有動。"
+/// 最多洗幾次牌
+private let OWN_REGEN_TRIES: Int = 6
+
+/// 兩份行程每一站都在同一天、同一個時段、同一個順序
+func sameSpots(_ a: Trip, _ b: Trip) -> Bool {
+    func spots(_ t: Trip) -> [String] {
+        return allItems(t).map { (x: Found) -> String in "\(x.s.day) \(x.s.part.rawValue) \(x.it.id)" }
+    }
+    return spots(a) == spots(b)
+}
+
+/// 沒有重排成的那一句
+func ownRegenText(_ t: Trip) -> String {
+    return allItems(t).isEmpty ? OWN_REGEN_EMPTY : OWN_REGEN_SAME
+}
+
+/// 說「重排」要換上的那一版，還沒換上去（換上去走 settleReplan）。
+/// 沒有站、怎麼排都跟現在一樣是 nil：照實說沒動，也不留復原。首爾不走這裡，一律 nil
+func ownRegen(_ d: AppState) -> Trip? {
+    guard let old = d.trip, !old.hasPack, !allItems(old).isEmpty else { return nil }
+    for _ in 0..<OWN_REGEN_TRIES {
+        let next: Trip = replanTrip(old, draftOf(old), d.settings, true, checks: d.checks)
+        if !sameSpots(old, next) { return next }
+    }
+    return nil
 }
 
 /// 這一天照順序走，直線加三成幾公里。不知道在哪的站跳過

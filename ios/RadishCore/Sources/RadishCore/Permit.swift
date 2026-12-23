@@ -73,6 +73,8 @@ func opTouchesMine(_ t: Trip, _ o: [String: Any]) -> Bool {
 /// 這一步的等級。表上沒有的回 nil（不做）。動到自己加的站，一律升成要確認
 func opLevel(_ t: Trip, _ o: [String: Any]) -> OpLevel? {
     guard let op = o["op"] as? String, let base = OP_LEVELS[op] else { return nil }
+    // 沒有資料的城市做不到，不跳確認卡，applyOps 直接講原因
+    if op == "setTweak" && !t.hasPack { return OpLevel.direct }
     if base == .direct && opTouchesMine(t, o) { return OpLevel.confirm }
     return base
 }
@@ -166,9 +168,19 @@ func tweakOf(_ v: Any?) -> Tweak? {
     return Tweak(rawValue: w)
 }
 
+/// 沒有資料的城市沒有「想輕鬆一點」這類調整：app 不挑站，記下來重排也不會照它排
+let NO_TWEAK_TEXT: String = "這趟的站都是你自己加的，app 沒辦法照「輕鬆一點」「省一點」這種調整來排"
+
+/// 這一步在這趟一定做不成（沒有資料的城市的 setTweak），不用為它留復原
+func opHopeless(_ t: Trip, _ raw: Any) -> Bool {
+    guard !t.hasPack, let o = raw as? [String: Any] else { return false }
+    return (o["op"] as? String) == "setTweak"
+}
+
 /// 這趟加上或拿掉一個臨時調整。回沒做成的原因
 func setTweak(_ t: inout Trip, _ v: Any?, _ on: Bool) -> String? {
     guard let k = tweakOf(v) else { return "沒有這種調整" }
+    if !t.hasPack { return NO_TWEAK_TEXT }
     var list: [Tweak] = t.tweaks ?? []
     if on {
         if !list.contains(k) { list.append(k) }

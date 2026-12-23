@@ -49,7 +49,7 @@ struct ShareDay: Hashable, Sendable {
     var day: Int
     /// 12/4（五）。沒有出發日是空字串
     var date: String
-    /// 整天一句講完的：留白、這天都在路上。有這句就沒有 parts
+    /// 整天一句講完的：留白、空著、這天都在路上。有這句就沒有 parts
     var note: String?
     var parts: [SharePart]
     /// 最後一站怎麼回住的地方。沒放住的地方是 nil
@@ -104,7 +104,12 @@ private func shareDay(_ t: Trip, _ st: Settings, _ day: Int, _ withStay: Bool) -
         return ShareDay(day: day, date: date, note: "這天都在路上", parts: [], back: nil)
     }
     if found.isEmpty && open.count == slots.count {
-        return ShareDay(day: day, date: date, note: "留白", parts: [], back: nil)
+        let rests: Int = slots.filter { (s: Slot) -> Bool in s.rest }.count
+        if t.hasPack || rests == slots.count {
+            return ShareDay(day: day, date: date, note: "留白", parts: [], back: nil)
+        }
+        // 沒有資料的城市從空白開始：沒設留白的是空著。有的設了、有的沒設就一段一段寫
+        if rests == 0 { return ShareDay(day: day, date: date, note: "空著", parts: [], back: nil) }
     }
 
     let legs: [Leg?] = dayLegs(t, st, day)
@@ -150,7 +155,7 @@ private func shareDay(_ t: Trip, _ st: Settings, _ day: Int, _ withStay: Bool) -
         let mine: [ShareStop] = Array(made[next..<end])
         next = end
         var note: String? = nil
-        if mine.isEmpty { note = s.rest || found.isEmpty ? "留白" : "空著" }
+        if mine.isEmpty { note = s.rest || (t.hasPack && found.isEmpty) ? "留白" : "空著" }
         parts.append(SharePart(name: name, note: note, stops: mine))
     }
     var back: String? = nil
@@ -381,7 +386,8 @@ func sharePlanText(_ p: SharePlan) -> String {
     for d in p.days {
         out += "第 \(d.day) 天" + (d.date.isEmpty ? "" : " " + d.date) + "\n"
         if let note = d.note {
-            out += "  " + (note.contains("在路上") ? "在路上" : note) + "\n"
+            let word: String = note == "空著" ? "空的" : note
+            out += "  " + (note.contains("在路上") ? "在路上" : word) + "\n"
             continue
         }
         for x in d.parts {

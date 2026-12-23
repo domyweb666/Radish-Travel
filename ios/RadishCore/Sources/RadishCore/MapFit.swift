@@ -13,6 +13,28 @@ private let MAP_LEGAL: Double = 24
 /// 房子和「住的地方」字牌中間空這麼多（點）
 private let MAP_TAG_GAP: Double = 4
 
+/* ---------- 經度跨過 180 度（斐濟、阿留申） ---------- */
+
+/// 一串經度跨過 180 度時，把負的加 360 變成連續的。沒有跨過就原封不動
+func lngUnfold(_ lngs: [Double]) -> [Double] {
+    guard let lo = lngs.min(), let hi = lngs.max(), hi - lo > 180 else { return lngs }
+    let out: [Double] = lngs.map { (x: Double) -> Double in x < 0 ? x + 360 : x }
+    guard let outLo = out.min(), let outHi = out.max(), outHi - outLo < hi - lo else { return lngs }
+    return out
+}
+
+/// 展開過的經度收回 -180 到 180
+func lngWrap(_ lng: Double) -> Double {
+    if lng > 180 { return lng - 360 }
+    if lng < -180 { return lng + 360 }
+    return lng
+}
+
+/// a 在 b 東邊幾度，走近的那一邊
+func lngGap(_ a: Double, _ b: Double) -> Double {
+    return lngWrap(a - b)
+}
+
 /// 地圖真正看得到的範圍，跟地圖同一個寬高比。ptLat、ptLng 是一度在螢幕上有幾點
 struct MapFit: Equatable, Sendable {
     let centerLat: Double
@@ -29,7 +51,7 @@ struct MapFit: Equatable, Sendable {
 
     /// 從左邊算過來幾點
     func x(_ lng: Double) -> Double {
-        return width / 2 + (lng - centerLng) * ptLng
+        return width / 2 + lngGap(lng, centerLng) * ptLng
     }
 
     /// 從上面算下來幾點
@@ -44,7 +66,7 @@ func mapFit(
     _ pts: [MapDotIn], width: Double, height: Double, padLat: Double, padLng: Double, minSpan: Double, top: Double
 ) -> MapFit? {
     let lats: [Double] = pts.map { (p: MapDotIn) -> Double in p.lat }
-    let lngs: [Double] = pts.map { (p: MapDotIn) -> Double in p.lng }
+    let lngs: [Double] = lngUnfold(pts.map { (p: MapDotIn) -> Double in p.lng })
     guard width > 0, height > 0, let minLat = lats.min(), let maxLat = lats.max(),
         let minLng = lngs.min(), let maxLng = lngs.max()
     else { return nil }
@@ -63,7 +85,7 @@ func mapFit(
     // 點的正中間落在留下來那一塊的正中間，鏡頭跟著往北移
     let down: Double = above + room / 2 - height / 2
     return MapFit(
-        centerLat: midLat + down / ptLat, centerLng: (minLng + maxLng) / 2, ptLat: ptLat, ptLng: ptLng,
+        centerLat: midLat + down / ptLat, centerLng: lngWrap((minLng + maxLng) / 2), ptLat: ptLat, ptLng: ptLng,
         width: width, height: height, top: top)
 }
 
@@ -94,9 +116,10 @@ private func mapJoin(_ a: MapDotGroup, _ b: MapDotGroup) -> MapDotGroup {
     let nums: [Int] = rows.map { (r: (num: Int, key: String)) -> Int in r.num }
     let na: Double = Double(a.keys.count)
     let nb: Double = Double(b.keys.count)
+    let lngs: [Double] = lngUnfold([a.lng, b.lng])
     return MapDotGroup(
         keys: rows.map { (r: (num: Int, key: String)) -> String in r.key }, nums: nums,
-        lat: (a.lat * na + b.lat * nb) / (na + nb), lng: (a.lng * na + b.lng * nb) / (na + nb),
+        lat: (a.lat * na + b.lat * nb) / (na + nb), lng: lngWrap((lngs[0] * na + lngs[1] * nb) / (na + nb)),
         label: numsLabel(nums))
 }
 
@@ -108,7 +131,7 @@ func mapMerge(_ stops: [MapDotIn], _ fit: MapFit, em: Double) -> [MapDotGroup] {
         var best: (a: Int, b: Int, far: Double)? = nil
         for a in 0..<(out.count - 1) {
             for b in (a + 1)..<out.count {
-                let dx: Double = (out[a].lng - out[b].lng) * fit.ptLng
+                let dx: Double = lngGap(out[a].lng, out[b].lng) * fit.ptLng
                 let dy: Double = (out[a].lat - out[b].lat) * fit.ptLat
                 let wa: Double = mapDotWidth(out[a].label, em: em)
                 let wb: Double = mapDotWidth(out[b].label, em: em)
