@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>新的骨架：分頁怎麼分</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+ul{margin:0;padding:0;list-style:none}
+</style>
+</helmet>
+<div style="width: 1600px; height: 1640px; box-sizing: border-box; padding: 64px; background: #F7F4EC; color: #1D1D1F; font-family: -apple-system, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; display: flex; flex-direction: column; gap: 40px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 18px; line-height: 24px; font-weight: 600; color: #96400F">新的骨架</div>
+<h1 style="margin: 0; font-size: 52px; line-height: 64px; font-weight: 700">五個分頁改成四個，用講的搬到每頁底下</h1>
+<p style="margin: 0; max-width: 1100px; font-size: 20px; line-height: 32px; color: #66666D">現在的分頁是照功能分的，放不下的動作全倒進「更多」。新版照使用者當下要做的事分：現在該做什麼、看和改這趟、出發前要準備的、我自己的東西。</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 28px; line-height: 36px; font-weight: 700">現在</h2>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px">
+<div style="background: #EFEBE3; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 22px; line-height: 28px; font-weight: 700">今日</div>
+<div style="font-size: 16px; line-height: 26px; color: #1D1D1F">出發前只有一張倒數卡。旅途中是下一站，下面那串跟「這趟」重複。</div>
+</div>
+<div style="background: #EFEBE3; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 22px; line-height: 28px; font-weight: 700">這趟</div>
+<div style="font-size: 16px; line-height: 26px; color: #1D1D1F">看每天的站。改的動作藏在長按和「更多」，「更多」有十幾列。</div>
+</div>
+<div style="background: #EFEBE3; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 22px; line-height: 28px; font-weight: 700">旅程須知</div>
+<div style="font-size: 16px; line-height: 26px; color: #1D1D1F">檢查這趟、須知、代購、花費，四種東西擠在一起，須知下面再分三段。</div>
+</div>
+<div style="background: #EFEBE3; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 22px; line-height: 28px; font-weight: 700">問 AI 旅程</div>
+<div style="font-size: 16px; line-height: 26px; color: #1D1D1F">跟這趟分開。講完要按「到這趟看這天」才看得到改了什麼，而且要先填金鑰。</div>
+</div>
+<div style="background: #EFEBE3; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 22px; line-height: 28px; font-weight: 700">我</div>
+<div style="font-size: 16px; line-height: 26px; color: #1D1D1F">備份藏在「AI 和資料」。換一趟要從這趟的「更多」繞過來。</div>
+</div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 28px; line-height: 36px; font-weight: 700">新版</h2>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+<div style="background: #FFFFFF; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 26px; line-height: 34px; font-weight: 700">今日</div>
+<div style="font-size: 17px; line-height: 24px; font-weight: 600; color: #96400F">現在該做什麼</div>
+<ul style="display: flex; flex-direction: column; gap: 8px; font-size: 17px; line-height: 27px">
+<li>出發前：下一件要辦的事，哪天開賣</li>
+<li>旅途中：下一站怎麼去，去過了拔起來</li>
+<li>回來後：這趟去過的</li>
+</ul>
+</div>
+<div style="background: #FFFFFF; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 26px; line-height: 34px; font-weight: 700">這趟</div>
+<div style="font-size: 17px; line-height: 24px; font-weight: 600; color: #96400F">看和改</div>
+<ul style="display: flex; flex-direction: column; gap: 8px; font-size: 17px; line-height: 27px">
+<li>一天一頁，第一站在螢幕上半</li>
+<li>每站右邊有「⋯」：換、移、鎖、不去</li>
+<li>每天有「調整這天」</li>
+<li>右上角進「這趟的設定」</li>
+</ul>
+</div>
+<div style="background: #FFFFFF; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 26px; line-height: 34px; font-weight: 700">準備</div>
+<div style="font-size: 17px; line-height: 24px; font-weight: 600; color: #96400F">出發前要弄好的，路上要查的</div>
+<ul style="display: flex; flex-direction: column; gap: 8px; font-size: 17px; line-height: 27px">
+<li>先辦這幾件放最上面</li>
+<li>行李箱、代購、當地須知、回程和退稅、花費，各一列</li>
+<li>只有兩層，點一下就到</li>
+</ul>
+</div>
+<div style="background: #FFFFFF; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 26px; line-height: 34px; font-weight: 700">我</div>
+<div style="font-size: 17px; line-height: 24px; font-weight: 600; color: #96400F">跨每一趟的東西</div>
+<ul style="display: flex; flex-direction: column; gap: 8px; font-size: 17px; line-height: 27px">
+<li>我的旅行、開新的一趟放最上面</li>
+<li>平常的我、下次再來、去過的地方</li>
+<li>備份自己一列</li>
+</ul>
+</div>
+</div>
+<div style="background: #FDF5EE; border: 1px solid #F8E2D2; border-radius: 20px; padding: 24px; display: flex; align-items: center; gap: 24px">
+<div style="flex: none; width: 320px; height: 52px; box-sizing: border-box; border-radius: 999px; background: #FFFFFF; border: 1px solid #D8D3C8; padding: 0 8px 0 20px; display: flex; align-items: center; justify-content: space-between">
+<span style="font-size: 17px; color: #66666D">想改什麼，用講的</span>
+<span style="width: 36px; height: 36px; border-radius: 999px; background: #B5501B; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 20px; line-height: 28px; font-weight: 700">輸入列固定在這趟和今日的底部，不佔分頁</div>
+<div style="font-size: 17px; line-height: 27px">講的是眼前這一天。改完當場看得到，旁邊有復原。原本「問 AI 旅程」那五句說法，變成輸入時上面的膠囊。</div>
+</div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 28px; line-height: 36px; font-weight: 700">「更多」那十幾列搬去哪</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<div style="background: #FFFFFF; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 22px; line-height: 28px; font-weight: 700">改這一站</div>
+<div style="font-size: 15px; line-height: 22px; color: #66666D">站列右邊的「⋯」，一站頁右上角也是同一張</div>
+<ul style="display: flex; flex-direction: column; gap: 6px; font-size: 17px; line-height: 27px">
+<li>換一個</li>
+<li>移到別天或別的時段</li>
+<li>訂好了，填時間</li>
+<li>鎖住，重排時不動它</li>
+<li>這站不去</li>
+</ul>
+</div>
+<div style="background: #FFFFFF; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 22px; line-height: 28px; font-weight: 700">調整這天</div>
+<div style="font-size: 15px; line-height: 22px; color: #66666D">每天標題右邊的按鈕</div>
+<ul style="display: flex; flex-direction: column; gap: 6px; font-size: 17px; line-height: 27px">
+<li>這天排輕一點</li>
+<li>下雨，換成室內的（每天都在，不會消失）</li>
+<li>上午和下午對調</li>
+<li>整天跟別天對調</li>
+<li>重排這一天</li>
+<li>整趟換一版</li>
+</ul>
+</div>
+<div style="background: #FFFFFF; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 22px; line-height: 28px; font-weight: 700">這趟的設定</div>
+<div style="font-size: 15px; line-height: 22px; color: #66666D">這趟右上角那顆</div>
+<ul style="display: flex; flex-direction: column; gap: 6px; font-size: 17px; line-height: 27px">
+<li>日期、住的地方、幾個人、想怎麼玩</li>
+<li>傳給旅伴看</li>
+<li>貼上別處排好的行程</li>
+<li>存一份備份檔</li>
+<li>換一趟，或開新的一趟</li>
+<li>這趟不排了，收起來</li>
+</ul>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<div style="background: #EFEBE3; border-radius: 20px; padding: 20px 24px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 17px; line-height: 24px; font-weight: 700">復原上一步</div>
+<div style="font-size: 16px; line-height: 26px">改了之後，標題旁邊留一顆「復原」，不用趕在提示條消失前按。</div>
+</div>
+<div style="background: #EFEBE3; border-radius: 20px; padding: 20px 24px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 17px; line-height: 24px; font-weight: 700">花費</div>
+<div style="font-size: 16px; line-height: 26px">只留一個家，在「準備」。今日和一站頁的「記一筆」是捷徑。</div>
+</div>
+<div style="background: #EFEBE3; border-radius: 20px; padding: 20px 24px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 17px; line-height: 24px; font-weight: 700">順路清單</div>
+<div style="font-size: 16px; line-height: 26px">併進「在這天加一站」，加站的時候就看得到。</div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":1640}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
