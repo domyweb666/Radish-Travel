@@ -54,8 +54,9 @@ jobs:
     needs: core-tests
     if: ${{ !inputs.notes_build && (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[testflight]')) }}
     # Apple 現在只收用 iOS 26 SDK（Xcode 26）編的 app，所以機器跟 Xcode 都用 26。
-    runs-on: macos-26
-    timeout-minutes: 60
+    # 2026-12-23 改用 Intel：arm64 那批排兩個多小時後被 GitHub 放棄，Intel 幾分鐘就排到。編譯比較慢，時間上限放寬。
+    runs-on: macos-26-intel
+    timeout-minutes: 100
     env:
       BUILD_NUMBER: ${{ github.run_number }}
     steps:
