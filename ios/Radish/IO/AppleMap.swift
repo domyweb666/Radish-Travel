@@ -1,4 +1,4 @@
-// 跟 Apple 地圖查一個地方在哪：座標、韓文地址、種類。免金鑰，不讀使用者的位置，只收首爾附近的。
+// 跟 Apple 地圖查一個地方在哪：座標、地址、種類。免金鑰，不讀使用者的位置，只收這趟的城市附近的（city 沒給就是首爾）。
 // 2026-12-23 從 Sheets/AddSheet.swift 抽出來，自己加一站、貼連結、住宿、AI 提的地點都查這一份。
 // 兩個入口：resolveAddHit 是點了一筆候選（打字時的候選在 AddSheet.swift 的 AddPlaceLookup）；lookupPlace 是只有名字，直接查。
 // UI 測試：帶 -uitest-places 時兩個都只給 MapFake 的假地點；沒帶的話 lookupPlace 一律回查不了，不連網。
@@ -6,7 +6,7 @@ import CoreLocation
 import Foundation
 import MapKit
 
-/// 查到位置的一個地方。kr 是韓文地址，查不到是空字串
+/// 查到位置的一個地方。kr 是韓文地址（別的城市是那裡的地址），查不到是空字串
 struct AddFound: Equatable, Sendable {
     let name: String
     let kr: String
@@ -27,27 +27,26 @@ struct AddPlaceHit: Identifiable {
 /// 用名字查的結果
 enum MapLookup {
     case found(AddFound)
-    /// 查了，首爾附近沒有這個地方
+    /// 查了，這個城市附近沒有這個地方
     case none
     /// 查不了：斷線、逾時、被限流、被取消。不能當成沒有這個地方
     case failed
 }
 
-/// 首爾市廳。只查這附近，不讀使用者的位置
-private let SEOUL_LAT: Double = 37.5665
-private let SEOUL_LNG: Double = 126.9780
-/// 查的範圍：市廳四周大約 40 公里
+/// 首爾查的範圍：市廳四周大約 40 公里
 private let SEOUL_SPAN_M: Double = 80_000
-/// 查到的位置離市廳超過這麼遠（公尺）就不算首爾附近，當成查不到
-private let SEOUL_REACH_M: Double = 60_000
 /// lookupPlace 有給 near 時，離它這麼近（公尺）的那一筆優先
 private let NEAR_REACH_M: Double = 1_000
 /// Apple 地圖給的名稱最多留幾個字
 let MAP_NAME_MAX: Int = 40
 
-func seoulRegion() -> MKCoordinateRegion {
-    let center: CLLocationCoordinate2D = CLLocationCoordinate2D(latitude: SEOUL_LAT, longitude: SEOUL_LNG)
-    return MKCoordinateRegion(center: center, latitudinalMeters: SEOUL_SPAN_M, longitudinalMeters: SEOUL_SPAN_M)
+/// 只查這個城市附近，不讀使用者的位置。不知道城市在哪就查全世界
+func cityRegion(_ c: CityInfo) -> MKCoordinateRegion {
+    if !c.isLocated { return MKCoordinateRegion(MKMapRect.world) }
+    let center: CLLocationCoordinate2D = CLLocationCoordinate2D(latitude: c.lat, longitude: c.lng)
+    // 其他城市收多遠就查多遠（公里換公尺，兩邊都算）
+    let span: Double = cityHasPack(c.key) ? SEOUL_SPAN_M : cityReachKm(c) * 2_000
+    return MKCoordinateRegion(center: center, latitudinalMeters: span, longitudinalMeters: span)
 }
 
 /// Apple 地圖的類別對到 app 的種類。對不到的用購物（自己加的站圖示一律是圖釘，畫面上看不出差別）
@@ -61,7 +60,7 @@ func addCat(_ kind: MKPointOfInterestCategory?) -> Cat {
     return .shop
 }
 
-/// 韓文地址：從大到小接起來（서울특별시 중구 명동길 14），重複的不寫兩次
+/// 地址：從大到小接起來（서울특별시 중구 명동길 14），重複的不寫兩次
 func koreanAddress(_ mark: CLPlacemark) -> String {
     let parts: [String?] = [
         mark.administrativeArea, mark.locality, mark.subLocality, mark.thoroughfare, mark.subThoroughfare,
@@ -81,20 +80,19 @@ private func mapSpot(_ item: MKMapItem) -> CLLocation {
     return CLLocation(latitude: spot.latitude, longitude: spot.longitude)
 }
 
-/// 在不在首爾附近
-private func inSeoul(_ here: CLLocation) -> Bool {
-    let center: CLLocation = CLLocation(latitude: SEOUL_LAT, longitude: SEOUL_LNG)
-    return here.distance(from: center) <= SEOUL_REACH_M
+/// 在不在這個城市附近
+private func inCity(_ here: CLLocation, _ city: CityInfo) -> Bool {
+    return linkInCity(city, here.coordinate.latitude, here.coordinate.longitude)
 }
 
-/// 地圖上的一筆變成 AddFound，再多問一次韓文地址。韓文地址查不到就空著：位置已經有了，不擋
+/// 地圖上的一筆變成 AddFound，再多問一次地址。首爾問韓文的，其他城市不指定語言。地址查不到就空著：位置已經有了，不擋
 @MainActor
-private func mapFound(_ item: MKMapItem, _ name: String) async -> AddFound {
+private func mapFound(_ item: MKMapItem, _ name: String, _ city: CityInfo) async -> AddFound {
     let here: CLLocation = mapSpot(item)
     var kr: String = ""
-    let korean: Locale = Locale(identifier: "ko_KR")
+    let speak: Locale? = cityHasPack(city.key) ? Locale(identifier: "ko_KR") : nil
     if !Task.isCancelled,
-        let marks = try? await CLGeocoder().reverseGeocodeLocation(here, preferredLocale: korean),
+        let marks = try? await CLGeocoder().reverseGeocodeLocation(here, preferredLocale: speak),
         let mark = marks.first
     {
         kr = koreanAddress(mark)
@@ -104,14 +102,14 @@ private func mapFound(_ item: MKMapItem, _ name: String) async -> AddFound {
         cat: addCat(item.pointOfInterestCategory))
 }
 
-/// 點了一筆候選：跟 Apple 地圖拿座標和類別，再拿韓文地址。查不到、沒網路、不在首爾附近都回 nil。
-/// 韓文地址拿不到不算失敗，位置照樣有
+/// 點了一筆候選：跟 Apple 地圖拿座標和類別，再拿地址。查不到、沒網路、不在這個城市附近都回 nil。
+/// 地址拿不到不算失敗，位置照樣有
 @MainActor
-func resolveAddHit(_ hit: AddPlaceHit) async -> AddFound? {
+func resolveAddHit(_ hit: AddPlaceHit, city: CityInfo = SEOUL_CITY) async -> AddFound? {
     if let fixed = hit.fixed { return fixed }
     guard let completion = hit.completion else { return nil }
     let request: MKLocalSearch.Request = MKLocalSearch.Request(completion: completion)
-    request.region = seoulRegion()
+    request.region = cityRegion(city)
     request.resultTypes = [.pointOfInterest, .address]
     request.regionPriority = .required
     let response: MKLocalSearch.Response
@@ -121,25 +119,27 @@ func resolveAddHit(_ hit: AddPlaceHit) async -> AddFound? {
         return nil
     }
     guard let item = response.mapItems.first else { return nil }
-    if !inSeoul(mapSpot(item)) { return nil }
-    return await mapFound(item, completion.title)
+    if !inCity(mapSpot(item), city) { return nil }
+    return await mapFound(item, completion.title, city)
 }
 
 /// 只有名字（或韓文地址），直接查它在哪。near 有給（例：連結裡的座標）就先挑離它 1 公里內的，沒有才用第一筆。
 /// 回來的 name 是 Apple 地圖的名字，跟問的不一定一樣，像不像同一家由呼叫的人自己看。
 /// 自己不設時間上限；呼叫的人取消 Task，就會停下來回 failed
 @MainActor
-func lookupPlace(_ name: String, near: (lat: Double, lng: Double)?) async -> MapLookup {
+func lookupPlace(
+    _ name: String, near: (lat: Double, lng: Double)?, city: CityInfo = SEOUL_CITY
+) async -> MapLookup {
     let query: String = name.trimmingCharacters(in: .whitespacesAndNewlines)
     if query.isEmpty { return MapLookup.none }
     #if DEBUG
-        if MapFake.on { return MapFake.look(query) }
+        if MapFake.on { return MapFake.look(query, city) }
         if MapFake.testing { return MapLookup.failed }
     #endif
     if !NetWatch.shared.online { return MapLookup.failed }
     let request: MKLocalSearch.Request = MKLocalSearch.Request()
     request.naturalLanguageQuery = query
-    request.region = seoulRegion()
+    request.region = cityRegion(city)
     request.resultTypes = [.pointOfInterest, .address]
     request.regionPriority = .required
     let search: MKLocalSearch = MKLocalSearch(request: request)
@@ -156,7 +156,7 @@ func lookupPlace(_ name: String, near: (lat: Double, lng: Double)?) async -> Map
         if let known = error as? MKError, known.code == .placemarkNotFound { return MapLookup.none }
         return MapLookup.failed
     }
-    let items: [MKMapItem] = response.mapItems.filter { (x: MKMapItem) -> Bool in inSeoul(mapSpot(x)) }
+    let items: [MKMapItem] = response.mapItems.filter { (x: MKMapItem) -> Bool in inCity(mapSpot(x), city) }
     var pick: MKMapItem? = items.first
     if let near {
         let want: CLLocation = CLLocation(latitude: near.lat, longitude: near.lng)
@@ -166,14 +166,14 @@ func lookupPlace(_ name: String, near: (lat: Double, lng: Double)?) async -> Map
         if let close { pick = close }
     }
     guard let item = pick else { return MapLookup.none }
-    let found: AddFound = await mapFound(item, item.name ?? query)
+    let found: AddFound = await mapFound(item, item.name ?? query, city)
     return MapLookup.found(found)
 }
 
 #if DEBUG
     /// UI 測試用的假地圖
     enum MapFake {
-        /// 帶 -uitest-places：只給下面三筆假的
+        /// 帶 -uitest-places：只給下面幾筆假的
         static var on: Bool {
             return ProcessInfo.processInfo.arguments.contains("-uitest-places")
         }
@@ -190,9 +190,19 @@ func lookupPlace(_ name: String, near: (lat: Double, lng: Double)?) async -> Map
             AddFound(name: "測試選物店", kr: "서울특별시 중구 명동10길 19", lat: 37.5641, lng: 126.9861, cat: .shop),
         ]
 
-        /// 名字或韓文地址對得上哪一筆就給哪一筆，都對不上就是沒有這個地方
-        static func look(_ query: String) -> MapLookup {
-            let hit: AddFound? = spots.first { (x: AddFound) -> Bool in
+        /// 東京的假地點，城市是東京那一帶才給
+        static let tokyo: AddFound = AddFound(
+            name: "測試拉麵店", kr: "東京都新宿区歌舞伎町1丁目", lat: 35.6938, lng: 139.7034, cat: .eat)
+
+        /// 這個城市的假地點。其他城市沒有
+        static func around(_ city: CityInfo) -> [AddFound] {
+            if cityHasPack(city.key) { return spots }
+            return city.isLocated && inCityReach(city, tokyo.lat, tokyo.lng) ? [tokyo] : []
+        }
+
+        /// 名字或地址對得上哪一筆就給哪一筆，都對不上就是沒有這個地方
+        static func look(_ query: String, _ city: CityInfo) -> MapLookup {
+            let hit: AddFound? = around(city).first { (x: AddFound) -> Bool in
                 return x.name.contains(query) || query.contains(x.name) || x.kr == query
             }
             guard let hit else { return MapLookup.none }

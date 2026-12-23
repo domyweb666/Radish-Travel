@@ -57,6 +57,11 @@ struct WorldScreen: View {
         list.flatMap { (c: WorldCountry) -> [WorldCity] in c.cities }
     }
 
+    /// 知道在哪的才放得上地圖
+    private var spots: [WorldCity] {
+        cities.filter { (c: WorldCity) -> Bool in c.info.isLocated }
+    }
+
     var body: some View {
         Screen("去過的地方") {
             if list.isEmpty {
@@ -67,10 +72,12 @@ struct WorldScreen: View {
                 DomyText(worldLine(list), .subheadline, tone: .secondary)
                     .padding(.top, -T.Space.s4)
                     .accessibilityIdentifier("world-line")
-                VStack(alignment: .leading, spacing: T.Space.s3) {
-                    mapCard
-                    DomyText("蘿蔔越大，去過越多趟。", .footnote, tone: .secondary)
-                        .accessibilityIdentifier("world-radish-note")
+                if !spots.isEmpty {
+                    VStack(alignment: .leading, spacing: T.Space.s3) {
+                        mapCard
+                        DomyText("蘿蔔越大，去過越多趟。", .footnote, tone: .secondary)
+                            .accessibilityIdentifier("world-radish-note")
+                    }
                 }
                 ForEach(list, id: \.name) { (country: WorldCountry) in
                     // 這個國家只去過一個城市，前面就不加「首爾・」
@@ -99,7 +106,7 @@ struct WorldScreen: View {
 
     /// 只去過一個城市就以它為中心看一大塊；好幾個就讓地圖自己框住全部
     private var camera: MapCameraPosition {
-        if cities.count == 1, let c = cities.first {
+        if spots.count == 1, let c = spots.first {
             return .region(
                 MKCoordinateRegion(
                     center: CLLocationCoordinate2D(latitude: c.info.lat, longitude: c.info.lng),
@@ -111,7 +118,7 @@ struct WorldScreen: View {
     private var mapCard: some View {
         let shape = RoundedRectangle(cornerRadius: T.Radius.xl, style: .continuous)
         return Map(initialPosition: camera) {
-            ForEach(cities, id: \.info.key) { (c: WorldCity) in
+            ForEach(spots, id: \.info.key) { (c: WorldCity) in
                 // 城市名自己畫在蘿蔔下面，系統的名字收起來。系統那個名字給 VoiceOver 的句子，念到哪一層都一樣
                 Annotation(
                     worldCityLine(c),

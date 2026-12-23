@@ -116,6 +116,28 @@ struct NotesScreen: View {
     }
 
     @ViewBuilder private var inner: some View {
+        if let trip = store.s.trip, !trip.hasPack {
+            ownNotes(trip)
+        } else {
+            packNotes
+        }
+    }
+
+    /// 沒有整理好資料的城市：在當地、回程都是韓國的，不放，直說沒有。哪一站有須知才列那一天
+    @ViewBuilder
+    private func ownNotes(_ trip: Trip) -> some View {
+        DomyText("\(NO_PACK_TEXT)。", .body, tone: .secondary)
+            .accessibilityIdentifier("notes-no-pack")
+        let days: [Int] = dayOrder(trip).filter { (d: Int) -> Bool in
+            let date: String = addDays(trip.start, d - 1)
+            return dayStops(trip, d).contains { (x: Found) -> Bool in tipOf(x.it, on: date) != nil }
+        }
+        ForEach(days, id: \.self) { (d: Int) in
+            daySection(trip, d)
+        }
+    }
+
+    @ViewBuilder private var packNotes: some View {
         if store.s.trip == nil {
             startBanner
         }

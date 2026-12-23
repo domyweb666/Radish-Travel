@@ -25,6 +25,20 @@ struct PrepBefore: View {
         return store.s.trip
     }
 
+    /// 這趟的城市有沒有整理好的資料。沒有的不講入境卡、K-ETA、不能帶進韓國的
+    private var pack: Bool {
+        return trip?.hasPack ?? true
+    }
+
+    /// 檢查表的字跟著哪一天走。跟日期走的那幾條是韓國的，別的城市照原句
+    private var datedStart: String? {
+        return pack ? trip?.start : nil
+    }
+
+    private var list: [CheckItem] {
+        return trip.map { (t: Trip) -> [CheckItem] in checklistOf(t) } ?? CHECKLIST
+    }
+
     /// 這趟下一則還沒到的提醒。照這趟的今天算（假裝第幾天時也是），已經過了的不算；都過了或沒有要提醒的就是 nil，不給開關
     private var firstReminder: Reminder? {
         guard let trip else { return nil }
@@ -77,9 +91,9 @@ struct PrepBefore: View {
     }
 
     private var allFacts: [Fact] {
-        let start: String? = trip?.start
-        let list: [Fact] = CHECKLIST.map { (r: CheckItem) -> Fact in prepFact(r, start) }
-        return list + NO_BRING
+        let start: String? = datedStart
+        let facts: [Fact] = list.map { (r: CheckItem) -> Fact in prepFact(r, start) }
+        return pack ? facts + NO_BRING : facts
     }
 
     private func isChecked(_ k: String) -> Bool {
@@ -95,11 +109,11 @@ struct PrepBefore: View {
 
     /// 只是說明、不用辦的（K-ETA 在期限內、入境卡要填紙本的那段時間）：不畫圓圈、不算件數
     private func infoOnly(_ r: CheckItem) -> Bool {
-        return checkInfoOnly(r.id, trip?.start)
+        return pack && checkInfoOnly(r.id, trip?.start)
     }
 
     private func items(_ group: CheckGroup) -> [CheckItem] {
-        return CHECKLIST.filter { (r: CheckItem) -> Bool in r.group == group }
+        return list.filter { (r: CheckItem) -> Bool in r.group == group }
     }
 
     /// 要辦的、要帶的，不算只是說明的
@@ -135,7 +149,7 @@ struct PrepBefore: View {
     /* ---------- 過了公告期限、要再查的事 ---------- */
 
     @ViewBuilder private var lateBanners: some View {
-        ForEach(lateChecks(trip?.start, store.s.checks), id: \.id) { (x: LateCheck) in
+        ForEach(pack ? lateChecks(trip?.start, store.s.checks) : [], id: \.id) { (x: LateCheck) in
             lateBanner(x)
         }
     }
@@ -354,7 +368,9 @@ struct PrepBefore: View {
         if !traveling || openBefore {
             checklist("要辦的事", .todo)
             checklist("行李要帶的", .pack)
-            PrepFactList(title: "不能帶進韓國的", facts: NO_BRING, footer: "規定會改。出發前到韓國檢疫機關的官方頁再看一次。")
+            if pack {
+                PrepFactList(title: "不能帶進韓國的", facts: NO_BRING, footer: "規定會改。出發前到韓國檢疫機關的官方頁再看一次。")
+            }
             PrepSourcesButton(title: "出發前這一段的來源", facts: allFacts)
         }
     }
@@ -362,7 +378,8 @@ struct PrepBefore: View {
     /// 旅途中收成一行：要辦的 9 件、行李要帶的 4 件、不能帶進韓國的 2 條　展開。不寫做了幾件
     private var beforeFold: some View {
         let line: String =
-            "要辦的 \(actionable(.todo).count) 件、行李要帶的 \(actionable(.pack).count) 件、不能帶進韓國的 \(NO_BRING.count) 條"
+            "要辦的 \(actionable(.todo).count) 件、行李要帶的 \(actionable(.pack).count) 件"
+            + (pack ? "、不能帶進韓國的 \(NO_BRING.count) 條" : "")
         return DomySection("出發前的事") {
             PrepFoldRow(line, open: openBefore, identifier: "check-before-fold") {
                 withAnimation(Motion.expand) {
@@ -375,7 +392,7 @@ struct PrepBefore: View {
     /// 標題不寫做了幾件（2026-12-21 起，出發前也不寫）：只數做好的，在行李箱上
     @ViewBuilder private func checklist(_ title: String, _ group: CheckGroup) -> some View {
         let rows: [CheckItem] = items(group)
-        let facts: [Fact] = rows.map { (r: CheckItem) -> Fact in prepFact(r, trip?.start) }
+        let facts: [Fact] = rows.map { (r: CheckItem) -> Fact in prepFact(r, datedStart) }
         PrepSection(title, hint: prepMixedHint(facts)) {
             ForEach(rows, id: \.id) { (r: CheckItem) in
                 if infoOnly(r) {
@@ -394,7 +411,7 @@ struct PrepBefore: View {
     /// 一條檢查表。過了公告期限、要再查一次的用警告色，看得出比別條急。
     /// 還沒核對的不在列上寫，這一段標題下面統一講
     private func checkItem(_ r: CheckItem) -> some View {
-        let start: String? = trip?.start
+        let start: String? = datedStart
         let fact: Fact = prepFact(r, start)
         let late: Bool = datedLate(r.id, start)
         return CheckRow(
@@ -408,14 +425,14 @@ struct PrepBefore: View {
     /// 這一條有官方頁（電子入境卡、過期要再查的 K-ETA）：下面接一列，點了就是官網。
     /// 入境卡要填紙本的那段時間，換成官網的維護公告
     @ViewBuilder private func linkItem(_ r: CheckItem) -> some View {
-        if let link = datedURL(r.id, trip?.start), let host = bookHost(link) {
+        if pack, let link = datedURL(r.id, trip?.start), let host = bookHost(link) {
             OutLinkRow(infoOnly(r) ? "看維護公告" : "打開官方頁", link: link, host: host, identifier: "check-link-\(r.id)")
         }
     }
 
     /// 只是說明、不用辦的一條：沒有圓圈
     private func infoItem(_ r: CheckItem) -> some View {
-        let fact: Fact = prepFact(r, trip?.start)
+        let fact: Fact = prepFact(r, datedStart)
         return TextRow(fact.text, note: prepRowNote(fact))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("check-\(r.id)")

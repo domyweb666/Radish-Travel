@@ -138,7 +138,7 @@ func opLine(_ t: Trip, _ o: [String: Any]) -> String {
         return "拿掉\(permitName(t, o["id"]))，放進下次再來\(mine)"
     case "replace":
         var to: String = "別的地方"
-        if let id = o["with"] as? String, let p = PLACES.first(where: { (q: Place) -> Bool in q.id == id }) {
+        if let id = o["with"] as? String, let p = placeOf(id, t) {
             to = "「\(p.n)」"
         } else if let obj = o["with"] as? [String: Any], let n = obj["n"] as? String {
             to = "「\(n)」"

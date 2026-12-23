@@ -190,7 +190,7 @@ struct StopTodayBlock: View {
             if !it.kr.isEmpty || (it.lat != nil && it.lng != nil) {
                 StopRouteButtons(it: it, onDriver: onDriver)
             }
-            if eats && !allergy.isEmpty {
+            if eats && !allergy.isEmpty && trip.hasPack {
                 DomyButton("過敏告知卡", variant: .secondary, size: .compact, fullWidth: true, action: onAllergy)
                     .accessibilityIdentifier("stop-allergy")
             }
@@ -373,9 +373,14 @@ struct StopAllergyEntry: View {
         if eats && !allergy.isEmpty {
             Card {
                 FieldLabel("你有過敏：\(allergy.joined(separator: "、"))")
-                DomyText("這一站我不知道店裡用了哪些食材，沒辦法幫你排除。點餐前把告知卡拿給店員看，自己確認。")
-                DomyButton("打開過敏告知卡", variant: .secondary, size: .compact, action: onOpen)
-                    .accessibilityIdentifier("stop-allergy")
+                if trip.hasPack {
+                    DomyText("這一站我不知道店裡用了哪些食材，沒辦法幫你排除。點餐前把告知卡拿給店員看，自己確認。")
+                    DomyButton("打開過敏告知卡", variant: .secondary, size: .compact, action: onOpen)
+                        .accessibilityIdentifier("stop-allergy")
+                } else {
+                    // 告知卡只有韓文的
+                    DomyText("這一站我不知道店裡用了哪些食材，沒辦法幫你排除。點餐前自己跟店員確認。")
+                }
             }
         }
     }
@@ -434,13 +439,14 @@ struct StopVisitBlock: View {
 /// 有韓文名：韓文名大字，下面給司機看、用 Naver 找路。沒有韓文名（挑一間、自己加的）就講清楚為什麼沒有，也不出現給司機看。
 /// 去過的站、不在這趟裡的地方用這張；還沒去的站只放兩顆按鈕（StopRouteButtons），韓文名大字在給司機看
 struct StopPlaceCard: View {
+    @Environment(AppStore.self) private var store
     let it: Stop
     let onDriver: () -> Void
 
     var body: some View {
         if !it.kr.isEmpty {
             Card {
-                FieldLabel("韓文名（給司機或路人看）")
+                FieldLabel(store.s.trip?.hasPack ?? true ? "韓文名（給司機或路人看）" : "當地名稱（給司機或路人看）")
                 DomyText(it.kr, .title2)
                 StopRouteButtons(it: it, onDriver: onDriver)
             }
@@ -453,27 +459,46 @@ struct StopPlaceCard: View {
     }
 }
 
+/// 找路那一顆：首爾用 Naver，沒資料的城市用 Apple 地圖。下一站卡和一站頁共用。
+/// 目的地的名稱：首爾有韓文就用韓文，其他用站名
+struct FindRouteButton: View {
+    let it: Stop
+    let pack: Bool
+    /// 首爾那顆的識別碼，兩個地方不一樣
+    let naverId: String
+
+    var body: some View {
+        if pack {
+            // 有座標就直接開從現在的位置過去的路線，沒有才開搜尋（IO/System.swift）
+            DomyButton("用 Naver 找路", variant: .secondary, size: .compact, fullWidth: true) {
+                openNaver(it.kr.isEmpty ? it.n : it.kr, lat: it.lat, lng: it.lng)
+            }
+            .accessibilityIdentifier(naverId)
+        } else {
+            DomyButton("用 Apple 地圖找路", variant: .secondary, size: .compact, fullWidth: true) {
+                openAppleRoute(it.n, lat: it.lat, lng: it.lng)
+            }
+            .accessibilityIdentifier("apple-route")
+        }
+    }
+}
+
 /// 找路兩顆：給司機看在左、用 Naver 找路在右（跟下一站卡同一個順序）。字級放大時兩顆放不下，改成一顆一列
 struct StopRouteButtons: View {
+    @Environment(AppStore.self) private var store
     let it: Stop
     let onDriver: () -> Void
 
     var body: some View {
+        let pack: Bool = store.s.trip?.hasPack ?? true
         if it.kr.isEmpty {
             // 有位置、沒查到韓文地址的站（自己加的）：沒有韓文可以給司機看，只留找路，目的地的名稱用站名
-            DomyButton("用 Naver 找路", variant: .secondary, size: .compact, fullWidth: true) {
-                openNaver(it.n, lat: it.lat, lng: it.lng)
-            }
-            .accessibilityIdentifier("stop-naver")
+            FindRouteButton(it: it, pack: pack, naverId: "stop-naver")
         } else {
             PairLayout(spacing: T.Space.s2) {
                 DomyButton("給司機看", variant: .secondary, size: .compact, fullWidth: true, action: onDriver)
                     .accessibilityIdentifier("stop-show")
-                // 有座標就直接開從現在的位置過去的路線，沒有才開搜尋（IO/System.swift）
-                DomyButton("用 Naver 找路", variant: .secondary, size: .compact, fullWidth: true) {
-                    openNaver(it.kr, lat: it.lat, lng: it.lng)
-                }
-                .accessibilityIdentifier("stop-naver")
+                FindRouteButton(it: it, pack: pack, naverId: "stop-naver")
             }
         }
     }
@@ -482,11 +507,13 @@ struct StopRouteButtons: View {
 /// 沒有韓文名的站，找路和給司機看用不了。自己加的站給一顆「查它在哪」，開自己加一站那張半頁替它補位置（Sheets 的 .locate）；
 /// 只排到哪一帶、還沒指定店家的講一句
 struct StopNoPlace: View {
+    @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
     let it: Stop
 
     var body: some View {
-        if it.mine == true {
+        // 沒資料的城市，AI 加的站也可以查
+        if it.mine == true || store.s.trip?.hasPack == false {
             DomyButton("查它在哪", variant: .secondary, size: .compact, fullWidth: true) {
                 sheets.open(.locate(id: it.id))
             }
@@ -501,11 +528,17 @@ struct StopNoPlace: View {
 
 /// 最下面一列「用別的地圖開」，點了跳選單：複製韓文名、Google 地圖、Apple 地圖。線框 A5 只畫了 Naver，這三個收在這裡
 struct StopOtherMaps: View {
+    @Environment(AppStore.self) private var store
     let it: Stop
     @State private var copied: Bool = false
 
+    private var pack: Bool {
+        return store.s.trip?.hasPack ?? true
+    }
+
     /// 查到韓文地址的站，地址在「給司機看」
     private var footer: String? {
+        if !pack { return nil }
         if factOf(it.id)?.addr != nil { return nil }
         return "這一站只有韓文名稱，沒有門牌地址。"
     }
@@ -514,18 +547,21 @@ struct StopOtherMaps: View {
         if !it.kr.isEmpty {
             DomySection(footer: footer) {
                 Menu {
-                    Button("複製韓文名") {
+                    Button(pack ? "複製韓文名" : "複製當地名稱") {
                         UIPasteboard.general.string = it.kr
                         copied = true
                     }
                     Button("用 Google 地圖開") { openGoogle(it.kr) }
-                    Button("用 Apple 地圖開") { openApple(it.kr) }
+                    // 沒資料的城市，上面找路那顆就是 Apple 地圖
+                    if pack {
+                        Button("用 Apple 地圖開") { openApple(it.kr) }
+                    }
                 } label: {
                     HStack(spacing: T.Space.s3) {
                         DomyText("用別的地圖開", .body)
                             .fillLeading()
                         if copied {
-                            DomyText("韓文名複製了", .body, tone: .secondary, align: .trailing)
+                            DomyText(pack ? "韓文名複製了" : "當地名稱複製了", .body, tone: .secondary, align: .trailing)
                         }
                         Image(systemName: "chevron.up.chevron.down")
                             .font(T.TypeScale.footnote.font.weight(.semibold))
@@ -576,13 +612,15 @@ struct StopEditBlock: View {
             VStack(alignment: .leading, spacing: T.Space.s2) {
                 FieldLabel("想改這一站")
                     .padding(.horizontal, T.Space.s1)
-                PairLayout(spacing: T.Space.s2) {
-                    DomyButton("移到別的時段", variant: .secondary, size: .compact, fullWidth: true) {
-                        sheets.open(.move(id: id))
+                if trip.hasPack {
+                    PairLayout(spacing: T.Space.s2) {
+                        moveButton
+                        DomyButton("換一個", variant: .secondary, size: .compact, fullWidth: true, action: onSwap)
+                            .accessibilityIdentifier("stop-swap")
                     }
-                    .accessibilityIdentifier("stop-move")
-                    DomyButton("換一個", variant: .secondary, size: .compact, fullWidth: true, action: onSwap)
-                        .accessibilityIdentifier("stop-swap")
+                } else {
+                    // 沒資料的城市沒有別的可以換
+                    moveButton
                 }
                 // 不是今天的站：不照順序走、忘記按、回來才補，都從這裡
                 if started && !today {
@@ -600,6 +638,13 @@ struct StopEditBlock: View {
             }
             .accessibilityIdentifier("stop-unpull")
         }
+    }
+
+    private var moveButton: some View {
+        DomyButton("移到別的時段", variant: .secondary, size: .compact, fullWidth: true) {
+            sheets.open(.move(id: id))
+        }
+        .accessibilityIdentifier("stop-move")
     }
 
     private func setStatus(_ status: StopStatus, _ msg: String) {

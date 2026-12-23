@@ -85,7 +85,11 @@ struct PrepCost: View {
     private func rowsSection(_ trip: Trip) -> some View {
         let c: (rows: [CostRow], total: Double, people: Int) = cost(trip, store.s.settings)
         let rows: [CostRow] = c.rows
-        return DomySection(footer: "都是粗估，不含購物。住宿和吃喝的預算在「平常的我」改。") {
+        // 沒資料的城市只算得出吃喝和機票，少算了什麼要講
+        let footer: String =
+            costGap(trip).map { (gap: String) -> String in "\(gap)吃喝的預算在「平常的我」改。" }
+            ?? "都是粗估，不含購物。住宿和吃喝的預算在「平常的我」改。"
+        return DomySection(footer: footer) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
                 TextRow(r.name, note: prepNote(r.note)) {
                     DomyText(money(r.amount), .headline, numeric: true)
@@ -147,6 +151,7 @@ private func parseFlight(_ text: String) -> Double {
 /// 對照表列的幾個金額（韓元），看一眼就知道大概多少台幣
 private let QUICK_KRW: [Double] = [1000, 5000, 10000, 50000]  // domy-ignore: 是韓元金額，不是版面數值
 
+/// 沒資料的城市只能記台幣，沒有匯率、換算、對照表。
 /// 換算＋實際花的：一筆一筆記韓元，用自己填的匯率換台幣。跟上面的粗估分開，不混在一起算
 struct PrepSpent: View {
     @Environment(AppStore.self) private var store
@@ -176,13 +181,20 @@ struct PrepSpent: View {
         if let saved = store.s.trip {
             let trip: Trip = shown(saved)
             // 最上面那一格同時是換算器：邊打邊換。真的花了再按「記一筆」
+            let won: Bool = curOf(trip) == .krw
             VStack(alignment: .leading, spacing: T.Space.s6) {
-                rateSection(trip)
-                krwField
-                convertedCard(trip)
-                noteField
+                if won {
+                    rateSection(trip)
+                }
+                amountField(won)
+                if won {
+                    convertedCard(trip)
+                }
+                noteField(won)
                 addButton
-                quickTable(trip)
+                if won {
+                    quickTable(trip)
+                }
                 records(trip)
             }
             // 匯率存好了（或復原了）：輸入框收回去。這時鍵盤已經收了
@@ -237,9 +249,14 @@ struct PrepSpent: View {
         return out
     }
 
-    private var krwField: some View {
+    /// 這趟記哪一種錢：首爾是韓元，沒資料的城市只有台幣
+    private func curOf(_ trip: Trip) -> SpendCur {
+        return spendCurs(trip).first ?? .twd
+    }
+
+    private func amountField(_ won: Bool) -> some View {
         DomyTextField(
-            "多少韓元", text: $krw, placeholder: "例如 12000", keyboard: .numberPad, showDone: true
+            won ? "多少韓元" : "多少台幣", text: $krw, placeholder: won ? "例如 12000" : "例如 300", keyboard: .numberPad, showDone: true
         )
         .accessibilityIdentifier("spend-krw")
         .onChange(of: krw) { _, text in
@@ -259,8 +276,8 @@ struct PrepSpent: View {
         }
     }
 
-    private var noteField: some View {
-        DomyTextField("花在哪（可以不填）", text: $note, placeholder: "例如：廣藏市場綠豆煎餅")
+    private func noteField(_ won: Bool) -> some View {
+        DomyTextField("花在哪（可以不填）", text: $note, placeholder: won ? "例如：廣藏市場綠豆煎餅" : "例如：門票、紀念品")
             .accessibilityIdentifier("spend-note")
             .onChange(of: note) { _, text in
                 if let cut = overLimit(text, 30) {
@@ -283,9 +300,9 @@ struct PrepSpent: View {
         let day: Int? = tripDay
         store.act(undoable: true) { (d: inout AppState) -> String? in
             guard var trip = d.trip else { return nil }
-            guard let x = addSpend(&trip, amount, memo, day) else { return nil }
+            guard let x = addSpend(&trip, amount, memo, day, cur: spendCurs(trip).first ?? .twd) else { return nil }
             d.trip = trip
-            return "記了 \(krwText(x.krw))。"
+            return "記了 \(spendAmountText(x))。"
         }
         krw = ""
         note = ""

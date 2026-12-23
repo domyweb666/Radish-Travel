@@ -1,5 +1,5 @@
 // 住宿接地圖：「查它在哪」那一列、點開的查詢半頁。行程設定和開一趟的「住哪一帶」共用（TripForm.swift 放進去）。
-// 查到位置就照距離選最近的那一帶，每天的頭尾從那裡算（RadishCore 的 hotelPt）。查不到照舊只記名字。
+// 查到位置就照距離選最近的那一帶（只有首爾分哪一帶），每天的頭尾從那裡算（RadishCore 的 hotelPt）。查不到照舊只記名字。
 // 查法跟自己加一站一樣：打字的候選是 AddPlaceLookup，貼連結是 LinkPaste。住宿沒查到位置時連結不會留，所以字也不講會留。
 // LinkNote（在看連結、看完講的那句、會留著哪個連結）自己加一站也用。
 import SwiftUI
@@ -49,6 +49,11 @@ struct StayPickRow: View {
         return HOTEL[need: value.base ?? fallbackBase].n
     }
 
+    /// 這趟的城市有沒有整理好的資料。沒有的不分哪一帶
+    private var pack: Bool {
+        return cityHasPack(value.city.key)
+    }
+
     private var title: String {
         if let spot = value.staySpot { return spot.name }
         if starting, let name = value.cleanStayName { return name }
@@ -57,7 +62,7 @@ struct StayPickRow: View {
 
     private var meta: String {
         if value.staySpot != nil { return "會從這裡算每天的頭尾（估）" }
-        if value.cleanStayName != nil { return "先記著名字，路線照\(baseName)一帶估" }
+        if value.cleanStayName != nil { return stayNameNote(value.city, baseName) }
         return "訂好住宿的話，打名稱或貼連結"
     }
 
@@ -83,7 +88,7 @@ struct StayPickRow: View {
         }
         .sheet(isPresented: $showing) {
             StayPickSheet(
-                name: value.cleanStayName ?? "", baseName: baseName,
+                name: value.cleanStayName ?? "", baseName: baseName, city: value.city,
                 onPick: { (name: String, spot: StaySpot?) in
                     picked(name, spot)
                     showing = false
@@ -102,7 +107,7 @@ struct StayPickRow: View {
         var next: TripFormValue = value
         next.stayName = String(name.prefix(STAY_NAME_MAX))
         next.staySpot = spot
-        if let spot {
+        if let spot, pack {
             next.base = nearestBase(spot.lat, spot.lng)
             next.baseDone = true
         }
@@ -117,10 +122,18 @@ struct StayPickRow: View {
     }
 }
 
+/// 只記名字時講的那句。別的城市不知道在哪就不算頭尾兩段
+private func stayNameNote(_ city: CityInfo, _ baseName: String) -> String {
+    if !cityHasPack(city.key) { return "先記著名字，還不知道它在哪" }
+    return "先記著名字，路線照\(baseName)一帶估"
+}
+
 /// 查住宿在哪的半頁：打字或貼連結，點了候選就選好、關掉
 struct StayPickSheet: View {
     /// 只記名字、查不到時先照哪一帶估
     let baseName: String
+    /// 只查這個城市附近
+    let city: CityInfo
     let onPick: (String, StaySpot?) -> Void
     let onClose: () -> Void
     private let startName: String
@@ -132,12 +145,18 @@ struct StayPickSheet: View {
     @State private var resolving: String?
 
     init(
-        name: String, baseName: String, onPick: @escaping (String, StaySpot?) -> Void, onClose: @escaping () -> Void
+        name: String, baseName: String, city: CityInfo = SEOUL_CITY, onPick: @escaping (String, StaySpot?) -> Void,
+        onClose: @escaping () -> Void
     ) {
         self.startName = name
         self.baseName = baseName
+        self.city = city
         self.onPick = onPick
         self.onClose = onClose
+    }
+
+    private var pack: Bool {
+        return cityHasPack(city.key)
     }
 
     private var n: String {
@@ -148,7 +167,7 @@ struct StayPickSheet: View {
         let holds: Bool = holdsLink(name)
         return SheetScaffold("查住的地方在哪", onClose: onClose) {
             DomyTextField(
-                "住宿名稱", text: $name, placeholder: "名稱、韓文地址，或貼連結",
+                "住宿名稱", text: $name, placeholder: pack ? "名稱、韓文地址，或貼連結" : "名稱、地址，或貼連結",
                 helper: n.isEmpty ? "地圖和訂房網站的連結都可以貼。" : nil, error: error,
                 onSubmit: { submitted() }
             )
@@ -172,7 +191,8 @@ struct StayPickSheet: View {
         let spot: AddFound? = paste.spot(n)
         let hits: [AddPlaceHit] = lookup.hits
         let listed: Bool = found != nil || spot != nil || !hits.isEmpty
-        DomySection(listed ? "是這裡嗎？" : nil, footer: listed ? "位置沒有核對過，選好之後看一下那一帶對不對。" : nil) {
+        let check: String = pack ? "位置沒有核對過，選好之後看一下那一帶對不對。" : "位置沒有核對過，選好之後看一下地圖對不對。"
+        DomySection(listed ? "是這裡嗎？" : nil, footer: listed ? check : nil) {
             if let found {
                 DomyListRow(meta: found.kr.isEmpty ? "Apple 地圖查到的" : found.kr, title: found.name) {
                     pick(found)
@@ -188,7 +208,7 @@ struct StayPickSheet: View {
             ForEach(Array(hits.enumerated()), id: \.element.id) { index, hit in
                 hitRow(index, hit)
             }
-            DomyListRow(meta: "先記著名字，路線照\(baseName)一帶估", title: "只記名字「\(n)」") {
+            DomyListRow(meta: stayNameNote(city, baseName), title: "只記名字「\(n)」") {
                 onPick(n, nil)
             }
             .accessibilityIdentifier("stay-name-only")
@@ -211,7 +231,7 @@ struct StayPickSheet: View {
         switch lookup.stage {
         case .idle, .listed: return nil
         case .searching: return "查位置中…"
-        case .empty: return "查不到它在哪。換個寫法再試，例如貼上韓文名稱或地址。"
+        case .empty: return "查不到它在哪。換個寫法再試，例如貼上\(pack ? "韓文" : "當地的")名稱或地址。"
         case .failed: return "現在查不了位置，可能是沒有網路。先記名字，之後再查它在哪。"
         }
     }
@@ -228,7 +248,7 @@ struct StayPickSheet: View {
             name = String(next.prefix(STAY_NAME_MAX))
             return
         }
-        lookup.ask(next)
+        lookup.ask(next, city: city)
     }
 
     /// 按了鍵盤的完成：框裡還是連結就馬上看，不用等
@@ -237,7 +257,7 @@ struct StayPickSheet: View {
     }
 
     private func read(_ text: String, typing: Bool) {
-        paste.take(text, typing: typing, max: STAY_NAME_MAX, stay: true) { (got: String) in
+        paste.take(text, typing: typing, max: STAY_NAME_MAX, stay: true, city: city) { (got: String) in
             name = got
         }
     }
@@ -254,7 +274,7 @@ struct StayPickSheet: View {
         resolving = hit.id
         error = nil
         Task { @MainActor in
-            let place: AddFound? = await resolveAddHit(hit)
+            let place: AddFound? = await resolveAddHit(hit, city: city)
             resolving = nil
             if let place {
                 pick(place)

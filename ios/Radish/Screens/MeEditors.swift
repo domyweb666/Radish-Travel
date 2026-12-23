@@ -331,17 +331,26 @@ private struct MeAvoidSheet: View {
                 "分三層，越上面越嚴。這一版吃的站只排到「哪一帶、吃哪一種」，還沒有指定店家，所以我沒辦法照這些幫你挑店。用講的改行程時，AI 會照這三層來。",
                 .subheadline, tone: .secondary)
             allergyBlock
-            AllergyCardView(list: st.allergy)
+            if pack {
+                AllergyCardView(list: st.allergy)
+            }
             avoidBlock
             mehBlock
             MeDoneButton(action: close)
         }
     }
 
+    /// 告知卡只有韓文的，現在這趟在別的城市就不講
+    private var pack: Bool {
+        return store.s.trip?.hasPack ?? true
+    }
+
     private var allergyBlock: some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
             DomyText("過敏，不能出錯", .headline)
-            DomyText("有選的話，每個吃的站都會提醒你，還會給你一張韓文告知卡，點餐前拿給店員看。", .footnote, tone: .secondary)
+            DomyText(
+                pack ? "有選的話，每個吃的站都會提醒你，還會給你一張韓文告知卡，點餐前拿給店員看。" : "有選的話，每個吃的站都會提醒你。",
+                .footnote, tone: .secondary)
             ChipRow {
                 ForEach(ALLERGENS, id: \.n) { (a: Allergen) in
                     Chip(a.n, selected: st.allergy.contains(a.n)) {

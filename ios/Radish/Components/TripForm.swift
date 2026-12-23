@@ -4,6 +4,7 @@
 // 2026-12-15：開一趟（starting）只放必填的和兩題可以不選的，順序是月曆、幾點到、幾點走、住哪一帶、跟誰去、幾個人去、
 // 這趟有什麼不一樣；去哪、住宿名稱、取名字、封面只在行程設定放。「想怎麼玩」那一格搬到 StartTrip.swift。
 // 2026-12-23：住宿多一列「查它在哪」（StayPick.swift）。開一趟放在住哪一帶下面，行程設定放在住宿名稱下面。
+// 2026-12-23：去哪可以選別的城市（CityPick.swift）。沒有整理好資料的城市不問住哪一帶、這趟有什麼不一樣；行程設定只顯示城市，不能換。
 // 對應 mobile/src/components/TripForm.tsx。
 import SwiftUI
 
@@ -36,9 +37,16 @@ struct TripFormValue: Equatable {
     var peopleGuess: Bool = false
     /// 住的地方查到的位置。沒查到是 nil，照住哪一帶算
     var staySpot: StaySpot?
+    /// 去哪個城市。開一趟才能選，排好之後不能換
+    var city: CityInfo = SEOUL_CITY
 }
 
 extension TripFormValue {
+    /// 這個城市有沒有整理好的資料
+    var hasPack: Bool {
+        return cityHasPack(city.key)
+    }
+
     /// TS 的 form.stayName.trim() || undefined
     var cleanStayName: String? {
         let text: String = stayName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -80,7 +88,8 @@ func formOf(_ t: Trip) -> TripFormValue {
         stayName: t.stayName ?? "",
         tweaks: t.tweaks ?? [],
         kind: t.kindUnsaid == true ? nil : t.kind,
-        staySpot: t.staySpot
+        staySpot: t.staySpot,
+        city: t.cityNow
     )
 }
 
@@ -91,7 +100,8 @@ func missingOf(_ v: TripFormValue) -> [String] {
     if (v.days ?? 0) == 0 { out.append("回來那天") }
     if v.arrive == nil { out.append("第一天幾點到") }
     if v.leave == nil { out.append("最後一天幾點走") }
-    if !v.baseDone { out.append("住哪一帶") }
+    // 住哪一帶只有首爾有
+    if v.hasPack && !v.baseDone { out.append("住哪一帶") }
     if (v.people ?? 0) == 0 { out.append("幾個人") }
     return out
 }
@@ -110,7 +120,7 @@ func missingSpot(_ v: TripFormValue) -> String? {
     if (v.start ?? "").isEmpty || (v.days ?? 0) == 0 { return FormSpot.range }
     if v.arrive == nil { return FormSpot.arrive }
     if v.leave == nil { return FormSpot.leave }
-    if !v.baseDone { return FormSpot.base }
+    if v.hasPack && !v.baseDone { return FormSpot.base }
     if (v.people ?? 0) == 0 { return FormSpot.people }
     return nil
 }
@@ -176,6 +186,19 @@ struct TripForm: View {
         value = next
     }
 
+    /// 選城市。住的地方是上一個城市的，一起拿掉；住哪一帶、想怎麼玩先留著，換回首爾還在
+    private func pickCity(_ c: CityInfo) {
+        if c.key == value.city.key { return }
+        Haptic.select()
+        stayGone = nil
+        stayRenamed = nil
+        var next: TripFormValue = value
+        next.city = c
+        next.stayName = ""
+        next.staySpot = nil
+        value = next
+    }
+
     /// 選住哪一帶。換到別帶，住宿查到的位置就對不起來了，一起拿掉
     private func pickBase(_ k: BaseKey?) {
         let spot: StaySpot? = stayAfterBase(value.staySpot, from: value.base, to: k)
@@ -238,23 +261,28 @@ struct TripForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s5) {
-            if !starting {
-                whereField
-            }
+            whereField
             rangeField
                 .id(FormSpot.range)
             arriveField
                 .id(FormSpot.arrive)
             leaveField
                 .id(FormSpot.leave)
-            baseField
-                .id(FormSpot.base)
+            if value.hasPack {
+                baseField
+                    .id(FormSpot.base)
+            } else if starting {
+                stayField
+            }
             if starting {
                 kindField
             }
             peopleField
                 .id(FormSpot.people)
-            tweakField
+            // 這幾樣是挑地方的時候照的，沒資料的城市不挑
+            if value.hasPack {
+                tweakField
+            }
             if !starting {
                 stayNameField
                 nameField
@@ -272,10 +300,23 @@ struct TripForm: View {
 
     private var whereField: some View {
         FormField("去哪") {
-            ChipRow {
-                Chip("首爾", selected: true)
+            if starting {
+                CityChoice(city: value.city) { (c: CityInfo) -> Void in
+                    pickCity(c)
+                }
+            } else {
+                ChipRow {
+                    Chip(value.city.name, selected: true)
+                }
+                DomyText("要去別的城市，開新的一趟。", .footnote, tone: .secondary)
             }
-            DomyText("現在只有首爾，其他城市之後開放。", .footnote, tone: .secondary)
+        }
+    }
+
+    /// 沒有整理好資料的城市：沒有哪一帶可以選，只留「查它在哪」
+    private var stayField: some View {
+        FormField("住的地方（可以不填）") {
+            StayPickRow(value: $value, fallbackBase: fallbackBase, starting: true)
         }
     }
 
@@ -300,7 +341,8 @@ struct TripForm: View {
                 }
             }
             // 第一趟還沒有哪一套平常的我可以講，不放這行
-            if !first {
+            // 沒資料的城市從空白開始，不照哪一套排
+            if !first && value.hasPack {
                 DomyText(kindHelper, .footnote, tone: .secondary)
             }
         }
@@ -454,7 +496,7 @@ struct TripForm: View {
             DomyTextField(
                 "住宿名稱（可以不填）",
                 text: stayNameText,
-                placeholder: "例如：明洞某某飯店"
+                placeholder: value.hasPack ? "例如：明洞某某飯店" : "例如：某某飯店"
             )
             if value.staySpot == nil, let renamed = stayRenamed, renamed == value.stayName {
                 DomyText("名稱改了，之前查到的位置拿掉了。要從新的住處算，點下面的「查它在哪」再查一次。", .footnote, tone: .secondary)
@@ -468,8 +510,8 @@ struct TripForm: View {
         DomyTextField(
             "幫這趟取個名字（可以不填）",
             text: nameText,
-            placeholder: "例如：跟媽媽的首爾",
-            helper: "不填的話就叫「首爾幾天」。"
+            placeholder: "例如：跟媽媽的\(value.city.name)",
+            helper: "不填的話就叫「\(value.city.name)幾天」。"
         )
     }
 

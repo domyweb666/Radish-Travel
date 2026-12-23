@@ -255,7 +255,9 @@ struct TripSettingsSheet: View {
     }
 
     /// 整趟重排留著哪些站，跟 dayHeld（RadishCore/ReplanDay.swift）同一套
-    private var keptWords: String {
+    /// 沒資料的城市每一站都是自己挑的，照樣會換位置，不能講成留著
+    private func keptWords(_ trip: Trip) -> String {
+        if !trip.hasPack { return "訂好的、有照片或寫過一句的、你說不要動的站" }
         return "訂好的、自己挑的、有照片或寫過一句的、你說不要動的站"
     }
 
@@ -274,7 +276,7 @@ struct TripSettingsSheet: View {
         if visited {
             return out + "這趟已經有去過的站，不能整趟重排，去過的紀錄會不見。"
         }
-        return out + "要照新的重排也可以，\(keptWords)會留著，其他重新排。存完都可以復原。"
+        return out + "要照新的重排也可以，\(keptWords(trip))會留著，其他重新排。存完都可以復原。"
     }
 
     @ViewBuilder
@@ -285,7 +287,7 @@ struct TripSettingsSheet: View {
             Banner("這趟已經有去過的站。天數現在不能改，改了會整趟重排，去過的紀錄會不見。其他欄位可以改。")
                 .accessibilityIdentifier("settings-blocked")
         } else if regen {
-            Banner("你改了天數。存了會整趟重排，\(keptWords)會留著，放不下的放到下次再來。存完可以復原。")
+            Banner("你改了天數。存了會整趟重排，\(keptWords(trip))會留著，放不下的放到下次再來。存完可以復原。")
                 .accessibilityIdentifier("settings-regen")
         } else {
             if endsChanged(form, trip) {

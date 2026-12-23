@@ -586,14 +586,14 @@ struct TripDayMap: View {
     @Environment(Sheets.self) private var sheets
 
     var body: some View {
-        let h: HotelPt = hotelPt(store.s.settings, trip)
         let stops: [Stop] = dayStops(trip, day).map { (x: Found) -> Stop in x.it }
-        let points: [MapPoint] = dayMapPoints(h, stops)
+        let points: [MapPoint] = dayMapPoints(trip, store.s.settings, stops)
         return Button {
             sheets.open(.map(day: day))
         } label: {
             // 換天、站變了，DayMap 自己把鏡頭移過去框住這天的點
-            DayMap(points: points, compact: true, height: T.Size.tripMap, controls: false, topInset: MAP_BADGE)
+            DayMap(points: points, compact: true, height: T.Size.tripMap, controls: false, topInset: MAP_BADGE,
+                city: trip.cityNow)
                 .allowsHitTesting(false)
                 .overlay(alignment: .topTrailing) {
                     badge
@@ -937,7 +937,7 @@ func legSymbol(_ mode: String?) -> String {
     if mode.contains("走") || mode.contains("旁邊") { return "figure.walk" }
     if mode.contains("計程車") { return "car.fill" }
     if mode.contains("火車") { return "train.side.front.car" }
-    if mode.contains("地鐵") || mode.contains("捷運") { return "tram.fill" }
+    if mode.contains("地鐵") || mode.contains("捷運") || mode.contains("大眾運輸") { return "tram.fill" }
     if mode.contains("公車") || mode.contains("巴士") { return "bus.fill" }
     return "arrow.triangle.turn.up.right.diamond"
 }

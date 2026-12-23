@@ -14,7 +14,7 @@ struct RainRow: View {
 
     var body: some View {
         let at: TripNow? = now
-        if store.phase != Phase.done, !rainStops(store.s, day, at).isEmpty {
+        if store.phase != Phase.done, store.s.trip?.hasPack == true, !rainStops(store.s, day, at).isEmpty {
             let picks: [RainPick] = rainPlan(store.s, day, at)
             SettingsRow(title, value: picks.isEmpty ? nil : "會換掉 \(picks.count) 站") {
                 if picks.isEmpty {

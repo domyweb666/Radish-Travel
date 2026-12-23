@@ -88,7 +88,8 @@ struct TripNextStop: View {
                 } else if all.isEmpty {
                     // 一站都沒排，沒有東西可以拔，不能說都拔完了
                     DomyText("今天沒有排站", .title2)
-                    DomyText("時間是你的。想找地方，看看下面「附近還有什麼」。", .body, tone: .secondary)
+                    DomyText(
+                        trip.hasPack ? "時間是你的。想找地方，看看下面「附近還有什麼」。" : "時間是你的。", .body, tone: .secondary)
                 } else if !past.isEmpty {
                     // 還有站沒標去過，只是排的時段都過了。不說都去過了
                     DomyText("今天排的都過了", .title2)
@@ -100,7 +101,7 @@ struct TripNextStop: View {
                 }
             }
             .fullScreenCover(item: $driver) { (it: Stop) in
-                DriverView(name: it.n, kr: it.kr, addr: factOf(it.id)?.addr)
+                DriverView(name: it.n, kr: it.kr, addr: factOf(it.id)?.addr, pack: trip.hasPack)
             }
             .sheet(item: $dropping, onDismiss: runAfterDrop) { (it: Stop) in
                 StopDropPane(
@@ -123,10 +124,13 @@ struct TripNextStop: View {
             if let after {
                 afterRow(after)
             }
-            DomyButton("附近還有什麼", variant: .secondary, size: .compact) {
-                sheets.open(.nearby(day: day))
+            // 附近只有整理好資料的城市算得出來
+            if trip.hasPack {
+                DomyButton("附近還有什麼", variant: .secondary, size: .compact) {
+                    sheets.open(.nearby(day: day))
+                }
+                .accessibilityIdentifier("next-nearby")
             }
-            .accessibilityIdentifier("next-nearby")
         }
         .fullScreenCover(item: $pulled) { (p: PulledStop) in
             PullMoment(name: p.name, size: p.size, line: p.line) {
@@ -183,17 +187,11 @@ struct TripNextStop: View {
                     driver = it
                 }
                 .accessibilityIdentifier("next-driver")
-                DomyButton("用 Naver 找路", variant: .secondary, size: .compact, fullWidth: true) {
-                    openNaver(it.kr, lat: it.lat, lng: it.lng)
-                }
-                .accessibilityIdentifier("next-naver")
+                FindRouteButton(it: it, pack: trip.hasPack, naverId: "next-naver")
             }
         } else if it.lat != nil && it.lng != nil {
             // 有位置、沒查到韓文地址的站（自己加的）：沒有韓文可以給司機看，只留找路（整合補的）
-            DomyButton("用 Naver 找路", variant: .secondary, size: .compact, fullWidth: true) {
-                openNaver(it.n, lat: it.lat, lng: it.lng)
-            }
-            .accessibilityIdentifier("next-naver")
+            FindRouteButton(it: it, pack: trip.hasPack, naverId: "next-naver")
         }
         if let fix {
             fixBlock(next, fix)

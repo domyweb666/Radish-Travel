@@ -274,6 +274,12 @@ struct StopSpendBlock: View {
     @State private var amount: String = ""
     @State private var note: String = ""
     @State private var cur: SpendCur = SpendCur.krw
+
+    /// 沒資料的城市只能記台幣，不給選
+    private var curNow: SpendCur {
+        return spendCurs(trip).contains(cur) ? cur : .twd
+    }
+
     /// 在花費頁填的匯率。沒填是 nil，那一筆只寫原本的幣別
     private var shownRate: Double? {
         return trip.rate
@@ -325,10 +331,12 @@ struct StopSpendBlock: View {
         let typed: Bool = parseKrw(amount) != 0
         return Card {
             FieldLabel(list.isEmpty ? (heading ?? "記一筆") : "記一筆")
-            Segmented(value: cur, options: [(SpendCur.krw, "韓元"), (SpendCur.twd, "台幣")]) { (k: SpendCur) in
-                cur = k
+            if spendCurs(trip).count > 1 {
+                Segmented(value: cur, options: [(SpendCur.krw, "韓元"), (SpendCur.twd, "台幣")]) { (k: SpendCur) in
+                    cur = k
+                }
+                .accessibilityIdentifier("stop-spend-cur")
             }
-            .accessibilityIdentifier("stop-spend-cur")
             amountField
             noteField
             // 打了金額才是這一格的主要動作：用主鈕樣子
@@ -337,7 +345,7 @@ struct StopSpendBlock: View {
             }
             .accessibilityIdentifier("stop-spend-add")
             // DomyButton 的字左右自帶 s4 內距、整顆有 touch 高：左邊縮回去對齊上面的框，下面縮掉多出來的留白（按得到的範圍不變）
-            DomyButton("換算和整趟花費", variant: .plain, size: .compact) {
+            DomyButton(trip.hasPack ? "換算和整趟花費" : "整趟花費", variant: .plain, size: .compact) {
                 if let onCost {
                     onCost()
                 } else {
@@ -353,7 +361,7 @@ struct StopSpendBlock: View {
     /// 半頁是為了記一筆才打開的，金額那一格一出現就開鍵盤；去過的站攤在頁面上，不自己跳鍵盤。
     /// 數字鍵盤沒有完成鍵，正在打的時候標籤右邊有「收鍵盤」
     private var amountField: some View {
-        let krw: Bool = cur == SpendCur.krw
+        let krw: Bool = curNow == SpendCur.krw
         return DomyTextField(
             krw ? "多少韓元" : "多少台幣", text: $amount, placeholder: krw ? "例如 12000" : "例如 300",
             keyboard: .numberPad, autoFocus: heading == nil, showDone: true
@@ -388,7 +396,7 @@ struct StopSpendBlock: View {
         }
         Haptic.notify(.success)
         let memo: String = note
-        let kind: SpendCur = cur
+        let kind: SpendCur = curNow
         let name: String = it.n
         let when: Int? = spendDay
         store.act(undoable: true) { (d: inout AppState) -> String? in

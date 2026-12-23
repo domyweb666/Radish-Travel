@@ -48,9 +48,14 @@ struct NearbySheet: View {
         let origin: NearbyOrigin = nearbyOrigin(trip, store.s.settings, day)
         let ranked: [NearbyPick] = nearbyRanked(trip, store.s.settings, day)
         let part: Part? = nearbyPart(trip, day, origin, now)
-        DomyText(originLine(trip, origin), .footnote, tone: .secondary)
-            .accessibilityIdentifier("nearby-origin")
-        if !origin.known {
+        if trip.hasPack {
+            DomyText(originLine(trip, origin), .footnote, tone: .secondary)
+                .accessibilityIdentifier("nearby-origin")
+        }
+        if !trip.hasPack {
+            // 入口都收起來了。半頁開著時換到別的城市那一趟才會看到
+            DomyText("\(NO_PACK_TEXT)。", .body, tone: .secondary)
+        } else if !origin.known {
             unknownState(origin)
         } else if ranked.isEmpty {
             emptyState

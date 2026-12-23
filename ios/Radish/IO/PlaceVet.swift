@@ -37,9 +37,9 @@ private final class VetBoard {
     }
 }
 
-/// 查一個：先用韓文名，沒有或查到別家再用中文名
+/// 查一個：先用韓文名（別的城市是當地名稱），沒有或查到別家再用中文名
 @MainActor
-private func vetOne(_ ask: VetAsk) async -> VetAnswer {
+private func vetOne(_ ask: VetAsk, _ city: CityInfo) async -> VetAnswer {
     var names: [String] = []
     if !ask.kr.isEmpty { names.append(ask.kr) }
     if !names.contains(ask.n) { names.append(ask.n) }
@@ -48,7 +48,7 @@ private func vetOne(_ ask: VetAsk) async -> VetAnswer {
     var best: VetAnswer = VetAnswer.missing
     for name in names {
         if Task.isCancelled { return VetAnswer.unsure }
-        let hit: MapLookup = await lookupPlace(name, near: near)
+        let hit: MapLookup = await lookupPlace(name, near: near, city: city)
         switch hit {
         case .failed:
             return VetAnswer.unsure
@@ -66,15 +66,15 @@ private func vetOne(_ ask: VetAsk) async -> VetAnswer {
 /// 最多等 VET_SECONDS 秒。用各自獨立的 Task，不用 TaskGroup：TaskGroup 會等每一個都停下來才放行，
 /// 有一個查詢不理取消，整句就會卡住
 @MainActor
-func vetPlaces(_ out: BrainOut) async -> BrainOut {
-    let plan: (ops: [Any], asks: [VetAsk]) = vetPlan(out.ops)
+func vetPlaces(_ out: BrainOut, city: CityInfo = SEOUL_CITY) async -> BrainOut {
+    let plan: (ops: [Any], asks: [VetAsk]) = vetPlan(out.ops, city: city)
     var next: BrainOut = out
     next.ops = plan.ops
     if plan.asks.isEmpty { return next }
     let board: VetBoard = VetBoard(plan.asks.count)
     let jobs: [Task<Void, Never>] = plan.asks.map { (ask: VetAsk) -> Task<Void, Never> in
         return Task { @MainActor in
-            let answer: VetAnswer = await vetOne(ask)
+            let answer: VetAnswer = await vetOne(ask, city)
             board.put(ask, answer)
         }
     }
@@ -85,5 +85,5 @@ func vetPlaces(_ out: BrainOut) async -> BrainOut {
     await board.wait()
     timer.cancel()
     for job in jobs { job.cancel() }
-    return vetApply(next, board.answers)
+    return vetApply(next, board.answers, city: city)
 }

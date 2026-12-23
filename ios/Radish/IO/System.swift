@@ -1,5 +1,6 @@
 // 跟系統打交道的小東西：本機通知、跳到外部地圖、分享檔案。
 // 對應 mobile/src/io/reminders.ts、mobile/src/sheets/links.ts。
+import MapKit
 import SwiftUI
 import UIKit
 import UserNotifications
@@ -95,7 +96,7 @@ private func replaceReminders(_ list: [Reminder], _ turn: Int) async {
 }
 
 // MARK: - 跳到外部地圖
-// 韓國當地找路用 Naver 地圖；沒裝就開網頁版。
+// 首爾找路用 Naver 地圖，沒裝就開網頁版；其他城市用 Apple 地圖（openAppleRoute）。
 
 private func encodeQuery(_ text: String) -> String {
     var allowed = CharacterSet.alphanumerics
@@ -142,6 +143,19 @@ func openGoogle(_ query: String) {
 func openApple(_ query: String) {
     guard let url = URL(string: "https://maps.apple.com/?q=\(encodeQuery(query))") else { return }
     UIApplication.shared.open(url)
+}
+
+/// 用 Apple 地圖找路，別的城市用這個。有座標就開從現在的位置過去的大眾運輸路線，終點名字是 name；沒有座標開搜尋
+@MainActor
+func openAppleRoute(_ name: String, lat: Double? = nil, lng: Double? = nil) {
+    guard let lat, let lng else {
+        openApple(name)
+        return
+    }
+    let spot: CLLocationCoordinate2D = CLLocationCoordinate2D(latitude: lat, longitude: lng)
+    let item: MKMapItem = MKMapItem(placemark: MKPlacemark(coordinate: spot))
+    item.name = name
+    item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeTransit])
 }
 
 /// 用 Safari 開一個網頁（訂票頁）。只開 http、https

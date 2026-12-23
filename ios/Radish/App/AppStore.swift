@@ -749,6 +749,10 @@ extension AppStore {
             if case .trip(let today)? = phase, today == n {
                 // 線框 A2
                 let days: Int = s.trip?.days ?? n
+                // 沒有資料的城市挑不出附近的站
+                if s.trip?.hasPack == false {
+                    return ["接下來去哪", n < days ? "明天要注意什麼" : "今天要注意什麼"]
+                }
                 return ["接下來去哪", "附近還有什麼", n < days ? "明天要注意什麼" : "今天要注意什麼"]
             }
             // 線框 A1
@@ -1092,7 +1096,7 @@ extension AppStore {
                     let raw: BrainOut = try await askAI(prompt, dest, images: pics)
                     self.countAISentence(trip.id)
                     // AI 提的地點先查證。查的時候他可能又送了一句，所以下面那個檢查要留在這之後
-                    let out: BrainOut = await vetPlaces(raw)
+                    let out: BrainOut = await vetPlaces(raw, city: trip.cityNow)
                     if self.talkSeq != seq { return }
                     self.talkFinish(out, local: false, tripId: tripId, me: me, said: msg, day: day, stop: stop, clock: clock)
                 } catch {

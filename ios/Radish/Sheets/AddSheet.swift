@@ -1,6 +1,6 @@
 // 自己加一站（2026-12-15「加一站查得到」）。半頁分兩步，一步只做一件事：
 // 第一步只有打字框和候選：先比對 app 資料包的地點（標「app 裡有資料」，已經在這趟的寫排在哪、不能再加），
-// 再來是 Apple 地圖查到的首爾地點（MKLocalSearchCompleter，免金鑰、不讀使用者位置），最後一列「只記名字」。
+// 再來是 Apple 地圖查到的、這趟的城市附近的地點（MKLocalSearchCompleter，免金鑰、不讀使用者位置），最後一列「只記名字」。
 // 打字框是空的時候，下面列「從下次再來挑」。
 // 第二步選了才出現：上午、下午、晚上三顆（在路上、過了的不能按），一顆主鈕「排進第 2 天下午」，
 // 次要那顆：只記名字的放進順路清單，有位置的整站放進下次再來（位置留著）。
@@ -9,7 +9,7 @@
 // 讀到的店名填回打字框，候選多「Apple 地圖查到的」「用你貼的連結給的位置」，一樣要點了才加。連結跟著存進那一站（Stop.link）。
 // 查不到、沒網路不擋，照樣可以只記名字。規則在 RadishCore/Plan.swift（addOwn、addPlaced、addKnown、locateStop、keepForLater）。
 // 跟 Apple 地圖拿座標、韓文地址的那一段在 IO/AppleMap.swift，跟別的地方共用。
-// UI 測試帶 -uitest-places 時不打網路，固定給三筆明洞附近的假地點（MapFake）。
+// UI 測試帶 -uitest-places 時不打網路，固定給那個城市的假地點（MapFake）。
 import MapKit
 import Observation
 import SwiftUI
@@ -37,7 +37,7 @@ enum AddPick: Equatable {
 /// Apple 地圖的候選最多列幾筆
 private let ADD_HIT_MAX: Int = 5
 
-/// 打字時跟 Apple 地圖要首爾的候選。系統在主執行緒回呼，畫面看 hits 和 stage
+/// 打字時跟 Apple 地圖要這個城市的候選。系統在主執行緒回呼，畫面看 hits 和 stage
 @Observable
 final class AddPlaceLookup: NSObject, MKLocalSearchCompleterDelegate {
     enum Stage {
@@ -58,19 +58,28 @@ final class AddPlaceLookup: NSObject, MKLocalSearchCompleterDelegate {
     @ObservationIgnored private let completer: MKLocalSearchCompleter = MKLocalSearchCompleter()
     /// 現在在查的字。一樣的字不重查
     @ObservationIgnored private var asked: String = ""
+    /// 現在只查哪個城市附近
+    @ObservationIgnored private var here: CityInfo = SEOUL_CITY
 
     override init() {
         super.init()
         completer.delegate = self
-        completer.region = seoulRegion()
+        completer.region = cityRegion(here)
         completer.resultTypes = [.pointOfInterest, .address]
-        // 只要首爾附近的：人在台灣打字，不要跳出台灣的店
+        // 只要這個城市附近的：人在台灣打字，不要跳出台灣的店
         completer.regionPriority = .required
     }
 
-    func ask(_ text: String) {
+    func ask(_ text: String, city: CityInfo = SEOUL_CITY) {
         let query: String = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if query == asked { return }
+        if query.isEmpty {
+            if asked.isEmpty { return }
+        } else if city != here {
+            here = city
+            completer.region = cityRegion(city)
+        } else if query == asked {
+            return
+        }
         asked = query
         if query.isEmpty {
             completer.cancel()
@@ -80,8 +89,8 @@ final class AddPlaceLookup: NSObject, MKLocalSearchCompleterDelegate {
         }
         #if DEBUG
             if MapFake.on {
-                hits = AddPlaceLookup.fakeHits()
-                stage = .listed
+                hits = AddPlaceLookup.fakeHits(city)
+                stage = hits.isEmpty ? .empty : .listed
                 return
             }
         #endif
@@ -114,10 +123,10 @@ final class AddPlaceLookup: NSObject, MKLocalSearchCompleterDelegate {
     }
 
     #if DEBUG
-        /// 三筆明洞附近的假地點（MapFake，跟 lookupPlace 同一份）
-        static func fakeHits() -> [AddPlaceHit] {
+        /// 這個城市的假地點（MapFake，跟 lookupPlace 同一份）
+        static func fakeHits(_ city: CityInfo) -> [AddPlaceHit] {
             var out: [AddPlaceHit] = []
-            for (index, spot) in MapFake.spots.enumerated() {
+            for (index, spot) in MapFake.around(city).enumerated() {
                 out.append(
                     AddPlaceHit(
                         id: "fake-\(index)", title: spot.name, note: "\(spot.kr)（測試用的假地點）", completion: nil,
@@ -169,6 +178,16 @@ struct AddSheet: View {
         return locateId == nil
     }
 
+    /// 這趟在哪個城市
+    private var city: CityInfo {
+        return store.s.trip?.cityNow ?? SEOUL_CITY
+    }
+
+    /// 這個城市有沒有整理好的資料
+    private var pack: Bool {
+        return cityHasPack(city.key)
+    }
+
     var body: some View {
         SheetScaffold(adding ? "自己加一站" : "查它在哪", onClose: { sheets.close() }) {
             if let sel = pick {
@@ -179,6 +198,9 @@ struct AddSheet: View {
         }
         .onChange(of: store.s.trip?.id) { (_: String?, _: String?) in
             tripChanged()
+        }
+        .onChange(of: city) { (_: CityInfo, _: CityInfo) in
+            cityChanged()
         }
         .onChange(of: name) { (before: String, next: String) in
             typed(before, next)
@@ -199,7 +221,7 @@ struct AddSheet: View {
             DomyTextField(
                 adding ? "想去哪" : "它叫什麼、在哪",
                 text: $name,
-                placeholder: adding ? "打店名，或貼地圖連結" : "店名、韓文地址，或貼連結",
+                placeholder: adding ? "打店名，或貼地圖連結" : (pack ? "店名、韓文地址，或貼連結" : "店名、地址，或貼連結"),
                 helper: fieldHelper,
                 error: error,
                 onSubmit: { submitted() }
@@ -220,8 +242,9 @@ struct AddSheet: View {
     }
 
     private var fieldHelper: String? {
-        if !adding { return "查到了只補位置和韓文，其他不動。" }
-        return n.isEmpty && paste.read == nil ? "Google、Naver、Kakao、Apple 地圖的連結都可以貼。" : nil
+        if !adding { return pack ? "查到了只補位置和韓文，其他不動。" : "查到了只補位置和地址，其他不動。" }
+        if !n.isEmpty || paste.read != nil { return nil }
+        return pack ? "Google、Naver、Kakao、Apple 地圖的連結都可以貼。" : "Google、Apple 地圖的連結都可以貼。"
     }
 
     /// 打字的候選。連結已經查到同名的那一筆時，只有一筆同名就不重複列；好幾筆（分店）照樣都列
@@ -234,7 +257,7 @@ struct AddSheet: View {
 
     @ViewBuilder
     private var candidates: some View {
-        let known: [Place] = matchPlaces(n)
+        let known: [Place] = matchPlaces(n, city: store.s.trip?.city)
         let found: AddFound? = paste.found(n)
         let spot: AddFound? = paste.spot(n)
         let hits: [AddPlaceHit] = hitsBeside(found)
@@ -336,18 +359,25 @@ struct AddSheet: View {
             return "查位置中…"
         case .empty:
             if !noKnown { return nil }
-            return adding ? "查不到它在哪，先記名字，之後可以補。" : "查不到它在哪。換個寫法再試，例如貼上韓文店名或地址。"
+            if adding { return "查不到它在哪，先記名字，之後可以補。" }
+            return "查不到它在哪。換個寫法再試，例如貼上\(pack ? "韓文" : "當地的")店名或地址。"
         case .failed:
             let head: String = "現在查不了位置，可能是沒有網路。"
             return head + (adding ? "先記名字，之後可以補。" : "等有網路再試。")
         }
     }
 
+    /// 下次再來裡排得進這趟的。別的城市的不列
+    private var seedsHere: [Seed] {
+        guard let trip = store.s.trip else { return [] }
+        return store.s.seeds.filter { (x: Seed) -> Bool in seedFits(x, trip) }
+    }
+
     /// 框是空的時候：從下次再來挑一個排回這趟
     @ViewBuilder
     private var laterSection: some View {
-        let seeds: [Seed] = store.s.seeds
-        if !seeds.isEmpty && store.s.trip != nil {
+        let seeds: [Seed] = seedsHere
+        if !seeds.isEmpty {
             DomySection("從下次再來挑", footer: "排回這趟會先放回原本的時段，放不了才找最空的時段。") {
                 ForEach(Array(seeds.enumerated()), id: \.element.id) { index, seed in
                     seedRow(index, seed)
@@ -453,11 +483,11 @@ struct AddSheet: View {
         case .known(let p):
             return "app 裡有資料・\(AREA[need: p.a])"
         case .found(let f):
-            if f.kr.isEmpty { return "位置是 Apple 地圖查的，沒有核對過。韓文地址沒查到" }
+            if f.kr.isEmpty { return "位置是 Apple 地圖查的，沒有核對過。\(pack ? "韓文地址" : "地址")沒查到" }
             return "\(f.kr)（Apple 地圖查的，沒有核對過）"
         case .linked(let f):
             let from: String = "位置是你貼的連結給的，沒有核對過"
-            return f.kr.isEmpty ? "\(from)。韓文地址沒查到" : "\(f.kr)（\(from)）"
+            return f.kr.isEmpty ? "\(from)。\(pack ? "韓文地址" : "地址")沒查到" : "\(f.kr)（\(from)）"
         case .name:
             return "只記名字，還不知道它在哪。地圖上不會有它，之後可以補"
         }
@@ -551,7 +581,7 @@ struct AddSheet: View {
             return
         }
         error = nil
-        lookup.ask(next)
+        lookup.ask(next, city: city)
     }
 
     /// 按了鍵盤的完成：框裡還是連結就馬上看，不用等
@@ -560,7 +590,7 @@ struct AddSheet: View {
     }
 
     private func readLinkText(_ text: String, typing: Bool) {
-        paste.take(text, typing: typing, max: AddSheet.maxName) { (got: String) in
+        paste.take(text, typing: typing, max: AddSheet.maxName, city: city) { (got: String) in
             name = got
         }
     }
@@ -579,15 +609,26 @@ struct AddSheet: View {
         }
     }
 
+    /// 換到別的城市的那一趟：剛才查到的位置不算數，照新的城市再查
+    private func cityChanged() {
+        pick = nil
+        paste.drop()
+        lookup.ask("")
+        if !n.isEmpty && !holdsLink(name) { lookup.ask(name, city: city) }
+    }
+
     /// 點了 Apple 地圖的一筆候選：拿到位置才進第二步。拿不到不擋，改成只記名字
     private func choose(_ hit: AddPlaceHit) {
         if resolving != nil { return }
         resolving = hit.id
         error = nil
         let naming: Bool = adding
+        let at: CityInfo = city
         Task {
-            let found: AddFound? = await resolveAddHit(hit)
+            let found: AddFound? = await resolveAddHit(hit, city: at)
             resolving = nil
+            // 查的時候換到別的城市的那一趟：這個位置不算
+            if at != city { return }
             if let found {
                 pick = .found(found)
             } else if naming {
@@ -669,6 +710,8 @@ struct AddSheet: View {
             return
         }
         stop.link = paste.link
+        // 分區是首爾的，別的城市不歸
+        if !trip.hasPack { stop.a = nil }
         var seeds: [Seed] = store.s.seeds
         let before: Int = seeds.count
         let message: String = keepForLater(&seeds, stop)

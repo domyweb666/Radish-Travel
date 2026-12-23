@@ -261,7 +261,8 @@ private struct LaterList: View {
                 DomyText("\(seed.a)・\(seed.why)", .footnote, tone: .secondary)
             }
             .fillLeading()
-            if store.s.trip != nil {
+            // 別的城市的站排不進這趟，不放按鈕
+            if let trip = store.s.trip, seedFits(seed, trip) {
                 DomyButton("排回這趟", variant: .secondary, size: .compact) {
                     restore(seed.id)
                 }

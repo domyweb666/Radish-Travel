@@ -30,7 +30,7 @@ struct LinkRead: Hashable, Sendable {
     var name: String? = nil
     /// 韓文地址
     var kr: String? = nil
-    /// 店的位置。還沒檢查在不在首爾附近，用之前先問 linkInSeoul
+    /// 店的位置。還沒檢查在不在這趟的城市附近，用之前先問 linkInCity
     var lat: Double? = nil
     var lng: Double? = nil
     /// 畫面中心（Google 的 @）。只能當附近範圍，不能存成地點
@@ -498,7 +498,14 @@ func linkKm(_ a: (lat: Double, lng: Double), _ b: (lat: Double, lng: Double)) ->
     return (walk ?? Double.infinity) / 1.3
 }
 
-/// 在不在首爾附近（離市廳 60 公里內）
+/// 連結、地圖、AI 給的位置能不能用在這趟：是真的經緯度，也在這個城市附近
+func linkInCity(_ c: CityInfo, _ lat: Double, _ lng: Double) -> Bool {
+    if !lat.isFinite || !lng.isFinite || abs(lat) > 90 || abs(lng) > 180 { return false }
+    if lat == 0 && lng == 0 { return false }
+    return inCityReach(c, lat, lng)
+}
+
+/// 在不在首爾附近（離市廳 60 公里內）。只留給首爾的舊測試，其他地方問 linkInCity
 func linkInSeoul(_ lat: Double, _ lng: Double) -> Bool {
     return linkKm((lat: 37.5665, lng: 126.9780), (lat: lat, lng: lng)) <= LINK_SEOUL_KM
 }
@@ -543,19 +550,20 @@ let LINK_FAR_TEXT: String = "這個地方不在首爾附近，這版只排首爾
 let LINK_OFFLINE_TEXT: String = "現在沒有網路，先記名字，之後再查它在哪。"
 
 /// 短網址打不開時講的那句
-func linkBadText(stay: Bool = false) -> String {
-    return "這個連結打不開。" + linkTail(stay)
+func linkBadText(stay: Bool = false, city: CityInfo = SEOUL_CITY) -> String {
+    return "這個連結打不開。" + linkTail(stay, city)
 }
 
-private func linkTail(_ stay: Bool) -> String {
+private func linkTail(_ stay: Bool, _ city: CityInfo) -> String {
+    if stay && !cityHasPack(city.key) { return "把住宿名稱或地址打進來。" }
     return stay ? "把住宿名稱或韓文地址打進來。" : "把店名打進來，連結會幫你留著。"
 }
 
 /// 讀完之後要跟使用者講的那句。名字、位置都清楚就是 nil。stay 是在查住宿
-func linkLine(_ r: LinkRead, stay: Bool = false) -> String? {
+func linkLine(_ r: LinkRead, stay: Bool = false, city: CityInfo = SEOUL_CITY) -> String? {
     if let hint = r.hint {
         switch hint {
-        case .list: return "這段看起來是一份清單，看不出是哪一家。" + linkTail(stay)
+        case .list: return "這段看起來是一份清單，看不出是哪一家。" + linkTail(stay, city)
         case .guessed: return "名字是從網址猜的，可能是舊名，看一下對不對。"
         case .area: return "這個連結指的是一整區，沒有指到哪一家店。"
         }
@@ -569,13 +577,13 @@ func linkLine(_ r: LinkRead, stay: Bool = false) -> String? {
     switch r.site {
     case .naver, .kakao:
         let app: String = r.site == .naver ? "Naver" : "Kakao"
-        return "\(app) 的連結看不到名字。回去按分享、複製整段貼過來，或" + linkTail(stay)
+        return "\(app) 的連結看不到名字。回去按分享、複製整段貼過來，或" + linkTail(stay, city)
     case .google, .apple, .booking, .agoda:
-        return "這個連結裡沒有名字。" + linkTail(stay)
+        return "這個連結裡沒有名字。" + linkTail(stay, city)
     case .airbnb:
-        return stay ? "Airbnb 的連結看不到在哪。把房東給的地址打進來。" : "這種連結看不出在哪。" + linkTail(false)
+        return stay ? "Airbnb 的連結看不到在哪。把房東給的地址打進來。" : "這種連結看不出在哪。" + linkTail(false, city)
     case .instagram, .threads, .other:
-        return stay ? "這種連結看不出是哪裡。" + linkTail(true) : "這種連結看不出是哪家店，" + linkTail(false)
+        return stay ? "這種連結看不出是哪裡。" + linkTail(true, city) : "這種連結看不出是哪家店，" + linkTail(false, city)
     }
 }
 

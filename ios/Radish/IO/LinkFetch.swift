@@ -128,7 +128,8 @@ final class LinkPaste {
     /// 打字框裡是連結（或 Naver、Kakao 的分享文字）。typing 是一個字一個字打的。
     /// 看完會叫 fill，把店名填進打字框，讀不到就填空的
     func take(
-        _ text: String, typing: Bool, max: Int, stay: Bool = false, fill: @escaping @MainActor (String) -> Void
+        _ text: String, typing: Bool, max: Int, stay: Bool = false, city: CityInfo = SEOUL_CITY,
+        fill: @escaping @MainActor (String) -> Void
     ) {
         task?.cancel()
         clear()
@@ -138,7 +139,7 @@ final class LinkPaste {
                 try? await Task.sleep(for: .seconds(LINK_TYPING_S))
             }
             if Task.isCancelled { return }
-            await self?.run(text, max, stay, fill)
+            await self?.run(text, max, stay, city, fill)
         }
     }
 
@@ -163,7 +164,9 @@ final class LinkPaste {
         filled = ""
     }
 
-    private func run(_ text: String, _ max: Int, _ stay: Bool, _ fill: @MainActor (String) -> Void) async {
+    private func run(
+        _ text: String, _ max: Int, _ stay: Bool, _ city: CityInfo, _ fill: @MainActor (String) -> Void
+    ) async {
         guard var got = readShared(text) else {
             reading = false
             return
@@ -181,29 +184,29 @@ final class LinkPaste {
             case .offline:
                 said = LINK_OFFLINE_TEXT
             case .failed:
-                said = linkBadText(stay: stay)
+                said = linkBadText(stay: stay, city: city)
             }
         }
-        if let lat = got.lat, let lng = got.lng, !linkInSeoul(lat, lng) {
-            // 首爾以外的不收，連結也不留
+        if let lat = got.lat, let lng = got.lng, !linkInCity(city, lat, lng) {
+            // 這個城市以外的不收，連結也不留
             clear()
-            line = LINK_FAR_TEXT
+            line = cityFarText(city)
             fill("")
             return
         }
         let name: String = String(linkTitle(got).prefix(max)).trimmingCharacters(in: .whitespacesAndNewlines)
         read = got
         filled = name
-        line = said ?? linkLine(got, stay: stay)
+        line = said ?? linkLine(got, stay: stay, city: city)
         reading = false
         fill(name)
         if !name.isEmpty {
-            await look(got)
+            await look(got, city)
         }
     }
 
-    /// 拿讀到的名字問 Apple 地圖。有位置或韓文地址的，只收在那附近的
-    private func look(_ got: LinkRead) async {
+    /// 拿讀到的名字問 Apple 地圖。有位置或地址的，只收在那附近的
+    private func look(_ got: LinkRead, _ city: CityInfo) async {
         var pin: (lat: Double, lng: Double)? = nil
         var near: (lat: Double, lng: Double)? = nil
         if let lat = got.lat, let lng = got.lng {
@@ -212,13 +215,13 @@ final class LinkPaste {
             near = (lat: lat, lng: lng)
         }
         var byAddress: AddFound? = nil
-        if pin == nil, let kr = got.kr, case .found(let place) = await lookupPlace(kr, near: nil) {
+        if pin == nil, let kr = got.kr, case .found(let place) = await lookupPlace(kr, near: nil, city: city) {
             byAddress = place
             pin = (lat: place.lat, lng: place.lng)
         }
         for query in linkQueries(got) {
             if Task.isCancelled { return }
-            guard case .found(let place) = await lookupPlace(query, near: pin ?? near) else { continue }
+            guard case .found(let place) = await lookupPlace(query, near: pin ?? near, city: city) else { continue }
             if let pin, linkKm(pin, (lat: place.lat, lng: place.lng)) > LINK_SAME_KM { continue }
             show(place)
             return

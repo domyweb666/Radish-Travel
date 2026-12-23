@@ -12,10 +12,14 @@ struct DriverView: View {
     /// 韓文地址，有查到才有
     private let addr: String?
 
-    init(name: String, kr: String, addr: String? = nil) {
+    /// 首爾是韓文；其他城市是當地文字，下面那句韓文不放
+    private let pack: Bool
+
+    init(name: String, kr: String, addr: String? = nil, pack: Bool = true) {
         self.name = name
         self.kr = kr
         self.addr = addr
+        self.pack = pack
     }
 
     var body: some View {
@@ -63,15 +67,17 @@ struct DriverView: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
                 .minimumScaleFactor(0.3)  // domy-ignore: 名字長的站（例：동대문디자인플라자）縮到放得下
-                .accessibilityLabel("韓文名稱：\(kr)")
+                .accessibilityLabel("\(pack ? "韓文名稱" : "當地名稱")：\(kr)")
             if let addr {
                 DomyText(addr, .title1, align: .center)
-                    .accessibilityLabel("韓文地址：\(addr)")
+                    .accessibilityLabel("\(pack ? "韓文地址" : "當地地址")：\(addr)")
                     .accessibilityIdentifier("driver-addr")
             }
             VStack(spacing: T.Space.s2) {
-                DomyText("여기로 가 주세요", .largeTitle, align: .center)
-                DomyText("（請到這裡）", .body, tone: .secondary, align: .center)
+                if pack {
+                    DomyText("여기로 가 주세요", .largeTitle, align: .center)
+                }
+                DomyText(pack ? "（請到這裡）" : "請到這裡", .body, tone: .secondary, align: .center)
             }
             .padding(.top, T.Space.s6)
         }

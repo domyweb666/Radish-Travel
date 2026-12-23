@@ -25,6 +25,12 @@ final class FirstOpenUITests: RadishUITestCase {
         return element
     }
 
+    /// 表單標題。2026-12-23 起任何城市都能開，「開一趟首爾」改成「開一趟」；字要整個一樣
+    private func seeTitle(file: StaticString = #filePath, line: UInt = #line) {
+        requireVisible(
+            app.staticTexts.matching(named("開一趟")), "標題「開一趟」", timeout: 20, file: file, line: line)
+    }
+
     /// 釘在下面那一條整條在分頁列上面、沒有疊到
     private func checkBarAboveTabs(file: StaticString = #filePath, line: UInt = #line) {
         let bar: XCUIElement = byId("start-bar")
@@ -49,7 +55,7 @@ final class FirstOpenUITests: RadishUITestCase {
         let trip: XCUIElement = tabButton("trip")
         let onTrip: Bool = waitUntil(timeout: 10) { trip.isSelected }
         XCTAssertTrue(onTrip, "還沒有這趟，打開應該停在「這趟」")
-        seeText("開一趟首爾", timeout: 20)
+        seeTitle()
         // 第一屏就是月曆，幫我排釘在下面（還不能按）、上面寫還沒填什麼
         requireVisible(idQuery("trip-range"), "月曆上面那一行")
         checkBarAboveTabs()
@@ -80,7 +86,7 @@ final class FirstOpenUITests: RadishUITestCase {
     func test02選了親子遊先幫忙選人數() {
         launch(toTrip: false)
         seeTabBar(timeout: 40)
-        seeText("開一趟首爾", timeout: 20)
+        seeTitle()
         _ = tapAboveBar("kind-family", "跟誰去的親子遊")
         let people: XCUIElement = scrollToSee(idQuery("people-4"), "幾個人去的三四個人")
         XCTAssertTrue(people.isSelected, "選了親子遊，應該先幫忙選三四個人")

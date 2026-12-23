@@ -61,7 +61,7 @@ struct TripScreen: View {
                 })
             }
         }
-        .pushPages(store.s.trip.map(tripTitle) ?? "開一趟首爾")
+        .pushPages(store.s.trip.map(tripTitle) ?? "開一趟")
     }
 
     /// 現在看的是第幾天：點了哪一天（記在 Nav，切分頁回來還在，問 AI 也照這個）；
@@ -87,7 +87,8 @@ struct TripScreen: View {
             header(trip, phase)
             if phase == Phase.done {
                 DoneCard(trip: trip)
-            } else {
+            } else if trip.hasPack {
+                // 沒資料的城市從空白開始，沒有哪一版可以換
                 PlannedCard(trip: trip, flip: flip, day: showAll ? nil : shown)
             }
             banners(trip, phase)
@@ -191,7 +192,7 @@ struct TripScreen: View {
     private func dayBlock(_ trip: Trip, _ d: Int) -> some View {
         let canAdd: Bool = canEditDay(d) && !dayOnRoad(trip, d)
         // 今天的附近在今日分頁的下一站卡下面，這裡只放別天的
-        let canNear: Bool = canEditDay(d) && d != today
+        let canNear: Bool = canEditDay(d) && d != today && trip.hasPack
         // 換一版剛按下去、清單還沒翻過去的那一下，這裡還是上一版
         let seen: Trip = flip.shown(trip, d)
         return VStack(alignment: .leading, spacing: T.Space.s3) {
@@ -233,13 +234,14 @@ struct TripScreen: View {
     /// 標題下面一行，短：出發前「還有 24 天出發・住明洞一帶」、旅途中「今天第 2 天・住明洞一帶」、回來後「已經回來」。
     /// 住宿名字、這趟的調整在更多的「行程設定」
     private func subtitle(_ trip: Trip, _ phase: Phase) -> String {
+        // 住哪一帶只有首爾有
         let hotel: HotelPt = HOTEL[need: baseOf(trip, store.s.settings)]
-        let stay: String = "住\(hotel.n)一帶"
+        let stay: String = trip.hasPack ? "・住\(hotel.n)一帶" : ""
         switch phase {
         case .plan(let daysToGo):
-            return "還有 \(daysToGo) 天出發・\(stay)"
+            return "還有 \(daysToGo) 天出發\(stay)"
         case .trip(let d):
-            return "今天第 \(d) 天・\(stay)"
+            return "今天第 \(d) 天\(stay)"
         case .done:
             return "已經回來"
         }
@@ -259,7 +261,7 @@ struct TripScreen: View {
         var from: String? = nil
         switch phase {
         case .plan:
-            if PlannedSeen.fresh(trip) { return 0 }
+            if trip.hasPack && PlannedSeen.fresh(trip) { return 0 }
         case .trip(let d):
             from = addDays(trip.start, d - 1)
         case .done:
@@ -271,7 +273,7 @@ struct TripScreen: View {
     /// 地圖上面的幾條：過了期限要再查的事、要先訂還沒標訂好的（各一列能點的，點了推進檢查這趟），再來是平常的我改過了
     @ViewBuilder
     private func banners(_ trip: Trip, _ phase: Phase) -> some View {
-        let late: [String] = phase == Phase.done ? [] : lateCheckLines(trip.start, store.s.checks)
+        let late: [String] = phase == Phase.done || !trip.hasPack ? [] : lateCheckLines(trip.start, store.s.checks)
         let unbooked: Int = unbookedCount(trip, phase)
         if !late.isEmpty || unbooked > 0 {
             VStack(alignment: .leading, spacing: T.Space.s2) {
@@ -290,7 +292,9 @@ struct TripScreen: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("trip-notes")
         }
-        if store.s.settingsDirty && tripVisited(trip) {
+        // 沒資料的城市排的是使用者自己的站，跟平常的我無關，不提
+        let dirty: Bool = store.s.settingsDirty && trip.hasPack
+        if dirty && tripVisited(trip) {
             // 有去過的站不整趟重排，跟行程設定一樣擋
             Banner(
                 "「平常的我」改過了。這趟有去過的站，不整趟重排；想改哪一天，到「問 AI 旅程」說。",
@@ -300,7 +304,7 @@ struct TripScreen: View {
                     d.settingsDirty = false
                 }
             }
-        } else if store.s.settingsDirty {
+        } else if dirty {
             Banner("「平常的我」改過了，這趟還是照舊的排。", actionTitle: "照新的設定重排") {
                 replan()
             }

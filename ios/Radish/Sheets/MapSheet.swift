@@ -22,8 +22,7 @@ private struct RouteLeg: Identifiable {
 }
 
 /// 住的地方 → 1 → 2 → … → 住的地方。號碼跟地圖上的標記一樣
-private func routeLegs(_ h: HotelPt, _ stops: [Stop], _ legs: [Leg?]) -> [RouteLeg] {
-    let home: String = "\(h.n)（住的地方）"
+private func routeLegs(_ home: String, _ stops: [Stop], _ legs: [Leg?]) -> [RouteLeg] {
     var out: [RouteLeg] = []
     for i in 0...stops.count {
         let from: String = i == 0 ? home : "\(i) \(stops[i - 1].n)"
@@ -35,7 +34,7 @@ private func routeLegs(_ h: HotelPt, _ stops: [Stop], _ legs: [Leg?]) -> [RouteL
 
 /// 路上大約幾分鐘（估）。釘在半頁下緣，寫短一點；「含從住的地方出發和回去」寫在每一段下面的小字。
 /// 距離不明的那幾段沒算進去，要講出來
-private func routeTotal(_ legs: [Leg?]) -> String {
+private func routeTotal(_ legs: [Leg?], pack: Bool) -> String {
     var total: Int = 0
     var unknown: Int = 0
     for l in legs {
@@ -45,6 +44,8 @@ private func routeTotal(_ legs: [Leg?]) -> String {
             unknown += 1
         }
     }
+    // 一段都算不出來（別的城市、還不知道住哪）：不寫成 0 分鐘
+    if !pack && unknown == legs.count { return "路上多遠還不知道，到時查地圖" }
     var out: String = "\(legs.count) 段・路上大約 \(total) 分鐘（估）"
     if unknown > 0 {
         out += "。有 \(unknown) 段距離不明，沒算進去"
@@ -163,31 +164,38 @@ struct MapSheet: View {
     private func content(_ trip: Trip) -> some View {
         // 地鐵班表在背景讀好了要重畫。下緣的合計（routeFooter）一樣
         let _: Bool = store.subwayReady
-        let h: HotelPt = hotelPt(store.s.settings, trip)
+        // 哪一帶只有首爾有
+        let area: String = hotelPt(store.s.settings, trip).n
+        let home: String = trip.hasPack ? "\(area)（住的地方）" : "住的地方"
+        let date: String = fmtDay(addDays(trip.start, day - 1))
         let stops: [Stop] = stopsOf(trip)
         let legs: [Leg?] = dayLegs(trip, store.s.settings, day)
-        DomyText("\(fmtDay(addDays(trip.start, day - 1)))・從\(h.n)出發，回到\(h.n)", .footnote, tone: .secondary)
+        DomyText(trip.hasPack ? "\(date)・從\(area)出發，回到\(area)" : date, .footnote, tone: .secondary)
         if stops.isEmpty {
             DomyText("這天沒有排站。", .body, tone: .secondary)
         } else {
             if let note {
                 noteCard(note)
             }
-            DayMap(points: dayMapPoints(h, stops), compact: true)
-            legSection(routeLegs(h, stops, legs))
+            DayMap(points: dayMapPoints(trip, store.s.settings, stops), compact: true, city: trip.cityNow)
+            legSection(routeLegs(home, stops, legs), trip.hasPack)
         }
     }
 
     @ViewBuilder
     private func routeFooter(_ trip: Trip) -> some View {
         let _: Bool = store.subwayReady
-        DomyText(routeTotal(dayLegs(trip, store.s.settings, day)), .subheadline, weight: .semibold, numeric: true)
+        DomyText(routeTotal(dayLegs(trip, store.s.settings, day), pack: trip.hasPack), .subheadline, weight: .semibold, numeric: true)
             .accessibilityIdentifier("route-total")
         askButton
     }
 
-    private func legSection(_ rows: [RouteLeg]) -> some View {
-        DomySection(footer: "時間是手機估的：地鐵照班表，其他照直線距離。出發前用 Naver 查。") {
+    private func legSection(_ rows: [RouteLeg], _ pack: Bool) -> some View {
+        let footer: String =
+            pack
+            ? "時間是手機估的：地鐵照班表，其他照直線距離。出發前用 Naver 查。"
+            : "時間是手機照直線距離估的，出發前再查一次地圖。"
+        return DomySection(footer: footer) {
             ForEach(rows) { (row: RouteLeg) in
                 TextRow(row.title, note: row.note)
             }

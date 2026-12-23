@@ -288,8 +288,7 @@ private func routeDayText(_ t: Trip, _ day: Int, _ now: TripNow?) -> String {
 /// 這一天每一段怎麼去、幾分鐘（估）。照直線估，不寫地鐵：提示詞裡講的就是直線加三成，站名也不用送出去
 private func routeLegText(_ t: Trip, _ base: Settings, _ day: Int) -> String {
     let st: Settings = tripSettings(base, t.tweaks)
-    let h: HotelPt = hotelPt(st, t)
-    let home: String = "住的地方（\(h.n)）"
+    let home: String = homeName(st, t)
     var names: [String] = [home]
     for x in dayStops(t, day) { names.append(x.it.n) }
     names.append(home)
@@ -299,7 +298,8 @@ private func routeLegText(_ t: Trip, _ base: Settings, _ day: Int) -> String {
         s += "  \(names[i]) → \(names[i + 1])：\(legText(l))\n"
     }
     if let total = routeMinutes(t, base, day, rough: true) {
-        s += "  合計大約 \(total) 分鐘（估）\n"
+        let noHome: Bool = homePt(st, t).lat == nil
+        s += "  合計大約 \(total) 分鐘（估）\(noHome ? "，頭尾兩段沒有算進去" : "")\n"
     } else {
         s += "  有一段距離不明，合計算不出來\n"
     }
@@ -313,13 +313,14 @@ private func routeLegText(_ t: Trip, _ base: Settings, _ day: Int) -> String {
 func routePrompt(_ trip: Trip, _ base: Settings, _ day: Int, _ clock: ChatClock? = nil) -> String {
     let t: Trip = tripHidingStay(trip, base)
     let st: Settings = tripSettings(base, t.tweaks)
-    let h: HotelPt = hotelPt(st, t)
+    // 別的城市不知道住哪一帶，不能寫成從市中心出發
+    let home: String = t.hasPack ? hotelPt(st, t).n : homeName(st, t)
     let now: TripNow? = tripNow(clock)
     let date: String = t.start.isEmpty ? "" : " " + tripDayLabel(t, day)
     let nowText: String = nowLine(t, clock)
 
     let head: String = """
-你是旅遊行程 app「蘿蔔旅行」裡的助手，幫一位台灣使用者看他首爾行程裡某一天的路線順不順。用繁體中文、口語、簡短回答（兩句內），不要用 markdown、不要用表情符號。
+你是旅遊行程 app「蘿蔔旅行」裡的助手，幫一位台灣使用者看他\(t.cityNow.name)行程裡某一天的路線順不順。用繁體中文、口語、簡短回答（兩句內），不要用 markdown、不要用表情符號。
 
 這次只做一件事：在第 \(day) 天裡調換時段，讓這天路上花的時間少一點。規則：
 - 只准動第 \(day) 天。只能用兩種動作：把這天的一站移到這天別的時段（move，day 一定是 \(day)），或把這天兩個時段整個對調（swapParts，day 一定是 \(day)）。
@@ -331,7 +332,7 @@ func routePrompt(_ trip: Trip, _ base: Settings, _ day: Int, _ clock: ChatClock?
 - reply 回覆使用者時說「主要景點」「小地方」，不要說「大站」「小站」。
 """
 
-    var mid: String = "\n\n這一天：第 \(day) 天\(date)，從\(h.n)出發，回到\(h.n)。"
+    var mid: String = "\n\n這一天：第 \(day) 天\(date)，從\(home)出發，回到\(home)。"
     if !nowText.isEmpty { mid += "\n" + nowText }
     mid += "\n\n第 \(day) 天排的（方括號裡是 id）：\n\(routeDayText(t, day, now))"
     mid += "\n現在每一段怎麼去：\n\(routeLegText(t, base, day))\n"

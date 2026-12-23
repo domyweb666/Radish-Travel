@@ -4,6 +4,7 @@
 // 沒接 AI、手機也聽不懂的時候不跳半頁，那句先存著，剛排好那張卡上有一行講。
 // 「還沒填」和「幫我排」釘在分頁列上方（start-bar，2026-12-15），高度寫進 PinnedBarHeight 讓提示條讓開。
 // 填到一半的放在 AppStore.startDraft，切分頁再回來還在。鍵盤出來時輸入框會被往上推，不會被蓋住。
+// 2026-12-23：可以選首爾以外的城市。沒有整理好資料的從空白開始，不問偏好那四題和想怎麼玩，按鈕寫「開一趟」。
 // 對應 mobile/src/screens/StartTrip.tsx。
 import SwiftUI
 
@@ -224,6 +225,11 @@ struct StartTrip: View {
         return Cat.allCases.filter { (c: Cat) -> Bool in (play[c] ?? 0) > 0 }
     }
 
+    /// 選的城市有沒有整理好的資料。沒有的從空白開始，不問挑地方才用得到的
+    private var pack: Bool {
+        return form.hasPack
+    }
+
     private var missing: [String] {
         return missingOf(form)
     }
@@ -279,7 +285,9 @@ struct StartTrip: View {
             return
         }
         Haptic.notify(.success)
-        let isFirst: Bool = first
+        // 沒資料的城市沒問那四題，不能當成答過了
+        let hasPack: Bool = pack
+        let isFirst: Bool = first && hasPack
         let wasTuned: Bool = tuned
         let purposes: [Purpose] = shownPurposes
         let pace: Pace = shownPace
@@ -288,7 +296,7 @@ struct StartTrip: View {
         let filled: TripFormValue = form
         let from: String? = store.startDraft.from
         let visits: [String: String] = store.startDraft.fromVisits
-        let wish: String? = cleanWish(filled.wish)
+        let wish: String? = hasPack ? cleanWish(filled.wish) : nil
         // 沒寫 undoable，提示條不放「復原」；換了一趟，act 照樣會留一步。
         // 有寫那句的話，同一下可能還要升半頁，兩個動畫不要撞在一起
         store.act(animated: wish == nil) { (d: inout AppState) -> String? in
@@ -310,12 +318,13 @@ struct StartTrip: View {
                 d.settings.play = play
                 d.settings.tuned = true
             }
-            let draft: TripDraft = TripDraft(
-                tweaks: filled.cleanTweaks, city: "seoul", base: filled.base,
+            var draft: TripDraft = TripDraft(
+                tweaks: hasPack ? filled.cleanTweaks : nil, base: filled.base,
                 stayName: filled.cleanStayName, name: filled.cleanName, cover: filled.cover,
                 start: start, days: days, arrive: arrive, leave: leave, people: people,
                 kind: filled.kind ?? d.kind, staySpot: filled.cleanStaySpot
             )
+            draft.setCity(filled.city)
             // 以前收起來的旅行裡去過的，這趟往後排；一個都沒有就是第一次來，熱門的先排
             var trip: Trip = generate(draft, d.settings, visited: visitedOf(d.baskets))
             trip.planTweaks = draft.tweaks ?? []
@@ -328,6 +337,7 @@ struct StartTrip: View {
             d.chat = []
             d.settingsDirty = false
             d.debugDay = nil
+            if !hasPack { return "開好了，從加一站開始。" }
             // 第一趟剛答完四題、選的那一種還沒有自己的一套：只說排好了
             if let k = filled.kind, own, !isFirst {
                 return "排好了，照「\(TRIP_KIND[need: k])」那一套平常的我排的。"
@@ -348,16 +358,18 @@ struct StartTrip: View {
     }
 
     var body: some View {
-        Screen("開一趟首爾", scrollTo: scrollTarget, actions: { TopActions() }) {
+        Screen("開一趟", scrollTo: scrollTarget, actions: { TopActions() }) {
             VStack(alignment: .leading, spacing: T.Space.s5) {
                 TripForm(
                     value: formBinding, minStart: store.today, fallbackBase: store.s.settings.base,
                     starting: true, first: first)
                 // 第二趟起照哪一套平常的我排，跟誰去下面那行已經講了，這裡不再寫一次
-                if first {
+                if first && pack {
                     firstCard
                 }
-                WishField(text: wishText, helper: wishHelper)
+                if pack {
+                    WishField(text: wishText, helper: wishHelper)
+                }
                 extras
             }
         }
@@ -470,7 +482,7 @@ struct StartTrip: View {
                 .accessibilityHint("點了捲到還沒填的那一格")
                 .accessibilityIdentifier("start-missing")
             }
-            DomyButton("幫我排", disabled: !lack.isEmpty, fullWidth: true) {
+            DomyButton(pack ? "幫我排" : "開一趟", disabled: !lack.isEmpty, fullWidth: true) {
                 go()
             }
             .accessibilityIdentifier("start-go")

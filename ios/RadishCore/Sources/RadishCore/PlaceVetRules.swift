@@ -167,13 +167,19 @@ private func vetWord(_ v: Any?) -> String {
     return text.trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
-/// 地點物件要拿去查的那幾欄。沒有名字是 nil。位置不在韓國的當作沒給
-func vetAsk(_ place: [String: Any]) -> VetAsk? {
+/// AI 給的位置收不收。首爾照舊收整個韓國（釜山、濟州也加得進來），其他城市只收附近的
+func aiSpotFits(_ city: CityInfo, _ lat: Double, _ lng: Double) -> Bool {
+    if cityHasPack(city.key) { return lat > 33 && lat < 39 && lng > 124 && lng < 131 }
+    return linkInCity(city, lat, lng)
+}
+
+/// 地點物件要拿去查的那幾欄。沒有名字是 nil。位置不在這個城市的當作沒給
+func vetAsk(_ place: [String: Any], city: CityInfo = SEOUL_CITY) -> VetAsk? {
     let n: String = vetWord(place["n"])
     if n.isEmpty { return nil }
     var out: VetAsk = VetAsk(n: n, kr: vetWord(place["kr"]), lat: nil, lng: nil)
     if let lat = vetNumber(place["lat"]), let lng = vetNumber(place["lng"]),
-        lat > 33, lat < 39, lng > 124, lng < 131
+        aiSpotFits(city, lat, lng)
     {
         out.lat = lat
         out.lng = lng
@@ -191,29 +197,30 @@ private func vetSlot(_ o: [String: Any]) -> String? {
     return o["place"] is [String: Any] ? "place" : nil
 }
 
-/// AI 提的其實是資料包裡就有的地方：中文名一樣，或韓文名一樣（韓文只寫一個地名的不算）
-func vetTwin(_ ask: VetAsk) -> Place? {
+/// AI 提的其實是資料包裡就有的地方：中文名一樣，或韓文名一樣（韓文只寫一個地名的不算）。沒有資料的城市一律 nil
+func vetTwin(_ ask: VetAsk, city: CityInfo = SEOUL_CITY) -> Place? {
+    if !cityHasPack(city.key) { return nil }
     let n: String = vetKey(ask.n)
     let kr: String = vetKey(ask.kr)
-    if !n.isEmpty, let hit = matchPlaces(ask.n).first(where: { (p: Place) -> Bool in vetKey(p.n) == n }) {
+    if !n.isEmpty, let hit = matchPlaces(ask.n, city: city.key).first(where: { (p: Place) -> Bool in vetKey(p.n) == n }) {
         return hit
     }
     if kr.isEmpty || vetLoose(kr) { return nil }
-    return matchPlaces(ask.kr).first { (p: Place) -> Bool in vetKey(p.kr) == kr }
+    return matchPlaces(ask.kr, city: city.key).first { (p: Place) -> Bool in vetKey(p.kr) == kr }
 }
 
 /// 先整理 AI 回的每一步：AI 自己寫的 _seen 拿掉，資料包裡有的換成代號，剩下的列出要查哪幾個（不重複，最多 VET_MAX 個）
-func vetPlan(_ ops: [Any]) -> (ops: [Any], asks: [VetAsk]) {
+func vetPlan(_ ops: [Any], city: CityInfo = SEOUL_CITY) -> (ops: [Any], asks: [VetAsk]) {
     var out: [Any] = []
     var asks: [VetAsk] = []
     for raw in stripSeen(ops) {
         guard var o = raw as? [String: Any], let slot = vetSlot(o),
-            let place = o[slot] as? [String: Any], let ask = vetAsk(place)
+            let place = o[slot] as? [String: Any], let ask = vetAsk(place, city: city)
         else {
             out.append(raw)
             continue
         }
-        if let twin = vetTwin(ask) {
+        if let twin = vetTwin(ask, city: city) {
             o[slot] = nil
             o[slot == "with" ? "with" : "id"] = twin.id
             out.append(o)
@@ -238,14 +245,17 @@ private func vetHasHangul(_ s: String) -> Bool {
     return s.contains { (ch: Character) -> Bool in vetScriptOf(ch) == VetScript.hangul }
 }
 
-/// 照查到的結果改。out 的 ops 要是 vetPlan 整理過的。answers 裡沒有的（來不及查、超過 VET_MAX）照排、維持未核對
-func vetApply(_ out: BrainOut, _ answers: [VetAsk: VetAnswer]) -> BrainOut {
+/// 照查到的結果改。out 的 ops 要是 vetPlan 整理過的。answers 裡沒有的（來不及查、超過 VET_MAX）照排、維持未核對。
+/// city 要跟 vetPlan 給的一樣，才對得到同一個 VetAsk
+func vetApply(
+    _ out: BrainOut, _ answers: [VetAsk: VetAnswer], city: CityInfo = SEOUL_CITY
+) -> BrainOut {
     var next: BrainOut = out
     var ops: [Any] = []
     var missing: [String] = []
     for raw in out.ops {
         guard var o = raw as? [String: Any], let slot = vetSlot(o),
-            var place = o[slot] as? [String: Any], let ask = vetAsk(place), let answer = answers[ask]
+            var place = o[slot] as? [String: Any], let ask = vetAsk(place, city: city), let answer = answers[ask]
         else {
             ops.append(raw)
             continue

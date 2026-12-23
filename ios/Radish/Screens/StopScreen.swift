@@ -30,7 +30,8 @@ struct StopScreen: View {
     var body: some View {
         let trip: Trip? = store.s.trip
         let found: Found? = trip.flatMap { (t: Trip) -> Found? in findItem(t, id) }
-        let place: Place? = found == nil ? PLACES.first(where: { (p: Place) -> Bool in p.id == id }) : nil
+        // 別的城市那一趟不會查到首爾的地點
+        let place: Place? = found == nil ? placesOf(trip?.city).first(where: { (p: Place) -> Bool in p.id == id }) : nil
         Group {
             if let trip, let found {
                 StopPage(id: id, trip: trip, found: found)
@@ -210,7 +211,7 @@ private struct StopPage: View {
                 .tint(C.accent)
         }
         .fullScreenCover(isPresented: $driver) {
-            DriverView(name: it.n, kr: it.kr, addr: factOf(it.id)?.addr)
+            DriverView(name: it.n, kr: it.kr, addr: factOf(it.id)?.addr, pack: trip.hasPack)
         }
     }
 
@@ -322,7 +323,8 @@ private struct StopPage: View {
             withStay: false)
         StopHintRows(it: it)
         StopLinkRow(it: it)
-        if !todayBlock {
+        // 沒資料的城市沒有告知卡，今天那塊沒有那顆，提醒照樣放這裡
+        if !todayBlock || !trip.hasPack {
             StopAllergyEntry(it: it, trip: trip) {
                 pane = .allergy
             }

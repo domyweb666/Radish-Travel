@@ -94,7 +94,8 @@ struct TodayScreen: View {
     /// 最要緊的事：先講過了公告期限、要再查的（lateCheckLines，資料原句），再講要先訂的
     @ViewBuilder
     private func planToday(_ trip: Trip, _ daysToGo: Int, _ now: Date) -> some View {
-        let late: [String] = lateCheckLines(trip.start, store.s.checks)
+        // 入境卡、K-ETA 是韓國的
+        let late: [String] = trip.hasPack ? lateCheckLines(trip.start, store.s.checks) : []
         let unbooked: [Stop] = unbookedOf(trip, store.s.checks, today: store.today)
         // 全都還沒開賣的話，今天訂不了：改講最早哪天開賣
         let bookLine: String =
@@ -179,10 +180,13 @@ struct TodayScreen: View {
                     DomyText(bag, .body)
                         .accessibilityIdentifier("today-home-bag")
                 }
-                DomyButton("看回程須知", variant: .secondary, fullWidth: true) {
-                    nav.push(.notes)
+                // 回程須知是從韓國回來的
+                if trip.hasPack {
+                    DomyButton("看回程須知", variant: .secondary, fullWidth: true) {
+                        nav.push(.notes)
+                    }
+                    .accessibilityIdentifier("today-open-back")
                 }
-                .accessibilityIdentifier("today-open-back")
             }
         }
         TripNextStop(trip: trip, day: day, at: now)

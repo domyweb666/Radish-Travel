@@ -133,7 +133,7 @@
         /// 上面沒有的，依序問各包自己的檔（UITestScenes+….swift）。名字不要跟上面的重複，上面的先算
         private static func more(_ name: String) -> AppState? {
             let packs: [(String) -> AppState?] = [
-                sceneBackup, sceneShare, sceneLink, sceneLock, scenePack, scenePaste, sceneHints,
+                sceneBackup, sceneShare, sceneLink, sceneLock, scenePack, scenePaste, sceneHints, sceneCity,
             ]
             for make in packs {
                 if let out = make(name) { return out }

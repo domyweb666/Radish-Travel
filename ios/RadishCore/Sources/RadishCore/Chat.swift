@@ -394,11 +394,14 @@ func localBrain(_ raw: String, _ t: Trip, _ now: TripNow? = nil) -> BrainOut {
         if now != nil { return BrainOut(reply: NO_REGEN_ON_TRIP, ops: []) }
         return BrainOut(reply: "這趟沒有動。手機只會照現在的設定整趟重排，要的話只說「重排」兩個字。", ops: [])
     }
+    if !t.hasPack && msg.contains("附近") { return BrainOut(reply: LOCAL_NO_NEARBY, ops: []) }
     return BrainOut(reply: LOCAL_LOST, ops: [])
 }
 
 /// 本機指令聽不懂時回的話
 let LOCAL_LOST: String = "這句手機看不懂，要接上 AI 才行。這趟沒有動。"
+/// 沒有資料的城市，沒接 AI 時問附近有什麼
+let LOCAL_NO_NEARBY: String = "\(NO_PACK_TEXT)，手機挑不出附近的站。這趟沒有動。"
 
 /* ---------- 開一趟時寫的那句「想怎麼玩」 ---------- */
 
@@ -430,7 +433,8 @@ func wishLocalCan(_ raw: String, _ t: Trip, _ now: TripNow? = nil) -> Bool {
     let ends: CharacterSet = CharacterSet(charactersIn: "。！!.～~ \n")
     let msg: String = raw.trimmingCharacters(in: ends)
     if msg.isEmpty || wishMany(msg) { return false }
-    return localBrain(msg, t, now).reply != LOCAL_LOST
+    let said: String = localBrain(msg, t, now).reply
+    return said != LOCAL_LOST && said != LOCAL_NO_NEARBY
 }
 
 /* ---------- 讀不可信的 JSON：照 JavaScript 的規則把值轉成數字、字、真假 ---------- */
@@ -559,12 +563,16 @@ func aiTag(_ it: Stop) -> String? {
     return it.seen == true ? "AI 加的・位置查得到" : "AI 加的・未核對"
 }
 
+/// 名字跟首爾資料包的某一站一模一樣。只用來擋，不是拿來挑地點
+private func chatSeoulName(_ n: String, _ kr: String) -> Bool {
+    return PLACES.contains { (p: Place) -> Bool in p.n == n || (!kr.isEmpty && p.kr == kr) }
+}
+
 /// o 是候選清單的代號（字串），或 AI 自己提的地點（物件）。其他的都不收
 private func chatMkPlace(_ t: Trip, _ o: Any?) -> Stop? {
     guard let raw = o else { return nil }
     if let id = raw as? String {
-        let found: Place? = PLACES.first { (q: Place) -> Bool in q.id == id }
-        guard let p = found else { return nil }
+        guard let p = placeOf(id, t) else { return nil }
         if usedIds(t).contains(p.id) { return nil }
         return chatStop(p, "跟 AI 討論時加的")
     }
@@ -572,7 +580,7 @@ private func chatMkPlace(_ t: Trip, _ o: Any?) -> Stop? {
     if !chatTruthy(obj["n"]) { return nil }
     let lat: Double = chatNum(obj["lat"])
     let lng: Double = chatNum(obj["lng"])
-    let okLL: Bool = lat > 33 && lat < 39 && lng > 124 && lng < 131
+    let okLL: Bool = aiSpotFits(t.cityNow, lat, lng)
     var c: Cat = Cat.sight
     if let word = obj["c"] as? String, let cat = Cat(rawValue: word), CAT[cat] != nil { c = cat }
     let size: StopSize = (obj["s"] as? String) == "L" ? StopSize.L : StopSize.S
@@ -582,6 +590,8 @@ private func chatMkPlace(_ t: Trip, _ o: Any?) -> Stop? {
     // app 查過、Apple 地圖有這個地方（AI 自己寫的在進來時就拿掉了）
     var found: Bool = false
     if let mark = obj[AI_SEEN_KEY] { found = chatBool(mark) == true }
+    // 別的城市：AI 把首爾的地點搬過來，地圖上又沒查到的，不收
+    if !t.hasPack && !found && chatSeoulName(chatText(obj["n"]), chatTextOrEmpty(obj["kr"])) { return nil }
     return Stop(
         id: newId("ai"),
         n: chatSlice(chatText(obj["n"]), 40),
@@ -679,7 +689,7 @@ private func chatApplyOne(_ t: inout Trip, _ seeds: inout [Seed], _ o: [String: 
                 if part != .eve { t.slots[si].rest = false }
                 changes.append("加了「\(p.n)」在\(chatWhere(day, part))")
             } else {
-                err = "要加的地方不在候選裡"
+                err = t.hasPack ? "要加的地方不在候選裡" : "要加的地方不在\(t.cityNow.name)附近，沒有加"
             }
         } else {
             err = "\(chatWhereRaw(dayRaw, part))你在路上"
@@ -1109,6 +1119,11 @@ func claudeContent(_ prompt: String, _ images: [String]) -> Any {
     return out
 }
 
+/// 格式範例裡的經緯度：別的城市用它的市中心，不讓 AI 照抄首爾的
+private func chatSampleSpot(_ c: CityInfo) -> String {
+    return String(format: "\"lat\":%.1f,\"lng\":%.1f", c.lat, c.lng)
+}
+
 /// clock 是按下送出那一刻的「現在」。沒給（舊的測試）就不講現在、不標日期。
 /// focus 是使用者講這句時在看哪裡（talkFocus 組的一行），沒給就不講。
 /// visited 是以前去過的地點（visitedOf 從收起來的旅行算），候選上標「去過幾次」；沒給就當第一次來。
@@ -1121,8 +1136,10 @@ func aiPrompt(
     let st: Settings = tripSettings(base, t.tweaks)
     let tweak: String = tweakSummary(t)
     let used: Set<String> = usedIds(t)
+    let pack: Bool = t.hasPack
+    let city: String = t.cityNow.name
     var candLines: [String] = []
-    for p in PLACES {
+    for p in placesOf(t) {
         if used.contains(p.id) || banned(p, st) { continue }
         // 歇業、搬走的不給 AI 挑
         if let f = factOf(p.id), f.gone != nil { continue }
@@ -1134,14 +1151,17 @@ func aiPrompt(
         let been: String = visited[p.id].map { (n: Int) -> String in ",去過\(n)次" } ?? ""
         candLines.append("[\(p.id)] \(p.n)(\(size),\(CAT[need: p.c]),\(AREA[need: p.a])\(star)\(been)\(book)\(shut))")
     }
-    let cand: String = candLines.joined(separator: "\n")
+    let cand: String = pack ? candLines.joined(separator: "\n") : "沒有"
     let talk: [ChatMsg] = chat.filter { (m: ChatMsg) -> Bool in m.r != .sys }
     let recent: [ChatMsg] = Array(talk.suffix(8))
     let histLines: [String] = recent.map { (m: ChatMsg) -> String in
         return (m.r == .me ? "使用者：" : "你：") + m.t
     }
     let hist: String = textHidingStay(histLines.joined(separator: "\n"), trip)
-    let habit: String = settingsSummary(st)
+    var told: Settings = st
+    // 「以後都不排」的首爾地點，跟別的城市沒有關係，不送
+    if !pack { told.learned.removeAll { (l: Learned) -> Bool in l.kind == .place } }
+    let habit: String = settingsSummary(told, pack: pack)
     let people: Int = t.people == 0 ? 1 : t.people
     let tweakLine: String = tweak.isEmpty ? "" : "這趟特別的地方：" + tweak + "。"
     let now: TripNow? = tripNow(clock)
@@ -1153,21 +1173,34 @@ func aiPrompt(
     let plan: String = planText(t, true, fmt, now)
     let histBlock: String = hist.isEmpty ? "" : "前面的對話：\n" + hist + "\n\n"
 
+    // 要加新地方時的規矩。沒有資料的城市沒有候選清單，也沒有星級
+    let addRule: String =
+        pack
+        ? """
+        - 要加新的地方時，優先從候選清單挑（用它的 id）。清單裡沒有適合的，才自己提一個真實存在的首爾地點，給中文名、韓文名、類別、大小、大概經緯度。
+        - 候選後面的「估3星」是估的熱門程度：3 是第一次來首爾的外國遊客幾乎都會去、2 值得排、1 在地人才會去。使用者自己說過的喜好比星級重要。第一次來（候選裡沒有標「去過」的）先挑 3 星的；標「去過幾次」的，除非使用者自己要，不要再排。跟使用者講星級時要說是估的。
+        """
+        : """
+        - 這趟在\(city)（\(t.cityNow.country)）。這個城市 app 沒有核對過的資料，也沒有候選清單。要加新的地方，就自己提一個真實存在、在\(city)附近的地點，給中文名、當地名稱、類別、大小、大概經緯度。不確定有沒有這個地方就不要加。
+        - 休館、票價、班次都沒有核對過，reply 和 tip 都不要講成確定的事，請他去之前自己查。你加的站 app 會標「AI 加的」，不要說核對過了。
+        """
+    let allergyRule: String = pack ? "提醒他點餐前出示過敏告知卡、自己確認" : "提醒他點餐前先跟店家確認"
+    let stayRule: String = pack ? "照習慣裡的「住宿偏好」和住的那一帶推薦" : "照習慣裡的「住宿偏好」推薦\(city)"
+
     let head: String = """
-你是旅遊行程 app「蘿蔔旅行」裡的助手，幫一位台灣使用者調整他的首爾行程。用繁體中文、口語、簡短回答（三句內），不要用 markdown、不要用表情符號。
+你是旅遊行程 app「蘿蔔旅行」裡的助手，幫一位台灣使用者調整他的\(city)行程。用繁體中文、口語、簡短回答（三句內），不要用 markdown、不要用表情符號。
 
 規則：
 - 一天最多 2 個主要景點（s 是 L 的站）。使用者堅持要超過時照做，但在 reply 裡提醒會累。
 - 第一天和最後一天只排小地方（s 是 S 的站）。回覆使用者時說「主要景點」「小地方」，不要說「大站」「小站」。標「在路上」的時段不能排東西。
 - 同一個半天的站盡量在同一帶，減少來回跑。
 - 你不知道即時資訊。營業時間、票價、是否需要預約都不要講成確定的事，說「去之前查一下」。
-- 要加新的地方時，優先從候選清單挑（用它的 id）。清單裡沒有適合的，才自己提一個真實存在的首爾地點，給中文名、韓文名、類別、大小、大概經緯度。
-- 候選後面的「估3星」是估的熱門程度：3 是第一次來首爾的外國遊客幾乎都會去、2 值得排、1 在地人才會去。使用者自己說過的喜好比星級重要。第一次來（候選裡沒有標「去過」的）先挑 3 星的；標「去過幾次」的，除非使用者自己要，不要再排。跟使用者講星級時要說是估的。
+\(addRule)
 - 使用者只是問問題、沒有要改行程時，ops 給空陣列。
-- 使用者的過敏是硬規則：不要加主打那些食材的店或小吃。你不知道每家店的食材，所以只要動到吃的站，reply 裡提醒他點餐前出示過敏告知卡、自己確認。
+- 使用者的過敏是硬規則：不要加主打那些食材的店或小吃。你不知道每家店的食材，所以只要動到吃的站，reply 裡\(allergyRule)。
 - 「絕對不吃」的不要排；「不愛吃」的盡量避開，真的排了要在 reply 裡先講。
 - 使用者說過「以後都不排」的站或類別，不要加回來。
-- 使用者問住哪、要你推薦旅館時，照習慣裡的「住宿偏好」和住的那一帶推薦真實存在的旅館；價錢只說大概，請他訂之前自己查。推薦旅館不用動行程，ops 給空陣列。
+- 使用者問住哪、要你推薦旅館時，\(stayRule)真實存在的旅館；價錢只說大概，請他訂之前自己查。推薦旅館不用動行程，ops 給空陣列。
 - 動到標「自己加的」站、或用 setTweak 改這趟的調整，app 會跳一張卡讓他按「套用」才改。這種時候 reply 說要他確認，不要說已經改好。
 """
 
@@ -1199,9 +1232,18 @@ func aiPrompt(
         mid += "\n行程裡寫「\(STAY_WORD)」的站是他的住處或旅館，叫什麼、在哪沒有給你。reply 裡照樣叫它「\(STAY_WORD)」。"
     }
     // 入境卡官網停用碰到這趟才講，免得 AI 照舊的叫人線上填
-    if let card = cardPauseText(t.start) { mid += "\n使用者問到入境卡，照這句講：\(card)。" }
+    if pack, let card = cardPauseText(t.start) { mid += "\n使用者問到入境卡，照這句講：\(card)。" }
     mid += "\n\n目前行程（方括號裡是 id）：\n\(plan)\n還沒用到的候選：\n\(cand)"
     mid += "\n\n\(histBlock)使用者現在說：\(textHidingStay(msg, trip))\n\n"
+
+    let addLine: String =
+        pack ? "\n{\"op\":\"add\",\"day\":3,\"part\":\"pm\",\"id\":\"p12\"}        從候選加進來" : ""
+    let localWord: String = pack ? "韓文名" : "當地名稱"
+    let at: String = pack ? "\"lat\":37.5,\"lng\":127.0" : chatSampleSpot(t.cityNow)
+    let swapLine: String =
+        pack
+        ? "{\"op\":\"replace\",\"id\":\"p3\",\"with\":\"p12\"}            換成候選裡的另一個（with 也可以是上面那種 place 物件）"
+        : "{\"op\":\"replace\",\"id\":\"p3\",\"with\":{...}}            換成另一個地方（with 是上面那種 place 物件）"
 
     let tail: String = """
 只回一個 JSON 物件，不要有其他文字：
@@ -1210,10 +1252,9 @@ ops 可用的動作：
 {"op":"move","id":"p3","day":2,"part":"am"}        把一站移到某天某時段（part: am/pm/eve）
 {"op":"swapParts","day":2,"a":"am","b":"pm"}       同一天兩個時段對調
 {"op":"swapDays","a":2,"b":4}                      兩天整天對調
-{"op":"remove","id":"p3"}                          拿掉（會放進下次再來）
-{"op":"add","day":3,"part":"pm","id":"p12"}        從候選加進來
-{"op":"add","day":3,"part":"pm","place":{"n":"中文名","kr":"韓文名","c":"eat|shop|fun|sight|art|nature|cafe|night|kpop","s":"L|S","tip":"一句須知","lat":37.5,"lng":127.0}}
-{"op":"replace","id":"p3","with":"p12"}            換成候選裡的另一個（with 也可以是上面那種 place 物件）
+{"op":"remove","id":"p3"}                          拿掉（會放進下次再來）\(addLine)
+{"op":"add","day":3,"part":"pm","place":{"n":"中文名","kr":"\(localWord)","c":"eat|shop|fun|sight|art|nature|cafe|night|kpop","s":"L|S","tip":"一句須知",\(at)}}
+\(swapLine)
 {"op":"rest","day":3,"part":"pm","on":true}        把某個時段設成留白或取消留白
 {"op":"setTweak","tweak":"easy","on":true}         這趟加上或拿掉一個調整（tweak: elder 帶長輩／easy 想輕鬆一點／save 想省一點／treat 有要慶祝的事），要使用者確認
 """
@@ -1647,7 +1688,9 @@ func phoneAnswer(_ raw: String, _ d: AppState, _ day: Int, _ stopId: String?, _ 
     if msg.contains("接下來去哪") || msg.contains("下一站") {
         return phoneNext(t, d.settings, now)
     }
+    // 沒有資料的城市手機挑不出來，留給 AI 答
     if msg.contains("附近") {
+        if !t.hasPack { return nil }
         return phoneNearby(t, d.settings, asked)
     }
     if msg.contains("注意") {
@@ -1657,7 +1700,9 @@ func phoneAnswer(_ raw: String, _ d: AppState, _ day: Int, _ stopId: String?, _ 
         return phoneVisited(t)
     }
     if msg.contains("下次再來") {
-        return phoneSeeds(d.seeds)
+        let here: [Seed] = d.seeds.filter { (x: Seed) -> Bool in seedFits(x, t) }
+        if here.isEmpty && !d.seeds.isEmpty { return "下次再來裡沒有\(t.cityNow.name)附近的站。在「我」的下次再來看得到全部。" }
+        return phoneSeeds(here)
     }
     return nil
 }
@@ -1847,7 +1892,7 @@ private func phoneNearby(_ t: Trip, _ base: Settings, _ day: Int) -> String {
     if names.isEmpty { return "第 \(day) 天那一帶，資料裡沒有還能排的小地方了。" }
     let quoted: [String] = names.map { (n: String) -> String in "「\(n)」" }
     let unsure: [String] = names.filter { (n: String) -> Bool in
-        let p: Place? = PLACES.first { (q: Place) -> Bool in q.n == n }
+        let p: Place? = placesOf(t).first { (q: Place) -> Bool in q.n == n }
         guard let hit = p else { return true }
         return !talkChecked(hit.id)
     }
@@ -2148,7 +2193,7 @@ private func sayEdit(_ say: String, _ t: Trip, _ seeds: [Seed], _ now: TripNow?,
 /// day 是頁頂「這句問」選的那天；phase 是這趟走到哪（nil 當成出發前），now 是旅途中的現在
 func localSayCards(_ d: AppState, _ phase: Phase?, _ now: TripNow?, day: Int) -> [SayCard] {
     guard let t = d.trip else { return [] }
-    let seeds: [Seed] = d.seeds
+    let seeds: [Seed] = d.seeds.filter { (x: Seed) -> Bool in seedFits(x, t) }
     var out: [SayCard] = []
     if phase == Phase.done {
         let pulled: Bool = allItems(t).contains { (x: Found) -> Bool in x.it.status == .pulled }

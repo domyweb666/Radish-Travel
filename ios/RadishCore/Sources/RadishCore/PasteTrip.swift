@@ -23,7 +23,7 @@ struct PasteStop: Hashable, Sendable {
     var place: String? = nil
     var link: String? = nil
     var kr: String? = nil
-    /// 連結給的位置，已經確認在首爾附近
+    /// 連結給的位置，已經確認在這趟的城市附近
     var lat: Double? = nil
     var lng: Double? = nil
     /// 貼的那一行原本寫什麼
@@ -234,8 +234,9 @@ private func pasteExact(_ text: String) -> Place? {
     return PASTE_KEYS[pasteKey(text)]
 }
 
-/// 這段字指的是不是資料包裡的那一站。只認整段對得上的，「明洞餃子」不會變成明洞
-func pastePlace(_ text: String) -> Place? {
+/// 這段字指的是不是資料包裡的那一站。只認整段對得上的，「明洞餃子」不會變成明洞。沒有資料的城市一律 nil
+func pastePlace(_ text: String, city: CityInfo = SEOUL_CITY) -> Place? {
+    if !cityHasPack(city.key) { return nil }
     for t in [text, pasteBare(text)] {
         let plain: String = pasteSwap(PASTE_VERB, t, "")
         for one in [t, plain, pasteSwap(PASTE_DOING, plain, "")] {
@@ -252,7 +253,8 @@ func pastePlace(_ text: String) -> Place? {
 }
 
 /// 「景福宮 穿韓服」：前面是一個景點，空白後面是要做什麼。指一整區的不這樣認
-private func pasteSight(_ text: String) -> Place? {
+private func pasteSight(_ text: String, _ city: CityInfo) -> Place? {
+    if !cityHasPack(city.key) { return nil }
     for at in text.indices where text[at].isWhitespace {
         guard let hit = pasteExact(pasteSwap(PASTE_VERB, String(text[..<at]), "")) else { continue }
         if PASTE_WIDE.contains(hit.id) || pasteHas(PASTE_NEAR, String(text[at...])) { return nil }
@@ -573,13 +575,13 @@ private func pasteKnown(_ p: Place) -> PasteName {
 }
 
 /// 這段字講的是哪幾站。空的就是看不懂
-private func pasteNames(_ text: String) -> [PasteName] {
+private func pasteNames(_ text: String, _ city: CityInfo) -> [PasteName] {
     let s: String = pasteTidy(pasteSwap(PASTE_TAIL_MARK, text, ""))
-    if let p = pastePlace(s) { return [pasteKnown(p)] }
+    if let p = pastePlace(s, city: city) { return [pasteKnown(p)] }
     // 「景福宮、北村、益善洞」每一個都認得才拆，不然「廣藏市場、綠豆煎餅」會多出一站
     for pattern in [PASTE_AND, PASTE_AND_SPACE] {
         let bits: [String] = pasteSplit(pattern, s)
-        let hits: [Place] = bits.compactMap { (x: String) -> Place? in pastePlace(x) }
+        let hits: [Place] = bits.compactMap { (x: String) -> Place? in pastePlace(x, city: city) }
         if bits.count > 1 && hits.count == bits.count {
             var out: [PasteName] = []
             for p in hits where !out.contains(where: { (x: PasteName) -> Bool in x.place == p.id }) {
@@ -594,7 +596,7 @@ private func pasteNames(_ text: String) -> [PasteName] {
         head = pasteTidy(String(s[..<at.lowerBound]))
         comma = found.count > 1 && found[1] != nil
     }
-    if let p = pastePlace(head) ?? pasteSight(head) { return [pasteKnown(p)] }
+    if let p = pastePlace(head, city: city) ?? pasteSight(head, city) { return [pasteKnown(p)] }
     if comma || pasteHas(#"[:：]\s*$"#, text) || pasteHas(PASTE_MONEY, s) { return [] }
     if pasteHas(PASTE_LABEL, head) || pasteHas(PASTE_MOVE, pasteBare(head)) { return [] }
     if head != s && head.count > PASTE_HEAD_MAX { return [] }
@@ -617,11 +619,13 @@ private struct PasteState {
 }
 
 /// 一行（天的標題、項目符號都拿掉了）變成幾站。raw 是原本那一行
-private func pasteBody(_ text: String, raw: String, ours: Bool, _ st: inout PasteState) -> [PasteLine] {
+private func pasteBody(
+    _ text: String, raw: String, ours: Bool, city: CityInfo, _ st: inout PasteState
+) -> [PasteLine] {
     var out: [PasteLine] = []
     let segs: [String] = pasteSplit(PASTE_TURN, text)
     for seg in segs {
-        let got: [PasteLine] = pasteSeg(seg, raw: raw, bit: segs.count > 1 ? seg : raw, ours: ours, &st)
+        let got: [PasteLine] = pasteSeg(seg, raw: raw, bit: segs.count > 1 ? seg : raw, ours: ours, city: city, &st)
         out.append(contentsOf: got)
     }
     if out.count > 1 && !out.contains(where: { (x: PasteLine) -> Bool in pasteIsStop(x) }) {
@@ -631,9 +635,29 @@ private func pasteBody(_ text: String, raw: String, ours: Bool, _ st: inout Past
     return out
 }
 
+/// 自己傳的文字版裡一個時段的站，用「、」隔開。後面的（要先訂）（AI 加的）拿掉，寫在名字後面的時刻分出來
+private func pasteOwnStops(_ text: String, raw: String, day: Int, part: Part, clock: String?) -> [PasteLine] {
+    var out: [PasteLine] = []
+    var first: String? = clock
+    for one in pasteSplit("、", text) {
+        var name: String = pasteTidy(pasteSwap(PASTE_ASIDE, one, ""))
+        var time: String? = first
+        first = nil
+        if time == nil, let cut = pasteCut(PASTE_TIME_TAIL, name),
+            let head = cut.groups[1], let tail = cut.groups[2], pasteWords(head), let hit = pasteTime(tail, part)
+        {
+            time = hit.clock
+            name = head
+        }
+        if !pasteWords(name) { continue }
+        out.append(.stop(PasteStop(name: name, day: day, part: part, clock: time, raw: raw)))
+    }
+    return out
+}
+
 /// 一行裡的一段。bit 是看不懂的時候要給使用者看的字
 private func pasteSeg(
-    _ text: String, raw: String, bit: String, ours: Bool, _ st: inout PasteState
+    _ text: String, raw: String, bit: String, ours: Bool, city: CityInfo, _ st: inout PasteState
 ) -> [PasteLine] {
     var rest: String = text
     var said: Part? = nil
@@ -666,6 +690,16 @@ private func pasteSeg(
         return [.mark(raw)]
     }
     if ours && ["在路上", "留白", "空的"].contains(rest) { return [.mark(raw)] }
+    // 沒有資料的城市、自己傳的那一份：時段後面寫的就是站名，照收，「東京車站」才不會被當成搭車
+    if ours, !cityHasPack(city.key), let when = said {
+        let own: [PasteLine] = pasteOwnStops(rest, raw: raw, day: st.day, part: when, clock: clock)
+        if !own.isEmpty {
+            st.part = when
+            st.clock = nil
+            st.clockPart = nil
+            return own
+        }
+    }
     if clock == nil, let cut = pasteCut(PASTE_TIME_TAIL, rest),
         let head = cut.groups[1], let tail = cut.groups[2], pasteWords(head), let hit = pasteTime(tail, said ?? st.part)
     {
@@ -679,7 +713,7 @@ private func pasteSeg(
     if bits.count > 1 {
         var inner: PasteState = PasteState(day: st.day, part: part, clock: clock ?? st.clock, clockPart: part)
         for one in bits {
-            out.append(contentsOf: pasteSeg(one, raw: raw, bit: one, ours: false, &inner))
+            out.append(contentsOf: pasteSeg(one, raw: raw, bit: one, ours: false, city: city, &inner))
         }
         if !out.contains(where: { (x: PasteLine) -> Bool in pasteIsStop(x) }) {
             out = [.unsure(bit, day: st.day, part: part)]
@@ -687,7 +721,7 @@ private func pasteSeg(
         if inner.part != nil { st.part = inner.part }
     } else {
         var time: String? = clock ?? st.clock
-        for one in pasteNames(rest) {
+        for one in pasteNames(rest, city) {
             out.append(
                 .stop(PasteStop(name: one.name, day: st.day, part: part, clock: time, place: one.place, raw: raw)))
             time = nil
@@ -702,7 +736,7 @@ private func pasteSeg(
 }
 
 /// 使用者說看不懂的那一行「當成一站」：名字就用那一行的字，太長的切短
-func pasteForce(_ raw: String, day: Int, part: Part?) -> PasteStop {
+func pasteForce(_ raw: String, day: Int, part: Part?, city: CityInfo = SEOUL_CITY) -> PasteStop {
     let url: String? = firstLink(raw)
     let read: LinkRead? = url.map { (x: String) -> LinkRead in readLink(x) }
     var name: String = pasteClean(raw)
@@ -716,7 +750,7 @@ func pasteForce(_ raw: String, day: Int, part: Part?) -> PasteStop {
     name = pasteTidy(pasteSwap(PASTE_DELIM, pasteSwap(PASTE_TAIL_MARK, name, ""), ""))
     if !pasteWords(name) { name = read.map { (x: LinkRead) -> String in linkTitle(x) } ?? "" }
     if name.isEmpty { name = url.flatMap { (x: String) -> String? in linkHost(x) } ?? pasteTidy(raw) }
-    let hit: Place? = pastePlace(name)
+    let hit: Place? = pastePlace(name, city: city)
     if let hit {
         name = hit.n
     } else if name.count > PASTE_NAME_MAX {
@@ -734,6 +768,8 @@ private struct PasteReader {
     let ours: Bool
     /// 日期對不上這趟時，整份往前或往後挪幾天
     let shift: Int
+    /// 這趟在哪個城市。沒有資料的城市不認首爾的站
+    let city: CityInfo
     var st: PasteState
     var out: [PasteLine] = []
     /// 出現過天的標題了
@@ -771,7 +807,7 @@ private struct PasteReader {
         }
         followHead(text)
         let before: Part? = st.part
-        var got: [PasteLine] = pasteBody(text, raw: whole, ours: ours, &st)
+        var got: [PasteLine] = pasteBody(text, raw: whole, ours: ours, city: city, &st)
         // 「# 首爾五天」這種大標題不是一站，除非認得、或寫了時間
         if got.count == 1, case .stop(let s) = got[0], s.place == nil, s.clock == nil, s.part == before,
             pasteHas(#"^\s*#{1,6}\s"#, raw)
@@ -788,7 +824,7 @@ private struct PasteReader {
             return
         }
         var side: PasteState = PasteState(day: st.day)
-        let read: [PasteLine] = pasteBody(topRest, raw: topRest, ours: ours, &side)
+        let read: [PasteLine] = pasteBody(topRest, raw: topRest, ours: ours, city: city, &side)
         if let last = read.last, case .stop(let s) = last { st.part = s.part }
     }
 
@@ -798,7 +834,7 @@ private struct PasteReader {
         guard case .stop(var s) = got[at] else { return got }
         let read: LinkRead = readLink(url)
         s.link = read.link
-        if s.place == nil, let lat = read.lat, let lng = read.lng, linkInSeoul(lat, lng) {
+        if s.place == nil, let lat = read.lat, let lng = read.lng, linkInCity(city, lat, lng) {
             s.lat = lat
             s.lng = lng
         }
@@ -811,7 +847,7 @@ private struct PasteReader {
     private mutating func bareLink(_ url: String, _ raw: String) {
         let read: LinkRead = readLink(url)
         let title: String = linkTitle(read)
-        let hit: Place? = pastePlace(title)
+        let hit: Place? = pastePlace(title, city: city)
         if let last = out.last, case .stop(let s) = last, s.link == nil, hit == nil || hit?.id == s.place {
             let more: [PasteLine] = linked([last], url)
             out[out.count - 1] = more[0]
@@ -822,11 +858,11 @@ private struct PasteReader {
     }
 
     private func fromLink(_ read: LinkRead, _ title: String, _ raw: String) -> PasteLine {
-        let hit: Place? = pastePlace(title)
+        let hit: Place? = pastePlace(title, city: city)
         var far: Bool = false
         var spot: (lat: Double, lng: Double)? = nil
         if let lat = read.lat, let lng = read.lng {
-            if linkInSeoul(lat, lng) { spot = (lat: lat, lng: lng) } else { far = true }
+            if linkInCity(city, lat, lng) { spot = (lat: lat, lng: lng) } else { far = true }
         }
         if title.isEmpty || far || read.hint == .list {
             return .unsure(raw, day: st.day, part: st.part)
@@ -876,14 +912,14 @@ private struct PasteReader {
             if full.count > 1, pasteHas("^" + PASTE_TIME_FLAT, full[0]) || PASTE_COLUMN.contains(pasteKey(full[0])) {
                 text = full[0] + " " + full.dropFirst().joined(separator: " ｜ ")
             }
-            let got: [PasteLine] = pasteBody(text, raw: raw, ours: false, &st)
+            let got: [PasteLine] = pasteBody(text, raw: raw, ours: false, city: city, &st)
             out.append(contentsOf: linked(got, url))
             return
         }
         for (i, cell) in cells.enumerated() where pasteWords(cell) {
             if i == 0 && pasteHead(cell, start) != nil { continue }
             var one: PasteState = PasteState(day: st.day, part: columns[i])
-            out.append(contentsOf: pasteBody(cell, raw: cell, ours: false, &one))
+            out.append(contentsOf: pasteBody(cell, raw: cell, ours: false, city: city, &one))
         }
     }
 
@@ -920,7 +956,7 @@ private struct PasteReader {
         out.append(.day(n, raw))
         // 「第一天 上午」：後面只有時段或時刻，下面幾行照這個排
         var side: PasteState = st
-        let read: [PasteLine] = h.rest.isEmpty ? [] : pasteBody(h.rest, raw: h.rest, ours: ours, &side)
+        let read: [PasteLine] = h.rest.isEmpty ? [] : pasteBody(h.rest, raw: h.rest, ours: ours, city: city, &side)
         if read.count == 1, case .mark = read[0] {
             st = side
             topRest = ""
@@ -944,7 +980,7 @@ private struct PasteReader {
             if let id = s.place { had.insert(id) }
         }
         var side: PasteState = PasteState(day: st.day)
-        let read: [PasteLine] = linked(pasteBody(topRest, raw: topRest, ours: ours, &side), topLink)
+        let read: [PasteLine] = linked(pasteBody(topRest, raw: topRest, ours: ours, city: city, &side), topLink)
         if !any {
             out.insert(contentsOf: read, at: at + 1)
             return
@@ -983,7 +1019,9 @@ private func pasteSharedAt(_ lines: [String], _ at: Int) -> (read: LinkRead, cou
 }
 
 /// 把貼的一整段字拆開。start、days 是這趟的出發日和天數；from 是沒寫第幾天的要從哪一天開始放
-func readPaste(_ text: String, start: String, days: Int, from: Int = 1) -> PasteRead {
+func readPaste(
+    _ text: String, start: String, days: Int, from: Int = 1, city: CityInfo = SEOUL_CITY
+) -> PasteRead {
     let lines: [String] = text.components(separatedBy: .newlines).filter { (x: String) -> Bool in pasteWords(x) }
     // 只寫日期、沒寫第幾天的標題。一個都不在這趟裡，就照順序放：最前面那個當第 1 天
     let dates: [String] = lines.compactMap { (x: String) -> String? in
@@ -995,11 +1033,17 @@ func readPaste(_ text: String, start: String, days: Int, from: Int = 1) -> Paste
         return n >= 1 && n <= days
     }
     let first: String? = inside ? nil : dates.min()
-    let ours: Bool = pasteHas(#"^\s*首爾 \d+ 天\s"#, lines.first ?? "")
+    // 自己傳的第一行：「東京 3 天　4/12（一）–4/14（三）」，哪個城市都認，天數後面是全形空白（ShareTrip.swift）
+    let ours: Bool = pasteHas(#"^\s*(?:首爾 \d+ 天\s|\S.{0,59} \d+ 天　)"#, lines.first ?? "")
     var reader: PasteReader = PasteReader(
         start: start, days: days, ours: ours, shift: first.map { (x: String) -> Int in diffDays(start, x) } ?? 0,
-        st: PasteState(day: from))
+        city: city, st: PasteState(day: from))
     var i: Int = 0
+    if ours && !cityHasPack(city.key) {
+        // 那一行是標題，不用問要不要當成一站
+        reader.out.append(.mark(lines[0].trimmingCharacters(in: .whitespacesAndNewlines)))
+        i = 1
+    }
     while i < lines.count {
         if let block = pasteSharedAt(lines, i) {
             reader.shared(block.read, lines[i..<(i + block.count)].joined(separator: "\n"))
@@ -1031,7 +1075,9 @@ func pasteOpen(_ lines: [PasteLine], _ picks: [Int: Bool]) -> [Int] {
 }
 
 /// 要加進去的站，照貼的順序。讀懂的預設要，看不懂的選了「當成一站」才要
-func pasteChosen(_ lines: [PasteLine], _ picks: [Int: Bool]) -> [PastePick] {
+func pasteChosen(
+    _ lines: [PasteLine], _ picks: [Int: Bool], city: CityInfo = SEOUL_CITY
+) -> [PastePick] {
     var out: [PastePick] = []
     for (i, line) in lines.enumerated() {
         switch line {
@@ -1040,7 +1086,9 @@ func pasteChosen(_ lines: [PasteLine], _ picks: [Int: Bool]) -> [PastePick] {
         case .stop(let s):
             if picks[i] != false { out.append(PastePick(line: i, stop: s)) }
         case .unsure(let raw, let day, let part):
-            if picks[i] == true { out.append(PastePick(line: i, stop: pasteForce(raw, day: day, part: part))) }
+            if picks[i] == true {
+                out.append(PastePick(line: i, stop: pasteForce(raw, day: day, part: part, city: city)))
+            }
         }
     }
     return out
@@ -1204,7 +1252,7 @@ private func pasteAdd(
     _ trip: inout Trip, _ seeds: inout [Seed], _ s: PasteStop, _ part: Part, _ now: TripNow?
 ) {
     let had: Set<String> = usedIds(trip)
-    let known: Place? = PLACES.first { (p: Place) -> Bool in p.id == s.place }
+    let known: Place? = s.place.flatMap { (id: String) -> Place? in placeOf(id, trip) }
     if let known {
         _ = addKnown(&trip, &seeds, known, s.day, now, part: part, link: s.link)
     } else if let lat = s.lat, let lng = s.lng {

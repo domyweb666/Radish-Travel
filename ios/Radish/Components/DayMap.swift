@@ -41,6 +41,7 @@ private let MAP_PAD: Double = 1.5  // domy-ignore: 看整條路線時四邊多�
 private let MAP_PAD_COMPACT: Double = 2.6  // domy-ignore: 矮版上下要多留：標記的圓頭在點的上面、字在點的下面，左下角還有 Apple 地圖的字
 private let MAP_MIN_SPAN: Double = 0.01  // domy-ignore: 只有一個點時至少看這麼大一塊（經緯度）
 private let MAP_ME_SPAN: Double = 0.02  // domy-ignore: 移到「我在哪」時看多大一塊，TS 的 latitudeDelta
+private let MAP_CITY_SPAN: Double = 0.2  // domy-ignore: 一個點都沒有時，市中心看多大一塊（經緯度）
 private let MAP_LINE: CGFloat = 3  // domy-ignore: 路線的線寬，TS 的 strokeWidth
 private let MAP_DASH: [CGFloat] = [2, 8]  // domy-ignore: 虛線樣式，TS 的 lineDashPattern
 private let MAP_W: CGFloat = 360  // domy-ignore: 還沒量到地圖多寬之前先用的，量到就換掉
@@ -157,8 +158,15 @@ private func dayMapFit(_ points: [MapPoint], _ compact: Bool, _ size: CGSize, _ 
         padLat: compact ? MAP_PAD_COMPACT : MAP_PAD, padLng: MAP_PAD, minSpan: MAP_MIN_SPAN, top: Double(topInset))
 }
 
-private func dayMapCamera(_ fit: MapFit?) -> MapCameraPosition {
-    guard let fit else { return MapCameraPosition.automatic }
+/// 一個點都沒有的時候對準 city 市中心；不知道城市在哪就交給系統
+private func dayMapCamera(_ fit: MapFit?, _ city: CityInfo?) -> MapCameraPosition {
+    guard let fit else {
+        guard let city, city.isLocated else { return MapCameraPosition.automatic }
+        return MapCameraPosition.region(
+            MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: city.lat, longitude: city.lng),
+                span: MKCoordinateSpan(latitudeDelta: MAP_CITY_SPAN, longitudeDelta: MAP_CITY_SPAN)))
+    }
     return MapCameraPosition.region(
         MKCoordinateRegion(
             center: CLLocationCoordinate2D(latitude: fit.centerLat, longitude: fit.centerLng),
@@ -240,11 +248,13 @@ final class MapLocator: NSObject, CLLocationManagerDelegate {
 }
 
 /// 地圖上的點：住的地方，再來是有座標的站。號碼照這天第幾站，沒座標的站跳過但號碼不重排。
-/// 這一天的路線（MapSheet）和這趟分頁最上面的地圖共用
-func dayMapPoints(_ h: HotelPt, _ stops: [Stop]) -> [MapPoint] {
-    var out: [MapPoint] = [
-        MapPoint(key: "home", title: "住的地方（\(h.n)）", subtitle: h.kr, lat: h.lat, lng: h.lng, home: true)
-    ]
+/// 別的城市還不知道住哪，就沒有住的地方那一點。這一天的路線（MapSheet）和這趟分頁最上面的地圖共用
+func dayMapPoints(_ trip: Trip, _ st: Settings, _ stops: [Stop]) -> [MapPoint] {
+    var out: [MapPoint] = []
+    if let h = homeSpot(st, trip) {
+        out.append(
+            MapPoint(key: "home", title: homeName(st, trip), subtitle: h.kr, lat: h.lat, lng: h.lng, home: true))
+    }
     for (i, it) in stops.enumerated() {
         if let lat = it.lat, let lng = it.lng {
             out.append(MapPoint(key: it.id, title: it.n, subtitle: it.kr, lat: lat, lng: lng, num: i + 1))
@@ -262,6 +272,8 @@ struct DayMap: View {
     let controls: Bool
     /// 地圖上面有東西蓋著時，從地圖上緣算下來蓋住多高。點和房子都會排在它下面
     let topInset: CGFloat
+    /// 一個點都沒有的時候對準哪個城市
+    let city: CityInfo?
     @State private var position: MapCameraPosition
     @State private var locator: MapLocator = MapLocator()
     /// 地圖現在多寬
@@ -271,15 +283,16 @@ struct DayMap: View {
 
     init(
         points: [MapPoint], compact: Bool = false, height: CGFloat? = nil, controls: Bool = true,
-        topInset: CGFloat = 0
+        topInset: CGFloat = 0, city: CityInfo? = nil
     ) {
         self.points = points
         self.compact = compact
         self.height = height
         self.controls = controls
         self.topInset = topInset
+        self.city = city
         let size: CGSize = CGSize(width: MAP_W, height: height ?? (compact ? MAP_H_COMPACT : MAP_H))
-        self._position = State(initialValue: dayMapCamera(dayMapFit(points, compact, size, topInset)))
+        self._position = State(initialValue: dayMapCamera(dayMapFit(points, compact, size, topInset), city))
     }
 
     private var mapHeight: CGFloat {
@@ -311,7 +324,7 @@ struct DayMap: View {
                     if w <= 0 || w == width { return }
                     width = w
                     position = dayMapCamera(
-                        dayMapFit(points, compact, CGSize(width: w, height: mapHeight), topInset))
+                        dayMapFit(points, compact, CGSize(width: w, height: mapHeight), topInset), city)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: T.Radius.xl, style: .continuous))
             if controls {
@@ -332,8 +345,11 @@ struct DayMap: View {
     }
 
     /// 這些點的代號串起來，點換了才知道要重新框
+    /// 住的地方代號都一樣，換了一趟、換了住處位置會變，所以帶座標；一個點都沒有時看是哪個城市
     private var pointKey: String {
-        return points.map { (p: MapPoint) -> String in p.key }.joined(separator: ",")
+        if points.isEmpty { return city?.key ?? "" }
+        return points.map { (p: MapPoint) -> String in p.home == true ? "\(p.key)@\(p.lat),\(p.lng)" : p.key }
+            .joined(separator: ",")
     }
 
     private var map: some View {
@@ -377,7 +393,7 @@ struct DayMap: View {
     /// 看整條路線：鏡頭調到包住所有點
     @MainActor
     private func fit() {
-        let next: MapCameraPosition = dayMapCamera(frameFit)
+        let next: MapCameraPosition = dayMapCamera(frameFit, city)
         withAnimation(Motion.transition) {
             position = next
         }

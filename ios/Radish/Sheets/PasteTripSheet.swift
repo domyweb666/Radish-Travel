@@ -128,6 +128,11 @@ struct PasteTripSheet: View {
         #endif
     }
 
+    /// 這趟在哪個城市
+    private var city: CityInfo {
+        return store.s.trip?.cityNow ?? SEOUL_CITY
+    }
+
     private func look() {
         guard let trip = store.s.trip else { return }
         focused = false
@@ -135,7 +140,8 @@ struct PasteTripSheet: View {
             error = PASTE_LONG_TEXT
             return
         }
-        let got: PasteRead = readPaste(text, start: trip.start, days: trip.days, from: max(1, min(day, trip.days)))
+        let got: PasteRead = readPaste(
+            text, start: trip.start, days: trip.days, from: max(1, min(day, trip.days)), city: trip.cityNow)
         if got.lines.isEmpty {
             error = "這段裡沒有看到字，再貼一次。"
             return
@@ -150,7 +156,7 @@ struct PasteTripSheet: View {
     /// 拿複本排一次，看每一站會到哪
     private func tryOut(_ read: PasteRead) -> [PasteDone] {
         var copy: AppState = store.s
-        return pasteRun(&copy, pasteChosen(read.lines, picks), now)
+        return pasteRun(&copy, pasteChosen(read.lines, picks, city: city), now)
     }
 
     @ViewBuilder
@@ -345,7 +351,7 @@ struct PasteTripSheet: View {
 
     private func put() {
         guard let read, pasteOpen(read.lines, picks).isEmpty else { return }
-        let chosen: [PastePick] = pasteChosen(read.lines, picks)
+        let chosen: [PastePick] = pasteChosen(read.lines, picks, city: city)
         let at: TripNow? = now
         store.act(undoable: true) { (d: inout AppState) -> String? in
             return applyPaste(&d, chosen, at)
