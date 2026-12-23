@@ -70,6 +70,8 @@ func generate(
     closed: @escaping ClosedCheck = closedByFacts, parts partCheck: @escaping PartCheck = partClosedByFacts,
     visited: [String: Int] = [:], avoid: Set<String> = []
 ) -> Trip {
+    // 沒有整理好資料的城市不挑地方，從空白開始（OwnPlan.swift）
+    if !d.hasPack { return blankTrip(d) }
     // 裡面有好幾個小函式都要用到 rnd，所以先讓它在這個呼叫期間可以被帶著走
     let out: Trip = withoutActuallyEscaping(rnd) { r in
         generateBody(d, base0, shuffle, r, closed, partCheck, visited, avoid)

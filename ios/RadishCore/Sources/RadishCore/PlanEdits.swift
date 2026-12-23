@@ -198,8 +198,7 @@ struct MoveFrom: Equatable, Sendable {
 /// 前面沒有站就是住的地方。怎麼去照 tripLeg()，走路上限照這趟實際拿來排的偏好
 func moveFrom(_ t: Trip, _ base: Settings, _ id: String, _ day: Int, _ part: Part) -> MoveFrom {
     let st: Settings = tripSettings(base, t.tweaks)
-    let h: HotelPt = hotelPt(st, t)
-    let home: String = "住的地方（\(h.n)）"
+    let home: String = homeName(st, t)
     guard let me = findItem(t, id) else { return MoveFrom(name: home, leg: nil) }
     let toIndex: Int = PARTS.firstIndex(of: part) ?? 0
     var prev: Stop? = nil
@@ -210,7 +209,7 @@ func moveFrom(_ t: Trip, _ base: Settings, _ id: String, _ day: Int, _ part: Par
     if let p = prev {
         return MoveFrom(name: p.n, leg: tripLeg(t, st, day, part, GeoPt(p), GeoPt(me.it)))
     }
-    return MoveFrom(name: home, leg: tripLeg(t, st, day, part, GeoPt(h), GeoPt(me.it)))
+    return MoveFrom(name: home, leg: tripLeg(t, st, day, part, homePt(st, t), GeoPt(me.it)))
 }
 
 /// 「從北村韓屋村過去・走路約 12 分鐘（估）」。算不出來就講距離不明

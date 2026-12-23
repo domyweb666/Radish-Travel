@@ -156,10 +156,10 @@ struct Slot: Codable, Hashable, Sendable {
 
 struct TripDraft: Codable, Hashable, Sendable {
     var tweaks: [Tweak]?
-    var city: String?  // 第一版只有 "seoul"
+    var city: String?  // 城市代號。沒寫是首爾。要換城市用 setCity（City.swift），不要自己設
     var base: BaseKey?  // 這趟住哪一帶。沒填就用「我」裡的
     var stayName: String?  // 住宿的名字，使用者自己打的，沒查證
-    var name: String?  // 使用者取的名字。沒取就叫「首爾幾天」
+    var name: String?  // 使用者取的名字。沒取就叫「城市幾天」
     var cover: String?  // 封面照片，只記檔名
     var start: String  // YYYY-MM-DD
     var days: Int
@@ -168,6 +168,7 @@ struct TripDraft: Codable, Hashable, Sendable {
     var people: Int
     var kind: TripKind?  // 這趟跟誰去。沒選是 nil
     var staySpot: StaySpot?  // 住的地方查到的位置，每天的頭尾從這裡算（hotelPt）。沒查到是 nil，照 base 那一帶算
+    var cityInfo: CityInfo?  // 沒有整理好資料的城市：名字、座標跟著行程存。首爾是 nil，舊檔沒有
 }
 
 /// 一筆花費記的是哪一種錢。存檔裡不另外存這一欄：有 twd 的是台幣，其他都是韓元（舊檔也都是韓元）
@@ -219,6 +220,7 @@ struct Trip: Codable, Hashable, Sendable {
     var kindUnsaid: Bool?  // true 是開一趟時沒選跟誰去，kind 是照現在那一套補的，不能講成使用者選的。選過的、舊檔是 nil
     var nextTime: NextTime?  // 走完問的「下次要記得什麼」答了哪一個（NextTime.swift）。沒答是 nil，舊檔也沒有
     var staySpot: StaySpot?  // 住的地方查到的位置，重排要帶著（draftOf）。沒查到是 nil，舊檔也沒有
+    var cityInfo: CityInfo?  // 沒有整理好資料的城市（City.swift）。首爾是 nil，舊檔沒有
 }
 
 /// 代購清單的一列：誰託的、買什麼、幾個、買了沒。不算進花費（定稿不做記帳）

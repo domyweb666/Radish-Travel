@@ -88,7 +88,11 @@ func routeMoveLine(_ m: RouteMove) -> String {
 /// 改法要看的是省幾分鐘，跟這天清單上寫的分鐘同一種算法（有班表照班表）。rough 是只照直線估
 func routeMinutes(_ t: Trip, _ base: Settings, _ day: Int, rough: Bool = false) -> Int? {
     var total: Int = 0
-    for l in dayLegs(t, base, day, rough: rough) {
+    // 沒有資料的城市可能不知道住哪：頭尾兩段改前改後都不算，只比站跟站之間
+    let noHome: Bool = homePt(tripSettings(base, t.tweaks), t).lat == nil
+    let legs: [Leg?] = dayLegs(t, base, day, rough: rough)
+    for (i, l) in legs.enumerated() {
+        if noHome && (i == 0 || i == legs.count - 1) { continue }
         guard let l = l else { return nil }
         total += l.min
     }

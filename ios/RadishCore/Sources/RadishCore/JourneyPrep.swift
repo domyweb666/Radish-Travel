@@ -31,9 +31,10 @@ let PREP_NO_DATE: String = "出發前"
 /// 只是說明的（入境卡要填紙本的那段時間也算）、過了公告期限要再查的（lateChecks）不列：後面那種檢查這趟最上面已經整段講了
 func prepSteps(
     _ trip: Trip, _ checks: [String: Bool], _ today: String, now: Date? = nil,
-    _ c: SeoulChecked = SeoulChecked.shared, list: [CheckItem] = CHECKLIST,
+    _ c: SeoulChecked = SeoulChecked.shared, list: [CheckItem]? = nil,
     fact: (String) -> PlaceFact? = factOf
 ) -> [PrepStep] {
+    let list: [CheckItem] = list ?? checklistOf(trip)
     var out: [PrepStep] = []
     var seen: Set<String> = []
     let rows: [BookRow] = bookPlan(trip, checks, today, now: now, fact: fact).filter { (r: BookRow) -> Bool in
@@ -168,7 +169,7 @@ func prepTodayIdle(_ trip: Trip) -> String {
 func cardDueLine(
     _ trip: Trip, _ checks: [String: Bool], _ today: String, _ c: SeoulChecked = SeoulChecked.shared
 ) -> String? {
-    guard diffDays(today, trip.start) == 1 else { return nil }
+    guard trip.hasPack, diffDays(today, trip.start) == 1 else { return nil }
     let end: String = cardPauseEnd(c) ?? ""
     switch cardMode(trip.start, c) {
     case .paper:
@@ -209,7 +210,7 @@ private let POWER_BANK_ID: String = "c9"
 /// 上午到的下午還留著：班機中午前落地，過海關、買票進市區常常過了中午。hour 是現在幾點（nowHour）
 func arrivalReady(
     _ trip: Trip, _ checks: [String: Bool], _ phase: Phase?, hour: Int,
-    _ c: SeoulChecked = SeoulChecked.shared, list: [CheckItem] = CHECKLIST
+    _ c: SeoulChecked = SeoulChecked.shared, list: [CheckItem]? = nil
 ) -> [ReadyItem] {
     guard case .trip(let day)? = phase, day == 1 else { return [] }
     if trip.arrive == .am && partAt(hour) == .eve { return [] }
@@ -228,7 +229,7 @@ func arrivalReady(
 /// 只講打了勾（帶來了）的。不是最後一天、都沒勾是 nil
 func homeBagLine(
     _ trip: Trip, _ checks: [String: Bool], _ phase: Phase?, _ c: SeoulChecked = SeoulChecked.shared,
-    list: [CheckItem] = CHECKLIST
+    list: [CheckItem]? = nil
 ) -> String? {
     guard case .trip(let day)? = phase, day >= trip.days else { return nil }
     let packed: [SuitcaseItem] = suitcaseOf(trip, checks, c, list: list).items

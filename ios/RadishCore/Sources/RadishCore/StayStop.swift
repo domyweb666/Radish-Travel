@@ -123,13 +123,13 @@ func tripHasStayStop(_ t: Trip) -> Bool {
     return allItems(t).contains { (x: Found) -> Bool in stopIsStay(t, x.it) }
 }
 
-/// 送給 AI 之前的那一份：住宿名稱和查到的位置拿掉，住處那一站只寫「住的地方」，座標換成住的那一帶。
+/// 送給 AI 之前的那一份：住宿名稱和查到的位置拿掉，住處那一站只寫「住的地方」，座標換成住的那一帶（沒有資料的城市沒有分哪一帶，座標拿掉）。
 /// 代號不變，AI 照樣能移它。本來就沒有位置的還是沒有
 func tripHidingStay(_ trip: Trip, _ base: Settings) -> Trip {
     var t: Trip = trip
     t.stayName = nil
     t.staySpot = nil
-    let area: HotelPt = hotelPt(tripSettings(base, t.tweaks), t)
+    let area: GeoPt = homePt(tripSettings(base, t.tweaks), t)
     for si in t.slots.indices {
         for ii in t.slots[si].items.indices {
             var it: Stop = t.slots[si].items[ii]

@@ -4,7 +4,7 @@ import Foundation
 
 func tripTitle(_ t: Trip) -> String {
     let name: String = (t.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    return name.isEmpty ? "首爾 \(t.days) 天" : name
+    return name.isEmpty ? "\(t.cityNow.name) \(t.days) 天" : name
 }
 
 /// 這趟去過的站，照行程順序。收起來和做地圖網頁都用這一份
@@ -947,5 +947,5 @@ func shareText(_ trip: Trip) -> String {
     let start: String = trip.start
     let end: String = addDays(start, trip.days - 1)
     let body: String = planText(trip, false, { (d: Int) -> String in fmtDay(addDays(start, d - 1)) })
-    return "首爾 \(trip.days) 天　\(fmtDay(start))–\(fmtDay(end))\n\n\(body)\n（\(shareChecked(trip))看完跟我說哪天想改。）"
+    return "\(trip.cityNow.name) \(trip.days) 天　\(fmtDay(start))–\(fmtDay(end))\n\n\(body)\n（\(shareChecked(trip))看完跟我說哪天想改。）"
 }

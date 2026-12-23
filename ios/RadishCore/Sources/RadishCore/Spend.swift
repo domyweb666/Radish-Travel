@@ -64,15 +64,25 @@ func ownOf(_ t: Trip) -> (flight: Double, spend: [Spend]?, rate: Double?) {
 /// 鎖住、訂好、自己挑的、有照片或寫過一句的站（tripHeld，checks 是 AppState.checks）留在原本那天那個時段。
 /// 這裡只排，不動別的：放不下的站、訂好的勾、提示條要講的，都在 settleReplan（ReplanDay.swift），排完一定要接著叫它
 func replanTrip(
-    _ old: Trip, _ d: TripDraft, _ st: Settings, _ shuffle: Bool = false, visited: [String: Int] = [:],
+    _ old: Trip, _ draft: TripDraft, _ st: Settings, _ shuffle: Bool = false, visited: [String: Int] = [:],
     checks: [String: Bool] = [:]
 ) -> Trip {
+    var d: TripDraft = draft
+    // 同一趟不會換城市。沒有資料的城市只動這趟自己的站（OwnPlan.swift），不會挑到首爾的
+    let own: Bool = !old.hasPack
+    if own || !d.hasPack {
+        d.city = old.city
+        d.cityInfo = old.cityInfo
+    }
     let held: Set<String> = tripHeld(old, checks)
-    var next: Trip = generate(d, st, shuffle, visited: visited, avoid: heldPlaces(old, held))
-    let own: (flight: Double, spend: [Spend]?, rate: Double?) = ownOf(old)
-    next.flight = own.flight
-    next.spend = own.spend
-    next.rate = own.rate
+    var next: Trip =
+        own
+        ? ownReplan(old, d, st, held, shuffle)
+        : generate(d, st, shuffle, visited: visited, avoid: heldPlaces(old, held))
+    let kept: (flight: Double, spend: [Spend]?, rate: Double?) = ownOf(old)
+    next.flight = kept.flight
+    next.spend = kept.spend
+    next.rate = kept.rate
     next.id = old.id
     next.aiUsed = old.aiUsed
     // 這一版照哪些調整排的，記下來：之後才說的不能講成照它排的
@@ -86,7 +96,7 @@ func replanTrip(
     next.errands = old.errands
     // 開一趟時沒選跟誰去的照樣記著；這次換成別種排的，就是使用者選過了
     next.kindUnsaid = d.kind == old.kind ? old.kindUnsaid : nil
-    putHeld(old, &next, held)
+    if !own { putHeld(old, &next, held) }
     return next
 }
 
@@ -249,6 +259,8 @@ func addSpend(
 ) -> Spend? {
     // TS 是 if (krw <= 0) return；NaN 在 TS 會記進去，這裡照樣
     if amount <= 0 { return nil }
+    // 沒有韓元可選的城市不記成韓元（spendCurs），也不偷偷改成台幣
+    if !spendCurs(t).contains(cur) { return nil }
     let trimmed: String = note.trimmingCharacters(in: .whitespacesAndNewlines)
     let isTwd: Bool = cur == SpendCur.twd
     let x: Spend = Spend(

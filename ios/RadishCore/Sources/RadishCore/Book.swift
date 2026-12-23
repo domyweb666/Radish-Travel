@@ -602,11 +602,12 @@ struct CheckLeft: Equatable, Sendable {
 }
 
 /// 這趟還剩幾件沒做。today 有給就不算排在今天之前那幾天的站（同 unbookedOf）。
-/// list 是檢查表，平常用資料包的，測試可以換掉
+/// list 是檢查表，平常照這趟的城市（checklistOf），測試可以換掉
 func checkLeft(
     _ trip: Trip, _ checks: [String: Bool], today: String? = nil, _ c: SeoulChecked = SeoulChecked.shared,
-    list: [CheckItem] = CHECKLIST
+    list: [CheckItem]? = nil
 ) -> CheckLeft {
+    let list: [CheckItem] = list ?? checklistOf(trip)
     var todo: Int = 0
     var pack: Int = 0
     for r in list where checks[r.id] != true && !checkInfoOnly(r.id, trip.start, c) {

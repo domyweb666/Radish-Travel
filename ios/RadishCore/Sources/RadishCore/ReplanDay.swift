@@ -172,12 +172,14 @@ func dropMovedBooks(_ d: inout AppState, _ old: Trip, _ next: Trip) -> String {
 /// 整趟重排都要走這裡，不要自己寫 d.trip = next。呼叫端用 act(undoable: true) 包起來，勾也退得回去（applyUndo）
 func settleReplan(_ d: inout AppState, _ old: Trip, _ next: Trip) -> ReplanSaid {
     let held: Set<String> = tripHeld(old, d.checks)
+    // 沒有資料的城市每一站都是他自己的，放不下的都要收進下次再來
+    let own: Bool = !old.hasPack
     var kept: Int = 0
     var noDay: [String] = []
     var onRoad: [String] = []
-    for x in allItems(old) where held.contains(x.it.id) {
+    for x in allItems(old) where own || held.contains(x.it.id) {
         if findItem(next, x.it.id) != nil {
-            kept += 1
+            if held.contains(x.it.id) { kept += 1 }
             continue
         }
         let gone: Bool = x.s.day > next.days
@@ -210,14 +212,15 @@ private let REPLAN_OWN_WHY: Set<String> = ["你自己加進來的", "你從「�
 
 /// 重排時不動的站：鎖住的、標訂好的、自己加的、拔起來的。重排這一天、整趟重排（tripHeld）、下雨換室內都看這個。
 /// 自己加的包括「換一個」換上的（swaps，下雨換室內按了換上的也算）、從下次再來排回來的（back）。checks 是 AppState.checks。
-/// 加過照片、寫過那一句的也不動：換掉的話那些就跟著不見了
+/// 加過照片、寫過那一句的也不動：換掉的話那些就跟著不見了。
+/// 沒有資料的城市每一站都是自己加的，自己加的照樣可以換位置，不然重排什麼都不會動
 func dayHeld(_ t: Trip, _ day: Int, _ checks: [String: Bool]) -> Set<String> {
     var out: Set<String> = []
     for x in dayStops(t, day) {
         let it: Stop = x.it
         let booked: Bool = checks[bookKey(it.id)] == true
         let added: Bool = it.mine == true || it.link != nil || REPLAN_OWN_WHY.contains(it.why)
-        let own: Bool = added || it.swaps > 0 || it.back == true
+        let own: Bool = t.hasPack && (added || it.swaps > 0 || it.back == true)
         let left: Bool = !(it.photos ?? []).isEmpty || !(it.say ?? "").isEmpty
         if stopLocked(it) || booked || own || left || it.status == .pulled { out.insert(it.id) }
     }
@@ -347,6 +350,7 @@ func replanDay(
     if open.isEmpty { return "第 \(day) 天沒有還能排的時段，沒有動。" }
     var held: Set<String> = dayHeld(old, day, d.checks)
     for x in dayStops(old, day) where slotPast(now, day, x.s.part) { held.insert(x.it.id) }
+    if !old.hasPack { return ownReplanDay(&d, old, day, open, held) }
 
     var ids: Set<String> = []
     var names: [String] = old.pool ?? []

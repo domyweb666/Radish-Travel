@@ -205,7 +205,8 @@ private func checkReminders(
     _ trip: Trip, _ checks: [String: Bool], _ key: String, _ today: String, _ now: Date?,
     _ zone: TimeZone, _ c: SeoulChecked
 ) -> [Reminder] {
-    if today > trip.start { return [] }
+    // 入境卡、K-ETA 是韓國的
+    if today > trip.start || !trip.hasPack { return [] }
     let clock: Double = bookNow(today, now)
     let head: String = "\(tripTitle(trip))・\(fmtDayFar(trip.start, today: today))出發"
     var out: [Reminder] = []

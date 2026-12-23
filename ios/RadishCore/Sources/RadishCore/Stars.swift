@@ -75,7 +75,8 @@ private func placeOfVisit(_ it: BasketItem, _ places: [Place]) -> Place? {
 /// 一趟裡同一個地方去兩次算一次。自己加的、AI 加的、資料包裡沒有的不算
 func visitedOf(_ baskets: [Basket], _ places: [Place] = PLACES) -> [String: Int] {
     var out: [String: Int] = [:]
-    for b in baskets {
+    // 別的城市那幾趟不算去過首爾
+    for b in baskets where b.trip?.hasPack ?? true {
         var seen: Set<String> = []
         for it in b.items {
             guard let p = placeOfVisit(it, places) else { continue }

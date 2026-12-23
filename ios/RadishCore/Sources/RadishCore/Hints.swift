@@ -79,6 +79,7 @@ struct NightHint: Hashable, Sendable {
 func nightHint(
     _ t: Trip, _ base: Settings, _ today: Int, hour: Int, minute: Int = 0, _ c: SeoulChecked = SeoulChecked.shared
 ) -> NightHint? {
+    if !t.hasPack { return nil }  // 末班是首爾地鐵的
     let late: Bool = hour < NIGHT_UNTIL
     if !late && hour < NIGHT_FROM { return nil }
     let day: Int = late ? today - 1 : today
@@ -141,7 +142,7 @@ func festivalLine(
     _ t: Trip, _ day: Int, _ phase: Phase?, _ c: SeoulChecked = SeoulChecked.shared,
     fact: (String) -> PlaceFact? = factOf
 ) -> String? {
-    if t.start.isEmpty || phase == Phase.done { return nil }
+    if t.start.isEmpty || phase == Phase.done || !t.hasPack { return nil }
     if case .trip(let today)? = phase, day < today { return nil }
     let iso: String = addDays(t.start, day - 1)
     let kept: [Found] = dayStops(t, day).filter { (x: Found) -> Bool in x.it.status == .kept }

@@ -34,11 +34,12 @@ struct Suitcase: Equatable, Sendable {
 
 /// 照這趟和打的勾算出箱子。件數的算法跟 checkLeft 一樣：只是說明的那條（checkInfoOnly）不算，
 /// 入境卡要填紙本的那段時間，以前打的勾也不放進來。
-/// list 是檢查表，平常用資料包的，測試可以換掉
+/// list 是檢查表，平常照這趟的城市（checklistOf），測試可以換掉
 func suitcaseOf(
     _ trip: Trip, _ checks: [String: Bool], _ c: SeoulChecked = SeoulChecked.shared,
-    list: [CheckItem] = CHECKLIST
+    list: [CheckItem]? = nil
 ) -> Suitcase {
+    let list: [CheckItem] = list ?? checklistOf(trip)
     var items: [SuitcaseItem] = []
     var seen: Set<String> = []
     var hasBooks: Bool = false

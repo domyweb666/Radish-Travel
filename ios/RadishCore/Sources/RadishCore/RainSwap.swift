@@ -65,7 +65,7 @@ private func rainBest(
     let noUp: Bool = st.body.contains(.stairs)
     var best: Place? = nil
     var bestAway: Double = 0
-    for p in PLACES {
+    for p in placesOf(t) {
         if !rainIndoor(p) || p.b == true || p.s != x.it.s { continue }
         if used.contains(p.id) || groups.contains(placeGroup(p.id)) || banned(p, st) { continue }
         if noUp && p.up == true { continue }

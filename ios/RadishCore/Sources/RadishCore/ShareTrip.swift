@@ -62,6 +62,10 @@ struct SharePlan: Hashable, Sendable {
     var made: String
     var stay: ShareStay?
     var days: [ShareDay]
+    /// 城市的名字，文字版第一行用
+    var city: String = SEOUL_CITY.name
+    /// 有沒有整理好的資料。沒有的城市，當地文字不標成韓文、時間不說照班表
+    var pack: Bool = true
 }
 
 /* ---------- 挑欄位 ---------- */
@@ -162,7 +166,9 @@ func sharePlan(_ t: Trip, _ st: Settings, made: String, withStay: Bool) -> Share
     for d in stride(from: 1, through: t.days, by: 1) {
         days.append(shareDay(t, st, d, withStay))
     }
-    return SharePlan(title: tripTitle(t), made: made, stay: withStay ? shareStay(t) : nil, days: days)
+    return SharePlan(
+        title: tripTitle(t), made: made, stay: withStay ? shareStay(t) : nil, days: days, city: t.cityNow.name,
+        pack: t.hasPack)
 }
 
 /* ---------- 共用的小東西 ---------- */
@@ -324,12 +330,15 @@ func sharePlanHtml(_ p: SharePlan) -> String {
     for d in p.days { out += shareDayHtml(d, p.stay) + "\n" }
     out += "<footer>"
     if stops.contains(where: { (s: ShareStop) -> Bool in s.way.contains("（估）") }) {
-        out += "<p>寫（估）的時間，地鐵照班表算，其他照直線距離估，出門前再查一次地圖。</p>"
+        let how: String = p.pack ? "地鐵照班表算，其他照直線距離估" : "照直線距離估"
+        out += "<p>寫（估）的時間，\(how)，出門前再查一次地圖。</p>"
     }
     if stops.contains(where: { (s: ShareStop) -> Bool in s.ai != nil }) {
         out += "<p>寫「AI 加的」的站沒有核對過開放時間，去之前先查。</p>"
     }
     out += "<p>用蘿蔔旅行排的。</p></footer>\n</div>\n</body>\n</html>\n"
+    // 使用者打的字都跳脫過引號，不會誤刪
+    if !p.pack { out = out.replacingOccurrences(of: " lang=\"ko\"", with: "") }
     return out
 }
 
@@ -364,7 +373,7 @@ private func shareTextTail(_ p: SharePlan) -> String {
 
 /// 貼在聊天裡的純文字版。第一行和一個時段一行的寫法不能改，貼上行程（PasteTrip.swift）靠它認出是自己傳的
 func sharePlanText(_ p: SharePlan) -> String {
-    var out: String = "首爾 \(p.days.count) 天　" + shareDates(p) + "\n"
+    var out: String = "\(p.city) \(p.days.count) 天　" + shareDates(p) + "\n"
     if let stay = p.stay {
         out += "住宿：" + stay.name + (stay.kr.isEmpty ? "" : "　" + stay.kr) + "\n"
     }

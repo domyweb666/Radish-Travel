@@ -432,6 +432,8 @@ func restoreSeed(
     let found: Int? = seeds.firstIndex { (s: Seed) -> Bool in s.id == seedId }
     guard let i = found else { return "找不到那一站" }
     let seed: Seed = seeds[i]
+    // 別的城市的站不排進來
+    if !seedFits(seed, t) { return "「\(seed.n)」不在\(t.cityNow.name)附近，先留在下次再來" }
     // 下次再來是每一趟共用的，這趟可能早就排了同一站
     if let kept = seed.stop, let dup = findItem(t, kept.id) {
         return "「\(dup.it.n)」已經排在這趟第 \(dup.s.day) 天\(PART[need: dup.s.part])，沒有再排一次，先留在下次再來"
@@ -557,7 +559,8 @@ private func emptiestSlot(_ t: Trip, _ now: TripNow?, _ shut: Set<Int> = [], _ s
         let s: Slot = t.slots[i]
         return s.day > 1 && s.day < t.days && bigCount(t, s.day) < 2
     }
-    let pool: [Int] = mid.isEmpty ? day : mid
+    // 沒有資料的城市從空白開始，頭尾兩天也沒有排東西，一起分
+    let pool: [Int] = mid.isEmpty || !t.hasPack ? day : mid
     if let hit = fewestSlot(t, pool) { return hit }
     return open.first
 }
@@ -668,6 +671,8 @@ func addPlaced(
 ) -> String {
     var it: Stop = placedStop(name, kr: kr, lat: lat, lng: lng, c: c)
     it.link = link
+    // 分區是首爾的，別的城市不歸
+    if !t.hasPack { it.a = nil }
     return ownPut(&t, &seeds, it, day, now, part)
 }
 
@@ -678,6 +683,7 @@ func addKnown(
     part: Part? = nil, closed: ClosedCheck = closedByFacts, parts: PartCheck = partClosedByFacts,
     link: String? = nil
 ) -> String {
+    if let why = placeBlock(t, p) { return why }
     if let dup = findItem(t, p.id) {
         return "「\(dup.it.n)」已經排在第 \(dup.s.day) 天\(PART[need: dup.s.part])，沒有再加一次"
     }
@@ -706,7 +712,7 @@ func locateStop(
     it.lat = lat
     it.lng = lng
     if it.kr.isEmpty { it.kr = kr }
-    if it.a == nil { it.a = nearestArea(lat, lng) }
+    if it.a == nil && t.hasPack { it.a = nearestArea(lat, lng) }
     if let why = why, it.mine == true { it.why = why }
     t.slots[x.si].items[x.ii] = it
     return "「\(it.n)」的位置補上了，地圖上看得到，前後的交通也算得出來（估）"
@@ -731,14 +737,14 @@ private func matchKey(_ s: String) -> String {
 }
 
 /// 打的字比對 app 資料包的地點（中文名、韓文名）。一模一樣的在前，再來是開頭對上的、中間有的，最多 limit 個。
-/// 只打一個字時只給一模一樣的，免得一個「宮」字跳出一排
-func matchPlaces(_ query: String, limit: Int = 3) -> [Place] {
+/// 只打一個字時只給一模一樣的，免得一個「宮」字跳出一排。city 是這趟的城市代號（Trip.city），沒有資料的城市回空的
+func matchPlaces(_ query: String, limit: Int = 3, city: String? = nil) -> [Place] {
     let q: String = matchKey(query)
     if q.isEmpty { return [] }
     var exact: [Place] = []
     var head: [Place] = []
     var inside: [Place] = []
-    for p in PLACES {
+    for p in placesOf(city) {
         let n: String = matchKey(p.n)
         let kr: String = matchKey(p.kr)
         if n == q || kr == q {
@@ -767,7 +773,7 @@ func alternatives(
     var ar: [AreaKey] = AreaKey.allCases
     if let a = it.a { ar = [a] + (ADJ[a] ?? []) }
     var pool: [Place] = []
-    for p in PLACES {
+    for p in placesOf(t) {
         if used.contains(p.id) { continue }
         if banned(p, st) { continue }
         if noUp && p.up == true { continue }
@@ -788,6 +794,7 @@ func alternatives(
 
 func replaceWith(_ t: inout Trip, _ fromId: String, _ p: Place) -> String? {
     guard let x = findItem(t, fromId) else { return "找不到要換掉的那一站" }
+    if let why = placeBlock(t, p) { return why }
     var next: Stop = planToStop(p, "你把「\(x.it.n)」換成這個")
     next.swaps = x.it.swaps + 1
     t.slots[x.si].items[x.ii] = next
@@ -804,7 +811,7 @@ func nearbyPool(
         if let a = x.it.a { areas.insert(a) }
     }
     var out: [String] = []
-    for p in PLACES {
+    for p in placesOf(t) {
         if out.count >= 3 { break }
         if !areas.contains(p.a) { continue }
         if used.contains(p.id) { continue }
@@ -865,8 +872,8 @@ func nearbyOrigin(_ t: Trip, _ base: Settings, _ day: Int) -> NearbyOrigin {
     if let x = stops.last {
         return NearbyOrigin(from: .pulled, name: x.it.n, stopId: x.it.id, part: x.s.part, pt: GeoPt(x.it))
     }
-    let h: HotelPt = hotelPt(tripSettings(base, t.tweaks), t)
-    return NearbyOrigin(from: .home, name: "住的地方（\(h.n)）", stopId: nil, part: nil, pt: GeoPt(h))
+    let st: Settings = tripSettings(base, t.tweaks)
+    return NearbyOrigin(from: .home, name: homeName(st, t), stopId: nil, part: nil, pt: homePt(st, t))
 }
 
 /// 這趟還沒排的地方，照離起點的距離排（近的在前）。每一個都帶怎麼去：
@@ -882,7 +889,7 @@ func nearbyRanked(
     let noUp: Bool = st.body.contains(.stairs)
     let bigFull: Bool = bigCount(t, day) >= 2
     var picks: [NearbyPick] = []
-    for p in PLACES {
+    for p in placesOf(t) {
         if used.contains(p.id) { continue }
         if banned(p, st) { continue }
         if noUp && p.up == true { continue }
@@ -938,6 +945,7 @@ func nearbyPart(
 /// 把附近的一個地方排進第 day 天的 part。afterId 有給、而且在同一個時段，就排在它後面；不然排在最後。
 /// 排好回 nil，排不進去回原因
 func addNearby(_ t: inout Trip, _ p: Place, _ day: Int, _ part: Part, _ afterId: String? = nil) -> String? {
+    if let why = placeBlock(t, p) { return why }
     if usedIds(t).contains(p.id) { return "「\(p.n)」已經排在這趟裡了" }
     guard let to = slotAt(t, day, part) else { return "第 \(day) 天\(PART[need: part])你在路上，放不進去" }
     let it: Stop = planToStop(p, "你從「附近還有什麼」排進來的")
@@ -1019,8 +1027,9 @@ func legRough(_ a: GeoPt, _ b: GeoPt, _ st: Settings) -> Leg? {
     return legBy(nil, a, b, st, 840, nil)
 }
 
+/// pack 是 false（沒有整理好資料的城市）：不寫地鐵，時間照同一套直線估，車錢是首爾的價，不算
 private func legBy(
-    _ net: SubwayNet?, _ a: GeoPt, _ b: GeoPt, _ st: Settings, _ minute: Int, _ day: SubwayDay?
+    _ net: SubwayNet?, _ a: GeoPt, _ b: GeoPt, _ st: Settings, _ minute: Int, _ day: SubwayDay?, pack: Bool = true
 ) -> Leg? {
     guard let d = km(a, b) else { return nil }
     // 走路的上限（公里）：要少走的 0.5，能走的 2，其他 1
@@ -1032,11 +1041,15 @@ private func legBy(
     }
     if d < 0.15 { return Leg(mode: LEG_BESIDE, km: d, min: 2, cost: 0) }
     if d <= walkMax { return Leg(mode: "走路", km: d, min: planRound(d * 13), cost: 0) }
-    var plain: Leg = Leg(mode: "地鐵或公車", km: d, min: planRound(d * 2.6 + 10), cost: 35)
+    var plain: Leg = Leg(mode: pack ? "地鐵或公車" : "大眾運輸", km: d, min: planRound(d * 2.6 + 10), cost: 35)
     if d >= 25 {
         plain = Leg(mode: "火車或巴士", km: d, min: planRound(d * 1.3 + 25), cost: 250)
     } else if st.move == .taxi {
         plain = Leg(mode: "計程車", km: d, min: planRound(d * 2.4 + 6), cost: d * 30 + 110)
+    }
+    if !pack {
+        plain.cost = 0
+        return plain
     }
     if st.move == .taxi { return plain }
     // 那個時間沒有車的不用：分鐘是照晚上 8 點算的，寫出來會騙人
@@ -1065,6 +1078,7 @@ func legDay(_ t: Trip, _ day: Int) -> SubwayDay? {
 
 /// 這趟第 day 天、part 時段的一段路。跟 dayLegs 同一個算法，同一段在哪裡看都是同一個數字。st 是套過這趟調整的
 func tripLeg(_ t: Trip, _ st: Settings, _ day: Int, _ part: Part, _ a: GeoPt, _ b: GeoPt) -> Leg? {
+    if !t.hasPack { return legBy(nil, a, b, st, legMinute(part), nil, pack: false) }
     return leg(a, b, st, minute: legMinute(part), day: legDay(t, day))
 }
 
@@ -1073,8 +1087,14 @@ func baseOf(_ t: Trip?, _ st: Settings) -> BaseKey {
 }
 
 /// 每一天的起終點，全 app 只有這一個來源。住宿查到位置就從那裡算，沒有就照那一帶。
-/// n 一律是「明洞」這種那一帶的名字：routePrompt 會把它送給 AI，不能換成飯店名
+/// n 一律是「明洞」這種那一帶的名字：routePrompt 會把它送給 AI，不能換成飯店名。
+/// 沒有資料的城市、又沒查到住宿位置時回的是市中心，不是住的地方：要算路程、畫在地圖上用 homeSpot、homePt（City.swift）
 func hotelPt(_ st: Settings, _ t: Trip? = nil) -> HotelPt {
+    if let t, !t.hasPack {
+        let c: CityInfo = t.cityNow
+        return HotelPt(
+            lat: t.staySpot?.lat ?? c.lat, lng: t.staySpot?.lng ?? c.lng, n: c.name, kr: t.staySpot?.kr ?? "")
+    }
     let area: HotelPt = HOTEL[need: baseOf(t, st)]
     guard let spot = t?.staySpot else { return area }
     return HotelPt(lat: spot.lat, lng: spot.lng, n: area.n, kr: spot.kr.isEmpty ? area.kr : spot.kr)
@@ -1085,7 +1105,7 @@ func draftOf(_ t: Trip) -> TripDraft {
     return TripDraft(
         tweaks: t.tweaks, city: t.city, base: t.base, stayName: t.stayName, name: t.name, cover: t.cover,
         start: t.start, days: t.days, arrive: t.arrive, leave: t.leave, people: t.people, kind: t.kind,
-        staySpot: t.staySpot
+        staySpot: t.staySpot, cityInfo: t.cityInfo
     )
 }
 
@@ -1097,7 +1117,7 @@ func dayLegs(_ t: Trip, _ base: Settings, _ day: Int, rough: Bool = false) -> [L
 
 /// 開 app 時在背景叫一次：讀班表，順便把這趟每一段先算好，換成地鐵的那一下畫面才不會頓
 func subwayWarm(_ trip: Trip?, _ base: Settings) {
-    guard let net = SubwayNet.shared, let t = trip else { return }
+    guard let net = SubwayNet.shared, let t = trip, t.hasPack else { return }
     for day in stride(from: 1, through: t.days, by: 1) {
         _ = dayLegsBy(net, t, base, day)
     }
@@ -1107,15 +1127,16 @@ private func dayLegsBy(_ net: SubwayNet?, _ t: Trip, _ base: Settings, _ day: In
     let st: Settings = tripSettings(base, t.tweaks)
     let stops: [Found] = dayStops(t, day)
     if stops.isEmpty { return [] }
-    let hotel: GeoPt = GeoPt(hotelPt(st, t))
+    let hotel: GeoPt = homePt(st, t)
     var pts: [GeoPt] = [hotel]
     for x in stops { pts.append(GeoPt(x.it)) }
     pts.append(hotel)
     let kind: SubwayDay? = legDay(t, day)
+    let pack: Bool = t.hasPack
     var out: [Leg?] = []
     for i in 0..<(pts.count - 1) {
         let minute: Int = i < stops.count ? legMinute(stops[i].s.part) : LEG_HOME_MINUTE
-        out.append(legBy(net, pts[i], pts[i + 1], st, minute, kind))
+        out.append(legBy(pack ? net : nil, pts[i], pts[i + 1], st, minute, kind, pack: pack))
     }
     return out
 }
@@ -1142,7 +1163,9 @@ struct CostRow: Hashable, Sendable {
     var note: String
 }
 
+/// 沒有資料的城市只算使用者自己填的：吃喝、機票。少算了哪些見 costGap（City.swift）
 func cost(_ t: Trip, _ base: Settings) -> (rows: [CostRow], total: Double, people: Int) {
+    if !t.hasPack { return costOwn(t, base) }
     let st: Settings = tripSettings(base, t.tweaks)
     let n: Int = t.people == 0 ? 1 : t.people
     let nights: Int = max(t.days - 1, 0)
@@ -1183,6 +1206,16 @@ func cost(_ t: Trip, _ base: Settings) -> (rows: [CostRow], total: Double, peopl
     return (rows: rows, total: total, people: n)
 }
 
+private func costOwn(_ t: Trip, _ base: Settings) -> (rows: [CostRow], total: Double, people: Int) {
+    let st: Settings = tripSettings(base, t.tweaks)
+    let food: Double = Double(t.days) * st.budget
+    let rows: [CostRow] = [
+        CostRow(name: "吃喝", amount: food, note: "\(t.days) 天 × \(money(st.budget))"),
+        CostRow(name: "機票", amount: t.flight, note: t.flight != 0 ? "你自己填的" : "還沒填"),
+    ]
+    return (rows: rows, total: food + t.flight, people: t.people == 0 ? 1 : t.people)
+}
+
 /// 每人粗估，講成一個區間
 func costRange(_ t: Trip, _ st: Settings) -> String {
     let c: (rows: [CostRow], total: Double, people: Int) = cost(t, st)
@@ -1190,7 +1223,8 @@ func costRange(_ t: Trip, _ st: Settings) -> String {
 }
 
 /* ---------- 給人看的文字 ---------- */
-func settingsSummary(_ st: Settings) -> String {
+/// pack 是 false（沒有整理好資料的城市）就不講住明洞那一帶，那是首爾的
+func settingsSummary(_ st: Settings, pack: Bool = true) -> String {
     let fp: [FoodKind: Int] = foodPct(st)
     let liked: [Cat] = CATS.filter { (k: Cat) -> Bool in (st.play[k] ?? 0) != 0 }
     let likedSorted: [Cat] = planStableSorted(liked) { (a: Cat, b: Cat) -> Bool in
@@ -1232,7 +1266,8 @@ func settingsSummary(_ st: Settings) -> String {
     let likeText: String = likes.isEmpty ? "什麼都可以" : likes.joined(separator: "、")
 
     // 住宿偏好也送給 AI，問到住哪時照這個推薦（QC-0013 #105）
-    var out: String = "住\(HOTEL[need: st.base].n)一帶，住宿偏好：\(STAY[need: st.stay].label)"
+    let area: String = pack ? "住\(HOTEL[need: st.base].n)一帶，" : ""
+    var out: String = "\(area)住宿偏好：\(STAY[need: st.stay].label)"
     out += "；吃的是\(food)，一天吃喝 \(money(st.budget))"
     if !eat.isEmpty { out += "，" + eat }
     out += "；喜歡\(likeText)"
