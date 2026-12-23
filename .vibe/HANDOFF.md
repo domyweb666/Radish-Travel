@@ -28,6 +28,30 @@
 
 7. 付費頁的四句承諾句逐句回（方向 2026-12-23 定 A）。收費 2026-12-23 定成「這趟通行證」（`HANDOFF.md` 第 8 節），草稿在 `.uiux/12-付費頁-2026-12-23/index.html`，app 沒動。`Chat.swift` 還是舊規則（第一趟 20 句、之後每趟 100 句）。
 
+## 🅱️ 另一條線：AI 後端（2026-12-23，分支 `work/ai-server-1223`，已推，沒併）
+
+跟 0.12.0 分開，**0.12.0 出完、這邊全綠才併回來**。多米說「US$10，開始寫」：Haiku 為主、每月上限 US$10、每支手機試用共 20 句、不存對話。**上線（部署、填金鑰、跑題庫）要再問他一次**。
+
+做好的：
+- `server/`：Cloudflare Worker＋D1。App Attest 搬自薯記 `E:\習慣地瓜\shuji\server`。42 條測試、型別、打包都過（含用 SQLite 真跑 SQL）。
+  - 送出前先扣最貴的錢，回來再退差額；每月照台灣時間。
+  - 句數記在 app 鑰匙圈的代號，重裝還在。同一句斷線重送 3 次內不重算；沒回好不算。
+- app 端：`IO/AIServer.swift` 簽章、`Chat.swift` 的 `aiLeft`／`serverError`／三種新錯誤。句數改成總共 20 句，後端講的算數。**Swift 還沒編譯過。**
+- `server/eval/`：20 句題庫，程式自己判對錯，18 句以上用 Haiku。還缺 `prompt.json`。
+
+接著做：
+1. 看 run 51220681281（規則測試＋`SceneAskUITests`）。紅了修；句數用完、同意那張卡的截圖要看。
+2. 從它的 artifact `radish-core-log` 拿 `eval-prompt.json`，存成 `server/eval/prompt.json`；確認題庫第 2、3、4 天都有站。
+3. 派一個沒參與的子代理審查後端和簽章，改完重測。
+4. 寫 `server/README.md`：D1 建表、`APP_ID` 填 Team ID、金鑰用 `wrangler secret put`、App ID 勾 App Attest、`project.yml` 的 `RADISH_AI_ENDPOINT` 填 `https://…/v1/ask`、Anthropic 後台也設 US$10。
+5. 都好了才問多米要不要上線，請他登入 Cloudflare、自己填金鑰。
+
+留意：
+- 在同一個資料夾切分支前，先確認 0.12.0 那條沒有人在做。這次就是兩個對話同時在這個資料夾。
+- 模擬器沒有 App Attest，真的通不通只能 TestFlight 驗。
+- app 記的剩幾句到 0 就不再問後端；以後賣通行證時要能重新對一次。
+- 通行證的購買還沒做，等有人試用、願意付再做。
+
 ## 還沒做
 訂位信匯入、旅伴填偏好、共編、多城市、公車路線、GTX-A。定稿寫不記帳但 app 能記，也等多米。
 
