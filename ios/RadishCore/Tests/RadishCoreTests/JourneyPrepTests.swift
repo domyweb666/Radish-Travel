@@ -1,5 +1,6 @@
 // 出發前先辦哪幾件、辦好的在旅途中哪天用得到（JourneyPrep.swift），和檢查表的勾每趟各自記。
 // 核對資料用自己編的，日期寫死，不跟著真的資料變。
+// 入境卡官網停用（2026-12-14 到 2027-01-06）在這裡拿掉，測平常的樣子；停用期間在 CardPauseTests。
 import XCTest
 
 @testable import RadishCore
@@ -32,11 +33,19 @@ private func jFact(_ id: String) -> PlaceFact? {
     return PlaceFact(status: .official, checked: "2026-11-25", src: [], book: book)
 }
 
+/// 真的核對資料，拿掉入境卡官網停用那一段
+private func jNoPause() -> SeoulChecked {
+    var c: SeoulChecked = SeoulChecked.shared
+    for i in c.dated.indices { c.dated[i].pause = nil }
+    return c
+}
+
 final class JourneyPrepTests: XCTestCase {
+    private let calm: SeoulChecked = jNoPause()
     private let today: String = "2026-12-11"
 
     private func steps(_ trip: Trip, _ checks: [String: Bool], _ day: String) -> [PrepStep] {
-        return prepSteps(trip, checks, day, fact: jFact)
+        return prepSteps(trip, checks, day, calm, fact: jFact)
     }
 
     private func ids(_ list: [PrepStep]) -> [String] {
@@ -86,6 +95,8 @@ final class JourneyPrepTests: XCTestCase {
         XCTAssertEqual(try step(list, "c12").title, "帶常用藥")
         XCTAssertEqual(try step(list, "c13").title, "看天氣決定衣服")
         XCTAssertEqual(try step(list, "c7").title, "換一點韓元")
+        XCTAssertEqual(try step(list, "c8").title, "準備交通卡")
+        XCTAssertEqual(try step(list, "c14").title, "在台灣先註冊 Kakao T")
         for x in list {
             let cut: Bool = ["：", "，", "。", "（", "、"].contains { (m: String) -> Bool in x.title.contains(m) }
             XCTAssertFalse(cut, "\(x.id)：\(x.title)")
@@ -184,10 +195,10 @@ final class JourneyPrepTests: XCTestCase {
 
     func test前一天才提入境卡_打勾了就不提() {
         let t: Trip = jTrip([])
-        XCTAssertNil(cardDueLine(t, [:], "2026-12-20"), "這天是提醒在講")
-        XCTAssertEqual(cardDueLine(t, [:], "2026-12-21"), "電子入境卡還沒打勾，抵達前要線上填好。")
-        XCTAssertNil(cardDueLine(t, ["c1": true], "2026-12-21"))
-        XCTAssertNil(cardDueLine(t, [:], "2026-12-22"), "到了就不提")
+        XCTAssertNil(cardDueLine(t, [:], "2026-12-20", calm), "這天是提醒在講")
+        XCTAssertEqual(cardDueLine(t, [:], "2026-12-21", calm), "電子入境卡還沒打勾，抵達前要線上填好。")
+        XCTAssertNil(cardDueLine(t, ["c1": true], "2026-12-21", calm))
+        XCTAssertNil(cardDueLine(t, [:], "2026-12-22", calm), "到了就不提")
     }
 
     /* ---------- 旅途中 ---------- */
@@ -198,19 +209,19 @@ final class JourneyPrepTests: XCTestCase {
 
     func test抵達那天_只列打了勾的() {
         let t: Trip = jTrip([jStop("sale", "昌德宮")])
-        let all: [ReadyItem] = arrivalReady(t, ready, phase(t, 1), hour: 9)
+        let all: [ReadyItem] = arrivalReady(t, ready, phase(t, 1), hour: 9, calm)
         XCTAssertEqual(all.map { (x: ReadyItem) -> String in x.id }, ["c1", "c5", "c7", "c8"])
         XCTAssertEqual(all.first, ReadyItem(id: "c1", name: "電子入境卡", kind: .card, use: "入境時要用"))
-        let one: [ReadyItem] = arrivalReady(t, ["c8": true, "c1": false], phase(t, 1), hour: 9)
+        let one: [ReadyItem] = arrivalReady(t, ["c8": true, "c1": false], phase(t, 1), hour: 9, calm)
         XCTAssertEqual(one.map { (x: ReadyItem) -> String in x.name }, ["交通卡"])
-        XCTAssertEqual(arrivalReady(t, [:], phase(t, 1), hour: 9), [], "沒有任何勾，整張不出現")
+        XCTAssertEqual(arrivalReady(t, [:], phase(t, 1), hour: 9, calm), [], "沒有任何勾，整張不出現")
     }
 
     func test抵達那天_去過一站就收掉() {
         var first: Stop = jStop("sale", "昌德宮")
         first.status = .pulled
         let t: Trip = jTrip([first])
-        XCTAssertEqual(arrivalReady(t, ready, phase(t, 1), hour: 9), [])
+        XCTAssertEqual(arrivalReady(t, ready, phase(t, 1), hour: 9, calm), [])
     }
 
     /// 上午就到、第一站排在晚上：一整天沒有站可以按去過了，到晚上自己收掉
@@ -218,7 +229,7 @@ final class JourneyPrepTests: XCTestCase {
         var t: Trip = jTrip([])
         t.slots.append(Slot(day: 1, part: .eve, items: [jStop("sale", "烤肉", .eat)]))
         let at: (Int) -> Bool = { (hour: Int) -> Bool in
-            return !arrivalReady(t, self.ready, Phase.trip(day: 1), hour: hour).isEmpty
+            return !arrivalReady(t, self.ready, Phase.trip(day: 1), hour: hour, self.calm).isEmpty
         }
         XCTAssertTrue(at(9))
         XCTAssertTrue(at(13), "中午前落地，這時可能還在過海關")
@@ -244,10 +255,10 @@ final class JourneyPrepTests: XCTestCase {
             (phase: phase(t, 4), arrive: false, home: false),
         ]
         for x in days {
-            XCTAssertEqual(!arrivalReady(t, ready, x.phase, hour: 9).isEmpty, x.arrive, "\(x.phase)")
+            XCTAssertEqual(!arrivalReady(t, ready, x.phase, hour: 9, calm).isEmpty, x.arrive, "\(x.phase)")
             XCTAssertEqual(homeBagLine(t, ready, x.phase) != nil, x.home, "\(x.phase)")
         }
-        XCTAssertEqual(arrivalReady(t, ready, nil, hour: 9), [])
+        XCTAssertEqual(arrivalReady(t, ready, nil, hour: 9, calm), [])
         XCTAssertNil(homeBagLine(t, ready, nil))
     }
 

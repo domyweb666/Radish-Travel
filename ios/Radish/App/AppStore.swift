@@ -30,6 +30,8 @@ final class AppStore {
 
     private(set) var s = AppState()
     private(set) var ready = false
+    /// 地鐵班表讀好了沒。剛開 app 那一下先照直線估，讀好了變 true，寫怎麼去的畫面讀了它就會重畫
+    private(set) var subwayReady: Bool = false
     private(set) var notice: Notice?
     private(set) var canUndo = false
     /// 復原紀錄最上面那一步的記號。對話裡那一輪的記號跟它一樣，才能按「復原這次」
@@ -160,6 +162,21 @@ final class AppStore {
         return phaseOf(trip.start, trip.days, today, s.debugDay)
     }
 
+    /// 這趟的今天。「假裝現在是第幾天」時 today 還是真的日期，旅途中照第幾天算
+    var tripToday: String {
+        if let trip = s.trip, case .trip(let day)? = phase {
+            return addDays(trip.start, day - 1)
+        }
+        return today
+    }
+
+    /// 現在這一刻，跟 tripToday 同一天。假裝第幾天時，是那一天的現在幾點（手機當地）
+    var tripNowDate: Date {
+        let day: String = tripToday
+        if day == today { return Date() }
+        return Date(timeIntervalSince1970: zoneSeconds(day, nowHour() * 60, TimeZone.current))
+    }
+
     /// 開 app 時讀檔。檔案在但讀不出來時，把它改名留著（不蓋掉），從空白開始並說清楚
     func load() {
         guard !ready else { return }
@@ -185,6 +202,22 @@ final class AppStore {
         syncReminderList()
         // 先開始盯網路，第一次要送給 AI 時才知道有沒有網路
         _ = NetWatch.shared
+    }
+
+    /// 讀完存檔之後叫一次：在背景讀地鐵班表、把這趟每一段先算好，第一個畫面不等它（Plan.swift 的 subwayWarm）。
+    /// 換成班表和重畫都在主執行緒，同一次計算裡不會一半照直線、一半照班表
+    func warmSubway() {
+        if subwayReady { return }
+        let trip: Trip? = s.trip
+        let base: Settings = s.settings
+        Task { @MainActor [weak self] in
+            let job: Task<Void, Never> = Task.detached(priority: .userInitiated) { () async -> Void in
+                subwayWarm(trip, base)
+            }
+            await job.value
+            SubwayGate.open()
+            self?.subwayReady = true
+        }
     }
 
     /// 排一次存檔。連著改好幾下只寫最後那一份，寫檔在背景做，畫面不用等它。
@@ -325,6 +358,8 @@ final class AppStore {
         let said: String? = reshuffleCurrent(&next)
         let trip: Trip? = next.trip
         let dirty: Bool = next.settingsDirty
+        let seeds: [Seed] = next.seeds
+        let checks: [String: Bool] = next.checks
         if trip == old {
             act { (d: inout AppState) -> String? in
                 d.settingsDirty = dirty
@@ -335,6 +370,8 @@ final class AppStore {
         }
         act(undoable: true, marking: .shuffle) { (d: inout AppState) -> String? in
             d.trip = trip
+            d.seeds = seeds
+            d.checks = checks
             d.settingsDirty = dirty
             return said
         }
@@ -1052,8 +1089,10 @@ extension AppStore {
                     let pics: [String] = sentImgs.compactMap { (ref: String) -> String? in PhotoStore.base64(ref) }
                     let asked: String = pics.isEmpty ? msg : "\(msg)\n（我附了 \(pics.count) 張圖，在這則訊息前面，請一起看。）"
                     let prompt: String = aiPrompt(asked, trip, settings, history, clock, focus, visited: visited)
-                    let out: BrainOut = try await askAI(prompt, dest, images: pics)
+                    let raw: BrainOut = try await askAI(prompt, dest, images: pics)
                     self.countAISentence(trip.id)
+                    // AI 提的地點先查證。查的時候他可能又送了一句，所以下面那個檢查要留在這之後
+                    let out: BrainOut = await vetPlaces(raw)
                     if self.talkSeq != seq { return }
                     self.talkFinish(out, local: false, tripId: tripId, me: me, said: msg, day: day, stop: stop, clock: clock)
                 } catch {
@@ -1109,9 +1148,12 @@ extension AppStore {
             let before: Trip = trip
             var changes: [String] = []
             if regen {
-                trip = replanTrip(trip, draftOf(trip), d.settings, true, visited: visitedOf(d.baskets))
+                trip = replanTrip(
+                    trip, draftOf(trip), d.settings, true, visited: visitedOf(d.baskets), checks: d.checks)
+                let after: ReplanSaid = settleReplan(&d, before, trip)
                 d.settingsDirty = false
                 changes.append("整趟照現在的設定重排了")
+                if !after.lost.isEmpty { changes.append(after.lost) }
             }
             var seeds: [Seed] = d.seeds
             // 權限表上要確認的先不改，放進確認卡

@@ -6,7 +6,7 @@ private let AHEAD: Int = 7  // 出發前幾天提醒
 private let LEAD_MINUTES: Int = 15  // 開賣前幾分鐘提醒
 private let REMIND_HOUR: Int = 9  // 沒有幾點的，早上九點提醒
 private let REMIND_MAX: Int = 40  // 最多排幾則。系統的上限是 64
-let CARD_AHEAD: Int = 2  // 電子入境卡：抵達前幾天提醒。前 2 天早上九點，不管幾點到都在 72 小時內。JourneyPrep.swift 也用
+let CARD_AHEAD: Int = 2  // 電子入境卡：抵達前幾天提醒。前 2 天早上九點，不管幾點到都在 72 小時內。SeoulFacts.swift 的 cardFillDay 用
 let CARD_ID: String = "c1"  // 檢查表裡電子入境卡那一條
 
 /// 要先訂、還沒在「檢查這趟」標訂好、也還沒去的站。
@@ -197,24 +197,28 @@ private func tripReminders(
 }
 
 /// 檢查表的提醒，還沒出發才有：
-/// 電子入境卡還沒打勾，抵達前 2 天早上九點一則（那時候一定在可以填的 72 小時內）；
+/// 電子入境卡還沒打勾，抵達前 2 天早上九點一則（那時候一定在可以填的 72 小時內）。
+/// 官網停用、要填紙本的不發；停用剛結束那幾天到的，等結束隔天才發，抵達當天早上九點也可以（cardFillDay）；
 /// 過了公告期限、還沒打勾的（K-ETA 要再查），出發前七天一則，不到七天就明天。
 /// 內文用資料的原句，有官方頁就接在後面
 private func checkReminders(
     _ trip: Trip, _ checks: [String: Bool], _ key: String, _ today: String, _ now: Date?,
     _ zone: TimeZone, _ c: SeoulChecked
 ) -> [Reminder] {
-    if today >= trip.start { return [] }
+    if today > trip.start { return [] }
     let clock: Double = bookNow(today, now)
     let head: String = "\(tripTitle(trip))・\(fmtDayFar(trip.start, today: today))出發"
     var out: [Reminder] = []
     let card: String = datedText(CARD_ID, "", trip.start, c)
-    if checks[CARD_ID] != true && !card.isEmpty {
+    let mode: CardMode = cardMode(trip.start, c)
+    if checks[CARD_ID] != true && !card.isEmpty && mode != .paper {
+        let what: String = mode == .retry ? "電子入境卡再試一次線上填" : "電子入境卡可以填了"
         let r: Reminder = Reminder(
-            id: "\(key)-check-\(CARD_ID)", on: addDays(trip.start, -CARD_AHEAD), at: nil,
-            title: "\(head)，電子入境卡可以填了", body: card + "。" + siteTail(datedURL(CARD_ID, c)))
+            id: "\(key)-check-\(CARD_ID)", on: cardFillDay(trip.start, c), at: nil,
+            title: "\(head)，\(what)", body: card + "。" + siteTail(datedURL(CARD_ID, trip.start, c)))
         if remindSeconds(r, zone) > clock { out.append(r) }
     }
+    // 出發當天 remindOn 是 nil，過期要再查的到這裡就停
     guard let on = remindOn(trip.start, today) else { return out }
     for late in lateChecks(trip.start, checks, c) {
         out.append(

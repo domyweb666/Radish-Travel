@@ -35,7 +35,7 @@ bash ios/tools/watch-check.sh
 | `Radish/Screens/` | 這趟、問 AI（`AskScreen`）、旅行、開一趟；推進頁：檢查這趟、須知、花費（`TripPages`）、平常的我（`MeScreen`）、一站（`StopScreen`）、去過的那一趟（`VisitedScreen`） |
 | `Radish/Sheets/` | 半頁：剛剛那一則、路線、附近、移到別的時段、自己加一站（打店名會比對 app 資料包、再問 Apple 地圖）、更多、行程設定 |
 | `Radish/Components/` | 講的那一列（`TalkBar`）、剛排好的卡（`TripCards`）、回來後的卡（`DoneCard`）、這趟的回顧（`HarvestSheet`）、行李箱（`SuitcaseCard`）、抵達那天用得到的（`TodayReadyCard`）、今日那條路（`TodayPath`）、表單、月曆、拔蘿蔔動畫、給司機看、過敏告知卡、一站頁的開放／怎麼訂／來源（`StopFacts`） |
-| `Radish/IO/` | 照片、本機通知、外部地圖、分享 |
+| `Radish/IO/` | 照片、本機通知、外部地圖、分享、跟 Apple 地圖查一個地方在哪（`AppleMap`）、AI 提的地點先查證（`PlaceVet`） |
 | `Packages/UpdateNotice/` | 更新提示：App Store 有新版本時提醒、更新後的新功能頁。跟白菜記帳同一份，怎麼運作、怎麼搬到別款 app 看裡面的 README。蘿蔔旅行的接線在 `Radish/App/UpdateNoticeSetup.swift` |
 | `RadishUITests/` | 截圖的測試：主流程 `FlowUITests`、一個畫面一條的 `SceneUITests`、手感七項的 `FeelUITests`、出發前到回來每個時刻的 `JourneyPrepUITests` |
 | `tools/` | 轉資料、檢查寫死數值、等 CI 的腳本；`scan-street-dinner.mjs` 用 node 照搬排行程的規則，數只吃路邊的人有幾個晚上空著 |
@@ -72,11 +72,20 @@ bash ios/tools/watch-check.sh
 **要先訂**：
 - `needsBook` 看現在的資料，舊存檔裡的標記不算；自己加的、AI 加的才看那一站自己的。
 - 知道幾點開賣的，開賣前 15 分鐘一則；只知道哪天開賣的，那天早上 9 點。免費取消的最後一天早上 9 點再一則，同一天已經有開賣那則就不重複。其他還沒打勾的併成一則，出發前七天。
-- 另外兩種跟訂票無關（`checkItems`）：電子入境卡，抵達前 2 天早上 9 點一則；過了公告期限、要再查的檢查項（例 K-ETA），出發前 7 天一則，不到 7 天就排明天。
+- 另外兩種跟訂票無關（`checkItems`）：電子入境卡，抵達前 2 天早上 9 點一則（官網停用、要填紙本的不發，停用剛結束那幾天到的等結束隔天才發）；過了公告期限、要再查的檢查項（例 K-ETA），出發前 7 天一則，不到 7 天就排明天。
 - 出發之後開賣和取消那兩種還在，整趟走完才停。打勾的、去過的不提醒，最多排 40 則，沒有聲音。
 - 資料寫的是韓國時間，畫面換成台灣時間並寫明。
 
-**須知跟著日期走**：檢查這趟的電子入境卡和 K-ETA 照這趟到的那天換字（`dated`）。K-ETA 免申請 2026-12-16 查到延到 2027-12-31（韓國外交部 2026-11-24 的公告沒有逐一列名，台灣在裡面是照原本的免申請名單推的，寫在資料的來源欄），之後到的會變成「再查一次」，字用警告色。一站的須知用核對過的那句；資料包原本那句還要講的，另外放一列標未核對。
+**須知跟著日期走**：檢查這趟的電子入境卡和 K-ETA 照這趟到的那天換字（`dated`）。入境卡官網停用的起訖日寫在 `dated` 的 `pause`，怎麼填一律問 `cardMode`：停用期間到的填紙本、不算件數，結束後 3 天內到的先試線上填，其他照平常。K-ETA 免申請 2026-12-16 查到延到 2027-12-31（韓國外交部 2026-11-24 的公告沒有逐一列名，台灣在裡面是照原本的免申請名單推的，寫在資料的來源欄），之後到的會變成「再查一次」，字用警告色。一站的須知用核對過的那句；資料包原本那句還要講的，另外放一列標未核對。
+
+## 更新景點資料（0.12）
+
+app 一天去 `https://domyweb666.github.io/Radish-Travel/pack/v1.json` 看一次，比打包的新才收，下次開 app 換上。只抓檔，不送任何行程。檢查在 `SeoulPack.swift`，有一項不對就整份不用。
+
+1. 改 `seoul.json`、`seoul-checked.json`，`checked` 的日期一定要往後改，不然 app 當成舊的。
+2. 規則測試要綠。
+3. `node ios/tools/build-pack.mjs 輸出路徑`，把產出的檔放到 `gh-pages` 分支的 `pack/v1.json`。那個分支只放這個檔。
+4. `PACK_SCHEMA` 加一的時候開新檔名（`v2.json`），舊的留著給舊版 app。
 
 ## 跟 Expo 版不一樣的地方
 

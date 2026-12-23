@@ -164,6 +164,11 @@ final class StopQCUITests: RadishUITestCase {
         bring("stop-add-photo")
         pause()
         shot("一站-照片方塊")
+        // 明洞過來搭 3 號線：點開看哪站上、哪站下（2026-12-23）
+        bring("stop-leg").tap()
+        see("stop-leg-step-0")
+        pause()
+        shot("一站-地鐵怎麼搭")
     }
 
     func test02在這裡花的_韓元台幣_刪掉再復原() {

@@ -36,9 +36,7 @@ struct PrepBefore: View {
 
     /// 現在這一刻，跟 tripToday 同一天。假裝第幾天時，是那一天的現在幾點（手機當地）
     private var tripNowDate: Date {
-        let day: String = tripToday
-        if day == store.today { return Date() }
-        return Date(timeIntervalSince1970: zoneSeconds(day, nowHour() * 60, TimeZone.current))
+        return store.tripNowDate
     }
 
     /// 還沒出發寫「第一則」；出發了，前面的可能已經過了，寫「下一則」
@@ -69,10 +67,7 @@ struct PrepBefore: View {
 
     /// 這趟的今天。「假裝現在是第幾天」時 store.today 還是真的日期，旅途中照第幾天算
     private var tripToday: String {
-        if let trip, case .trip(let day)? = store.phase {
-            return addDays(trip.start, day - 1)
-        }
-        return store.today
+        return store.tripToday
     }
 
     /// 開頭那句「還有 N 天出發」上面那張卡已經寫了，這裡不重複
@@ -98,7 +93,7 @@ struct PrepBefore: View {
         }
     }
 
-    /// 只是說明、不用辦的（K-ETA 在期限內）：不畫圓圈、不算件數
+    /// 只是說明、不用辦的（K-ETA 在期限內、入境卡要填紙本的那段時間）：不畫圓圈、不算件數
     private func infoOnly(_ r: CheckItem) -> Bool {
         return checkInfoOnly(r.id, trip?.start)
     }
@@ -385,6 +380,9 @@ struct PrepBefore: View {
             ForEach(rows, id: \.id) { (r: CheckItem) in
                 if infoOnly(r) {
                     infoItem(r)
+                    if r.id == CARD_ID {
+                        linkItem(r)
+                    }
                 } else {
                     checkItem(r)
                     linkItem(r)
@@ -407,10 +405,11 @@ struct PrepBefore: View {
         .accessibilityIdentifier("check-\(r.id)")
     }
 
-    /// 這一條有官方頁（電子入境卡、過期要再查的 K-ETA）：下面接一列，點了就是官網
+    /// 這一條有官方頁（電子入境卡、過期要再查的 K-ETA）：下面接一列，點了就是官網。
+    /// 入境卡要填紙本的那段時間，換成官網的維護公告
     @ViewBuilder private func linkItem(_ r: CheckItem) -> some View {
-        if let link = datedURL(r.id), let host = bookHost(link) {
-            OutLinkRow("打開官方頁", link: link, host: host, identifier: "check-link-\(r.id)")
+        if let link = datedURL(r.id, trip?.start), let host = bookHost(link) {
+            OutLinkRow(infoOnly(r) ? "看維護公告" : "打開官方頁", link: link, host: host, identifier: "check-link-\(r.id)")
         }
     }
 

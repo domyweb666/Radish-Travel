@@ -115,7 +115,7 @@ enum PhotoStore {
     static func keepUsed(_ s: AppState) {
         let list: [String] = UserDefaults.standard.stringArray(forKey: pendingKey) ?? []
         if list.isEmpty { return }
-        let used: Set<String> = refs(s)
+        let used: Set<String> = photoRefs(s)
         let left: [String] = list.filter { (ref: String) -> Bool in !used.contains(ref) }
         if left.count == list.count { return }
         UserDefaults.standard.set(left, forKey: pendingKey)
@@ -129,7 +129,7 @@ enum PhotoStore {
         if list.isEmpty { return }
         guard let main = try? Data(contentsOf: file), AppState.hydrate(main) != nil else { return }
         guard let texts = savedTexts(file) else { return }
-        let used: Set<String> = refs(s)
+        let used: Set<String> = photoRefs(s)
         var left: [String] = []
         for ref in list {
             // 只認自己存的檔名，空的或帶路徑的一律不碰
@@ -154,32 +154,6 @@ enum PhotoStore {
             guard let data = try? Data(contentsOf: dir.appendingPathComponent(name)) else { return nil }
             out.append(String(decoding: data, as: UTF8.self))
         }
-        return out
-    }
-
-    /// 現在用得到的照片：這趟、放一邊的、去過的、下次再來的站，連封面
-    private static func refs(_ s: AppState) -> Set<String> {
-        var out: Set<String> = []
-        var trips: [Trip] = s.shelf.map { (x: Shelved) -> Trip in x.trip }
-        if let trip = s.trip { trips.append(trip) }
-        for b in s.baskets {
-            if let trip = b.trip { trips.append(trip) }
-        }
-        for t in trips {
-            if let cover = t.cover { out.insert(cover) }
-            for slot in t.slots {
-                for it in slot.items { out.formUnion(it.photos ?? []) }
-            }
-        }
-        for b in s.baskets {
-            if let cover = b.cover { out.insert(cover) }
-            for it in b.items { out.formUnion(it.photos ?? []) }
-        }
-        for seed in s.seeds { out.formUnion(seed.stop?.photos ?? []) }
-        // 問 AI 時附的圖：對話還在就留著
-        var chats: [ChatMsg] = s.chat
-        for x in s.shelf { chats += x.chat }
-        for m in chats { out.formUnion(m.imgs ?? []) }
         return out
     }
 

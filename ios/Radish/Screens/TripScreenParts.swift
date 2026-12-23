@@ -347,6 +347,8 @@ struct TripStopRow: View {
                 frameLine
             }
         }
+        // 有框的那站上下多留一點，框才不會貼到路線那一塊
+        .padding(.vertical, framed ? T.Space.s2 : 0)
         .padding(.horizontal, -T.Space.s4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken(part))
@@ -388,13 +390,21 @@ struct TripStopRow: View {
         if needsBook(it) {
             out.append("要先訂")
         }
-        if it.ai == true {
-            out.append("AI 加的・未核對")
+        if held {
+            out.append("不動")
+        }
+        if let word = aiTag(it) {
+            out.append(word)
         }
         if !it.why.isEmpty {
             out.append(it.why)
         }
         return out.joined(separator: "，")
+    }
+
+    /// 說過重排時不要動它。去過的站本來就不會動，不用標
+    private var held: Bool {
+        return stopLocked(it) && it.status != .pulled
     }
 
     /// 那天不開的小標籤
@@ -405,7 +415,7 @@ struct TripStopRow: View {
     private func texts(_ part: String) -> some View {
         let pulled: Bool = it.status == .pulled
         let booking: Bool = needsBook(it)
-        let fromAI: Bool = it.ai == true
+        let aiWord: String? = aiTag(it)
         let closed: Bool = shut?.gone == false
         return VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
             DomyText("\(part)・\(areaOf(it))", .footnote, tone: .secondary)
@@ -413,7 +423,7 @@ struct TripStopRow: View {
                 .strikethrough(pulled)
             // 理由行拿掉（2026-12-10 多米：「文字敘述太多」）。理由還在一站頁，VoiceOver 也照念
             warns
-            if isNext || mark != nil || closed || booking || fromAI {
+            if isNext || mark != nil || closed || booking || held || aiWord != nil {
                 TagRow {
                     if isNext {
                         Tag("下一站", tone: .accent)
@@ -427,8 +437,11 @@ struct TripStopRow: View {
                     if booking {
                         Tag("要先訂", tone: .accent)
                     }
-                    if fromAI {
-                        Tag("AI 加的・未核對", tone: .warn)
+                    if held {
+                        Tag("不動")
+                    }
+                    if let aiWord {
+                        Tag(aiWord, tone: .warn)
                     }
                 }
             }
@@ -506,7 +519,7 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan 
         let l: Leg? = i < legs.count ? legs[i] : nil
         var text: String = "距離不明，到時查地圖"
         if let l {
-            text = "\(l.mode) \(l.min) 分鐘（估）"
+            text = legBrief(l, " ")
         }
         return TripDayRow.leg(at: i, mode: l?.mode, text: lead + text)
     }
@@ -674,6 +687,8 @@ struct TripDayCard: View {
     /// 站與站之間是一條虛線加一塊淡灰的路線（TripLegRow），跟站長得不一樣，一眼看出是路上（2026-12-10 多米改版）；
     /// 最後一行只留站數和路上幾分鐘，不再用說明字教怎麼點（多米 2026-12-09 決定 12）
     var body: some View {
+        // 地鐵班表在背景讀好了要重畫
+        let _: Bool = store.subwayReady
         let plan: TripDayPlan = tripDayRows(trip, store.s.settings, day)
         // 下一站只會是今天的站，別天的清單對不到，不用另外比是不是今天
         let nextId: String? = nextStopId(trip, now)
@@ -905,13 +920,13 @@ struct TripLegRow: View {
     }
 }
 
-/// 畫在路線那一塊的字：「15 分鐘（估）」黏成一段不拆開，換行時整段一起往下，「（估）」不會自己掉到下一行。
+/// 畫在路線那一塊的字：「15 分鐘（估）」「35 分（估）」黏成一段不拆開，換行時整段一起往下，「（估）」不會自己掉到下一行。
 /// 數字和分鐘中間換成不換行的空格，其餘字中間塞看不見的連字號（U+2060）。只給畫面用，念給 VoiceOver 的照原字
 func legGlued(_ text: String) -> String {
-    let tail: String = " 分鐘（估）"
+    let tail: String = text.hasSuffix(" 分（估）") ? " 分（估）" : " 分鐘（估）"
     // 只處理字尾就是這段的：不是字尾就照原字，免得把後面的字吃掉
     guard text.hasSuffix(tail), let r = text.range(of: tail, options: .backwards) else { return text }
-    let joined: String = "分鐘（估）".map { (ch: Character) -> String in String(ch) }.joined(separator: "\u{2060}")
+    let joined: String = tail.dropFirst().map { (ch: Character) -> String in String(ch) }.joined(separator: "\u{2060}")
     let head: String = String(text[..<r.lowerBound])
     return head + "\u{00A0}" + joined
 }
@@ -1072,7 +1087,7 @@ struct DayFixBanner: View {
 /* ---------- 整趟：每天一張小卡 ---------- */
 
 /// 天數分頁最前面那一格「整趟」選了之後看到的：每天一張小卡，第 N 天・日期，下面上午、下午、晚上各一行寫排了哪幾站。
-/// 在路上寫「在路上」、沒排寫「空著」，有站那天不開用紅字標。純文字，沒有數字、沒有圖；點小卡切到那一天（多米 2026-12-15 決定 4）
+/// 在路上寫「在路上」、沒排寫「空著」，有站那天不開用紅字標，排太滿用灰字講一句。純文字，沒有數字、沒有圖；點小卡切到那一天（多米 2026-12-15 決定 4）
 struct TripAllDays: View {
     let trip: Trip
     let today: Int?
@@ -1117,11 +1132,12 @@ struct TripAllDays: View {
         }
     }
 
-    private func spoken(_ d: Int, _ troubles: [String]) -> String {
+    private func spoken(_ d: Int, _ full: String?, _ troubles: [String]) -> String {
         var out: [String] = [head(d)]
         for p in PARTS {
             out.append("\(PART[need: p])：\(partText(d, p).text)")
         }
+        if let full { out.append(full) }
         out.append(contentsOf: troubles)
         out.append("點了看這一天")
         return out.joined(separator: "，")
@@ -1129,6 +1145,7 @@ struct TripAllDays: View {
 
     private func card(_ d: Int) -> some View {
         let troubles: [String] = troubleLines(d)
+        let full: String? = dayFullLine(trip, d, store.phase)
         return Button {
             onPick(d)
         } label: {
@@ -1141,6 +1158,9 @@ struct TripAllDays: View {
                 ForEach(PARTS, id: \.self) { (p: Part) in
                     partLine(d, p)
                 }
+                if let full {
+                    DomyText(full, .footnote, tone: .secondary)
+                }
                 ForEach(troubles, id: \.self) { (line: String) in
                     DomyText(line, .footnote, tone: .destructive)
                 }
@@ -1152,7 +1172,7 @@ struct TripAllDays: View {
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken(d, troubles))
+        .accessibilityLabel(spoken(d, full, troubles))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("all-day-\(d)")
     }

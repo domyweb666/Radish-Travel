@@ -60,11 +60,15 @@ func ownOf(_ t: Trip) -> (flight: Double, spend: [Spend]?, rate: Double?) {
 
 /// 同一趟整趟重排：照 d 和 st 重新排，ownOf 那三樣、這趟的代號、問了 AI 幾句、順路清單都留著。
 /// 重排同一趟一律走這裡，不要直接用 generate() 換掉（那是開新的一趟，句數從 0 算）。
-/// visited 是以前去過的地點（visitedOf(d.baskets)），沒給就當第一次來
+/// visited 是以前去過的地點（visitedOf(d.baskets)），沒給就當第一次來。
+/// 鎖住、訂好、自己挑的、有照片或寫過一句的站（tripHeld，checks 是 AppState.checks）留在原本那天那個時段。
+/// 這裡只排，不動別的：放不下的站、訂好的勾、提示條要講的，都在 settleReplan（ReplanDay.swift），排完一定要接著叫它
 func replanTrip(
-    _ old: Trip, _ d: TripDraft, _ st: Settings, _ shuffle: Bool = false, visited: [String: Int] = [:]
+    _ old: Trip, _ d: TripDraft, _ st: Settings, _ shuffle: Bool = false, visited: [String: Int] = [:],
+    checks: [String: Bool] = [:]
 ) -> Trip {
-    var next: Trip = generate(d, st, shuffle, visited: visited)
+    let held: Set<String> = tripHeld(old, checks)
+    var next: Trip = generate(d, st, shuffle, visited: visited, avoid: heldPlaces(old, held))
     let own: (flight: Double, spend: [Spend]?, rate: Double?) = ownOf(old)
     next.flight = own.flight
     next.spend = own.spend
@@ -82,27 +86,8 @@ func replanTrip(
     next.errands = old.errands
     // 開一趟時沒選跟誰去的照樣記著；這次換成別種排的，就是使用者選過了
     next.kindUnsaid = d.kind == old.kind ? old.kindUnsaid : nil
-    keepPhotos(old, &next)
+    putHeld(old, &next, held)
     return next
-}
-
-/// 重排之後，新的這一版裡還有同一個地點的，自己加的照片跟過去。
-/// 新的這一版沒排到的地點，照片只留在重排前那一步（可以復原回去）
-private func keepPhotos(_ old: Trip, _ next: inout Trip) {
-    var byId: [String: [String]] = [:]
-    for x in allItems(old) {
-        let list: [String] = x.it.photos ?? []
-        if !list.isEmpty { byId[x.it.id] = list }
-    }
-    if byId.isEmpty { return }
-    for i in next.slots.indices {
-        for j in next.slots[i].items.indices {
-            let id: String = next.slots[i].items[j].id
-            guard let list = byId[id], (next.slots[i].items[j].photos ?? []).isEmpty else { continue }
-            next.slots[i].items[j].photos = list
-            byId[id] = nil
-        }
-    }
 }
 
 /// 使用者打的金額 → 韓元整數。打錯或空的是 0

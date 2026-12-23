@@ -1,0 +1,2083 @@
+{
+  "p0": {
+    "name": "景福宮",
+    "station": "景福宮",
+    "line": "3 號線",
+    "exit": "5",
+    "walkMin": null,
+    "walkMeters": 492,
+    "elevator": {
+      "match": "other",
+      "where": "4"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [
+        "2027-02-10",
+        "2027-09-17"
+      ],
+      "basis": "rule",
+      "note": "平常週二休，碰到假日照開、順延到下一個平日。照這條推算 2/10（三）、9/17（五）休，2027 年公告還沒出。2026 年春節連假全開，連假後 2/19 休"
+    },
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/attractions/경복궁/KOP000072"
+      },
+      {
+        "name": "Danurim 無障礙頁",
+        "url": "https://www.seouldanurim.net/en/attractions/D/TOURINFOTYPE2/36201"
+      },
+      {
+        "name": "Newsis 2026 春節四大宮",
+        "url": "https://www.newsis.com/view/NISX20260211_0003510898"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "5 號線光化門站 2 號出口 471m 也到。正門坡度偏陡，裡面有土路和粗石地面，推車、輪椅要小心；可借輪椅和嬰兒車"
+  },
+  "p1": {
+    "name": "國立現代美術館 首爾館",
+    "station": "安國",
+    "line": "3 號線",
+    "exit": "1",
+    "walkMin": null,
+    "walkMeters": 764,
+    "elevator": {
+      "match": "other",
+      "where": "6"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [
+        "2027-02-07",
+        "2027-09-15"
+      ],
+      "basis": "rule",
+      "note": "平常元旦、春節當天、中秋當天休，日期照規則推，資料包已有"
+    },
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/attractions/국립현대미술관-서울관/KOP011658"
+      },
+      {
+        "name": "MMCA 官網",
+        "url": "https://www.mmca.go.kr/visitingInfo/seoulInfo.do"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "官網也列景福宮 4 號、光化門 2 號。景福宮 4 號出口就有電梯，帶推車可以改走那邊"
+  },
+  "p2": {
+    "name": "北村韓屋村",
+    "station": "安國",
+    "line": "3 號線",
+    "exit": "3",
+    "walkMin": null,
+    "walkMeters": 516,
+    "elevator": {
+      "match": "other",
+      "where": "6"
+    },
+    "taxiAdvice": "韓屋村在山坡上，巷子大多是斜坡。長輩或推車建議搭計程車到嘉會洞一帶再往下走",
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/attractions/북촌한옥마을/KOP000261"
+      },
+      {
+        "name": "Danurim 無障礙頁",
+        "url": "https://www.seouldanurim.net/en/events/D/TOURINFOTYPE1/42926"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "516m 量到北村文化中心，再往上走到韓屋巷還有一段。「往下走」是照地形給的建議，官方頁只寫斜坡"
+  },
+  "p3": {
+    "name": "通仁市場",
+    "station": "景福宮",
+    "line": "3 號線",
+    "exit": "2",
+    "walkMin": null,
+    "walkMeters": 515,
+    "elevator": {
+      "match": "other",
+      "where": "4"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/shopping/통인시장/KOP000281"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "各店公休不同。便當咖啡 visitseoul 寫週一和第三個週日休"
+  },
+  "p6": {
+    "name": "昌德宮與後苑",
+    "station": "安國",
+    "line": "3 號線",
+    "exit": "3",
+    "walkMin": 5,
+    "walkMeters": 389,
+    "elevator": {
+      "match": "other",
+      "where": "6"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [
+        "2027-02-10"
+      ],
+      "basis": "rule",
+      "note": "平常週一休，2/8 週一是連假照開，照規則推 2/10（三）休。中秋連假沒碰到週一。2027 年公告還沒出，後苑可能另外算"
+    },
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/attractions/창덕궁/KOP000295"
+      },
+      {
+        "name": "Danurim 無障礙頁",
+        "url": "https://www.seouldanurim.net/en/attractions/D/TOURINFOTYPE2/36195"
+      },
+      {
+        "name": "首爾市 mediahub",
+        "url": "https://mediahub.seoul.go.kr/archives/2019140"
+      },
+      {
+        "name": "Newsis 2026 春節四大宮",
+        "url": "https://www.newsis.com/view/NISX20260211_0003510898"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "宮裡有沙地、石頭路和上坡，推車、輪椅要小心。這段計程車幫不上忙。門口可借輪椅和嬰兒車"
+  },
+  "p7": {
+    "name": "益善洞韓屋巷",
+    "station": "鐘路3街",
+    "line": "1、3、5 號線",
+    "exit": "4",
+    "walkMin": null,
+    "walkMeters": 123,
+    "elevator": {
+      "match": "other",
+      "where": "3 號線側 8 號；1 號線側 12、13 號之間"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/attractions/익선동한옥거리/KOP037008"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "5 號線側只有站內電梯，沒有通地面的"
+  },
+  "p8": {
+    "name": "仁寺洞街",
+    "station": "安國",
+    "line": "3 號線",
+    "exit": "5",
+    "walkMin": null,
+    "walkMeters": 418,
+    "elevator": {
+      "match": "other",
+      "where": "6"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/shopping/인사동길/KOP000080"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "鐘路3街 5 號出口 438m 也到"
+  },
+  "p9": {
+    "name": "廣藏市場",
+    "station": "鐘路5街",
+    "line": "1 號線",
+    "exit": "8",
+    "walkMin": null,
+    "walkMeters": 62,
+    "elevator": {
+      "match": "near",
+      "where": "8、9 號之間"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/shopping/광장시장/KOP000286"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "visitseoul 寫一般攤位週日休、小吃街全年無休。過節當天開不開沒查到"
+  },
+  "p10": {
+    "name": "明洞逛街",
+    "station": "明洞",
+    "line": "4 號線",
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": {
+      "match": "other",
+      "where": "1"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/shopping/명동-쇼핑/KOP000067"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "visitseoul 寫 5 到 10 號出口一帶都是，沒指定一個"
+  },
+  "p11": {
+    "name": "N 首爾塔",
+    "station": "東大入口",
+    "line": "3 號線",
+    "exit": "6",
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": {
+      "match": "same",
+      "where": "2、6"
+    },
+    "taxiAdvice": "地鐵沒有直達。長輩或推車在東大入口 6 號出口換 01 號循環公車上山。別叫計程車直上塔，2012 年起報導寫計程車禁止進南山，現在有沒有放寬沒查到；要搭計程車就到纜車站",
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/attractions/남산서울타워/KOP000036"
+      },
+      {
+        "name": "Danurim 無障礙頁",
+        "url": "https://www.seouldanurim.net/en/events/D/TOURINFOTYPE1/43025"
+      },
+      {
+        "name": "visitseoul 南山纜車",
+        "url": "https://korean.visitseoul.net/attractions/남산케이블카_/35015"
+      },
+      {
+        "name": "首爾新聞 2012-04-10",
+        "url": "https://m.go.seoul.co.kr/news/2012/04/10/20120410014001"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "忠武路 2 號出口也能搭 01 號，但那站通地面的電梯在 7 號。公車下車後再走 357m。纜車站有斜坡電梯「南山 Oreumi」可搭"
+  },
+  "p12": {
+    "name": "南大門市場",
+    "station": "會賢",
+    "line": "4 號線",
+    "exit": "5",
+    "walkMin": null,
+    "walkMeters": 17,
+    "elevator": {
+      "match": "near",
+      "where": "3、4、5 號中間的路中央"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/shopping/남대문시장/KOP000085"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "週日休，2027 春節當天剛好是週日"
+  },
+  "p17": {
+    "name": "弘大商圈",
+    "station": "弘大入口",
+    "line": "2 號線、機場鐵路、京義中央線",
+    "exit": "9",
+    "walkMin": null,
+    "walkMeters": 220,
+    "elevator": {
+      "match": "other",
+      "where": "8"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/attractions/HONGDAE-R1/KOPidz0r2"
+      },
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/entertainment/HONGDAE-R2/KOPjggl5r"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "220m 量到紅路（Red Road）R1。推車走 8 號，到 R2 是 170m。8、9 號都沒有電扶梯（二手，2024 年）"
+  },
+  "p18": {
+    "name": "延南洞咖啡街",
+    "station": "弘大入口",
+    "line": "2 號線、機場鐵路、京義中央線",
+    "exit": "3",
+    "walkMin": null,
+    "walkMeters": 447,
+    "elevator": {
+      "match": "other",
+      "where": "2 號線側 8"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/nature/경의선-숲길/KOP037160"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "447m 量到京義線林蔭道。3 號出口在機場鐵路那側，那邊的電梯沒查到"
+  },
+  "p19": {
+    "name": "望遠市場",
+    "station": "望遠",
+    "line": "6 號線",
+    "exit": "2",
+    "walkMin": null,
+    "walkMeters": 351,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/shopping/망원시장/KOP037950"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "公社清單有通地面的電梯，沒寫在哪個出口"
+  },
+  "p21": {
+    "name": "弘大的夜晚",
+    "station": "上水",
+    "line": "6 號線",
+    "exit": "1",
+    "walkMin": null,
+    "walkMeters": 549,
+    "elevator": {
+      "match": "other",
+      "where": "3"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/nature/홍대-놀이터/KOP011070"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "量到弘大遊樂場。visitseoul 另一頁寫 2 號出口 533m"
+  },
+  "p23": {
+    "name": "聖水洞",
+    "station": "聖水",
+    "line": "2 號線",
+    "exit": "3",
+    "walkMin": null,
+    "walkMeters": 337,
+    "elevator": {
+      "match": "other",
+      "where": "1、4"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/entertainment/성수연방/KOP028794"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "量到聖水聯邦"
+  },
+  "p24": {
+    "name": "聖水洞咖啡廳",
+    "station": "聖水",
+    "line": "2 號線",
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": {
+      "match": "other",
+      "where": "1、4"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/shopping/성수동-수제화-거리/KOP027649"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "second",
+    "checkedOn": "2026-12-23",
+    "note": "沒有官方頁量到咖啡街。手工鞋街是 1 號出口 111m，只能當參考"
+  },
+  "p25": {
+    "name": "首爾林",
+    "station": "首爾林",
+    "line": "水仁盆唐線",
+    "exit": "4",
+    "walkMin": null,
+    "walkMeters": 242,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/nature/서울숲/KOP001838"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "3、4 號出口都標 242m，資料包寫 4 號走約 2 分。這站電梯沒查到；纛島站 8 號 537m，電梯在 3、6 號"
+  },
+  "p28": {
+    "name": "Seoul Sky 展望台",
+    "station": "蠶室",
+    "line": "2、8 號線",
+    "exit": "2",
+    "walkMin": null,
+    "walkMeters": 311,
+    "elevator": {
+      "match": "other",
+      "where": "2 號線側 1、6；8 號線側 9"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [],
+      "basis": "official",
+      "note": "visitseoul 寫全年無休；2027 年過節公告還沒出"
+    },
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/attractions/SeoulSky/KOPowtoyc"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": null
+  },
+  "p29": {
+    "name": "石村湖散步",
+    "station": "蠶室",
+    "line": "2、8 號線",
+    "exit": "2",
+    "walkMin": null,
+    "walkMeters": 282,
+    "elevator": {
+      "match": "other",
+      "where": "2 號線側 1、6；8 號線側 9"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [],
+      "basis": "official",
+      "note": "visitseoul 寫全年無休；2027 年過節公告還沒出"
+    },
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/nature/석촌호수공원 /KOP001136"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": null
+  },
+  "p31": {
+    "name": "星空圖書館",
+    "station": "三成",
+    "line": "2 號線",
+    "exit": "5",
+    "walkMin": null,
+    "walkMeters": 353,
+    "elevator": {
+      "match": "other",
+      "where": "1、4、6、8"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [],
+      "basis": "official",
+      "note": "visitseoul 寫全年無休；2027 年過節公告還沒出"
+    },
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/attractions/별마당-도서관/KOP026558"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "推車走 6 號，出口接 COEX。奉恩寺站 7 號 328m 也到，那站電梯沒查到"
+  },
+  "p32": {
+    "name": "狎鷗亭羅德奧",
+    "station": "狎鷗亭羅德奧",
+    "line": "水仁盆唐線",
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "江南區公所刊物",
+        "url": "https://www.gangnam.go.kr/gangnamlife/2026/html/vol372/sub01_05.html"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "整條街區，官方沒指定出口。電梯沒查到"
+  },
+  "p36": {
+    "name": "汝矣島漢江公園",
+    "station": "汝矣渡口",
+    "line": "5 號線",
+    "exit": "3",
+    "walkMin": 1,
+    "walkMeters": 213,
+    "elevator": {
+      "match": "other",
+      "where": "4"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/nature/여의도-한강공원소녀시대숲/KOP012993"
+      },
+      {
+        "name": "漢江本部",
+        "url": "https://hangang.seoul.go.kr/www/contents/671.do?mid=468"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "1 分鐘是漢江本部寫的（2、3 號出口到公園入口），213m 量到園裡的少女時代森林。電梯兩邊不同：公社清單寫 4 號，漢江本部寫 2 號附近"
+  },
+  "p37": {
+    "name": "The Hyundai Seoul",
+    "station": "汝矣渡口",
+    "line": "5 號線",
+    "exit": "1",
+    "walkMin": null,
+    "walkMeters": 312,
+    "elevator": {
+      "match": "other",
+      "where": "4"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": null,
+      "basis": "none",
+      "note": "2027 年還沒公告。2026 年春節休前一天和當天（2/16、2/17），中秋休 9/24、9/25"
+    },
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/shopping/더현대서울/KOP037170"
+      },
+      {
+        "name": "亞洲經濟 2026 春節",
+        "url": "https://view.asiae.co.kr/article/2026021309533520068"
+      },
+      {
+        "name": "ZDNet 2026 中秋",
+        "url": "https://zdnet.co.kr/view?no=20260923111212"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": null
+  },
+  "p38": {
+    "name": "漢江遊船",
+    "station": "汝矣渡口",
+    "line": "5 號線",
+    "exit": "3",
+    "walkMin": null,
+    "walkMeters": 613,
+    "elevator": {
+      "match": "other",
+      "where": "4"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [],
+      "basis": "official",
+      "note": "visitseoul 寫全年無休，天候不好會停航"
+    },
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/entertainment/ElandCruise/KOPuz5pe1"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "二手寫走 12 分"
+  },
+  "p39": {
+    "name": "東大門設計廣場 DDP",
+    "station": "東大門歷史文化公園",
+    "line": "2、4、5 號線",
+    "exit": "1",
+    "walkMin": null,
+    "walkMeters": 25,
+    "elevator": {
+      "match": "same",
+      "where": "2 號線側 1；4 號線側 4"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [
+        "2027-02-07",
+        "2027-09-15"
+      ],
+      "basis": "rule",
+      "note": "展館元旦、春節當天、中秋當天休，日期照規則推，資料包已有"
+    },
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/entertainment/DDP-B-the-B/KOPav9wgq"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": null
+  },
+  "p40": {
+    "name": "清溪川散步",
+    "station": "市廳",
+    "line": "1、2 號線",
+    "exit": "4",
+    "walkMin": null,
+    "walkMeters": 384,
+    "elevator": {
+      "match": "other",
+      "where": "2 號線側 9 號；1 號線側 1、2 號之間"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/nature/청계천/KOP000034"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "量到清溪廣場那頭。資料包的座標偏東，靠近鐘路3街，兩邊差一段路，併進去前要先決定從哪頭開始走"
+  },
+  "p41": {
+    "name": "東大門商場",
+    "station": "東大門歷史文化公園",
+    "line": "2、4、5 號線",
+    "exit": "14",
+    "walkMin": null,
+    "walkMeters": 116,
+    "elevator": {
+      "match": "other",
+      "where": "2 號線側 1；4 號線側 4"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/shopping/동대문-쇼핑타운/KOP000061"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": null
+  },
+  "p42": {
+    "name": "一隻雞街",
+    "station": "鐘路5街",
+    "line": "1 號線",
+    "exit": "5",
+    "walkMin": null,
+    "walkMeters": 332,
+    "elevator": {
+      "match": "other",
+      "where": "8、9 號之間"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/restaurants/WonhalmaeWonjoDakhanmari/KOPy6hb65"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "量到街上的元祖奶奶那家，那家春節、中秋的前一天和當天休，其他店沒查到。二手另寫東大門站 8、9 號出口"
+  },
+  "p43": {
+    "name": "乙支路啤酒巷",
+    "station": "乙支路3街",
+    "line": "2、3 號線",
+    "exit": "3",
+    "walkMin": null,
+    "walkMeters": 86,
+    "elevator": {
+      "match": "other",
+      "where": "3 號線側 10"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/attractions/Euljiro-Nogari-Alley/KOPf8bj59"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": null
+  },
+  "p44": {
+    "name": "國立中央博物館",
+    "station": "二村",
+    "line": "4 號線、京義中央線",
+    "exit": "2",
+    "walkMin": 10,
+    "walkMeters": 309,
+    "elevator": {
+      "match": "same",
+      "where": "1、2，往博物館的地下通道也有"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [
+        "2027-02-07",
+        "2027-09-15"
+      ],
+      "basis": "rule",
+      "note": "元旦、春節當天、中秋當天休，日期照規則推，資料包已有"
+    },
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/attractions/국립중앙박물관/KOP000433"
+      },
+      {
+        "name": "國立中央博物館 無障礙",
+        "url": "https://www.museum.go.kr/MUSEUM/contents/M0105000000.do?menuId=accessibility"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "1、2 號出口往「博物館通道」都有電梯。1 樓可借嬰兒車和輪椅"
+  },
+  "p45": {
+    "name": "戰爭紀念館",
+    "station": "三角地",
+    "line": "4、6 號線",
+    "exit": "11",
+    "walkMin": null,
+    "walkMeters": 227,
+    "elevator": {
+      "match": "other",
+      "where": "6 號線側 8、12；4 號線側 1、2 號之間、3、5、6 號之間"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [
+        "2027-02-07",
+        "2027-02-10",
+        "2027-09-15"
+      ],
+      "basis": "rule",
+      "note": "春節、中秋當天休。週一休碰到連假時改連假後第一天休，推出來是 2/10（三）"
+    },
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/attractions/전쟁기념관/KOP000859"
+      },
+      {
+        "name": "首爾市 mediahub",
+        "url": "https://mediahub.seoul.go.kr/archives/2017190"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "推車走 12 號，有電梯，mediahub 寫走 3 分"
+  },
+  "p46": {
+    "name": "梨泰院・經理團路",
+    "station": "梨泰院",
+    "line": "6 號線",
+    "exit": "3",
+    "walkMin": null,
+    "walkMeters": 133,
+    "elevator": {
+      "match": "other",
+      "where": "2"
+    },
+    "taxiAdvice": "經理團路在陡坡上（二手），長輩或推車想去那段建議搭計程車。梨泰院大街不用",
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/shopping/이태원-거리/KOP002077"
+      },
+      {
+        "name": "visitseoul 經理團路",
+        "url": "https://korean.visitseoul.net/shopping/경리단길/KOP041784"
+      },
+      {
+        "name": "namane 2026 梨泰院指南",
+        "url": "https://blog.namanecard.com/en/itaewon-seoul-neighborhood-guide-2026/"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "經理團路是綠莎坪站 2 號出口 788m，那站電梯在 3 號"
+  },
+  "p48": {
+    "name": "梨泰院的酒吧",
+    "station": "梨泰院",
+    "line": "6 號線",
+    "exit": "3",
+    "walkMin": null,
+    "walkMeters": 133,
+    "elevator": {
+      "match": "other",
+      "where": "2"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/shopping/이태원-거리/KOP002077"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "量到梨泰院大街，各店不同"
+  },
+  "p49": {
+    "name": "水原華城",
+    "station": "水原",
+    "line": "1 號線、水仁盆唐線",
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [],
+      "basis": "second",
+      "note": "行宮寫全年無休（搜尋摘要），2027 年過節公告還沒出"
+    },
+    "source": [
+      {
+        "name": "水原市觀光手冊 PDF（搜尋摘要）",
+        "url": "https://www.suwon.go.kr/webcontent/ckeditor/2025/11/10/b36115dd-5223-49f8-80af-cf2906c6055a.pdf"
+      },
+      {
+        "name": "水原市觀光手冊 2026-06 PDF（搜尋摘要）",
+        "url": "https://www.suwon.go.kr/webcontent/ckeditor/2026/6/17/f4a6913c-6e0d-4174-97a3-ed2304f2dc1f.pdf"
+      }
+    ],
+    "level": "second",
+    "checkedOn": "2026-12-23",
+    "note": "水原站轉公車到華城行宮：11、13、35、39、46、60、66、66-4、660、7-2。哪個出口上車沒查到"
+  },
+  "p50": {
+    "name": "愛寶樂園",
+    "station": "前垈·愛寶樂園",
+    "line": "愛寶線",
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "trvlogue（搜尋摘要）",
+        "url": "https://www.trvlogue.com/ko/everland-shuttle-bus-guide-1"
+      }
+    ],
+    "level": "second",
+    "checkedOn": "2026-12-23",
+    "note": "也可以在江南站搭 5002 公車，江南站哪個出口上車沒查到"
+  },
+  "p51": {
+    "name": "南怡島",
+    "station": "加平",
+    "line": "京春線、ITX 青春",
+    "exit": null,
+    "walkMin": 20,
+    "walkMeters": null,
+    "elevator": null,
+    "taxiAdvice": "車站到碼頭約 1.5km，二手寫走 20 分。長輩或推車在加平站前搭計程車，約 5 分",
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "南怡島官網 交通（資料包已核對）",
+        "url": "https://www.namisum.com/277"
+      },
+      {
+        "name": "baby.tali",
+        "url": "https://baby.tali.kr/nami-island-directions"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "車站和計程車 5 分是官網，走路 20 分是二手"
+  },
+  "p52": {
+    "name": "明洞路邊攤",
+    "station": "明洞",
+    "line": "4 號線",
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": {
+      "match": "other",
+      "where": "1"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/shopping/명동-쇼핑/KOP000067"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "visitseoul 寫 5 到 10 號出口一帶都是，沒指定一個"
+  },
+  "p53": {
+    "name": "鍾路 3 街布帳馬車街",
+    "station": "鐘路3街",
+    "line": "1、3、5 號線",
+    "exit": "6",
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": {
+      "match": "other",
+      "where": "3 號線側 8 號；1 號線側 12、13 號之間"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "首爾市 mediahub 2021",
+        "url": "https://mediahub.seoul.go.kr/archives/2003323"
+      },
+      {
+        "name": "首爾市 mediahub 2026",
+        "url": "https://mediahub.seoul.go.kr/archives/2019534"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "second",
+    "checkedOn": "2026-12-23",
+    "note": "2021 年那篇寫 6 號出口出來就看得到。別的二手寫 5 號到 3 號之間約 200m"
+  },
+  "p54": {
+    "name": "新堂洞炒年糕街",
+    "station": "新堂",
+    "line": "2、6 號線",
+    "exit": "8",
+    "walkMin": null,
+    "walkMeters": 242,
+    "elevator": {
+      "match": "other",
+      "where": "2 號線側 2（2026-12-23 維修中）"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/restaurants/Sindang-dong/KOP4loe2g"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "6 號線側沒有通地面的電梯，9 號有輪椅升降台"
+  },
+  "p55": {
+    "name": "首爾中央市場（新堂洞）",
+    "station": "新堂",
+    "line": "2、6 號線",
+    "exit": "2",
+    "walkMin": null,
+    "walkMeters": 7,
+    "elevator": {
+      "match": "same",
+      "where": "2 號線側 2（2026-12-23 維修中）"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/shopping/서울-중앙시장/KOP038195"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "每月第三個週日休"
+  },
+  "p56": {
+    "name": "芳荑市場",
+    "station": "松坡渡口",
+    "line": "9 號線",
+    "exit": "3",
+    "walkMin": null,
+    "walkMeters": 186,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "首爾市 mediahub 2022",
+        "url": "https://mediahub.seoul.go.kr/archives/2004261"
+      }
+    ],
+    "level": "second",
+    "checkedOn": "2026-12-23",
+    "note": "漢城百濟站 4 號出口 200m 也到。9 號線電梯沒查到"
+  },
+  "p4a": {
+    "name": "土俗村蔘雞湯",
+    "station": "景福宮",
+    "line": "3 號線",
+    "exit": "2",
+    "walkMin": null,
+    "walkMeters": 203,
+    "elevator": {
+      "match": "other",
+      "where": "4"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [],
+      "basis": "second",
+      "note": "二手寫全年無休，沒看到店家過節公告"
+    },
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/restaurants/TosokchonSamgyetang/KOPywjsmm"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": null
+  },
+  "p4b": {
+    "name": "高麗蔘雞湯",
+    "station": "市廳",
+    "line": "1、2 號線",
+    "exit": "10",
+    "walkMin": null,
+    "walkMeters": 100,
+    "elevator": {
+      "match": "other",
+      "where": "2 號線側 9 號；1 號線側 1、2 號之間"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [
+        "2027-02-07",
+        "2027-09-15"
+      ],
+      "basis": "official",
+      "note": "visitseoul 寫春節當天、中秋當天和勞動節休"
+    },
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/restaurants/고려삼계탕/KOP008646"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": null
+  },
+  "p4c": {
+    "name": "鍾路蔘雞湯",
+    "station": "鐘閣",
+    "line": "1 號線",
+    "exit": "4",
+    "walkMin": null,
+    "walkMeters": 124,
+    "elevator": {
+      "match": "other",
+      "where": "1、3"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/restaurants/JongnoGinsengChickenSoup/KOPz0vzz8"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "週日休，2027 春節當天剛好是週日"
+  },
+  "p5a": {
+    "name": "Oneday 韓服",
+    "station": null,
+    "line": null,
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [],
+    "level": "none",
+    "checkedOn": "2026-12-23",
+    "note": "沒查到店家寫的出口"
+  },
+  "p5b": {
+    "name": "韓服男 景福宮店",
+    "station": "景福宮",
+    "line": "3 號線",
+    "exit": "4",
+    "walkMin": 1,
+    "walkMeters": null,
+    "elevator": {
+      "match": "same",
+      "where": "4"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "MyRealTrip 商品頁",
+        "url": "https://experiences.myrealtrip.com/products/6117222"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "second",
+    "checkedOn": "2026-12-23",
+    "note": null
+  },
+  "p14a": {
+    "name": "亂打秀 明洞劇場",
+    "station": "明洞",
+    "line": "4 號線",
+    "exit": "6",
+    "walkMin": null,
+    "walkMeters": 400,
+    "elevator": {
+      "match": "other",
+      "where": "1"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/entertainment/난타전용관명동/KOP005788"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "乙支路入口 6 號出口 330m 比較近，電梯在 1 號和 5、6 號之間，帶推車走這邊"
+  },
+  "p14b": {
+    "name": "塗鴉秀 The Painters 光化門場",
+    "station": "西大門",
+    "line": "5 號線",
+    "exit": "5",
+    "walkMin": 6,
+    "walkMeters": null,
+    "elevator": {
+      "match": "near",
+      "where": "2；5、6 號之間"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "The Painters 官網（資料包已核對）",
+        "url": "https://www.thepainters.co.kr/"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "出口和分鐘沿用資料包"
+  },
+  "p15a": {
+    "name": "POCA SPOT 明洞店",
+    "station": null,
+    "line": null,
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [],
+    "level": "none",
+    "checkedOn": "2026-12-23",
+    "note": "沒查到店家寫的出口"
+  },
+  "p15b": {
+    "name": "MUSIC KOREA 明洞 2 號店",
+    "station": "明洞",
+    "line": "4 號線",
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": {
+      "match": "other",
+      "where": "1"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "CK Travels（搜尋摘要）",
+        "url": "https://www.cktravels.com/myeongdong-k-pop-stores-seoul/"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "second",
+    "checkedOn": "2026-12-23",
+    "note": "同一篇文章前後寫 2 號和 6 號，兜不起來，所以留空"
+  },
+  "p16a": {
+    "name": "韓國之家韓定食",
+    "station": "忠武路",
+    "line": "3、4 號線",
+    "exit": "3",
+    "walkMin": null,
+    "walkMeters": 263,
+    "elevator": {
+      "match": "other",
+      "where": "4 號線側 7"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [
+        "2027-02-07",
+        "2027-09-15"
+      ],
+      "basis": "official",
+      "note": "visitseoul 只寫春節、中秋當天休，資料包寫連休三天。週日、週一也休，所以 2/7、2/8 都不開。其他天先打電話問"
+    },
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/restaurants/KoreaHouse/KOPu7tg5s"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "二手寫這段是上坡，坡多陡沒查到"
+  },
+  "p16b": {
+    "name": "無窮花（樂天飯店）",
+    "station": "乙支路入口",
+    "line": "2 號線",
+    "exit": "8",
+    "walkMin": null,
+    "walkMeters": 68,
+    "elevator": {
+      "match": "other",
+      "where": "1；5、6 號之間"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/restaurants/무궁화/KOP012402"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": null
+  },
+  "p20a": {
+    "name": "Atelier Hosoo 戒指工坊 弘大店",
+    "station": null,
+    "line": null,
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [],
+    "level": "none",
+    "checkedOn": "2026-12-23",
+    "note": "沒查到出口。春節、中秋休息沿用資料包"
+  },
+  "p20b": {
+    "name": "戒指大學 弘大本店",
+    "station": "上水",
+    "line": "6 號線",
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": {
+      "match": "other",
+      "where": "3"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "AutoReserve（搜尋摘要）",
+        "url": "https://autoreserve.com/en/restaurants/6rwiHNp1faq9NcbNL2AB"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "second",
+    "checkedOn": "2026-12-23",
+    "note": "只查到離上水站直線約 0.11km，出口沒查到。過節休息沿用資料包"
+  },
+  "p22a": {
+    "name": "橋村炸雞 弘大店",
+    "station": "弘大入口",
+    "line": "2 號線、機場鐵路、京義中央線",
+    "exit": "9",
+    "walkMin": 5,
+    "walkMeters": null,
+    "elevator": {
+      "match": "other",
+      "where": "2 號線側 8"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "NOL World",
+        "url": "https://world.nol.com/en/content/pois/2be4985d-de84-4429-8ac5-4983a45bd4e0"
+      },
+      {
+        "name": "Creatrip",
+        "url": "https://creatrip.com/en/blog/5846"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "second",
+    "checkedOn": "2026-12-23",
+    "note": null
+  },
+  "p22b": {
+    "name": "bhc 炸雞 弘大店",
+    "station": "弘大入口",
+    "line": "2 號線、機場鐵路、京義中央線",
+    "exit": "9",
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": {
+      "match": "other",
+      "where": "2 號線側 8"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "Creatrip",
+        "url": "https://creatrip.com/en/blog/13491"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "second",
+    "checkedOn": "2026-12-23",
+    "note": null
+  },
+  "p26a": {
+    "name": "大成排骨（聖水烤豬排骨）",
+    "station": null,
+    "line": null,
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [],
+    "level": "none",
+    "checkedOn": "2026-12-23",
+    "note": "沒查到出口"
+  },
+  "p26b": {
+    "name": "Kkubdang 聖水店（烤豬肉）",
+    "station": null,
+    "line": null,
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [],
+    "level": "none",
+    "checkedOn": "2026-12-23",
+    "note": "沒查到出口"
+  },
+  "p26c": {
+    "name": "聖水 Noru（烤韓牛大腸）",
+    "station": "聖水",
+    "line": "2 號線",
+    "exit": "3",
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": {
+      "match": "other",
+      "where": "1、4"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "ktriptips",
+        "url": "https://www.ktriptips.com/kor/food/2899749"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "second",
+    "checkedOn": "2026-12-23",
+    "note": "原文只寫「2 號線 3 號出口附近」，站名是照地址對的。過節休息沿用資料包"
+  },
+  "p30a": {
+    "name": "真味屋雪濃湯",
+    "station": "松坡",
+    "line": "8 號線",
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": {
+      "match": "other",
+      "where": "1、2 號之間；4"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "koreatriptips（搜尋摘要）",
+        "url": "https://koreatriptips.com/dining/2616369.html"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "second",
+    "checkedOn": "2026-12-23",
+    "note": "二手只列附近是松坡站和石村站，沒寫出口。同一份寫全年無休，過節開不開沒查到"
+  },
+  "p30b": {
+    "name": "Omori 泡菜鍋 蠶室本店",
+    "station": "石村",
+    "line": "8、9 號線",
+    "exit": "8",
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": {
+      "match": "other",
+      "where": "8 號線側 1"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "ktriptips",
+        "url": "https://www.ktriptips.com/kor/food/2839458"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "second",
+    "checkedOn": "2026-12-23",
+    "note": "過節休不休，幾篇寫法不同"
+  },
+  "p30c": {
+    "name": "古都食（松理團路烤豬肉）",
+    "station": "松坡渡口",
+    "line": "9 號線",
+    "exit": "1",
+    "walkMin": null,
+    "walkMeters": 328,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "ktriptips",
+        "url": "https://www.ktriptips.com/kor/food/2844673"
+      },
+      {
+        "name": "visitseoul 松理團路",
+        "url": "https://korean.visitseoul.net/shopping/송리단길/KOP041786"
+      }
+    ],
+    "level": "second",
+    "checkedOn": "2026-12-23",
+    "note": "328m 量到松理團路，店家出口是二手。9 號線電梯沒查到"
+  },
+  "p33a": {
+    "name": "Jungsik 정식당（米其林兩星）",
+    "station": "狎鷗亭羅德奧",
+    "line": "水仁盆唐線",
+    "exit": "4",
+    "walkMin": null,
+    "walkMeters": 171,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/restaurants/정식당1/KOP005422"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "電梯沒查到"
+  },
+  "p33b": {
+    "name": "EVETT（米其林兩星）",
+    "station": "狎鷗亭羅德奧",
+    "line": "水仁盆唐線",
+    "exit": "5",
+    "walkMin": 11,
+    "walkMeters": null,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "EVETT 電子報 2023-07",
+        "url": "https://restaurantevett.stibee.com/p/2"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "店家搬新址時寫的，2023 年。電梯沒查到"
+  },
+  "p33c": {
+    "name": "Restaurant Allen（米其林兩星）",
+    "station": null,
+    "line": null,
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [],
+    "level": "none",
+    "checkedOn": "2026-12-23",
+    "note": "沒查到出口"
+  },
+  "p34a": {
+    "name": "三元花園（韓牛烤肉）",
+    "station": "狎鷗亭",
+    "line": "3 號線",
+    "exit": "3",
+    "walkMin": null,
+    "walkMeters": 522,
+    "elevator": {
+      "match": "same",
+      "where": "2、3"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [],
+      "basis": "official",
+      "note": "visitseoul 寫全年無休；2027 年過節公告還沒出"
+    },
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/restaurants/삼원가든--Samwongarden/KOP002488"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": null
+  },
+  "p34b": {
+    "name": "Boreumsae（濟州黑牛烤肉）",
+    "station": "三成",
+    "line": "2 號線",
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": {
+      "match": "other",
+      "where": "1、4、6、8"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [
+        "2027-02-06",
+        "2027-02-07",
+        "2027-02-08",
+        "2027-02-09",
+        "2027-09-14",
+        "2027-09-15",
+        "2027-09-16"
+      ],
+      "basis": "second",
+      "note": "訂位網只寫國定假日休，日期是照連假排的，去之前先問"
+    },
+    "source": [
+      {
+        "name": "AutoReserve（搜尋摘要）",
+        "url": "https://autoreserve.com/en/restaurants/mwRh98DetU6ERusNJKPp"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "second",
+    "checkedOn": "2026-12-23",
+    "note": "只查到離三成站直線約 0.46km，出口沒查到"
+  },
+  "p35a": {
+    "name": "K-Star Road 江南娃娃",
+    "station": "狎鷗亭羅德奧",
+    "line": "水仁盆唐線",
+    "exit": "2",
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "江南區公所刊物",
+        "url": "https://www.gangnam.go.kr/gangnamlife/2026/html/vol372/sub01_05.html"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "首爾市 mediahub 另一篇寫 7 號，這裡用江南區公所的。電梯沒查到"
+  },
+  "p35b": {
+    "name": "Ktown4u COEX",
+    "station": "三成",
+    "line": "2 號線",
+    "exit": "6",
+    "walkMin": null,
+    "walkMeters": 162,
+    "elevator": {
+      "match": "same",
+      "where": "1、4、6、8"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/entertainment/2024-ktown4u/KOP0rc3u4"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": null
+  },
+  "p35c": {
+    "name": "KWANGYA SEOUL（SM 周邊店）",
+    "station": "首爾林",
+    "line": "水仁盆唐線",
+    "exit": "5",
+    "walkMin": null,
+    "walkMeters": 73,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [
+        "2027-02-07",
+        "2027-09-15"
+      ],
+      "basis": "official",
+      "note": "visitseoul 寫春節、中秋當天休，有變動店家會在 IG 公告"
+    },
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/shopping/KwangyaSeoul/KOPx2foc9"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": "店裡有電梯。車站電梯沒查到"
+  },
+  "p13c": {
+    "name": "SPAREX 東大門 Good Morning City 店（汗蒸幕）",
+    "station": "東大門歷史文化公園",
+    "line": "2、4、5 號線",
+    "exit": "14",
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": {
+      "match": "other",
+      "where": "2 號線側 1 號；4 號線側 4 號"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "資料包已有（WAUG、Creatrip、NOL World）",
+        "url": "https://www.waug.com/ko/activities/143280"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "second",
+    "checkedOn": "2026-12-23",
+    "note": "出口沿用資料包，寫的是「14 號出口旁」，沒重查"
+  },
+  "p47b": {
+    "name": "Escondido",
+    "station": null,
+    "line": null,
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": null,
+    "taxiAdvice": null,
+    "holidayClosed": null,
+    "source": [],
+    "level": "none",
+    "checkedOn": "2026-12-23",
+    "note": "米其林頁只有地址，沒查到出口"
+  },
+  "p47c": {
+    "name": "Soul Dining",
+    "station": null,
+    "line": null,
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": null,
+    "taxiAdvice": "店在解放村，二手寫是很陡的斜坡，建議搭計程車",
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "visitseoul 解放村",
+        "url": "https://korean.visitseoul.net/attractions/해방촌-골목/KOP028659"
+      },
+      {
+        "name": "namane 2026 梨泰院指南",
+        "url": "https://blog.namanecard.com/en/itaewon-seoul-neighborhood-guide-2026/"
+      }
+    ],
+    "level": "none",
+    "checkedOn": "2026-12-23",
+    "note": "店家的出口沒查到。解放村官方頁寫綠莎坪站 2 號出口 1.2km"
+  },
+  "p47a": {
+    "name": "Mosu Seoul",
+    "station": null,
+    "line": null,
+    "exit": null,
+    "walkMin": null,
+    "walkMeters": null,
+    "elevator": null,
+    "taxiAdvice": "店在經理團後面的山坡區，二手寫那一帶是陡坡，建議搭計程車",
+    "holidayClosed": null,
+    "source": [
+      {
+        "name": "namane 2026 梨泰院指南",
+        "url": "https://blog.namanecard.com/en/itaewon-seoul-neighborhood-guide-2026/"
+      }
+    ],
+    "level": "none",
+    "checkedOn": "2026-12-23",
+    "note": "沒查到店家寫的車站和出口"
+  },
+  "p27": {
+    "name": "樂天世界",
+    "station": "蠶室",
+    "line": "2、8 號線",
+    "exit": "4",
+    "walkMin": null,
+    "walkMeters": 144,
+    "elevator": {
+      "match": "other",
+      "where": "2 號線側 1、6；8 號線側 9"
+    },
+    "taxiAdvice": null,
+    "holidayClosed": {
+      "dates": [],
+      "basis": "official",
+      "note": "visitseoul 寫全年無休；2027 年過節公告還沒出"
+    },
+    "source": [
+      {
+        "name": "visitseoul",
+        "url": "https://korean.visitseoul.net/entertainment/롯데월드-어드벤처/KOP002192"
+      },
+      {
+        "name": "首爾交通公社 電梯運轉現況",
+        "url": "http://www.seoulmetro.co.kr/kr/equipmentList.do?menuIdx=367"
+      }
+    ],
+    "level": "official",
+    "checkedOn": "2026-12-23",
+    "note": null
+  }
+}

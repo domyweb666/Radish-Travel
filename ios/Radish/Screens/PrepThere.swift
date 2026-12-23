@@ -1,19 +1,22 @@
 // 「行前」的第二段，在當地：緊急電話、跟台灣不一樣的、當地人的地雷、吃什麼。
 // 對應 mobile/src/screens/PrepScreen.tsx 的 There。
 // 2026-12-15（.uiux/07-實用與體驗 P7）：緊急電話搬到最前面（過敏卡下面），每列點了就撥；吃的兩段收成一列。
+// 2026-12-23：多一列現場取號，收著，點了才展開（RadishCore/Hints.swift 的 QUEUE_FACTS）。
 import SwiftUI
 
-/// 在當地：緊急電話、跟台灣不一樣的、當地人的地雷、吃什麼
+/// 在當地：緊急電話、跟台灣不一樣的、當地人的地雷、現場取號、吃什麼
 struct PrepThere: View {
     @Environment(AppStore.self) private var store
     /// 吃的那兩段展開了
     @State private var openEats: Bool = false
+    /// 現場取號那一段展開了
+    @State private var openQueue: Bool = false
 
     private let levels: [Int] = [3, 2, 1]  // domy-ignore: 地雷的等級，不是版面數值
 
     private var allFacts: [Fact] {
         let taboo: [Fact] = TABOO.map { (r: TabooFact) -> Fact in prepFact(r) }
-        return SOS + DIFF + taboo
+        return SOS + DIFF + taboo + QUEUE_FACTS
     }
 
     var body: some View {
@@ -24,6 +27,7 @@ struct PrepThere: View {
             ForEach(levels, id: \.self) { (lv: Int) in
                 tabooSection(lv)
             }
+            queueSection
             eatsSection
             PrepSourcesButton(title: "在當地這一段的來源", facts: allFacts)
         }
@@ -77,6 +81,22 @@ struct PrepThere: View {
         return DomySection("當地人的地雷：\(TABOO_LEVEL[need: lv])") {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
                 TextRow(r.text, note: prepNote(r.result))
+            }
+        }
+    }
+
+    /// 現場要取號的店怎麼辦。平常收著，排隊的時候才用得到
+    private var queueSection: some View {
+        DomySection {
+            PrepFoldRow("現場要取號的店", open: openQueue, identifier: "there-queue-fold") {
+                withAnimation(Motion.expand) {
+                    openQueue.toggle()
+                }
+            }
+            if openQueue {
+                ForEach(Array(QUEUE_FACTS.enumerated()), id: \.offset) { _, f in
+                    TextRow(f.text, note: prepRowNote(f))
+                }
             }
         }
     }

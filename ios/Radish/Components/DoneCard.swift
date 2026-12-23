@@ -30,6 +30,9 @@ struct DoneCard: View {
                     actions
                 }
             }
+            // 跟上面那張卡隔 12，外面這一層只留 4
+            NextTimeCard()
+                .padding(.top, T.Space.s2)
             archiveLink
         }
         .sheet(item: $share) { (item: ShareItem) in
@@ -92,6 +95,44 @@ struct DoneCard: View {
             } else {
                 store.say("網頁檔沒做成功，等一下再試一次。")
             }
+        }
+    }
+}
+
+/* ---------- 下次要記得 ---------- */
+
+/// 「下次排行程，要記得什麼？」：點一顆就好，不答也沒關係。答過剩一行，寫改了什麼、去哪裡改。
+/// 一站都沒去過、沒有東西可以改就不出現。選項和改哪一套的規則在 RadishCore 的 NextTime.swift
+private struct NextTimeCard: View {
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        let options: [NextTime] = nextTimeOptions(store.s)
+        if let line = nextTimeDone(store.s) {
+            Card {
+                DomyText(line, .subheadline, tone: .secondary)
+                    .accessibilityIdentifier("next-time-done")
+            }
+        } else if !options.isEmpty {
+            Card {
+                DomyText(NEXT_TIME_ASK, .headline)
+                    .accessibilityAddTraits(.isHeader)
+                ChipRow {
+                    ForEach(options, id: \.self) { (pick: NextTime) in
+                        Chip(nextTimeLabel(pick), onSurface: true) {
+                            answer(pick)
+                        }
+                        .accessibilityIdentifier("next-time-\(pick.rawValue)")
+                    }
+                }
+            }
+        }
+    }
+
+    private func answer(_ pick: NextTime) {
+        Haptic.select()
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            return answerNextTime(&d, pick)
         }
     }
 }

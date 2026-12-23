@@ -161,6 +161,8 @@ struct MapSheet: View {
 
     @ViewBuilder
     private func content(_ trip: Trip) -> some View {
+        // 地鐵班表在背景讀好了要重畫。下緣的合計（routeFooter）一樣
+        let _: Bool = store.subwayReady
         let h: HotelPt = hotelPt(store.s.settings, trip)
         let stops: [Stop] = stopsOf(trip)
         let legs: [Leg?] = dayLegs(trip, store.s.settings, day)
@@ -178,13 +180,14 @@ struct MapSheet: View {
 
     @ViewBuilder
     private func routeFooter(_ trip: Trip) -> some View {
+        let _: Bool = store.subwayReady
         DomyText(routeTotal(dayLegs(trip, store.s.settings, day)), .subheadline, weight: .semibold, numeric: true)
             .accessibilityIdentifier("route-total")
         askButton
     }
 
     private func legSection(_ rows: [RouteLeg]) -> some View {
-        DomySection(footer: "時間是手機照直線距離估的，出發前用 Naver 查。") {
+        DomySection(footer: "時間是手機估的：地鐵照班表，其他照直線距離。出發前用 Naver 查。") {
             ForEach(rows) { (row: RouteLeg) in
                 TextRow(row.title, note: row.note)
             }

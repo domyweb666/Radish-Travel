@@ -62,23 +62,25 @@ private struct AreaScore {
 
 /// closed 是休館判斷、parts 是時段判斷，平常照核對資料；測試會換成假的。
 /// visited 是以前去過的地點（代號 → 去過幾趟，visitedOf 從收起來的旅行算）。
-/// 空的就是第一次來：三星的優先。去過的往後排，真的沒別的可排才排，而且那一站會講
+/// 空的就是第一次來：三星的優先。去過的往後排，真的沒別的可排才排，而且那一站會講。
+/// avoid 是一定不排的地點代號，跟它同一組的也不排（重排一天、整趟重排留著的站用，見 ReplanDay.swift）
 func generate(
     _ d: TripDraft, _ base0: Settings, _ shuffle: Bool = false,
     _ rnd: () -> Double = { Double.random(in: 0..<1) },
     closed: @escaping ClosedCheck = closedByFacts, parts partCheck: @escaping PartCheck = partClosedByFacts,
-    visited: [String: Int] = [:]
+    visited: [String: Int] = [:], avoid: Set<String> = []
 ) -> Trip {
     // 裡面有好幾個小函式都要用到 rnd，所以先讓它在這個呼叫期間可以被帶著走
     let out: Trip = withoutActuallyEscaping(rnd) { r in
-        generateBody(d, base0, shuffle, r, closed, partCheck, visited)
+        generateBody(d, base0, shuffle, r, closed, partCheck, visited, avoid)
     }
     return out
 }
 
 private func generateBody(
     _ d: TripDraft, _ base0: Settings, _ shuffle: Bool, _ rnd: @escaping () -> Double,
-    _ closed: @escaping ClosedCheck, _ partCheck: @escaping PartCheck, _ visited: [String: Int]
+    _ closed: @escaping ClosedCheck, _ partCheck: @escaping PartCheck, _ visited: [String: Int],
+    _ avoid: Set<String>
 ) -> Trip {
     let st: Settings = tripSettings(base0, d.tweaks)
     let w: [Cat: Int] = planWeights(st)
@@ -90,7 +92,9 @@ private func generateBody(
     // 這趟有要慶祝的事：中間挑一天晚餐排精緻餐廳
     let hasTreat: Bool = d.tweaks?.contains(.treat) == true
     let treatDay: Int = hasTreat ? Int((Double(d.days) / 2).rounded(.up)) : 0
-    var used: Set<String> = []
+    var used: Set<String> = avoid
+    // 一定不排的那幾組。晚餐、長行程放寬同一組的時候也不放寬這幾組
+    let avoidGroup: Set<String> = Set<String>(avoid.map { (id: String) -> String in placeGroup(id) })
     let pace: Pace = st.pace
     let base: AreaKey = areaKey(d.base ?? st.base)
     let wantRest: Bool = st.purposes.contains(.rest)
@@ -135,6 +139,7 @@ private func generateBody(
     /// 這趟排過了，或排過同一組的另一間。同一間不管怎樣都不排第二次
     func taken(_ p: Place) -> Bool {
         if used.contains(p.id) { return true }
+        if !avoidGroup.isEmpty && avoidGroup.contains(placeGroup(p.id)) { return true }
         return !sameGroupOK && usedGroup.contains(placeGroup(p.id))
     }
     /// 這一帶這天還有沒有這種大小的地方可以排
@@ -195,7 +200,7 @@ private func generateBody(
         var sum: Double = 0
         var count: Int = 0
         var mainStar: Double = 0
-        for p in PLACES where p.a == a && fits(p) && visited[p.id] == nil {
+        for p in PLACES where p.a == a && fits(p) && visited[p.id] == nil && !avoid.contains(p.id) {
             sum += score(p)
             count += 1
             if p.s == .L { mainStar = max(mainStar, starBonus(starOf(p), firstTime: firstTime)) }
@@ -467,6 +472,6 @@ private func generateBody(
     return Trip(
         tweaks: d.tweaks, city: d.city, base: d.base, stayName: d.stayName, name: d.name, cover: d.cover,
         start: d.start, days: d.days, arrive: d.arrive, leave: d.leave, people: d.people,
-        slots: slots, flight: 0, spend: nil, rate: nil, kind: d.kind
+        slots: slots, flight: 0, spend: nil, rate: nil, kind: d.kind, staySpot: d.staySpot
     )
 }

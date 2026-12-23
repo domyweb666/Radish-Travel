@@ -29,6 +29,10 @@ enum SheetReq: Identifiable, Hashable {
     case more(day: Int)
     /// 這趟的回顧（Components/HarvestSheet.swift）。id 是收起來的那一趟；fresh 是剛按收起來打開的
     case harvest(id: String, fresh: Bool)
+    /// 傳給旅伴看
+    case shareTrip
+    /// 貼上別處排好的行程。day 是從哪一天打開的
+    case pasteTrip(day: Int)
 
     var id: String {
         switch self {
@@ -41,6 +45,8 @@ enum SheetReq: Identifiable, Hashable {
         case .settings: return "settings"
         case .more(let day): return "more-\(day)"
         case .harvest(let id, _): return "harvest-\(id)"
+        case .shareTrip: return "share-trip"
+        case .pasteTrip(let day): return "paste-trip-\(day)"
         }
     }
 }
@@ -83,6 +89,10 @@ struct SheetRouter: View {
             MoreSheet(day: day)
         case .harvest(let id, let fresh):
             HarvestSheet(id: id, fresh: fresh)
+        case .shareTrip:
+            ShareTripSheet()
+        case .pasteTrip(let day):
+            PasteTripSheet(day: day)
         }
     }
 }

@@ -42,7 +42,7 @@ final class SceneCheckUITests: SceneUITestCase {
         XCTAssertTrue(has("check-next"), "最上面那張卡沒有寫先辦哪幾件")
         XCTAssertTrue(has("prep-remind"), "沒有「到時候提醒我」的開關")
         checkShots("檢查這趟-要先訂的", 5)
-        // 電子入境卡下面接官方頁
+        // 電子入境卡下面接官方頁；官網停用、填紙本的那段時間是維護公告，同一個識別碼
         bring("check-link-c1")
         pause()
         shot("檢查這趟-入境卡官方頁")

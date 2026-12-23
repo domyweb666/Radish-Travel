@@ -192,6 +192,14 @@ extension SceneUITestCase {
         bring(id, inSheet: inSheet, file: file, line: line).tap()
     }
 
+    /// 用「更多 → 復原上一步」復原，只能在這趟分頁用。提示條的「復原」只留 8 秒，CI 上看完畫面、截完圖常常就過了；
+    /// 這一列不會過時，跟提示條按的是同一個 store.undo()
+    func undoFromMore(file: StaticString = #filePath, line: UInt = #line) {
+        toTop()
+        see("open-more", file: file, line: line).tap()
+        tapId("more-undo", inSheet: true, file: file, line: line)
+    }
+
     /// 等一下，看那個識別碼在不在。不在不算錯
     func has(_ id: String, _ seconds: TimeInterval = 4) -> Bool {
         return byId(id).waitForExistence(timeout: seconds)

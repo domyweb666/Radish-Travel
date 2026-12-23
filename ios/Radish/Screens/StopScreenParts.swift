@@ -94,8 +94,8 @@ struct StopHeader: View {
                 if book {
                     Tag("要先訂", tone: .accent)
                 }
-                if it.ai == true {
-                    Tag("AI 加的・未核對", tone: .warn)
+                if let word = aiTag(it) {
+                    Tag(word, tone: .warn)
                 }
                 if it.mine == true {
                     Tag("自己加的")
@@ -113,20 +113,58 @@ struct StopHeader: View {
 
 // MARK: - 今天這站
 
-/// 從上一站（第一站是從住的地方）過來怎麼去、大概多久：「從仁寺洞街・地鐵或公車・15 分鐘（估）」，跟下一站卡同一句。
-/// 手機算的，一律帶（估）。這一站沒有位置（自己加的、還沒查它在哪）就沒有這一行
-func stopLegLine(_ trip: Trip, _ base: Settings, _ found: Found) -> String? {
-    if found.it.lat == nil || found.it.lng == nil { return nil }
-    let stopId: String = found.it.id
-    let day: Int = found.s.day
-    let all: [Found] = dayStops(trip, day)
-    guard let at = all.firstIndex(where: { (x: Found) -> Bool in x.it.id == stopId }) else { return nil }
-    let legs: [Leg?] = dayLegs(trip, base, day)
-    let from: String = at == 0 ? "住的地方" : all[at - 1].it.n
-    if at < legs.count, let l = legs[at] {
-        return "從\(from)・\(l.mode)・\(l.min) 分鐘（估）"
+/// 從上一站（第一站是從住的地方）過來怎麼去、大概多久：「從仁寺洞街・3 號線 2 站，約 20 分（估）」，跟下一站卡同一句。
+/// 手機算的，一律帶（估）。搭地鐵的整行能按，點開看哪站上、哪站轉、哪站下；下面收著也看得到末班（晚上、回住處才有）。
+/// 規則在 RadishCore/StopWay.swift
+struct StopWayRow: View {
+    let way: StopWay
+    var tone: TextTone = .primary
+    @State private var open: Bool = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.Space.s1) {
+            if way.steps.isEmpty {
+                DomyText(way.line, .subheadline, tone: tone)
+                    .accessibilityIdentifier(way.home ? "stop-back" : "stop-leg")
+            } else {
+                head
+            }
+            ForEach(way.tips, id: \.self) { (tip: String) in
+                DomyText(tip, .footnote, tone: .secondary)
+            }
+            if open {
+                ForEach(Array(way.steps.enumerated()), id: \.offset) { i, step in
+                    DomyText(step, .footnote, tone: .secondary)
+                        .accessibilityIdentifier("\(way.home ? "stop-back" : "stop-leg")-step-\(i)")
+                }
+            }
+        }
+        .fillLeading()
     }
-    return "從\(from)過去的距離不明，到時候查地圖"
+
+    private var head: some View {
+        Button {
+            withAnimation(Motion.expand) {
+                open.toggle()
+            }
+        } label: {
+            HStack(spacing: T.Space.s3) {
+                DomyText(way.line, .subheadline, tone: tone)
+                    .fillLeading()
+                DomyText(open ? "收起" : "怎麼搭", .subheadline, tone: .strong, lines: 1)
+                    .fixedSize()
+            }
+            .frame(minHeight: T.Size.touch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(way.line)
+        .accessibilityValue(open ? "已展開" : "收起來了")
+        .accessibilityHint(open ? "收起來" : "看哪站上、哪站轉、哪站下")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier(way.home ? "stop-back" : "stop-leg")
+    }
 }
 
 /// 排在今天、還沒拔的站，最上面那一行下面先放這一塊：一行交通、給司機看、用 Naver 找路、去過了拔起來；
@@ -148,10 +186,7 @@ struct StopTodayBlock: View {
         let eats: Bool = it.c == .eat || it.c == .cafe
         Card {
             FieldLabel("今天這站")
-            if let leg = stopLegLine(trip, store.s.settings, found) {
-                DomyText(leg, .subheadline)
-                    .accessibilityIdentifier("stop-leg")
-            }
+            StopWayRows(trip: trip, found: found)
             if !it.kr.isEmpty || (it.lat != nil && it.lng != nil) {
                 StopRouteButtons(it: it, onDriver: onDriver)
             }
@@ -167,18 +202,34 @@ struct StopTodayBlock: View {
     }
 }
 
+/// 怎麼來；這天最後一站再一行搭地鐵回住的地方。沒有位置的站什麼都不畫
+struct StopWayRows: View {
+    @Environment(AppStore.self) private var store
+    let trip: Trip
+    let found: Found
+    var tone: TextTone = .primary
+
+    /// 讀 subwayReady：地鐵班表在背景讀好了要重畫
+    private var ways: [StopWay] {
+        _ = store.subwayReady
+        return stopWays(trip, store.s.settings, found)
+    }
+
+    var body: some View {
+        ForEach(ways, id: \.home) { (way: StopWay) in
+            StopWayRow(way: way, tone: tone)
+        }
+    }
+}
+
 /// 不是今天的站：找路兩顆上面那一行交通
 struct StopLegText: View {
-    @Environment(AppStore.self) private var store
     let trip: Trip
     let found: Found
 
     var body: some View {
-        if let leg = stopLegLine(trip, store.s.settings, found) {
-            DomyText(leg, .subheadline, tone: .secondary)
-                .padding(.horizontal, T.Space.s1)
-                .accessibilityIdentifier("stop-leg")
-        }
+        StopWayRows(trip: trip, found: found, tone: .secondary)
+            .padding(.horizontal, T.Space.s1)
     }
 }
 
@@ -541,6 +592,7 @@ struct StopEditBlock: View {
                     )
                     .accessibilityIdentifier("stop-pull")
                 }
+                StopLockRow(it: it)
             }
         } else {
             DomyButton("按錯了，這站還沒去", variant: .plain, fullWidth: true) {
@@ -626,7 +678,7 @@ struct StopSwapPane: View {
         guard let index = all.firstIndex(where: { (x: Found) -> Bool in x.it.id == stopId }) else { return nil }
         let st: Settings = tripSettings(store.s.settings, trip.tweaks)
         let from: GeoPt = index == 0 ? GeoPt(hotelPt(st, trip)) : GeoPt(all[index - 1].it)
-        guard let way = leg(from, GeoPt(p), st) else { return nil }
+        guard let way = tripLeg(trip, st, at.day, at.part, from, GeoPt(p)) else { return nil }
         return "\(index == 0 ? "離住的地方" : "離上一站")約 \(way.min) 分鐘（估）"
     }
 

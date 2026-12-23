@@ -261,11 +261,11 @@ private func openSaleText(_ b: BookInfo, _ c: Cat, _ visit: String?, _ today: St
     guard let sale = bookOpen(b, visit) else { return nil }
     if let at = sale.at, let minutes = bookMinutes(at), let taiwan = koreaToTaiwan(sale.on, at) {
         if koreaSeconds(sale.on, minutes) <= now.timeIntervalSince1970 { return bookWords(c).opened }
-        return "\(fmtDay(taiwan.on))\(taiwan.at)（台灣時間）"
+        return "\(fmtDayFar(taiwan.on, today: today))\(taiwan.at)（台灣時間）"
     }
     // 沒寫幾點：過了那天才算已經開賣
     if sale.on < today { return bookWords(c).opened }
-    return "\(fmtDay(sale.on))，幾點還不知道"
+    return "\(fmtDayFar(sale.on, today: today))，幾點還不知道"
 }
 
 /// 「，9:00（台灣時間）」。韓國時間換成台灣的，跨到前一天的就照韓國時間寫
@@ -295,7 +295,7 @@ private func decideText(_ b: BookInfo, _ visit: String?, _ today: String) -> Str
     if let visit {
         guard let on = bookDecide(b, visit) else { return nil }
         let tail: String = on >= today ? "，到這天還能免費取消" : "，免費取消的期限過了"
-        return fmtDay(on) + tail
+        return fmtDayFar(on, today: today) + tail
     }
     guard let days = b.decideDays, days >= 0 else { return nil }
     return (days == 0 ? "去的當天" : "去的 \(days) 天前") + "，到那天還能免費取消"
@@ -435,8 +435,8 @@ private struct StopBookSection: View {
     @State private var showing: Bool = false
 
     var body: some View {
-        let lines: [FactLine] = bookLines(book, c, visit, store.today, Date())
-        let more: [FactLine] = bookMoreLines(book, visit, store.today)
+        let lines: [FactLine] = bookLines(book, c, visit, store.tripToday, store.tripNowDate)
+        let more: [FactLine] = bookMoreLines(book, visit, store.tripToday)
         let url: URL? = webURL(book?.url)
         let phone: String? = book.flatMap { (b: BookInfo) -> String? in stopBookPhone(b.how) }
         DomySection("怎麼訂") {
@@ -657,22 +657,23 @@ struct StopBookCard: View {
 
     /// 還沒開賣的那一句（「12/2（三）9:00（台灣時間）」）。開賣了、網路已經停賣、去的那天到了都是 nil
     private func saleLine(_ b: BookInfo, _ opened: Bool) -> String? {
-        if opened || store.today >= visit { return nil }
-        if let until = bookOnlineUntil(b, visit), until < store.today { return nil }
-        guard let text = openSaleText(b, it.c, visit, store.today, Date()) else { return nil }
+        if opened || store.tripToday >= visit { return nil }
+        if let until = bookOnlineUntil(b, visit), until < store.tripToday { return nil }
+        guard let text = openSaleText(b, it.c, visit, store.tripToday, store.tripNowDate) else { return nil }
         return text == bookWords(it.c).opened ? nil : text
     }
 
     private func card(_ b: BookInfo) -> some View {
         let words: BookWords = bookWords(it.c)
-        let opened: Bool = bookOnSale(b, visit, store.today, Date())
+        let opened: Bool = bookOnSale(b, visit, store.tripToday, store.tripNowDate)
         let sale: String? = saleLine(b, opened)
         // 去的就是今天：過了現場起賣的時間，那句要換
         let minute: Int? = store.phase.map { (p: Phase) -> Int in clockAt(chatClock(p)) }
-        let online: String? = bookOnlineSay(b, visit, store.today, at: minute)
+        let online: String? = bookOnlineSay(
+            b, visit, store.tripToday, at: minute, last: dayOpen(it.id, visit)?.last ?? [])
         // 網路賣到哪天、現場幾點賣上面那列講過了，方法不再講一次
         let how: String = online == nil ? b.how : (b.howOnline ?? b.how)
-        let more: [FactLine] = bookMoreLines(b, visit, store.today, foreigner: false)
+        let more: [FactLine] = bookMoreLines(b, visit, store.tripToday, foreigner: false)
         let url: URL? = webURL(b.url)
         let phone: String? = stopBookPhone(b.how)
         return DomySection("怎麼訂") {

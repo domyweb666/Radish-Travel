@@ -7,7 +7,7 @@ import Foundation
 /// 箱子裡那樣東西畫哪個圖示
 enum SuitcaseKind: String, CaseIterable, Sendable {
     case ticket, meal
-    case card, passport, sim, insurance, money, transit, map, mail
+    case card, passport, sim, insurance, money, transit, map, mail, taxi
     case plug, battery, medicine, clothes
     /// 清單以後多了一條、還沒配圖示的
     case other
@@ -32,7 +32,8 @@ struct Suitcase: Equatable, Sendable {
     var allDone: Bool
 }
 
-/// 照這趟和打的勾算出箱子。件數的算法跟 checkLeft 一樣：只是說明的那條（checkInfoOnly）不算。
+/// 照這趟和打的勾算出箱子。件數的算法跟 checkLeft 一樣：只是說明的那條（checkInfoOnly）不算，
+/// 入境卡要填紙本的那段時間，以前打的勾也不放進來。
 /// list 是檢查表，平常用資料包的，測試可以換掉
 func suitcaseOf(
     _ trip: Trip, _ checks: [String: Bool], _ c: SeoulChecked = SeoulChecked.shared,
@@ -110,6 +111,7 @@ private func suitcaseLook(_ r: CheckItem) -> (name: String, kind: SuitcaseKind) 
     case "c11": return (name: "確認信", kind: .mail)
     case "c12": return (name: "常用藥", kind: .medicine)
     case "c13": return (name: "衣服", kind: .clothes)
+    case "c14": return (name: "Kakao T", kind: .taxi)
     default:
         let marks: CharacterSet = CharacterSet(charactersIn: "：，。、（")
         let head: String = r.text.components(separatedBy: marks).first ?? r.text

@@ -187,7 +187,7 @@ struct TripScreen: View {
         return true
     }
 
-    /// 一天：第 N 天・日期，這天有站不開的那一塊，這一天的清單，下面加一站、這天附近還有什麼，最後一列是下一天
+    /// 一天：第 N 天・日期，排太滿的那一句，這天有站不開的那一塊，這一天的清單，下面加一站、這天附近還有什麼，最後一列是下一天
     private func dayBlock(_ trip: Trip, _ d: Int) -> some View {
         let canAdd: Bool = canEditDay(d) && !dayOnRoad(trip, d)
         // 今天的附近在今日分頁的下一站卡下面，這裡只放別天的
@@ -196,6 +196,11 @@ struct TripScreen: View {
         let seen: Trip = flip.shown(trip, d)
         return VStack(alignment: .leading, spacing: T.Space.s3) {
             TripDayHead(trip: trip, day: d, today: today)
+            FestivalLine(day: d)
+            if let full = dayFullLine(seen, d, store.phase) {
+                DomyText(full, .subheadline, tone: .secondary)
+                    .accessibilityIdentifier("day-full-\(d)")
+            }
             DayFixBanner(trip: seen, day: d)
             TripDayCard(trip: seen, day: d, frames: frames, flip: flip)
             if canAdd || canNear {

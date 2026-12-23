@@ -1,6 +1,6 @@
 // 這一天的路線「請 AI 提一個改法」（S12，線框 A8）的規則測試：手機算的改法、AI 的改法先在複本上試套、
 // 動到別天要擋掉、省不到 5 分鐘不給。iOS 版才有，mobile/tests/ 沒有對應的。
-// 分鐘數照 Plan.swift 的 leg（直線距離加三成），住的地方是預設的明洞。
+// 分鐘數照 Plan.swift 的 dayLegs（地鐵照班表，其他照直線），住的地方是預設的明洞。重產 subway.json 之後省幾分鐘可能會變。
 import XCTest
 
 @testable import RadishCore
@@ -67,8 +67,8 @@ final class RouteSuggestTests: XCTestCase {
     }
 
     func test手機算的_省不到5分鐘就不給_AI提的有比較省就給() throws {
-        // 這三站怎麼排最多只省 4 分鐘（估）
-        let t: Trip = try routeTrip(am: [routeStop("南大門市場")], pm: [routeStop("廣藏市場")], eve: [routeStop("N 首爾塔")])
+        // 這三站怎麼排最多只省 3 分鐘（估），下午晚上對調就是省 3 分的那個
+        let t: Trip = try routeTrip(am: [routeStop("明洞逛街")], pm: [routeStop("首爾林")], eve: [routeStop("益善洞韓屋巷")])
         let st: Settings = defaultSettings()
         guard case .smooth = routePhone(t, st, 1, nil) else { return XCTFail("省不到 \(ROUTE_MIN_SAVE) 分鐘，不該給") }
 
@@ -176,6 +176,19 @@ final class RouteSuggestTests: XCTestCase {
         }
         XCTAssertTrue(prompt.contains("{\"reply\":"), "回覆格式沿用 {reply, ops}")
         XCTAssertTrue(prompt.contains("（估）"))
+    }
+
+    /// 每一段的公里和分鐘從飯店算起，幾段合起來推得出飯店在哪：送給 AI 的跟沒查到位置時一字不差
+    func test提示詞的距離從那一帶算_推不出飯店位置() throws {
+        let plain: Trip = try detourTrip()
+        var t: Trip = plain
+        t.staySpot = StaySpot(name: "測試旅館", kr: "서울 어딘가", lat: 37.6512, lng: 127.0771, link: nil)
+        let st: Settings = defaultSettings()
+        XCTAssertNotEqual(routeMinutes(t, st, 1), routeMinutes(plain, st, 1), "手機上算的要照精準位置")
+        XCTAssertEqual(routePrompt(t, st, 1), routePrompt(plain, st, 1))
+        // 地鐵哪條線、哪一站也不送：一樣推得出住哪，提示詞裡講的是直線估的
+        XCTAssertFalse(routePrompt(t, st, 1).contains("號線"))
+        XCTAssertTrue(dayLegs(t, st, 1).contains { (l: Leg?) -> Bool in l?.sub != nil }, "畫面上是照班表的")
     }
 
     /// 2026-12-15：自己加的站不算主要景點（isBig）。舊存檔裡存成大站的，給 AI 看也寫小地方

@@ -109,19 +109,23 @@ func bookOnSale(_ b: BookInfo, _ visit: String, _ today: String, _ now: Date?) -
 
 /// 網路票那一句：「網路票賣到今天」「網路票賣到 11/26（四）」「網路票已經停賣」，
 /// 有現場票再接「；明天當地 9:00 也有現場票」。資料沒分網路和現場的是 nil。
-/// at 是今天的第幾分鐘：去的那天過了起賣時間，改寫「現場票 9:00 起賣，還有沒有要到現場問」。沒給就不看幾點
-func bookOnlineSay(_ b: BookInfo, _ visit: String, _ today: String, at: Int? = nil) -> String? {
+/// at 是今天的第幾分鐘：去的那天過了起賣時間，改寫「現場票 9:00 起賣，還有沒有要到現場問」。沒給就不看幾點。
+/// last 是那天的最後入場那幾句（DayOpen.last）：寫的末場已經過了，就不叫人去問現場票
+func bookOnlineSay(
+    _ b: BookInfo, _ visit: String, _ today: String, at: Int? = nil, last: [String] = []
+) -> String? {
     guard let until = bookOnlineUntil(b, visit) else { return nil }
     let line: String
     if until == today {
         line = "網路票賣到今天"
     } else if until > today {
-        line = "網路票賣到 \(fmtDay(until))"
+        line = "網路票賣到 \(fmtDayFar(until, today: today))"
     } else {
         line = "網路票已經停賣"
     }
     guard today <= visit, let text = b.onsiteAt, let minutes = bookMinutes(text) else { return line }
     if visit == today, let clock = at, clock >= minutes {
+        if last.contains(where: { (x: String) -> Bool in lastShowPassed(x, clock) }) { return line }
         return "\(line)；現場票 \(bookClock(minutes)) 起賣，還有沒有要到現場問"
     }
     let when: String

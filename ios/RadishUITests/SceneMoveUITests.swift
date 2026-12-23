@@ -94,6 +94,20 @@ final class SceneMoveUITests: SceneUITestCase {
         shot("順路清單-排進這一天-復原之後")
     }
 
+    func test25深色大字的順路清單() {
+        openScene(
+            "pool",
+            ["-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        toTop()
+        bring("open-more").tap()
+        bring("pool-remove-0", inSheet: true)
+        pause()
+        shot("深色大字-順路清單")
+        bring("pool-remove-2", inSheet: true)
+        pause()
+        shot("深色大字-順路清單-往下捲")
+    }
+
     /* ---------- 更多：這一天那組在前、這趟那組在後 ---------- */
 
     func test63更多的排法() {

@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>選牌排首爾</title>
+<meta name="claude:search" content="用選牌的方式排首爾自由行。每輪看三張地點牌留一張，五輪之後自動把整趟排完，可以換站、重來、複製行程。橘色底、白色牌卡，每張牌有手繪風的場景圖。行程規劃小遊戲的試玩稿。">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ff9a3d,#221710);--on:light-dark(#3a1a04,#f7e6d8);--card:light-dark(#fff,#33261d);--ink:light-dark(#1d1d1f,#f5f5f7);--sub:light-dark(#66605a,#b9aea5);--cell:light-dark(#f8e2d2,#46301f);--btn:light-dark(#3a1a04,#ff9a3d);--onbtn:light-dark(#fff,#3a1a04);--hot:light-dark(#b5501b,#f0a064);--road:light-dark(#efebe3,#29201a);--line:light-dark(#e5d6c8,#544235)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--on);font:16px/1.5 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+#app{max-width:520px;margin:auto;padding:16px 16px 32px}
+h1{font-size:34px;line-height:1.15;margin:0 0 12px;font-weight:900;text-wrap:balance}
+h2{font-size:24px;line-height:1.2;margin:0;font-weight:900}
+h3{font-size:18px;margin:0;font-weight:800}
+p{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+.go{width:100%;min-height:54px;border-radius:16px;background:var(--btn);color:var(--onbtn);font-weight:800;font-size:18px}
+.go:disabled{opacity:.45;cursor:default}
+.go:not(:disabled):active,.card:active{scale:.97}
+.txt{font-weight:700;padding:0 8px;text-decoration:underline;text-underline-offset:4px}
+.hand+.info{margin-top:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.panel{background:var(--card);color:var(--ink);border-radius:20px;padding:16px}
+.sm{font-size:14px}.sub{color:var(--sub)}
+svg{display:block;width:100%;height:100%}
+
+.fan{position:relative;height:200px;margin:12px 0 20px}
+.fan .card{position:absolute;left:50%;top:14px;width:132px;margin-left:-66px;transform-origin:50% 130%;box-shadow:0 5px 0 #3a1a0433}
+.pick{display:flex;gap:8px;flex-wrap:wrap;border:0;padding:0;margin:0 0 16px}
+.pick legend{font-weight:700;padding:0;margin-bottom:8px}
+.pick label{flex:1 1 60px;position:relative}
+.pick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.pick span{display:grid;place-items:center;min-height:46px;border-radius:12px;background:var(--cell);font-weight:700}
+.pick :checked+span{background:var(--btn);color:var(--onbtn)}
+.pick :focus-visible+span{outline:3px solid var(--hot);outline-offset:2px}
+.date{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;margin-bottom:16px}
+.date input{font-size:16px;min-height:46px;border:0;border-radius:12px;background:var(--cell);padding:0 12px}
+
+.board{display:grid;grid-template-columns:36px repeat(var(--n),minmax(0,1fr));gap:5px;padding:10px;margin:10px 0 16px}
+.board b{font-size:13px;text-align:center;align-self:center;font-weight:700;color:var(--sub)}
+.cell .art{height:100%}
+.cell{height:42px;border-radius:9px;background:var(--cell);overflow:hidden;position:relative}
+.cell.road{background:var(--road);display:grid;place-items:center;font-size:13px;color:var(--sub);line-height:1.15;text-align:center}
+.cell.two{grid-row:span 2;height:auto}
+.cell.new{outline:3px solid var(--hot);outline-offset:0}
+
+.hand{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0 12px}
+.card{display:flex;flex-direction:column;background:var(--card);color:var(--ink);border-radius:14px;padding:5px;text-align:left;transition:transform .22s cubic-bezier(.2,1.4,.4,1),opacity .2s,scale .1s;box-shadow:0 4px 0 #3a1a0426}
+.card .art{aspect-ratio:1/1.02;border-radius:10px;overflow:hidden;width:100%}
+.card strong{font-size:15px;line-height:1.25;padding:7px 4px 2px;min-height:46px;display:block;overflow-wrap:anywhere}
+.card small{font-size:13px;color:var(--sub);padding:0 4px 4px}
+.hand .card[aria-pressed=true]{transform:translateY(-10px);box-shadow:0 0 0 4px var(--btn),0 14px 0 #3a1a0426}
+.hand.sel .card[aria-pressed=false]{opacity:.72}
+.hand.deal .card{animation:deal .38s cubic-bezier(.2,.9,.3,1.1) backwards}
+.hand.deal .card:nth-child(2){animation-delay:.08s}.hand.deal .card:nth-child(3){animation-delay:.16s}
+@keyframes deal{from{transform:translate(0,120px) rotate(9deg);opacity:0}}
+.info{min-height:92px;margin-bottom:12px;padding:10px 14px}
+.info .where{font-weight:800;color:var(--hot)}
+.fly{position:fixed;z-index:9;border-radius:12px;overflow:hidden;pointer-events:none}
+
+.days{display:grid;gap:12px;margin:16px 0}
+.stop{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.stop:first-of-type{border:0}
+.stop .art,.stop .no{width:52px;height:52px;border-radius:10px;overflow:hidden;background:var(--cell)}
+.stop strong{display:block;line-height:1.3}
+.stop button{font-weight:700;color:var(--hot);padding:0 8px;min-width:44px}
+.tag{font-weight:800;color:var(--hot)}
+dialog{border:0;padding:20px 16px;background:var(--bg);color:var(--on);width:min(520px,100%);max-width:none;margin:auto auto 0;border-radius:24px 24px 0 0;max-height:92dvh}
+dialog::backdrop{background:#0008}
+.end{display:grid;gap:10px;margin-top:16px}
+@media(max-height:700px){.cell{height:36px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app" aria-live="off"></main>
+<dialog id="sheet" aria-label="換一站"></dialog>
+<script>
+{
+const D={"area":{"A":"鐘路・景福宮","B":"仁寺洞・益善洞","C":"明洞・南山","D":"弘大・延南・望遠","E":"聖水・首爾林","F":"蠶室","G":"江南・COEX","H":"汝矣島・漢江","I":"東大門・清溪川","K":"龍山・梨泰院","J":"首爾近郊（當日來回）"},"adj":{"A":["B","C"],"B":["A","I","C"],"C":["B","I","K"],"D":["H"],"E":["I","F"],"F":["E","G"],"G":["F","H"],"H":["D","G","K"],"I":["B","C","E"],"K":["C","H"],"J":[]},"hotel":{"C":"明洞","D":"弘大","G":"江南","I":"東大門"},"cat":{"eat":"吃吃喝喝","shop":"逛街購物","fun":"遊樂設施與體驗","sight":"古蹟與地標","art":"博物館美術館","nature":"公園散步","cafe":"咖啡廳","night":"夜生活","kpop":"追星"},"places":[{"id":"p0","n":"景福宮","a":"A","s":"L","c":"sight","fee":70,"star":3,"tip":"要買票；有固定休館日，去之前查官網","parts":["am","pm"],"closed":[2]},{"id":"p1","n":"國立現代美術館 首爾館","a":"A","s":"L","c":"art","fee":120,"star":2,"tip":"部分展覽要買票","parts":["am","pm"],"partsOn":{"3":["am","pm","eve"],"6":["am","pm","eve"]}},{"id":"p2","n":"北村韓屋村","a":"A","s":"S","c":"sight","star":3,"tip":"是住宅區，講話小聲","parts":["am","pm"]},{"id":"p3","n":"通仁市場","a":"A","s":"S","c":"eat","ic":"market","f":"street","star":2,"tip":"帶一點現金","parts":["am","pm","eve"]},{"id":"p6","n":"昌德宮與後苑","a":"B","s":"L","c":"sight","fee":180,"b":true,"star":2,"tip":"後苑有名額限制，要先上網訂；有固定休館日","parts":["am","pm"],"closed":[1]},{"id":"p7","n":"益善洞韓屋巷","a":"B","s":"S","c":"cafe","star":2,"tip":"假日人多"},{"id":"p8","n":"仁寺洞街","a":"B","s":"S","c":"shop","star":3},{"id":"p9","n":"廣藏市場","a":"B","s":"S","c":"eat","ic":"market","f":"street","star":3,"tip":"人多，先問價錢再點","parts":["am","pm","eve"]},{"id":"p10","n":"明洞逛街","a":"C","s":"S","c":"shop","star":3},{"id":"p11","n":"N 首爾塔","a":"C","s":"S","c":"sight","ic":"view","fee":670,"star":3,"tip":"展望台要買票；晚上去看夜景","parts":["am","pm","eve"]},{"id":"p12","n":"南大門市場","a":"C","s":"S","c":"eat","ic":"market","f":"street","star":2,"tip":"帶一點現金","parts":["am","pm","eve"]},{"id":"p17","n":"弘大商圈","a":"D","s":"S","c":"shop","star":3,"tip":"紅路 R1 在弘大入口站 9 號出口走 220 公尺的地方，有市集和街頭表演"},{"id":"p18","n":"延南洞咖啡街","a":"D","s":"S","c":"cafe","star":2},{"id":"p19","n":"望遠市場","a":"D","s":"S","c":"eat","ic":"market","f":"street","star":1,"parts":["am","pm","eve"]},{"id":"p21","n":"弘大的夜晚","a":"D","s":"S","c":"night","star":2},{"id":"p23","n":"聖水洞","a":"E","s":"S","c":"shop","star":2,"tip":"快閃店多，熱門的要排隊"},{"id":"p24","n":"聖水洞咖啡廳","a":"E","s":"S","c":"cafe","star":2},{"id":"p25","n":"首爾林","a":"E","s":"S","c":"nature","star":1,"tip":"生態林等部分設施有自己的開放時間，晚上去先確認。首爾林站 4 號出口走約 2 分鐘","parts":["am","pm","eve"]},{"id":"p28","n":"Seoul Sky 展望台","a":"F","s":"S","c":"sight","ic":"view","fee":700,"star":2,"tip":"要買票","parts":["am","pm","eve"]},{"id":"p29","n":"石村湖散步","a":"F","s":"S","c":"nature","star":1,"tip":"東湖西湖的燈飾到 2027/2/28，每天 17:30 到 22:30 亮燈，時間會看日落和現場調整","parts":["am","pm","eve"]},{"id":"p31","n":"星空圖書館","a":"G","s":"S","c":"sight","star":2,"parts":["am","pm","eve"]},{"id":"p32","n":"狎鷗亭羅德奧","a":"G","s":"S","c":"shop","star":1},{"id":"p36","n":"汝矣島漢江公園","a":"H","s":"S","c":"nature","star":2,"tip":"可以買泡麵坐著吃","parts":["am","pm","eve"]},{"id":"p37","n":"The Hyundai Seoul","a":"H","s":"S","c":"shop","star":2,"tip":"每個月的公休日不一樣，去之前看現代百貨官網","parts":["am","pm","eve"]},{"id":"p38","n":"漢江遊船","a":"H","s":"S","c":"fun","ic":"boat","fee":450,"star":2,"tip":"要買票，班次先查"},{"id":"p39","n":"東大門設計廣場 DDP","a":"I","s":"S","c":"art","star":3,"tip":"展覽館的時間跟著各個展走，看展要先查那個展","parts":["am","pm","eve"]},{"id":"p40","n":"清溪川散步","a":"I","s":"S","c":"nature","star":2,"tip":"大雨特報時會封河邊步道","parts":["am","pm","eve"]},{"id":"p41","n":"東大門商場","a":"I","s":"S","c":"shop","star":2,"tip":"有些商場很晚才開"},{"id":"p42","n":"一隻雞街","a":"I","s":"S","c":"eat","f":"local","star":2},{"id":"p43","n":"乙支路啤酒巷","a":"I","s":"S","c":"night","star":1,"tip":"2026 年 4 月有周邊施工的紀錄，巷子裡戶外座位變少，主要坐萬船 Hof 的室內和屋頂","parts":["pm","eve"]},{"id":"p44","n":"國立中央博物館","a":"K","s":"L","c":"art","star":2,"tip":"常設展通常免費，特展要買票","parts":["am","pm"],"partsOn":{"3":["am","pm","eve"],"6":["am","pm","eve"]}},{"id":"p45","n":"戰爭紀念館","a":"K","s":"L","c":"art","star":1,"tip":"補強施工到 2026/12/28，部分展區可能不能進、動線可能改","parts":["am","pm"],"closed":[1]},{"id":"p46","n":"梨泰院・經理團路","a":"K","s":"S","c":"eat","f":"local","star":2},{"id":"p48","n":"梨泰院的酒吧","a":"K","s":"S","c":"night","star":1},{"id":"p49","n":"水原華城","a":"J","s":"L","c":"sight","fee":50,"star":2,"tip":"來回加逛要一整個白天","parts":["am","pm","eve"]},{"id":"p50","n":"愛寶樂園","a":"J","s":"L","c":"fun","fee":1500,"b":true,"star":2,"tip":"會用掉一整天"},{"id":"p51","n":"南怡島","a":"J","s":"L","c":"nature","fee":400,"star":2,"tip":"來回車程長","parts":["am","pm","eve"]},{"id":"p52","n":"明洞路邊攤","a":"C","s":"S","c":"eat","ic":"eat","f":"street","star":2,"tip":"多半收現金","parts":["eve"]},{"id":"p53","n":"鍾路 3 街布帳馬車街","a":"B","s":"S","c":"eat","ic":"eat","f":"street","star":1,"parts":["eve"]},{"id":"p54","n":"新堂洞炒年糕街","a":"I","s":"S","c":"eat","ic":"eat","f":"street","star":1},{"id":"p55","n":"首爾中央市場（新堂洞）","a":"I","s":"S","c":"eat","ic":"market","f":"street","star":1,"tip":"每月第三個週日休市是 2024 年報導寫的，各業種不同","parts":["am","pm","eve"]},{"id":"p56","n":"芳荑市場","a":"F","s":"S","c":"eat","ic":"market","f":"street","star":1,"tip":"每月第一、三個週二休，餐館各店自己決定","parts":["am","pm","eve"]},{"id":"p4a","n":"土俗村蔘雞湯","a":"A","s":"S","c":"eat","f":"local","tip":"有英文、日文、中文菜單","parts":["am","pm","eve"]},{"id":"p4b","n":"高麗蔘雞湯","a":"C","s":"S","c":"eat","f":"local","tip":"在地鐵市廳站 10 號出口旁，走路約 100 公尺","parts":["am","pm","eve"]},{"id":"p4c","n":"鍾路蔘雞湯","a":"B","s":"S","c":"eat","f":"local","tip":"在地鐵鐘閣站 4 號出口旁，走路約 120 公尺","parts":["pm","eve"],"closed":[0],"partsOn":{"6":["pm"]}},{"id":"p5a","n":"Oneday 韓服","a":"A","s":"S","c":"fun","fee":500,"tip":"挑衣服換裝約 30 到 40 分鐘，租借期間行李可以免費寄放","parts":["am","pm"]},{"id":"p5b","n":"韓服男 景福宮店","a":"A","s":"S","c":"fun","fee":500,"parts":["am","pm"]},{"id":"p14a","n":"亂打秀 明洞劇場","a":"C","s":"S","c":"night","ic":"fun","fee":1200,"b":true,"tip":"取票和現場買票從開演前 1 小時開始，遲到不一定進得去","parts":["pm","eve"],"partsOn":{"0":["pm"],"h":["pm"]}},{"id":"p14b","n":"塗鴉秀 The Painters 光化門場","a":"A","s":"S","c":"night","ic":"fun","fee":1200,"b":true,"tip":"售票處開演前 1 小時開，離西大門站 5 號出口走 6 分鐘","parts":["pm","eve"]},{"id":"p15a","n":"POCA SPOT 明洞店","a":"C","s":"S","c":"kpop","tip":"賣官方小卡；機台下單 16:00 前才能當天拿，拿貨時間先問店員","parts":["am","pm","eve"]},{"id":"p15b","n":"MUSIC KOREA 明洞 2 號店","a":"C","s":"S","c":"kpop","parts":["am","pm","eve"]},{"id":"p16a","n":"韓國之家韓定食","a":"C","s":"S","c":"eat","f":"famous","fee":1200,"b":true,"tip":"有宗教或過敏忌口，訂位時先說可以換部分菜。國定假日碰到週日、週一開不開，先打電話問","parts":["pm","eve"],"closed":[0,1]},{"id":"p16b","n":"無窮花（樂天飯店）","a":"C","s":"S","c":"eat","f":"famous","b":true},{"id":"p20a","n":"Atelier Hosoo 戒指工坊 弘大店","a":"D","s":"S","c":"fun","fee":800,"b":true,"tip":"做完要等 1 小時左右才能拿戒指","parts":["pm","eve"]},{"id":"p20b","n":"戒指大學 弘大本店","a":"D","s":"S","c":"fun","fee":800,"b":true,"tip":"體驗約 2 小時；週三開不開各平台寫的不一樣，訂之前先看訂票頁"},{"id":"p22a","n":"橋村炸雞 弘大店","a":"D","s":"S","c":"eat","f":"famous","fee":600,"parts":["pm","eve"]},{"id":"p22b","n":"bhc 炸雞 弘大店","a":"D","s":"S","c":"eat","f":"famous","fee":600,"tip":"店在 2 樓","parts":["pm","eve"]},{"id":"p26a","n":"大成排骨（聖水烤豬排骨）","a":"E","s":"S","c":"eat","f":"local","tip":"已經搬到上元一街的新址，舊地址不要去。有來源寫週日休，週日去之前先確認"},{"id":"p26b","n":"Kkubdang 聖水店（烤豬肉）","a":"E","s":"S","c":"eat","f":"local","tip":"有來源寫國定假日休息，假日去之前先確認","parts":["pm","eve"]},{"id":"p26c","n":"聖水 Noru（烤韓牛大腸）","a":"E","s":"S","c":"eat","f":"local","tip":"賣的是韓牛大腸、小腸這類內臟，不吃內臟的不要選","parts":["eve"]},{"id":"p30a","n":"真味屋雪濃湯","a":"F","s":"S","c":"eat","f":"local","tip":"1982 年開的牛骨湯店，政府選的百年店家","parts":["am","pm","eve"]},{"id":"p30b","n":"Omori 泡菜鍋 蠶室本店","a":"F","s":"S","c":"eat","f":"local","tip":"賣老泡菜鍋。營業時間各處寫的不一樣，太早或太晚去先確認"},{"id":"p30c","n":"古都食（松理團路烤豬肉）","a":"F","s":"S","c":"eat","f":"local","parts":["eve"],"partsOn":{"0":["pm","eve"],"5":["pm","eve"],"6":["pm","eve"]}},{"id":"p33a","n":"Jungsik 정식당（米其林兩星）","a":"G","s":"S","c":"eat","f":"fine","fee":8100,"b":true,"tip":"米其林指南現在列兩星。2 樓主廳 13 歲以上才能進","parts":["pm","eve"]},{"id":"p33b","n":"EVETT（米其林兩星）","a":"G","s":"S","c":"eat","f":"fine","fee":8100,"b":true,"tip":"米其林指南現在列兩星。遲到 30 分鐘以上可能進不去，訂金不退","parts":["eve"],"closed":[0,1],"partsOn":{"5":["pm","eve"],"6":["pm","eve"]}},{"id":"p33c","n":"Restaurant Allen（米其林兩星）","a":"G","s":"S","c":"eat","f":"fine","fee":9100,"b":true,"tip":"米其林指南現在列兩星，在 Centerfield EAST 2 樓","parts":["pm","eve"],"closed":[0,1],"partsOn":{"2":["eve"]}},{"id":"p34a","n":"三元花園（韓牛烤肉）","a":"G","s":"S","c":"eat","f":"famous","fee":1500,"b":true,"tip":"米其林指南 2026 有收錄。用包廂另收 30,000 韓元","parts":["pm","eve"]},{"id":"p34b","n":"Boreumsae（濟州黑牛烤肉）","a":"G","s":"S","c":"eat","f":"famous","fee":1500,"b":true,"tip":"米其林指南有收錄的烤肉店。15:00 到 17:00 有來源寫休息，這時段去先確認"},{"id":"p35a","n":"K-Star Road 江南娃娃","a":"G","s":"S","c":"kpop","tip":"狎鷗亭羅德奧站 2 號出口往清潭十字路口約 1 公里，有 17 隻江南娃娃，位置會換。SM、JYP 都已經搬離這一帶"},{"id":"p35b","n":"Ktown4u COEX","a":"G","s":"S","c":"kpop","tip":"在 COEX Artium 的 2 到 4 樓，買專輯和周邊，3 樓是舞蹈教室","parts":["pm","eve"]},{"id":"p35c","n":"KWANGYA SEOUL（SM 周邊店）","a":"E","s":"S","c":"kpop","tip":"SM 的官方周邊店。休息日公布在 Instagram kwangya_seoul，農曆年和中秋有來源寫休息","parts":["am","pm","eve"]},{"id":"p13c","n":"SPAREX 東大門 Good Morning City 店（汗蒸幕）","a":"I","s":"S","c":"fun","ic":"spa","fee":400,"tip":"東大門歷史文化公園站 14 號出口旁。刷背 1:00 到 3:00 不做，22:00 後未成年要大人陪","parts":["am","pm","eve"]},{"id":"p47b","n":"Escondido","a":"K","s":"S","c":"eat","f":"fine","fee":5100,"b":true,"tip":"吧台 9 個座位，晚上才開","parts":["eve"],"closed":[0,1]},{"id":"p47c","n":"Soul Dining","a":"K","s":"S","c":"eat","f":"fine","fee":6600,"b":true,"parts":["pm","eve"],"closed":[2,3]},{"id":"p47a","n":"Mosu Seoul","a":"K","s":"S","c":"eat","f":"fine","fee":10300,"b":true,"parts":["pm","eve"],"closed":[0,1],"partsOn":{"2":["eve"]}},{"id":"p27","n":"樂天世界","a":"F","s":"L","c":"fun","fee":1400,"tip":"先上網買票通常比較便宜；假日人多","parts":["am","pm","eve"]}],"checked":"2026-11-25"};
+const P=Object.fromEntries(D.places.map(p=>[p.id,p]));
+const PART=['am','pm','eve'],PN={am:'上午',pm:'下午',eve:'晚上'};
+const $=s=>document.querySelector(s),app=$('#app'),sheet=$('#sheet');
+const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ---------- 每張牌的圖 ---------- */
+const r=(x,y,w,h,f,q='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${q}/>`;
+const c=(x,y,a,f,q='')=>`<circle cx="${x}" cy="${y}" r="${a}" fill="${f}" ${q}/>`;
+const e=(x,y,a,b,f,q='')=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}" ${q}/>`;
+const d=(s,f,q='')=>`<path d="${s}" fill="${f}" ${q}/>`;
+const l=(s,k,w=3)=>`<path d="${s}" fill="none" stroke="${k}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const steam=l('M38 30q-5-6 0-12t0-11M52 28q-5-6 0-12t0-11M66 30q-5-6 0-12t0-11','#fff',3);
+const roof=(x,y,w,f)=>d(`M${x} ${y}Q${x+w*.12} ${y-2} ${x+w*.22} ${y-14}H${x+w*.78}Q${x+w*.88} ${y-2} ${x+w} ${y}L${x+w-6} ${y+5}H${x+6}Z`,f);
+const bowl=f=>e(50,88,38,5,'#0002')+d('M14 50h72q-2 34-36 36Q16 84 14 50Z',f)+d('M60 85q24-6 26-35h-12q0 26-14 35Z','#0002')+e(50,50,36,11,'#fff');
+const table=r(0,68,100,32,'#b06a3c')+r(0,68,100,4,'#cf8a55');
+const lamp=(x,y,f)=>l(`M${x} 0V${y}`,'#0005',1.5)+e(x,y+7,8,9,f)+e(x-2,y+5,3,5,'#fff6');
+const city=(f,y=60)=>d(`M0 100V${y+8}h12v-12h12v18h10v-26h14v20h12v-12h12v16h12v-22h10v10h6V100Z`,f);
+const art={
+palace:r(0,0,100,100,'#8fd0e0')+c(80,18,9,'#fff3c4')+d('M0 58q24-30 48-10 24-28 52 8v44H0Z','#5fa38c')+r(18,46,64,16,'#b8392f')+r(18,46,64,4,'#2f8f78')+roof(6,46,88,'#37404c')+r(12,68,76,18,'#c94a3b')+[18,34,50,66,82].map(x=>r(x-2,68,4,18,'#8e2a22')).join('')+r(12,66,76,4,'#2f8f78')+roof(0,67,100,'#2b333e')+r(0,86,100,14,'#e8d7b4')+r(36,86,28,14,'#fff2'),
+hanok:r(0,0,100,100,'#ffd08a')+d('M0 50q30-24 60-8 20-10 40 4v54H0Z','#e8a45e')+r(10,56,80,30,'#fff4df')+[16,38,60].map(x=>r(x,62,20,20,'#8b5a34')+r(x+3,65,14,14,'#ffe9b8')+l(`M${x+10} 65v14M${x+3} 72h14`,'#8b5a34',1.5)).join('')+roof(0,57,100,'#3f4a57')+l('M22 46H78','#5e6b7a',2)+r(0,86,100,14,'#b98a5e'),
+hanbok:r(0,0,100,100,'#ffd9e2')+c(50,52,40,'#ffc2d1')+d('M34 44h32l18 48q-34 10-68 0Z','#d8476a')+d('M58 44h8l18 48q-12 4-20 5Z','#a92c4e')+d('M32 24h36l16 24-11 6-9-11H36l-9 11-11-6Z','#fff')+d('M42 24l9 14 7-14','#7ac0b4')+l('M50 38q-8 14-4 28M51 38q9 10 8 22','#3a8f86',4),
+tower:r(0,0,100,100,'#2b2f6b')+c(22,22,8,'#ffe9a8')+[[70,14],[84,34],[40,12],[12,48]].map(q=>c(...q,1.4,'#fff')).join('')+d('M0 78q50-40 100 0v22H0Z','#1d4a45')+d('M47 34h6l3 40H44Z','#e9ecf5')+r(39,26,22,10,'#ff9a3d','rx="3"')+r(42,20,16,6,'#fff','rx="2"')+l('M50 20V4','#ff6b5e',2.5)+[8,22,36,64,78,90].map((x,i)=>c(x,90-i%2*5,1.8,'#ffd45e')).join(''),
+sky:r(0,0,100,100,'#ff9d7a')+r(0,0,100,40,'#7a62b8')+r(0,40,100,20,'#c977a4')+city('#573f7c',72)+d('M42 96Q44 30 50 8q6 22 8 88Z','#dff1ff')+d('M50 8q6 22 8 88h-6Z','#93b9de')+l('M45 60h10M44 75h12M46 45h8','#6f97c4',1.5),
+fort:r(0,0,100,100,'#9ad7e8')+d('M0 62q50-26 100 0v38H0Z','#79b56a')+r(0,64,100,24,'#c8b79a')+[0,16,32,48,64,80].map(x=>r(x,57,11,8,'#c8b79a')).join('')+l('M0 72h100M0 80h100','#a89575',1.5)+d('M40 88V74a10 10 0 0 1 20 0v14Z','#4a3a2c')+r(30,42,40,16,'#b8392f')+roof(20,43,60,'#37404c')+l('M80 57V34','#6b4a2c',2)+d('M80 34l14 5-14 6Z','#ff9a3d'),
+market:r(0,0,100,100,'#ffe3a3')+[0,20,40,60,80].map((x,i)=>d(`M${x} 14h20v18a10 10 0 0 1-20 0Z`,i%2?'#fff':'#e2503f')).join('')+r(0,8,100,8,'#a5362a')+r(0,64,100,36,'#a8683a')+r(0,64,100,5,'#c98650')+[[18,'#ff9a3d'],[50,'#e2503f'],[82,'#6fae5a']].map(q=>d(`M${q[0]-14} 64a14 13 0 0 1 28 0Z`,q[1])).join('')+[10,42,74].map(x=>r(x,76,16,12,'#fff4df','rx="2"')).join('')+c(50,46,4,'#fff6c8'),
+stall:r(0,0,100,100,'#2f2350')+city('#443470',44)+d('M6 34 50 14l44 20v8H6Z','#ff7a3d')+d('M50 14l44 20v8H50Z','#d95a22')+r(12,42,76,24,'#ffd98a')+r(8,64,84,26,'#c74a38')+r(8,64,84,4,'#fff')+[24,38,52,66].map(x=>l(`M${x} 48v20`,'#8b5a34',2)+c(x,50,4,'#e2503f')+c(x,57,4,'#ffb04a')).join('')+r(0,90,100,10,'#1f1638'),
+tteok:r(0,0,100,100,'#ffcf5c')+e(50,60,44,30,'#3a3a40')+e(50,56,40,25,'#d6361f')+[[28,50,20],[46,64,-15],[62,48,30],[70,62,-30],[40,44,-40],[54,56,8]].map(q=>`<rect x="${q[0]-10}" y="${q[1]-4}" width="20" height="8" rx="4" fill="#fff3e4" transform="rotate(${q[2]} ${q[0]} ${q[1]})"/>`).join('')+c(32,64,5,'#fff')+c(32,64,2.5,'#ffb52e')+steam,
+soup:r(0,0,100,100,'#f28a4b')+table+bowl('#3a3532')+e(50,51,31,8,'#fff0cc')+d('M34 50q6-13 18-10 14-2 15 10-16 6-33 0Z','#f1c98c')+[[36,53],[62,54],[50,56]].map(q=>c(...q,2.6,'#5d9e4a')).join('')+c(66,49,3,'#c2382a')+steam,
+grill:r(0,0,100,100,'#5a2b26')+c(50,54,42,'#7c3b30')+c(50,54,36,'#2b2627')+c(50,54,31,'#ff7a2e')+l('M24 42h52M20 50h60M20 58h60M24 66h52','#2b2627',2.5)+[[38,46],[62,50],[44,64]].map(q=>`<g transform="rotate(-14 ${q[0]} ${q[1]})">${r(q[0]-12,q[1]-6,24,12,'#d9705c','rx="4"')}${r(q[0]-10,q[1]-2,20,3,'#ffe1cf')}</g>`).join('')+c(70,68,6,'#7fb757')+steam,
+feast:r(0,0,100,100,'#6f9c86')+e(50,56,46,36,'#7a4a2b')+e(50,53,44,34,'#96603a')+c(50,52,15,'#f6efe0')+c(50,52,11,'#e07b3a')+[[22,42,'#5d9e4a'],[30,70,'#fff0b8'],[52,80,'#c2382a'],[74,68,'#8a5aa0'],[80,44,'#ffb52e'],[64,28,'#5d9e4a'],[36,27,'#c2382a']].map(q=>c(q[0],q[1],8,'#f6efe0')+c(q[0],q[1],5,q[2])).join(''),
+chicken:r(0,0,100,100,'#ffcb45')+table+d('M10 66h54l-6 24H16Z','#e2503f')+d('M10 66h54l-1 5H11Z','#fff')+[[22,58],[38,54],[52,59],[32,46]].map(q=>c(...q,10,'#c9702a')+c(q[0]-3,q[1]-3,4,'#eb9c4c')).join('')+r(70,44,20,42,'#ffb52e','rx="3"')+r(70,44,6,42,'#ffd77a','rx="3"')+d('M67 46q0-9 8-8 5-7 11 0 8-1 7 8Z','#fff')+l('M90 54h7v18h-7','#ffb52e',4),
+fine:r(0,0,100,100,'#23423e')+e(50,60,42,30,'#152b28')+e(50,56,41,29,'#f6f1e6')+e(50,56,28,19,'#e4dccb')+d('M34 56q6-14 18-9 14-3 15 8-14 9-33 1Z','#c4523f')+c(46,47,4,'#7fb757')+c(56,46,3,'#ffd45e')+[30,37,45].map((x,i)=>c(x+1,66+i,1.8,'#7b2d45')).join('')+l('M64 63q8 0 10-6','#7b2d45',2),
+cafe:r(0,0,100,100,'#cfe6dc')+r(12,8,76,46,'#f7fbf6')+l('M50 8v46M12 30h76','#9dbfb0',3)+table+d('M26 46h42v18q-2 18-21 18T26 64Z','#fff')+d('M58 46h10v18q-1 12-12 17 3-10 2-35Z','#dfe5df')+l('M69 52q14-1 12 9t-14 7','#fff',5)+e(47,46,21,5,'#8b5233')+e(47,46,8,2,'#f2d9b8')+l('M40 36q-4-5 0-10M53 36q-4-5 0-10','#9dbfb0',3)+e(47,84,28,4,'#e8efe8'),
+shop:r(0,0,100,100,'#ffb4a2')+r(6,22,88,62,'#fff4ea')+r(12,30,34,40,'#8ed0d4')+r(54,30,34,40,'#ffd45e')+r(2,14,96,12,'#d8476a')+[8,24,40,56,72,88].map(x=>c(x,20,2,'#fff')).join('')+r(0,84,100,16,'#c98a72')+d('M22 54h26v36H22Z','#3a8f86')+d('M40 54h8v36h-8Z','#2a6f68')+l('M28 55q0-10 7-10t7 10','#2a6f68',2.5)+d('M52 64h22v26H52Z','#ff7a3d')+d('M67 64h7v26h-7Z','#d95a22')+l('M57 65q0-8 6-8t6 8','#d95a22',2.5),
+park:r(0,0,100,100,'#a8e0ea')+c(80,18,9,'#fff3c4')+d('M0 64q40-14 100 0v36H0Z','#7cc26e')+d('M34 100q10-20 22-36h8q0 20 14 36Z','#f3dfae')+[[20,42,17],[82,46,14]].map(q=>r(q[0]-3,q[1]+8,6,28,'#8b5a34')+c(q[0],q[1],q[2],'#3f8f52')+c(q[0]-5,q[1]-5,q[2]*.55,'#62b069')).join(''),
+river:r(0,0,100,100,'#ffb27a')+c(72,34,11,'#fff0b8')+city('#d9775e',34)+r(0,56,100,44,'#4f8fc0')+l('M0 54h100','#7a3c46',4)+l('M4 54q14-22 28 0 14-22 28 0 14-22 28 0','#7a3c46',2.5)+l('M60 66h24M66 74h14M14 70h20M24 80h30','#a9d3ea',2.5)+d('M0 88q50-12 100 2v10H0Z','#5d9e5a'),
+boat:r(0,0,100,100,'#5b5aa8')+r(0,34,100,24,'#ff9d7a')+city('#3f3a7c',38)+r(0,62,100,38,'#2f5f98')+d('M12 62h76l-9 18H22Z','#fff')+d('M64 62h24l-9 18H66Z','#cfd9ea')+r(26,48,46,14,'#ffd45e')+r(34,38,26,10,'#fff')+[31,42,53,63].map(x=>r(x,52,6,6,'#5b5aa8')).join('')+l('M8 86h26M46 92h30M74 84h18','#7fb0dc',2.5),
+museum:r(0,0,100,100,'#bcd8f0')+r(8,34,84,46,'#f3f0ea')+r(8,34,84,7,'#cbc5b8')+r(40,41,20,39,'#6f9cc4')+[14,24,66,76,86].map(x=>r(x,44,4,36,'#d9d3c6')).join('')+r(0,80,100,20,'#a4b8a0')+d('M34 80h32l8 20H26Z','#e8e2d4')+l('M30 87h40M28 93h44','#cbc5b8',1.5),
+ddp:r(0,0,100,100,'#3a3566')+c(18,18,6,'#ffe9a8')+d('M0 70q10-38 48-36 40 0 52 26v26H0Z','#c5cfe0')+d('M0 70q24-22 50-12 28 8 50-2v30H0Z','#8f9dba')+d('M30 86q4-20 24-20t22 20Z','#ffd98a')+l('M8 54q30-18 74-6','#eaf0fa',2)+r(0,86,100,14,'#28244a')+[10,24,82,94].map(x=>c(x,92,2,'#fff')).join(''),
+books:r(0,0,100,100,'#f1c98c')+[[8,20],[70,20]].map(q=>r(q[0],0,q[1]+2,88,'#8b5a34')+[6,24,42,60].map((y,j)=>['#e2503f','#3a8f86','#ffd45e','#5b5aa8'].map((f,i)=>r(q[0]+3+i*4,y+(i+j)%2*2,3.4,15-(i+j)%2*2,f)).join('')+r(q[0],y+15,22,2.5,'#6b4124')).join('')).join('')+r(30,0,40,72,'#cfe9f2')+l('M50 0v72M30 24h40M30 48h40','#fff',2)+r(0,86,100,14,'#c98a50')+d('M34 86V74h32v12Z','#fff4df')+d('M36 74q7-6 14 0 7-6 14 0v-3q-7-6-14 0-7-6-14 0Z','#e2503f'),
+ring:r(0,0,100,100,'#cdbce6')+table+`<ellipse cx="38" cy="60" rx="20" ry="22" fill="none" stroke="#e8edf5" stroke-width="8"/><ellipse cx="64" cy="66" rx="17" ry="18" fill="none" stroke="#ffd45e" stroke-width="7"/>`+l('M22 50q5-12 14-12','#fff',2.5)+l('M74 20 56 42','#8b5a34',6)+r(68,8,20,13,'#5d6472','rx="2" transform="rotate(38 78 14)"'),
+coaster:r(0,0,100,100,'#8bd7ef')+d('M0 82q50-16 100 0v18H0Z','#7cc26e')+[14,30,46,62,78,92].map(x=>l(`M${x} 90V44`,'#fff',2)).join('')+l('M-4 74Q14 74 24 40t26 14 24 6 30-34','#e2503f',5)+[[20,49],[27,35]].map((q,i)=>r(q[0]-5,q[1]-9,11,9,i?'#ffd45e':'#5b5aa8','rx="3"')).join('')+c(80,24,12,'#ff9ab0')+d('M77 36h6l-3 5Z','#d8476a')+l('M80 41v24','#d8476a',1),
+beer:r(0,0,100,100,'#3d2246')+lamp(20,10,'#ff7a3d')+lamp(50,4,'#ffd45e')+lamp(80,10,'#ff7a3d')+table+[[16,40],[54,36]].map(q=>r(q[0],q[1],24,44,'#ffb52e','rx="4"')+r(q[0]+3,q[1]+8,5,30,'#ffdc85','rx="2"')+d(`M${q[0]-3} ${q[1]+6}q-1-11 9-9 6-7 12 0 10-1 9 9Z`,'#fff')+l(`M${q[0]+25} ${q[1]+12}h8v18h-8`,'#ffb52e',4)).join(''),
+neon:r(0,0,100,100,'#291b4d')+r(0,20,30,80,'#3b2a6b')+r(70,10,30,90,'#3b2a6b')+r(4,28,20,12,'#ff5e9c','rx="2"')+r(76,20,18,26,'#4fd6d0','rx="2"')+r(4,48,20,8,'#ffd45e','rx="2"')+r(76,54,18,9,'#ff7a3d','rx="2"')+d('M30 100 46 58h8l16 42Z','#51408c')+c(50,40,13,'#ffe9a8')+l('M34 78v14M66 78v14','#ff5e9c',3)+l('M0 20h30M70 10h30','#8f7ad0',2),
+stage:r(0,0,100,100,'#4a1430')+d('M50 0 14 80h72Z','#ffdf9a','opacity=".5"')+r(0,78,100,22,'#8b4a2c')+r(0,78,100,4,'#c98650')+d('M0 0h22q4 40-8 80H0Z','#c22f4a')+d('M100 0H78q-4 40 8 80h14Z','#c22f4a')+l('M8 0q3 40-2 78M92 0q-3 40 2 78','#8e1c33',3)+e(50,58,17,6,'#fff4df')+d('M33 58v14q17 10 34 0V58Z','#e2503f')+l('M36 34 48 56M66 32 54 56','#ffd98a',4),
+kpop:r(0,0,100,100,'#7a4fd0')+d('M20 0 0 100h40Z','#a987ee')+d('M80 0 60 100h40Z','#a987ee')+[[24,58,'#ff7ab0'],[50,44,'#ffd45e'],[76,58,'#6fe0d6']].map(q=>r(q[0]-3,q[1]+8,6,34,'#fff','rx="3"')+c(q[0],q[1],13,q[2])+c(q[0]-4,q[1]-4,4,'#fff9')).join('')+d('M0 100q4-14 14-12 8-8 18 0 10-8 20 0 10-8 20 0 10-6 18 2 8 0 10 10Z','#3c2378'),
+spa:r(0,0,100,100,'#f3b98a')+d('M8 86V52a42 40 0 0 1 84 0v34Z','#d98a5a')+d('M34 86V64a16 16 0 0 1 32 0v22Z','#7a3c22')+d('M40 86V66a10 10 0 0 1 20 0v20Z','#ff9a3d')+l('M16 60h14M70 60h14M22 44h18M60 44h18M40 30h20','#b56b3e',2)+r(0,86,100,14,'#e8c99a')+e(80,86,10,8,'#fff4df')+e(20,87,8,6,'#fff4df')
+};
+const SC={palace:'p0 p6',hanok:'p2 p7 p8',hanbok:'p5a p5b',tower:'p11',sky:'p28',fort:'p49',market:'p3 p9 p12 p19 p55 p56',stall:'p52 p53',tteok:'p54',soup:'p4a p4b p4c p42 p30a p30b',grill:'p26a p26b p26c p30c p34a p34b',feast:'p16a p16b p46',chicken:'p22a p22b',fine:'p33a p33b p33c p47a p47b p47c',cafe:'p18 p24',shop:'p10 p17 p23 p32 p37 p41',park:'p25 p29',river:'p36 p40',boat:'p38 p51',museum:'p1 p44 p45',ddp:'p39',books:'p31',ring:'p20a p20b',coaster:'p27 p50',beer:'p43 p48',neon:'p21',stage:'p14a p14b',kpop:'p15a p15b p35a p35b p35c',spa:'p13c'};
+for(const k in SC)SC[k].split(' ').forEach(i=>{if(P[i])P[i].sc=k});
+const pic=p=>`<div class="art"><svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${art[p.sc]||art.shop}</svg></div>`;
+
+/* ---------- 排法 ---------- */
+const EVE='p11 p28 p36 p13c p52 p53 p43 p48 p21 p14a p14b p9 p41 p29'.split(' ');
+const ROUND=[['先挑一個大站','會用掉半天以上'],['挑一個想吃的'],['白天想去哪裡晃'],['晚上想做什麼'],['最後一張']];
+const near=(a,b)=>a===b?2:(D.adj[a]||[]).includes(b)||(D.adj[b]||[]).includes(a)?1:0;
+const wday=i=>{const[y,m,x]=S.date.split('-').map(Number);return new Date(y,m-1,x+i)};
+const md=i=>{const t=wday(i);return`${t.getMonth()+1}/${t.getDate()}（${'日一二三四五六'[t.getDay()]}）`};
+const road=(x,q)=>x===0&&q==='am'||x===S.n-1&&q==='eve';
+function open(p,x,q){
+  const w=wday(x).getDay();if(p.closed?.includes(w))return false;
+  const own=p.partsOn?.[w]||p.parts||(p.c==='night'?['eve']:['eat','shop'].includes(p.c)?PART:['am','pm']);
+  return own.includes(q);
+}
+const at=(pl,x,q)=>pl[x+q];
+const dayIds=(pl,x)=>[...new Set(PART.map(q=>at(pl,x,q)).filter(Boolean))];
+function fit(pl,p,x,q){ // 排不進去回 null，越大越順
+  if(road(x,q)||at(pl,x,q)||!open(p,x,q))return null;
+  if(p.a==='J'&&(q!=='am'||x===0||x===S.n-1||at(pl,x,'pm')))return null;
+  let s=0;const o=dayIds(pl,x).map(i=>P[i]);
+  if(!o.length)s+=1;
+  for(const k of o){s+=k.a==='J'||p.a==='J'?-7:[-12,2,4][near(k.a,p.a)];if(k.s==='L'&&p.s==='L')s-=3}
+  if(p.c==='eat')s+=q==='am'?-3:1;
+  if(['p11','p28','p36','p13c'].includes(p.id)&&q==='eve')s+=2;
+  if(p.c==='shop'&&q==='am')s-=1;
+  if(p.c==='cafe'&&q==='pm')s+=1;
+  if(p.s==='L'&&q==='am')s+=1;
+  if(p.s==='L'&&(x===0||x===S.n-1))s-=4; // 到的那天和回家那天排輕的
+  if((x===0||x===S.n-1)&&near(p.a,S.hotel))s+=1;
+  return s;
+}
+const slots=()=>[...Array(S.n).keys()].flatMap(x=>PART.map(q=>[x,q]));
+function put(pl,p,x,q){const n={...pl,[x+q]:p.id};if(p.a==='J')n[x+'pm']=p.id;return n}
+function best(pl,p){let b=null;for(const[x,q]of slots()){const s=fit(pl,p,x,q);if(s!==null&&(!b||s>b.s))b={x,q,s}}return b}
+const mix=a=>a.map(v=>[Math.random(),v]).sort((m,n)=>m[0]-n[0]).map(v=>v[1]);
+function place(pl,ids){ // 先照現在的排，不順才整副重排一次
+  let cur=pl,bad=false;
+  for(const i of ids){const b=best(cur,P[i]);if(!b||b.s<-4){bad=true;if(!b){cur=null;break}}cur=put(cur,P[i],b.x,b.q)}
+  if(!bad)return cur;
+  const all=[...new Set([...Object.values(pl),...ids])];let top=cur,ts=cur?score(cur):-1e9;
+  for(let k=0;k<160;k++){let t={},ok=true;for(const i of mix(all)){const b=best(t,P[i]);if(!b){ok=false;break}t=put(t,P[i],b.x,b.q)}if(ok){const s=score(t);if(s>ts+.01){ts=s;top=t}}}
+  return top;
+}
+function score(pl){let s=0;for(const x of Array(S.n).keys()){const o=dayIds(pl,x).map(i=>P[i]);o.forEach((k,i)=>o.slice(i+1).forEach(m=>s+=k.a==='J'||m.a==='J'?-7:[-12,2,4][near(k.a,m.a)]))}return s}
+const whereOf=(pl,id)=>slots().find(([x,q])=>pl[x+q]===id);
+function link(pl,id){
+  const[x]=whereOf(pl,id),o=dayIds(pl,x).filter(i=>i!==id).map(i=>P[i]),p=P[id];
+  if(p.a==='J')return'在近郊，會用掉整個白天';
+  if(!o.length)return D.area[p.a];
+  const far=o.find(k=>!near(k.a,p.a));if(far)return`離${far.n}有一段路，那天會多跑一趟`;
+  const same=o.find(k=>k.a===p.a);return same?`跟${same.n}同一區`:`在${o[0].n}的隔壁區`;
+}
+const taste=k=>S.picks.filter(i=>P[i].c===k).length;
+function deal(){
+  const n=S.round,used=new Set([...S.picks,...S.drop]);
+  const pool=D.places.filter(p=>!used.has(p.id)&&[p.s==='L',p.c==='eat',p.s==='S'&&!['eat','night'].includes(p.c)&&p.id!=='p13c',EVE.includes(p.id),true][n]&&place(S.plan,[p.id]));
+  const w=p=>(p.star||1)*.8+Math.random()*3+(n===4?2:.6)*taste(p.c)+(S.picks.some(i=>near(P[i].a,p.a))?1:0);
+  const rank=pool.map(p=>[w(p),p]).sort((a,b)=>b[0]-a[0]).map(v=>v[1]),h=[];
+  for(const rule of[(p,k)=>p.sc!==k.sc&&p.a!==k.a&&(n===0||n===1||n===3||p.c!==k.c),(p,k)=>p.sc!==k.sc,()=>true])
+    for(const p of rank)if(h.length<3&&!h.includes(p)&&h.every(k=>rule(p,k)))h.push(p);
+  S.hand=mix(h).map(p=>p.id);S.sel=[];fresh=true;
+}
+function why(p,pl,x){
+  const o=dayIds(pl,x).filter(i=>i!==p.id).map(i=>P[i]),m=S.picks.map(i=>P[i]).find(k=>k.c===p.c);
+  const s=o.find(k=>k.a===p.a)||o.find(k=>near(k.a,p.a));
+  const t=s?(s.a===p.a?`跟${s.n}同一區`:`在${s.n}的隔壁區`):`這天走${D.area[p.a]}`;
+  return m?`你留過「${m.n}」這類的，${t}`:t;
+}
+const okFill=p=>p.f!=='fine'&&!(p.fee>1000);
+function value(pl,p,x,q){
+  const f=fit(pl,p,x,q);if(f===null||f<-4)return null;
+  const o=dayIds(pl,x).map(i=>P[i]),all=[...new Set(Object.values(pl))].map(i=>P[i]);
+  return f+(p.star||1)*.8+taste(p.c)*1.3+Math.random()*.8-(o.some(k=>k.c===p.c)?4:0)-all.filter(k=>k.c===p.c).length*.9-all.filter(k=>k.sc===p.sc).length*2;
+}
+function fill(){
+  let pl=S.plan;
+  for(const x of Array(S.n).keys())for(const q of['pm','am','eve']){
+    if(road(x,q)||at(pl,x,q)||x===S.n-1&&q==='pm')continue;
+    const o=dayIds(pl,x).map(i=>P[i]);
+    if(x&&x<S.n-1&&(o.some(k=>k.a==='J')||o.length>1&&o.some(k=>k.s==='L')))continue; // 有大站那天留一段空
+    const used=new Set([...Object.values(pl),...S.drop]);let b=null;
+    for(const p of D.places){if(used.has(p.id)||!okFill(p))continue;const v=value(pl,p,x,q);if(v!==null&&(!b||v>b.v))b={v,p}}
+    if(b)pl=put(pl,b.p,x,q);
+  }
+  S.plan=pl;S.phase='done';
+}
+
+/* ---------- 狀態 ---------- */
+const KEY='radish-draft-1';
+const soon=()=>{const t=new Date();t.setDate(t.getDate()+30);return[t.getFullYear(),t.getMonth()+1,t.getDate()].map(v=>String(v).padStart(2,'0')).join('-')};
+const blank=()=>({phase:'start',n:5,date:soon(),hotel:'C',round:0,picks:[],drop:[],plan:{},hand:[],sel:[],extra:true,two:false,again:true,last:null});
+let S=blank(),past=[],fresh=false,busy=false,note='';
+const copy=()=>JSON.parse(JSON.stringify(S));
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const step=f=>{past.push(copy());f();draw()};
+function begin(){S.round=0;S.picks=[];S.drop=[];S.plan={};S.extra=true;S.two=false;S.again=true;S.phase='pick';deal()}
+
+/* ---------- 畫面 ---------- */
+const money=p=>p.fee?`${p.c==='eat'?'每人':'一張'}約 NT$${p.fee.toLocaleString()}（估）`:'';
+const card=(p,o='')=>`<button class="card" ${o}>${pic(p)}<strong>${p.n}</strong><small>${D.cat[p.c]}</small></button>`;
+function board(pl,neu=[]){
+  let h='<b></b>'+[...Array(S.n).keys()].map(x=>`<b>${x+1}</b>`).join(''),skip={};
+  PART.forEach((q,i)=>{h+=`<b style="grid-row:${i+2};grid-column:1">${PN[q]}</b>`;
+    for(const x of Array(S.n).keys()){
+      if(skip[x+q])continue;const id=pl[x+q],two=id&&P[id].a==='J';if(two)skip[x+'pm']=1;
+      const g=`style="grid-column:${x+2};grid-row:${i+2}${two?'/span 2':''}"`;
+      h+=road(x,q)?`<div class="cell road" ${g}>路上</div>`:id?`<div class="cell ${two?'two':''} ${neu.includes(id)?'new':''}" data-id="${id}" ${g} role="img" aria-label="第 ${x+1} 天${PN[q]}：${P[id].n}">${pic(P[id])}</div>`:`<div class="cell" ${g}></div>`;
+    }});
+  return`<div class="panel board" style="--n:${S.n}" aria-label="這趟目前的樣子">${h}</div>`;
+}
+const start=()=>`
+<h1>選五輪牌，排完首爾</h1>
+<p>每輪三張，留一張。放掉的這趟就不排了，剩下的空格最後會幫你補。</p>
+<div class="fan" aria-hidden="true">${['p52','p0','p38','p24','p11'].map((i,k)=>`<div class="card" style="transform:rotate(${(k-2)*13}deg)">${pic(P[i])}</div>`).join('')}</div>
+<div class="panel">
+<fieldset class="pick"><legend>去幾天</legend>${[3,4,5,6].map(v=>`<label><input type="radio" name="n" value="${v}" ${S.n===v?'checked':''}><span>${v} 天</span></label>`).join('')}</fieldset>
+<fieldset class="pick"><legend>住哪一帶</legend>${Object.entries(D.hotel).map(([k,v])=>`<label><input type="radio" name="hotel" value="${k}" ${S.hotel===k?'checked':''}><span>${v}</span></label>`).join('')}</fieldset>
+<label class="date">哪天出發<input id="date" type="date" value="${S.date}" required></label>
+<button class="go" data-a="begin">發牌</button></div>
+<p style="text-align:center"><button class="txt" data-a="auto">不選了，直接幫我排</button></p>
+<p class="sm">試玩稿。地點是 app 裡核對到 ${D.checked.replaceAll('-','/')} 的資料，有避開每週固定休館日，國定假日和臨時休館沒有算進去。</p>`;
+let preview=null; // 畫面上那個排法，按下去就照它放，不再抽一次
+function pick(){
+  const pl=S.sel.length?place(S.plan,S.sel):S.plan,left=4-S.round,want=S.two?2:1,k=S.sel.at(-1),p=P[k];preview=pl;
+  let info=S.two?'挑兩張都留下來。':'點一張，看它會排在哪一天。';
+  if(p&&pl){const[x,q]=whereOf(pl,k);const moved=S.picks.some(i=>String(whereOf(pl,i))!==String(whereOf(S.plan,i)));
+    info=`<span class="where">第 ${x+1} 天${p.a==='J'?'整個白天':PN[q]}</span>，${link(pl,k)}${moved?'。其他站會跟著挪一下':''}<br><span class="sm sub">${[money(p),p.b?'要先訂':'',(p.tip||'').split('。')[0].slice(0,46)].filter(Boolean).join('・')}</span>`}
+  else if(p)info='這兩張塞不進同一趟，換一張看看。';
+  const[t,s]=ROUND[S.round];
+  return`<div class="row"><span>${left?`這輪之後還有 ${left} 輪`:'選完就排好整趟'}</span><button class="txt" data-a="undo">上一步</button></div>
+<h2>${t}</h2>${s?`<p>${s}</p>`:''}
+<div class="hand ${S.sel.length?'sel':''} ${fresh?'deal':''}">${S.hand.map(i=>card(P[i],`data-a="sel" data-v="${i}" aria-pressed="${S.sel.includes(i)}"`)).join('')}</div>
+<div class="panel info" aria-live="polite">${info}</div>
+<button class="go" data-a="keep" ${S.sel.length===want&&pl?'':'disabled'}>${S.two?'留這兩張':'留這張'}</button>
+<div class="row"><button class="txt" data-a="none" ${S.again?'':'style="visibility:hidden"'}>都不要，換三張</button>${S.extra||S.two?`<button class="txt" data-a="two">${S.two?'還是留一張就好':'兩張都想留'}</button>`:''}</div>
+${S.extra&&!S.two?'<p class="sm" style="text-align:right">兩張都留，一局只能用一次</p>':''}
+${board(pl||S.plan,S.sel)}`;
+}
+function title(){
+  const top=Object.keys(D.cat).map(k=>[taste(k),k]).sort((a,b)=>b[0]-a[0])[0];
+  if(!S.picks.length)return`首爾 ${S.n} 天，全部幫你排`;
+  return top[0]>1?`首爾 ${S.n} 天，你偏${D.cat[top[1]]}`:`首爾 ${S.n} 天，什麼都來一點`;
+}
+function done(){
+  const days=[...Array(S.n).keys()].map(x=>`<section class="panel"><h3>第 ${x+1} 天 <span class="sm sub">${md(x)}</span></h3>${PART.filter(q=>!road(x,q)).map(q=>{
+    const id=S.plan[x+q],p=P[id];if(p?.a==='J'&&q==='pm')return'';
+    if(!p)return`<div class="stop"><div class="no"></div><div><span class="sm sub">${PN[q]}</span><strong>空著</strong></div><button data-a="swap" data-v="${x+q}" aria-label="第 ${x+1} 天${PN[q]}加一站">加一站</button></div>`;
+    const mine=S.picks.includes(id);
+    return`<div class="stop">${pic(p)}<div><span class="sm sub">${p.a==='J'?'整個白天':PN[q]}${mine?'・<span class="tag">你留的</span>':''}</span><strong>${p.n}</strong><span class="sm sub">${[mine?link(S.plan,id):why(p,S.plan,x),p.b?'要先訂':'',money(p)].filter(Boolean).join('・')}</span></div><button data-a="swap" data-v="${x+q}" aria-label="把${p.n}換掉">換</button></div>`}).join('')}</section>`).join('');
+  const k=S.picks.length;
+  return`<div class="row"><span>排好了</span>${past.length?'<button class="txt" data-a="undo">上一步</button>':''}</div>
+<h1>${title()}</h1>
+${k?`<div class="fan" role="img" aria-label="你留的牌">${S.picks.map((i,j)=>`<div class="card" style="transform:rotate(${(j-(k-1)/2)*(k>5?11:13)}deg)">${pic(P[i])}</div>`).join('')}</div>`:''}
+${S.last?.length?`<p>上一局你留的是${S.last.map(i=>P[i]?.n).filter(Boolean).join('、')}。</p>`:''}
+<div class="end"><button class="go" data-a="more">再開一局</button></div>
+<div class="days">${days}</div>
+${S.drop.length?`<div class="panel"><h3>放掉的</h3><p class="sub">${S.drop.map(i=>P[i].n).join('、')}</p></div>`:''}
+<div class="end"><button class="go" data-a="copy">${note||'複製這趟行程'}</button><button class="txt" data-a="home">改天數或住的地方</button></div>
+<p class="sm">價錢都是估的。有避開每週固定休館日，國定假日和臨時休館沒有算進去。</p>`;
+}
+let shown='';
+function draw(top){
+  const f=document.activeElement?.dataset,a=f?.a,v=f?.v;
+  app.innerHTML=S.phase==='start'?start():S.phase==='pick'?pick():done();
+  fresh=false;save();
+  if(a)[...app.querySelectorAll(`[data-a="${a}"]`)].find(b=>b.dataset.v===v)?.focus({preventScroll:true});
+  const view=S.phase+S.round;if(top||view!==shown)scrollTo(0,0);shown=view;
+}
+async function fly(ids){ // 留下的牌飛進格子
+  if(calm())return;
+  await Promise.all(ids.map(i=>{
+    const a=app.querySelector(`.card[data-v="${i}"] .art`),b=app.querySelector(`.cell[data-id="${i}"]`);if(!a||!b)return;
+    const m=a.getBoundingClientRect(),n=b.getBoundingClientRect(),g=document.createElement('div');
+    g.className='fly';g.innerHTML=a.innerHTML;Object.assign(g.style,{left:m.left+'px',top:m.top+'px',width:m.width+'px',height:m.height+'px'});
+    document.body.append(g);a.closest('.card').style.visibility='hidden';
+    return g.animate([{transform:'none'},{transform:`translate(${(n.left-m.left)*.4}px,${(n.top-m.top)*.4-46}px) scale(1.08) rotate(-5deg)`,offset:.4},{transform:`translate(${n.left-m.left+(n.width-m.width)/2}px,${n.top-m.top+(n.height-m.height)/2}px) scale(${n.width/m.width},${n.height/m.height})`}],{duration:430,easing:'cubic-bezier(.4,0,.2,1)'}).finished.catch(()=>{}).then(()=>g.remove());
+  }).concat([...app.querySelectorAll('.hand .card[aria-pressed=false]')].map(el=>el.animate([{},{transform:'translateY(70px) rotate(8deg)',opacity:0}],{duration:300,fill:'forwards',easing:'ease-in'}).finished.catch(()=>{}))));
+}
+const text=()=>[`首爾 ${S.n} 天`,...[...Array(S.n).keys()].flatMap(x=>['',`第 ${x+1} 天 ${md(x)}`,...PART.filter(q=>S.plan[x+q]&&!(q==='pm'&&P[S.plan[x+q]].a==='J')).map(q=>`${P[S.plan[x+q]].a==='J'?'整個白天':PN[q]}：${P[S.plan[x+q]].n}${P[S.plan[x+q]].b?'（要先訂）':''}`)])].join('\n');
+function swap(key){
+  const x=parseInt(key),q=key.replace(/\d+/,''),old=S.plan[key],pl={...S.plan};
+  for(const k in pl)if(pl[k]===old&&old)delete pl[k];
+  const used=new Set([...Object.values(pl),old]);
+  const l=D.places.filter(p=>!used.has(p.id)).map(p=>[value(pl,p,x,q),p]).filter(v=>v[0]!==null).sort((a,b)=>b[0]-a[0]).map(v=>v[1]),h=[];
+  for(const rule of[(p,k)=>p.c!==k.c,(p,k)=>p.sc!==k.sc,()=>true])for(const p of l)if(h.length<3&&!h.includes(p)&&h.every(k=>rule(p,k)))h.push(p);
+  sheet.innerHTML=`<div class="row"><h2>第 ${x+1} 天${PN[q]}</h2><button class="txt" data-a="close">不換了</button></div>${h.length?`<div class="hand deal">${h.map(p=>card(p,`data-a="take" data-v="${p.id}" data-k="${key}"`)).join('')}</div><p class="sm">都是那天順路、那個時段有開的。</p>`:'<p>這個時段附近沒有順路的站了。</p>'}${old?`<button class="txt" data-a="empty" data-k="${key}">這段空著就好</button>`:''}`;
+  sheet.showModal();
+}
+const clear=key=>{const o=S.plan[key],pl={...S.plan};for(const k in pl)if(o&&pl[k]===o)delete pl[k];return pl};
+const act={
+  begin(){if(!S.date){$('#date').focus();return}step(begin)},
+  auto(){if(!S.date){$('#date').focus();return}step(()=>{S.picks=[];S.drop=[];S.plan={};fill()})},
+  sel(v){if(S.sel.includes(v))S.sel=S.sel.filter(i=>i!==v);else S.sel=S.two?[...S.sel,v].slice(-2):[v];draw()},
+  two(){S.two=!S.two;S.sel=S.two?S.sel:S.sel.slice(-1);draw()},
+  none(){step(()=>{S.drop.push(...S.hand);S.again=false;deal()})},
+  async keep(){
+    const pl=preview;if(!pl)return;busy=true;const ids=[...S.sel];
+    await fly(ids);busy=false;
+    step(()=>{S.plan=pl;S.picks.push(...ids);S.drop.push(...S.hand.filter(i=>!ids.includes(i)));if(S.two){S.two=false;S.extra=false}S.again=true;S.sel=[];if(S.round<4){S.round++;deal()}else fill()});
+  },
+  undo(){if(past.length){S=past.pop();note='';fresh=S.phase==='pick';draw(true)}},
+  swap,close(){sheet.close()},
+  take(v,k){sheet.close();step(()=>{S.plan=put(clear(k),P[v],parseInt(k),k.replace(/\d+/,''))})},
+  empty(v,k){sheet.close();step(()=>{S.plan=clear(k)})},
+  more(){step(()=>{S.last=S.picks;begin()})},
+  home(){step(()=>{S.last=S.picks;S.phase='start'})},
+  async copy(){const t=text();try{await navigator.clipboard.writeText(t);note='複製好了'}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();note=document.execCommand('copy')?'複製好了':'這裡不能複製，請用截圖';a.remove()}draw();setTimeout(()=>{note='';if(S.phase==='done')draw()},1800)}
+};
+addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||busy)return;act[b.dataset.a](b.dataset.v,b.dataset.k)});
+sheet.addEventListener('click',ev=>{if(ev.target===sheet)sheet.close()});
+addEventListener('change',ev=>{const t=ev.target;if(t.name==='n')S.n=+t.value;else if(t.name==='hotel')S.hotel=t.value;else if(t.id==='date')S.date=t.value;else return;save()});
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({S,past}));
+const boot=v=>{if(v?.S){S=v.S;past=v.past||[]}else try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&o.n)S={...blank(),...o}}catch{}draw()};
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script>
+</body>
+</html>

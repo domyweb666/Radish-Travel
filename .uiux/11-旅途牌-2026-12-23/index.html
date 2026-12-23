@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>今天試試看</title>
+<meta name="claude:search" content="旅行途中抽一張小事來做的牌。選你人在哪裡，翻一張牌，不想做就換，做了可以留一張照片和一句話，再做成一張可以存的圖。黃色底、白色牌卡、手繪風場景圖。有首爾和台灣兩副牌，是試玩稿。">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd257,#1f1a10);--on:light-dark(#3a1a04,#f7ecd8);--card:light-dark(#fff,#332a1c);--ink:light-dark(#1d1d1f,#f5f5f7);--sub:light-dark(#66605a,#bdb2a2);--soft:light-dark(#ffe9ad,#443821);--btn:light-dark(#3a1a04,#ffd257);--onbtn:light-dark(#fff,#3a1a04);--hot:light-dark(#b5501b,#f0a064)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--on);font:16px/1.5 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+#app{max-width:480px;margin:auto;padding:16px 16px 40px}
+h1{font-size:34px;line-height:1.15;margin:0;font-weight:900}
+h2{font-size:24px;line-height:1.25;margin:0;font-weight:900;text-wrap:balance}
+p{margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+svg{display:block;width:100%;height:100%}
+.sm{font-size:14px}.sub{color:var(--sub)}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.go{flex:1;min-height:54px;border-radius:16px;background:var(--btn);color:var(--onbtn);font-weight:800;font-size:18px;padding:0 16px}
+.alt{flex:1;min-height:50px;border-radius:14px;background:var(--soft);font-weight:700}
+.txt{font-weight:700;text-decoration:underline;text-underline-offset:4px;padding:0 8px}
+button:active{scale:.97}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:3px}
+.seg button{padding:0 13px;border-radius:10px;font-weight:700;font-size:15px}
+.seg [aria-pressed=true]{background:var(--card);color:var(--ink)}
+.where{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 14px}
+.where button{min-height:46px;border-radius:12px;background:var(--soft);font-weight:700;font-size:15px}
+.where [aria-pressed=true]{background:var(--btn);color:var(--onbtn)}
+
+.stage{perspective:1100px;width:min(320px,100%);margin:0 auto 16px}
+.flip{display:grid;width:100%;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;text-align:left;border-radius:22px}
+.flip.open{transform:rotateY(180deg)}
+.flip.turn{animation:turn .5s cubic-bezier(.3,.7,.3,1)}
+@keyframes turn{from{transform:rotateY(0)}to{transform:rotateY(180deg)}}
+.face{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:22px;background:var(--card);color:var(--ink);padding:8px;box-shadow:0 6px 0 #3a1a0426;min-height:352px;display:flex;flex-direction:column}
+.front{transform:rotateY(180deg)}
+.back{background:#ff8a3d;color:#3a1a04;padding:10px}
+.back>div{flex:1;border:3px solid #fff;border-radius:15px;display:grid;place-items:center;align-content:center;gap:12px;font-weight:900;font-size:22px;background:radial-gradient(#ffa566 22%,#0000 24%) 0 0/28px 28px}
+.back svg{width:132px;height:132px}
+.art{height:150px;border-radius:15px;overflow:hidden;flex:none}
+.body{padding:12px 8px 6px;flex:1;display:flex;flex-direction:column;gap:6px}
+.kr{margin-top:auto;background:light-dark(#fff1cf,#44361f);border-radius:12px;padding:8px 12px;text-align:left;width:100%}
+.kr b{font-size:19px;display:block;line-height:1.35;word-break:keep-all}
+.acts{display:grid;gap:10px}
+.none{visibility:hidden}
+
+.pocket{display:grid;gap:8px;margin-top:22px}
+.held{display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;align-items:center;text-align:left;background:var(--card);color:var(--ink);border-radius:14px;padding:7px;font-weight:700;width:100%}
+.held .art{height:48px;border-radius:9px}
+.album{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:12px}
+.snap{background:#fff;color:#1d1d1f;padding:8px 8px 12px;border-radius:4px;box-shadow:0 4px 10px #3a1a0430;text-align:left;display:flex;flex-direction:column;gap:6px}
+.snap:nth-child(odd){rotate:-1.6deg}.snap:nth-child(even){rotate:1.4deg}
+.snap .art{height:auto;aspect-ratio:1;border-radius:2px;width:100%}
+.snap img{width:100%;height:100%;object-fit:cover;display:block}
+.snap strong{line-height:1.3;font-size:15px}.snap span{font-size:14px;color:#66605a;overflow-wrap:anywhere;line-height:1.4}
+.snap.new{animation:drop .5s cubic-bezier(.2,1.3,.4,1)}
+@keyframes drop{from{transform:translateY(-60px) scale(1.3) rotate(8deg);opacity:0}}
+.sec{margin-top:30px}
+dialog{border:0;padding:20px 16px;background:var(--bg);color:var(--on);width:min(480px,100%);max-width:none;margin:auto auto 0;border-radius:24px 24px 0 0;max-height:94dvh;overflow:auto}
+dialog::backdrop{background:#0009}
+dialog>*+*{margin-top:14px}
+dialog .big{font-size:clamp(34px,11vw,54px);font-weight:900;line-height:1.25;text-align:center;padding:30px 0 6px;word-break:keep-all;overflow-wrap:anywhere}
+.photo{display:grid;place-items:center;width:100%;min-height:150px;border-radius:16px;background:var(--soft);font-weight:700;overflow:hidden;position:relative;cursor:pointer}
+.photo input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.photo:focus-within{outline:3px solid var(--hot)}
+.photo img{width:100%;max-height:260px;object-fit:cover;display:block}
+textarea{width:100%;min-height:76px;border:0;border-radius:14px;padding:12px;background:var(--card);color:var(--ink);font-size:16px;resize:vertical;display:block}
+.out{width:100%;border-radius:12px;display:block;max-height:62dvh;object-fit:contain}
+#say{position:fixed;left:16px;right:16px;bottom:18px;max-width:448px;margin:auto;background:#3a1a04;color:#fff;border-radius:14px;padding:6px 8px 6px 16px;display:flex;justify-content:space-between;align-items:center;min-height:52px;z-index:5}
+#say[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<dialog id="sheet"></dialog>
+<div id="say" role="status" hidden></div>
+<script>
+{
+const $=s=>document.querySelector(s),app=$('#app'),sheet=$('#sheet'),say=$('#say');
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>`&#${m.charCodeAt(0)};`);
+const r=(x,y,w,h,f,q='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${q}/>`;
+const c=(x,y,a,f,q='')=>`<circle cx="${x}" cy="${y}" r="${a}" fill="${f}" ${q}/>`;
+const e=(x,y,a,b,f,q='')=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}" ${q}/>`;
+const d=(s,f,q='')=>`<path d="${s}" fill="${f}" ${q}/>`;
+const l=(s,k,w=3)=>`<path d="${s}" fill="none" stroke="${k}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const steam=l('M38 30q-5-6 0-12t0-11M52 28q-5-6 0-12t0-11M66 30q-5-6 0-12t0-11','#fff',3);
+const roof=(x,y,w,f)=>d(`M${x} ${y}Q${x+w*.12} ${y-2} ${x+w*.22} ${y-14}H${x+w*.78}Q${x+w*.88} ${y-2} ${x+w} ${y}L${x+w-6} ${y+5}H${x+6}Z`,f);
+const bowl=f=>e(50,88,38,5,'#0002')+d('M14 50h72q-2 34-36 36Q16 84 14 50Z',f)+d('M60 85q24-6 26-35h-12q0 26-14 35Z','#0002')+e(50,50,36,11,'#fff');
+const table=r(0,68,100,32,'#b06a3c')+r(0,68,100,4,'#cf8a55');
+const lamp=(x,y,f)=>l(`M${x} 0V${y}`,'#0005',1.5)+e(x,y+7,8,9,f)+e(x-2,y+5,3,5,'#fff6');
+const city=(f,y=60)=>d(`M0 100V${y+8}h12v-12h12v18h10v-26h14v20h12v-12h12v16h12v-22h10v10h6V100Z`,f);
+const art={
+market:r(0,0,100,100,'#ffe3a3')+[0,20,40,60,80].map((x,i)=>d(`M${x} 14h20v18a10 10 0 0 1-20 0Z`,i%2?'#fff':'#e2503f')).join('')+r(0,8,100,8,'#a5362a')+r(0,64,100,36,'#a8683a')+r(0,64,100,5,'#c98650')+[[18,'#ff9a3d'],[50,'#e2503f'],[82,'#6fae5a']].map(q=>d(`M${q[0]-14} 64a14 13 0 0 1 28 0Z`,q[1])).join('')+[10,42,74].map(x=>r(x,76,16,12,'#fff4df','rx="2"')).join('')+c(50,46,4,'#fff6c8'),
+stall:r(0,0,100,100,'#2f2350')+city('#443470',44)+d('M6 34 50 14l44 20v8H6Z','#ff7a3d')+d('M50 14l44 20v8H50Z','#d95a22')+r(12,42,76,24,'#ffd98a')+r(8,64,84,26,'#c74a38')+r(8,64,84,4,'#fff')+[24,38,52,66].map(x=>l(`M${x} 48v20`,'#8b5a34',2)+c(x,50,4,'#e2503f')+c(x,57,4,'#ffb04a')).join('')+r(0,90,100,10,'#1f1638'),
+tteok:r(0,0,100,100,'#ffcf5c')+e(50,60,44,30,'#3a3a40')+e(50,56,40,25,'#d6361f')+[[28,50,20],[46,64,-15],[62,48,30],[70,62,-30],[40,44,-40],[54,56,8]].map(q=>`<rect x="${q[0]-10}" y="${q[1]-4}" width="20" height="8" rx="4" fill="#fff3e4" transform="rotate(${q[2]} ${q[0]} ${q[1]})"/>`).join('')+c(32,64,5,'#fff')+c(32,64,2.5,'#ffb52e')+steam,
+soup:r(0,0,100,100,'#f28a4b')+table+bowl('#3a3532')+e(50,51,31,8,'#fff0cc')+d('M34 50q6-13 18-10 14-2 15 10-16 6-33 0Z','#f1c98c')+[[36,53],[62,54],[50,56]].map(q=>c(...q,2.6,'#5d9e4a')).join('')+c(66,49,3,'#c2382a')+steam,
+grill:r(0,0,100,100,'#5a2b26')+c(50,54,42,'#7c3b30')+c(50,54,36,'#2b2627')+c(50,54,31,'#ff7a2e')+l('M24 42h52M20 50h60M20 58h60M24 66h52','#2b2627',2.5)+[[38,46],[62,50],[44,64]].map(q=>`<g transform="rotate(-14 ${q[0]} ${q[1]})">${r(q[0]-12,q[1]-6,24,12,'#d9705c','rx="4"')}${r(q[0]-10,q[1]-2,20,3,'#ffe1cf')}</g>`).join('')+c(70,68,6,'#7fb757')+steam,
+feast:r(0,0,100,100,'#6f9c86')+e(50,56,46,36,'#7a4a2b')+e(50,53,44,34,'#96603a')+c(50,52,15,'#f6efe0')+c(50,52,11,'#e07b3a')+[[22,42,'#5d9e4a'],[30,70,'#fff0b8'],[52,80,'#c2382a'],[74,68,'#8a5aa0'],[80,44,'#ffb52e'],[64,28,'#5d9e4a'],[36,27,'#c2382a']].map(q=>c(q[0],q[1],8,'#f6efe0')+c(q[0],q[1],5,q[2])).join(''),
+cafe:r(0,0,100,100,'#cfe6dc')+r(12,8,76,46,'#f7fbf6')+l('M50 8v46M12 30h76','#9dbfb0',3)+table+d('M26 46h42v18q-2 18-21 18T26 64Z','#fff')+d('M58 46h10v18q-1 12-12 17 3-10 2-35Z','#dfe5df')+l('M69 52q14-1 12 9t-14 7','#fff',5)+e(47,46,21,5,'#8b5233')+e(47,46,8,2,'#f2d9b8')+l('M40 36q-4-5 0-10M53 36q-4-5 0-10','#9dbfb0',3)+e(47,84,28,4,'#e8efe8'),
+shop:r(0,0,100,100,'#ffb4a2')+r(6,22,88,62,'#fff4ea')+r(12,30,34,40,'#8ed0d4')+r(54,30,34,40,'#ffd45e')+r(2,14,96,12,'#d8476a')+[8,24,40,56,72,88].map(x=>c(x,20,2,'#fff')).join('')+r(0,84,100,16,'#c98a72')+d('M22 54h26v36H22Z','#3a8f86')+d('M40 54h8v36h-8Z','#2a6f68')+l('M28 55q0-10 7-10t7 10','#2a6f68',2.5)+d('M52 64h22v26H52Z','#ff7a3d')+d('M67 64h7v26h-7Z','#d95a22')+l('M57 65q0-8 6-8t6 8','#d95a22',2.5),
+park:r(0,0,100,100,'#a8e0ea')+c(80,18,9,'#fff3c4')+d('M0 64q40-14 100 0v36H0Z','#7cc26e')+d('M34 100q10-20 22-36h8q0 20 14 36Z','#f3dfae')+[[20,42,17],[82,46,14]].map(q=>r(q[0]-3,q[1]+8,6,28,'#8b5a34')+c(q[0],q[1],q[2],'#3f8f52')+c(q[0]-5,q[1]-5,q[2]*.55,'#62b069')).join(''),
+river:r(0,0,100,100,'#ffb27a')+c(72,34,11,'#fff0b8')+city('#d9775e',34)+r(0,56,100,44,'#4f8fc0')+l('M0 54h100','#7a3c46',4)+l('M4 54q14-22 28 0 14-22 28 0 14-22 28 0','#7a3c46',2.5)+l('M60 66h24M66 74h14M14 70h20M24 80h30','#a9d3ea',2.5)+d('M0 88q50-12 100 2v10H0Z','#5d9e5a'),
+alley:r(0,0,100,100,'#7fc4d6')+d('M0 0h34l8 100H0Z','#e8a06a')+d('M34 0l8 100h4L40 0Z','#b9713f')+d('M100 0H68l-8 100h40Z','#d8765a')+d('M68 0 60 100h-4L62 0Z','#a54f3a')+d('M42 100 47 62h8l5 38Z','#f3dfae')+r(6,20,16,18,'#fff4df','rx="2"')+r(8,58,18,42,'#7a4a2b')+r(78,16,14,18,'#fff4df','rx="2"')+r(76,56,20,26,'#3a8f86','rx="2"')+l('M36 22q14 10 30 2','#3a1a04',1.5)+[[42,26,'#ffd45e'],[51,28,'#e2503f'],[60,26,'#ffd45e']].map(q=>c(q[0],q[1]+3,3.5,q[2])).join('')+r(80,84,12,16,'#b9713f')+c(86,78,10,'#4f9d5b'),
+paint:r(0,0,100,100,'#fff0d2')+d('M0 100Q20 60 46 66T100 30v26Q70 84 52 84T24 100Z','#e2503f')+d('M0 100Q20 60 46 66T100 30v8Q72 72 48 74T8 100Z','#ff7f66')+[[20,26,11,'#3a8f86'],[48,34,8,'#ffb52e'],[74,16,9,'#5b5aa8'],[84,76,8,'#ff9ab0']].map(q=>c(...q)).join(''),
+map:r(0,0,100,100,'#8ed0d4')+d('M12 24 38 14l24 10 26-10v62L62 86 38 76 12 86Z','#fff6e0')+d('M38 14l24 10v62L38 76Z','#ecdcb6')+d('M12 60q20-10 40 0t36-6v10q-18 10-36 4T12 72Z','#7fb9e0')+l('M20 40q12-10 22 2t22 0','#b58a55',3)+d('M70 18a13 13 0 0 1 13 13q0 10-13 24-13-14-13-24a13 13 0 0 1 13-13Z','#e2503f')+c(70,31,5,'#fff'),
+cam:r(0,0,100,100,'#ff9ab0')+e(50,84,38,5,'#0002')+r(12,34,76,48,'#3a3a46','rx="8"')+r(12,46,76,18,'#57576a')+r(34,26,30,12,'#3a3a46','rx="4"')+c(50,58,21,'#e9ecf5')+c(50,58,16,'#24324a')+c(50,58,9,'#4f8fc0')+c(45,53,4,'#fff')+r(70,39,11,6,'#ffd45e','rx="2"')+c(21,31,4,'#e2503f'),
+note:r(0,0,100,100,'#a7d3c2')+r(24,14,54,74,'#0002','rx="4"')+r(20,10,54,74,'#fff','rx="4"')+r(20,10,10,74,'#e2503f','rx="4"')+l('M38 28h28M38 40h28M38 52h18','#c9c2b6',2.5)+d('M86 34 58 74l-3 11 10-6 28-40Z','#ffb52e')+d('M58 74l-3 11 10-6Z','#3a2a1c'),
+post:r(0,0,100,100,'#7fb9e0')+`<g transform="rotate(-7 50 50)">${r(10,26,82,52,'#0002')}${r(8,22,82,52,'#fff')}${r(66,28,18,20,'#ff9a3d')}${c(75,38,6,'#fff3c4')}${l('M14 34h38M14 44h38M14 54h26','#c9c2b6',2.5)}${l('M54 28v40','#e4dccb',1.5)}${l('M56 34q8-6 16 0t16 0M56 40q8-6 16 0t16 0','#5b5aa8',1.5)}</g>`,
+sky:r(0,0,100,100,'#58b0e0')+r(0,60,100,40,'#8fd0ee')+c(76,24,12,'#fff3c4')+[[30,38,1],[66,62,.8]].map(q=>`<g transform="translate(${q[0]} ${q[1]}) scale(${q[2]})">${d('M-24 8a10 10 0 0 1 4-18 14 14 0 0 1 26-4 11 11 0 0 1 16 14q0 8-8 8Z','#fff')}</g>`).join('')+l('M10 74q6-6 10 0 4-6 10 0','#24507a',2)+d('M0 100q5-14 8 0 4-18 8 0 5-12 8 0Z','#4f9d5b')+d('M72 100q5-14 8 0 4-18 8 0 5-12 12 0Z','#4f9d5b'),
+train:r(0,0,100,100,'#bcd8f0')+city('#93b6d6',22)+r(0,24,100,62,'#f3f5f8')+r(0,66,100,8,'#3a8f86')+[4,38,72].map(x=>r(x,34,24,24,'#24507a','rx="4"')+d(`M${x+4} 34h8L${x+4} 54Z`,'#4f8fc0')).join('')+r(31,32,4,48,'#ccd4de')+r(65,32,4,48,'#ccd4de')+r(0,86,100,14,'#6b6f7c')+r(0,86,100,3,'#ffd45e')+l('M0 14h100','#5d6472',1.5),
+line:r(0,0,100,100,'#5b3a63')+r(14,18,72,66,'#ffe3a3')+d('M8 18h84v10q-7 8-14 0-7 8-14 0-7 8-14 0-7 8-14 0-7 8-14 0-7 8-14 0Z','#e2503f')+r(24,40,22,44,'#8b5a34')+r(28,45,14,20,'#ffd98a')+r(54,42,26,22,'#8ed0d4')+r(0,84,100,16,'#3f2747')+[16,50,84].map(x=>r(x-1.5,62,3,28,'#ffd45e')+c(x,61,4,'#ffd45e')+r(x-6,89,12,3,'#c99a2e')).join('')+l('M16 66q17 14 34 0t34 0','#ff7f66',4)+lamp(8,20,'#ff7a3d')+lamp(92,20,'#ff7a3d'),
+room:r(0,0,100,100,'#39426f')+r(0,76,100,24,'#8b5a34')+r(12,12,34,36,'#1e2547')+c(36,22,5,'#ffe9a8')+d('M12 48V38h8v-6h8v8h6v-5h12v13Z','#4b568c')+l('M12 12h34v36H12ZM29 12v36','#fff4df',2.5)+d('M70 26h16l6 16H64Z','#ffd45e')+r(77,42,2.5,18,'#c99a2e')+e(78,60,8,2,'#c99a2e')+r(6,60,88,22,'#fff4df','rx="4"')+r(6,68,88,16,'#e2503f','rx="4"')+r(12,54,26,14,'#fff','rx="6"')+r(6,80,5,12,'#5e3a22')+r(89,80,5,12,'#5e3a22')
+};
+const radish=d('M50 44q-22-6-22-30 16 2 20 16Q46 12 58 4q8 14-2 28 8-12 22-10-4 18-24 22Z','#3f8f52')+d('M50 94Q24 74 24 54q0-16 26-16t26 16q0 20-26 40Z','#fff')+d('M50 94Q76 74 76 54q0-16-26-16 14 4 14 18 0 20-14 38Z','#f1e3d3')+l('M32 56h10M36 68h8M58 62h9','#e3cdb8',2.5);
+const PL={market:'市場',eat:'餐廳',street:'街上',ride:'車上',cafe:'咖啡廳',park:'公園',queue:'排隊中',room:'住的地方'};
+/* [代號, 在哪, 圖, 標題, 怎麼做, 選項]　two：兩個人才有　kr：韓文、念法、意思　seoul：只放首爾那副 */
+const C=[
+['m1','market','market','用韓文點一份','指著想吃的那樣，把下面這句講出來。講不出來就把手機轉過去。',{seoul:1,kr:['이거 하나 주세요','igeo hana juseyo','請給我一份這個']}],
+['m2','market','stall','問老闆哪個最好吃','他指哪個，你就買哪個。',{kr:['뭐가 제일 맛있어요?','mwoga jeil masisseoyo','哪個最好吃？']}],
+['m3','market','tteok','買一樣你叫不出名字的','先問價錢再點，吃完再查它到底是什麼。會過敏的先問清楚。',{kr:['이거 뭐예요?','igeo mwoyeyo','這是什麼？']}],
+['m4','market','market','走到底再決定吃哪攤','門口那幾攤先不要買，走到最裡面，再走回來挑。'],
+['m5','market','stall','用鼻子選一攤','站在路中間靠邊一點，聞十秒，往最香的那邊走。'],
+['m6','market','tteok','各買一樣，不准先講','分頭走，十分鐘後碰面，拿出來交換吃。',{two:1}],
+['e1','eat','soup','吃完跟店員說這句','結帳的時候講，不用大聲。',{seoul:1,kr:['잘 먹었습니다','jal meogeosseumnida','我吃飽了，謝謝']}],
+['e2','eat','feast','點一道沒吃過的','整張菜單裡挑一道你從來沒吃過的，小份的就好。'],
+['e3','eat','grill','請店員幫你選','不能吃的先講，剩下交給他。',{kr:['추천해 주세요','chucheonhae juseyo','請幫我推薦']}],
+['e4','eat','soup','先吃三口再拍照','菜上來先不要拿手機，趁熱吃三口。'],
+['e5','eat','feast','猜這道菜放了什麼','猜三樣，再問店員，或自己上網查。'],
+['e6','eat','grill','幫對方點菜','對方不能看菜單，也不能問。不能吃的要先講。',{two:1}],
+['s1','street','alley','走進一條沒查過的巷子','走五分鐘，看到喜歡的就停下來。住宅區小聲一點，天黑了就換一張。'],
+['s2','street','shop','找到這兩個字','這是「咖啡」。招牌上找到了就拍下來。',{seoul:1,kr:['커피','keopi','咖啡']}],
+['s3','street','paint','跟著一個顏色走','挑一個顏色，每到路口就往看得到它的那邊走，走三個路口。'],
+['s4','street','map','十分鐘不看地圖','先看一次方向，把手機收起來，用走的靠近下一站。'],
+['s5','street','alley','找一間開很久的店','看招牌，或進去問老闆開幾年了。'],
+['s6','street','map','讓一個人帶路十分鐘','另一個人只能跟，不能問要去哪。',{two:1}],
+['s7','street','cam','偷拍一張對方的背影','先不要講，晚上回去再給他看。',{two:1}],
+['r1','ride','train','學一個站名怎麼念','聽車上廣播，跟著小聲念一次。',{seoul:1}],
+['r2','ride','train','三站不看手機','看窗外，看不到窗外就看車廂裡的廣告。'],
+['r3','ride','train','猜下一站上來幾個人','只算你這個門。差兩個以內算你贏。'],
+['r4','ride','note','寫下今天聽到的一個聲音','不用寫得好，寫得出是什麼聲音就行。'],
+['r5','ride','note','各講一站，今天去不去都沒差的','講完如果是同一站，真的可以不去。',{two:1}],
+['r6','ride','map','早一站下車走過去','時間夠再做，趕車或腳痠就換一張。'],
+['c1','cafe','cafe','用韓文點一杯','要冰的，就把前面的 따뜻한 換成 아이스。',{seoul:1,kr:['따뜻한 아메리카노 한 잔 주세요','ttatteuthan amerikano han jan juseyo','請給我一杯熱美式']}],
+['c2','cafe','cafe','點那杯看不懂的','先問裡面有什麼，確定你能喝再點。'],
+['c3','cafe','post','寫一張明信片給自己','寫今天的事，寄回家。沒有明信片就寫在收據背面。'],
+['c4','cafe','note','畫下桌上的一樣東西','三分鐘，畫醜沒關係。'],
+['c5','cafe','cafe','坐十分鐘，什麼都不做','手機蓋在桌上。'],
+['c6','cafe','note','三分鐘，畫對方','畫完交換，不准生氣。',{two:1}],
+['p1','park','river','在漢江邊吃一碗泡麵','在漢江公園的便利商店買，找個位子坐著吃完。不在漢江就換一張。',{seoul:1}],
+['p2','park','sky','躺下來看天空三分鐘','草地太濕就坐著看。'],
+['p3','park','park','找一棵長得最怪的樹','拍下來，幫它取個名字。'],
+['p4','park','park','聽出三種聲音','閉眼睛一分鐘，數到三種再張開。'],
+['p5','park','river','坐別人剛坐過的椅子','看看他剛剛在看什麼。'],
+['p6','park','cam','交換手機，各拍對方三張','拍完還回去，自己挑一張留著。',{two:1}],
+['q1','queue','line','先練待會要講的這句','排到了，吃完就能用。',{seoul:1,kr:['맛있어요','masisseoyo','好吃']}],
+['q2','queue','line','猜前面那組會點什麼','等他們的菜上來看你猜對沒。'],
+['q3','queue','note','寫下今天最好笑的一件事','一句就好，回去會忘。'],
+['q4','queue','cam','從今天的照片裡挑一張','只能挑一張，挑完設成手機桌布。'],
+['q5','queue','shop','看隔壁店在賣什麼','說不定不用排了。'],
+['q6','queue','line','猜拳，輸的去點餐','講韓文版的：가위、바위、보。',{two:1,kr:['가위바위보','gawi bawi bo','剪刀石頭布'],tw:'三戰兩勝，不准賴皮。'}],
+['n1','room','room','把今天買的東西排出來拍一張','床上、地上都可以。'],
+['n2','room','shop','去便利商店買一個看包裝選的','不查評價，看哪個順眼就買哪個。'],
+['n3','room','note','寫一句今天最想記得的','寫完就去睡。'],
+['n4','room','post','傳一張照片給沒來的人','不用解釋，傳就對了。'],
+['n5','room','room','各講一個今天最好吃的','不能講一樣的。',{two:1}]
+].map(([id,at,sc,t,how,o={}])=>({id,at,sc,t,how,...o}));
+const B=Object.fromEntries(C.map(k=>[k.id,k]));
+
+/* ---------- 狀態 ---------- */
+const KEY='radish-trycard-1';
+const blank=()=>({city:'seoul',two:false,at:'market',cur:null,open:false,seen:[],hold:[],log:[],note:'',photo:''});
+let S=blank(),turn=false,busy=false,fresh=null,undo=null,timer=0;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch{return false}};
+const pool=()=>C.filter(k=>k.at===S.at&&(S.two||!k.two)&&(S.city==='seoul'||!k.seoul)&&!S.hold.includes(k.id));
+function draw(){ // 沒做過、沒看過的先出，都看過了就重洗
+  const last=S.cur,done=S.log.map(k=>k.id);let l=pool().filter(k=>k.id!==last);
+  let a=l.filter(k=>!S.seen.includes(k.id)&&!done.includes(k.id));
+  if(!a.length){const here=pool().map(k=>k.id);S.seen=S.seen.filter(i=>!here.includes(i));a=l.filter(k=>!done.includes(k.id));if(!a.length)a=l}
+  // 兩個人玩的時候，兩人的牌多出一點
+  const w=a.flatMap(k=>S.two&&k.two?[k,k,k]:[k]);
+  S.cur=w.length?w[Math.floor(Math.random()*w.length)].id:null;
+}
+const pic=k=>`<div class="art"><svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${art[k.sc]}</svg></div>`;
+const how=k=>S.city!=='seoul'&&k.tw?k.tw:k.how;
+const cityName=c=>c==='seoul'?'首爾':'台灣';
+const day=t=>{const x=new Date(t);return`${x.getFullYear()}/${x.getMonth()+1}/${x.getDate()}`};
+function tell(m,back){clearTimeout(timer);undo=back||null;say.innerHTML=`<span>${m}</span>${back?'<button class="txt" data-a="undo">復原</button>':''}`;say.hidden=false;timer=setTimeout(()=>{say.hidden=true;undo=null},6000)}
+
+/* ---------- 畫面 ---------- */
+const seg=(a,l)=>`<div class="seg">${l.map(([v,n,on])=>`<button data-a="${a}" data-v="${v}" aria-pressed="${on}">${n}</button>`).join('')}</div>`;
+function paint(){
+  const f=document.activeElement?.dataset,fa=f?.a,fv=f?.v,k=B[S.cur];
+  const kr=k&&k.kr&&S.city==='seoul'?k.kr:null;
+  app.innerHTML=`
+<h1>今天試試看</h1>
+<p>選你人在哪，翻一張。不想做就換。</p>
+<div class="row" style="margin-top:10px">${seg('city',[['seoul','首爾',S.city==='seoul'],['tw','台灣先試',S.city==='tw']])}${seg('two',[['','一個人',!S.two],['1','兩個人',S.two]])}</div>
+<div class="where" role="group" aria-label="你人在哪">${Object.entries(PL).map(([v,n])=>`<button data-a="at" data-v="${v}" aria-pressed="${S.at===v}">${n}</button>`).join('')}</div>
+<div class="stage" id="stage">${k?`<div class="flip ${S.open?'open':''} ${turn?'turn':''}">
+<button class="face back" data-a="open" ${S.open?'tabindex="-1" aria-hidden="true"':''}><div><svg viewBox="0 0 100 100" aria-hidden="true">${radish}</svg>點一下翻開</div></button>
+<div class="face front" ${S.open?'':'aria-hidden="true"'}>${S.open||turn?`${pic(k)}<div class="body"><h2>${k.t}</h2><p>${how(k)}</p>${kr?`<button class="kr" data-a="show"><b lang="ko">${kr[0]}</b><span class="sm sub">${kr[1]}<br>點一下放大給店員看</span></button>`:''}</div>`:''}</div></div>`:'<div class="face"><div class="body"><h2>這裡的牌都在口袋裡了</h2><p>換個地方，或先做口袋裡的。</p></div></div>'}</div>
+<div class="acts ${S.open&&k?'':'none'}"><div class="row"><button class="go" data-a="did">做了</button></div><div class="row"><button class="alt" data-a="next">換一張</button><button class="alt" data-a="keep">等一下再做</button></div></div>
+${S.hold.length?`<section class="pocket"><h2>等一下再做</h2>${S.hold.map(i=>`<button class="held" data-a="take" data-v="${i}">${pic(B[i])}<span>${B[i].t}</span></button>`).join('')}</section>`:''}
+<section class="sec"><h2>做過的</h2>${S.log.length?`<div class="album">${S.log.map((e,i)=>`<button class="snap ${fresh===e.t?'new':''}" data-a="see" data-v="${i}">${e.photo?`<div class="art"><img src="${esc(e.photo)}" alt=""></div>`:pic(B[e.id])}<strong>${B[e.id].t}</strong>${e.note?`<span>${esc(e.note)}</span>`:''}</button>`).join('')}</div>`:'<p style="margin-top:6px">做了的牌會變成一張照片，放在這裡。</p>'}</section>
+<p class="sm" style="margin-top:30px">試玩稿。照片和字只存在這支手機的瀏覽器，清掉瀏覽資料就沒了。</p>`;
+  turn=false;fresh=null;
+  if(fa)[...app.querySelectorAll(`[data-a="${fa}"]`)].find(b=>b.dataset.v===fv)?.focus({preventScroll:true});
+}
+const go=()=>{save();paint()};
+function form(){
+  const k=B[S.cur];
+  sheet.innerHTML=`<div class="row"><h2>${k.t}</h2><button class="txt" data-a="close">還沒做</button></div>
+<label class="photo">${S.photo?`<img src="${esc(S.photo)}" alt="你選的照片">`:'<span>放一張照片（可以不放）</span>'}<input id="photo" type="file" accept="image/*" aria-label="放一張照片"></label>
+<textarea id="note" maxlength="80" placeholder="寫一句（可以不寫）" aria-label="寫一句">${esc(S.note)}</textarea>
+<div class="row"><button class="go" data-a="store">收起來</button></div>`;
+  if(!sheet.open)sheet.showModal();
+}
+const load=src=>new Promise((y,n)=>{const i=new Image();i.onload=()=>y(i);i.onerror=n;i.src=src});
+async function shrink(file){
+  const u=URL.createObjectURL(file);
+  try{const i=await load(u),z=Math.min(1,900/Math.max(i.width,i.height)),v=document.createElement('canvas');v.width=i.width*z;v.height=i.height*z;v.getContext('2d').drawImage(i,0,0,v.width,v.height);return v.toDataURL('image/jpeg',.78)}finally{URL.revokeObjectURL(u)}
+}
+async function poster(e){ // 1080×1350，直接發 IG 的大小
+  const v=document.createElement('canvas');v.width=1080;v.height=1350;const g=v.getContext('2d'),F='"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+  g.fillStyle='#ffd257';g.fillRect(0,0,1080,1350);
+  g.fillStyle='#fff';g.shadowColor='#3a1a0440';g.shadowBlur=30;g.shadowOffsetY=12;g.fillRect(90,80,900,1100);g.shadowColor='transparent';
+  const src=e.photo||'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="820" height="700" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">${art[B[e.id].sc]}</svg>`);
+  const i=await load(src),z=Math.max(820/i.width,700/i.height),w=820/z,h=700/z;g.drawImage(i,(i.width-w)/2,(i.height-h)/2,w,h,130,120,820,700);
+  const wrap=(s,x,y,m,lh,max)=>{let l='',n=0;for(const ch of s){if(g.measureText(l+ch).width>m){if(++n>=max){g.fillText(l.slice(0,-1)+'…',x,y);return y+lh}g.fillText(l,x,y);y+=lh;l=''}l+=ch}g.fillText(l,x,y);return y+lh};
+  g.fillStyle='#1d1d1f';g.font=`900 58px ${F}`;const y=wrap(B[e.id].t,130,912,820,70,2);
+  if(e.note){g.fillStyle='#5b544d';g.font=`400 38px ${F}`;wrap(e.note.replace(/\s+/g,' '),130,y+4,820,52,2)}
+  g.fillStyle='#3a1a04';g.font=`700 38px ${F}`;g.fillText(`${cityName(e.city)}　${day(e.t)}`,90,1270);
+  return v.toDataURL('image/jpeg',.9);
+}
+const act={
+  city(v){S.city=v;S.open=false;S.hold=S.hold.filter(i=>v==='seoul'||!B[i].seoul);S.cur=null;draw();go()},
+  two(v){S.two=!!v;S.open=false;if(!v)S.hold=S.hold.filter(i=>!B[i].two);S.cur=null;draw();go()},
+  at(v){S.at=v;S.open=false;S.cur=null;draw();go()},
+  open(){if(S.open)return;S.open=true;turn=true;if(!S.seen.includes(S.cur))S.seen.push(S.cur);go()},
+  async next(){
+    busy=true;
+    if(!matchMedia('(prefers-reduced-motion:reduce)').matches)await $('#stage').animate([{},{transform:'translateX(-115%) rotate(-14deg)',opacity:0}],{duration:200,easing:'ease-in'}).finished.catch(()=>{});
+    busy=false;draw();if(S.cur)S.seen.push(S.cur);turn=true;go()},
+  keep(){const b=JSON.stringify(S);S.hold.push(S.cur);S.open=false;draw();go();tell('放在下面，想做再拿',()=>{S=JSON.parse(b)})},
+  take(v){S.hold=S.hold.filter(i=>i!==v);S.at=B[v].at;S.cur=v;S.open=true;turn=true;go();$('#stage').scrollIntoView({block:'center'})},
+  did(){S.note='';S.photo='';form()},
+  close(){sheet.close()},
+  store(){
+    const e={id:S.cur,t:Date.now(),city:S.city,note:S.note.trim(),photo:S.photo};
+    S.log.unshift(e);const cur=S.cur;S.note='';S.photo='';S.open=false;draw();
+    if(!save()){S.log.shift();S.cur=cur;S.open=true;S.note=e.note;S.photo=e.photo;tell('這支手機存不下了，拿掉照片，或先刪一張舊的');sheet.close();return}
+    fresh=e.t;sheet.close();paint();app.querySelector('.sec').scrollIntoView({block:'start',behavior:'smooth'})},
+  show(){const k=B[S.cur].kr,v=voice();sheet.innerHTML=`<div class="big" lang="ko">${k[0]}</div><p style="text-align:center">${k[1]}<br>${k[2]}</p><div class="row">${v?'<button class="alt" data-a="speak">念給我聽</button>':''}<button class="go" data-a="close">好了</button></div>`;sheet.showModal()},
+  speak(){const u=new SpeechSynthesisUtterance(B[S.cur].kr[0]);u.lang='ko-KR';u.voice=voice();u.rate=.8;speechSynthesis.cancel();speechSynthesis.speak(u)},
+  async see(v){const e=S.log[v];sheet.innerHTML=`<p>做圖中</p>`;sheet.showModal();
+    try{const u=await poster(e);sheet.innerHTML=`<img class="out" src="${u}" alt="${esc(B[e.id].t)}"><p class="sm" style="text-align:center">長按圖片可以存起來</p><div class="row"><button class="alt" data-a="drop" data-v="${v}">刪掉這張</button><button class="go" data-a="close">好了</button></div>`}
+    catch{sheet.innerHTML='<p>這張圖做不出來。</p><div class="row"><button class="go" data-a="close">好了</button></div>'}},
+  drop(v){const b=JSON.stringify(S);S.log.splice(+v,1);sheet.close();go();tell('刪掉了',()=>{S=JSON.parse(b)})},
+  undo(){undo?.();undo=null;say.hidden=true;go()}
+};
+const voice=()=>window.speechSynthesis?.getVoices().find(v=>/^ko/i.test(v.lang));
+try{speechSynthesis.getVoices()}catch{}
+addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||busy)return;
+  if(b.dataset.a!=='undo'){say.hidden=true;undo=null} // 做了別的事就不能再復原，免得把後面的也退掉
+  act[b.dataset.a](b.dataset.v)});
+sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.close()});
+sheet.addEventListener('input',e=>{if(e.target.id==='note')S.note=e.target.value});
+sheet.addEventListener('change',async e=>{if(e.target.id!=='photo'||!e.target.files[0])return;try{S.photo=await shrink(e.target.files[0]);form()}catch{const s=sheet.querySelector('.photo span');if(s)s.textContent='這張讀不到，換一張'}});
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({S,form:sheet.open&&!!$('#note')}));
+const boot=v=>{if(v?.S)S={...blank(),...v.S};else try{const o=JSON.parse(localStorage.getItem(KEY));if(o)S={...blank(),...o}}catch{}
+  if(!B[S.cur])draw();go();if(v?.form)form()};
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script>
+</body>
+</html>

@@ -32,10 +32,11 @@ final class JourneyPrepUITests: SceneUITestCase {
         see("check-next")
     }
 
-    func test03出發前一天_入境卡還沒打勾() {
+    /// 明天就到。2027-01-06 前到的是官網停用、講填紙本，之後的講還沒打勾。哪天講哪句在 CardPauseTests
+    func test03出發前一天_講入境卡() {
         openScene("prep-eve")
         openTab("today")
-        seeText("電子入境卡還沒打勾")
+        seeText("電子入境卡")
         pause()
         shot("出發前一天-今日")
     }
@@ -44,7 +45,8 @@ final class JourneyPrepUITests: SceneUITestCase {
         openScene("ready-arrive")
         openTab("today")
         see("today-ready")
-        for id in ["c1", "c5", "c7", "c8"] {
+        // 入境卡（c1）看哪天到：官網停用、填紙本的那段時間不列（CardPauseTests）
+        for id in ["c5", "c7", "c8"] {
             XCTAssertTrue(byId("today-ready-\(id)").exists, "少了 \(id)")
         }
         pause()

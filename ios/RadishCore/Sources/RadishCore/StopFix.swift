@@ -31,13 +31,13 @@ private func fixPartIndex(_ p: Part) -> Int {
 /// 這一站排的那天不開、或排的時段不開時，從它那天起往後找第一個能放的時段：
 /// 那站那天有開、那個時段也有開；時段空著或只有一站，而且移過去那天主要景點不超過 2 個。
 /// 已經過了的時段（now 有給）、在路上的時段、它現在在的那一格不算。那天整天不開的，同一天的其他時段也不算。
-/// 沒出狀況、去過了、天天不開（歇業）、找不到，都是 nil。只算，不改行程
+/// 沒出狀況、去過了、鎖住了、天天不開（歇業）、找不到，都是 nil。只算，不改行程
 func stopFix(
     _ t: Trip, _ id: String, _ now: TripNow?,
     closed: ClosedCheck = closedByFacts, parts: PartCheck = partClosedByFacts
 ) -> StopFix? {
     if t.start.isEmpty { return nil }
-    guard let x = findItem(t, id), x.it.status == .kept else { return nil }
+    guard let x = findItem(t, id), x.it.status == .kept, !stopLocked(x.it) else { return nil }
     let dayShut: Bool = closedOnTripDay(t.start, x.s.day, id, closed) != nil
     let partShut: Bool = !dayShut && closedAtTripPart(t.start, x.s.day, x.s.part, id, parts) != nil
     if !dayShut && !partShut { return nil }

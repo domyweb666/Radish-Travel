@@ -1,7 +1,7 @@
 // 附近還有什麼（S10，線框 A12）：從這一天的下一站（或起點）算，這趟還沒排的地方照距離排，一次三個。
 // 「排進來」排進這一天（store.act(undoable: true)，可以復原）：能排的時段不只一個時是選單，自己挑上午、下午、晚上
 // （RadishCore/PlanEdits.swift 的 nearbyParts）；只有一個就是一顆；不能排時停用、字寫原因。「看那站」推進一站、「再看三個」、
-// 「跟 AI 講條件」到問 AI 分頁。距離和怎麼去都是手機估的，規則在 Plan.swift 的 nearbyRanked。
+// 「跟 AI 講條件」到問 AI 分頁。距離和怎麼去都是手機估的，規則在 Plan.swift 的 nearbyRanked、nearbyWay。
 // iOS 版才有，mobile/ 沒有對應的 TS（Expo 版的順路可去只有名字，見 Plan.swift 的 nearbyPool）。
 import SwiftUI
 
@@ -43,6 +43,8 @@ struct NearbySheet: View {
 
     @ViewBuilder
     private func content(_ trip: Trip) -> some View {
+        // 地鐵班表在背景讀好了要重畫
+        let _: Bool = store.subwayReady
         let origin: NearbyOrigin = nearbyOrigin(trip, store.s.settings, day)
         let ranked: [NearbyPick] = nearbyRanked(trip, store.s.settings, day)
         let part: Part? = nearbyPart(trip, day, origin, now)
@@ -80,7 +82,7 @@ struct NearbySheet: View {
                 let part: Part? = nearbyPart(trip, day, origin, now, place: pick.place)
                 let open: [Part] = nearbyParts(trip, day, now, place: pick.place)
                 NearbyCard(
-                    pick: pick, index: i,
+                    pick: pick, way: nearbyWay(trip, store.s.settings, day, origin, pick), index: i,
                     visit: trip.start.isEmpty ? store.today : addDays(trip.start, day - 1),
                     addTitle: addTitle(trip, part, left), canAdd: part != nil,
                     menuTitle: "排進\(dayWord)", parts: open,
@@ -179,6 +181,8 @@ struct NearbySheet: View {
 /// 附近的一個地方：名字、要先訂、怎麼去（估）、須知，下面排進來和看那站
 private struct NearbyCard: View {
     let pick: NearbyPick
+    /// 從起點怎麼去
+    let way: Leg
     let index: Int
     /// 看的這一天（YYYY-MM-DD）。有期限的須知，過了就不寫
     let visit: String
@@ -210,7 +214,7 @@ private struct NearbyCard: View {
                         Tag("要先訂")
                     }
                 }
-                DomyText(legText(pick.leg), .footnote)
+                DomyText(nearbyWayText(way), .footnote)
                 if let tip = tipOf(asStop, on: visit) {
                     DomyText("須知：\(tip.text)（\(tipSourceLabel(asStop, on: visit))）", .footnote, tone: .secondary)
                 }

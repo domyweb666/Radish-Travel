@@ -202,9 +202,9 @@ private func bookFillOpen(_ row: inout BookRow, _ b: BookInfo, _ today: String, 
 
 /* ---------- 給人看的字 ---------- */
 
-/// 12/8，不帶星期
-private func bookMonthDay(_ iso: String) -> String {
-    return fmtDay(iso).components(separatedBy: "（").first ?? iso
+/// 12/8，不帶星期。離今天太遠的帶年份（fmtDayFar）
+private func bookMonthDay(_ iso: String, _ today: String) -> String {
+    return fmtDayFar(iso, today: today).components(separatedBy: "（").first ?? iso
 }
 
 /// 第 2 天 12/8（二）上午。離今天太遠的帶年份（fmtDayFar）
@@ -246,7 +246,7 @@ func bookOnlineText(_ b: BookInfo, _ visit: String, _ today: String) -> String? 
 }
 
 private func bookOnlineLine(_ until: String, _ at: String?, _ visit: String, _ today: String) -> String {
-    let line: String = "網路賣到 \(bookMonthDay(until))"
+    let line: String = "網路賣到 \(bookMonthDay(until, today))"
     guard let clock = at, today <= visit else { return line }
     let when: String = today == visit ? "今天" : "當天"
     return "\(line)，\(when) \(clock) 起現場賣（當地時間）"
@@ -274,7 +274,7 @@ func bookOpenText(_ r: BookRow, _ today: String) -> String {
 /// 免費取消那一句。不知道就是 nil
 func bookDecideText(_ r: BookRow, _ today: String) -> String? {
     guard let on = r.decideOn else { return nil }
-    return on >= today ? "免費取消到 \(bookMonthDay(on))" : "免費取消的期限過了"
+    return on >= today ? "免費取消到 \(bookMonthDay(on, today))" : "免費取消的期限過了"
 }
 
 /// 要先訂的那一列的說明，最多兩行。標訂好了、去過了就不用再寫開賣（下面也沒有訂票頁那一列）
@@ -556,9 +556,11 @@ func datedLate(_ id: String, _ start: String?, _ c: SeoulChecked = SeoulChecked.
 }
 
 /// 只是說明、不用辦的那一條（K-ETA 在免申請的期限內）：不畫圓圈、不算進要辦的件數。
-/// 照這趟到的那天用的那句有沒有寫「不用辦」。過了期限就是要再查一次，要辦
+/// 照這趟到的那天用的那句有沒有寫「不用辦」。過了期限就是要再查一次，要辦。
+/// 入境卡官網停用、要填紙本的那段時間也是：出發前沒有事要辦
 func checkInfoOnly(_ id: String, _ start: String?, _ c: SeoulChecked = SeoulChecked.shared) -> Bool {
     guard let on = start else { return false }
+    if id == CARD_ID && cardMode(on, c) == .paper { return true }
     let hit: DatedText? = c.dated.first { (d: DatedText) -> Bool in d.id == id }
     guard let rule = hit, on <= rule.until else { return false }
     return rule.before.contains("不用辦")
