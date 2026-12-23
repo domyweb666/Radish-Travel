@@ -317,7 +317,10 @@ struct StartTrip: View {
                 kind: filled.kind ?? d.kind, staySpot: filled.cleanStaySpot
             )
             // 以前收起來的旅行裡去過的，這趟往後排；一個都沒有就是第一次來，熱門的先排
-            var trip: Trip = generate(draft, d.settings, visited: visitedOf(d.baskets))
+            // 放在「下次再來」的先排
+            let want: Set<String> = wantedIds(d, sameTrip: from != nil)
+            var trip: Trip = generate(draft, d.settings, visited: visitedOf(d.baskets), want: want)
+            let wantedSaid: String = settleWanted(&d, &trip, want)
             trip.planTweaks = draft.tweaks ?? []
             trip.wish = wish
             // 沒選跟誰去：照現在那一套排，但不講成使用者選的（TripKind.swift 的 saidKind）
@@ -330,9 +333,9 @@ struct StartTrip: View {
             d.debugDay = nil
             // 第一趟剛答完四題、選的那一種還沒有自己的一套：只說排好了
             if let k = filled.kind, own, !isFirst {
-                return "排好了，照「\(TRIP_KIND[need: k])」那一套平常的我排的。"
+                return "排好了，照「\(TRIP_KIND[need: k])」那一套平常的我排的。" + wantedSaid
             }
-            return "排好了。"
+            return "排好了。" + wantedSaid
         }
         store.startDraft = StartDraft()
         // 行程已經有了，再問那句。送不送得出去都不影響行程

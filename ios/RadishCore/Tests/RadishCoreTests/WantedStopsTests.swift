@@ -1,0 +1,191 @@
+// 「下次再來」接到下一趟（WantedStops.swift、generate 的 want）
+import XCTest
+
+@testable import RadishCore
+
+final class WantedStopsTests: XCTestCase {
+    private let open: ClosedCheck = { (_: String, _: String) -> String? in nil }
+
+    private func draft(_ days: Int = 5) -> TripDraft {
+        return TripDraft(city: "seoul", base: .C, start: "2027-04-13", days: days, arrive: .am, leave: .pm, people: 2)
+    }
+
+    private func plan(_ want: Set<String>, days: Int = 5, _ st: Settings = defaultSettings(), visited: [String: Int] = [:])
+        -> Trip
+    {
+        return generate(draft(days), st, closed: open, visited: visited, want: want)
+    }
+
+    private func stop(_ id: String) throws -> Stop {
+        let p: Place = try XCTUnwrap(PLACES.first { (x: Place) -> Bool in x.id == id })
+        return planToStop(p, "測試")
+    }
+
+    private func seed(_ id: String, why: String = "這趟排不進去") throws -> Seed {
+        let it: Stop = try stop(id)
+        return Seed(id: "s-" + id, n: it.n, a: areaOf(it), why: why, stop: it)
+    }
+
+    private func ids(_ t: Trip) -> [String] {
+        return allItems(t).map { (x: Found) -> String in x.it.id }
+    }
+
+    /* ---------- 排法 ---------- */
+
+    func test平常沒排到的單獨一站_放進下次再來就排得到() {
+        let base: Set<String> = Set<String>(ids(plan([])))
+        // 平常的一天會排到的種類：白天的小地方和主要景點，不含吃的和晚上
+        let day: [Place] = PLACES.filter { (p: Place) -> Bool in
+            return p.a != .J && p.c != .eat && p.c != .night && !base.contains(p.id)
+        }
+        XCTAssertFalse(day.isEmpty)
+        for p in day {
+            let t: Trip = plan([p.id])
+            let hit: Found? = findItem(t, p.id)
+            XCTAssertNotNil(hit, "\(p.n) 沒有排進去")
+            XCTAssertEqual(hit?.it.why, WANT_WHY)
+        }
+    }
+
+    func test近郊_晚餐_晚上的也排得到() {
+        for id in ["p49", "p51", "p42", "p46", "p43", "p48"] {
+            XCTAssertNotNil(findItem(plan([id]), id), "\(id) 沒有排進去")
+        }
+        // 四天、慢慢來的，平常不排近郊
+        var slow: Settings = defaultSettings()
+        slow.pace = .slow
+        XCTAssertNotNil(findItem(plan(["p51"], days: 4, slow), "p51"))
+    }
+
+    func test不破壞原本的規矩() {
+        let want: Set<String> = ["p0", "p1", "p6", "p27", "p44", "p45", "p49", "p50", "p11", "p14", "p42"]
+        let t: Trip = plan(want)
+        XCTAssertEqual(ids(t).count, Set<String>(ids(t)).count, "同一站排了兩次")
+        for day in 1...5 {
+            let big: Int = dayStops(t, day).filter { (x: Found) -> Bool in isBig(x.it) }.count
+            XCTAssertLessThanOrEqual(big, day == 1 || day == 5 ? 0 : 2, "第 \(day) 天的主要景點太多")
+        }
+    }
+
+    func test休館和以後不排的不硬塞() {
+        let shut: ClosedCheck = { (id: String, _: String) -> String? in id == "p44" ? "休館" : nil }
+        XCTAssertNil(findItem(generate(draft(), defaultSettings(), closed: shut, want: ["p44"]), "p44"))
+        var st: Settings = defaultSettings()
+        st.learned = [Learned(id: "l", kind: .place, key: "p44", n: "國立中央博物館", source: "測試")]
+        XCTAssertNil(findItem(plan(["p44"], st), "p44"))
+    }
+
+    func test沒有想去的_排出來跟以前一樣() {
+        XCTAssertEqual(ids(plan([])), ids(generate(draft(), defaultSettings(), closed: open)))
+    }
+
+    /* ---------- 哪些要先排、排完怎麼收 ---------- */
+
+    func test只算資料包裡沒去過的() throws {
+        var d: AppState = AppState()
+        d.seeds = [try seed("p44"), try seed("p0"), Seed(id: "x", n: "巷口那家", a: "自己加的", why: "你說有空再去")]
+        d.baskets = [
+            Basket(
+                id: "b", title: "上次", cover: nil,
+                items: [BasketItem(id: "p0", n: "景福宮", s: .L, c: .sight)], start: "2026-01-01", days: 3)
+        ]
+        XCTAssertEqual(wantedIds(d, sameTrip: false), ["p44"])
+    }
+
+    func test回去改條件_剛說不想去的不排回來() throws {
+        var d: AppState = AppState()
+        d.seeds = [try seed("p44"), try seed("p23", why: WANT_WHY)]
+        XCTAssertEqual(wantedIds(d, sameTrip: true), ["p23"])
+        XCTAssertEqual(wantedIds(d, sameTrip: false), ["p44", "p23"])
+    }
+
+    func test排進去的從清單拿掉_照片和那一句跟著_沒排到的留著() throws {
+        var d: AppState = AppState()
+        var kept: Seed = try seed("p44")
+        kept.stop?.say = "要去"
+        kept.stop?.photos = ["a.jpg"]
+        d.seeds = [kept, try seed("p0")]
+        var t: Trip = plan(["p44"])
+        for i in t.slots.indices { t.slots[i].items.removeAll { (it: Stop) -> Bool in it.id == "p0" } }
+        let said: String = settleWanted(&d, &t, ["p44", "p0"])
+        XCTAssertEqual(said, "「下次再來」的「國立中央博物館」排進去了，其他的還留著。")
+        XCTAssertEqual(d.seeds.map { (s: Seed) -> String in s.n }, ["景福宮"])
+        let hit: Stop = try XCTUnwrap(findItem(t, "p44")?.it)
+        XCTAssertEqual(hit.say, "要去")
+        XCTAssertEqual(hit.photos, ["a.jpg"])
+        XCTAssertEqual(hit.back, true, "換一版不能把它換掉")
+        XCTAssertTrue(tripHeld(t, [:]).contains("p44"))
+    }
+
+    func test一站都排不進去要講() throws {
+        var d: AppState = AppState()
+        d.seeds = [try seed("p44")]
+        var t: Trip = plan([])
+        for i in t.slots.indices { t.slots[i].items = [] }
+        XCTAssertEqual(settleWanted(&d, &t, ["p44"]), "「下次再來」的這趟排不進去，還留著。")
+        XCTAssertEqual(d.seeds.count, 1)
+        XCTAssertEqual(settleWanted(&d, &t, []), "")
+    }
+
+    func test不要這一版_退回下次再來_再排又排進去() throws {
+        var d: AppState = AppState()
+        d.seeds = [try seed("p44")]
+        var t: Trip = plan(["p44"])
+        _ = settleWanted(&d, &t, ["p44"])
+        d.trip = t
+        XCTAssertTrue(d.seeds.isEmpty)
+        dropPlan(&d, kept: true)
+        XCTAssertEqual(d.seeds.map { (s: Seed) -> String? in s.stop?.id }, ["p44"])
+        XCTAssertEqual(wantedIds(d, sameTrip: true), ["p44"])
+    }
+
+    /* ---------- 排了沒去的 ---------- */
+
+    private func archived() throws -> AppState {
+        var d: AppState = AppState()
+        var t: Trip = plan([])
+        let first: String = try XCTUnwrap(ids(t).first)
+        for i in t.slots.indices {
+            for j in t.slots[i].items.indices {
+                if t.slots[i].items[j].id == first {
+                    t.slots[i].items[j].status = .pulled
+                } else {
+                    t.slots[i].items[j].photos = ["p.jpg"]
+                }
+            }
+        }
+        d.trip = t
+        _ = archiveTrip(&d)
+        return d
+    }
+
+    func test留到下次再來_下一趟先排_按兩次不重複() throws {
+        var d: AppState = try archived()
+        let b: Basket = try XCTUnwrap(d.baskets.first)
+        let left: [Stop] = leftToKeep(d, b)
+        XCTAssertEqual(left.count, basketLeft(b).count)
+        XCTAssertNil(leftKeptLine(d, b))
+        XCTAssertEqual(keepLeft(&d, b.id), "\(left.count) 站留到下次再來了。")
+        XCTAssertEqual(d.seeds.count, left.count)
+        XCTAssertTrue(d.seeds.allSatisfy { (s: Seed) -> Bool in s.stop?.photos == nil }, "照片留在收起來的那一趟")
+        XCTAssertTrue(leftToKeep(d, b).isEmpty)
+        XCTAssertNil(keepLeft(&d, b.id))
+        XCTAssertEqual(leftKeptLine(d, b), "沒去的 \(left.count) 站在「下次再來」，下次開一趟會先排。")
+        XCTAssertEqual(wantedIds(d, sameTrip: false), Set<String>(left.map { (it: Stop) -> String in it.id }))
+    }
+
+    func test以後不排的_別趟排了的不問() throws {
+        var d: AppState = try archived()
+        let b: Basket = try XCTUnwrap(d.baskets.first)
+        let left: [Stop] = leftToKeep(d, b)
+        d.settings.learned = [Learned(id: "l", kind: .place, key: left[0].id, n: left[0].n, source: "測試")]
+        var other: Trip = plan([])
+        for i in other.slots.indices { other.slots[i].items = [] }
+        other.slots[0].items = [left[1]]
+        d.trip = other
+        let now: [String] = leftToKeep(d, b).map { (it: Stop) -> String in it.id }
+        XCTAssertFalse(now.contains(left[0].id))
+        XCTAssertFalse(now.contains(left[1].id))
+        XCTAssertEqual(now.count, left.count - 2)
+    }
+}

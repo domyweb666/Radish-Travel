@@ -642,6 +642,8 @@ func dropPlan(_ d: inout AppState, kept: Bool = false) -> String? {
     let errands: Int = (trip.errands ?? []).count
     d.pool = mergePool(d.pool, list)
     d.errands = mergeErrands(d.errands, trip.errands ?? [])
+    // 從下次再來排進這一版的站，退回下次再來，不會跟著這一版不見
+    returnWanted(&d, trip)
     clearCurrent(&d, true)
     var text: String = kept ? "這一版拿掉了，剛剛填的都留著。" : "這一版拿掉了，可以重新開一趟。"
     if !list.isEmpty {

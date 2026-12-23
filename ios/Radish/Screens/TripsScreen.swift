@@ -240,7 +240,7 @@ private struct LaterList: View {
 
     var body: some View {
         if !store.s.seeds.isEmpty {
-            DomySection(footer: "排不進去、或你說先不要的地方都在這裡，不會不見。") {
+            DomySection(footer: "下次開一趟會先排這些地方，排不進去的留在這裡。你自己加的、AI 加的要自己排回去。") {
                 ForEach(store.s.seeds, id: \.id) { (seed: Seed) in
                     seedRow(seed)
                 }

@@ -64,15 +64,17 @@ private struct AreaScore {
 /// visited 是以前去過的地點（代號 → 去過幾趟，visitedOf 從收起來的旅行算）。
 /// 空的就是第一次來：三星的優先。去過的往後排，真的沒別的可排才排，而且那一站會講。
 /// avoid 是一定不排的地點代號，跟它同一組的也不排（重排一天、整趟重排留著的站用，見 ReplanDay.swift）
+/// want 是放在「下次再來」、這趟要先排的地點代號（WantedStops.swift 的 wantedIds）。休館、以後不排、身體狀況的規矩照舊，
+/// 排不進去就不排，不會硬塞
 func generate(
     _ d: TripDraft, _ base0: Settings, _ shuffle: Bool = false,
     _ rnd: () -> Double = { Double.random(in: 0..<1) },
     closed: @escaping ClosedCheck = closedByFacts, parts partCheck: @escaping PartCheck = partClosedByFacts,
-    visited: [String: Int] = [:], avoid: Set<String> = []
+    visited: [String: Int] = [:], avoid: Set<String> = [], want: Set<String> = []
 ) -> Trip {
     // 裡面有好幾個小函式都要用到 rnd，所以先讓它在這個呼叫期間可以被帶著走
     let out: Trip = withoutActuallyEscaping(rnd) { r in
-        generateBody(d, base0, shuffle, r, closed, partCheck, visited, avoid)
+        generateBody(d, base0, shuffle, r, closed, partCheck, visited, avoid, want)
     }
     return out
 }
@@ -80,7 +82,7 @@ func generate(
 private func generateBody(
     _ d: TripDraft, _ base0: Settings, _ shuffle: Bool, _ rnd: @escaping () -> Double,
     _ closed: @escaping ClosedCheck, _ partCheck: @escaping PartCheck, _ visited: [String: Int],
-    _ avoid: Set<String>
+    _ avoid: Set<String>, _ want: Set<String>
 ) -> Trip {
     let st: Settings = tripSettings(base0, d.tweaks)
     let w: [Cat: Int] = planWeights(st)
@@ -122,6 +124,8 @@ private func generateBody(
         if weather && outdoor(p) { v -= 3 }
         // 星級比喜好小一階：喜歡一類 +2，第一次來的三星 +1.5（Stars.swift 的 starBonus）
         v += starBonus(starOf(p), firstTime: firstTime)
+        // 使用者放在下次再來的，贏過所有喜好
+        if want.contains(p.id) { v += WANT_BONUS }
         return v
     }
     /// 以前去過、這一輪還不准排
@@ -174,6 +178,7 @@ private func generateBody(
         if hit.c == .eat && nowPart != .eve { eatToday += 1 }
         // 去過的只有在 firstPick 放寬那一輪才挑得到，講明為什麼又排它
         if let times = visited[hit.id] { return planToStop(hit, visitedWhy(times)) }
+        if want.contains(hit.id) { return planToStop(hit, WANT_WHY) }
         return planToStop(hit, why(hit))
     }
     /// 照順序試，去過的不排；一站都挑不到，again 是 true 才放寬去過的、再照順序試一次
@@ -200,13 +205,15 @@ private func generateBody(
         var sum: Double = 0
         var count: Int = 0
         var mainStar: Double = 0
+        var wanted: Double = 0
         for p in PLACES where p.a == a && fits(p) && visited[p.id] == nil && !avoid.contains(p.id) {
             sum += score(p)
             count += 1
+            if want.contains(p.id) { wanted = WANT_BONUS }
             if p.s == .L { mainStar = max(mainStar, starBonus(starOf(p), firstTime: firstTime)) }
         }
         let avg: Double = count > 0 ? sum / Double(count) : 0
-        return avg + mainStar + jit()
+        return avg + mainStar + wanted + jit()
     }
     var scored: [AreaScore] = []
     for a in ALL where a != .J {
@@ -243,6 +250,20 @@ private func generateBody(
             tripDays.insert(full[i])
             i += 4
         }
+    }
+    // 下次再來有近郊的：四天以上、平常不會排近郊的行程，也留一整個白天給它。挑中段第一個有開的那天
+    if d.days >= 4 && tripDays.isEmpty {
+        let far: [Place] = PLACES.filter { (p: Place) -> Bool in
+            return p.a == AreaKey.J && want.contains(p.id) && fits(p)
+        }
+        let days: [Int] = Array(full.dropFirst()) + Array(full.prefix(1))
+        let open: Int? = days.first { (day: Int) -> Bool in
+            return far.contains { (p: Place) -> Bool in
+                return closedOnTripDay(d.start, day, p.id, closed) == nil
+                    && closedAtTripPart(d.start, day, .am, p.id, partCheck) == nil
+            }
+        }
+        if let day = open { tripDays.insert(day) }
     }
     func dayOK(_ p: Place) -> Bool {
         if p.c == .night { return false }
@@ -369,7 +390,11 @@ private func generateBody(
                     if let x = take(city, StopSize.S, eatsNow, sameGroupWhy) { return x }
                     return take(ALL, StopSize.S, eatsNow, sameGroupWhy)
                 }
+                let wantDinner: (Place) -> Bool = { (p: Place) -> Bool in
+                    return !treat && want.contains(p.id) && eatsNow(p)
+                }
                 let dinner: Stop? = firstPick([
+                    { () -> Stop? in take(city, StopSize.S, wantDinner, dinnerWhy) },
                     { () -> Stop? in take(city, StopSize.S, isKind, dinnerWhy) },
                     { () -> Stop? in take(ALL, StopSize.S, isKind, dinnerWhy) },
                     { () -> Stop? in take(city, StopSize.S, eatsNow, dinnerWhy) },
@@ -384,6 +409,12 @@ private func generateBody(
                     let fastWhy: (Place) -> String = { (_: Place) -> String in "節奏選「趕」，晚上多排一站" }
                     let extra: Stop? = take(city, StopSize.S, notEatNotEasy, fastWhy)
                     if let x = extra { items.append(x) }
+                } else if pace != .slow && !edge {
+                    // 平常晚上只排晚餐。下次再來有晚上去的地方，才多這一站
+                    let wantNight: (Place) -> Bool = { (p: Place) -> Bool in
+                        return p.c == .night && want.contains(p.id)
+                    }
+                    if let x = take(city, StopSize.S, wantNight, pref) { items.append(x) }
                 }
                 if pace != .slow { restFlag = true }
             } else if edge {
@@ -418,6 +449,12 @@ private func generateBody(
                 }
                 let big: Bool = !lightDay && bigTime
                 var tries: [() -> Stop?] = []
+                // 下次再來的先試，不然小地方會被同一帶的主要景點擠掉
+                let wantNow: (Place) -> Bool = { (p: Place) -> Bool in
+                    if !want.contains(p.id) { return false }
+                    return p.s == .L ? big : dayOK(p)
+                }
+                tries.append({ () -> Stop? in take([a], nil, wantNow, pref) })
                 if big { tries.append({ () -> Stop? in take([a], StopSize.L, nil, pref) }) }
                 tries.append({ () -> Stop? in take([a], StopSize.S, dayOK, pref) })
                 tries.append({ () -> Stop? in take(near(a), StopSize.S, dayOK, pref) })
