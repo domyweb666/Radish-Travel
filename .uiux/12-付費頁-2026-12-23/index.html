@@ -61,10 +61,10 @@ figcaption b{display:block;font-size:17px}
 <body>
 <main>
 <h1>付費頁草稿：這趟通行證</h1>
-<p>2026-12-23。先選方向 A 或 B，再看最下面的承諾句，逐句回「可以」或「改成⋯」。畫面上的 NT$120 是示意，做進 app 後顯示 Apple 回傳的價格。行程是範例。</p>
+<p>2026-12-23。多米選了 A，B 留著對照。承諾句還要逐句回「可以」或「改成⋯」。畫面上的 NT$120 是示意，做進 app 後顯示 Apple 回傳的價格。行程是範例。</p>
 
-<h2>先選方向</h2>
-<p>兩個都是從「AI 句數用完」點進來。推薦 A：字少，付款前要知道的都在第一眼。</p>
+<h2>方向：定 A</h2>
+<p>兩個都是從「AI 句數用完」點進來。A 字少，付款前要知道的都在第一眼。</p>
 <div class="row" id="pick"></div>
 
 <h2>前後的畫面</h2>
@@ -109,7 +109,7 @@ const typed='<div class="input">第 4 天晚上想吃烤肉</div>';
 const before=ask('',`<div class="box"><p>這趟的 AI 句數用完了。手機做得到的照樣改，打的字留著。</p><button class="half">看通行證</button></div>${typed}`);
 const after=ask('',`<p class="toast">買好了。這趟可以再問 100 句。</p>${typed}`);
 const fig=(t,s,h,d)=>`<figure><figcaption><b>${t}</b>${s}</figcaption><div class="phone ${d||''}">${h}</div></figure>`;
-pick.innerHTML=fig('A　只講買了多什麼（推薦）','代價：免費有哪些只用一行帶過，想逐項比的人要自己想。',A())+fig('B　免費和通行證並排','代價：字多一倍，第一眼像規格表。',B)+fig('A 的深色','同一頁，手機開深色模式時。',A(),'dark');
+pick.innerHTML=fig('A　只講買了多什麼（選定）','代價：免費有哪些只用一行帶過，想逐項比的人要自己想。',A())+fig('B　免費和通行證並排','代價：字多一倍，第一眼像規格表。',B)+fig('A 的深色','同一頁，手機開深色模式時。',A(),'dark');
 flow.innerHTML=fig('1　句數用完','打的字留著。他自己按「看通行證」才會打開付費頁。',before)+fig('2　買好了','回到原本的地方，那句還在，送不送由他按。',after)+fig('3　沒買成','第一句先講有沒有扣款，寫在按鈕上面。',A('這次沒有買成，沒有扣款。可以再試一次。'));
 </script>
 </body>
