@@ -13,7 +13,8 @@ export const PRICES: Record<string, Price> = {
 
 /** 提示詞最多幾個位元組。一個 token 至少一個位元組，所以 token 數不會比這個大 */
 export const MAX_PROMPT = 60_000;
-export const MAX_IMAGES = 4;
+/** 跟 app 的 PhotoStore.max 一樣 */
+export const MAX_IMAGES = 6;
 /** 一張圖最多算幾個 token（抓寬） */
 export const IMAGE_TOKENS = 5_000;
 export const MAX_OUTPUT = 8_000;

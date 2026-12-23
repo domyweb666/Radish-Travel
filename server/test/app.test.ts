@@ -168,7 +168,7 @@ describe.each([
     expect((await send(1, { ts: 1 })).body.error).toBe('clock');
     expect((await send(1, { device: 'x' })).status).toBe(400);
     expect((await send(1, { say: '景福宮' })).status).toBe(400);
-    expect((await send(1, { images: ['a', 'b', 'c', 'd', 'e'] })).status).toBe(400);
+    expect((await send(1, { images: Array(7).fill('a') })).status).toBe(400);
     expect((await send(1, { prompt: '字'.repeat(MAX_PROMPT / 3 + 1) })).status).toBe(413);
     expect(s.model.calls).toBe(0);
   });
