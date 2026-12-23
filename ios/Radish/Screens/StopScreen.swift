@@ -481,8 +481,10 @@ private struct StopPage: View {
         let name: String = it.n
         store.act(undoable: true) { (d: inout AppState) -> String? in
             guard var trip = d.trip else { return nil }
+            let old: Stop? = findItem(trip, stopId)?.it
             let err: String? = replaceWith(&trip, stopId, p)
             d.trip = trip
+            if err == nil, let old { returnSwapped(&d, old) }
             return err ?? "「\(name)」換成「\(p.n)」了。"
         }
     }

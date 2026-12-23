@@ -110,6 +110,7 @@ final class WantedStopsTests: XCTestCase {
         let said: String = settleWanted(&d, &t, ["p44", "p0"])
         XCTAssertEqual(said, "「下次再來」的「國立中央博物館」排進去了，其他的還留著。")
         XCTAssertEqual(d.seeds.map { (s: Seed) -> String in s.n }, ["景福宮"])
+        XCTAssertEqual(wantedIds(d, sameTrip: true), ["p0"], "改了天數再排，要再試一次")
         let hit: Stop = try XCTUnwrap(findItem(t, "p44")?.it)
         XCTAssertEqual(hit.say, "要去")
         XCTAssertEqual(hit.photos, ["a.jpg"])
@@ -137,6 +138,26 @@ final class WantedStopsTests: XCTestCase {
         dropPlan(&d, kept: true)
         XCTAssertEqual(d.seeds.map { (s: Seed) -> String? in s.stop?.id }, ["p44"])
         XCTAssertEqual(wantedIds(d, sameTrip: true), ["p44"])
+    }
+
+    func test同一組的另一間不會先佔走() {
+        for id in PLACES.filter({ (p: Place) -> Bool in placeGroup(p.id) == "p4" || placeGroup(p.id) == "p26" }).map({ $0.id }) {
+            XCTAssertNotNil(findItem(plan([id]), id), "\(id) 沒有排進去")
+        }
+    }
+
+    func test換掉的放回下次再來() throws {
+        var d: AppState = AppState()
+        var old: Stop = try stop("p44")
+        returnSwapped(&d, old)
+        XCTAssertTrue(d.seeds.isEmpty, "不是從下次再來來的，照舊")
+        old.back = true
+        old.photos = ["a.jpg"]
+        returnSwapped(&d, old)
+        returnSwapped(&d, old)
+        XCTAssertEqual(d.seeds.count, 1)
+        XCTAssertEqual(d.seeds.first?.stop?.photos, ["a.jpg"])
+        XCTAssertTrue(wantedIds(d, sameTrip: true).isEmpty)
     }
 
     /* ---------- 排了沒去的 ---------- */

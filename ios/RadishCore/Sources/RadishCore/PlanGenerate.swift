@@ -140,11 +140,17 @@ private func generateBody(
         if closedOnTripDay(d.start, today, p.id, closed) != nil { return true }
         return closedAtTripPart(d.start, today, nowPart, p.id, partCheck) != nil
     }
+    /// 下次再來的那一間還沒排到之前，同一組的另一間先不要佔走
+    let wantGroups: Set<String> = Set<String>(wantIds.map { (id: String) -> String in placeGroup(id) })
     /// 這趟排過了，或排過同一組的另一間。同一間不管怎樣都不排第二次
     func taken(_ p: Place) -> Bool {
         if used.contains(p.id) { return true }
         if !avoidGroup.isEmpty && avoidGroup.contains(placeGroup(p.id)) { return true }
-        return !sameGroupOK && usedGroup.contains(placeGroup(p.id))
+        if sameGroupOK { return false }
+        let group: String = placeGroup(p.id)
+        // 使用者兩間都放了下次再來，就兩間都可以排
+        if wantIds.contains(p.id) { return false }
+        return usedGroup.contains(group) || wantGroups.contains(group)
     }
     /// 這一帶這天還有沒有這種大小的地方可以排
     func anyOpen(_ a: AreaKey, _ size: StopSize) -> Bool {
@@ -395,6 +401,8 @@ private func generateBody(
                 }
                 let dinner: Stop? = firstPick([
                     { () -> Stop? in take(city, StopSize.S, wantDinner, dinnerWhy) },
+                    // 前半趟等走到那一帶再吃，後半趟還沒吃到就專程去
+                    { () -> Stop? in day * 2 > d.days ? take(ALL, StopSize.S, wantDinner, dinnerWhy) : nil },
                     { () -> Stop? in take(city, StopSize.S, isKind, dinnerWhy) },
                     { () -> Stop? in take(ALL, StopSize.S, isKind, dinnerWhy) },
                     { () -> Stop? in take(city, StopSize.S, eatsNow, dinnerWhy) },
@@ -454,7 +462,9 @@ private func generateBody(
                     if !wantIds.contains(p.id) { return false }
                     return p.s == .L ? big : dayOK(p)
                 }
-                tries.append({ () -> Stop? in take([a], nil, wantNow, pref) })
+                // 有些地方下午才開，下午連隔壁帶一起找，不然上午走過那一帶就排不到了
+                let wantAreas: [AreaKey] = part == .am ? [a] : near(a) + [amA]
+                tries.append({ () -> Stop? in take(wantAreas, nil, wantNow, pref) })
                 if big { tries.append({ () -> Stop? in take([a], StopSize.L, nil, pref) }) }
                 tries.append({ () -> Stop? in take([a], StopSize.S, dayOK, pref) })
                 tries.append({ () -> Stop? in take(near(a), StopSize.S, dayOK, pref) })
