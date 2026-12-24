@@ -230,8 +230,8 @@ scene("a_dango", "Japan2", "兩串三色糰子",
       oval(50, 82, 46, 14, "sky"), oval(50, 80, 36, 9, "cream"),
       *[p for dx, dy in ((0, 0), (33, 5)) for p in (
           line(f"M{13 + dx} {90 + dy}L{56 + dx} {8 + dy}", 3.5, "yellow"),
-          oval(27 + dx, 63 + dy, 14, 14, "leaf"), oval(39 + dx, 40 + dy, 14, 14, "cream"), oval(50 + dx, 18 + dy, 14, 14, "brick"),
-          line(f"M{44 + dx} {15 + dy}Q{46 + dx} {10 + dy} {50 + dx} {9 + dy}", 3, "orange"))])
+          oval(27 + dx, 63 + dy, 14, 14, "leaf"), oval(39 + dx, 40 + dy, 14, 14, "cream"), oval(50 + dx, 18 + dy, 14, 14, "pink"),
+          line(f"M{44 + dx} {15 + dy}Q{46 + dx} {10 + dy} {50 + dx} {9 + dy}", 3, "cream"))])
 about("a_dango", "三色糰子", "三色糰子", "糰子", "丸子串", "dango", "だんご", "団子")
 
 FISH = "M5 52Q12 24 42 24Q64 25 75 42L95 24Q88 52 95 80L75 62Q64 79 42 80Q12 80 5 52Z"
@@ -450,7 +450,7 @@ def lavender(x, y, h, deg=0):
     out = [line(put(f"M0 0L0 {n(-h)}", x, y, deg), 2.6, "green")]
     for i in range(6):
         px, py = map(float, put(f"0 {n(-h - 2 + i * 6)}", x, y, deg).split())
-        out.append(oval(px, py, (3.5, 5, 6, 6.5, 6.5, 5.5)[i], 3.6, "night"))
+        out.append(oval(px, py, (3.5, 5, 6, 6.5, 6.5, 5.5)[i], 3.6, "purple"))
     return out
 
 
@@ -459,7 +459,7 @@ scene("a_lavender", "Japan2", "一壟一壟的薰衣草田",
       oval(24, 46, 40, 12, "green"), oval(82, 46, 34, 9, "green"),
       rect(24, 30, 14, 12, "brick"), roof(21, 31, 20, 8, 6, "brown"),
       rect(0, 44, 100, 56, "leaf"),
-      *[shape(f"M{a} 45H{b}L{d} 100H{c}Z", "night") for a, b, c, d in ((46, 50, 40, 62), (34, 38, 0, 24), (22, 26, -46, -14), (58, 62, 78, 100), (70, 74, 118, 142), (10, 14, -90, -55), (82, 86, 156, 180))],
+      *[shape(f"M{a} 45H{b}L{d} 100H{c}Z", "purple") for a, b, c, d in ((46, 50, 40, 62), (34, 38, 0, 24), (22, 26, -46, -14), (58, 62, 78, 100), (70, 74, 118, 142), (10, 14, -90, -55), (82, 86, 156, 180))],
       shape("M56 100Q56 70 62 44H100V100Z", "leaf"),
       *lavender(76, 100, 88, 0), *lavender(68, 100, 74, -9), *lavender(86, 100, 78, 7))
 about("a_lavender", "薰衣草田", "薰衣草", "富良野", "富田農場", "lavender", "ラベンダー")

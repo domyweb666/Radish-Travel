@@ -95,7 +95,7 @@ about("l18_02", "龍橋", "龍橋", "龙桥", "Cầu Rồng", "Cau Rong", "Drago
 scene("l18_04", "Danang", "有瓦頂的彎彎木橋和石橋墩",
       bg("yellow"),
       oval(6, 40, 18, 18, "green"), oval(94, 40, 18, 18, "green"),
-      rect(0, 48, 20, 36, "brick"), rect(80, 48, 20, 36, "brick"), rect(0, 45, 20, 4, "cream"), rect(80, 45, 20, 4, "cream"),
+      rect(0, 48, 20, 36, "pink"), rect(80, 48, 20, 36, "pink"), rect(0, 45, 20, 4, "cream"), rect(80, 45, 20, 4, "cream"),
       shape("M13 62Q50 44 87 62V86H13Z", "cream"),
       *[shape(f"M{x} 86V{y}Q{x} {y - 9} {x + w / 2:g} {y - 9}Q{x + w} {y - 9} {x + w} {y}V86Z", "brown") for x, y, w in ((19, 73, 13), (41, 68, 18), (68, 73, 13))],
       shape("M13 42Q50 24 87 42V61Q50 43 13 61Z", "brown"),
@@ -107,31 +107,21 @@ scene("l18_04", "Danang", "有瓦頂的彎彎木橋和石橋墩",
 about("l18_04", "會安日本橋", "日本橋（會安）", "會安日本橋", "来远桥", "來遠橋", "Chùa Cầu", "Chua Cau", "Japanese Covered Bridge", "Japanese Bridge")
 
 def pinkish(*polys):
-    """色票沒有粉紅：磚紅底上排細的奶油色橫紋，看起來就是粉紅磚牆。polys 是凸多邊形的點"""
-    out = []
-    for pts in polys:
-        out.append(shape("M" + "L".join(f"{x} {y}" for x, y in pts) + "Z", "brick"))
-        d, y = "", min(p[1] for p in pts) + 2.4
-        while y < max(p[1] for p in pts) - .6:
-            xs = [a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) for a, b in zip(pts, pts[1:] + pts[:1]) if min(a[1], b[1]) <= y < max(a[1], b[1])]
-            if xs and max(xs) - min(xs) > 2:
-                d += f"M{r1(min(xs) + .6)} {r1(y)}H{r1(max(xs) - .6)}"
-            y += 2.2
-        out.append(line(d, 1.2, "cream"))
-    return out
+    """粉紅色牆面。polys 是凸多邊形的點"""
+    return [shape("M" + "L".join(f"{x} {y}" for x, y in pts) + "Z", "pink") for pts in polys]
 
 
 scene("l18_05", "Danang", "一座尖塔的粉紅色教堂",
-      bg("sky"),
+      bg("leaf"),
       *pinkish([(9, 90), (9, 62), (38, 46), (62, 46), (91, 62), (91, 90)]),
-      *mirror(line("M9 61L38 45", 3, "cream"), shape("M5 64L10 46L15 64Z", "brick"), shape("M21 57L26 38L31 52Z", "brick"),
-              rect(6, 63, 8, 27, "brick"), shape("M20 90L20 76Q20 70 25 66Q30 70 30 76L30 90Z", "cream")),
+      *mirror(line("M9 61L38 45", 3, "cream"), shape("M5 64L10 46L15 64Z", "pink"), shape("M21 57L26 38L31 52Z", "pink"),
+              rect(6, 63, 8, 27, "pink"), shape("M20 90L20 76Q20 70 25 66Q30 70 30 76L30 90Z", "cream")),
       *pinkish([(36, 90), (36, 40), (64, 40), (64, 90)], [(35, 40), (50, 10), (65, 40)]),
-      line("M35 41L50 11L65 41", 3, "brick"), line("M36 42V90M64 42V90", 3, "brick"),
+      line("M35 41L50 11L65 41", 2.6, "cream"), line("M36 42V90M64 42V90M36 66H64", 2.6, "cream"),
       oval(50, 54, 9.5, 9.5, "cream"), oval(50, 54, 5.5, 5.5, "night"), shape("M45.5 39V33Q45.5 28 50 25Q54.5 28 54.5 33V39Z", "night"),
       shape("M40 90V80Q40 73 50 68Q60 73 60 80V90Z", "cream"), shape("M43 90V81Q43 75 50 71.5Q57 75 57 81V90Z", "night"),
       line("M50 12V6", 2.5, "brown"), shape("M43 6Q43 1 47 3Q50 5 54 0Q59 3 54 7Q48 10 43 6Z", "brown"),
-      rect(0, 88, 100, 12, "leaf"))
+      rect(0, 88, 100, 12, "green"))
 about("l18_05", "粉紅教堂（峴港大教堂）", "峴港粉紅教堂", "岘港粉红教堂", "峴港大教堂", "岘港大教堂", "峴港主教座堂", "Nhà thờ chính tòa Đà Nẵng", "Da Nang Cathedral", "Danang Cathedral", "Da Nang Pink Church")
 
 scene("l18_06", "Danang", "石灰岩小山，陽光照進山洞",
@@ -258,8 +248,8 @@ scene("l20_02", "Fuji", "紅色五重塔、櫻花和後面的富士山",
       *fuji(34, 24, 80, 58),
       shape("M0 78Q30 70 100 80V100H0Z", "green"),
       *pagoda5(72, 18, 1),
-      *[oval(x, y, r, r, "cream") for x, y, r in ((6, 84, 13), (22, 92, 14), (40, 88, 12), (56, 95, 12), (92, 93, 14), (76, 98, 11), (97, 78, 8), (36, 99, 12))],
-      *[oval(x, y, 1.9, 1.9, "brick") for x, y in ((5, 80), (13, 90), (23, 87), (29, 95), (40, 84), (46, 92), (57, 91), (90, 88), (97, 95), (77, 95), (97, 77))])
+      *[oval(x, y, r, r, "pink") for x, y, r in ((6, 84, 13), (22, 92, 14), (40, 88, 12), (56, 95, 12), (92, 93, 14), (76, 98, 11), (97, 78, 8), (36, 99, 12))],
+      *[oval(x, y, 1.9, 1.9, "cream") for x, y in ((5, 80), (13, 90), (23, 87), (29, 95), (40, 84), (46, 92), (57, 91), (90, 88), (97, 95), (77, 95), (97, 77))])
 about("l20_02", "新倉富士淺間神社（忠靈塔）", "新倉富士淺間神社", "新倉富士浅間神社", "新仓富士浅间神社", "新倉山淺間公園", "新倉山浅間公園", "忠靈塔", "忠霊塔", "忠灵塔", "Chureito Pagoda", "Arakurayama Sengen Park")
 
 scene("l20_03", "Fuji", "清澈的泉池、水車和茅草屋",
@@ -298,11 +288,11 @@ about("l20_05", "富士急樂園", "富士急樂園", "富士急乐园", "富士
 
 
 def lavender(x, top, k=1):
-    """一枝薰衣草（色票沒有紫，用深藍）"""
-    out = [line(f"M{x} {r1(top + 6)}V100", 2, "leaf"), oval(x, round(top - 1.5, 1), round(2.2 * k, 1), round(3.2 * k, 1), "night")]
+    """一枝薰衣草"""
+    out = [line(f"M{x} {r1(top + 6)}V100", 2, "leaf"), oval(x, round(top - 1.5, 1), round(2.2 * k, 1), round(3.2 * k, 1), "purple")]
     for i in range(5):
         y, w = top + 3 + i * 5 * k, (2.4 + min(i, 3) * .5) * k
-        out += [oval(round(x - w * .75, 1), round(y, 1), round(w, 1), round(2.7 * k, 1), "night"), oval(round(x + w * .75, 1), round(y, 1), round(w, 1), round(2.7 * k, 1), "night")]
+        out += [oval(round(x - w * .75, 1), round(y, 1), round(w, 1), round(2.7 * k, 1), "purple"), oval(round(x + w * .75, 1), round(y, 1), round(w, 1), round(2.7 * k, 1), "purple")]
     return out
 
 
@@ -430,15 +420,22 @@ about("l22_03", "橫濱中華街", "橫濱中華街", "横滨中华街", "横浜
 
 scene("l22_04", "Yokohama", "露天青銅大佛的背影和石台",
       bg("sky"),
-      oval(6, 60, 26, 28, "green"), oval(94, 60, 26, 28, "green"), rect(0, 60, 100, 30, "green"),
-      shape("M6 84Q7 71 24 70H76Q93 71 94 84Z", "leaf"),
-      shape("M18 84Q14 54 24 46Q32 40 42 38V28H58V38Q68 40 76 46Q86 54 82 84Z", "leaf"),
-      line("M30 47Q46 58 74 76M24 60Q38 66 52 82", 2.4, "green"),
-      oval(36.5, 27, 3, 6, "leaf"), oval(63.5, 27, 3, 6, "leaf"),
-      oval(50, 9, 8, 6.5, "green"), oval(50, 22, 13.5, 13, "green"),
-      *[oval(x, y, 1.5, 1.5, "leaf") for x, y in ((47, 7), (53, 7), (44, 14), (50, 14), (56, 14), (41, 20), (47, 20), (53, 20), (59, 20), (43, 26), (50, 26), (57, 26))],
-      rect(40, 48, 7, 7, "brown"), rect(55, 48, 7, 7, "brown"),
-      rect(4, 82, 92, 14, "cream"), line("M4 89H96M28 83V88M52 83V88M76 83V88M16 90V95M40 90V95M64 90V95M86 90V95", 1.8, "roof"),
+      # 後面的樹和迴廊
+      oval(6, 50, 24, 26, "green"), oval(94, 50, 24, 26, "green"),
+      rect(0, 62, 100, 22, "cream"), roof(-6, 64, 112, 7, 4, "roof"),
+      # 盤腿往兩邊伸出去的膝蓋
+      shape("M4 82Q4 69 18 67L36 64H64L82 67Q96 69 96 82Z", "green"), line("M12 76Q22 70 32 72M88 76Q78 70 68 72", 2.4, "leaf"),
+      # 寬肩、微微駝背的上半身（背影，不畫臉）
+      shape("M20 82L18 54Q18 40 32 37L42 34V28H58V34L68 37Q82 40 82 54L80 82Z", "leaf"),
+      # 從兩肩垂下來的衣褶
+      line("M30 44Q34 62 31 78M41 42Q44 60 42 78M70 44Q66 62 69 78M59 42Q56 60 58 78M50 46V78", 2.4, "green"),
+      line("M36 37Q50 45 64 37", 2.8, "green"),
+      # 頭：螺髮、頭頂的肉髻、長耳朵
+      oval(37.6, 25, 2.6, 6, "leaf"), oval(62.4, 25, 2.6, 6, "leaf"),
+      shape("M38 22Q38 8 50 8Q62 8 62 22Q62 33 50 33Q38 33 38 22Z", "green"), shape("M43 11Q43 3 50 3Q57 3 57 11Z", "green"),
+      *[oval(x, y, 1.3, 1.3, "leaf") for x, y in ((50, 7), (45, 13), (50, 13), (55, 13), (42, 19), (47, 19), (53, 19), (58, 19), (44, 25), (50, 25), (56, 25))],
+      # 石台
+      rect(8, 80, 84, 6, "roof"), rect(2, 85, 96, 11, "cream"), line("M2 90.5H98M22 86.5V90M46 86.5V90M70 86.5V90M34 91.5V95.5M58 91.5V95.5M82 91.5V95.5", 1.6, "roof"),
       rect(0, 95, 100, 5, "yellow"))
 about("l22_04", "鎌倉大佛（高德院）", "鎌倉大佛", "镰仓大佛", "鎌倉大仏", "高德院", "高徳院", "Kotoku-in", "Kotokuin", "Kamakura Daibutsu", "Great Buddha of Kamakura")
 
@@ -471,8 +468,8 @@ scene("l22_06", "Yokohama", "長橋連到有燈塔的小島",
 about("l22_06", "江之島", "江之島", "江之岛", "江の島", "江ノ島", "江島神社", "Enoshima", "Enoshima Island", "Sea Candle", "シーキャンドル")
 
 scene("l22_07", "Yokohama", "立在湖水裡的紅色鳥居",
-      bg("sky"),
-      shape("M0 50Q16 32 34 46T64 48T100 38V60H0Z", "green"),
+      bg("cream"),
+      shape("M0 50Q16 32 34 46T64 48T100 38V60H0Z", "leaf"),
       rect(0, 56, 100, 44, "night"),
       line("M24 90V98M76 90V98M36 95H64M10 74H18M82 72H92M44 66H56", 3, "sky"),
       *mirror(rect(15, 50, 6, 40, "brick"), rect(13, 46, 10, 5, "brown"), rect(20, 60, 12, 4, "brick"), rect(20, 76, 12, 4, "brick"),
@@ -547,19 +544,25 @@ scene("l23_03", "Sendai", "杉林裡屋簷滿是彩色雕刻的黑色小殿",
       rect(16, 80, 68, 7, "cream"), rect(34, 85, 32, 15, "cream"), line("M34 90H66M34 95H66", 2, "roof"))
 about("l23_03", "瑞鳳殿", "瑞鳳殿", "瑞凤殿", "Zuihoden", "ずいほうでん")
 
+def icetree(x, y, k, lean=1):
+    """被冰雪包住的針葉樹：一層層下垂的雪，縫裡露出針葉，樹尖往下風處彎"""
+    out = [shape(put("M-13 0L-9 -34L4 -52L11 -30L13 0Z", k, x, y, lean < 0), "green")]
+    for w, top, bot, dx in ((19, -26, 0, 0), (15, -38, -15, 1), (11, -49, -28, 3), (7, -62, -40, 6)):
+        out.append(shape(put(f"M{dx - 2} {top}Q{dx + 3} {top - 2} {dx + 4} {top + 3}Q{dx + w * .7} {(top + bot) / 2} {dx + w} {bot - 2}Q{dx + w} {bot + 2} {dx + w * .6} {bot}Q{dx + w * .35} {bot - 4} {dx} {bot + 1}"
+                             f"Q{dx - w * .35} {bot - 4} {dx - w * .6} {bot}Q{dx - w} {bot + 2} {dx - w} {bot - 2}Q{dx - w * .7} {(top + bot) / 2} {dx - 2} {top}Z", k, x, y, lean < 0), "cream"))
+        out.append(shape(put(f"M{dx + 3} {top + 3}Q{dx + w * .7} {(top + bot) / 2} {dx + w} {bot - 2}Q{dx + w} {bot + 2} {dx + w * .6} {bot}Q{dx + w * .45} {(top + bot) / 2} {dx + 3} {top + 3}Z", k, x, y, lean < 0), "sky"))
+    return out
+
+
 scene("l23_04", "Sendai", "一群被冰雪包住的樹，像白色大怪物",
       bg("night"),
-      line("M-4 20L104 2", 2.2, "sky"), line("M78 7V14", 2.4, "sky"), rect(68, 13, 20, 14, "brick"), rect(71, 16, 6, 6, "cream"), rect(79, 16, 6, 6, "cream"),
-      shape("M0 74Q40 64 100 72V100H0Z", "sky"),
-      *[p for x, y, k in ((8, 80, .62), (95, 82, .8), (51, 76, .6)) for p in (
-          shape(put("M-14 0Q-18 -14 -10 -20Q-15 -32 -6 -38Q-8 -50 2 -52Q12 -50 9 -40Q17 -34 12 -24Q19 -14 15 0Z", k, x, y), "cream"),
-          shape(put("M2 -52Q12 -50 9 -40Q17 -34 12 -24Q19 -14 15 0L6 0Q10 -12 4 -20Q10 -30 3 -38Q6 -46 2 -52Z", k, x, y), "sky"))],
-      shape("M8 96Q4 84 12 76Q6 66 14 58Q10 46 18 40Q14 26 26 24Q38 18 46 28Q52 36 46 40Q40 42 40 46Q48 52 42 62Q50 72 44 80Q50 88 48 96Z", "cream"),
-      shape("M34 22Q42 22 46 28Q52 36 46 40Q40 42 40 46Q48 52 42 62Q50 72 44 80Q50 88 48 96H36Q40 86 34 78Q40 68 33 60Q38 50 32 42Q42 36 34 22Z", "sky"),
-      shape("M58 97Q52 88 60 80Q54 72 62 64Q58 54 66 50Q66 40 76 42Q88 44 84 56Q92 64 86 74Q94 84 90 97Z", "cream"),
-      shape("M76 42Q88 44 84 56Q92 64 86 74Q94 84 90 97H78Q82 88 75 80Q81 70 74 63Q80 54 76 42Z", "sky"),
-      shape("M0 92Q24 84 50 91T100 90V100H0Z", "cream"),
-      *[oval(x, y, 1.6, 1.6, "cream") for x, y in ((12, 8), (56, 24), (96, 30), (6, 34), (60, 38))])
+      line("M-4 16L104 4", 2.2, "sky"), line("M50 10V15", 2.4, "sky"), rect(40, 14, 20, 13, "brick"), rect(43, 17, 6, 5, "cream"), rect(51, 17, 6, 5, "cream"),
+      # 雪坡從左下往右上，一整坡都是
+      shape("M-2 62Q30 56 58 48T102 34V102H-2Z", "sky"),
+      *[p for x, y, k in ((22, 64, .46), (40, 60, .46), (60, 54, .46), (82, 48, .5), (6, 76, .6), (30, 80, .66), (56, 76, .7), (92, 72, .7)) for p in icetree(x, y, k)],
+      shape("M-2 88Q30 78 60 84T102 74V102H-2Z", "cream"),
+      *icetree(20, 98, 1.05), *icetree(72, 97, 1.2),
+      *[oval(x, y, 1.5, 1.5, "cream") for x, y in ((8, 30), (26, 32), (72, 22), (90, 20))])
 about("l23_04", "藏王樹冰（宮城、山形）", "藏王樹冰", "藏王树冰", "蔵王の樹氷", "蔵王樹氷", "蔵王ロープウェイ", "Snow Monsters", "Zao Snow Monsters")
 
 scene("l23_05", "Sendai", "火山口裡翡翠綠的圓形湖",

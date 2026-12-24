@@ -305,14 +305,22 @@ scene("l02_09", "Outdoor", "洞頂垂下密密的細長鐘乳石",
 words("l02_10", "齋場御嶽", "齋場御嶽", "斋场御岳", "斎場御嶽", "Sefa-utaki", "Sefa Utaki", "Seifa Utaki")
 scene("l02_10", "Outdoor", "兩塊大岩石靠出三角形通道",
       bg("leaf"),
-      oval(10, 22, 26, 26, "green"), oval(92, 20, 26, 28, "green"), oval(50, 2, 34, 14, "green"),
-      shape("M34 94L44 14H54L70 94Z", "yellow"), shape("M42 94L51 62L64 94Z", "cream"),
-      shape("M-2 94V44Q6 24 24 22Q36 20 50 10L52 20Q42 54 37 94Z", "roof"),
-      shape("M46 12Q60 4 76 14Q96 28 102 60V94H67Q62 50 46 12Z", "brown"),
-      line("M10 44Q16 36 26 34M8 62L16 74M26 50L22 64", 3, "cream"), line("M68 22Q80 28 86 40M78 54L84 68M88 74L82 84", 3, "orange"),
-      line("M30 22V36M36 20V30M60 9V20M72 12V26", 3, "green"),
-      rect(0, 92, 100, 8, "green"), shape("M36 92H68L78 100H26Z", "cream"),
-      oval(6, 93, 14, 8, "green"), oval(95, 93, 14, 8, "green"))
+      oval(12, 20, 28, 26, "green"), oval(90, 16, 26, 24, "green"),
+      # 直角三角形的縫：外面是天、海和遠遠的小島，地上是石頭和草
+      shape("M60 6L30 96H66Z", "sky"), shape("M46 54H66V76H36Z", "night"), oval(57, 54, 6, 2.6, "green"), shape("M36 74H66V96H28Z", "leaf"),
+      # 左邊斜斜靠過去的大石板，右下是背光面
+      shape("M-2 100V40L6 28L18 25L30 14L46 6L60 3L64 12L34 100Z", "roof"),
+      shape("M60 3L64 12L34 100H18L40 52L46 26Z", "brown"),
+      shape("M4 50Q14 40 24 42Q20 54 8 60ZM10 78Q18 68 25 70Q22 82 12 88Z", "cream"),
+      # 右邊直立的岩塊
+      shape("M64 100V12L72 3L86 7L94 18L102 22V100Z", "roof"), shape("M64 100V12L72 3L73 30L78 58L72 100Z", "brown"),
+      shape("M84 34Q92 30 97 38Q96 50 88 50Q82 44 84 34ZM82 70Q90 64 95 72Q92 84 84 82Z", "cream"),
+      # 石頭頂上的草和垂下來的藤
+      oval(18, 22, 18, 7, "green"), oval(42, 6, 12, 5, "green"), oval(86, 7, 18, 7, "green"),
+      line("M10 24V36M18 26V44M26 24V34M80 10V22M92 12V28", 3.4, "green"),
+      # 地上的踏腳石和蕨類
+      rect(0, 93, 100, 7, "green"), oval(47, 95, 9, 3.4, "cream"), oval(51, 86, 6.5, 2.6, "cream"), oval(54, 79.5, 4.5, 1.9, "cream"),
+      oval(8, 95, 16, 8, "leaf"), oval(92, 95, 16, 8, "leaf"))
 
 # ---------- 大阪 ----------
 
@@ -502,8 +510,8 @@ scene("l04_06", "Landmark", "山丘上頂著寶塔蓋子的白色細塔",
 
 words("l04_07", "松島海上纜車", "松島海上纜車", "松岛海上缆车", "松島纜車", "송도해상케이블카", "송도 해상케이블카", "Songdo Marine Cable", "Songdo Cable Car", "Busan Air Cruise")
 scene("l04_07", "Outdoor", "跨過海灣和沙灘的海上纜車",
-      bg("cream"),
-      oval(16, 20, 9, 9, "orange"),
+      bg("orange"),
+      oval(16, 20, 9, 9, "yellow"),
       shape("M54 48Q70 26 102 30V56H54Z", "green"), rect(88, 14, 3, 22, "roof"), rect(84, 13, 11, 3, "roof"),
       rect(0, 48, 100, 52, "sky"), rect(0, 48, 100, 7, "night"),
       shape("M60 48H102V58Q86 62 74 57Q66 56 60 48Z", "roof"),
@@ -511,10 +519,10 @@ scene("l04_07", "Outdoor", "跨過海灣和沙灘的海上纜車",
       line("M66 74H82M70 90H88M8 66H16M88 80H96", 2.5, "cream"),
       line("M-4 24L90 14L104 18", 2.5, "brown"), line("M-4 30L90 17", 1.5, "brown"),
       line("M40 20V34", 4, "roof"), rect(34, 17, 12, 5, "roof"),
-      shape("M24 34H56Q63 36 64 48Q64 64 56 69H24Q16 64 16 48Q17 36 24 34Z", "brick"),
-      shape("M25 39H55Q59 42 59 51H21Q21 42 25 39Z", "night"), line("M40 39V51", 3, "brick"), line("M26 48L31 42M45 48L50 42", 2.2, "sky"),
-      rect(18, 57, 44, 4, "roof"),
-      line("M74 16V24", 2.5, "roof"), shape("M69 24H79Q82 25 82 30Q82 35 79 36H69Q66 35 66 30Q66 25 69 24Z", "orange"), rect(68, 26, 12, 5, "night"))
+      shape("M24 34H56Q63 36 64 48Q64 64 56 69H24Q16 64 16 48Q17 36 24 34Z", "cream"),
+      shape("M25 39H55Q59 42 59 51H21Q21 42 25 39Z", "night"), line("M40 39V51", 3, "cream"), line("M26 48L31 42M45 48L50 42", 2.2, "sky"),
+      rect(17.5, 56, 45, 6, "brick"),
+      line("M74 16V24", 2.5, "roof"), shape("M69 24H79Q82 25 82 30Q82 35 79 36H69Q66 35 66 30Q66 25 69 24Z", "cream"), rect(68, 26, 12, 5, "night"))
 
 words("l04_08", "札嘎其市場", "札嘎其", "扎嘎其", "자갈치", "Jagalchi")
 scene("l04_08", "Food", "港邊屋頂像白海鷗展翅的魚市場",
@@ -547,13 +555,17 @@ scene("l04_09", "Outdoor", "海崖頂上一排白色小屋和崖下步道",
 words("l04_10", "電影殿堂", "電影殿堂", "电影殿堂", "영화의전당", "영화의 전당", "Busan Cinema Center", "Cinema Center")
 scene("l04_10", "Landmark", "一根柱子撐著、底面發亮的波浪大屋頂",
       bg("night"),
-      rect(0, 87, 100, 13, "roof"),
-      shape("M68 87V52H102V87Z", "sky"), line("M76 52V86M85 52V86M94 52V86M68 64H100M68 76H100", 2, "cream"),
-      shape("M20 87L31 67L22 48H50L41 67L52 87Z", "cream"), line("M27 58L45 78L49 86M45 58L27 78L23 86M31 67H41", 2, "roof"),
-      shape("M-4 24Q22 2 52 18T104 14V48Q78 64 50 50T-4 58Z", "brown"),
-      *[line(f"M-4 {y}Q22 {y - 21 + i * 2} 51 {y - 7 + i}T104 {y - 10 + i}", 5.5, c) for i, (y, c) in enumerate(((31, "brick"), (37, "orange"), (43, "yellow"), (49, "leaf"), (55, "sky")))],
-      line("M-4 24Q22 2 52 17T104 13", 5, "cream"),
-      line("M10 94H22M36 94H52M70 94H86", 2.5, "yellow"))
+      rect(0, 84, 100, 16, "roof"),
+      # 露天大銀幕和一排排座位
+      rect(4, 52, 40, 25, "cream"), rect(7, 55, 34, 19, "sky"), shape("M20 58L31 64.5L20 71Z", "cream"), line("M11 77V85M37 77V85", 2.8, "cream"),
+      *[shape(f"M{x} 100V93Q{x} 89 {x + 4} 89Q{x + 8} 89 {x + 8} 93V100Z", "brick") for x in (2, 12, 22, 32, 42)],
+      # 只有一根的沙漏形網狀柱
+      shape("M54 38H88L76 61L87 86H55L66 61Z", "cream"), line("M60 40L77 61L83 84M82 40L65 61L59 84M66 61H76M71 40V84", 2, "roof"),
+      # 往左伸出很遠的大屋頂，底面亮著彩色燈
+      shape("M2 24H98L94 38Q80 47 62 43T20 36Z", "purple"),
+      shape("M2 24H98L95.5 33Q80 41 62 37T14 31.5Z", "pink"), shape("M2 24H98L97 28.5Q80 35 62 31T8 27.5Z", "yellow"),
+      shape("M-2 14L100 8V25H2Z", "cream"), line("M4 20H96", 2, "sky"),
+      line("M62 93H72M80 93H92", 2.4, "yellow"))
 
 # ---------- 預覽 ----------
 

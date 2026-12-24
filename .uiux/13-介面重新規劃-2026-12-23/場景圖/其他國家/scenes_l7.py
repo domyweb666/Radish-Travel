@@ -304,8 +304,8 @@ words("l41_05", "加州迪士尼樂園", "加州迪士尼", "加州迪斯尼", "
 scene("l41_05", "LA", "小小的童話城堡和護城河上的橋",
       bg("leaf"),
       oval(8, 66, 20, 24, "green"), oval(92, 66, 20, 24, "green"),
-      rect(41, 26, 18, 30, "orange"), shape("M37 28L50 5L63 28Z", "night"), oval(50, 36, 3.5, 4.5, "brown"),
-      rect(24, 40, 14, 40, "orange"), shape("M21 42L31 22L41 42Z", "night"), rect(62, 40, 14, 40, "orange"), shape("M59 42L69 22L79 42Z", "night"),
+      rect(41, 26, 18, 30, "pink"), shape("M37 28L50 5L63 28Z", "night"), oval(50, 36, 3.5, 4.5, "brown"),
+      rect(24, 40, 14, 40, "pink"), shape("M21 42L31 22L41 42Z", "night"), rect(62, 40, 14, 40, "pink"), shape("M59 42L69 22L79 42Z", "night"),
       rect(16, 56, 68, 26, "cream"), *[rect(x, 51, 7, 6, "cream") for x in (16, 28, 40.5, 52.5, 65, 77)],
       rect(29, 47, 4, 6, "brown"), rect(67, 47, 4, 6, "brown"),
       arch(40, 60, 20, 22, "brown"), arch(44, 65, 12, 17, "yellow"),
@@ -423,10 +423,21 @@ scene("l43_02", "Zhangjiajie", "高山岩壁中間的大拱洞和長長的階梯
 
 words("l43_03", "天門山盤山公路", "天門山盤山公路", "天门山盘山公路", "通天大道", "九十九彎", "99道彎", "99道弯", "Tianmen Mountain Road", "Tongtian Avenue", "Tianmen Winding Road")
 scene("l43_03", "Zhangjiajie", "山坡上一層層折返往上的髮夾彎",
-      bg("orange"),
-      shape("M-2 60L20 34L34 14H70L82 34L102 54V100H-2Z", "roof"), arch(47, 18, 9, 15, "orange"),
-      shape("M-2 62Q24 34 50 38Q78 34 102 56V100H-2Z", "green"),
-      *[bends([(51, 36 + d), (51, 39 + d), (84, 42 + d), (12, 49 + d), (108, 56 + d), (-14, 65 + d), (126, 75 + d), (-30, 87 + d), (130, 101 + d), (130, 110 + d)], w, c) for d, w, c in ((2.6, 4.5, "brown"), (0, 4.5, "cream"))])
+      bg("sky"),
+      # 後面的岩峰，中間是天門洞
+      shape("M34 52L42 18L52 6H72L82 16L92 50Z", "roof"), arch(59, 27, 8, 14, "sky"),
+      shape("M-2 44Q10 26 24 30Q38 34 46 40Q72 30 102 40V102H-2Z", "green"),
+      shape("M-2 60Q14 48 30 58V102H-2Z", "leaf"),
+      # 一層層折返的公路，下面是擋土牆，越近越寬
+      *[p for x0, x1, y, w in ((52, 72, 42, 3), (42, 74, 50, 4), (38, 80, 60, 5.4), (24, 82, 73, 7), (22, 104, 90, 9)) for p in (
+          line(f"M{x0} {n(y + w * .7)}H{x1}", w, "brown"),)],
+      line("M56 42H70Q75 42 75 46Q75 50 69 50", 3, "cream"),
+      line("M69 50H46Q39 50 39 55Q39 60 47 60", 4, "cream"),
+      line("M47 60H74Q82 60 82 66.5Q82 73 73 73", 5.4, "cream"),
+      line("M73 73H32Q21 73 21 81.5Q21 90 33 90", 7, "cream"),
+      line("M33 90H104", 9, "cream"),
+      line("M40 90H48M56 90H64M72 90H80M88 90H96", 1.8, "orange"),
+      rect(46, 65, 13, 7, "brick"), rect(48, 66.4, 9, 2.6, "sky"))
 
 words("l43_04", "百龍天梯", "百龍天梯", "百龙天梯", "百龍電梯", "Bailong Elevator", "Hundred Dragons")
 scene("l43_04", "Zhangjiajie", "貼在垂直岩壁外面的玻璃電梯",

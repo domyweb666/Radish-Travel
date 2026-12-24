@@ -474,8 +474,8 @@ scene("l09_07", "Fukuoka", "神社裡好幾層高、裝飾華麗的山笠花車"
       *[p for x, y, w in ((50, 57, 22), (50, 42, 17), (50, 30, 13)) for p in (
           rect(x - w * .3, y - 4, w * .6, 6, "cream"), shape(f"M{n(x - w * .6)} {y - 3}L{n(x - w * .28)} {y - 9}H{n(x + w * .28)}L{n(x + w * .6)} {y - 3}Z", "green"))],
       line("M30 67Q36 60 42 66T54 66T66 66T72 64", 3.4, "cream"),
-      # 紫色布幕（用夜藍）與白柱
-      shape("M27 17H73V26Q66 22 61.5 27Q55 22 50 27Q45 22 38.5 27Q34 22 27 26Z", "night"),
+      # 紫色布幕與白柱
+      shape("M27 17H73V26Q66 22 61.5 27Q55 22 50 27Q45 22 38.5 27Q34 22 27 26Z", "purple"),
       *[oval(x, 20.5, 1.9, 1.9, "cream") for x in (35, 45, 55, 65)],
       shape("M20 16H29L26 92H14Z", "cream"), shape("M80 16H71L74 92H86Z", "cream"),
       # 紅欄杆
@@ -567,22 +567,17 @@ scene("l10_02", "Kyoto", "一座接一座的橘紅色鳥居隧道",
       line("M40 74H62M36 82H66M30 91H72", 1.8, "roof"))
 
 scene("l10_05", "Kyoto", "從老街石板坡盡頭冒出來的五重塔",
-      bg("orange"),
-      oval(72, 22, 10, 10, "yellow"),
-      # 五重塔
-      line("M50 14V2", 2.4, "brown"),
-      *[p for i, y in enumerate((20, 30, 40, 50, 60)) for p in (
-          rect(44 - i, y - 1, 12 + i * 2, 9, "brown"),
-          shape(f"M{32 - i * 2} {y + 1}Q{40 - i} {y - 1} {44 - i} {y - 6}H{56 + i}Q{60 + i} {y - 1} {68 + i * 2} {y + 1}L{66 + i * 2} {y + 3}H{34 - i * 2}Z", "roof"))],
-      oval(50, 72, 26, 8, "green"),
-      # 石板坡
-      shape("M43 70H57L92 100H8Z", "cream"), line("M43 76H57M38 83H62M32 91H68M50 70V76M46 76V83M55 83V91M43 91V100M60 91V100", 1.6, "roof"),
-      # 兩邊町家
-      shape("M0 44L30 62V79L20 100H0Z", "brown"), shape("M-2 34L36 60L34 65L-2 46Z", "roof"), shape("M-2 66L32 73L30 78L-2 74Z", "roof"),
-      shape("M100 40L70 60V79L80 100H100Z", "brown"), shape("M102 28L64 58L66 63L102 41Z", "roof"), shape("M102 64L68 72L70 77L102 73Z", "roof"),
-      shape("M4 52L14 57V65L4 63Z", "yellow"), shape("M96 48L86 54V63L96 61Z", "yellow"),
-      rect(4, 80, 11, 20, "yellow"), rect(85, 80, 11, 20, "yellow"), line("M9.5 80V100M90.5 80V100", 1.8, "brown"),
-      oval(24, 84, 3.6, 4.6, "brick"), oval(76, 84, 3.6, 4.6, "brick"))
+      bg("sky"),
+      # 五重塔占滿畫面，從民家屋頂後面冒出來
+      line("M60 16V2", 2.8, "brown"), line("M56.5 8H63.5M57 12H63", 2, "brown"),
+      *[p for i, y in enumerate((22, 35, 48, 61, 74)) for p in (
+          rect(50 - i * 1.5, y - 1, 20 + i * 3, 13, "brown"), rect(56 - i, y + 5, 8 + i * 2, 4, "orange"),
+          shape(f"M{30 - i * 3} {y + 1}Q{44 - i * 2} {y - 1} {50 - i * 2} {y - 8}H{70 + i * 2}Q{76 + i * 2} {y - 1} {90 + i * 3} {y + 1}L{87 + i * 3} {y + 4.5}H{33 - i * 3}Z", "roof"))],
+      # 左邊町家的屋簷，右下轉彎的石板坡
+      shape("M46 100Q56 90 78 86H102V100Z", "cream"), line("M62 91L70 100M78 86V100M90 86V100M56 95H102", 1.8, "roof"),
+      shape("M-2 54L38 74V100H-2Z", "brown"), shape("M-2 42L44 70L41 77L-2 56Z", "roof"),
+      rect(4, 70, 9, 30, "yellow"), rect(19, 78, 9, 22, "yellow"), line("M8.5 70V100M23.5 78V100M4 82H13M19 88H28", 1.8, "brown"),
+      line("M35 76V80", 2, "brown"), oval(35, 85, 4.4, 5.6, "brick"))
 
 scene("l10_07", "Kyoto", "深色兩層木樓閣，前面一座平頂白砂堆",
       bg("leaf"),
@@ -636,8 +631,8 @@ scene("l10_09", "Kyoto", "河面上低矮的長木橋，後面是圓圓的嵐山
       line("M4 91H20M40 93H62M76 90H94M24 98H36M66 98H80", 2.6, "cream"))
 
 scene("l10_10", "Kyoto", "白色蠟燭形的塔，上段有橘紅色圓盤展望台",
-      bg("night"),
-      oval(82, 18, 7, 7, "yellow"),
+      bg("leaf"),
+      oval(8, 80, 22, 18, "green"), oval(92, 78, 22, 18, "green"),
       line("M50 14V3", 2.8, "brick"),
       shape("M47 12H53L55 24H45Z", "cream"),
       # 塔身往下微微張開

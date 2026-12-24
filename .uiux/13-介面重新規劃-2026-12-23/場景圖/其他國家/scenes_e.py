@@ -510,7 +510,7 @@ scene("e_hawamahal", "SouthAsia", "滿是小窗的蜂巢宮殿",
       *[p for x, y in HAWA for p in (
           line(f"M{x} {y - 8}V{y - 14}", 1.8, "yellow"),
           shape(f"M{x - 6.7:g} {y + 1}Q{x - 6.7:g} {y - 9} {x} {y - 10}Q{x + 6.7:g} {y - 9} {x + 6.7:g} {y + 1}Z", "cream"),
-          rect(round(x - 6.7, 1), y, 13.4, 94 - y, "orange"))],
+          rect(round(x - 6.7, 1), y, 13.4, 94 - y, "pink"))],
       *[rect(round(x - 6.7, 1), yy, 13.4, 2.2, "cream") for x, y in HAWA for yy in range(y, 82, 12)],
       *[shape(f"M{x - 3.4:g} {yy + 11}V{yy + 7}Q{x - 3.4:g} {yy + 3.6} {x} {yy + 3.6}Q{x + 3.4:g} {yy + 3.6} {x + 3.4:g} {yy + 7}V{yy + 11}Z", "brick")
         for x, y in HAWA for yy in range(y, 80, 12)],

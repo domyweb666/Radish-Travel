@@ -518,9 +518,9 @@ scene("l16_05", "ChiangMai", "山頂花園裡一褐一紫兩座佛塔，周圍�
       bg("orange"),
       oval(50, 60, 60, 9, "cream"), oval(10, 52, 18, 7, "cream"), oval(54, 50, 14, 6, "cream"),
       shape("M-2 100V80Q30 66 52 76Q76 66 102 78V100Z", "green"),
-      *pagoda2(29, 82, 1, "brown", "yellow"), *pagoda2(74, 80, 0.86, "night", "sky"),
-      *[oval(x, y, 4, 4, c) for x, y, c in ((8, 92, "brick"), (20, 94, "yellow"), (32, 91, "brick"), (44, 94, "cream"), (56, 91, "brick"), (68, 94, "yellow"),
-                                            (80, 91, "brick"), (92, 94, "cream"))])
+      *pagoda2(29, 82, 1, "brown", "yellow"), *pagoda2(74, 80, 0.86, "purple", "cream"),
+      *[oval(x, y, 4, 4, c) for x, y, c in ((8, 92, "brick"), (20, 94, "yellow"), (32, 91, "pink"), (44, 94, "cream"), (56, 91, "brick"), (68, 94, "yellow"),
+                                            (80, 91, "pink"), (92, 94, "cream"))])
 
 words("l16_06", "松德寺", "松德寺", "Wat Suan Dok", "วัดสวนดอก", "花園寺（清邁）")
 
@@ -588,21 +588,13 @@ scene("l17_05", "HCMC", "白色現代長樓，一排竹節一樣的直條遮陽�
       line("M50 84V66M50 70Q42 68 40 84M50 70Q58 68 60 84", 3, "cream"))
 
 words("l17_06", "粉紅教堂", "粉紅教堂", "粉红教堂", "耶穌聖心堂（胡志明）", "Nhà thờ Tân Định", "Tan Dinh Church", "新定教堂")
-# 色票沒有粉紅：磚紅底疊很密的奶油細橫線，縮小看會混成粉紅
-_rows = [(40, 60, y / 10) for y in range(290, 890, 13)] + [(a, b, y / 10) for a, b in ((22, 38), (62, 78)) for y in range(590, 890, 13)]
-_rows += [(a, b, y / 10) for a, b in ((8, 20), (80, 92)) for y in range(710, 890, 13)]
-_rows += [(50 - (y / 10 - 6) * 0.42, 50 + (y / 10 - 6) * 0.42, y / 10) for y in range(108, 280, 13)]  # 尖塔
-_rows += [(x - (y / 10 - 40) * 0.28, x + (y / 10 - 40) * 0.28, y / 10) for x in (23, 77) for y in range(446, 556, 13)]  # 兩支小尖塔
-_rows += [r for y in range(478, 576, 13) for d in ((58 - y / 10) * 18 / 14,) for r in ((22 + d, 38, y / 10), (62, 78 - d, y / 10))]  # 斜屋頂
-_pink = "".join(f"M{n(a)} {n(y)}H{n(b)}" for a, b, y in _rows)
 scene("l17_06", "HCMC", "整座粉紅色的教堂，正中一座高尖塔，白色邊線",
       bg("sky"),
       line("M50 8V2M47.5 4H52.5", 2, "brown"),
-      shape("M50 6L60 28H40Z", "brick"),
-      rect(39, 27, 22, 63, "brick"), rect(21, 57, 18, 33, "brick"), rect(61, 57, 18, 33, "brick"), rect(7, 69, 14, 21, "brick"), rect(79, 69, 14, 21, "brick"),
-      shape("M21 58L39 44V58Z", "brick"), shape("M79 58L61 44V58Z", "brick"),
-      *[p for x in (23, 77) for p in (shape(f"M{x} 40L{x + 5} 56H{x - 5}Z", "brick"), line(f"M{x - 4} 57H{x + 4}", 3, "cream"))],
-      line(_pink, 0.7, "cream"),
+      shape("M50 6L60 28H40Z", "pink"),
+      rect(39, 27, 22, 63, "pink"), rect(21, 57, 18, 33, "pink"), rect(61, 57, 18, 33, "pink"), rect(7, 69, 14, 21, "pink"), rect(79, 69, 14, 21, "pink"),
+      shape("M21 58L39 44V58Z", "pink"), shape("M79 58L61 44V58Z", "pink"),
+      *[p for x in (23, 77) for p in (shape(f"M{x} 40L{x + 5} 56H{x - 5}Z", "pink"), line(f"M{x - 4} 57H{x + 4}", 3, "cream"))],
       line("M39 28V90M61 28V90M39 28H61M39 46H61M39 66H61", 3, "cream"), line("M21 58V90M79 58V90M22 58L39 45M78 58L61 45M7 69H21M79 69H93", 3, "cream"),
       arch(43, 32, 5.5, 12, "brown"), arch(51.5, 32, 5.5, 12, "brown"),
       oval(50, 56, 7.5, 7.5, "cream"), oval(50, 56, 4.5, 4.5, "night"),

@@ -334,18 +334,22 @@ scene("l36_03", "錦里、武侯祠", ["錦里", "锦里", "武侯祠", "Jinli",
 
 scene("l36_05", "樂山大佛", ["樂山大佛", "乐山大佛", "Leshan Giant Buddha", "Leshan Buddha"], "江邊紅色岩壁裡的大佛輪廓、棧道和小船",
       bg("sky"),
-      shape("M-2 86V16Q14 6 30 14V86Z", "orange"), shape("M102 86V16Q86 6 70 14V86Z", "orange"),
-      rect(24, 20, 52, 66, "brown"),
-      shape("M-2 28V6Q18 -4 32 10L33 24Q14 16 -2 28ZM102 28V6Q82 -4 68 10L67 24Q86 16 102 28Z", "green"),
-      shape("M42 28H58Q74 32 77 48L78 60H22L23 48Q26 32 42 28Z", "brick"),
-      shape("M20 56H45V86H22ZM55 56H80L78 86H55Z", "brick"), shape("M44 56H56V70Q50 76 44 70Z", "brick"),
-      rect(38.5, 14, 3.5, 15, "brick"), rect(58, 14, 3.5, 15, "brick"), oval(50, 19, 9, 11, "brick"),
-      oval(50, 5, 4.5, 4, "roof"), shape("M40 16Q40 5 50 5Q60 5 60 16Q50 11 40 16Z", "roof"),
-      line("M32 44V56M68 44V56M42 32Q50 48 58 32M30 66V80M70 66V80", 2, "orange"), line("M24 57H42M58 57H76", 3, "orange"),
-      line("M95 30L84 36L95 43L84 50L95 57L84 64L95 71L84 79", 2.8, "cream"),
-      line("M3 40L16 36M5 56L18 52M3 72L16 69", 2.6, "brick"),
-      rect(0, 85, 100, 15, "night"), wave(6, 91, 12, "sky"), wave(80, 95, 12, "sky"),
-      shape("M42 92H62L59 97.5H45Z", "cream"), rect(47, 88.5, 10, 4, "yellow"))
+      # 岩壁中間往內鑿的凹龕
+      rect(18, 12, 64, 78, "brown"),
+      # 大佛：跟岩壁同一塊紅石、同樣高，雙手放膝的坐姿輪廓，不畫臉
+      shape("M43 26H57V34Q71 35 76 46L80 62H20L24 46Q29 35 43 34Z", "brick"),
+      shape("M21 90V64Q21 54 33 54Q46 54 46 64V74H54V64Q54 54 67 54Q79 54 79 64V90H56V84H44V90Z", "brick"),
+      rect(37.5, 18, 4, 15, "brick"), rect(58.5, 18, 4, 15, "brick"), oval(50, 21, 10, 11.5, "brick"),
+      shape("M38.5 20Q37 9 44 7Q46 3 50 3Q54 3 56 7Q63 9 61.5 20Q57 13.5 50 13.5Q43 13.5 38.5 20Z", "roof"),
+      line("M40 37Q50 52 60 37M33 44Q31 50 32 55M67 44Q69 50 68 55M33 66V84M67 66V84", 2, "orange"),
+      # 兩側岩壁和崖頂的樹
+      shape("M-2 90V12Q10 6 22 12L19 40L23 62L18 90Z", "orange"), shape("M102 90V12Q90 6 78 12L81 40L77 62L82 90Z", "orange"),
+      *[oval(x, y, rx, ry, "green") for x, y, rx, ry in ((4, 10, 16, 11), (21, 6, 12, 9), (96, 10, 16, 11), (79, 6, 12, 9))],
+      # 左邊岩層，右邊之字棧道
+      line("M2 34H12M5 48H15M2 62H12M4 76H13", 2.4, "brick"),
+      line("M98 28L87 36L98 44L87 52L98 60L87 68L98 76L88 84", 2.6, "cream"),
+      rect(0, 88, 100, 12, "night"), line("M8 94H24M74 95H90", 2.4, "sky"),
+      shape("M42 93H58L56 97.5H44Z", "cream"), rect(46, 90, 8, 3.4, "yellow"))
 
 scene("l36_06", "都江堰", ["都江堰", "Dujiangyan", "安瀾橋", "安澜桥", "安瀾索橋", "魚嘴分水堤"], "江中魚嘴形的分水堤和長吊橋",
       bg("leaf"),
@@ -518,8 +522,8 @@ scene("l38_05", "中央公園", ["中央公園", "中央公园", "Central Park",
 
 CROWN = ((8, 24, 12), (12.5, 31, 17), (17, 39, 21), (21.5, 48, 25), (26, 58, 29))
 scene("l38_06", "克萊斯勒大廈", ["克萊斯勒大廈", "克萊斯勒大樓", "克莱斯勒大厦", "Chrysler Building"], "一圈圈銀色拱形、三角窗和尖針的樓頂",
-      bg("orange"),
-      rect(0, 74, 14, 26, "brown"), rect(12, 84, 12, 16, "roof"), rect(86, 70, 14, 30, "brown"), rect(77, 82, 11, 18, "roof"),
+      bg("night"),
+      rect(0, 74, 14, 26, "brick"), rect(12, 84, 12, 16, "roof"), rect(86, 70, 14, 30, "brick"), rect(77, 82, 11, 18, "roof"),
       shape("M46.5 30L50 1L53.5 30Z", "cream"),
       *[p for w, t, h in CROWN for p in (
           shape(f"M{n(50 - w)} 90V{t + h}Q{n(50 - w * .92)} {t} 50 {t}Q{n(50 + w * .92)} {t} {n(50 + w)} {t + h}V90Z", "roof"),

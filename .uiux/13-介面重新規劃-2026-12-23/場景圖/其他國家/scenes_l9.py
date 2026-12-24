@@ -278,9 +278,9 @@ scene("l54_06", "L9", "兩座平頂高方塔夾著尖拱大窗的教堂",
 about("l54_06", "西敏寺", "西敏寺", "威斯敏斯特教堂", "威斯敏斯特大教堂", "Westminster Abbey")
 
 scene("l54_08", "L9", "細長的玻璃尖塔，頂端像裂開的碎片",
-      bg("orange"),
+      bg("yellow"),
       rect(0, 62, 14, 30, "brick"), rect(14, 70, 13, 22, "brown"), rect(73, 66, 12, 26, "brown"), rect(85, 58, 15, 34, "brick"),
-      rect(4, 68, 5, 5, "yellow"), rect(18, 76, 5, 5, "yellow"), rect(91, 65, 5, 5, "yellow"), rect(77, 73, 5, 5, "yellow"),
+      rect(4, 68, 5, 5, "cream"), rect(18, 76, 5, 5, "cream"), rect(91, 65, 5, 5, "cream"), rect(77, 73, 5, 5, "cream"),
       shape("M29 92L45 14L48 19V92Z", "cream"), shape("M46 92L47.6 12L51.4 3L54 92Z", "sky"), shape("M53 92L52.6 9L56 16L71 92Z", "night"),
       line("M40.5 46H47M38 58H46.5M35.5 70H46.5M33 82H46M56 30H57M56.4 44H59.6M56.6 58H62.4M57 72H65M57 85H67.6", 1.8, "sky"),
       line("M51.6 24L52.4 88", 1.4, "cream"),
@@ -506,9 +506,9 @@ def srei(cx, w, top, base):
     for i in range(3, -1, -1):  # 從上往下疊，下層的小石尖才會蓋在上層前面
         ww = w * (1 - i * .2)
         y = base - (i + 1) * h
-        out += [rect(n5(cx - ww / 2 + 1.5), n5(y), n5(ww - 3), n5(h + .6), "brick"), rect(n5(cx - ww / 2), n5(y + h * .62), n5(ww), n5(h * .4), "orange"),
-                *[spike(cx + k * (ww / 2 - 1.6), 3.4, y + h * .05, y + h * .66, "orange") for k in (-1, 0, 1)]]
-    return [oval(cx, top + 3.4, n5(w * .13), 3.6, "orange"), line(f"M{n(cx)} {n(top + 2)}V{n(top - 2)}", 2, "orange")] + out
+        out += [rect(n5(cx - ww / 2 + 1.5), n5(y), n5(ww - 3), n5(h + .6), "brick"), rect(n5(cx - ww / 2), n5(y + h * .62), n5(ww), n5(h * .4), "pink"),
+                *[spike(cx + k * (ww / 2 - 1.6), 3.4, y + h * .05, y + h * .66, "pink") for k in (-1, 0, 1)]]
+    return [oval(cx, top + 3.4, n5(w * .13), 3.6, "pink"), line(f"M{n(cx)} {n(top + 2)}V{n(top - 2)}", 2, "pink")] + out
 
 
 scene("l57_04", "L9", "粉紅砂岩的三座小塔，門楣刻滿花紋",
@@ -517,11 +517,11 @@ scene("l57_04", "L9", "粉紅砂岩的三座小塔，門楣刻滿花紋",
       *srei(22, 24, 24, 62), *srei(78, 24, 24, 62), *srei(50, 31, 6, 58),
       *[p for x, w, y in ((22, 22, 60), (78, 22, 60), (50, 29, 56))
         for p in (rect(x - w / 2, y, w, 84 - y, "brick"), rect(x - w * .19, y + 11, w * .38, 84 - y - 11, "brown"),
-                  line(f"M{n(x - w * .34)} {y + 13}V82M{n(x + w * .34)} {y + 13}V82", 2, "orange"),
+                  line(f"M{n(x - w * .34)} {y + 13}V82M{n(x + w * .34)} {y + 13}V82", 2, "pink"),
                   shape(f"M{n(x - w * .46)} {y + 10}Q{n(x - w * .54)} {y + 1} {n(x - w * .26)} {y + 1}Q{n(x - w * .2)} {y - 7} {x} {y - 12}Q{n(x + w * .2)} {y - 7} {n(x + w * .26)} {y + 1}Q{n(x + w * .54)} {y + 1} {n(x + w * .46)} {y + 10}Z", "yellow"),
-                  shape(f"M{n(x - w * .3)} {y + 7}Q{n(x - w * .12)} {y - 1} {x} {y - 6}Q{n(x + w * .12)} {y - 1} {n(x + w * .3)} {y + 7}Z", "orange"),
+                  shape(f"M{n(x - w * .3)} {y + 7}Q{n(x - w * .12)} {y - 1} {x} {y - 6}Q{n(x + w * .12)} {y - 1} {n(x + w * .3)} {y + 7}Z", "pink"),
                   line(f"M{x} {y - 2}V{y + 5}M{n(x - w * .15)} {y + 3}V{y + 5}M{n(x + w * .15)} {y + 3}V{y + 5}", 1.6, "brick"))],
-      rect(4, 83, 92, 8, "orange"), line("M4 87H96", 1.6, "brick"), rect(42, 83, 16, 10, "yellow"), line("M42 87H58", 1.6, "orange"), rect(0, 91, 100, 9, "brown"))
+      rect(4, 83, 92, 8, "pink"), line("M4 87H96", 1.6, "brick"), rect(42, 83, 16, 10, "yellow"), line("M42 87H58", 1.6, "pink"), rect(0, 91, 100, 9, "brown"))
 about("l57_04", "女王宮", "女王宮", "女王宫", "班蒂斯蕾", "班蒂絲蕾", "Banteay Srei", "Banteay Srey", "Citadel of Women", "ប្រាសាទបន្ទាយស្រី")
 
 

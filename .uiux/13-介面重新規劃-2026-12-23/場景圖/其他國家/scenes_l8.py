@@ -153,8 +153,8 @@ scene("l45_03", "Phuket", "兩排粉彩色的中葡式老屋，樓下是拱廊",
       bg("sky"),
       oval(50, 52, 20, 12, "green"),
       poly("roof", (0, 100), (38, 66), (62, 66), (100, 100)),
-      *shop_left(-1, 17, "yellow", "cream"), *shop_left(17, 30, "leaf", "cream"), *shop_left(30, 39, "orange", "cream"),
-      *shop_left(-1, 17, "orange", "cream", True), *shop_left(17, 30, "cream", "brick", True),
+      *shop_left(-1, 17, "yellow", "cream"), *shop_left(17, 30, "leaf", "cream"), *shop_left(30, 39, "pink", "cream"),
+      *shop_left(-1, 17, "pink", "cream", True), *shop_left(17, 30, "cream", "brick", True),
       *shop_left(30, 39, "yellow", "cream", True),
       line("M50 72V78M50 85V96", 3, "cream"),
       line("M17 20Q50 40 83 20", 1.8, "brown"),
@@ -380,8 +380,8 @@ scene("l47_05", "NhaTrang", "海灘廣場上像蓮花花苞的粉橘色塔",
       shape("M28 84Q18 48 38 22Q42 28 44 33Q30 52 36 84Z", "brick"),
       shape("M72 84Q82 48 62 22Q58 28 56 33Q70 52 64 84Z", "brick"),
       shape("M42 84Q38 58 50 38Q62 58 58 84Z", "sky"), line("M50 44V84M43 60H57M42 71H58", 2, "night"),
-      oval(24, 82, 11, 9, "cream"), oval(76, 82, 11, 9, "cream"),
-      line("M20 82Q20 77 25 77T29 82T25 85M80 82Q80 77 75 77T71 82T75 85", 2.4, "orange"))
+      oval(24, 82, 11, 9, "pink"), oval(76, 82, 11, 9, "pink"),
+      line("M20 82Q20 77 25 77T29 82T25 85M80 82Q80 77 75 77T71 82T75 85", 2.4, "cream"))
 
 # ---------- 大叻 ----------
 
@@ -683,9 +683,9 @@ scene("l51_02", "Istanbul", "淡紅色牆上扁扁的大圓頂，四角各一座
       rect(18, 56, 64, 34, "brick"), rect(28, 40, 44, 20, "brick"),
       rect(27, 36, 46, 6, "cream"), *[rect(x, 36, 2.6, 6, "brown") for x in (31, 37, 43, 49, 55, 61, 67)],
       dome(50, 37, 48, 18, "roof"), line("M50 19V12", 2.6, "yellow"),
-      poly("orange", (28, 42), (35, 42), (30, 88), (17, 88)), poly("orange", (72, 42), (65, 42), (70, 88), (83, 88)),
+      poly("pink", (28, 42), (35, 42), (30, 88), (17, 88)), poly("pink", (72, 42), (65, 42), (70, 88), (83, 88)),
       dome(50, 56, 26, 12, "cream"), *[arch(x, 56, 4.4, 8, "brown") for x in (43, 50, 57)],
-      rect(10, 72, 80, 18, "orange"), dome(22, 73, 18, 9, "roof"), dome(78, 73, 18, 9, "roof"), dome(50, 73, 24, 10, "roof"),
+      rect(10, 72, 80, 18, "pink"), dome(22, 73, 18, 9, "roof"), dome(78, 73, 18, 9, "roof"), dome(50, 73, 24, 10, "roof"),
       *[arch(x, 88, 6.5, 11, "brown") for x in (20, 33, 67, 80)], arch(50, 90, 10, 14, "brown"),
       *minaret(7, 90, 6, 7, "brick"), *minaret(93, 90, 6, 7),
       rect(0, 89, 100, 11, "green"))

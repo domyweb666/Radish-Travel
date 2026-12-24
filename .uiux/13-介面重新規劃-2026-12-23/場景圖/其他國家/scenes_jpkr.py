@@ -35,7 +35,7 @@ def blossom(cx, cy, r, turn=0):
     for i in range(5):
         m = i * 72
         d += f"M{round(cx, 1):g} {round(cy, 1):g}Q{at(m - 46, .62)} {at(m - 11, 1)}L{at(m, .8)}L{at(m + 11, 1)}Q{at(m + 46, .62)} {round(cx, 1):g} {round(cy, 1):g}Z"
-    return [shape(d, "cream"), oval(cx, cy, round(r * .24, 1), round(r * .24, 1), "brick")]
+    return [shape(d, "pink"), oval(cx, cy, round(r * .24, 1), round(r * .24, 1), "brick")]
 
 
 # ---------- 日本 ----------
@@ -61,12 +61,12 @@ scene("pagoda", "Japan", "五重塔與寺", "五層屋頂的木塔", "清水寺�
 
 scene("jcastle", "Japan", "日本城", "石垣上的白牆天守", "大阪城、名古屋城、姬路城、熊本城",
       bg("sky"),
-      shape("M20 70H80Q82 88 94 100H6Q18 88 20 70Z", "roof"),
+      shape("M20 70H80Q82 88 94 100H6Q18 88 20 70Z", "brown"),
       line("M30 80H40M52 78H62M66 90H76M42 91H54M24 92H30", 3, "cream"),
-      rect(24, 52, 52, 20, "cream"), shape("M12 58L26 46H74L88 58Z", "green"),
-      rect(31, 33, 38, 14, "cream"), shape("M21 38L33 27H67L79 38Z", "green"),
-      rect(38, 17, 24, 11, "cream"), shape("M28 20L40 9H60L72 20Z", "green"),
-      shape("M36 58L50 43L64 58Z", "cream"), shape("M42 58L50 49.5L58 58Z", "green"),
+      rect(24, 52, 52, 20, "cream"), shape("M12 58L26 46H74L88 58Z", "roof"),
+      rect(31, 33, 38, 14, "cream"), shape("M21 38L33 27H67L79 38Z", "roof"),
+      rect(38, 17, 24, 11, "cream"), shape("M28 20L40 9H60L72 20Z", "roof"),
+      shape("M36 58L50 43L64 58Z", "cream"), shape("M42 58L50 49.5L58 58Z", "roof"),
       shape("M37 11V4L43 8H57L63 4V11Z", "yellow"),
       *[rect(x, 62, 5, 6, "brown") for x in (32, 47.5, 63)], rect(39, 40, 5, 5, "brown"), rect(56, 40, 5, 5, "brown"))
 
@@ -131,7 +131,7 @@ scene("sakura", "Japan", "櫻花河岸", "河邊盛開的櫻花", "目黑川、�
       rect(0, 74, 100, 26, "night"), shape("M0 66Q50 72 100 66V78Q50 82 0 78Z", "green"),
       line("M-2 22Q30 20 52 38T92 48", 6, "brown"), line("M36 26Q50 14 66 14", 4, "brown"),
       *blossom(23, 27, 22), *blossom(68, 20, 19, 20), *blossom(53, 52, 18, 40), *blossom(88, 49, 15),
-      *[oval(x, y, 4, 2.2, "cream") for x, y in ((18, 88), (42, 93), (64, 87), (86, 93))])
+      *[oval(x, y, 4, 2.2, "pink") for x, y in ((18, 88), (42, 93), (64, 87), (86, 93))])
 
 scene("lattice", "Japan", "紅白鐵塔", "紅白相間的高鐵塔", "東京鐵塔、名古屋電視塔、札幌電視塔",
       bg("sky"),

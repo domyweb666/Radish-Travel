@@ -7,7 +7,7 @@
 ## ⏭️ 下一步從哪繼續
 
 1. **新版畫面測試**（程式 22fc9bb，全用 `macos-26-intel`）。看：`gh run list --workflow ios-check.yml --branch work/ui-rework-1224`。看結果的小腳本：`C:\Users\fcharlie\AppData\Local\Temp\claude\s\203413596283\scratchpad\ghget.sh <run id>`（會下載到 C 槽，C 槽快滿，先複製一份改成下載到 E 槽）。紅的派子代理修，截圖派子代理看。
-   51623051760 CardPick/DaySheet/FirstOpen｜51623069490 TripSettings/StopQC/Flow｜51623103658 SwapCards/TripAllDays/UpdateNotice｜51623121210 TodayPage/AddStop/FormQC/Errands｜51623138428 StartSteps/SceneStart/StopMenu｜51623155149 JourneyPrep/PrepHome｜51623174544 SceneStop/Trip/Today/Link｜51623195452 SceneMove/StopOnePage/Paste｜51623212606 Feel/Scene｜51623229078 TryCard/AnyCity/SceneShare/SceneLock｜51623246474 SceneAsk/Check/Hints/Backup｜51626729069、51626733876 只跑 FirstOpen（試別種機器，可取消）
+   51623051760 CardPick/DaySheet/FirstOpen｜51623069490 TripSettings/StopQC/Flow｜51623103658 SwapCards/TripAllDays/UpdateNotice｜51623121210 TodayPage/AddStop/FormQC/Errands（全綠，新版編得過）｜51623138428 StartSteps/SceneStart/StopMenu｜51623155149 JourneyPrep/PrepHome｜51623174544 SceneStop/Trip/Today/Link｜51623195452 SceneMove/StopOnePage/Paste｜51623212606 Feel/Scene｜51623229078 TryCard/AnyCity/SceneShare/SceneLock｜51623246474 SceneAsk/Check/Hints/Backup｜51626729069、51626733876 只跑 FirstOpen（試別種機器，可取消）
 2. 三個子代理的產出（見下面 P1 到 P3），回來的先核對再提交。
 3. 把「圖放哪裡」的樣張給多米選，選了才接進畫面。
 
@@ -15,9 +15,9 @@
 
 - [x] 33 題（多米：全部照推薦）｜53502df、28fec41、22fc9bb，靜態審查過，沒找到編譯錯
 - [x] 首爾 76 站場景圖、其他國家種類圖 386 張、57 個城市地標圖 320 張｜192d3c1、9050758，都在 `.uiux/13-…/場景圖/`
-- [ ] P1：蓋名字猜地標、補粉紅與紫色、重畫看錯的｜`場景圖/其他國家/scenes_*.py`、`scenes.py` 的 INK
+- [x] P1：蓋名字猜地標、補粉紅與紫色、重畫看錯的｜`場景圖/其他國家/scenes_*.py`、`scenes.py` 的 INK
 - [ ] P2：場景圖變成 app 資料＋挑圖規則（RadishCore）＋共用畫法｜`場景圖/export_app.py`、`ios/Radish/Components/SceneArt.swift`、RadishCore｜做完要等 P1 改完再重跑一次匯出
-- [ ] P3：「圖放哪裡」三個方向的樣張｜`場景圖/放哪裡/index.html`｜給多米選
+- [x] P3：樣張已傳給多米（推薦 B：列表換 44 小圖、一站頁放 96），等他選｜`場景圖/放哪裡/index.html`
 - [ ] P4：照多米選的方向接進畫面｜依賴 P2、P3 和多米回覆
 - [ ] P5：新版測試修到綠、看新截圖（重點：天數那排切換會不會動、被狀態列蓋住時會不會捲回來 TripScreen.swift:178；一站頁「⋯」離右緣；膠囊小勾；StopQC 的鍵盤 b8f17f0）
 - [ ] P6：更新 `.uiux/審查紀錄.md`、WhatsNew 0.13.0 補「檢查這趟改叫行李箱」和場景圖

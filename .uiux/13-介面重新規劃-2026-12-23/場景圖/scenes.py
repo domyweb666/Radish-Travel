@@ -1,10 +1,11 @@
 # 牌面場景圖的唯一來源：30 張圖的色塊座標（100×100 格子，由下往上疊）。
 # 改圖只改這份，然後在這個資料夾跑 `python build.py`：會重寫 ios 的 SceneArt+*.swift 和這裡的預覽圖。
-# 不畫人、不寫字、不放商標；只用 INK 這十個顏色。
+# 不畫人、不寫字、不放商標；只用 INK 這十二個顏色。
 
 INK = {
     "sky": "#9DD3E8", "night": "#2B2F6B", "yellow": "#FFD257", "orange": "#FF9A3D", "brick": "#C4553A",
     "green": "#3F7D4E", "leaf": "#A8D5A2", "cream": "#FFF4E0", "brown": "#3A1A04", "roof": "#4A4A50",
+    "pink": "#F2A7A3", "purple": "#9A86C6",
 }
 
 
