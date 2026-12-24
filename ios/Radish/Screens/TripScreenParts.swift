@@ -1,16 +1,20 @@
-// 「這趟」分頁裡的幾塊：每天的分頁（最前面一格「整趟」）、這一天的地圖、每一天前面那一行、一站的列、一天的行程卡，
-// 這天有站不開的那一塊（DayFixBanner）、整趟每天一張小卡（TripAllDays）、頁面上面能點的提醒條（TripNoteRow）。
+// 「這趟」分頁裡的幾塊：天數切換（最前面一格「整趟」）、每一天前面那一行、一站的列、一天的行程卡，
+// 這天有站不開的那一塊（DayFixBanner）、整趟一天一列的那張卡（TripAllDays）、頁面上面能點的提醒條（TripNoteRow）。
 // 旅途中的「下一站」卡 2026-12-15 搬到 Components/TripNextStop.swift，只放今日；這趟的清單在下一站那一列加小標「下一站」。
 // 原本記每一天捲到哪裡的 DayScroll，跟著「一路滑」一起拿掉了（2026-12-10）。
-// 對應 mobile/src/screens/TripScreen.tsx 裡的 DayTabs、StopRow、DayCard（地圖、每天那一行是 QC-0013 加的）。
+// 介面重新規劃片 5（2026-12-24）：嵌在頁面裡的小地圖（TripDayMap）拿掉，收成這天標題列右邊的「地圖」（TripScreen 的 mapButton），
+// 點了開的還是 Sheets/MapSheet.swift；天數切換改成一條淡灰底、選中白底；整趟從每天一張小卡改成一張白卡、一天一列。
+// 對應 mobile/src/screens/TripScreen.tsx 裡的 DayTabs、StopRow、DayCard（每天那一行是 QC-0013 加的）。
 import SwiftUI
 
 /// 天數那一排橫向捲動用的代號：「整趟」那一格是 0，每一天是第幾天
 private let allTabKey: Int = 0
 
-/// 每一天一個分頁，橫向排，天數多可以左右滑。標到的那一格捲到看得到的地方。
+/// 天數切換那一排（規格 Trip、TripAll）：一條淡灰底，一天一格只寫第幾天，標到的那一格是白底。
+/// 選中的不用產品色：一個畫面只留一顆實心產品色的按鈕。日期在這天的標題列和整趟每一列都有，這裡不寫。
+/// 放得下就平分整排寬；天數多、字放大放不下，改成可以左右滑，標到的那一格捲到看得到的地方。
 /// onAll 有給，最前面多一格「整趟」（多米 2026-12-15 決定 4）；all 是 true 時標的是那一格，每一天都不標。
-/// alerts 是有站不開的那幾天，分頁右上角一顆紅點
+/// alerts 是有站不開的那幾天，那一格右上角一顆紅點
 struct TripDayTabs: View {
     let trip: Trip
     let value: Int
@@ -42,21 +46,22 @@ struct TripDayTabs: View {
 
     var body: some View {
         let days: [Int] = Array(1...max(1, trip.days))
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: T.Space.s2) {
-                if let onAll {
-                    allTab(onAll)
-                        .id(allTabKey)
-                }
-                ForEach(days, id: \.self) { (d: Int) in
-                    tab(d)
-                }
+        return ViewThatFits(in: .horizontal) {
+            // 放得下：每一天平分整排寬
+            HStack(spacing: T.Space.s1 / 2) {
+                cells(days, wide: true)
             }
-            .scrollTargetLayout()
-            .padding(.horizontal, T.Size.screenMargin)
+            // 放不下（天數多、字放大）：照字的寬度排，左右滑
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: T.Space.s1 / 2) {
+                    cells(days, wide: false)
+                }
+                .scrollTargetLayout()
+            }
+            .scrollPosition(id: $at, anchor: .center)
         }
-        .scrollPosition(id: $at, anchor: .center)
-        .padding(.horizontal, -T.Size.screenMargin)
+        .padding(.horizontal, T.Space.s1)
+        .background(C.surfaceMuted, in: RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous))
         .onChange(of: marked, initial: true) { (old: Int, now: Int) in
             if at == nil || old == now {
                 at = now
@@ -68,26 +73,51 @@ struct TripDayTabs: View {
         }
     }
 
-    /// 一格的樣子：兩行字，標到的是產品色底
-    private func cell(_ top: String, _ bottom: String, on: Bool) -> some View {
-        VStack(spacing: 0) {
-            DomyText(top, .callout, tone: on ? .onAccent : .primary)
-            DomyText(bottom, .caption, tone: on ? .onAccent : .secondary)
+    /// 這一排的每一格。wide 是每一天要不要撐開平分整排寬（左右滑的那一種不撐）
+    @ViewBuilder
+    private func cells(_ days: [Int], wide: Bool) -> some View {
+        if let onAll {
+            allTab(onAll)
+                .id(allTabKey)
         }
-        .padding(.horizontal, T.Space.s4)
-        .padding(.vertical, T.Space.s2)
-        .frame(minHeight: T.Size.row)
-        .background(
-            on ? C.accent : C.surface,
-            in: RoundedRectangle(cornerRadius: T.Radius.lg, style: .continuous)
-        )
-        .contentShape(Rectangle())
+        ForEach(days, id: \.self) { (d: Int) in
+            tab(d, wide: wide)
+        }
     }
 
-    /// 最前面那一格「整趟」：每天排了什麼，一張一張列出來
+    /// 一格的樣子：一行字，標到的是白底。字不截、不折行；寬度不夠時吃掉左右的留白。
+    /// 白底上下各讓 s1 當外面那一條的邊，點擊範圍連這一段算，一般字級剛好湊滿點擊高度。
+    /// alert 是這天有站不開，白底右上角一顆紅點
+    private func cell(_ text: String, on: Bool, wide: Bool, alert: Bool = false) -> some View {
+        let weight: Font.Weight = on ? Font.Weight.semibold : Font.Weight.medium
+        return DomyText(text, .subheadline, tone: on ? .primary : .secondary, weight: weight, lines: 1)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, T.Space.s3)
+            .controlPad()
+            .frame(
+                minWidth: T.Size.touch, maxWidth: wide ? CGFloat.infinity : nil, minHeight: T.Size.buttonCompact
+            )
+            .background(
+                on ? C.segmentOn : Color.clear,
+                in: RoundedRectangle(cornerRadius: T.Radius.sm, style: .continuous)
+            )
+            .overlay(alignment: .topTrailing) {
+                if alert {
+                    Circle()
+                        .fill(C.destructive)
+                        .frame(width: T.Space.s2, height: T.Space.s2)
+                        .padding(T.Space.s1 / 2)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.vertical, T.Space.s1)
+            .contentShape(Rectangle())
+    }
+
+    /// 最前面那一格「整趟」：每天排了什麼，一天一列。照字的寬度，不跟每一天平分
     private func allTab(_ onAll: @escaping () -> Void) -> some View {
         Button(action: onAll) {
-            cell("整趟", "\(trip.days) 天", on: all)
+            cell("整趟", on: all, wide: false)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
@@ -96,7 +126,8 @@ struct TripDayTabs: View {
         .accessibilityIdentifier("day-tab-all")
     }
 
-    private func tab(_ d: Int) -> some View {
+    /// 一天一格，只寫第幾天；旅途中的今天寫「今天」。日期念給 VoiceOver，畫面上在這天的標題列
+    private func tab(_ d: Int, wide: Bool) -> some View {
         let on: Bool = !all && d == value
         let isToday: Bool = d == today
         let alert: Bool = alerts.contains(d)
@@ -106,16 +137,7 @@ struct TripDayTabs: View {
         return Button {
             onChange(d)
         } label: {
-            cell(isToday ? "今天" : "第 \(d) 天", date, on: on)
-                .overlay(alignment: .topTrailing) {
-                    if alert {
-                        Circle()
-                            .fill(on ? C.onAccent : C.destructive)
-                            .frame(width: T.Space.s2, height: T.Space.s2)
-                            .padding(T.Space.s2)
-                            .accessibilityHidden(true)
-                    }
-                }
+            cell(isToday ? "今天" : "\(d)", on: on, wide: wide, alert: alert)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
@@ -651,64 +673,6 @@ func tripDayTotalLine(_ plan: TripDayPlan) -> String? {
     return known
 }
 
-private let MAP_BADGE: CGFloat = 42  // domy-ignore: 右上角「第 N 天的路線」從地圖上緣算下來蓋住多高：外距 8、內距上下 6、字最大一級（xxLarge）行高 22
-
-/// 這一天的地圖，在天數分頁上面（QC-0013 #107，參照去趣：地圖在最上面、下面是天數分頁、再下面是這天的站）。
-/// 只給看、手指拖不動，往下滑是捲整頁；點了開這一天的路線（MapSheet）。跟著現在看的那一天換點
-struct TripDayMap: View {
-    let trip: Trip
-    let day: Int
-
-    @Environment(AppStore.self) private var store
-    @Environment(Sheets.self) private var sheets
-
-    var body: some View {
-        let stops: [Stop] = dayStops(trip, day).map { (x: Found) -> Stop in x.it }
-        let points: [MapPoint] = dayMapPoints(trip, store.s.settings, stops)
-        // 別的城市空白的那天沒有路線可看，只留地圖
-        let noRoute: Bool = stops.isEmpty && !trip.hasPack
-        return Button {
-            sheets.open(.map(day: day))
-        } label: {
-            // 換天、站變了，DayMap 自己把鏡頭移過去框住這天的點
-            DayMap(points: points, compact: true, height: T.Size.tripMap, controls: false, topInset: MAP_BADGE,
-                city: trip.cityNow)
-                .allowsHitTesting(false)
-                .overlay(alignment: .topTrailing) {
-                    if !noRoute { badge }
-                }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle())
-        .allowsHitTesting(!noRoute)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(noRoute ? "第 \(day) 天的地圖，這天沒有排站" : spoken(stops.count))
-        .accessibilityAddTraits(noRoute ? AccessibilityTraits() : AccessibilityTraits.isButton)
-        .accessibilityIdentifier("open-map")
-    }
-
-    /// 地圖右上角寫這是哪一天的路線，點得出去。字最大放到 xxLarge：再大會蓋住地圖上的號碼
-    private var badge: some View {
-        HStack(spacing: T.Space.s1) {
-            DomyText("第 \(day) 天的路線", .footnote, weight: .semibold, lines: 1)
-            Chevron()
-        }
-        .padding(.horizontal, T.Space.s3)
-        .padding(.vertical, T.Space.s1 + T.Space.s1 / 2)
-        .background(C.surface, in: Capsule())
-        .domyElevation(T.Elevation.level1)
-        .padding(T.Space.s2)
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-    }
-
-    private func spoken(_ count: Int) -> String {
-        if count == 0 {
-            return "第 \(day) 天的地圖，這天沒有排站。點了看這天的路線"
-        }
-        return "第 \(day) 天的地圖，\(count) 站。點了看這天的路線"
-    }
-}
-
 /// 每一天前面那一行：第 N 天・日期，旅途中的今天後面多寫今天
 struct TripDayHead: View {
     let trip: Trip
@@ -759,7 +723,7 @@ struct TripDayCard: View {
         return true
     }
 
-    /// 這天的地圖在最上面那張（TripDayMap），點了開路線，這裡不再放「看這天的地圖」。
+    /// 這天的地圖在標題列右邊那顆「地圖」（TripScreen 的 mapButton），點了開路線，這裡不放。
     /// 站與站之間是一條虛線加一塊淡灰的路線（TripLegRow），跟站長得不一樣，一眼看出是路上（2026-12-10 多米改版）；
     /// 最後一行只留站數和路上幾分鐘，不再用說明字教怎麼點（多米 2026-12-09 決定 12）
     var body: some View {
@@ -1123,10 +1087,13 @@ struct DayFixBanner: View {
     }
 }
 
-/* ---------- 整趟：每天一張小卡 ---------- */
+/* ---------- 整趟：一張白卡，一天一列 ---------- */
 
-/// 天數分頁最前面那一格「整趟」選了之後看到的：每天一張小卡，第 N 天・日期，下面上午、下午、晚上各一行寫排了哪幾站。
-/// 在路上寫「在路上」、沒排寫「空著」，有站那天不開用紅字標，排太滿用灰字講一句。純文字，沒有數字、沒有圖；點小卡切到那一天（多米 2026-12-15 決定 4）
+/// 天數切換最前面那一格「整趟」選了之後看到的（介面重新規劃片 5，規格 TripAll）：一張白卡，一天一列。
+/// 上面一行小字「第 1 天・1/8（五）」，那天有要先訂、還沒標訂好的站，後面加一顆小膠囊「2 站要先訂」；
+/// 下面一行是那天的站，照去的順序用箭頭接起來。整天在路上、沒排站各寫一句灰字。
+/// 排太滿的那一句、有站那天不開的照舊各一行小字（不開的用紅字）。點一列切到那一天。
+/// 這一頁只看、不改：沒有「在這天加一站」，要改先點進那一天
 struct TripAllDays: View {
     let trip: Trip
     let today: Int?
@@ -1142,24 +1109,50 @@ struct TripAllDays: View {
 
     var body: some View {
         let days: [Int] = Array(1...max(1, trip.days))
-        return VStack(alignment: .leading, spacing: T.Space.s3) {
+        return VStack(alignment: .leading, spacing: 0) {
             ForEach(days, id: \.self) { (d: Int) in
-                card(d)
+                if d > 1 {
+                    Hairline()
+                        .padding(.leading, T.Space.s4)
+                }
+                row(d)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(C.surface)
+        .clipShape(RoundedRectangle(cornerRadius: T.Radius.xl, style: .continuous))
     }
 
     private func head(_ d: Int) -> String {
         return "第 \(d) 天・\(tripDayLabel(trip, d))" + (d == today ? "・今天" : "")
     }
 
-    /// 那個時段排了誰。quiet 是沒有站（在路上、空著），用灰字
-    private func partText(_ d: Int, _ p: Part) -> (text: String, quiet: Bool) {
-        let slot: Slot? = trip.slots.first { (s: Slot) -> Bool in s.day == d && s.part == p }
-        guard let slot, slot.off != true else { return (text: "在路上", quiet: true) }
-        if slot.items.isEmpty { return (text: "空著", quiet: true) }
-        let names: [String] = slot.items.map { (it: Stop) -> String in it.n }
-        return (text: names.joined(separator: "、"), quiet: false)
+    /// 那天的站名，照去的順序
+    private func names(_ d: Int) -> [String] {
+        return dayStops(trip, d).map { (x: Found) -> String in x.it.n }
+    }
+
+    /// 那天的站接成一行。quiet 是沒有站（整天在路上、還沒排），用灰字
+    private func stopsLine(_ d: Int) -> (text: String, quiet: Bool) {
+        let list: [String] = names(d)
+        if !list.isEmpty {
+            return (text: list.joined(separator: " → "), quiet: false)
+        }
+        if dayOnRoad(trip, d) {
+            return (text: d == today ? "今天都在路上" : "這天都在路上", quiet: true)
+        }
+        return (text: "這天沒有排站", quiet: true)
+    }
+
+    /// 那天要先訂、還沒標訂好、也還沒去的有幾站（跟 Remind.swift 的 unbookedOf 同一條規則，只算這一天）。
+    /// 已經回來、旅途中已經過去的天不算：來不及訂了，不用再提
+    private func toBook(_ d: Int) -> Int {
+        if store.phase == Phase.done { return 0 }
+        if let today, d < today { return 0 }
+        let checks: [String: Bool] = store.s.checks
+        return dayStops(trip, d).filter { (x: Found) -> Bool in
+            return needsBook(x.it) && x.it.status == .kept && !stopBooked(x.it, checks)
+        }.count
     }
 
     /// 那天不開的站，一站一句：「景福宮這天休館」「廣藏市場・上午：還沒開，16:00 才開」
@@ -1171,59 +1164,57 @@ struct TripAllDays: View {
         }
     }
 
-    private func spoken(_ d: Int, _ full: String?, _ troubles: [String]) -> String {
+    private func spoken(_ d: Int, _ book: Int, _ full: String?, _ troubles: [String]) -> String {
         var out: [String] = [head(d)]
-        for p in PARTS {
-            out.append("\(PART[need: p])：\(partText(d, p).text)")
-        }
+        let list: [String] = names(d)
+        out.append(list.isEmpty ? stopsLine(d).text : list.joined(separator: "、"))
+        if book > 0 { out.append("\(book) 站要先訂") }
         if let full { out.append(full) }
         out.append(contentsOf: troubles)
         out.append("點了看這一天")
         return out.joined(separator: "，")
     }
 
-    private func card(_ d: Int) -> some View {
+    private func row(_ d: Int) -> some View {
+        let line: (text: String, quiet: Bool) = stopsLine(d)
+        let book: Int = toBook(d)
         let troubles: [String] = troubleLines(d)
         let full: String? = dayFullLine(trip, d, store.phase)
+        let weight: Font.Weight? = line.quiet ? Font.Weight.regular : nil
         return Button {
             onPick(d)
         } label: {
-            VStack(alignment: .leading, spacing: T.Space.s2) {
-                HStack(spacing: T.Space.s3) {
-                    DomyText(head(d), .headline)
-                        .fillLeading()
-                    Chevron()
+            HStack(alignment: .center, spacing: T.Space.s2) {
+                VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
+                    // 日期和小膠囊同一行；字放大放不下，膠囊自己換到下一行
+                    FlowLayout(spacing: T.Space.s2, lineSpacing: T.Space.s1) {
+                        DomyText(head(d), .footnote, tone: .secondary)
+                        if book > 0 {
+                            Tag("\(book) 站要先訂", tone: .accent)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    DomyText(line.text, .callout, tone: line.quiet ? .secondary : .primary, weight: weight)
+                    if let full {
+                        DomyText(full, .footnote, tone: .secondary)
+                    }
+                    ForEach(troubles, id: \.self) { (text: String) in
+                        DomyText(text, .footnote, tone: .destructive)
+                    }
                 }
-                ForEach(PARTS, id: \.self) { (p: Part) in
-                    partLine(d, p)
-                }
-                if let full {
-                    DomyText(full, .footnote, tone: .secondary)
-                }
-                ForEach(troubles, id: \.self) { (line: String) in
-                    DomyText(line, .footnote, tone: .destructive)
-                }
+                .fillLeading()
+                Chevron()
             }
-            .padding(T.Space.s4)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(C.surface, in: RoundedRectangle(cornerRadius: T.Radius.xl, style: .continuous))
+            .padding(.vertical, T.Space.s3)
+            .padding(.horizontal, T.Space.s4)
+            .frame(minHeight: T.Size.row)
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle())
+        .buttonStyle(RowPressStyle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken(d, full, troubles))
+        .accessibilityLabel(spoken(d, book, full, troubles))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("all-day-\(d)")
-    }
-
-    private func partLine(_ d: Int, _ p: Part) -> some View {
-        let x: (text: String, quiet: Bool) = partText(d, p)
-        return HStack(alignment: .firstTextBaseline, spacing: T.Space.s3) {
-            DomyText(PART[need: p], .subheadline, tone: .secondary, lines: 1)
-                .fixedSize()
-            DomyText(x.text, .subheadline, tone: x.quiet ? .secondary : .primary)
-                .fillLeading()
-        }
     }
 }
 

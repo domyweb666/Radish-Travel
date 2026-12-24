@@ -18,6 +18,7 @@ struct TripSettingsScreen: View {
         Screen("這趟的設定") {
             if let trip = store.s.trip {
                 formRows(trip)
+                poolRows(trip)
                 shareRows
                 DomySection {
                     SettingsRow("換一趟，或開新的一趟") {
@@ -87,6 +88,20 @@ struct TripSettingsScreen: View {
         let names: [String] = TWEAKS.filter { (k: Tweak) -> Bool in picked.contains(k) }
             .map { (k: Tweak) -> String in TWEAK_TEXT[need: k].name }
         return names.isEmpty ? "跟平常一樣" : names.joined(separator: "、")
+    }
+
+    /* ---------- 回來後的順路清單 ---------- */
+
+    /// 順路清單平常在「在這天加一站」的半頁裡。回來後每天下面沒有那一顆，清單就沒有地方看了，
+    /// 所以只在回來後、清單不是空的時候放在這裡：看得到、可以拿掉（可以復原），不給「排進第 N 天」。
+    /// 包一層認得出來的代號，測試認這一塊在不在
+    @ViewBuilder
+    private func poolRows(_ trip: Trip) -> some View {
+        if store.phase == Phase.done && !(trip.pool ?? []).isEmpty {
+            PoolList(day: max(trip.days, 1), canPlan: false)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("set-pool")
+        }
     }
 
     /* ---------- 傳出去、貼進來、備份 ---------- */

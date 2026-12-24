@@ -1,6 +1,7 @@
 // 這趟的順路清單那一塊：自己加的、不排時間、有空再去的地方，每一列可以排進這一天、可以拿掉。
 // 放在「在這天加一站」的半頁裡（Sheets/AddSheet.swift，打字框是空的時候），原本在「更多」半頁，介面重新規劃片 4 搬過來。
 // 清單是空的就整塊不出現。放進清單的地方是加一站第二步的「順路有空再去」。
+// 回來後沒有「在這天加一站」，這份清單改從這趟的設定看、拿掉（Screens/TripSettingsScreen.swift，canPlan 給 false）。
 // 規則在 RadishCore：poolToDay（PlanEdits.swift）、removeFromPool（TripActions.swift），兩個動作都可以復原。
 import SwiftUI
 
@@ -8,6 +9,8 @@ struct PoolList: View {
     @Environment(AppStore.self) private var store
     /// 「排進第 N 天」的那一天：加一站半頁要排的那一天
     let day: Int
+    /// 給不給「排進第 N 天」。回來後從這趟的設定進來的那一份只給看、給拿掉（那時候沒有哪一天可以排了）
+    var canPlan: Bool = true
 
     /// 旅途中的現在；出發前、回來後是 nil
     private var now: TripNow? {
@@ -19,7 +22,7 @@ struct PoolList: View {
         if let trip = store.s.trip {
             let pool: [String] = trip.pool ?? []
             // 這一天還有沒有能排的時段（不在路上、還沒過）。沒有就不給「排進第 N 天」
-            let room: Bool = dayHasRoom(trip, day, now)
+            let room: Bool = canPlan && dayHasRoom(trip, day, now)
             if !pool.isEmpty {
                 DomySection("順路清單") {
                     ForEach(Array(pool.enumerated()), id: \.element) { pair in

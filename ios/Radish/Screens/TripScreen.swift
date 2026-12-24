@@ -10,6 +10,10 @@
 // 對應 mobile/src/screens/TripScreen.tsx。子元件（每天的分頁、地圖、一站的列、這天有站不開、整趟）在 TripScreenParts.swift，
 // 下一站卡在 Components/TripNextStop.swift（今日用），剛排好那張卡在 Components/TripCards.swift，回來後那張卡在 Components/DoneCard.swift。
 // 介面重新規劃片 3：每天標題右邊多一顆「調整這天」，打開 Sheets/DaySheet.swift；剛排好那張卡上的「換一版」搬進那張半頁最下面。
+// 介面重新規劃片 5（2026-12-24，規格 Trip、TripAll）：上面幾行講的「地圖在上面」不再是這樣。一天一頁由上到下是
+// 標題、日期副標、提醒條、天數切換、這天的標題列（右邊「地圖」「調整這天」），接著就是站；嵌在頁面裡的小地圖收成「地圖」那一顆。
+// 「整趟」那一格是剛排好那張淡底卡加一張白卡（一天一列），剛排好的那一下這趟就停在這一格。
+// 片 9 的輸入列（Components/TalkBar.swift）掛在這一頁的 Screen 外面、分頁列正上方，一天和整趟都有；接點看 tripBody 的註解。
 import SwiftUI
 
 /// 每一天那一塊的代號（換天時整塊換掉）
@@ -90,6 +94,25 @@ struct TripScreen: View {
             }
         }
         .pushPages(store.s.trip.map(tripTitle) ?? "開一趟")
+        // 掛在最外面：從開一趟變成有這趟的那一下也要接到（那時候下面那一頁才剛出現）。
+        // 打開 app 時本來就有的這趟不會叫到，照舊從一天看起
+        .onChange(of: store.s.trip?.id) { (_: String?, _: String?) in
+            // 剛排好的停在整趟，第一眼是「排好了，幾天幾站」；換到別趟回到一次看一天（看哪一天由外殼的 DayWatch 重設）
+            showAll = landsOnAll()
+        }
+        .onChange(of: nav.tripDay) { (_: Int?, now: Int?) in
+            // 別的地方指定要看第幾天（例：問 AI 的「到這趟看這天」）：停在整趟也切過去
+            if now != nil && showAll {
+                showAll = false
+            }
+        }
+    }
+
+    /// 剛排好的這趟（出發前、這一版還沒動過，剛排好那張卡還在）第一眼停在整趟（介面重新規劃片 5）。
+    /// 沒資料的城市從空白開始，沒有那張卡，照舊看第 1 天
+    private func landsOnAll() -> Bool {
+        guard let trip = store.s.trip, trip.hasPack, case .plan? = store.phase else { return false }
+        return PlannedSeen.fresh(trip)
     }
 
     /// 現在看的是第幾天：點了哪一天（記在 Nav，切分頁回來還在，問 AI 也照這個）；
@@ -98,7 +121,10 @@ struct TripScreen: View {
         return max(1, min(nav.tripDay ?? today ?? 1, trip.days))
     }
 
-    /// 一次看一天（2026-12-10 多米：「可以一路滑拿掉」）。上面地圖和天數分頁，點分頁換一天；選「整趟」時不放地圖，下面是每天一張小卡
+    /// 一次看一天（2026-12-10 多米：「可以一路滑拿掉」）。上面是天數切換，點了換一天；選「整趟」時下面是剛排好那張卡和一天一列的白卡。
+    /// 片 9 的接點：輸入列要釘在分頁列正上方、不跟內容捲，所以加在這個 Screen 的外面（例：對回傳的這一整塊加
+    /// safeAreaInset(edge: .bottom)），不要放進下面的內容裡；現在在講第幾天用 shownDay(trip)，在看整趟時 showAll 是 true。
+    /// 回來後（Phase.done）這一頁只給看，輸入列放不放由片 9 決定
     private func tripBody(_ trip: Trip, _ phase: Phase) -> some View {
         let shown: Int = shownDay(trip)
         return Screen(
@@ -122,31 +148,30 @@ struct TripScreen: View {
             header(trip, phase)
             if phase == Phase.done {
                 DoneCard(trip: trip)
-            } else if trip.hasPack {
-                // 沒資料的城市從空白開始，沒有剛排好的那一版
-                PlannedCard(trip: trip)
             }
             banners(trip, phase)
-            VStack(alignment: .leading, spacing: T.Space.s3) {
-                if !showAll {
-                    TripDayMap(trip: trip, day: shown)
-                }
-                TripDayTabs(
-                    trip: trip, value: shown, today: today, all: showAll,
-                    alerts: troubleDays(trip, phase), onAll: { pickAll() }
-                ) { (d: Int) in
-                    pickDay(d)
-                }
+            TripDayTabs(
+                trip: trip, value: shown, today: today, all: showAll,
+                alerts: troubleDays(trip, phase), onAll: { pickAll() }
+            ) { (d: Int) in
+                pickDay(d)
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("trip-pinned")
-            // 捲動的目標比這一塊高出 s4：捲到頂時地圖上面留一點空，不會被狀態列下緣的淡出蓋到。外面再收回來，版面不變
+            // 捲動的目標比這一塊高出 s4：捲到頂時天數切換上面留一點空，不會被狀態列下緣的淡出蓋到。外面再收回來，版面不變
             .padding(.top, T.Space.s4)
             .id(pinKey)
             .padding(.top, -T.Space.s4)
             if showAll {
-                TripAllDays(trip: trip, today: today) { (d: Int) in
-                    pickDay(d)
+                // 剛排好那張卡只放在整趟這一格（規格 TripAll）。卡和下面一天一列的白卡是同一組，隔 s3。
+                // 沒資料的城市從空白開始，沒有剛排好的那一版；卡自己會看是不是出發前、這一版動過沒
+                VStack(alignment: .leading, spacing: T.Space.s3) {
+                    if trip.hasPack {
+                        PlannedCard(trip: trip)
+                    }
+                    TripAllDays(trip: trip, today: today) { (d: Int) in
+                        pickDay(d)
+                    }
                 }
                 .transition(.opacity)
             } else {
@@ -158,10 +183,6 @@ struct TripScreen: View {
         }
         .task(id: today) {
             await openOnToday(trip)
-        }
-        .onChange(of: trip.id) { (_: String?, _: String?) in
-            // 換了一趟：回到一次看一天（看哪一天由外殼的 DayWatch 重設）
-            showAll = false
         }
         .onChange(of: sheets.shuffleAsk) { (_: Int, _: Int) in
             shuffleAfterSheet()
@@ -257,18 +278,20 @@ struct TripScreen: View {
         let seen: Trip = flip.shown(trip, d)
         // 這天現在一樣都調整不了（已經回來、過去的天、整天在路上又沒別的可以動）就不放那顆
         let canAdjust: Bool = !dayAdjust(store.s, store.phase, d).isEmpty
+        // 別的城市空白的那天沒有路線可看，不放「地圖」。已經回來、過去的天照樣看得到那天的路線
+        let canMap: Bool = trip.hasPack || !dayStops(trip, d).isEmpty
         return VStack(alignment: .leading, spacing: T.Space.s3) {
-            if canAdjust {
-                // 放得下就一行：標題在左、「調整這天」在右。字級大到放不下，按鈕換到標題下面
+            if canMap || canAdjust {
+                // 放得下就一行：標題在左，「地圖」「調整這天」在右。字級大、日期長到放不下，按鈕換到標題下面
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: T.Space.s3) {
                         TripDayHead(trip: trip, day: d, today: today)
                             .fillLeading()
-                        adjustButton(d)
+                        headButtons(d, map: canMap, adjust: canAdjust)
                     }
                     VStack(alignment: .leading, spacing: 0) {
                         TripDayHead(trip: trip, day: d, today: today)
-                        adjustButton(d)
+                        headButtons(d, map: canMap, adjust: canAdjust)
                     }
                 }
             } else {
@@ -308,6 +331,28 @@ struct TripScreen: View {
         }
     }
 
+    /// 這天標題列右邊那一排：「地圖」「調整這天」（規格 Trip）。兩顆隔 s2，哪一顆現在用不到就不放
+    private func headButtons(_ d: Int, map: Bool, adjust: Bool) -> some View {
+        return HStack(spacing: T.Space.s2) {
+            if map {
+                mapButton(d)
+            }
+            if adjust {
+                adjustButton(d)
+            }
+        }
+    }
+
+    /// 「地圖」：開這一天的路線（Sheets/MapSheet.swift）。原本嵌在頁面最上面的小地圖收成這一顆（介面重新規劃片 5），
+    /// 這天的第一站才排得進螢幕上半。照字的完整寬度定住不給壓，放不下由外面的 ViewThatFits 換到標題下面
+    private func mapButton(_ d: Int) -> some View {
+        return DomyButton("地圖", variant: .secondary, size: .compact, label: "第 \(d) 天的地圖，看這天的路線") {
+            sheets.open(.map(day: d))
+        }
+        .fixedSize()
+        .accessibilityIdentifier("day-map-\(d)")
+    }
+
     /// 每天標題右邊那顆「調整這天」：打開半頁（Sheets/DaySheet.swift），動的是這一天，不是今天。
     /// 照字的完整寬度定住不給壓，放不下由外面的 ViewThatFits 換到標題下面
     private func adjustButton(_ d: Int) -> some View {
@@ -318,32 +363,34 @@ struct TripScreen: View {
         .accessibilityIdentifier("day-adjust-\(d)")
     }
 
-    /// 標題下面一行，短：出發前「還有 24 天出發・住明洞一帶」、旅途中「今天第 2 天・住明洞一帶」、回來後「已經回來」。
-    /// 住宿名字、這趟的調整在這趟的設定
+    /// 標題下面一行（規格 Trip、TripAll 的副標）：這趟哪幾天，首爾再接住哪一帶，「1/8（五）到 1/12（二）・住明洞一帶」；
+    /// 回來後接「已經回來」。天數切換只寫第幾天，這趟的日期要在這裡看得到（介面重新規劃片 5）。
+    /// 還有幾天出發在今日和準備；今天是第幾天看天數切換寫「今天」的那一格。住宿名字、這趟的調整在這趟的設定
     private func subtitle(_ trip: Trip, _ phase: Phase) -> String {
-        // 住哪一帶只有首爾有
-        let hotel: HotelPt = HOTEL[need: baseOf(trip, store.s.settings)]
-        let stay: String = trip.hasPack ? "・住\(hotel.n)一帶" : ""
-        switch phase {
-        case .plan(let daysToGo):
-            return "還有 \(daysToGo) 天出發\(stay)"
-        case .trip(let d):
-            return "今天第 \(d) 天\(stay)"
-        case .done:
-            return "已經回來"
+        let last: String = addDays(trip.start, max(trip.days, 1) - 1)
+        let dates: String = trip.days > 1 ? "\(fmtDay(trip.start))到 \(fmtDay(last))" : fmtDay(trip.start)
+        if phase == Phase.done {
+            return "\(dates)・已經回來"
         }
+        // 住哪一帶只有首爾有
+        guard trip.hasPack else { return dates }
+        let hotel: HotelPt = HOTEL[need: baseOf(trip, store.s.settings)]
+        return "\(dates)・住\(hotel.n)一帶"
     }
 
-    /// 標題下面只留日期那一行。檢查這趟、須知、代購搬到旅程須知分頁（2026-12-10 改版）
+    /// 標題下面只留日期那一行。檢查這趟、須知、代購在準備分頁
     @ViewBuilder
     private func header(_ trip: Trip, _ phase: Phase) -> some View {
         DomyText(subtitle(trip, phase), .subheadline, tone: .secondary)
+            .accessibilityIdentifier("trip-dates")
             .padding(.top, -T.Space.s4)
             .id("trip-top")
     }
 
     /// 要先訂、還沒在「檢查這趟」標訂好的有幾站。旅途中不算已經過去的那幾天（用這趟的今天，假裝現在是第幾天時也對）。
-    /// 剛排好那張卡還在的時候回 0：那張卡裡自己有一行要先訂，不另外放一條
+    /// 剛排好那張卡還在的時候回 0：那張卡裡自己有一行要先訂，不另外放一條。
+    /// 那張卡片 5 起只放在整趟那一格；這一版還沒動過的這段時間，看一天時也不放這一條（天數切換才不會在兩格之間上下跳），
+    /// 那天的站自己有「要先訂」的小標
     private func unbookedCount(_ trip: Trip, _ phase: Phase) -> Int {
         var from: String? = nil
         switch phase {

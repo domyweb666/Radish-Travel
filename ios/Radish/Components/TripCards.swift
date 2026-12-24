@@ -1,4 +1,5 @@
-// 這趟分頁最上面，剛排好那張卡（S01 第一次，線框 .uiux/03-線框/線框/A4-Planned.dc.html）。
+// 這趟分頁剛排好那張卡（S01 第一次；介面重新規劃片 5 起照 .uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 TripAll：
+// 淡底卡，放在「整趟」那一格、天數切換下面）。
 // 回來後那張在 DoneCard.swift。TripScreen 決定放在哪，卡自己決定要不要出現。
 import SwiftUI
 
@@ -20,9 +21,11 @@ enum PlannedSeen {
     }
 }
 
-/// 一行寫這一版是誰排的，右邊「回去改條件」（回到開一趟，剛剛填的都留著），可以復原。
-/// 原本這裡還有一顆「換一版」，介面重新規劃片 3 搬到調整這天最下面，叫「整趟換一版」（Sheets/DaySheet.swift）。
-/// 下面看情況多一行：開一趟時寫的那句現在怎樣（還沒送、又送得出去才放「到問 AI 旅程送出」）、有幾站要先訂。
+/// 淡底卡：左邊「排好了，5 天 14 站」，下面一行「有 2 站要先訂」，再一行小字照實寫這一版是誰排的（手機排的、有沒有問 AI）；
+/// 右邊一顆小的「去看」，到準備的檢查這趟（有要先訂的才有那一行和那一顆）。
+/// 下面看情況多一段：開一趟時寫的那句現在怎樣（還沒送、又送得出去才放「到問 AI 旅程送出」）。
+/// 原本這裡的「換一版」介面重新規劃片 3 搬到調整這天最下面（Sheets/DaySheet.swift 的「整趟換一版」）；
+/// 「回去改條件」片 5 拿掉：改條件的地方是這趟的設定（這趟右上角那顆）。
 /// 只在出發前、這一版還沒動過時出現；改過一站、關掉 app 再開，就不出現了
 struct PlannedCard: View {
     @Environment(AppStore.self) private var store
@@ -63,20 +66,22 @@ struct PlannedCard: View {
         let book: Int = unbookedOf(trip, store.s.checks).count
         // 沒接 AI、那句先存著：下面那行已經講了沒接 AI，這行不再寫一次「沒有問 AI」
         let head: String = (held && !canSend && trip.planBy != .ai) ? "手機排的" : text.head
-        return Card {
-            // 放得下就一行：字在左、按鈕在右。字級大到放不下，按鈕換到下一行
+        let stops: Int = allItems(trip).count
+        return Card(tone: .tint) {
+            // 放得下就一排：字在左、「去看」在右。字級大到放不下，按鈕換到字下面
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 0) {
-                    DomyText(head, .footnote, tone: .secondary, lines: 1)
+                HStack(alignment: .center, spacing: T.Space.s3) {
+                    lines(stops, book, head)
                         .fillLeading()
-                    headButtons
-                        // 高度只縮按鈕的：卡只有這一行時，上下不會比別的卡厚
-                        .padding(.vertical, -T.Space.s2)
+                    if book > 0 {
+                        goButton
+                    }
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    DomyText(head, .footnote, tone: .secondary)
-                    dropButton
-                        .padding(.leading, -T.Space.s4)
+                VStack(alignment: .leading, spacing: T.Space.s2) {
+                    lines(stops, book, head)
+                    if book > 0 {
+                        goButton
+                    }
                 }
             }
             if let wish = text.wish {
@@ -89,40 +94,34 @@ struct PlannedCard: View {
                     .accessibilityIdentifier("planned-send")
                 }
             }
-            if book > 0 {
-                HStack(alignment: .center, spacing: T.Space.s2) {
-                    DomyText("\(book) 站要先訂", .subheadline)
-                        .fillLeading()
-                    DomyButton("看要先訂的", variant: .plain, size: .compact) {
-                        nav.showPrep(.check)
-                    }
-                    // 字放大時讓左邊那句換行，不截按鈕的字
-                    .fixedSize()
-                    .padding(.vertical, -T.Space.s2)
-                    .padding(.trailing, -T.Space.s4)
-                    .accessibilityIdentifier("planned-book")
-                }
-            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("這一版怎麼排的")
         .accessibilityIdentifier("planned-card")
     }
 
-    /// 右邊那一顆。字貼齊卡的內距。
-    /// 照字的完整寬度定住不給壓：跟左邊那行字擠同一排時，HStack 會先只分一半寬給它，「回去改條件」就被截成「回去改…」。
-    /// 放不下時由外面的 ViewThatFits 換到下一行，不會截字
-    private var headButtons: some View {
-        dropButton
-            .padding(.trailing, -T.Space.s4)
-            .fixedSize()
+    /// 左邊那幾行。只講排了幾天幾站、有幾站要先訂，不寫還差幾件、做到幾成
+    private func lines(_ stops: Int, _ book: Int, _ head: String) -> some View {
+        VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
+            DomyText("排好了，\(trip.days) 天 \(stops) 站", .headline)
+                .accessibilityIdentifier("planned-title")
+            if book > 0 {
+                DomyText("有 \(book) 站要先訂", .subheadline, tone: .secondary)
+                    .accessibilityIdentifier("planned-book-line")
+            }
+            DomyText(head, .footnote, tone: .secondary)
+                .accessibilityIdentifier("planned-by")
+        }
     }
 
-    private var dropButton: some View {
-        DomyButton("回去改條件", variant: .plain, size: .compact) {
-            drop()
+    /// 右邊那顆「去看」：到準備的檢查這趟，跟這趟上面「N 站要先訂」那一條同一個去處。
+    /// 照字的完整寬度定住不給壓，放不下由外面的 ViewThatFits 換到字下面
+    private var goButton: some View {
+        DomyButton("去看", variant: .secondary, size: .compact, label: "去準備看要先訂的站") {
+            nav.showPrep(.check)
         }
-        .accessibilityIdentifier("planned-drop")
+        .fixedSize()
+        .accessibilityIdentifier("planned-go-prep")
     }
 
     /// 這一版第一次出現：記下它的樣子。之後算出來對不上，就是改過了
@@ -137,26 +136,8 @@ struct PlannedCard: View {
         }
     }
 
-    /// 回到開一趟，剛剛填的條件（含想怎麼玩那句）放回表單。可以復原，復原拿得回這一版
-    private func drop() {
-        Haptic.select()
-        var form: TripFormValue = formOf(trip)
-        form.wish = trip.wish ?? ""
-        store.act(undoable: true) { (d: inout AppState) -> String? in
-            return dropPlan(&d, kept: true)
-        }
-        var draft: StartDraft = StartDraft()
-        draft.form = form
-        // 已經排過一趟了，不再問第一次的四題
-        draft.first = false
-        // 記下是從哪一趟帶回來的：按復原拿回那一趟時，這份草稿跟著清掉
-        draft.from = trip.id
-        // 那一趟每一站哪天去：再排的時候，日期沒變的站才帶著「訂好了」
-        draft.fromVisits = bookVisits(trip)
-        store.startDraft = draft
-    }
-
-    /// 那句在問 AI 旅程第 1 天的輸入框裡（AppStore 的 keepDraft），切過去就能送
+    /// 那句在問 AI 旅程第 1 天的輸入框裡（AppStore 的 keepDraft），切過去就能送。
+    /// 片 9 問 AI 分頁退場時，這裡改成打開「用講的改」半頁
     private func sendWish() {
         nav.tripDay = 1
         nav.show(.ask)
