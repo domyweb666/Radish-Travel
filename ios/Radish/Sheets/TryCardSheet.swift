@@ -116,8 +116,7 @@ struct TryCardSheet: View {
         } ?? false
         return SheetScaffold("今天試試看", onClose: onClose) {
             DomyText("選你人在哪，翻一張。", .subheadline, tone: .secondary)
-                // 接在標題下面：外框每塊隔 16，這裡縮回 8
-                .padding(.top, -T.Space.s2)
+                // 接在標題下面。不能往上縮：這是捲動區第一塊，負的留白會被捲動區的上緣切掉
             ChipRow {
                 ForEach(TRY_PLACES, id: \.self) { (p: TryPlace) in
                     Chip(tryPlaceName(p), selected: p == at) {

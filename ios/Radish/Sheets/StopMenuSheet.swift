@@ -132,8 +132,7 @@ struct StopMenuSheet: View {
         let canEdit: Bool = it.status == .kept && store.phase != Phase.done
         return SheetScaffold(it.n, onClose: { sheets.close() }) {
             DomyText(whenLine(trip, found.s), .subheadline, tone: .secondary)
-                // 接在站名下面：外框每塊隔 16，這裡縮回 8
-                .padding(.top, -T.Space.s2)
+                // 接在站名下面。不能往上縮：這是捲動區第一塊，負的留白會被捲動區的上緣切掉
                 .accessibilityIdentifier("stop-menu-when")
             if canEdit {
                 DomySection {

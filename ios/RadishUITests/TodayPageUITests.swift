@@ -80,9 +80,19 @@ final class TodayPageUITests: SceneUITestCase {
         let later: Int = countIds("today-later-")
         XCTAssertGreaterThanOrEqual(later, 1, "之後那一塊是空的")
         XCTAssertLessThanOrEqual(later, 2, "之後最多兩列，現在有 \(later) 列")
-        for word in ["站要先訂", "件要辦", "還剩"] {
+        for word in ["站要先訂", "還剩"] {
             XCTAssertFalse(hasText(word), "今日不該有「\(word)」")
         }
+        // 小標「下一件要辦的」是規格的字，裡面剛好有「件要辦」，只放過整句一樣的這一個
+        let head: String = "下一件要辦的"
+        XCTAssertTrue(hasText(head), "淡底卡上面沒有小標「\(head)」")
+        let countHead: NSPredicate = NSPredicate(format: "label CONTAINS %@ AND label != %@", "件要辦", head)
+        let headHit: XCUIElement? = visibleElement(in: app.descendants(matching: .any).matching(countHead))
+        XCTAssertNil(headHit, "今日不該有幾件要辦：\(headHit?.label ?? "")")
+        // 整頁都不能寫「6 站」「8 件」（例：要辦 8 件），跟 noCounting 同一條規則
+        let countAny: NSPredicate = NSPredicate(format: "label MATCHES %@", ".*[0-9]+ ?(站|件).*")
+        let anyHit: XCUIElement? = visibleElement(in: app.descendants(matching: .any).matching(countAny))
+        XCTAssertNil(anyHit, "今日不該數還有幾站、幾件：\(anyHit?.label ?? "")")
         pause()
         shot("出發前")
         let trip: XCUIElement = bring("today-trip")

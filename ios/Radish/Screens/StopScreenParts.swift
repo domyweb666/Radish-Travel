@@ -793,7 +793,7 @@ struct StopSwapPane: View {
     /// 三張牌、下面那張卡、兩顆按鈕要不用捲就看完。輔助使用的大字一開就是整張高
     private var detents: Set<PresentationDetent> {
         if typeSize.isAccessibilitySize { return [.large] }
-        return [.fraction(0.72), .large]  // domy-ignore: 規格的半頁約 560 高，加總後佔 852 高的螢幕七成多
+        return [.fraction(0.74), .large]  // domy-ignore: 規格的半頁約 560 高，加總後佔 852 高的螢幕七成多
     }
 
     var body: some View {
@@ -810,8 +810,7 @@ struct StopSwapPane: View {
                 .accessibilityIdentifier("stop-swap-limit")
             } else if let chosen {
                 DomyText(whenLine, .subheadline, tone: .secondary)
-                    // 接在標題下面：外框每塊隔 16，這裡縮回 8
-                    .padding(.top, -T.Space.s2)
+                    // 接在標題下面。不能往上縮：這是捲動區第一塊，負的留白會被捲動區的上緣切掉
                     .accessibilityIdentifier("stop-swap-when")
                 PlaceCardHand(hand, selected: chosen.id, idPrefix: "stop-swap") { (p: Place) -> Void in
                     Haptic.select()

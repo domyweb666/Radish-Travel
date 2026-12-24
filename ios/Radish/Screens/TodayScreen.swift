@@ -75,7 +75,7 @@ struct TodayScreen: View {
 
     /// 標題下面那一行：今天幾號、現在幾點
     private func topLine(_ text: String, id: String) -> some View {
-        DomyText(text, .headline)
+        DomyText(text, .subheadline, tone: .secondary)
             .padding(.top, -T.Space.s4)
             .accessibilityIdentifier(id)
     }

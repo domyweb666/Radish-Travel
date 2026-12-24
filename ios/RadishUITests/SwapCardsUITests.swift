@@ -88,8 +88,13 @@ final class SwapCardsUITests: SceneUITestCase {
         let first: [String] = hand()
         XCTAssertEqual(first.count, 3, "一手要有三張：\(first)")
         guard first.count == 3 else { return }
-        let when: String = see("stop-swap-when").label
+        let whenLine: XCUIElement = see("stop-swap-when")
+        let when: String = whenLine.label
         XCTAssertTrue(when.contains("第 2 天下午"), "沒有寫是哪一天哪個時段：\(when)")
+        // 那一行是捲動區第一塊，超出捲動區上緣的部分會被切掉（2026-12-24 截圖看到上半截不見）
+        let area: XCUIElement = app.scrollViews.containing(.any, identifier: "stop-swap-when").firstMatch
+        XCTAssertTrue(area.exists, "找不到換一個半頁的捲動區")
+        XCTAssertGreaterThanOrEqual(whenLine.frame.minY, area.frame.minY - 1, "標題下面那一行上半截被切掉了")
         // 並排：三張一樣高，左到右
         let left: CGRect = byId(first[0]).frame
         let right: CGRect = byId(first[2]).frame
