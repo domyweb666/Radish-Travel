@@ -7,7 +7,7 @@
 ## ⏭️ 下一步從哪繼續
 
 1. **新版畫面測試**（程式 22fc9bb，全用 `macos-26-intel`）。看：`gh run list --workflow ios-check.yml --branch work/ui-rework-1224`。看結果的小腳本：`C:\Users\fcharlie\AppData\Local\Temp\claude\s\203413596283\scratchpad\ghget.sh <run id>`（會下載到 C 槽，C 槽快滿，先複製一份改成下載到 E 槽）。紅的派子代理修，截圖派子代理看。
-   51623051760 CardPick/DaySheet/FirstOpen｜51623069490 TripSettings/StopQC/Flow（全綠）｜51623103658 SwapCards/TripAllDays/UpdateNotice｜51623121210 TodayPage/AddStop/FormQC/Errands（全綠，新版編得過）｜51623138428 StartSteps/SceneStart/StopMenu｜51623155149 JourneyPrep/PrepHome｜51623174544 SceneStop/Trip/Today/Link｜51623195452 SceneMove/StopOnePage/Paste｜51623212606 Feel/Scene｜51623229078 TryCard/AnyCity/SceneShare/SceneLock｜51623246474 SceneAsk/Check/Hints/Backup｜51626729069、51626733876 只跑 FirstOpen（試別種機器，可取消）
+   51623051760 CardPick/DaySheet/FirstOpen｜51623069490 TripSettings/StopQC/Flow（全綠）｜51623103658 SwapCards/TripAllDays/UpdateNotice（24 條紅 2：天數列捲到頂貼著狀態列，是 app 錯，已修，要重跑確認停在 78）｜51623121210 TodayPage/AddStop/FormQC/Errands（全綠，新版編得過）｜51623138428 StartSteps/SceneStart/StopMenu｜51623155149 JourneyPrep/PrepHome｜51623174544 SceneStop/Trip/Today/Link｜51623195452 SceneMove/StopOnePage/Paste｜51623212606 Feel/Scene｜51623229078 TryCard/AnyCity/SceneShare/SceneLock｜51623246474 SceneAsk/Check/Hints/Backup｜51626729069、51626733876 只跑 FirstOpen（試別種機器，可取消）
 2. 前兩份的截圖看完了，問題修在 4da726c 與下一筆。51639053665 是 be06e7f 的小測試（Linux 紅一條是測試多空格，14eb57b 修了）。畫面都改完後要用最新提交整輪重跑一次、再看截圖：⋯ 的右緣、提示條底色、天數列露半格、大字斷行。
 3. 把「圖放哪裡」的樣張給多米選，選了才接進畫面。
 
