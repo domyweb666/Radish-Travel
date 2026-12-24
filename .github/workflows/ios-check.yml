@@ -173,6 +173,9 @@ jobs:
             ) &
             RECORDER=$!
           fi
+          # Intel 機器慢，模擬器偶爾截圖逾時、關不掉 app，每次紅的那條都不一樣。
+          # 紅的那條最多再跑兩次，三次都紅才算紅；單條超過 15 分鐘就砍掉，不讓整份卡到 180 分鐘。
+          # 重試過才過的測試在紀錄裡看得到（Test Case ... failed 之後又 passed）。
           xcodebuild test \
             -project Radish.xcodeproj \
             -scheme Radish \
@@ -180,6 +183,11 @@ jobs:
             -derivedDataPath "$PWD/DerivedData" \
             -resultBundlePath "$PWD/UITests.xcresult" \
             ${ONLY_ARGS[@]+"${ONLY_ARGS[@]}"} \
+            -retry-tests-on-failure \
+            -test-iterations 3 \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 900 \
+            -maximum-test-execution-time-allowance 900 \
             ONLY_ACTIVE_ARCH=NO \
             CODE_SIGN_IDENTITY=- \
             CODE_SIGNING_REQUIRED=NO \
