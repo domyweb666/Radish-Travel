@@ -12,7 +12,7 @@
    - **在跑或排隊**：51595190087 CardPick/DaySheet｜51595202701 SceneMove/StopOnePage/Paste｜51595214264 SceneStop/Trip/Today/Link｜51595225842 SceneAsk/Check/Hints/Backup｜51595238073 TryCard/AnyCity
    - 用 b8f17f0 重跑改過的：51604648718 StopQC/TripSettings/StopMenu｜51604659149 SwapCards/TodayPage/TripAllDays。JourneyPrep、PrepHome、StartSteps 改過畫面，全綠後要再重拍一次。
    - 51586202785 是別的對話推送觸發的一次全跑，3 小時內跑不完，不用等。
-2. **StopMenu test02「從列上移到別天」還沒確定**：三次都卡在新半頁沒出來。看程式沒找到 app 會卡住的證據，推測是舊查法佔住主執行緒，fa8148a 改了。重跑 51592978647（只跑這條）、51604648718（整個類別）。還是卡同一步，就在卡住時對 app 跑 `sample` 看堆疊。**這條沒過不要出版。**
+2. StopMenu test02「從列上移到別天」：確認是舊查法的問題，51592978647 用新查法一次就過（3 分鐘），app 沒事。
 3. 編譯：4bbb76a 之前都過。Codemagic 免費額度 2026-12-24 21:20 用完（402，要開付費，**不要開**），之後靠 GitHub 測試一起編。
 4. 截圖看完的都修了（4a5732a、458a595、9f066aa、c7bcb5e、aad99f5、fa8148a），要用新截圖確認。
 
