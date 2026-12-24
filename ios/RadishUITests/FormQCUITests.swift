@@ -2,7 +2,7 @@ import XCTest
 
 /// QC-0013 #104、#105：開一趟在月曆上點出發日和回來那天、平常的我多一列住宿偏好。
 /// 每一步截一張圖。寫法照 FlowUITests 開頭：從空白開，捲到看得到再點。
-final class FormQCUITests: RadishUITestCase {
+final class FormQCUITests: SceneUITestCase {
     /// 每條測試的檔名不一樣，流水號相同也不會互蓋
     override var shotPrefix: String {
         let last: String = name.components(separatedBy: " ").last ?? name
@@ -24,26 +24,6 @@ final class FormQCUITests: RadishUITestCase {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.string(from: date)
-    }
-
-    /// 畫面最下面那幾層（講的那一列、分頁列）最上緣在哪
-    private func coverTop() -> CGFloat {
-        var top = app.frame.maxY
-        if let bar = tabBarTop() {
-            top = min(top, bar)
-        }
-        return top
-    }
-
-    /// 往下捲到看得到、不被最下面那幾層蓋住再點
-    private func tapClear(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
-        let element = scrollToSee(idQuery(identifier), "識別碼 \(identifier)", file: file, line: line)
-        var tries = 0
-        while element.frame.maxY > coverTop() - 16 && tries < 4 {
-            scrollDown()
-            tries += 1
-        }
-        element.tap()
     }
 
     /// 月曆上點某一天。那天不在現在這個月就翻一頁（先往後，不對再往前）

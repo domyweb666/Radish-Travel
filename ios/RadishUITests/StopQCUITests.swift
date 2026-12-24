@@ -2,8 +2,8 @@ import XCTest
 
 /// QC-0013 一站頁那三筆：建議停留（不再顯示為什麼排）、照片方塊、在這裡花的（韓元、台幣、刪掉再復原）。
 /// 2026-12-15（P4）：估的寫「（估）」；沒記的時候不寫「還沒記」；記一筆一打開鍵盤就在；刪一筆改點那一筆右邊的「刪掉」。
-/// 用場景 checked（第 2 天上午景福宮）直接開到那個狀態。找、捲、點的寫法照 SceneUITests。
-final class StopQCUITests: RadishUITestCase {
+/// 用場景 checked（第 2 天上午景福宮）直接開到那個狀態。找、捲、點在 SceneShared.swift。
+final class StopQCUITests: SceneUITestCase {
     override var shotPrefix: String {
         let last: String = name.components(separatedBy: " ").last ?? name
         var method: String = last.replacingOccurrences(of: "]", with: "")
@@ -11,111 +11,6 @@ final class StopQCUITests: RadishUITestCase {
             method = String(method.dropFirst(4))
         }
         return "StopQC-" + method
-    }
-
-    /* ---------- 找、捲、點（照 SceneUITests） ---------- */
-
-    private func openScene(_ scene: String, _ extra: [String] = []) {
-        launch(reset: true, ["-uitest-scene", scene] + extra)
-        seeTabBar(timeout: 40)
-    }
-
-    private func byId(_ id: String) -> XCUIElement {
-        return idQuery(id).firstMatch
-    }
-
-    @discardableResult
-    private func see(
-        _ id: String, timeout: TimeInterval = 15, file: StaticString = #filePath, line: UInt = #line
-    ) -> XCUIElement {
-        let element: XCUIElement = byId(id)
-        XCTAssertTrue(element.waitForExistence(timeout: timeout), "沒看到識別碼 \(id)", file: file, line: line)
-        return element
-    }
-
-    private func pause(_ seconds: TimeInterval = 1) {
-        RunLoop.current.run(until: Date().addingTimeInterval(seconds))
-    }
-
-    private func drag(_ from: CGFloat, _ to: CGFloat) {
-        let a: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
-        let b: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to))
-        a.press(forDuration: 0.05, thenDragTo: b, withVelocity: .default, thenHoldForDuration: 0.2)
-    }
-
-    /// 看得到、不會被講的那一列、分頁列、鍵盤蓋住的最下緣
-    private func bottomLimit() -> CGFloat {
-        var limit: CGFloat = app.frame.maxY - 34
-        if let top = tabBarTop() {
-            limit = min(limit, top - 8)
-        }
-        let keyboard: XCUIElement = app.keyboards.firstMatch
-        if keyboard.exists && !keyboard.frame.isEmpty {
-            limit = min(limit, keyboard.frame.minY - 8)
-        }
-        return limit
-    }
-
-    private func placed(_ frame: CGRect) -> Bool {
-        return !frame.isEmpty && !frame.isInfinite && frame.minY.isFinite && frame.maxY.isFinite
-    }
-
-    /// 黏在上面那一塊（這天的地圖和天數分頁）佔的上下緣。不在這趟頁就是 nil
-    private func pinBand() -> (top: CGFloat, bottom: CGFloat)? {
-        let map: XCUIElement = byId("open-map")
-        let tab: XCUIElement = byId("day-tab-1")
-        guard map.exists, tab.exists, placed(map.frame), placed(tab.frame) else { return nil }
-        return (top: map.frame.minY, bottom: tab.frame.maxY)
-    }
-
-    /// 是不是黏在上面那一塊裡面的東西（地圖、天數分頁）
-    private func inPin(_ id: String) -> Bool {
-        return id == "open-map" || id.hasPrefix("day-tab-")
-    }
-
-    /// 捲到整個看得到。在上面就往回捲，在下面就往下捲；捲不動了就停
-    @discardableResult
-    private func bring(_ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-        let element: XCUIElement = see(id, file: file, line: line)
-        var lost: Int = 0
-        for _ in 0..<16 {
-            let before: CGRect = element.frame
-            if !placed(before) {
-                lost += 1
-                if lost <= 5 {
-                    drag(0.66, 0.3)
-                } else {
-                    drag(0.3, 0.62)
-                }
-                continue
-            }
-            let band: (top: CGFloat, bottom: CGFloat)? = inPin(id) ? nil : pinBand()
-            // 狀態列底下點不到；黏在上面的地圖和天數分頁底下也點不到（點下去會開這天的路線）
-            if before.minY < 64 {
-                drag(0.3, 0.62)
-            } else if let band, before.minY < band.bottom, before.maxY > band.top {
-                drag(0.3, 0.62)
-            } else if before.maxY > bottomLimit() {
-                drag(0.66, 0.3)
-            } else {
-                break
-            }
-            if element.frame == before { break }
-        }
-        return element
-    }
-
-    private func tapId(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
-        bring(id, file: file, line: line).tap()
-    }
-
-    /// 識別碼可能掛在整格（小標加輸入框）上，先找真的輸入框
-    private func fieldById(_ id: String) -> XCUIElement {
-        for query in [app.textFields, app.textViews] {
-            let hit: XCUIElement = query.matching(identifier: id).firstMatch
-            if hit.exists { return hit }
-        }
-        return byId(id)
     }
 
     /// 捲到真的點得到的輸入框，點下去打字

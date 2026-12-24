@@ -3,7 +3,12 @@ import XCTest
 /// 主流程：從空白開一趟 → 看排好的行程 → 到今日拔一站、看附近 → 一站、路線、更多 → 逛五個分頁和推進頁 → 關掉重開資料還在。
 /// 每一步截一張圖，下載回來看畫面長得對不對。
 /// 現在幾點固定在早上 9 點（-uitest-hour，UITestScenes）：下一站照現在幾點挑，不固定的話下午、晚上跑出來沒有下一站可以拔。
-final class FlowUITests: RadishUITestCase {
+final class FlowUITests: SceneUITestCase {
+    /// 截圖檔名照舊是 Flow-01-…：SceneUITestCase 會把開頭換成 Scene-<方法名>，這裡蓋回來
+    override var shotPrefix: String {
+        return "Flow"
+    }
+
     /// 每次開 app 都帶：把現在固定在早上 9 點
     private let clock: [String] = ["-uitest-hour", "9"]
 
@@ -24,31 +29,10 @@ final class FlowUITests: RadishUITestCase {
         return formatter.string(from: Date())
     }
 
-    /// 往下捲到看得到那個識別碼的東西再點。
-    private func tapId(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
+    /// 往下捲到看得到那個識別碼的東西再點。跟共用的 tapId 不一樣：只往下捲、要真的點得到（isHittable），
+    /// 半頁裡的東西也用這個（共用的 tapId 在半頁裡要另外帶 inSheet）
+    private func tapSeen(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
         scrollToSee(idQuery(identifier), "識別碼 \(identifier)", file: file, line: line).tap()
-    }
-
-    /// 同 tapId，但元件被畫面最下面的東西（分頁列、開一趟釘在下面的那一條）蓋住時再往下捲。
-    /// isHittable 只看元件中心在不在螢幕裡，不管有沒有被蓋住；直接點會點到上面那層。
-    /// 只用在分頁頁面和推進頁上；彈出卡會蓋住這兩列，用 tapId
-    private func tapClear(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
-        let element = scrollToSee(idQuery(identifier), "識別碼 \(identifier)", file: file, line: line)
-        var tries = 0
-        while element.frame.maxY > coverTop() - 16 && tries < 4 {
-            scrollDown()
-            tries += 1
-        }
-        element.tap()
-    }
-
-    /// 畫面最下面那一層（分頁列）最上緣在哪。這趟分頁和一站頁最下面都沒有講的那一列了（QC-0013）
-    private func coverTop() -> CGFloat {
-        var top = app.frame.maxY
-        if let bar = tabBarTop() {
-            top = min(top, bar)
-        }
-        return top
     }
 
     /// 這趟分頁的地圖和天數分頁的下緣（2026-12-10 起不再黏住，會跟著捲走）。不在這趟分頁就是 0。
@@ -203,7 +187,7 @@ final class FlowUITests: RadishUITestCase {
 
         // 更多在右上角，捲回最上面才看得到
         scrollToTop()
-        tapId("open-more")
+        tapSeen("open-more")
         seeText("關閉")
         shot("更多")
         tapButton("關閉")
@@ -233,9 +217,9 @@ final class FlowUITests: RadishUITestCase {
 
         // 右上角：更多（半頁）裡的花費推進一頁。更多在頁頂，先捲回去
         scrollToTop()
-        tapId("open-more")
+        tapSeen("open-more")
         seeText("關閉")
-        tapId("more-cost")
+        tapSeen("more-cost")
         seeText("花費", timeout: 10)
         shot("花費")
         scrollShots("花費", count: 1)
@@ -245,7 +229,7 @@ final class FlowUITests: RadishUITestCase {
         openTab("me")
         seeText("平常的我")
         shot("我")
-        tapId("me-row-usual")
+        tapSeen("me-row-usual")
         XCTAssertTrue(idQuery("me-row-stay").firstMatch.waitForExistence(timeout: 10), "沒有進到平常的我那一頁")
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         shot("平常的我")
@@ -257,7 +241,7 @@ final class FlowUITests: RadishUITestCase {
         requireVisible(idQuery("chat-input"), "問 AI 分頁的輸入框")
         shot("問 AI")
         // 沒接 AI，放的是手機做得成的說法；第一張是哪一句看行程（旅途中多半是「接下來去哪」）
-        tapId("chat-hint-0")
+        tapSeen("chat-hint-0")
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         shot("問 AI-講完一句")
         // 第一張剛好是「附近還有什麼」的話開的是附近半頁，關掉再往下走

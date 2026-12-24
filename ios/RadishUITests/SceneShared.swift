@@ -4,10 +4,11 @@ import XCTest
 /// 2026-12-15 打底從 SceneUITests.swift 拆出來，函式內容一字沒改，只拿掉 private。
 /// 只有一個檔用的（例 openAsk、openMove、fillWish）留在那個檔裡當 private。
 ///
-/// 為什麼多一層 SceneUITestCase、不直接寫成 RadishUITestCase 的 extension：StopQCUITests、ErrandsUITests、
-/// FlowUITests、FormQCUITests 各有同名的 private 函式（byId、see、pause、drag、bring、tapId、bottomLimit…），
-/// 共用的放在 RadishUITestCase 上會撞名編不過。所以只有場景測試繼承這一層。
-/// 這個檔歸最後整合那一步，各包不改；要不一樣的做法，在自己的檔另取名字寫一個 private 的。
+/// 2026-12-24（介面重新規劃片 0）起每個測試類別都繼承這一層，Flow、FirstOpen、FormQC、StopQC、Errands
+/// 原本各自一份的 byId、see、pause、drag、bring、tapId、bottomLimit 都拿掉了，用這裡的。
+/// 下面的函式寫在 extension 裡，子類別不能蓋：自己的檔不要再寫同名的函式（參數不同也不要，呼叫時會分不出是哪一個），
+/// 要不一樣的做法就另取名字寫一個 private 的（例 FlowUITests 的 tapSeen）。
+/// 兩層底座（RadishUITestCase、SceneUITestCase）先不併，併起來是整檔搬動。
 class SceneUITestCase: RadishUITestCase {
     /// 每條測試的檔名不一樣，流水號相同也不會互蓋。name 是 -[SceneTodayUITests test01給司機看與拔蘿蔔]，
     /// 截圖叫 Scene-01給司機看與拔蘿蔔-01-給司機看：前面照舊是 Scene-，跟拆檔前一樣
@@ -213,5 +214,29 @@ extension SceneUITestCase {
     /// 等一下，看那個識別碼在不在。不在不算錯
     func has(_ id: String, _ seconds: TimeInterval = 4) -> Bool {
         return byId(id).waitForExistence(timeout: seconds)
+    }
+
+    /* ---------- 只往下捲的點法（FlowUITests、FormQCUITests 原本各一份，一字沒改） ---------- */
+
+    /// 畫面最下面那一層（分頁列、開一趟釘在下面的那一條）最上緣在哪
+    func coverTop() -> CGFloat {
+        var top = app.frame.maxY
+        if let bar = tabBarTop() {
+            top = min(top, bar)
+        }
+        return top
+    }
+
+    /// 只往下捲到看得到，被畫面最下面那一層蓋住就再往下捲，然後點。跟 tapId 差在不會往回捲、留的邊是 16。
+    /// isHittable 只看元件中心在不在螢幕裡，不管有沒有被蓋住；直接點會點到上面那層。
+    /// 只用在分頁頁面和推進頁上；半頁會蓋住分頁列，用 tapId
+    func tapClear(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
+        let element = scrollToSee(idQuery(identifier), "識別碼 \(identifier)", file: file, line: line)
+        var tries = 0
+        while element.frame.maxY > coverTop() - 16 && tries < 4 {
+            scrollDown()
+            tries += 1
+        }
+        element.tap()
     }
 }

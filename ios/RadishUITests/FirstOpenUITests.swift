@@ -3,9 +3,10 @@ import XCTest
 /// 第一次打開（2026-12-15，P5）：還沒有這趟，打開就在「這趟」的開一趟，第一屏是月曆，
 /// 「還沒填」和「幫我排」釘在分頁列上方一直看得到。有這趟的話照舊打開在今日。
 /// 這裡不先切分頁（launch 的 toTrip 傳 false），看的是 app 自己停在哪
-final class FirstOpenUITests: RadishUITestCase {
-    private func byId(_ id: String) -> XCUIElement {
-        return idQuery(id).firstMatch
+final class FirstOpenUITests: SceneUITestCase {
+    /// 截圖檔名照舊是 FirstOpen-01-…：SceneUITestCase 會把開頭換成 Scene-<方法名>，這裡蓋回來
+    override var shotPrefix: String {
+        return "FirstOpen"
     }
 
     private func settle(_ seconds: TimeInterval = 1) {
