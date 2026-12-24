@@ -125,24 +125,34 @@ struct TripDayTabs: View {
     }
 }
 
-/// 長按一站的列跳出來的選單，和 VoiceOver 的同名動作：「移到別的時段」「這站不去」（跟一站頁同一套字、同一個行為）。
-/// 兩個都沒給（去過的站、已經回來）就什麼都不加
-private struct StopRowMenu: ViewModifier {
-    let onMove: (() -> Void)?
-    let onSkip: (() -> Void)?
+/// 一站的列給 VoiceOver 的同名動作「改這一站」：跟右邊那顆「⋯」、長按開的是同一張半頁（Sheets/StopMenuSheet.swift）。
+/// 沒給（去過的站、已經回來）就什麼都不加
+private struct StopRowMore: ViewModifier {
+    let onMore: (() -> Void)?
 
     func body(content: Content) -> some View {
-        if let onMove, let onSkip {
+        if let onMore {
             content
-                .contextMenu {
-                    Button("移到別的時段", action: onMove)
-                    Button("這站不去", action: onSkip)
-                }
-                .accessibilityAction(named: Text("移到別的時段"), onMove)
-                .accessibilityAction(named: Text("這站不去"), onSkip)
+                .accessibilityAction(named: Text("改這一站"), onMore)
         } else {
             content
         }
+    }
+}
+
+/// 鎖住的站那顆小標：一把鎖加「鎖住」。樣子跟 Tag 的中性色一樣
+private struct LockTag: View {
+    var body: some View {
+        HStack(spacing: T.Space.s1 / 2) {
+            Image(systemName: "lock.fill")
+                .font(T.TypeScale.caption.font)
+                .foregroundStyle(C.textSecondary)
+                .accessibilityHidden(true)
+            DomyText("鎖住", .caption, tone: .secondary)
+        }
+        .padding(.horizontal, T.Space.s2)
+        .padding(.vertical, T.Space.s1 / 2)
+        .background(C.surfaceMuted, in: Capsule())
     }
 }
 
@@ -295,8 +305,13 @@ private struct GlowWatch: View {
 }
 
 /// 去過的站，名稱劃掉、變淡。列上不放蘿蔔。
-/// 種類圖示左下疊號碼小圓（跟地圖同號），右邊有 ›，整列一顆按鈕（改版研究 R24、R32）
+/// 種類圖示左下疊號碼小圓（跟地圖同號）。列本身點了進這一站；還能改的站右邊多一顆獨立的「⋯」，
+/// 點它或長按這一列都開「改這一站」半頁（介面重新規劃片 2）。不能改的（去過的站、已經回來）右邊照舊是 ›。
+/// 列不用 Button：按鈕上再掛長按，放開時會連點一下的動作一起觸發，所以點和長按各掛一個手勢，按下的灰底自己畫
 struct TripStopRow: View {
+    /// 手指按在列上（還沒放開）。Button 才有的按下灰底，這裡自己畫。
+    /// 放在最前面：最後一個參數要留給 action，呼叫的地方才能用尾隨的大括號
+    @State private var pressed: Bool = false
     let it: Stop
     let slot: Slot
     /// 這天第幾站，跟地圖上的號碼一樣
@@ -315,32 +330,22 @@ struct TripStopRow: View {
     var framed: Bool = false
     /// AI 剛改的，底色亮一下
     var glow: Bool = false
-    /// 長按選單的「移到別的時段」。沒給就沒有長按選單
-    var onMove: (() -> Void)? = nil
-    /// 長按選單的「這站不去」
-    var onSkip: (() -> Void)? = nil
+    /// 要先訂、而且自己標訂好了。小標從「要先訂」換成「訂好了」
+    var booked: Bool = false
+    /// 訂好的站自己記的時間（例 18:30），接在「訂好了」後面。沒記是 nil。使用者自己打的，只拿來顯示
+    var bookAt: String? = nil
+    /// 開「改這一站」半頁：右邊那顆「⋯」和長按。沒給（去過的站、已經回來）就沒有那一顆，長按也不做事
+    var onMore: (() -> Void)? = nil
     let action: () -> Void
 
     var body: some View {
         let part: String = PART[need: slot.part]
-        return Button(action: action) {
-            HStack(spacing: T.Space.s3) {
-                CatIcon(it)
-                    .overlay(alignment: .bottomLeading) {
-                        if let num {
-                            NumDot(String(num))
-                                .offset(x: -T.Space.s1, y: T.Space.s1)
-                        }
-                    }
-                texts(part)
-                StopThumb(stop: it)
-                Chevron()
+        return HStack(spacing: 0) {
+            main(part)
+            if let onMore {
+                moreButton(onMore)
             }
-            .padding(.vertical, T.Space.s3)
-            .padding(.horizontal, T.Space.s4)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(RowPressStyle())
         .background(C.soft.opacity(glow ? 1 : 0))
         .overlay {
             if framed {
@@ -350,11 +355,65 @@ struct TripStopRow: View {
         // 有框的那站上下多留一點，框才不會貼到路線那一塊
         .padding(.vertical, framed ? T.Space.s2 : 0)
         .padding(.horizontal, -T.Space.s4)
+    }
+
+    /// 列本身：點了進這一站，長按開改這一站。識別碼 stop-row-站代號 掛在這裡，不含右邊那顆「⋯」
+    private func main(_ part: String) -> some View {
+        HStack(spacing: T.Space.s3) {
+            CatIcon(it)
+                .overlay(alignment: .bottomLeading) {
+                    if let num {
+                        NumDot(String(num))
+                            .offset(x: -T.Space.s1, y: T.Space.s1)
+                    }
+                }
+            texts(part)
+            StopThumb(stop: it)
+            if onMore == nil {
+                Chevron()
+            }
+        }
+        .padding(.vertical, T.Space.s3)
+        .padding(.leading, T.Space.s4)
+        // 右邊有「⋯」時它自己有 44 的點擊範圍，這裡少留一點才不會空一大塊
+        .padding(.trailing, onMore == nil ? T.Space.s4 : T.Space.s1)
+        .background(pressed ? C.surfaceMuted : Color.clear)
+        .contentShape(Rectangle())
+        // 先掛點、再掛長按：反過來掛的話，在捲動的清單裡長按會擋住捲動
+        .onTapGesture {
+            action()
+        }
+        .onLongPressGesture(
+            perform: {
+                guard let onMore else { return }
+                Haptic.impact(.medium)
+                onMore()
+            },
+            onPressingChanged: { (down: Bool) -> Void in
+                pressed = down
+            }
+        )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken(part))
         .accessibilityAddTraits(.isButton)
+        .accessibilityAction {
+            action()
+        }
         .accessibilityIdentifier("stop-row-\(it.id)")
-        .modifier(StopRowMenu(onMove: onMove, onSkip: onSkip))
+        .modifier(StopRowMore(onMore: onMore))
+    }
+
+    /// 右邊那顆「⋯」：獨立的按鈕，點擊範圍 44，VoiceOver 念「改這一站」加站名
+    private func moreButton(_ onMore: @escaping () -> Void) -> some View {
+        Button(action: onMore) {
+            LineIcon(IconPaths.more, color: C.textSecondary)
+                .frame(width: T.Size.touch, height: T.Size.touch)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .padding(.trailing, T.Space.s1)
+        .accessibilityLabel("改這一站：\(it.n)")
+        .accessibilityIdentifier("stop-more-\(it.id)")
     }
 
     /// 換進來的站那一圈框。比列小一點，不碰到卡邊、上下的路線和號碼小圓
@@ -387,11 +446,13 @@ struct TripStopRow: View {
         if let caution {
             out.append("這天要注意：\(caution)")
         }
-        if needsBook(it) {
+        if booked {
+            out.append(bookedWord)
+        } else if needsBook(it) {
             out.append("要先訂")
         }
         if held {
-            out.append("不動")
+            out.append("鎖住")
         }
         if let word = aiTag(it) {
             out.append(word)
@@ -412,9 +473,16 @@ struct TripStopRow: View {
         return "這天\(kindWords(it.c).shut)"
     }
 
+    /// 「訂好了」，有記時間就接在後面：「訂好了 18:30」。時間是使用者自己打的，不寫成 app 確認過
+    private var bookedWord: String {
+        guard let bookAt else { return "訂好了" }
+        return "訂好了 \(bookAt)"
+    }
+
     private func texts(_ part: String) -> some View {
         let pulled: Bool = it.status == .pulled
-        let booking: Bool = needsBook(it)
+        // 標訂好了的寫「訂好了」，就不再寫「要先訂」
+        let booking: Bool = needsBook(it) && !booked
         let aiWord: String? = aiTag(it)
         let closed: Bool = shut?.gone == false
         return VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
@@ -423,7 +491,7 @@ struct TripStopRow: View {
                 .strikethrough(pulled)
             // 理由行拿掉（2026-12-10 多米：「文字敘述太多」）。理由還在一站頁，VoiceOver 也照念
             warns
-            if isNext || mark != nil || closed || booking || held || aiWord != nil {
+            if isNext || mark != nil || closed || booking || booked || held || aiWord != nil {
                 TagRow {
                     if isNext {
                         Tag("下一站", tone: .accent)
@@ -437,8 +505,11 @@ struct TripStopRow: View {
                     if booking {
                         Tag("要先訂", tone: .accent)
                     }
+                    if booked {
+                        Tag(bookedWord, tone: .accent)
+                    }
                     if held {
-                        Tag("不動")
+                        LockTag()
                     }
                     if let aiWord {
                         Tag(aiWord, tone: .warn)
@@ -668,10 +739,6 @@ struct TripDayCard: View {
     /// AI 剛改的站現在亮著
     @State private var glow: Bool = false
     @State private var glowTask: Task<Void, Never>? = nil
-    /// 長按選了「這站不去」、要問只這次還是以後不排的那一站。跟一站頁同一個半頁
-    @State private var dropping: Stop? = nil
-    /// 半頁收起來之後才做的事。半頁還開著就改行程，清單會在收半頁的同時少一列，兩個動畫會撞在一起
-    @State private var afterDrop: (() -> Void)? = nil
 
     /// 旅途中的今天是第幾天。不在旅途中就是 nil
     private var today: Int? {
@@ -737,21 +804,6 @@ struct TripDayCard: View {
             GlowWatch(day: day) {
                 playGlow()
             }
-        }
-        .sheet(item: $dropping, onDismiss: runAfterDrop) { (it: Stop) in
-            StopDropPane(
-                it: it, choices: learnChoices(it, store.s.settings),
-                onPick: { (choice: LearnChoice?) -> Void in
-                    let id: String = it.id
-                    afterDrop = { drop(id, choice) }
-                    dropping = nil
-                },
-                onClose: { dropping = nil }
-            )
-            .environment(store)
-            .environment(sheets)
-            .environment(nav)
-            .tint(C.accent)
         }
     }
 
@@ -838,7 +890,8 @@ struct TripDayCard: View {
     }
 
     /// 時段不開和要注意的這一列也照寫：清單自己看得出這站有狀況（改版研究 5-2）。
-    /// 還沒去的站長按有「移到別的時段」「這站不去」；去過的、已經回來的沒有
+    /// 還沒去的站右邊有「⋯」，點它或長按開「改這一站」半頁（換一個、移動、訂好了、鎖住、這站不去都在裡面）；
+    /// 去過的、已經回來的沒有
     private func stopRow(_ it: Stop, _ slot: Slot, _ num: Int?, _ nextId: String?, _ folded: Bool) -> some View {
         let id: String = it.id
         let marks: TripMarks? = flip.marks(store.marks, day)
@@ -852,47 +905,24 @@ struct TripDayCard: View {
                 insertion: AnyTransition.modifier(active: StopFold(folded: true), identity: StopFold(folded: false)),
                 removal: AnyTransition.identity)
             : AnyTransition.opacity
-        var onMove: (() -> Void)? = nil
-        var onSkip: (() -> Void)? = nil
+        var onMore: (() -> Void)? = nil
         if it.status == .kept && store.phase != Phase.done {
-            onMove = { sheets.open(.move(id: id)) }
-            onSkip = { skip(it) }
+            onMore = { sheets.open(.stopMenu(id: id)) }
         }
+        // 訂好了沒、自己記的時間：只拿來顯示，不影響這一列排在哪
+        let checks: [String: Bool] = store.s.checks
         return TripStopRow(
             it: it, slot: slot, num: num, shut: stopShut(trip, it, slot.day, store.phase),
             partShut: stopPartShut(trip, it, slot, store.phase),
             caution: stopCaution(trip, it, slot.day, store.phase),
             isNext: id == nextId, mark: word, framed: swapped && !byAI, glow: glow && byAI && word != nil,
-            onMove: onMove, onSkip: onSkip
+            booked: stopBooked(it, checks), bookAt: bookedAt(it, checks), onMore: onMore
         ) {
             nav.push(.stop(id: id))
         }
         .modifier(StopFold(folded: folded))
         .spotTarget("stop-row-\(id)", in: frames)
         .transition(change)
-    }
-
-    /// 「這站不去」：跟一站頁右上那一顆同一個動作。有「以後不排」可以選就開同一個半頁問；
-    /// 自己加的、AI 加的沒得選，直接放到下次再來，提示條上有復原
-    private func skip(_ it: Stop) {
-        if learnChoices(it, store.s.settings).isEmpty {
-            drop(it.id, nil)
-        } else {
-            dropping = it
-        }
-    }
-
-    private func runAfterDrop() {
-        let f: (() -> Void)? = afterDrop
-        afterDrop = nil
-        f?()
-    }
-
-    private func drop(_ id: String, _ choice: LearnChoice?) {
-        Haptic.impact(.light)
-        store.act(undoable: true) { (d: inout AppState) -> String? in
-            return dropStop(&d, id, choice)
-        }
     }
 }
 

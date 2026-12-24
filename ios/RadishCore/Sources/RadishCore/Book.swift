@@ -414,6 +414,45 @@ func toggleBooked(_ d: inout AppState, _ stopId: String, _ name: String) -> Stri
     return was ? "\(name)改回還沒標訂好。" : "\(name)標成訂好了，不再提醒。"
 }
 
+/* ---------- 訂好的站自己記的時間 ---------- */
+
+/// 使用者打的字認成幾點幾分，回「18:30」這種寫法；認不出來是 nil。
+/// 認得「18:30」「18：30」「18.30」「1830」「930」「18」「18點30分」
+func parseBookAt(_ text: String) -> String? {
+    var t: String = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    for mark in ["：", ".", "點", "時"] {
+        t = t.replacingOccurrences(of: mark, with: ":")
+    }
+    t = t.replacingOccurrences(of: "分", with: "")
+    // 「18點」換完剩「18:」
+    if t.hasSuffix(":") { t.removeLast() }
+    var clock: String = t
+    if !t.contains(":") {
+        let digits: Bool = t.allSatisfy { (ch: Character) -> Bool in ch.isASCII && ch.isNumber }
+        guard !t.isEmpty, t.count <= 4, digits else { return nil }
+        clock = t.count <= 2 ? t + ":00" : String(t.dropLast(2)) + ":" + String(t.suffix(2))
+    }
+    guard let minutes = bookMinutes(clock) else { return nil }
+    return bookClock(minutes)
+}
+
+/// 訂好的站自己記的時間，「18:30」。沒標訂好（stopBooked）、沒記、存的字不對都是 nil。
+/// 只拿來顯示：不拿去排順序，也不算趕不趕得上
+func bookedAt(_ it: Stop, _ checks: [String: Bool]) -> String? {
+    guard stopBooked(it, checks), let at = it.bookAt, let minutes = bookMinutes(at) else { return nil }
+    return bookClock(minutes)
+}
+
+/// 記下或拿掉訂的時間。at 是 parseBookAt 認好的字，nil 是拿掉。
+/// 回提示條那一句；找不到那一站回 nil。呼叫端用 act(undoable: true) 包起來
+func setBookAt(_ d: inout AppState, _ id: String, _ at: String?) -> String? {
+    guard var trip = d.trip, let x = findItem(trip, id) else { return nil }
+    trip.slots[x.si].items[x.ii].bookAt = at
+    d.trip = trip
+    guard let at else { return "「\(x.it.n)」記的時間拿掉了。" }
+    return "「\(x.it.n)」記成 \(at)，這是你自己記的時間。"
+}
+
 /// 排序用的（第幾組, 日期, 那天第幾分鐘）
 private func bookRank(_ r: BookRow, _ today: String, _ hold: Set<String>) -> (Int, String, Int) {
     let marked: Bool = r.checked && !hold.contains(r.stop.id)

@@ -2,6 +2,7 @@
 // 對應 mobile/src/sheets/host.tsx。
 // 用法：`@Environment(Sheets.self) private var sheets`，然後 `sheets.open(.more(day: 1))`、`sheets.close()`。一站、去過的那一趟是推進頁，用 `nav.push`。
 // 自己加一站：`sheets.open(.add(day: 2, part: nil))`；替沒有位置的站補位置：`sheets.open(.locate(id: it.id))`。
+// 改這一站：`sheets.open(.stopMenu(id: it.id))`；裡面的換一個、這站不去、訂的時間也各有一張，可以直接開。
 import Observation
 import SwiftUI
 
@@ -33,6 +34,14 @@ enum SheetReq: Identifiable, Hashable {
     case shareTrip
     /// 貼上別處排好的行程。day 是從哪一天打開的
     case pasteTrip(day: Int)
+    /// 改這一站（Sheets/StopMenuSheet.swift）：站列右邊的「⋯」、長按一站的列打開。id 是那一站
+    case stopMenu(id: String)
+    /// 換一個。從改這一站進來；片 10 把裡面換成三張牌，入口不變
+    case stopSwap(id: String)
+    /// 這站不去：問只這次還是以後不排
+    case stopDrop(id: String)
+    /// 訂好的站記自己訂的時間
+    case bookTime(id: String)
 
     var id: String {
         switch self {
@@ -47,6 +56,10 @@ enum SheetReq: Identifiable, Hashable {
         case .harvest(let id, _): return "harvest-\(id)"
         case .shareTrip: return "share-trip"
         case .pasteTrip(let day): return "paste-trip-\(day)"
+        case .stopMenu(let id): return "stop-menu-\(id)"
+        case .stopSwap(let id): return "stop-swap-\(id)"
+        case .stopDrop(let id): return "stop-drop-\(id)"
+        case .bookTime(let id): return "book-time-\(id)"
         }
     }
 }
@@ -93,6 +106,14 @@ struct SheetRouter: View {
             ShareTripSheet()
         case .pasteTrip(let day):
             PasteTripSheet(day: day)
+        case .stopMenu(let id):
+            StopMenuSheet(id: id)
+        case .stopSwap(let id):
+            StopSwapSheet(id: id)
+        case .stopDrop(let id):
+            StopDropSheet(id: id)
+        case .bookTime(let id):
+            BookTimeSheet(id: id)
         }
     }
 }

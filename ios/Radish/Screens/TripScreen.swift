@@ -24,6 +24,29 @@ private let scrollClear: Double = 0.6  // 等捲動跑完的時間，不是動�
 /// 旅途中打開這趟，等版面排好多久才捲（準則 4-9：太早指定位置，上面幾塊的高度還沒定）
 private let openBeat: Double = 0.4  // 等版面排好的時間，不是動畫
 
+/// 這趟標題右邊那一排：「復原」（有得復原才出現，介面重新規劃片 2）和更多。
+/// 提示條幾秒就收掉，這一顆一直在，改錯了隨時退得回去。更多裡的「復原上一步」先留著，片 4 更多退場時一起拿掉，
+/// 那時把 onMore 換成這趟的設定（open-settings）就好。
+/// 這一排不是空的，外框（Screen）才認得這是分頁最上層：再點一次分頁會捲回頁頂
+private struct TripTopActions: View {
+    let canUndo: Bool
+    let onUndo: () -> Void
+    let onMore: () -> Void
+
+    var body: some View {
+        HStack(spacing: T.Space.s2) {
+            if canUndo {
+                DomyIconButton(title: "復原", label: "復原上一步", neutral: true, action: onUndo)
+                    .accessibilityIdentifier("trip-undo")
+                    .transition(.opacity)
+            }
+            DomyIconButton(icon: IconPaths.more, label: "更多", neutral: true, action: onMore)
+                .accessibilityIdentifier("open-more")
+        }
+        .animation(Motion.transition, value: canUndo)
+    }
+}
+
 struct TripScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
@@ -81,7 +104,14 @@ struct TripScreen: View {
                 }
             },
             actions: {
-                TopActions(more: { sheets.open(.more(day: shown)) })
+                TripTopActions(
+                    canUndo: store.canUndo,
+                    onUndo: {
+                        // 跟提示條上那顆「復原」同一步：先收掉還在的提示條，再退回上一步
+                        store.dismissNotice()
+                        store.undo()
+                    },
+                    onMore: { sheets.open(.more(day: shown)) })
             }
         ) {
             header(trip, phase)

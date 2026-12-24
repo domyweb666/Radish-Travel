@@ -135,6 +135,8 @@ struct Stop: Codable, Identifiable, Hashable, Sendable {
     var link: String?  // 使用者貼的連結
     var seen: Bool?  // AI 提的，Apple 地圖查得到位置。true 只有 app 能寫（Chat.swift 的 AI_SEEN_KEY）
     var back: Bool?  // 進過下次再來。那裡的站只有使用者自己排得回來，所以排回來就算他挑的（Seed 放進去時記，dayHeld 看）
+    // 2026-12-24 加的，舊檔沒有
+    var bookAt: String?  // 訂好的站自己記的時間，「18:30」。使用者自己打的，只拿來顯示，不拿去排順序（Book.swift 的 bookedAt）
 }
 
 /// 這趟住的地方，查到位置的。沒查到位置的只有 stayName

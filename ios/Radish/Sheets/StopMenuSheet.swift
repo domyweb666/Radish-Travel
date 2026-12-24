@@ -1,0 +1,405 @@
+// 改這一站（介面重新規劃片 2，.uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 StopMenu）：半頁。
+// 從這趟一站的列右邊的「⋯」、長按那一列打開：sheets.open(.stopMenu(id:))。片 7 的一站頁右上角、片 8 的下一站卡也開這一張。
+// 白卡四列：換一個、移到別天或別的時段、訂好了（要先訂的站才有）、鎖住的開關；下面另一張卡「這站不去」。
+// 每一列叫的都是原本就有的東西，動作照舊走 store.act(undoable: true)：
+// 換一個 → StopSwapSheet（包 StopSwapPane）、移動 → MoveSheet、鎖住 → StopLockRow、不去 → StopDropSheet（包 StopDropPane）。
+// 訂好的站可以記自己訂的時間（BookTimeSheet）：自己打的、選填，只拿來顯示，不拿去排順序，也不算趕不趕得上。
+// 別的城市（trip.hasPack 是 false）沒有別的可以換，沒有「換一個」那一列。
+import SwiftUI
+
+/// 半頁裡按下去就把這一站拿掉、換掉的那一下：這趟裡已經找不到它了，照按之前的樣子畫到半頁收完，
+/// 才不會在收起來的半秒閃成「這一站不在這趟裡了」
+private struct StopFreeze {
+    let trip: Trip
+    let found: Found
+}
+
+/// 這一站剛被拿掉或換掉了（例：用講的改掉了、按了復原）
+private struct StopSheetGone: View {
+    @Environment(Sheets.self) private var sheets
+    let title: String
+
+    var body: some View {
+        SheetScaffold(title, onClose: { sheets.close() }) {
+            DomyText("這一站不在這趟裡了，可能剛被拿掉或換掉。", .body, tone: .secondary)
+        }
+    }
+}
+
+/// 改這一站半頁的一列：左邊小圖示、標題、下面一行灰字，右邊是往右的箭頭或幾個字。放在 DomySection 裡
+private struct StopMenuRow: View {
+    /// SF Symbol 的名字。沒給就不畫
+    var icon: String? = nil
+    let title: String
+    var note: String? = nil
+    /// 右邊那幾個字（例：改時間）。沒給是往右的箭頭
+    var side: String? = nil
+    var destructive: Bool = false
+    let onTap: () -> Void
+
+    private var spoken: String {
+        var out: [String] = [title]
+        if let note { out.append(note) }
+        if let side { out.append(side) }
+        return out.joined(separator: "，")
+    }
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: T.Space.s3) {
+                if let icon {
+                    Image(systemName: icon)
+                        .font(T.TypeScale.body.font)
+                        .foregroundStyle(C.textPrimary)
+                        .frame(width: T.Space.s6)
+                        .accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
+                    DomyText(
+                        title, .body, tone: destructive ? .destructive : .primary,
+                        weight: destructive ? .semibold : nil)
+                    if let note {
+                        DomyText(note, .footnote, tone: .secondary)
+                    }
+                }
+                .fillLeading()
+                if let side {
+                    DomyText(side, .subheadline, tone: .strong, weight: .semibold, lines: 1)
+                        .fixedSize()
+                } else if !destructive {
+                    Chevron()
+                }
+            }
+            .padding(.vertical, T.Space.s2)
+            .frame(minHeight: T.Size.row)
+            .padding(.horizontal, T.Space.s4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowPressStyle())
+        .padding(.horizontal, -T.Space.s4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+// MARK: - 改這一站
+
+struct StopMenuSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(Sheets.self) private var sheets
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// 按了「這站不去」直接拿掉的那一下
+    @State private var freeze: StopFreeze? = nil
+    private let id: String
+
+    init(id: String) {
+        self.id = id
+    }
+
+    private var live: StopFreeze? {
+        if let freeze { return freeze }
+        guard let trip = store.s.trip, let found = findItem(trip, id) else { return nil }
+        return StopFreeze(trip: trip, found: found)
+    }
+
+    /// 輔助使用的大字：一開就是整張高，五列才看得完
+    private var detents: Set<PresentationDetent> {
+        if typeSize.isAccessibilitySize { return [.large] }
+        return [.fraction(0.62), .large]  // domy-ignore: 規格的半頁約 500 高，四列加「這站不去」要不用捲就看完
+    }
+
+    var body: some View {
+        Group {
+            if let live {
+                page(live.trip, live.found)
+            } else {
+                StopSheetGone(title: "改這一站")
+            }
+        }
+        .presentationDetents(detents)
+    }
+
+    /// 「第 3 天・1/10（日）晚上」
+    private func whenLine(_ trip: Trip, _ slot: Slot) -> String {
+        return "第 \(slot.day) 天・\(tripDayLabel(trip, slot.day))\(PART[need: slot.part])"
+    }
+
+    private func page(_ trip: Trip, _ found: Found) -> some View {
+        let it: Stop = found.it
+        // 去過的站、已經回來的這趟不重排也不移，只講原因
+        let canEdit: Bool = it.status == .kept && store.phase != Phase.done
+        return SheetScaffold(it.n, onClose: { sheets.close() }) {
+            DomyText(whenLine(trip, found.s), .subheadline, tone: .secondary)
+                // 接在站名下面：外框每塊隔 16，這裡縮回 8
+                .padding(.top, -T.Space.s2)
+                .accessibilityIdentifier("stop-menu-when")
+            if canEdit {
+                DomySection {
+                    if trip.hasPack {
+                        StopMenuRow(
+                            icon: "arrow.triangle.2.circlepath", title: "換一個",
+                            note: it.a == nil ? nil : "找同一帶、同類型的"
+                        ) {
+                            sheets.open(.stopSwap(id: id))
+                        }
+                        .accessibilityIdentifier("stop-menu-swap")
+                    }
+                    StopMenuRow(icon: "calendar", title: "移到別天或別的時段") {
+                        sheets.open(.move(id: id))
+                    }
+                    .accessibilityIdentifier("stop-menu-move")
+                    if needsBook(it) {
+                        bookRow(it)
+                    }
+                    StopLockRow(it: it, inCard: true, identifier: "stop-menu-lock")
+                }
+                DomySection {
+                    StopMenuRow(title: "這站不去", note: "會放進下次再來，可以復原", destructive: true) {
+                        drop(trip, found)
+                    }
+                    .accessibilityIdentifier("stop-menu-drop")
+                }
+                // 規格兩張卡之間隔 24：外框每塊隔 16，這裡補 8
+                .padding(.top, T.Space.s2)
+            } else {
+                DomyText("去過的站、已經回來的這趟，這裡沒有可以改的。", .body, tone: .secondary)
+            }
+        }
+    }
+
+    /// 要先訂的站才有。還沒標：按了標成訂好了（跟檢查這趟的圓圈同一步，提示條上能復原）。
+    /// 標了：下面寫自己記的時間，按了改時間。時間是使用者自己打的，畫面不寫成 app 確認過
+    @ViewBuilder
+    private func bookRow(_ it: Stop) -> some View {
+        if stopBooked(it, store.s.checks) {
+            let at: String? = bookedAt(it, store.s.checks)
+            StopMenuRow(
+                icon: "ticket", title: "訂好了", note: at ?? "可以記自己訂的時間",
+                side: at == nil ? "填時間" : "改時間"
+            ) {
+                sheets.open(.bookTime(id: it.id))
+            }
+            .accessibilityIdentifier("stop-menu-book")
+        } else {
+            StopMenuRow(icon: "ticket", title: "要先訂", note: "還沒標訂好", side: "標訂好了") {
+                store.markBooked(it.id, it.n)
+            }
+            .accessibilityIdentifier("stop-menu-book")
+        }
+    }
+
+    /// 「這站不去」：有「以後不排」可以選就開那張半頁問；自己加的、AI 加的沒得選，直接放到下次再來，提示條上有復原
+    private func drop(_ trip: Trip, _ found: Found) {
+        if !learnChoices(found.it, store.s.settings).isEmpty {
+            sheets.open(.stopDrop(id: id))
+            return
+        }
+        Haptic.impact(.light)
+        freeze = StopFreeze(trip: trip, found: found)
+        let stopId: String = id
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            return dropStop(&d, stopId, nil)
+        }
+        sheets.close()
+    }
+}
+
+// MARK: - 換一個
+
+/// 換一個（半頁）。現在裡面是 StopSwapPane 那張候選清單；片 10 換成三張牌時改這裡的內容，
+/// 外面一律用 sheets.open(.stopSwap(id:)) 打開，入口不用跟著改
+struct StopSwapSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(Sheets.self) private var sheets
+    /// 挑了一個換上去的那一下
+    @State private var freeze: StopFreeze? = nil
+    private let id: String
+
+    init(id: String) {
+        self.id = id
+    }
+
+    private var live: StopFreeze? {
+        if let freeze { return freeze }
+        guard let trip = store.s.trip, let found = findItem(trip, id) else { return nil }
+        return StopFreeze(trip: trip, found: found)
+    }
+
+    var body: some View {
+        if let live {
+            StopSwapPane(
+                it: live.found.it, trip: live.trip,
+                onPick: { (place: Place) -> Void in swap(live, place) },
+                onClose: { sheets.close() })
+        } else {
+            StopSheetGone(title: "換一個")
+        }
+    }
+
+    /// 換成候選的那一個（跟一站頁同一步）。換完這一站的代號會變。能復原
+    private func swap(_ at: StopFreeze, _ p: Place) {
+        freeze = at
+        let stopId: String = id
+        let name: String = at.found.it.n
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            guard var trip = d.trip else { return nil }
+            let old: Stop? = findItem(trip, stopId)?.it
+            let err: String? = replaceWith(&trip, stopId, p)
+            d.trip = trip
+            if err == nil, let old { returnSwapped(&d, old) }
+            return err ?? "「\(name)」換成「\(p.n)」了。"
+        }
+        sheets.close()
+    }
+}
+
+// MARK: - 這站不去
+
+/// 這站不去（半頁）：問只這次還是以後不排，裡面是 StopDropPane。用 sheets.open(.stopDrop(id:)) 打開
+struct StopDropSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(Sheets.self) private var sheets
+    /// 選了之後拿掉的那一下
+    @State private var freeze: StopFreeze? = nil
+    private let id: String
+
+    init(id: String) {
+        self.id = id
+    }
+
+    private var live: StopFreeze? {
+        if let freeze { return freeze }
+        guard let trip = store.s.trip, let found = findItem(trip, id) else { return nil }
+        return StopFreeze(trip: trip, found: found)
+    }
+
+    var body: some View {
+        if let live {
+            StopDropPane(
+                it: live.found.it, choices: learnChoices(live.found.it, store.s.settings),
+                onPick: { (choice: LearnChoice?) -> Void in drop(live, choice) },
+                onClose: { sheets.close() })
+        } else {
+            StopSheetGone(title: "這站不去")
+        }
+    }
+
+    /// choice 有給的話，順便記成「以後都不排」；兩件事算同一步，可以一起復原（RadishCore/StopFix.swift 的 dropStop）
+    private func drop(_ at: StopFreeze, _ choice: LearnChoice?) {
+        Haptic.impact(.light)
+        freeze = at
+        let stopId: String = id
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            return dropStop(&d, stopId, choice)
+        }
+        sheets.close()
+    }
+}
+
+// MARK: - 訂的時間
+
+/// 訂好的站記自己訂的時間（半頁）。只有標訂好了的站能填，選填，自己打的。
+/// 只拿來顯示（這趟的列、改這一站），不拿去排順序，也不算趕不趕得上。用 sheets.open(.bookTime(id:)) 打開
+struct BookTimeSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(Sheets.self) private var sheets
+    @State private var text: String = ""
+    @State private var error: String? = nil
+    /// 原本記的時間放進輸入框了沒。只放一次，之後打的字不蓋掉
+    @State private var loaded: Bool = false
+    private let id: String
+
+    init(id: String) {
+        self.id = id
+    }
+
+    var body: some View {
+        Group {
+            if let trip = store.s.trip, let found = findItem(trip, id) {
+                page(found.it)
+            } else {
+                StopSheetGone(title: "訂的時間")
+            }
+        }
+        .onAppear {
+            load()
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func load() {
+        if loaded { return }
+        loaded = true
+        guard let trip = store.s.trip, let it = findItem(trip, id)?.it else { return }
+        text = bookedAt(it, store.s.checks) ?? ""
+    }
+
+    @ViewBuilder
+    private func page(_ it: Stop) -> some View {
+        if stopBooked(it, store.s.checks) {
+            SheetScaffold("訂的時間", onClose: { sheets.close() }) {
+                DomyText("「\(it.n)」訂的是幾點？這是你自己記的，只拿來顯示，不會照它排順序。", .body, tone: .secondary)
+                DomyTextField(
+                    "幾點", text: $text, placeholder: "例：18:30", helper: "24 小時制。可以不填。", error: error,
+                    keyboard: .numbersAndPunctuation, autoFocus: true, onSubmit: { save(it) })
+                DomyButton("存起來", fullWidth: true) {
+                    save(it)
+                }
+                .accessibilityIdentifier("book-time-save")
+                if it.bookAt != nil {
+                    DomyButton("不記時間", variant: .plain, fullWidth: true) {
+                        clear(it)
+                    }
+                    .accessibilityIdentifier("book-time-clear")
+                }
+                DomyButton("改回還沒標訂好", variant: .plain, fullWidth: true) {
+                    store.markBooked(it.id, it.n)
+                    sheets.close()
+                }
+                .accessibilityIdentifier("book-time-unbook")
+            }
+        } else {
+            // 還沒標訂好的站不能填時間：先標，同一張半頁接著填
+            SheetScaffold("訂的時間", onClose: { sheets.close() }) {
+                DomyText("「\(it.n)」還沒標訂好。訂好了再記時間。", .body, tone: .secondary)
+                if needsBook(it) {
+                    DomyButton("標成訂好了", fullWidth: true) {
+                        store.markBooked(it.id, it.n)
+                    }
+                    .accessibilityIdentifier("book-time-mark")
+                }
+            }
+        }
+    }
+
+    /// 存起來。空的當成不記；看不懂的講怎麼打，不關
+    private func save(_ it: Stop) {
+        let typed: String = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if typed.isEmpty {
+            if it.bookAt == nil {
+                sheets.close()
+            } else {
+                clear(it)
+            }
+            return
+        }
+        guard let at = parseBookAt(typed) else {
+            error = "看不懂這個時間。打成 18:30 這樣，用 24 小時制。"
+            return
+        }
+        let stopId: String = id
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            return setBookAt(&d, stopId, at)
+        }
+        sheets.close()
+    }
+
+    private func clear(_ it: Stop) {
+        let stopId: String = id
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            return setBookAt(&d, stopId, nil)
+        }
+        sheets.close()
+    }
+}

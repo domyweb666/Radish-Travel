@@ -113,6 +113,7 @@ func keepLeft(_ d: inout AppState, _ basketId: String) -> String? {
         stop.say = nil
         stop.photos = nil
         stop.lock = nil
+        stop.bookAt = nil  // 上次訂的時間不帶到下一趟
         return Seed(id: newId("s"), n: it.n, a: areaOf(it), why: "上次排了沒去", stop: stop)
     }
     d.seeds.insert(contentsOf: seeds, at: 0)

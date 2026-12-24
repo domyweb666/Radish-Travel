@@ -1,4 +1,5 @@
-// 移到別的時段（S07，線框 .uiux/03-線框/線框/A6-Move）：半頁。每一天一列、上午下午晚上三格，
+// 移到別天或別的時段（S07，線框 .uiux/03-線框/線框/A6-Move）：半頁。從改這一站（StopMenuSheet）、一站頁、這天有站不開那一塊打開。
+// 每一天一列、上午下午晚上三格，
 // 在路上的時段不能選；旅途中已經過了的時段也不能選（格子寫「已經過了」，規則在 moveItem 也擋），這一站現在在的那一格寫「現在在這」。
 // 這一站那天不開、那個時段不開，格子裡都寫「不開」，選了下面寫為什麼，不擋。
 // 這一站現在排的時候不開、手機算得出修法（stopFix）：打開就先選好那一格，格子寫「建議」，下面寫為什麼（手機算的）。
@@ -63,7 +64,7 @@ struct MoveSheet: View {
 
     /// 這一站剛被拿掉或換掉了（例：用講的改掉了）
     private var gone: some View {
-        SheetScaffold("移到別的時段", onClose: { sheets.close() }) {
+        SheetScaffold("移到別天或別的時段", onClose: { sheets.close() }) {
             DomyText("這一站不在這趟裡了，可能剛被拿掉或換掉。", .body, tone: .secondary)
         }
     }
@@ -85,7 +86,7 @@ struct MoveSheet: View {
         let big: Bool = typeSize.isAccessibilitySize
         let fix: StopFix? = stopFix(trip, id, now)
         let hint: MoveTarget? = fix.map { (f: StopFix) -> MoveTarget in MoveTarget(day: f.day, part: f.part) }
-        return SheetScaffold(big ? "移到別的時段" : "把「\(found.it.n)」移到", scroll: false, onClose: { sheets.close() }) {
+        return SheetScaffold(big ? "移到別天或別的時段" : "把「\(found.it.n)」移到", scroll: false, onClose: { sheets.close() }) {
             ScrollView {
                 MoveGrid(trip: trip, from: found, to: to, hint: hint, now: now) { (next: MoveTarget) -> Void in
                     Haptic.select()
