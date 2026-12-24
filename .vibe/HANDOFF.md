@@ -6,15 +6,14 @@
 
 ## ⏭️ 下一步從哪繼續
 
-1. 整輪測試拆成十份在 GitHub 跑（2026-12-24 17:40 丟的，程式是 04a2b49，改快查法之前的版本）。看結果：`gh run list --branch work/ui-rework-1224`。紅的派子代理修，截圖下載後派子代理看。
-   - 51547600556 Feel/FirstOpen/Errands/AddStop｜51547616442 CardPick/DaySheet/FormQC/StopQC｜51547632540 JourneyPrep/PrepHome｜51547703046 SceneAsk/Check/Hints/Backup｜51547752996 SceneMove/StopOnePage/Paste
-   - 51547905237 SceneStop/Trip/Today/Link｜51547922253 Scene/StopMenu/Start/Share/Lock｜51547961863 SwapCards/TodayPage｜51547986388 TripAllDays/TripSettings/UpdateNotice｜51548015526 TryCard/AnyCity
-   - 51555398395 是最新程式（76f3f36）重跑 Flow/StopQC/FormQC，驗證改快的查法。
-2. 已過：Flow、StartSteps 共 12 條（51533774786，e5bb29f）。那批 67 張截圖看完，修了六處（4a5732a）。
-   - 已回來：JourneyPrep/PrepHome 24 條全過；SwapCards/TodayPage 25 條過 24，紅的 TodayPage test01 是測試誤判，458a595 改了。兩批截圖看完，修在 458a595、9f066aa、c7bcb5e。
-   - 51566742364 是 c7bcb5e 重跑 SwapCards/TodayPage/JourneyPrep/PrepHome/StartSteps（macos-15，一條約 45 秒，之後都用它，整輪可以併成三份）。
-3. c7bcb5e 的編譯檢查在 Codemagic 6b2cf54b2ec2fb6a1d443703；76f3f36 的編譯檢查在 Codemagic 6b2ce54a2ec2fb6a1d442f66。每次改完 `bash ios/tools/codemagic.sh start` 拿 id，再 `wait <id>`（`finished` 是過）。錯誤：`GET /api/v3/builds/<id>/actions`、`/actions/<action_id>/log`。
-   - token 在使用者環境變數 `CM_API_TOKEN`，**不要印出來**。帳號跟多米其他專案共用，一次跑一個、每月 500 分鐘大家分，所以只跑 `compile`，不要跑 `uitest` 整輪。
+1. 整輪畫面測試在 GitHub 跑，全用 `macos-26-intel`（新款 `macos-15`、`macos-26` 排五小時會被 GitHub 放棄）。看結果：`gh run list --workflow ios-check.yml --branch work/ui-rework-1224`。紅的派子代理修，截圖下載後派子代理看。
+   - **過了**：Flow、StartSteps（12 條）、JourneyPrep、PrepHome（24）、Feel、FirstOpen、Errands、AddStop（25）、SwapCards、TodayPage（25 條紅 1，測試誤判，458a595 改了）、Scene、StopMenu、SceneStart、SceneShare、SceneLock（24 條紅 2，見第 2 點）。
+   - **在跑或排隊**：51547986388 TripAllDays/TripSettings/UpdateNotice｜51555398395 Flow/StopQC/FormQC｜51595190087 CardPick/DaySheet｜51595202701 SceneMove/StopOnePage/Paste｜51595214264 SceneStop/Trip/Today/Link｜51595225842 SceneAsk/Check/Hints/Backup｜51595238073 TryCard/AnyCity
+   - 51566742364（macos-15，多半會被放棄）是重跑 SwapCards/TodayPage/JourneyPrep/PrepHome/StartSteps，被放棄就改排 Intel。
+   - 51586202785 是別的對話推送觸發的一次全跑，3 小時內跑不完，不用等。
+2. **StopMenu test02「從列上移到別天」還沒確定**：三次都卡在新半頁沒出來。看程式沒找到 app 會卡住的證據，推測是舊查法佔住主執行緒，fa8148a 改了。重跑 51592978647（Intel 只跑這條）、51592968934（macos-15 整個類別）。還是卡同一步，就在卡住時對 app 跑 `sample` 看堆疊。**這條沒過不要出版。**
+3. 編譯：4bbb76a 之前都過。Codemagic 免費額度 2026-12-24 21:20 用完（402，要開付費，**不要開**），之後靠 GitHub 測試一起編。
+4. 截圖看完的都修了（4a5732a、458a595、9f066aa、c7bcb5e、aad99f5、fa8148a），要用新截圖確認。
 
 看截圖時記下、要一起問多米的：
 - 號碼圓、月曆頭尾兩天、「產品更新」開關用了主色，規格寫不用。
@@ -25,6 +24,9 @@
 - 往右箭頭比規格 #85817A 淡，深色更不明顯，要不要全 app 調深。
 - 回來後一站都沒標去過，今日只剩一句話沒有按鈕，要不要換內容。
 - 今日按鈕「看回程須知」點進去叫「回程和退稅」，要不要同名。
+- 須知一般字級已放寬到三行，一站頁那張卡同樣。
+- 一站頁右上「⋯」是 52×44 橢圓，規格 44 圓。今日「之後」標題在上日期在下，規格是左日期右事情。
+- 「行程沒有照它改」「整份行程」「下次排行程」指整趟，詞彙表叫「這趟」，要不要改。
 
 ## 🧩 剩下的工作
 
