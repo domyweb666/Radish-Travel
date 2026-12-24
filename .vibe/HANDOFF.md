@@ -10,7 +10,7 @@
 2. 紅了派子代理修。每次改完先用 Codemagic 確認編得過：`bash ios/tools/codemagic.sh start` 拿 id，再 `bash ios/tools/codemagic.sh wait <id>`（`finished` 是過）。錯誤在編譯那一步的紀錄：`GET /api/v3/builds/<id>/actions`、`/actions/<action_id>/log`。
    - token 在使用者環境變數 `CM_API_TOKEN`，**不要印出來**。免費每月 500 分鐘。
 
-GitHub 那邊同一份程式排了三份，只跑 `FlowUITests`、`StartStepsUITests`：51533774786（Intel，跑很久了）、51543008719（macos-15）、51543025445（macos-26）。Codemagic 已經編出結果的話，還在排隊的可以取消。
+GitHub 上 51533774786（Intel，跑 `FlowUITests`、`StartStepsUITests`）先看結果。同時排的兩份 arm64（`macos-15`、`macos-26`）沒跑就被取消了，所以整輪先用預設的 Intel。
 
 ## 🧩 剩下的工作
 
@@ -21,7 +21,7 @@ GitHub 那邊同一份程式排了三份，只跑 `FlowUITests`、`StartStepsUIT
 - [ ] E：更新 `.uiux/審查紀錄.md` 記這次改版｜有一條紀錄｜該檔｜C
 - [ ] F：出 TestFlight **要先問多米**。出版前改 `ios/project.yml` 版本號到 0.13.0、`ios.yml` 的 `TESTFLIGHT_NOTES`（現在還是 0.12.0 的內容，寫著「更多」）
 
-整輪拆份：`gh workflow run ios-check.yml --ref work/ui-rework-1224 -f only_testing="RadishUITests/A,RadishUITests/B" -f runner=macos-15`。一份四到五個類別，六個類別曾經跑滿 180 分鐘被砍。紅的會自動重跑兩次，三次都紅才算紅。`runner` 可選 `macos-26-intel`（預設）、`macos-15`、`macos-26`，哪種先輪到用哪種。帳號所有專案合起來同時只能跑 5 個 macOS 工作。
+整輪拆份：`gh workflow run ios-check.yml --ref work/ui-rework-1224 -f only_testing="RadishUITests/A,RadishUITests/B"`。一份四到五個類別，六個類別曾經跑滿 180 分鐘被砍。紅的會自動重跑兩次，三次都紅才算紅。`runner` 可選 `macos-26-intel`（預設）、`macos-15`、`macos-26`，哪種先輪到用哪種。帳號所有專案合起來同時只能跑 5 個 macOS 工作。
 
 ## ✅ 這次完成的
 
