@@ -298,6 +298,34 @@ def shoot(html, png, w, h, scale=2):
     tmp.unlink()
 
 
+# ---------- 比對字 ----------
+
+# 站名裡有這些字就用這張圖。接的時候地標自己的圖（scenes_l*.py）要先比，同時比中好幾個就用字最長的。
+WORDS = {
+    "torii": ["鳥居", "神社", "稻荷", "八幡宮", "出雲大社", "八坂神社", "Torii", "Jinja", "Shinto Shrine", "Inari", "稲荷", "八幡宮前", "신사"],
+    "pagoda": ["五重塔", "三重塔", "東寺", "醍醐寺", "日本寺院", "Five-storied Pagoda", "Five-Story Pagoda", "To-ji", "Toji Temple", "Daigo-ji", "五重の塔"],
+    "jcastle": ["姬路城", "松本城", "彥根城", "松山城", "高知城", "日本城", "天守閣", "Himeji Castle", "Matsumoto Castle", "Hikone Castle", "姫路城", "彦根城", "天守"],
+    "fuji": ["富士山", "河口湖", "山中湖", "蘆之湖", "富士五湖", "羊蹄山", "Mount Fuji", "Mt. Fuji", "Mt Fuji", "Lake Kawaguchi", "Kawaguchiko", "Lake Ashi", "芦ノ湖"],
+    "onsen": ["溫泉", "露天風呂", "泡湯", "湯屋", "錢湯", "Onsen", "Hot Spring Bath", "温泉", "銭湯", "온천"],
+    "sushi": ["壽司", "握壽司", "迴轉壽司", "築地場外", "藏壽司", "壽司郎", "Sushi", "Tsukiji", "Sushiro", "寿司", "すし", "鮨", "築地場外市場", "스시", "초밥"],
+    "ramen": ["拉麵", "拉麵橫丁", "沾麵", "豚骨", "一蘭", "一風堂", "Ramen", "Tsukemen", "Ichiran", "Ippudo", "ラーメン", "らーめん", "つけ麺", "中華そば", "라멘"],
+    "izakaya": ["居酒屋", "回憶橫丁", "橫丁", "黃金街", "先斗町", "Izakaya", "Yokocho", "Omoide Yokocho", "Golden Gai", "横丁", "思い出横丁", "酒場", "이자카야"],
+    "bamboo": ["竹林", "嵐山竹林", "報國寺", "竹之庭", "Bamboo Grove", "Bamboo Forest", "Arashiyama Bamboo", "竹林の小径", "竹林の道", "죽녹원", "대나무숲"],
+    "sakura": ["櫻花", "賞櫻", "夜櫻", "目黑川", "千鳥淵", "哲學之道", "上野恩賜公園", "Sakura", "Cherry Blossom", "Meguro River", "Philosopher's Path", "目黒川", "哲学の道", "お花見", "벚꽃"],
+    "lattice": ["東京鐵塔", "東京塔", "东京塔", "東京タワー", "Tokyo Tower", "도쿄타워"],
+    "matcha": ["抹茶", "和菓子", "宇治茶", "茶道體驗", "茶道体験", "中村藤吉", "辻利", "Matcha", "Wagashi", "Uji Tea", "Tea Ceremony", "甘味処", "お抹茶"],
+    "okonomi": ["大阪燒", "御好燒", "廣島燒", "文字燒", "鐵板燒", "Okonomiyaki", "Monjayaki", "Monja", "Teppanyaki", "お好み焼き", "お好み焼", "もんじゃ", "鉄板焼"],
+    "snow": ["合掌村", "合掌造", "白川鄉", "白川乡", "五箇山", "飛驒之里", "飛驒民俗村", "Shirakawa-go", "Shirakawago", "Gokayama", "Gassho", "白川郷", "飛騨の里"],
+    "deer": ["奈良公園", "奈良公园", "奈良的鹿", "餵鹿", "小鹿公園", "Nara Park", "Nara Deer", "鹿せんべい", "나라공원"],
+    "canal": ["小樽運河", "小樽运河", "金森紅磚倉庫", "金森倉庫", "運河倉庫", "Otaru Canal", "Kanemori", "Red Brick Warehouse", "金森赤レンガ", "赤レンガ倉庫", "오타루 운하"],
+    "seaside": ["海雲臺海灘", "海雲台海灘", "海云台海滩", "廣安里", "廣安里海灘", "松島海水浴場", "松亭海水浴場", "Haeundae Beach", "Gwangalli", "Gwangan Beach", "Songjeong Beach", "해운대해수욕장", "해운대 해수욕장", "광안리"],
+    "hillhouse": ["甘川洞", "甘川文化村", "東皮郎", "梨花洞壁畫村", "Gamcheon", "Dongpirang", "Ihwa Mural", "감천문화마을", "동피랑"],
+    "stonegrandpa": ["石頭爺爺", "石头爷爷", "石爺爺", "多爾哈魯邦", "濟州石文化公園", "濟州民俗村", "城邑民俗村", "Dol hareubang", "Dolhareubang", "Jeju Stone Park", "돌하르방", "제주돌문화공원"],
+    "crater": ["城山日出峰", "城山日出", "松岳山", "山房山", "Seongsan Ilchulbong", "Sunrise Peak", "Songaksan", "성산일출봉", "송악산"],
+    "tomb": ["大陵苑", "天馬塚", "天马冢", "皇南大塚", "武寧王陵", "古墳", "Daereungwon", "Cheonmachong", "Tumuli Park", "Royal Tombs", "대릉원", "천마총", "무령왕릉"],
+}
+
+
 if __name__ == "__main__":
     from scenes import SCENES as SEOUL
     assert not set(SCENES) & set(SEOUL), "代號跟首爾的撞名"

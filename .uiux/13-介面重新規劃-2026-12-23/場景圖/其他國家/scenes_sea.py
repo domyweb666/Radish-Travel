@@ -503,6 +503,49 @@ def shoot(html, png, w, h, scale=2):
     tmp.unlink()
 
 
+# ---------- 比對字 ----------
+
+# 站名裡有這些字就用這張圖。接的時候地標自己的圖（scenes_l*.py）要先比，同時比中好幾個就用字最長的。
+WORDS = {
+    "wat": ["帕辛寺", "泰國寺廟", "泰式寺廟", "清曼寺", "盼道寺", "Wat Phra Singh", "Wat Chiang Man", "Wat Phan Tao", "วัดพระสิงห์", "วัดเชียงมั่น"],
+    "prang": ["鄭王廟", "郑王庙", "黎明寺", "拍蘭寺", "瑪哈泰寺", "帕席桑碧寺", "Wat Arun", "Temple of Dawn", "Wat Phra Ram", "Wat Mahathat", "วัดอรุณ"],
+    "floatmarket": ["水上市場", "水上市场", "丹嫩莎朵", "安帕瓦", "Floating Market", "Damnoen Saduak", "Amphawa", "ตลาดน้ำ", "Chợ nổi", "Cái Răng"],
+    "tuktuk": ["嘟嘟車", "嘟嘟车", "突突車", "考山路", "Khao San", "Tuk Tuk", "Tuk-Tuk", "Tuktuk", "ตุ๊กตุ๊ก"],
+    "longtail": ["長尾船", "长尾船", "皮皮島", "攀牙灣", "甲米四島", "四島跳島", "奧南海灘", "萊莉海灘", "Long-tail Boat", "Longtail", "Phi Phi", "Krabi Four Islands", "Ao Nang", "Railay", "เรือหางยาว", "เกาะพีพี"],
+    "massage": ["按摩", "泰式按摩", "草藥球", "SPA館", "足體養生", "Thai Massage", "Massage", "Let's Relax", "Health Land", "นวดแผนไทย", "นวด", "マッサージ", "마사지"],
+    "padthai": ["泰式炒河粉", "炒河粉", "炒粿條", "鬼門炒粉", "Pad Thai", "Phad Thai", "Thip Samai", "Thipsamai", "ผัดไทย", "ทิพย์สมัย"],
+    "elephant": ["大象保育", "大象保護", "大象營", "大象園", "考艾國家公園", "Khao Yai", "大象自然公園", "Elephant Nature Park", "Elephant Sanctuary", "Elephant Camp", "Elephant Park", "ศูนย์อนุรักษ์ช้าง", "ปางช้าง"],
+    "karst": ["下龍灣", "下龙湾", "蘭夏灣", "蘭哈灣", "吉婆島", "Ha Long Bay", "Halong Bay", "Lan Ha Bay", "Cat Ba Island", "Vịnh Hạ Long", "Vịnh Lan Hạ", "Cát Bà"],
+    "lantern": ["會安古鎮", "會安老街", "会安古镇", "會安夜市", "三十六行街", "36 行街", "燈籠街", "Hoi An Ancient Town", "Hoi An Old Town", "Hanoi Old Quarter", "Phố cổ Hội An", "Phố cổ Hà Nội"],
+    "pho": ["越南河粉", "牛肉河粉", "雞肉河粉", "越式河粉", "Phở", "Pho Bo", "Pho Thin", "Pho Hoa", "Beef Pho", "쌀국수", "フォー専門"],
+    "banhmi": ["越式法國麵包", "越南法國麵包", "越式三明治", "越南麵包", "法棍三明治", "Bánh mì", "Banh Mi", "반미", "バインミー"],
+    "handbridge": ["佛手橋", "佛手桥", "黃金佛手", "巴拿山", "Ba Na Hills", "Bà Nà", "Golden Bridge Da Nang", "Cầu Vàng"],
+    "cathedral": ["紅教堂", "红教堂", "西貢聖母", "聖母聖殿主教座堂", "Saigon Notre-Dame", "Notre-Dame Cathedral Basilica of Saigon", "Nhà thờ Đức Bà"],
+    "greatwall": ["長城", "长城", "慕田峪", "八達嶺", "八达岭", "居庸關", "司馬台", "金山嶺", "Great Wall", "Mutianyu", "Badaling", "Simatai", "Jinshanling", "만리장성"],
+    "pavilion": ["豫園", "豫园", "拙政園", "拙政园", "留園", "獅子林", "網師園", "蘇州園林", "Yu Garden", "Yuyuan", "Humble Administrator", "Lingering Garden", "Lion Grove"],
+    "skyline": ["東方明珠", "东方明珠", "珠江夜遊", "兩江夜遊", "黃浦江遊船", "Oriental Pearl", "Huangpu River Cruise", "Pearl River Cruise"],
+    "panda": ["貓熊", "熊貓基地", "大熊貓", "大熊猫", "熊猫基地", "都江堰熊貓谷", "Giant Panda", "Panda Base", "Panda Breeding", "판다", "パンダ"],
+    "hotpot": ["火鍋", "火锅", "鴛鴦鍋", "麻辣鍋", "海底撈", "海底捞", "小龍坎", "Hot Pot", "Hotpot", "Haidilao", "훠궈", "หม้อไฟ"],
+    "dimsum": ["點心", "点心", "飲茶", "饮茶", "早茶", "點都德", "点都德", "添好運", "添好运", "鼎泰豐", "鼎泰丰", "Dim Sum", "Dimsum", "Tim Ho Wan", "Din Tai Fung", "딤섬"],
+    "harbour": ["維多利亞港", "维多利亚港", "維港", "天星小輪", "天星小轮", "Victoria Harbour", "Star Ferry", "鼓浪嶼渡輪", "Harbour Cruise"],
+    "ruins": ["大三巴", "聖保祿教堂遺址", "Ruins of St. Paul", "Ruins of Saint Paul", "Ruínas de São Paulo"],
+    "beach": ["海灘", "海滩", "沙灘", "沙滩", "海水浴場", "格蘭島", "墾丁", "Beach", "Ko Lan", "Koh Larn", "หาด", "เกาะล้าน", "Bãi biển", "ビーチ", "해수욕장"],
+    "waterfall": ["瀑布", "達坦拉", "黃果樹", "Waterfall", "Datanla", "น้ำตก", "Thác", "滝めぐり", "폭포"],
+    "aquarium": ["水族館", "水族馆", "海洋館", "海洋世界", "海洋公園", "海洋王國", "珠海長隆", "Aquarium", "Ocean Park", "Sea Life", "水族園", "수족관", "아쿠아리움", "อควาเรียม"],
+    "zoo": ["動物園", "动物园", "野生動物世界", "夜間動物", "廣州長隆", "Zoo", "Safari Park", "Safari World", "Night Safari", "동물원", "สวนสัตว์", "Thảo Cầm Viên"],
+    "cable": ["纜車", "缆车", "空中纜車", "索道", "巴拿山纜車", "昂坪", "Cable Car", "Ropeway", "Gondola Lift", "Ngong Ping", "ロープウェイ", "ロープウェー", "케이블카", "กระเช้า", "Cáp treo"],
+    "mountain": ["登山步道", "登山口", "健行步道", "攻頂", "番西邦", "龍脊", "獅子山郊野", "Hiking", "Hiking Trail", "Mountain Trail", "Fansipan", "Dragon's Back", "登山道", "ハイキング", "등산로"],
+    "flower": ["花田", "花海", "向日葵", "繡球花", "芝櫻", "油菜花", "Flower Field", "Flower Garden", "Flower Farm", "Hydrangea", "花畑", "お花畑", "꽃밭", "ทุ่งดอกไม้"],
+    "nightmarket": ["夜市", "喬德", "Night Market", "Night Bazaar", "Jodd Fairs", "ตลาดนัดกลางคืน", "จ๊อดแฟร์", "Chợ đêm", "ナイトマーケット", "야시장"],
+    "dessert": ["剉冰", "雪花冰", "芒果冰", "三色冰", "甜品", "糖水", "冰品", "許留山", "Mango Tango", "Dessert", "Bingsu", "빙수", "デザート", "Chè Thái", "Chè ba màu"],
+    "seafood": ["海鮮餐廳", "海鮮街", "海鮮樓", "海產", "活海鮮", "海鮮大排檔", "建興酒家", "Seafood", "Somboon", "อาหารทะเล", "Hải sản", "海鮮料理", "해산물"],
+    "ski": ["滑雪", "滑雪場", "滑雪场", "雪場", "雪樂園", "崇禮", "亞布力", "二世谷", "Ski Resort", "Skiing", "Snowboard", "Ski Area", "Niseko", "スキー場", "スノーボード", "스키장"],
+    "deck": ["觀景台", "觀景臺", "观景台", "展望台", "展望臺", "瞭望台", "高空觀景", "環球金融中心", "SkyWalk", "Observation Deck", "Skydeck", "Sky Deck", "展望デッキ", "전망대", "จุดชมวิว"],
+    "mall": ["百貨", "百货", "購物中心", "购物中心", "商場", "暢貨中心", "暹羅百麗宮", "海港城", "Shopping Mall", "Shopping Center", "Shopping Centre", "Department Store", "Siam Paragon", "ICONSIAM", "CentralWorld", "Harbour City", "Outlet", "ショッピングモール", "デパート", "백화점", "ห้างสรรพสินค้า"],
+    "mosque": ["清真寺", "回教堂", "粉紅清真寺", "布城清真寺", "Mosque", "Masjid", "Putra Mosque", "มัสยิด", "모스크", "モスク"],
+}
+
+
 if __name__ == "__main__":
     shoot(page(False), HERE / "預覽-泰越中與通用-淺色.png", 1200, 1810)
     shoot(page(True), HERE / "預覽-泰越中與通用-深色.png", 1200, 1810)
