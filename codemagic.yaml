@@ -1,0 +1,40 @@
+# Codemagic：只拿來快速抓編譯錯（免費額度每月 500 分鐘，M2）。
+# 整輪畫面測試還是走 GitHub Actions 的 ios-check.yml，那邊公開專案不限分鐘數。
+# 沒有寫 triggering，所以推送不會自動跑，要在 Codemagic 按 Start new build 或用 API 叫。
+# 不簽章、不碰任何金鑰、不上傳 TestFlight。
+workflows:
+  compile:
+    name: 只編譯（app 與畫面測試）
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      xcode: latest
+    scripts:
+      - name: 產生 Xcode 專案
+        script: |
+          set -e
+          xcodebuild -version
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          cd ios
+          xcodegen generate
+      - name: 編譯
+        script: |
+          set -o pipefail
+          cd ios
+          # 遇到錯不停，一次把所有檔的錯都列出來
+          defaults write com.apple.dt.Xcode IDEBuildingContinueBuildingAfterErrors -bool YES
+          status=0
+          xcodebuild build-for-testing \
+            -project Radish.xcodeproj \
+            -scheme Radish \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$PWD/DerivedData" \
+            ARCHS=arm64 \
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGNING_REQUIRED=NO \
+            > build.log 2>&1 || status=$?
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)|TEST BUILD" build.log | sort -u | tee errors.txt
+          exit $status
+    artifacts:
+      - ios/errors.txt
+      - ios/build.log
