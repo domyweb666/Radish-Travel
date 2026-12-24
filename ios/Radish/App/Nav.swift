@@ -4,21 +4,24 @@
 import Observation
 import SwiftUI
 
-/// 分頁列的五格：今日／這趟／旅程須知／問 AI 旅程／我（2026-12-10 多米的改版清單第 3 項）。
-/// 原本的「旅行」分頁拿掉，我的旅行、去過的地方、下次再來收進「我」，各自一列。系統分頁列用它當每一格的值
+/// 分頁列的五格：今日／這趟／準備／問 AI 旅程／我（2026-12-10 多米的改版清單第 3 項）。
+/// 原本的「旅行」分頁拿掉，我的旅行、去過的地方、下次再來收進「我」，各自一列。系統分頁列用它當每一格的值。
+/// 2026-12-24 介面重新規劃片 1：「旅程須知」改叫「準備」，代號 guide 不換（測試和提示條都認這個代號）；「問 AI 旅程」片 9 才拿掉
 enum TabKey: String, CaseIterable {
     case today, trip, guide, ask, me
 }
 
 /// 推進頁。從哪個分頁按的，就推進那個分頁
 enum Push: Hashable {
-    /// 檢查這趟：原本行前的出發前
+    /// 檢查這趟：行李箱、全部要先訂的、要辦的事、行李。準備的「行李箱」那一列進來，今日、這趟的提醒也跳到這裡
     case check
-    /// 須知：在當地、按天、回程
+    /// 當地須知：在當地、按天。準備的「當地須知」那一列進來
     case notes
-    /// 花費：從更多進來，旅途中也從下一站卡下面進來
+    /// 回程和退稅：行李怎麼裝、退稅單怎麼分、伴手禮。準備的那一列進來，最後一天的今日也從這裡進
+    case back
+    /// 花費：準備的「花費」那一列進來，更多、一站頁記一筆的地方也進得來
     case cost
-    /// 代購：別人託這趟幫買的。從這趟標題下面的常駐入口進來（總覽頁做好之後收進總覽）
+    /// 代購：別人託這趟幫買的。準備的「代購」那一列進來
     case errands
     /// 平常的我：旅遊類型、每趟都沿用的那幾列、預算。從「我」的「平常的我」那一列進來（2026-12-15 起「我」最上層是短清單）
     case me
@@ -32,13 +35,15 @@ enum Push: Hashable {
     case world
     /// 成就：只有里程碑。從「我」進來
     case achievements
-    /// AI 和資料：Claude API 金鑰、送給 AI 的資料、備份、清掉重來（MeScreen.swift 的 MeDataScreen）。從「我」進來
+    /// AI 和資料：Claude API 金鑰、送給 AI 的資料、清掉重來（MeScreen.swift 的 MeDataScreen）。從「我」進來
     case data
+    /// 備份：存一份備份檔、用備份檔換回來、文字備份（MeScreen.swift 的 MeBackupScreen）。從「我」的「備份」那一列進來
+    case backup
     /// 開發測試用：連電腦的 Claude CLI、假裝現在是（MeScreen.swift 的 MeDevScreen）。「我」最下面那一列，只有測試版有
     case dev
     /// 下次再來自己一頁（TripsScreen.swift 的 TripsLaterScreen）。從「我」進來，有東西才有那一列
     case later
-    /// 支援對話：「我的回報」清單，點一張進對話頁（SupportChatSetup.swift 的 SupportChatPage）。從「我」進來
+    /// 回報問題：「我的回報」清單，點一張進對話頁（SupportChatSetup.swift 的 SupportChatPage）。從「我」進來
     case support
 }
 
@@ -60,8 +65,6 @@ final class Nav {
     /// 這趟分頁在看第幾天。放在這裡，切到別的分頁再切回來還是同一天。nil 是跟著今天或第 1 天。
     /// 換了一趟、跨了一天由外殼的 DayWatch（RadishApp.swift）重設
     var tripDay: Int?
-    /// 旅程須知分頁選到哪一段。nil 是照這趟走到哪自動選。放在這裡，別處可以直接切過去
-    var guidePart: GuidePart?
     /// 已經在分頁最上層、又點了一次同一格分頁就加一：那個分頁的 Screen 捲回頁頂（R08）。
     /// 系統分頁列自己也會捲，這是保險；兩個一起捲停的位置一樣
     private(set) var topTap: Int = 0
@@ -100,6 +103,14 @@ final class Nav {
     func show(_ next: TabKey) {
         popToRoot(next)
         tab = next
+    }
+
+    /// 從別的分頁跳到準備。帶一頁就接著推進那一頁（例：.check 是行李箱那一列點進去的那一頁），返回是準備的最上層
+    func showPrep(_ page: Push? = nil) {
+        show(.guide)
+        if let page {
+            push(page)
+        }
     }
 
     private func stack(_ key: TabKey) -> [Push] {
@@ -159,6 +170,8 @@ struct PushPage: View {
                 CheckScreen()
             case .notes:
                 NotesScreen()
+            case .back:
+                BackScreen()
             case .cost:
                 CostScreen()
             case .errands:
@@ -177,6 +190,8 @@ struct PushPage: View {
                 AchievementsScreen()
             case .data:
                 MeDataScreen()
+            case .backup:
+                MeBackupScreen()
             case .dev:
                 MeDevScreen()
             case .later:

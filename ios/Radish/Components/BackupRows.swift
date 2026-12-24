@@ -1,8 +1,19 @@
-// 「我」的資料那一組的備份那幾列：存一份備份檔、用備份檔換回來、換回剛才那份。
-// 放在 MeScreen 的 dataSection 裡，分隔線由外面的 DomySection 畫，所以系統的存檔、選檔畫面要掛在某一列上，不能掛在整包外面。
+// 「我」的備份那一頁的那幾列：存一份備份檔、用備份檔換回來、換回剛才那份。
+// 放在 MeScreen 的 backupSection 裡（2026-12-24 從「AI 和資料」搬出來，備份在「我」自己一列），
+// 分隔線由外面的 DomySection 畫，所以系統的存檔、選檔畫面要掛在某一列上，不能掛在整包外面。
 // 讀寫檔案在 IO/BackupIO.swift，換回來的規矩也寫在那裡。
 import SwiftUI
 import UniformTypeIdentifiers
+
+/// 這支手機上次存好備份檔是哪一天（ISO 日期）。只記在這支手機，不進備份：換到別支手機還原，那支沒存過就不該寫存過。
+/// 系統的存檔畫面回報存成功才記；「我」的「備份」那一列有記才寫日期
+let BACKUP_SAVED_KEY: String = "backup.savedOn"
+
+/// 「我」的「備份」那一列右邊的字。沒存過是 nil，不寫「還沒備份」去催
+func backupSavedText(_ savedOn: String, today: String) -> String? {
+    if savedOn.isEmpty { return nil }
+    return "上次 \(fmtDayYear(savedOn, today: today))"
+}
 
 /// 一列能按的：標題下面一行小字。長得跟 SettingsRow 一樣，只是多那行小字
 struct BackupRow: View {
@@ -112,6 +123,7 @@ struct BackupRows: View {
         switch result {
         case .success:
             if let made {
+                UserDefaults.standard.set(store.today, forKey: BACKUP_SAVED_KEY)
                 store.say(backupSaved(trips: made.trips, photos: made.photos, lost: made.lost))
             }
         case .failure(let error):

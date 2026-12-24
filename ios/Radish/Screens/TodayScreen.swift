@@ -5,6 +5,8 @@
 // 規則都是現成的（Remind.swift、Now.swift、Book.swift），這裡只挑今天的出來排。
 // 2026-12-21（.uiux/09-出發前任務線）：前一天提入境卡、抵達那天列打了勾用得到的（Components/TodayReadyCard.swift）、最後一天講行李。規則在 JourneyPrep.swift。
 // 2026-12-23：旅途中 18 點到凌晨 3 點，明天第一站下面多一行末班，點開看全部。什麼時候出現在 RadishCore/Hints.swift 的 nightHint。
+// 2026-12-24 介面重新規劃片 1：去檢查這趟的幾顆按鈕改成切到準備分頁（Nav.showPrep）。要看整張清單、提醒開關的進檢查這趟那一頁，
+// 講「接下來哪一件」的停在準備最上層（先辦這幾件在那裡）。回程須知從須知搬出去自己一頁（Push.back）。這一頁的版面片 8 才改。
 import SwiftUI
 
 /// 點開的末班清單。內容跟著打開那一下一起給，半頁才不會拿到舊的空清單
@@ -113,26 +115,27 @@ struct TodayScreen: View {
                     DomyText(bookLine, .body)
                 }
                 DomyButton("去檢查這趟", fullWidth: true) {
-                    nav.push(.check)
+                    nav.showPrep(.check)
                 }
                 .accessibilityIdentifier("today-open-check")
             } else if !unbooked.isEmpty {
                 urgent(card + [bookLine])
                 DomyButton("看要先訂的", fullWidth: true) {
-                    nav.push(.check)
+                    nav.showPrep(.check)
                 }
                 .accessibilityIdentifier("today-open-check")
             } else if daysToGo <= 1 {
                 urgent(card + ["行李和證件再看一次。"])
                 DomyButton("去檢查這趟", fullWidth: true) {
-                    nav.push(.check)
+                    nav.showPrep(.check)
                 }
                 .accessibilityIdentifier("today-open-check")
             } else if let next {
                 DomyText(prepTodayLine(trip, next), .body)
                     .accessibilityIdentifier("today-next-step")
                 DomyButton("去檢查這趟", variant: .secondary, fullWidth: true) {
-                    nav.push(.check)
+                    // 接下來那一件列在準備最上層的先辦這幾件
+                    nav.showPrep()
                 }
                 .accessibilityIdentifier("today-open-check")
             } else {
@@ -183,7 +186,7 @@ struct TodayScreen: View {
                 // 回程須知是從韓國回來的
                 if trip.hasPack {
                     DomyButton("看回程須知", variant: .secondary, fullWidth: true) {
-                        nav.push(.notes)
+                        nav.push(.back)
                     }
                     .accessibilityIdentifier("today-open-back")
                 }
@@ -199,7 +202,7 @@ struct TodayScreen: View {
                     DomyText(it.n, .body)
                 }
                 DomyButton("去標訂好", variant: .secondary, size: .compact) {
-                    nav.push(.check)
+                    nav.showPrep(.check)
                 }
                 .accessibilityIdentifier("today-book")
             }
@@ -367,7 +370,7 @@ struct TodayScreen: View {
             .accessibilityIdentifier("today-remind-off")
             if hasSwitch {
                 DomyButton("去打開提醒", variant: .secondary, size: .compact) {
-                    nav.push(.check)
+                    nav.showPrep(.check)
                 }
                 .accessibilityIdentifier("today-remind-open")
             }

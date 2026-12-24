@@ -106,8 +106,7 @@ struct PlannedCard: View {
                     DomyText("\(book) 站要先訂", .subheadline)
                         .fillLeading()
                     DomyButton("看要先訂的", variant: .plain, size: .compact) {
-                        nav.guidePart = GuidePart.check
-                        nav.show(.guide)
+                        nav.showPrep(.check)
                     }
                     // 字放大時讓左邊那句換行，不截按鈕的字
                     .fixedSize()

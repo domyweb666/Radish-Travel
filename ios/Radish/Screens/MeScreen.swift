@@ -1,23 +1,80 @@
-// 「我」這一包四個畫面，同一個 MeScreen 照模式畫（2026-12-15 拆開，原本一頁七區要捲四個螢幕）：
-// 1. 我（分頁最上層，root）：一張短清單，每列一個去處、右邊寫現在的值，不放灰字。最下面一行版本號。
+// 「我」這一包五個畫面，同一個 MeScreen 照模式畫（2026-12-15 拆開，原本一頁七區要捲四個螢幕）：
+// 1. 我（分頁最上層，root）：我的旅行（現在這趟、開新的一趟）、平常的我那一組、備份那一組，每列一個去處、右邊寫現在的值。最下面一行版本號。
 // 2. 平常的我（Push.me）：旅遊類型、每趟都沿用的十一列、從行程學到的（有才出現）、預算。每段灰字最多一行。
-// 3. AI 和資料（Push.data，MeDataScreen）：Claude API 金鑰、送給 AI 的資料、備份檔（BackupRows.swift）、文字備份、全部清掉重來。
-// 4. 開發測試用（Push.dev，MeDevScreen）：連電腦的 Claude CLI、假裝現在是、更新提示測試。只在測試版有入口。
+// 3. AI 和資料（Push.data，MeDataScreen）：Claude API 金鑰、送給 AI 的資料、資料包日期、全部清掉重來。
+// 4. 備份（Push.backup，MeBackupScreen）：備份檔（BackupRows.swift）、文字備份。2026-12-24 從 AI 和資料搬出來，在「我」自己一列。
+// 5. 開發測試用（Push.dev，MeDevScreen）：連電腦的 Claude CLI、假裝現在是、更新提示測試。只在測試版有入口。
+// 2026-12-24 介面重新規劃片 1（.uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 Me）：根頁照新的分組；「成就」那一列先不放
+// （AchievementsScreen.swift、Push.achievements 和資料都留著，要加回來是一列的事）；「支援對話」那一列改叫「回報問題」。
 // 點一列打開來改的那些卡在 MeEditors.swift。對應 mobile/src/screens/MeScreen.tsx。
 import StoreKit
 import SwiftUI
 import UIKit
 import UpdateNotice
 
-/// 「我」底下自己一頁的那一區：AI 和資料（Push.data）、開發測試用（Push.dev）
+/// 「我」底下自己一頁的那一區：AI 和資料（Push.data）、備份（Push.backup）、開發測試用（Push.dev）
 fileprivate enum MeOnly {
-    case data, dev
+    case data, backup, dev
 
     var title: String {
         switch self {
         case .data: return "AI 和資料"
+        case .backup: return "備份"
         case .dev: return "開發測試用"
         }
+    }
+}
+
+/// 根頁「我的旅行」那一組的第一列：上面這趟的名字，下面一行什麼時候出發。點了進我的旅行
+private struct MeTripsRow: View {
+    let title: String
+    let meta: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: T.Space.s3) {
+                VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
+                    DomyText(title, .headline, lines: 2)
+                    DomyText(meta, .footnote, tone: .secondary, numeric: true)
+                }
+                .fillLeading()
+                Chevron()
+            }
+            .padding(.vertical, T.Space.s3)
+            .frame(minHeight: T.Size.row + T.Space.s3)
+            .padding(.horizontal, T.Space.s4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowPressStyle())
+        .padding(.horizontal, -T.Space.s4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title)，\(meta)")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// 根頁「我的旅行」那一組的第二列：加號和產品色的字。按了就開一趟，不是進下一頁，所以不畫箭頭
+private struct MeNewTripRow: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: T.Space.s3) {
+                LineIcon(IconPaths.plus, color: C.strong)
+                DomyText(title, .headline, tone: .strong).fillLeading()
+            }
+            .padding(.vertical, T.Space.s2)
+            .frame(minHeight: T.Size.row)
+            .padding(.horizontal, T.Space.s4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowPressStyle())
+        .padding(.horizontal, -T.Space.s4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -57,6 +114,8 @@ struct MeScreen: View {
     @AppStorage(SupportChatSetup.unreadKey) private var supportUnread: Int = 0
     /// App Store 有新版本時要不要提醒。關掉就不查、不提醒（Packages/UpdateNotice 讀同一個鍵）
     @AppStorage(UpdateNoticeSetup.enabledKey) private var productUpdates: Bool = true
+    /// 這支手機上次存好備份檔是哪一天（BackupRows.swift 存的）。沒存過是空的，備份那一列就不寫日期
+    @AppStorage(BACKUP_SAVED_KEY) private var backupSaved: String = ""
     /// true 是「我」分頁的最上層：一張短清單。false 是推進來的平常的我
     private let root: Bool
     /// 只畫其中一區、自己一頁（MeDataScreen、MeDevScreen 用）。nil 是根頁或平常的我
@@ -104,42 +163,41 @@ struct MeScreen: View {
 
     /* ---------- 我（根頁） ---------- */
 
-    /// 一列一個去處，右邊寫現在的值。沒有東西的（去過的地方、下次再來）不出現
+    /// 三組：我的旅行、平常的我那一組、備份那一組。沒有東西的（下次再來、去過的地方）不出現。
+    /// 產品更新的開關、測試版才有的開發測試用，設計稿沒畫，留在最下面（實作分工第 7 節）
     @ViewBuilder private var rootSections: some View {
+        tripsBlock
         DomySection {
-            SettingsRow("我的旅行", value: tripsValue) {
-                nav.push(.trips)
+            SettingsRow("平常的我", value: TRIP_KIND[need: store.s.kind]) {
+                nav.push(.me)
             }
-            .accessibilityIdentifier("me-row-trips")
+            .accessibilityIdentifier("me-row-usual")
+            if !store.s.seeds.isEmpty {
+                SettingsRow("下次再來", value: "\(store.s.seeds.count) 站") {
+                    nav.push(.later)
+                }
+                .accessibilityIdentifier("me-row-later")
+            }
             if !worldOf(store.s).isEmpty {
                 SettingsRow("去過的地方", value: worldValue) {
                     nav.push(.world)
                 }
                 .accessibilityIdentifier("me-row-world")
             }
-            SettingsRow("成就", value: milestoneValue(milestones(store.s))) {
-                nav.push(.achievements)
+        }
+        DomySection {
+            // 有記上次存檔那天才寫日期；沒存過不寫「還沒備份」
+            SettingsRow("備份", value: backupSavedText(backupSaved, today: store.today)) {
+                nav.push(.backup)
             }
-            .accessibilityIdentifier("me-row-achievements")
-            SettingsRow("平常的我", value: TRIP_KIND[need: store.s.kind]) {
-                nav.push(.me)
-            }
-            .accessibilityIdentifier("me-row-usual")
-            if !store.s.seeds.isEmpty {
-                SettingsRow("下次再來", value: "\(store.s.seeds.count) 個") {
-                    nav.push(.later)
-                }
-                .accessibilityIdentifier("me-row-later")
-            }
+            .accessibilityIdentifier("me-row-backup")
             SettingsRow("AI 和資料", value: store.aiDest == nil ? "沒接 AI" : "有接 AI") {
                 nav.push(.data)
             }
             .accessibilityIdentifier("me-row-data")
-        }
-        // 支援對話：寫意見、附截圖給多米，回覆出現在同一頁。這款 App 原本沒有寄信或表單的回饋入口
-        if SupportChatSetup.config != nil {
-            DomySection(footer: SupportChatText.settingsFooter) {
-                SettingsRow(SupportChatText.title, value: supportUnread > 0 ? SupportChatText.unreadBadge(supportUnread) : nil) {
+            // 回報問題：寫意見、附截圖給多米，回覆出現在同一頁（SupportChat/ 那一包，裡面的標題還叫支援對話，那包的檔不改）
+            if SupportChatSetup.config != nil {
+                SettingsRow("回報問題", value: supportUnread > 0 ? SupportChatText.unreadBadge(supportUnread) : nil) {
                     nav.push(.support)
                 }
                 .accessibilityIdentifier("me-row-support")
@@ -162,10 +220,68 @@ struct MeScreen: View {
             .accessibilityIdentifier("me-version")
     }
 
-    /// 還在排的幾趟：現在這趟、其他排好的，加上去過的地方找不到的（跟我的旅行那一頁列的一樣）
-    private var tripsValue: String {
-        let count: Int = (store.s.trip == nil ? 0 : 1) + store.s.shelf.count + basketsOutsideWorld(store.s).count
-        return count == 0 ? "還沒有" : "\(count) 趟"
+    /// 我的旅行：小標、現在這趟那一列（點了進我的旅行，其他排好的、收起來的都在那一頁）、開新的一趟
+    private var tripsBlock: some View {
+        VStack(alignment: .leading, spacing: T.Space.s2) {
+            DomyText("我的旅行", .footnote, tone: .secondary)
+                .padding(.horizontal, T.Space.s1)
+                .accessibilityAddTraits(.isHeader)
+            DomySection {
+                MeTripsRow(title: tripsTitle, meta: tripsMeta) {
+                    nav.push(.trips)
+                }
+                .accessibilityIdentifier("me-row-trips")
+                MeNewTripRow(title: store.s.trip == nil ? "開一趟" : "開新的一趟") {
+                    newTrip()
+                }
+                .accessibilityIdentifier("me-row-new-trip")
+            }
+        }
+    }
+
+    /// 現在這趟先放到其他排好的（可以復原，在我的旅行找得回來），再切到這趟分頁，那裡就是開一趟。
+    /// 跟我的旅行那一頁的「開新的一趟」同一個做法（TripsScreen.newTripButton）
+    private func newTrip() {
+        if store.s.trip != nil {
+            store.mutate(undoable: true) { (d: inout AppState) in
+                shelveCurrent(&d)
+            }
+        }
+        nav.show(.trip)
+    }
+
+    /// 還在排的一共幾趟：現在這趟、其他排好的，加上去過的地方找不到的（跟我的旅行那一頁列的一樣）
+    private var tripsCount: Int {
+        return (store.s.trip == nil ? 0 : 1) + store.s.shelf.count + basketsOutsideWorld(store.s).count
+    }
+
+    /// 有這趟寫這趟的名字；沒有就寫這一列是什麼
+    private var tripsTitle: String {
+        return store.s.trip.map { (t: Trip) -> String in tripTitle(t) } ?? "排好的旅行"
+    }
+
+    /// 例：1/8（五）出發・現在這趟。還有別趟時後面多寫一共幾趟，才知道點進去還有
+    private var tripsMeta: String {
+        let count: Int = tripsCount
+        guard let trip = store.s.trip else {
+            return count == 0 ? "還沒有" : "\(count) 趟"
+        }
+        var parts: [String] = []
+        switch store.phase {
+        case .plan?:
+            parts.append("\(fmtDayFar(trip.start, today: store.today)) 出發")
+        case .trip(let day)?:
+            parts.append("旅途中第 \(day) 天")
+        case .done?:
+            parts.append("已經回來了")
+        case nil:
+            break
+        }
+        parts.append("現在這趟")
+        if count > 1 {
+            parts.append("一共 \(count) 趟")
+        }
+        return parts.joined(separator: "・")
     }
 
     private var worldValue: String {
@@ -193,12 +309,14 @@ struct MeScreen: View {
         budgetSection
     }
 
-    /// 自己一頁的那一區：AI 和資料、開發測試用
+    /// 自己一頁的那一區：AI 和資料、備份、開發測試用
     @ViewBuilder private func onlySections(_ part: MeOnly) -> some View {
         switch part {
         case .data:
             dataSection
             subwaySection
+        case .backup:
+            backupSection
         case .dev:
             DomySection(footer: "TestFlight 和開發版才有這一頁。") {
                 row("連電腦的 Claude CLI", store.bridgeSet ? maskedBridge(BRIDGE_URL) : "沒有連", .bridge)
@@ -325,21 +443,28 @@ struct MeScreen: View {
         }
     }
 
-    private var dataSection: some View {
+    /// 備份那一頁：備份檔三列（BackupRows），再來只有文字的兩列
+    private var backupSection: some View {
         DomySection(footer: "手機有開 iCloud 備份的話，行程和照片也會跟著備份。那是 Apple 在做，這裡看不到有沒有成功。") {
-            // 填了就直接問 Claude；金鑰存在鑰匙圈，不進備份
-            row("Claude API 金鑰", store.claudeKeySet ? maskedClaudeKey(CLAUDE_KEY) : "沒有填", .claude)
-            // 線框 A17：寫現在會送去哪裡、那個地方同意了沒。收回之後下次要送給 AI 前會再問一次
-            row("送給 AI 的資料", aiText, .ai)
             BackupRows()
+            // 識別碼原本是 me-row-backup，那個名字給根頁的「備份」那一列用了
             BackupRow("複製備份", note: "只有文字，沒有照片") {
                 copyBackup()
             }
-            .accessibilityIdentifier("me-row-backup")
+            .accessibilityIdentifier("me-row-backup-copy")
             BackupRow("貼上備份還原", note: "只有文字，沒有照片") {
                 editing = .importBackup
             }
             .accessibilityIdentifier("me-row-import")
+        }
+    }
+
+    private var dataSection: some View {
+        DomySection {
+            // 填了就直接問 Claude；金鑰存在鑰匙圈，不進備份
+            row("Claude API 金鑰", store.claudeKeySet ? maskedClaudeKey(CLAUDE_KEY) : "沒有填", .claude)
+            // 線框 A17：寫現在會送去哪裡、那個地方同意了沒。收回之後下次要送給 AI 前會再問一次
+            row("送給 AI 的資料", aiText, .ai)
             PackDateRow()
             SettingsRow("全部清掉重來", destructive: true) {
                 editing = .reset
@@ -438,10 +563,17 @@ struct MeScreen: View {
     }
 }
 
-/// AI 和資料（Push.data）：Claude API 金鑰、送給 AI 的資料、備份檔、複製備份、貼上備份還原、全部清掉重來。從「我」的那一列進來
+/// AI 和資料（Push.data）：Claude API 金鑰、送給 AI 的資料、資料包日期、全部清掉重來。從「我」的那一列進來
 struct MeDataScreen: View {
     var body: some View {
         MeScreen(only: .data)
+    }
+}
+
+/// 備份（Push.backup）：存一份備份檔、用備份檔換回來、換回剛才那份、複製備份、貼上備份還原。從「我」的「備份」那一列進來
+struct MeBackupScreen: View {
+    var body: some View {
+        MeScreen(only: .backup)
     }
 }
 

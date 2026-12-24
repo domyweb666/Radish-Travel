@@ -1,9 +1,10 @@
-// 檢查這趟、須知、花費三頁，和放它們的旅程須知分頁（GuideScreen）。原本是「行前」分頁的四段（.uiux/02-流程-暫定.md 5-4）。
-// 2026-12-10 起它們是旅程須知分頁的四段；別處（今日、一站頁）要直接打開一段時還是可以推進單獨那一頁。
+// 準備分頁（GuideScreen），和從它推進去的幾頁：檢查這趟、當地須知、回程和退稅、花費。原本是「行前」分頁的四段（.uiux/02-流程-暫定.md 5-4）。
+// 2026-12-10 起它們是旅程須知分頁上面切換的四段。
+// 2026-12-24 介面重新規劃片 1（.uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 Prep）：分頁改叫「準備」，四段切換拿掉，
+// 改成一頁：還有幾天出發、先辦這幾件、下面五列各推進一頁。別處（今日、這趟、一站頁）照舊可以直接推進單獨那一頁。
 // 裡面的內容沿用 PrepBefore、PrepThere、PrepBack、PrepCost；這個檔只放外框和「按天」那一段。
-// 2026-12-15（.uiux/07-實用與體驗 P7）：「按天」改成整趟一路列下去、旅途中今天排最前，不再有第三排天數分頁；
-// 沒有這趟時旅程須知先開「須知」，上面一顆「開一趟」。
-// 同一層的第四頁「代購」在 ErrandsScreen.swift。
+// 2026-12-15（.uiux/07-實用與體驗 P7）：「按天」改成整趟一路列下去、旅途中今天排最前，不再有第三排天數分頁。
+// 「代購」那一頁在 ErrandsScreen.swift。
 // 線框：.uiux/03-線框/線框/Check.dc.html、Notes.dc.html、A18-Cost.dc.html
 import SwiftUI
 
@@ -25,70 +26,51 @@ struct NoTrip: View {
 
 /* ---------- 檢查這趟 ---------- */
 
-/// 檢查這趟：要先訂的、提醒、要辦的事、行李、不能帶進韓國的（S11）
+/// 檢查這趟：行李箱、要先訂的、提醒、要辦的事、行李、不能帶進韓國的（S11）。準備的「行李箱」那一列進來
 struct CheckScreen: View {
     @Environment(AppStore.self) private var store
-    /// true 是放在旅程須知分頁裡（上面是切換，不畫大標題）
-    private let embedded: Bool
-
-    init(embedded: Bool = false) {
-        self.embedded = embedded
-    }
 
     var body: some View {
-        if embedded {
-            inner
-        } else {
-            Screen("檢查這趟") {
-                inner
+        Screen("檢查這趟") {
+            // 還有幾天出發、要不要提醒，寫在 PrepBefore 最上面那張卡
+            if store.s.trip != nil {
+                PrepBefore()
+            } else {
+                NoTrip(message: "排好一趟之後，這裡會列出要先訂的、要辦的事和行李。")
             }
         }
     }
-
-    @ViewBuilder private var inner: some View {
-        // 還有幾天出發、還剩什麼，寫在 PrepBefore 最上面那張卡
-        if store.s.trip != nil {
-            PrepBefore()
-        } else {
-            NoTrip(message: "排好一趟之後，這裡會列出要先訂的、要辦的事和行李。")
-        }
-    }
 }
 
-/* ---------- 須知 ---------- */
+/* ---------- 當地須知 ---------- */
 
 enum NotesPart: Hashable {
-    case there, day, back
+    case there, day
 }
 
-/// 須知：在當地、按天（整趟一路列下去）、回程（S13）。沒有這趟時只有在當地、回程
+/// 當地須知：在當地、按天（整趟一路列下去）（S13）。沒有這趟時只有在當地。
+/// 回程那一段 2026-12-24 搬出去自己一頁（BackScreen），準備有自己一列
 struct NotesScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
     /// nil 是還沒點過：照這趟走到哪決定先開哪一段
     @State private var picked: NotesPart?
-    /// true 是放在旅程須知分頁裡（不畫大標題）
-    private let embedded: Bool
-
-    init(embedded: Bool = false) {
-        self.embedded = embedded
-    }
 
     private var today: Int? {
         if case .trip(let d)? = store.phase { return d }
         return nil
     }
 
-    /// 還沒出發先看在當地；旅途中看今天那幾站；最後一天和回來之後看回程
+    /// 旅途中先看今天那幾站；還沒出發、回來之後看在當地
     private var auto: NotesPart {
         guard store.s.trip != nil, let phase = store.phase else { return .there }
         switch phase {
         case .plan:
             return .there
-        case .trip(let d):
-            return d >= (store.s.trip?.days ?? 0) ? .back : .day
+        case .trip:
+            return .day
         case .done:
-            return .back
+            return .there
         }
     }
 
@@ -98,28 +80,15 @@ struct NotesScreen: View {
         return p
     }
 
-    private var options: [(NotesPart, String)] {
-        if store.s.trip == nil {
-            return [(NotesPart.there, "在當地"), (NotesPart.back, "回程")]
-        }
-        return [(NotesPart.there, "在當地"), (NotesPart.day, "按天"), (NotesPart.back, "回程")]
-    }
+    private let options: [(NotesPart, String)] = [(NotesPart.there, "在當地"), (NotesPart.day, "按天")]
 
     var body: some View {
-        if embedded {
-            inner
-        } else {
-            Screen("須知") {
-                inner
+        Screen("當地須知") {
+            if let trip = store.s.trip, !trip.hasPack {
+                ownNotes(trip)
+            } else {
+                packNotes
             }
-        }
-    }
-
-    @ViewBuilder private var inner: some View {
-        if let trip = store.s.trip, !trip.hasPack {
-            ownNotes(trip)
-        } else {
-            packNotes
         }
     }
 
@@ -137,27 +106,26 @@ struct NotesScreen: View {
         }
     }
 
+    /// 沒有這趟就只有在當地一段，不放切換
     @ViewBuilder private var packNotes: some View {
-        if store.s.trip == nil {
-            startBanner
-        }
-        Segmented(value: part, options: options) { (next: NotesPart) in
-            if next != part { Haptic.select() }
-            picked = next
-        }
-        switch part {
-        case .there:
-            PrepThere()
-        case .day:
-            if let trip = store.s.trip {
+        if let trip = store.s.trip {
+            Segmented(value: part, options: options) { (next: NotesPart) in
+                if next != part { Haptic.select() }
+                picked = next
+            }
+            switch part {
+            case .there:
+                PrepThere()
+            case .day:
                 byDay(trip)
             }
-        case .back:
-            PrepBack()
+        } else {
+            startBanner
+            PrepThere()
         }
     }
 
-    /// 沒有這趟：須知照樣看得到，上面一顆「開一趟」切到這趟分頁（那裡就是開一趟的表單）
+    /// 沒有這趟：在當地照樣看得到，上面一顆「開一趟」切到這趟分頁（那裡就是開一趟的表單）
     private var startBanner: some View {
         Banner("還沒有這趟。排好之後，這裡會多一段每天那幾站的須知。", actionTitle: "開一趟") {
             nav.show(.trip)
@@ -267,86 +235,215 @@ private struct NoteRow: View {
     }
 }
 
-/* ---------- 花費 ---------- */
+/* ---------- 回程和退稅 ---------- */
 
-/// 花費：每人大概花多少（估）、換算、記一筆（S14）。從更多進來，旅途中也從下一站卡下面進來
-struct CostScreen: View {
+/// 回程和退稅：行李怎麼裝、退稅單怎麼分、伴手禮（PrepBack）。準備的那一列進來，最後一天的今日也從這裡進。
+/// 內容是從韓國回來的，沒有整理好資料的城市不放，直說沒有
+struct BackScreen: View {
     @Environment(AppStore.self) private var store
-    /// true 是放在旅程須知分頁裡（不畫大標題）
-    private let embedded: Bool
-
-    init(embedded: Bool = false) {
-        self.embedded = embedded
-    }
 
     var body: some View {
-        if embedded {
-            inner
-        } else {
-            Screen("花費") {
-                inner
+        Screen("回程和退稅") {
+            if let trip = store.s.trip, !trip.hasPack {
+                DomyText("\(NO_PACK_TEXT)。", .body, tone: .secondary)
+                    .accessibilityIdentifier("back-no-pack")
+            } else {
+                PrepBack()
             }
         }
     }
+}
 
-    @ViewBuilder private var inner: some View {
-        if store.s.trip != nil {
-            PrepCost()
-        } else {
-            NoTrip(message: "排好一趟之後，這裡會有每人大概要花多少，和換算。")
+/* ---------- 花費 ---------- */
+
+/// 花費：每人大概花多少（估）、換算、記一筆（S14）。準備的「花費」那一列進來，旅途中也從一站頁記一筆的地方進來
+struct CostScreen: View {
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        Screen("花費") {
+            if store.s.trip != nil {
+                PrepCost()
+            } else {
+                NoTrip(message: "排好一趟之後，這裡會有每人大概要花多少，和換算。")
+            }
         }
     }
 }
 
-/* ---------- 旅程須知（分頁） ---------- */
+/* ---------- 準備（分頁） ---------- */
 
-/// 旅程須知分頁上面那一排切換
-enum GuidePart: String, Hashable {
-    case check, notes, errands, cost
+/// 準備最上層的一列：左邊圖示、標題、右邊一小段現在的值、箭頭。
+/// 值在右邊一行放不下（字放大）就放到標題下面，不在右邊折成兩行（做法同 SettingsRow）
+private struct PrepHomeRow: View {
+    /// SF Symbol 的名字
+    let symbol: String
+    let title: String
+    var value: String?
+    let action: () -> Void
+
+    init(_ symbol: String, _ title: String, value: String? = nil, action: @escaping () -> Void) {
+        self.symbol = symbol
+        self.title = title
+        self.value = value
+        self.action = action
+    }
+
+    @ViewBuilder private var words: some View {
+        if let value {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: T.Space.s3) {
+                    DomyText(title, .body, lines: 1).fillLeading()
+                    DomyText(value, .footnote, tone: .secondary, lines: 1, align: .trailing, numeric: true)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                VStack(alignment: .leading, spacing: T.Space.s1) {
+                    DomyText(title, .body).fillLeading()
+                    DomyText(value, .footnote, tone: .secondary, numeric: true).fillLeading()
+                }
+            }
+        } else {
+            DomyText(title, .body).fillLeading()
+        }
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: T.Space.s3) {
+                // 每個圖示寬度不一樣，給同一格寬，標題才對得齊
+                Image(systemName: symbol)
+                    .font(T.TypeScale.title3.font)
+                    .foregroundStyle(C.textPrimary)
+                    .frame(minWidth: T.Space.s8)
+                    .accessibilityHidden(true)
+                words
+                Chevron()
+            }
+            .padding(.vertical, T.Space.s3)
+            .frame(minHeight: T.Size.row + T.Space.s2)
+            .padding(.horizontal, T.Space.s4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowPressStyle())
+        .padding(.horizontal, -T.Space.s4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(value.map { "\(title)，\($0)" } ?? title)
+        .accessibilityAddTraits(.isButton)
+    }
 }
 
-/// 旅程須知（分頁最上層）：檢查這趟、須知、代購、花費放在同一欄，上面切換。
-/// 2026-12-10 多米改版清單第 3 項：「檢查這趟，須知，代購，要自己一個選單」。原本是這趟標題下面的三顆入口
+/// 準備（分頁最上層）：還有幾天出發、先辦這幾件（出發前才有）、下面五列各推進一頁。
+/// 2026-12-24 介面重新規劃片 1。原本是旅程須知，檢查這趟、須知、代購、花費四段在上面切換。
+/// 旅途中、回來之後同一個版面，沒有要辦的事就不出「先辦這幾件」那一塊（實作分工第 7 節）。
+/// 不寫還有幾件沒辦、不寫做了幾成：行李箱只寫放進幾件，代購只寫一共幾樣
 struct GuideScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
 
-    /// 沒點過時照這趟走到哪決定：還沒出發先看檢查這趟，旅途中看須知，回來之後看花費。
-    /// 沒有這趟先開須知（在當地、回程不用有這趟也看得到），其他三段是空的
-    private var auto: GuidePart {
-        if store.s.trip == nil { return .notes }
-        switch store.phase {
-        case .trip?: return .notes
-        case .done?: return .cost
-        default: return .check
-        }
-    }
-
-    private var part: GuidePart {
-        return nav.guidePart ?? auto
-    }
-
-    private let options: [(GuidePart, String)] = [
-        (GuidePart.check, "檢查這趟"), (GuidePart.notes, "須知"), (GuidePart.errands, "代購"), (GuidePart.cost, "花費"),
-    ]
-
     var body: some View {
-        Screen("旅程須知", actions: { TopActions() }) {
-            Segmented(value: part, options: options) { (next: GuidePart) in
-                if next != part { Haptic.select() }
-                nav.guidePart = next
-            }
-            .accessibilityIdentifier("guide-parts")
-            switch part {
-            case .check:
-                CheckScreen(embedded: true)
-            case .notes:
-                NotesScreen(embedded: true)
-            case .errands:
-                ErrandsScreen(embedded: true)
-            case .cost:
-                CostScreen(embedded: true)
+        Screen("準備", actions: { TopActions() }) {
+            if let trip = store.s.trip {
+                if let line = headLine {
+                    DomyText(line, .subheadline, tone: .secondary, numeric: true)
+                        .padding(.top, -T.Space.s4)
+                        .accessibilityIdentifier("prep-head")
+                }
+                // 過了公告期限要再查的最急，排在先辦這幾件前面（prepSteps 不列這幾條）。回來之後不用再查
+                if store.phase != Phase.done {
+                    PrepLateBanners(trip: trip)
+                }
+                PrepNextList(trip: trip)
+                tripRows(trip)
+            } else {
+                startBanner
+                looseRows
             }
         }
+    }
+
+    /// 標題下面那一行：還有幾天出發。旅途中寫第幾天，回來之後照實寫回來了
+    private var headLine: String? {
+        switch store.phase {
+        case .plan(let daysToGo)?:
+            return daysToGo <= 1 ? "明天就出發" : "還有 \(daysToGo) 天出發"
+        case .trip(let day)?:
+            return "旅途中第 \(day) 天"
+        case .done?:
+            return "已經回來了"
+        case nil:
+            return nil
+        }
+    }
+
+    /* ---------- 五列 ---------- */
+
+    private func tripRows(_ trip: Trip) -> some View {
+        DomySection {
+            PrepHomeRow("suitcase", "行李箱", value: bagValue(trip)) {
+                nav.push(.check)
+            }
+            .accessibilityIdentifier("prep-row-bag")
+            PrepHomeRow("bag", "代購", value: errandsValue(trip)) {
+                nav.push(.errands)
+            }
+            .accessibilityIdentifier("prep-row-errands")
+            PrepHomeRow("info.circle", "當地須知") {
+                nav.push(.notes)
+            }
+            .accessibilityIdentifier("prep-row-notes")
+            PrepHomeRow("airplane.arrival", "回程和退稅") {
+                nav.push(.back)
+            }
+            .accessibilityIdentifier("prep-row-back")
+            PrepHomeRow("banknote", "花費", value: costValue(trip)) {
+                nav.push(.cost)
+            }
+            .accessibilityIdentifier("prep-row-cost")
+        }
+    }
+
+    /// 沒有這趟：行李箱、代購、花費都要有這趟才有內容，只留不用這趟也看得到的兩列
+    private var looseRows: some View {
+        DomySection {
+            PrepHomeRow("info.circle", "當地須知") {
+                nav.push(.notes)
+            }
+            .accessibilityIdentifier("prep-row-notes")
+            PrepHomeRow("airplane.arrival", "回程和退稅") {
+                nav.push(.back)
+            }
+            .accessibilityIdentifier("prep-row-back")
+        }
+    }
+
+    private var startBanner: some View {
+        Banner("還沒有這趟。排好之後，這裡會列出先辦哪幾件，還有行李箱、代購和花費。", actionTitle: "開一趟") {
+            nav.show(.trip)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("prep-start")
+    }
+
+    /* ---------- 每一列右邊的字 ---------- */
+
+    /// 「放進 12 件」：只數放進去的，不寫總數。還沒放東西就不寫
+    private func bagValue(_ trip: Trip) -> String? {
+        let count: Int = suitcaseOf(trip, store.s.checks).items.count
+        return count > 0 ? "放進 \(count) 件" : nil
+    }
+
+    /// 「3 樣」：清單上一共幾樣，不寫還差幾樣。沒有東西就不寫
+    private func errandsValue(_ trip: Trip) -> String? {
+        let count: Int = (trip.errands ?? []).count
+        return count > 0 ? "\(count) 樣" : nil
+    }
+
+    /// 「每人約 NT$ 32,000（估）」。沒有整理好資料的城市只算得出吃喝和機票，照實寫只算了什麼
+    private func costValue(_ trip: Trip) -> String {
+        let total: Double = cost(trip, store.s.settings).total
+        if trip.hasPack {
+            return "每人約 \(money(total))（估）"
+        }
+        return trip.flight != 0 ? "吃喝和機票約 \(money(total))（估）" : "吃喝約 \(money(total))（估）"
     }
 }

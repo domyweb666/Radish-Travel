@@ -1,4 +1,5 @@
-// 蘿蔔旅行：五個分頁（今日／這趟／旅程須知／問 AI 旅程／我），系統分頁列（TabView，2026-12-09 改版研究決定 5 從自畫懸浮膠囊換回來）。
+// 蘿蔔旅行：五個分頁（今日／這趟／準備／問 AI 旅程／我），系統分頁列（TabView，2026-12-09 改版研究決定 5 從自畫懸浮膠囊換回來）。
+// 2026-12-24 介面重新規劃片 1：「旅程須知」改叫「準備」；「問 AI 旅程」留到片 9 才拿掉，中間每一版問 AI 都還找得到。
 // 打開時停在「今日」；還沒有這趟就停在「這趟」，那裡直接是開一趟（2026-12-15）。點兩下回頂、捲動邊緣、讀屏、叫出鍵盤時的位置都交給系統。
 // 平常的我從右上角推進；原本的行前拆成檢查這趟、須知、花費三個推進頁（Nav.swift）。
 import Combine
@@ -18,6 +19,8 @@ struct RadishApp: App {
         if args.contains("-uitest-reset") {
             try? FileManager.default.removeItem(at: AppStore.defaultURL())
             BackupIO.dropKept()
+            // 「我」的備份那一列寫的上次存檔日期也清掉，每條測試從沒存過開始
+            UserDefaults.standard.removeObject(forKey: BACKUP_SAVED_KEY)
         }
         if let endpoint = Bundle.main.object(forInfoDictionaryKey: "RadishAIEndpoint") as? String {
             AI_ENDPOINT = endpoint
@@ -133,7 +136,7 @@ struct RootView: View {
         ZStack {
             C.canvas.ignoresSafeArea()
             if store.ready {
-                // 五格：今日／這趟／旅程須知／問 AI 旅程／我（2026-12-10 改版）。推進頁的分頁列照系統預設留著。
+                // 五格：今日／這趟／準備／問 AI 旅程／我（2026-12-10 改版，2026-12-24 旅程須知改叫準備）。推進頁的分頁列照系統預設留著。
                 // 系統分頁按鈕設不了 accessibilityIdentifier，UI 測試用名字找（RadishUITestCase 的 tabButton）
                 TabView(selection: tabPick) {
                     Tab("今日", systemImage: "sun.max", value: TabKey.today) {
@@ -151,10 +154,10 @@ struct RootView: View {
                         .environment(\.shellTab, .trip)
                         .overlay(alignment: .bottom) { NoticeBar(tab: .trip) }
                     }
-                    Tab("旅程須知", systemImage: "checklist", value: TabKey.guide) {
+                    Tab("準備", systemImage: "checklist", value: TabKey.guide) {
                         NavigationStack(path: $nav.guide) {
                             GuideScreen()
-                                .pushPages("旅程須知")
+                                .pushPages("準備")
                         }
                         .environment(\.shellTab, .guide)
                         .overlay(alignment: .bottom) { NoticeBar(tab: .guide) }

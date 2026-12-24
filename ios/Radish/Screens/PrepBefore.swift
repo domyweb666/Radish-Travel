@@ -6,6 +6,8 @@
 // 過了公告期限要再查的事頂在最上面，帶「打開官方頁」；旅途中過了那天的要先訂收成一行。
 // 2026-12-20（手感修正第 2 項）：出發前最上面多一個行李箱（Components/SuitcaseCard.swift），要再查的急事還是排在它前面。
 // 2026-12-21（.uiux/09-出發前任務線）：出發前那張白卡不數還剩幾件，改寫先辦哪三件、哪天前（prepSteps，RadishCore/JourneyPrep.swift）。
+// 2026-12-24（介面重新規劃片 1）：這一頁從準備的「行李箱」那一列進來。「先辦這幾件」搬到準備最上層（Components/PrepNextList.swift），
+// 這裡那張白卡只剩還有幾天、提醒的開關；過期要再查的那幾條跟準備最上層共用（PrepScreen.swift 的 PrepLateBanners）。
 import SwiftUI
 
 /// 出發前：還剩什麼、要先訂的、要辦的事、行李要帶的、不能帶進韓國的
@@ -149,20 +151,9 @@ struct PrepBefore: View {
     /* ---------- 過了公告期限、要再查的事 ---------- */
 
     @ViewBuilder private var lateBanners: some View {
-        ForEach(pack ? lateChecks(trip?.start, store.s.checks) : [], id: \.id) { (x: LateCheck) in
-            lateBanner(x)
+        if let trip {
+            PrepLateBanners(trip: trip)
         }
-    }
-
-    /// 用資料的原句。有官方頁才給按鈕
-    private func lateBanner(_ x: LateCheck) -> some View {
-        var action: (() -> Void)? = nil
-        if let link = x.url, bookHost(link) != nil {
-            action = { openWeb(link) }
-        }
-        return Banner(x.text, actionTitle: action == nil ? nil : "打開官方頁", action: action)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("check-late-\(x.id)")
     }
 
     @ViewBuilder private var recheckBanner: some View {
@@ -180,7 +171,7 @@ struct PrepBefore: View {
         }
     }
 
-    /* ---------- 最上面那張：還剩什麼、要不要提醒 ---------- */
+    /* ---------- 最上面那張：還有幾天、要不要提醒 ---------- */
 
     @ViewBuilder private var summaryCard: some View {
         if let trip {
@@ -194,7 +185,6 @@ struct PrepBefore: View {
                 .fillLeading()
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("check-summary")
-                stepList(trip)
                 if let first = firstReminder {
                     Hairline()
                     remindRow(remindWhen(first))
@@ -217,7 +207,7 @@ struct PrepBefore: View {
         }
     }
 
-    /// 旅途中只寫「還沒標訂好 6 站」；出發前還有要辦的就不寫，下面列先辦哪幾件（stepList）；回來之後不寫
+    /// 旅途中只寫「還沒標訂好 6 站」；出發前還有要辦的就不寫（先辦哪幾件在準備最上層）；回來之後不寫
     private func summaryLeft(_ trip: Trip) -> String? {
         guard let phase = store.phase, phase != Phase.done else { return nil }
         let left: CheckLeft = checkLeft(trip, store.s.checks, today: tripToday)
@@ -226,35 +216,6 @@ struct PrepBefore: View {
         }
         let clear: Bool = left.stops == 0 && left.todo == 0 && left.pack == 0
         return clear ? "要訂的、要辦的都好了" : nil
-    }
-
-    /// 先辦這幾件：最多三件，每件寫哪天開賣、哪天前。只是看的，打勾、標訂好在下面。出發之後、都辦好了不畫。
-    /// 三件後面還有的話多一句「其他的在下面。」，不寫還有幾件
-    @ViewBuilder private func stepList(_ trip: Trip) -> some View {
-        let all: [PrepStep] = traveling ? [] : prepSteps(trip, store.s.checks, tripToday, now: tripNowDate)
-        let steps: [PrepStep] = Array(all.prefix(PREP_STEPS_SHOWN))
-        if !steps.isEmpty {
-            VStack(alignment: .leading, spacing: T.Space.s2) {
-                DomyText("先辦這幾件", .footnote, tone: .secondary)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(steps, id: \.id) { (x: PrepStep) in
-                    VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
-                        DomyText(x.title, .subheadline, weight: .semibold)
-                        DomyText(x.when, .subheadline, tone: .secondary)
-                    }
-                    .fillLeading()
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("check-next-\(x.id)")
-                }
-                if all.count > steps.count {
-                    DomyText("其他的在下面。", .footnote, tone: .secondary)
-                        .accessibilityIdentifier("check-next-more")
-                }
-            }
-            .fillLeading()
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("check-next")
-        }
     }
 
     /// 系統的開關，下面一行寫第一則（出發後寫下一則）什麼時候
