@@ -507,6 +507,22 @@ final class AppStore {
         undoStack[undoStack.count - 1].checkWas = was
     }
 
+    /// 要辦的事、行李打勾，或改回還沒辦。先辦這幾件和檢查這趟共用。跟 markBooked 一樣可以復原，復原只退這一個勾。
+    /// 勾是使用者自己打的，提示條只講標了，不講成 app 確認過。name 沒給就不講是哪一件
+    func markCheck(_ key: String, _ name: String? = nil) {
+        let old: Bool? = s.checks[key]
+        let was: Bool = old == true
+        act(undoable: true) { (d: inout AppState) -> String? in
+            d.checks[key] = !was
+            let head: String = was ? "改回還沒辦" : "標成辦好了"
+            guard let name else { return "\(head)。" }
+            return "\(head)：\(name)。"
+        }
+        guard !undoStack.isEmpty else { return }
+        undoStack[undoStack.count - 1].checkKey = key
+        undoStack[undoStack.count - 1].checkWas = old
+    }
+
     func dismissNotice() {
         noticeTask?.cancel()
         notice = nil

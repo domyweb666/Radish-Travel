@@ -141,6 +141,11 @@ final class SceneStopOnePageUITests: SceneUITestCase {
                 "stop-spend-open", "stop-add-photo", "stop-source", "stop-show", "stop-naver", "stop-other-maps",
                 "stop-open-all", "stop-book-detail",
             ], "要先訂的站第二層")
+        // 這一頁沒有別的地方講核對到哪天，來源那一列要連日期一起寫（跟一站頁同一種寫法）
+        let source: String = byId("stop-source").label
+        let dated: Bool = source.range(
+            of: "(看過官方頁|二手資料) [0-9]{4}/[0-9]{1,2}/[0-9]{1,2}", options: .regularExpression) != nil
+        XCTAssertTrue(dated, "來源那一列沒有寫哪天看的：\(source)")
         // 打開訂票頁只在第一屏那張卡上
         mustLack(["stop-book-open", "stop-detail"], "要先訂的站第二層")
         for index in 1...2 {

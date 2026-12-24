@@ -248,12 +248,16 @@ struct PasteTripSheet: View {
     private func stopRow(_ x: PasteDone) -> some View {
         let title: String = pasteTitle(x.stop)
         let said: String? = pasteSaid(x.stop)
+        let booked: String? = pasteBookLine(x)
         return HStack(spacing: T.Space.s3) {
             VStack(alignment: .leading, spacing: T.Space.s1) {
                 DomyText(meta(x), .footnote, tone: .secondary)
                 DomyText(title, .body)
                 if let said {
                     DomyText("原本寫：\(said)", .footnote, tone: .secondary, lines: 3)
+                }
+                if let booked {
+                    DomyText(booked, .footnote, tone: .secondary)
                 }
                 if let note = x.note {
                     DomyText(note, .footnote, tone: .destructive)

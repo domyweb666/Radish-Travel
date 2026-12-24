@@ -35,6 +35,7 @@ struct PoolList: View {
 
     /// 一列：名字，右邊「排進第 N 天」「拿掉」。一列放不下（名字長、字放大）就名字一行、按鈕一行；
     /// 字再大，兩顆按鈕也各一行。按鈕固定照自己的寬，不然 HStack 先對半分，「第幾天」會被切掉。
+    /// 右邊用負的留白抵掉膠囊自己的內距，「拿掉」的字才跟別列的箭頭切齊；點擊範圍不變，剛好到卡邊。
     /// 按了之後半頁留著（清單還有別的可以接著處理），提示條在半頁下緣
     private func row(_ index: Int, _ name: String, _ room: Bool) -> some View {
         return ViewThatFits(in: .horizontal) {
@@ -45,6 +46,7 @@ struct PoolList: View {
                     buttons(index, name, room)
                 }
                 .fixedSize(horizontal: true, vertical: false)
+                .padding(.trailing, -T.Space.s4)
             }
             VStack(alignment: .trailing, spacing: 0) {
                 DomyText(name, .body)
@@ -54,9 +56,11 @@ struct PoolList: View {
                         buttons(index, name, room)
                     }
                     .fixedSize(horizontal: true, vertical: false)
+                    .padding(.trailing, -T.Space.s4)
                     VStack(alignment: .trailing, spacing: 0) {
                         buttons(index, name, room)
                     }
+                    .padding(.trailing, -T.Space.s4)
                 }
             }
         }

@@ -13,6 +13,7 @@
 // 介面重新規劃片 5（2026-12-24，規格 Trip、TripAll）：上面幾行講的「地圖在上面」不再是這樣。一天一頁由上到下是
 // 標題、日期副標、提醒條、天數切換、這天的標題列（右邊「地圖」「調整這天」），接著就是站；嵌在頁面裡的小地圖收成「地圖」那一顆。
 // 「整趟」那一格是剛排好那張淡底卡加一張白卡（一天一列），剛排好的那一下這趟就停在這一格。
+// 2026-12-25 多米定：「N 站要先訂」那條移到天數切換下面；整趟和單天互換時天數那一排停在原位（pickDay、pickAll、belowTabs）。
 // 片 9 的輸入列（Components/TalkBar.swift）掛在這一頁的 Screen 外面、分頁列正上方，一天和整趟都有；接點看 tripBody 的註解。
 import SwiftUI
 
@@ -21,7 +22,7 @@ private func dayKey(_ d: Int) -> String {
     return "trip-day-\(d)"
 }
 
-/// 地圖和天數分頁那一塊的代號：點天數、旅途中打開時捲到這裡。上面留了 s4，捲到頂時地圖不會貼著狀態列
+/// 地圖和天數分頁那一塊的代號：點清單最後的下一天、旅途中打開時捲到這裡。上面留了 s4，捲到頂時地圖不會貼著狀態列
 private let pinKey: String = "trip-pin"
 
 /// 捲過去之後多久把捲動的目標清掉。清掉了，下次點同一個地方才會再捲一次
@@ -32,6 +33,10 @@ private let openBeat: Double = 0.4  // 等版面排好的時間，不是動畫
 
 /// 調整這天按了「整趟換一版」，等半頁收起來多久才換。半頁還蓋著就換，清單翻的那一下看不到
 private let sheetBeat: Double = 0.4  // 等半頁收完的時間，不是動畫
+
+/// 天數切換下面那一塊至少要多高：看得到的高度扣掉這些（天數那一排和它上下的空、頁底留的空）。
+/// 這樣天數那一排捲到頂的時候，換到內容短的那一頁也撐得住，不會被拉回來往下跳
+private let belowTabsTrim: CGFloat = T.Space.s4 + T.Size.touch + T.Space.s6 + tabBarClearance
 
 /// 這趟標題右邊那一排：「復原」（有得復原才出現，介面重新規劃片 2）和這趟的設定（片 4，取代原本的更多）。
 /// 提示條幾秒就收掉，「復原」這一顆一直在，改錯了隨時退得回去。
@@ -72,6 +77,8 @@ struct TripScreen: View {
     @State private var openedFor: Int? = nil
     /// 這次打開之後手指捲過了。等版面的那一下使用者自己捲了，就不拉回去
     @State private var touched: Bool = false
+    /// 天數那一排現在看不看得到。捲到上面去了是 false
+    @State private var tabsSeen: Bool = true
     /// 按「整趟換一版」時，正在看的那一天翻一下再攤開
     @State private var flip: PlanFlip = PlanFlip()
 
@@ -163,38 +170,67 @@ struct TripScreen: View {
                 trip: trip, value: shown, today: today, all: showAll,
                 alerts: troubleDays(trip, phase), onAll: { pickAll() }
             ) { (d: Int) in
-                pickDay(d)
+                pickDay(d, jump: false)
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("trip-pinned")
+            .onGeometryChange(for: Bool.self) { (g: GeometryProxy) -> Bool in
+                return g.frame(in: .scrollView(axis: .vertical)).minY >= 0
+            } action: { (now: Bool) in
+                tabsSeen = now
+            }
             // 捲動的目標比這一塊高出 s4：捲到頂時天數切換上面留一點空，不會被狀態列下緣的淡出蓋到。外面再收回來，版面不變
             .padding(.top, T.Space.s4)
             .id(pinKey)
             .padding(.top, -T.Space.s4)
-            if showAll {
-                // 剛排好那張卡只放在整趟這一格（規格 TripAll）。卡和下面一天一列的白卡是同一組，隔 s3。
-                // 沒資料的城市從空白開始，沒有剛排好的那一版；卡自己會看是不是出發前、這一版動過沒
-                VStack(alignment: .leading, spacing: T.Space.s3) {
-                    if trip.hasPack {
-                        PlannedCard(trip: trip)
-                    }
-                    TripAllDays(trip: trip, today: today) { (d: Int) in
-                        pickDay(d)
-                    }
-                }
-                .transition(.opacity)
-            } else {
-                dayBlock(trip, shown)
-                    .id(dayKey(shown))
-                    .transition(.opacity)
-            }
-            uncheckedNote(trip, phase)
+            belowTabs(trip, phase, shown)
         }
         .task(id: today) {
             await openOnToday(trip)
         }
         .onChange(of: sheets.shuffleAsk) { (_: Int, _: Int) in
             shuffleAfterSheet()
+        }
+    }
+
+    /// 天數切換下面的全部：要先訂的那一條、整趟或這一天、還沒核對的那一句。
+    /// 後面墊一塊看不見的撐高度（belowTabsTrim），整趟和單天長短不同，天數那一排也不會跟著動
+    private func belowTabs(_ trip: Trip, _ phase: Phase, _ shown: Int) -> some View {
+        return ZStack(alignment: .topLeading) {
+            Color.clear
+                .containerRelativeFrame(.vertical) { (h: CGFloat, _: Axis) -> CGFloat in
+                    return max(0, h - belowTabsTrim)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: T.Space.s6) {
+                unbookedRow(trip, phase)
+                planBlock(trip, shown)
+                uncheckedNote(trip, phase)
+            }
+        }
+    }
+
+    /// 整趟，或正在看的那一天
+    @ViewBuilder
+    private func planBlock(_ trip: Trip, _ shown: Int) -> some View {
+        if showAll {
+            // 剛排好那張卡只放在整趟這一格（規格 TripAll）。卡和下面一天一列的白卡是同一組，隔 s3。
+            // 沒資料的城市從空白開始，沒有剛排好的那一版；卡自己會看是不是出發前、這一版動過沒
+            VStack(alignment: .leading, spacing: T.Space.s3) {
+                if trip.hasPack {
+                    PlannedCard(trip: trip)
+                }
+                TripAllDays(trip: trip, today: today) { (d: Int) in
+                    // 天數那一排看得到就停在原位；整趟很長、捲下去才點的，捲回來才看得到那一天
+                    pickDay(d, jump: !tabsSeen)
+                }
+            }
+            .transition(.opacity)
+        } else {
+            dayBlock(trip, shown)
+                .id(dayKey(shown))
+                .transition(.opacity)
         }
     }
 
@@ -220,23 +256,25 @@ struct TripScreen: View {
         }
     }
 
-    /// 點了某一天（天數分頁、整趟的小卡、清單最後的「下一天」）：換成那一天，地圖和天數捲到頂
-    private func pickDay(_ d: Int) {
+    /// 點了某一天（天數分頁、整趟的小卡、清單最後的「下一天」）：換成那一天。
+    /// jump 是要不要把天數那一排捲到頂。點天數的不捲：手指還停在那一排，它一動第二下就點到別的東西
+    private func pickDay(_ d: Int, jump: Bool) {
         Haptic.select()
         withAnimation(Motion.transition) {
             showAll = false
             nav.tripDay = d
         }
-        jumpToPin()
+        if jump {
+            jumpToPin()
+        }
     }
 
-    /// 點了「整趟」
+    /// 點了「整趟」。天數那一排停在原位，同 pickDay
     private func pickAll() {
         Haptic.select()
         withAnimation(Motion.transition) {
             showAll = true
         }
-        jumpToPin()
     }
 
     /// 把地圖和天數那一塊捲到頂。Screen 看到 scrollTarget 變了才捲，所以捲完要清回 nil
@@ -335,7 +373,7 @@ struct TripScreen: View {
             }
             if d < trip.days {
                 TripNextDayRow(trip: trip, day: d) {
-                    pickDay(d + 1)
+                    pickDay(d + 1, jump: true)
                 }
             }
         }
@@ -401,8 +439,7 @@ struct TripScreen: View {
 
     /// 要先訂、還沒在「檢查這趟」標訂好的有幾站。旅途中不算已經過去的那幾天（用這趟的今天，假裝現在是第幾天時也對）。
     /// 剛排好那張卡還在的時候回 0：那張卡裡自己有一行要先訂，不另外放一條。
-    /// 那張卡片 5 起只放在整趟那一格；這一版還沒動過的這段時間，看一天時也不放這一條（天數切換才不會在兩格之間上下跳），
-    /// 那天的站自己有「要先訂」的小標
+    /// 那張卡片 5 起只放在整趟那一格；這一版還沒動過的這段時間，看一天時也不放這一條，那天的站自己有「要先訂」的小標
     private func unbookedCount(_ trip: Trip, _ phase: Phase) -> Int {
         var from: String? = nil
         switch phase {
@@ -416,24 +453,29 @@ struct TripScreen: View {
         return unbookedOf(trip, store.s.checks, today: from).count
     }
 
-    /// 地圖上面的幾條：過了期限要再查的事、要先訂還沒標訂好的（各一列能點的），再來是平常的我改過了。
-    /// 點了跳到準備分頁的檢查這趟，跟剛排好那張卡的「看要先訂的」、今日的「去檢查這趟」同一個去處（片 1 起檢查這趟住在準備）
+    /// 天數切換下面那一條：要先訂、還沒標訂好的有幾站。整趟和單天都在同一個位置。
+    /// 點了跳到準備分頁的檢查這趟，跟剛排好那張卡的「去看」、今日的「去檢查這趟」同一個去處（片 1 起檢查這趟住在準備）
+    @ViewBuilder
+    private func unbookedRow(_ trip: Trip, _ phase: Phase) -> some View {
+        let unbooked: Int = unbookedCount(trip, phase)
+        if unbooked > 0 {
+            TripNoteRow("\(unbooked) 站要先訂，還沒標訂好") {
+                nav.showPrep(.check)
+            }
+            .accessibilityIdentifier("trip-unbooked")
+        }
+    }
+
+    /// 天數切換上面的幾條：過了期限要再查的事（各一列能點的，點了到檢查這趟），再來是平常的我改過了。整趟和單天都一樣
     @ViewBuilder
     private func banners(_ trip: Trip, _ phase: Phase) -> some View {
         let late: [String] = phase == Phase.done || !trip.hasPack ? [] : lateCheckLines(trip.start, store.s.checks)
-        let unbooked: Int = unbookedCount(trip, phase)
-        if !late.isEmpty || unbooked > 0 {
+        if !late.isEmpty {
             VStack(alignment: .leading, spacing: T.Space.s2) {
                 ForEach(late, id: \.self) { (line: String) in
                     TripNoteRow(line, warn: true) {
                         nav.showPrep(.check)
                     }
-                }
-                if unbooked > 0 {
-                    TripNoteRow("\(unbooked) 站要先訂，還沒標訂好") {
-                        nav.showPrep(.check)
-                    }
-                    .accessibilityIdentifier("trip-unbooked")
                 }
             }
             .accessibilityElement(children: .contain)

@@ -69,8 +69,8 @@ private let SHARE_NEVER: [String] = [
 ]
 
 final class ShareTripTests: XCTestCase {
-    private func plan(_ t: Trip, stay: Bool = false) -> SharePlan {
-        return sharePlan(t, shareSettings(), made: "2026-12-23", withStay: stay)
+    private func plan(_ t: Trip, stay: Bool = false, checks: [String: Bool] = [:]) -> SharePlan {
+        return sharePlan(t, shareSettings(), made: "2026-12-23", withStay: stay, checks: checks)
     }
 
     /// 兩種檔案全部接在一起
@@ -206,7 +206,7 @@ final class ShareTripTests: XCTestCase {
 
     func test文字版_標記和寫法() {
         let text: String = sharePlanText(plan(shareTrip()))
-        XCTAssertTrue(text.hasPrefix("首爾 3 天　4/12（一）–4/14（三）\n"), text)
+        XCTAssertTrue(text.hasPrefix("首爾 3 天　4/12（一）到 4/14（三）\n"), text)
         XCTAssertTrue(text.contains("第 2 天 4/13（二）\n"), text)
         XCTAssertTrue(text.contains("AI 說的咖啡（AI 加的・未核對）"), text)
         XCTAssertTrue(text.contains("要訂的餐廳（要先訂）"), text)
@@ -231,6 +231,136 @@ final class ShareTripTests: XCTestCase {
             if case .stop(let s) = line, let id = s.place { got.append("\(s.day) \(id)") }
         }
         XCTAssertEqual(got, ["2 p0"])
+    }
+
+    /* ---------- 訂好的站自己記的時間 ---------- */
+
+    /// 第 2 天晚上「要訂的餐廳」記了 18:30，下午多一站昌德宮與後苑，記了 9:05
+    private func timedTrip() throws -> Trip {
+        var t: Trip = shareTrip()
+        t.slots[5].items[0].bookAt = "18:30"
+        let p: Place = try XCTUnwrap(PLACES.first { (x: Place) -> Bool in x.id == "p6" }, "資料包裡沒有 p6")
+        var garden: Stop = shareStop("p6", p.n, lat: p.lat, lng: p.lng)
+        garden.mine = nil
+        garden.bookAt = "9:05"
+        t.slots[4].rest = false
+        t.slots[4].items = [garden]
+        return t
+    }
+
+    private let marked: [String: Bool] = [bookKey("m2"): true, bookKey("p6"): true]
+
+    /// 同樣的日期、一站都沒有的一趟，當成旅伴的手機
+    private func friendState() -> AppState {
+        var t: Trip = shareTrip()
+        for i in t.slots.indices {
+            t.slots[i].items = []
+            t.slots[i].rest = false
+        }
+        var d: AppState = AppState()
+        d.trip = t
+        return d
+    }
+
+    func test訂的時間_三種都寫_寫明是傳的人記的() throws {
+        let p: SharePlan = plan(try timedTrip(), checks: marked)
+        let day: [ShareStop] = stops(p.days[1])
+        XCTAssertEqual(day.map { (s: ShareStop) -> String? in s.bookAt }, [nil, nil, "9:05", "18:30"])
+        XCTAssertTrue(sharePlanHtml(p).contains("訂的時間 18:30，傳的人自己記的"))
+        XCTAssertTrue(bigPrintHtml(p)[1].contains("訂的時間 18:30，傳的人自己記的"))
+        let text: String = sharePlanText(p)
+        XCTAssertTrue(text.contains("要訂的餐廳（要先訂・訂的時間 18:30 是傳的人自己記的）"), text)
+    }
+
+    func test訂的時間_沒標訂好或沒填就不寫() throws {
+        let timed: Trip = try timedTrip()
+        var pulled: Trip = timed
+        for si in pulled.slots.indices {
+            for ii in pulled.slots[si].items.indices { pulled.slots[si].items[ii].status = .pulled }
+        }
+        // 沒標訂好、標了但沒填時間、已經去過了
+        for p in [plan(timed), plan(shareTrip(), checks: marked), plan(pulled, checks: marked)] {
+            let all: String = files(p) + sharePlanText(p)
+            for word in ["訂的時間", "18:30", "9:05"] { XCTAssertFalse(all.contains(word), word) }
+        }
+        XCTAssertTrue(sharePlanText(plan(shareTrip(), checks: marked)).contains("要訂的餐廳（要先訂）"))
+    }
+
+    func test訂的時間_藏起來的住處不寫() {
+        var t: Trip = shareTrip()
+        var hotel: Stop = shareStop("m9", "秘密旅館", lat: 37.5501, lng: 126.9402)
+        hotel.b = true
+        hotel.bookAt = "15:00"
+        t.slots[5].items.append(hotel)
+        let on: [String: Bool] = [bookKey("m9"): true]
+        let off: SharePlan = plan(t, checks: on)
+        XCTAssertFalse((files(off) + sharePlanText(off)).contains("15:00"))
+        XCTAssertTrue(sharePlanText(plan(t, stay: true, checks: on)).contains("15:00"))
+    }
+
+    /// 舊版 app 靠「要先訂」把整個括號拿掉；有這些分隔的字會把站名切壞
+    func test訂的時間_標記舊版讀得過去() {
+        let mark: String = shareBookMark("18:30")
+        XCTAssertTrue(mark.hasPrefix("（要先訂"))
+        XCTAssertFalse(mark.hasSuffix("18:30）"), "時間在最後會被舊版當成那一站的時刻")
+        for ch in ["，", ",", "、", "；", ";", "：", "。", "→", "｜"] { XCTAssertFalse(mark.contains(ch), ch) }
+    }
+
+    func test訂的時間_傳出去貼回來再傳一次都還在() throws {
+        let text: String = sharePlanText(plan(try timedTrip(), checks: marked))
+        let r: PasteRead = readPaste(text, start: "2027-04-12", days: 3)
+        var d: AppState = friendState()
+        let done: [PasteDone] = pasteRun(&d, pasteChosen(r.lines, [:]))
+        let dinner: PasteDone = try XCTUnwrap(done.first { (x: PasteDone) -> Bool in x.stop.name == "要訂的餐廳" }, text)
+        XCTAssertEqual(dinner.stop.bookAt, "18:30")
+        XCTAssertNil(dinner.stop.clock, "訂的時間不接在站名後面")
+        XCTAssertEqual(pasteBookLine(dinner), "傳的人自己記的時間 18:30，你標訂好了才會顯示")
+
+        let items: [Stop] = allItems(try XCTUnwrap(d.trip)).map { (x: Found) -> Stop in x.it }
+        let mine: Stop = try XCTUnwrap(items.first { (it: Stop) -> Bool in it.n == "要訂的餐廳" })
+        let garden: Stop = try XCTUnwrap(items.first { (it: Stop) -> Bool in it.id == "p6" })
+        XCTAssertEqual(mine.bookAt, "18:30")
+        XCTAssertEqual(garden.bookAt, "9:05")
+        XCTAssertNil(bookedAt(mine, d.checks), "不替旅伴標訂好了")
+        for it in [mine, garden] { d.checks[bookKey(it.id)] = true }
+        XCTAssertEqual(bookedAt(mine, d.checks), "18:30")
+
+        let again: String = sharePlanText(plan(try XCTUnwrap(d.trip), checks: d.checks))
+        XCTAssertTrue(again.contains("要訂的餐廳" + shareBookMark("18:30")), again)
+        XCTAssertTrue(again.contains(garden.n + shareBookMark("9:05")), again)
+    }
+
+    /// 0.12 以前傳的：日期中間是「–」，只有（要先訂）
+    func test訂的時間_舊版傳的還讀得到() throws {
+        let old: String = """
+            首爾 3 天　4/12（一）–4/14（三）
+
+            第 2 天 4/13（二）
+              上午：景福宮（那時候不開）
+              下午：空的
+              晚上：要訂的餐廳（要先訂）、AI 說的咖啡（AI 加的・未核對）
+            """
+        let r: PasteRead = readPaste(old, start: "2027-04-12", days: 3)
+        let got: [PasteStop] = pasteChosen(r.lines, [:]).map { (x: PastePick) -> PasteStop in x.stop }
+        XCTAssertEqual(got.map { (s: PasteStop) -> String in s.name }, ["景福宮", "要訂的餐廳", "AI 說的咖啡"])
+        XCTAssertTrue(got.allSatisfy { (s: PasteStop) -> Bool in s.bookAt == nil && s.day == 2 })
+    }
+
+    func test訂的時間_放不進去的先講() throws {
+        let far: String = "首爾 5 天　4/12（一）到 4/16（五）\n\n第 5 天\n  晚上：要訂的餐廳" + shareBookMark("18:30")
+        var d: AppState = friendState()
+        let late: [PasteDone] = pasteRun(&d, pasteChosen(readPaste(far, start: "2027-04-12", days: 3).lines, [:]))
+        XCTAssertEqual(late.map { (x: PasteDone) -> PasteSpot in x.spot }, [.pool])
+        XCTAssertEqual(late.compactMap(pasteBookLine), ["傳的人自己記的時間 18:30 不會留，這份清單只記名字"])
+
+        // 本來就有同一站：原本記的時間不動
+        var own: AppState = AppState()
+        own.trip = try timedTrip()
+        own.trip?.slots[5].items[0].bookAt = "20:00"
+        let same: String = "第 2 天\n晚上：要訂的餐廳" + shareBookMark("18:30")
+        let dup: [PasteDone] = pasteRun(&own, pasteChosen(readPaste(same, start: "2027-04-12", days: 3).lines, [:]))
+        XCTAssertEqual(dup.compactMap(pasteBookLine), ["傳的人自己記的時間 18:30 不會放進去，這站照你原本的"])
+        XCTAssertEqual(own.trip?.slots[5].items[0].bookAt, "20:00")
     }
 
     /* ---------- 網頁 ---------- */

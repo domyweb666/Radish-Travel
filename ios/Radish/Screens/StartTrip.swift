@@ -10,7 +10,7 @@
 // 沒接 AI、手機也聽不懂的時候不跳半頁，那句先存著，剛排好那張卡上有一行講。
 // 填到一半的（含走到第幾步）放在 AppStore.startDraft，切分頁、按返回再回來都還在。
 // 片 12（2026-12-24）起第三步是選牌（Screens/CardPickStep.swift，規則在 RadishCore/CardDeal.swift）：五輪，發三張留一張，
-// 隨時可以「不選了，直接排」，已經留的照樣排進去。跟誰去、步調、吃那三組膠囊的版本留著（styleStep），用 startCardsOn 切。
+// 隨時可以「不選了，直接排」，已經留的照樣排進去。左上角的返回先退回上一輪，退到第一輪再按才回第二步（2026-12-25）。跟誰去、步調、吃那三組膠囊的版本留著（styleStep），用 startCardsOn 切。
 // 選到一半的另外存一份進存檔（AppState.startCards），app 被關掉再開也接得上（resumeCards）。
 // 對應 mobile/src/screens/StartTrip.tsx。
 import SwiftUI
@@ -251,10 +251,24 @@ struct StartTrip: View {
         return { back() }
     }
 
+    /// 選牌時先退回上一輪，那一輪留的收回來重選；沒有上一輪了才回第二步
     private func back() {
         Haptic.select()
         nagged = false
+        if canBackRound {
+            let rules: CardRules = cardRules
+            editCards { (d: inout CardDeal) -> Void in
+                _ = cardBack(&d, rules, cardRoll)
+            }
+            UIAccessibility.post(notification: .announcement, argument: cardTitle(store.startDraft.cards))
+            return
+        }
         store.startDraft.step = max(1, step - 1)
+    }
+
+    /// 現在按返回是退一輪，不是退一步
+    private var canBackRound: Bool {
+        return onCards(step) && store.startDraft.cards?.canBack == true
     }
 
     /// 下一步。這一步還有沒選的就不走，講缺什麼
@@ -661,7 +675,7 @@ struct StartTrip: View {
         StartStepShell(
             step: now, count: stepCount, title: title(now), note: note(now), aside: onCards(now) ? cardLeft(store.startDraft.cards) : nil,
             page: onCards(now) ? (store.startDraft.cards?.round ?? 0) : 0, onBack: backAction(now),
-            scrollTo: scrollTarget
+            backLabel: canBackRound ? "回上一輪" : "回上一步", scrollTo: scrollTarget
         ) {
             stepContent(now)
         } bar: {
@@ -698,7 +712,7 @@ struct StartTrip: View {
         case 1:
             datesStep
         case 2:
-            formPart(.basics)
+            formParts(TRIP_FORM_BASICS)
         default:
             if cardsOn {
                 cardsStep
@@ -708,17 +722,17 @@ struct StartTrip: View {
         }
     }
 
-    /// 表單的一段（欄位在 TripForm.swift）
-    private func formPart(_ part: TripFormPart) -> some View {
+    /// 表單的幾段（欄位在 TripForm.swift）
+    private func formParts(_ parts: Set<TripFormPart>) -> some View {
         return TripForm(
             value: formBinding, minStart: store.today, fallbackBase: store.s.settings.base,
-            starting: true, first: first, parts: [part])
+            starting: true, first: first, parts: parts)
     }
 
     /// 第一步：去哪、月曆。最下面是不常用的兩顆（拿回剛剛那一趟、回原本那一趟）
     private var datesStep: some View {
         VStack(alignment: .leading, spacing: T.Space.s5) {
-            formPart(.dates)
+            formParts([.dates])
             extras
         }
     }
@@ -756,7 +770,7 @@ struct StartTrip: View {
     private var styleStep: some View {
         VStack(alignment: .leading, spacing: T.Space.s5) {
             wantedNote
-            formPart(.style)
+            formParts([.style])
             if first {
                 paceGroup
                 leanGroup
@@ -924,10 +938,10 @@ struct StartTrip: View {
         if let back = store.s.shelf.first {
             let backId: String = back.id
             DomyButton(
-                "不排了，回 \(shortDay(back.trip)) 那趟",
+                "回到 \(shortDay(back.trip)) 那趟",
                 variant: .plain,
                 fullWidth: true,
-                label: "不排了，回「\(tripTitle(back.trip))・\(fmtDay(back.trip.start))出發」"
+                label: "回到「\(tripTitle(back.trip))・\(fmtDay(back.trip.start))出發」"
             ) {
                 store.act(undoable: true) { (d: inout AppState) -> String? in
                     return openShelved(&d, backId)

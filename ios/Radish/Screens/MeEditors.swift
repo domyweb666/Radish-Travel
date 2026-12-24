@@ -68,7 +68,7 @@ enum MeOptions {
 
     static let stays: [MeOpt<StayKind>] = StayKind.allCases.map { (k: StayKind) -> MeOpt<StayKind> in
         let text: StayText = STAY[need: k]
-        return MeOpt<StayKind>(k, text.label, note: "一晚大約 \(money(text.perNight))（粗估）")
+        return MeOpt<StayKind>(k, text.label, note: "一晚大約 \(money(text.perNight))（估）")
     }
 
     static let budget: [MeOpt<Double>] = {
@@ -229,7 +229,7 @@ struct MeEditorSheet: View {
         case .stay:
             MePickSheet<StayKind>(
                 "住宿偏好", options: MeOptions.stays, value: st.stay,
-                footer: "手機自己排的行程不看這個。它拿來估住宿花費；接了 AI 的話，問住哪裡時也照這個推薦。一晚多少是粗估，沒核對。",
+                footer: "手機自己排的行程不看這個。它拿來估住宿花費；接了 AI 的話，問住哪裡時也照這個推薦。一晚多少是估的，沒核對。",
                 onPick: { (v: StayKind) in store.setSettings { (s: inout Settings) in s.stay = v } },
                 onClose: close)
         case .budget:

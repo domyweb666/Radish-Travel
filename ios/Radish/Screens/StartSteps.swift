@@ -27,8 +27,9 @@ struct StartDots: View {
     }
 }
 
-/// 左上角的返回：白底圓鈕，回上一步。上一步選的都還在
+/// 左上角的返回：白底圓鈕，回上一步。上一步選的都還在。選牌時退的是一輪，念的字由外面給
 struct StartBackButton: View {
+    var label: String = "回上一步"
     let action: () -> Void
 
     var body: some View {
@@ -42,7 +43,7 @@ struct StartBackButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
-        .accessibilityLabel("回上一步")
+        .accessibilityLabel(label)
         .accessibilityIdentifier("start-back")
     }
 }
@@ -109,6 +110,8 @@ struct StartStepShell<Content: View, Bar: View>: View {
     /// 同一步裡換了一頁（選牌的下一輪）也要捲回最上面
     var page: Int
     var onBack: (() -> Void)?
+    /// 返回鈕念什麼
+    var backLabel: String
     /// 設了就捲到那個 id（還沒選的那一格）。捲完自己不會清掉，要呼叫的人清
     var scrollTo: String?
     @ViewBuilder var content: Content
@@ -119,7 +122,7 @@ struct StartStepShell<Content: View, Bar: View>: View {
 
     init(
         step: Int, count: Int, title: String, note: String, aside: String? = nil, page: Int = 0,
-        onBack: (() -> Void)? = nil, scrollTo: String? = nil,
+        onBack: (() -> Void)? = nil, backLabel: String = "回上一步", scrollTo: String? = nil,
         @ViewBuilder content: () -> Content, @ViewBuilder bar: () -> Bar
     ) {
         self.step = step
@@ -129,6 +132,7 @@ struct StartStepShell<Content: View, Bar: View>: View {
         self.aside = aside
         self.page = page
         self.onBack = onBack
+        self.backLabel = backLabel
         self.scrollTo = scrollTo
         self.content = content()
         self.bar = bar()
@@ -189,7 +193,7 @@ struct StartStepShell<Content: View, Bar: View>: View {
         VStack(alignment: .leading, spacing: T.Space.s3) {
             HStack(spacing: T.Space.s3) {
                 if let onBack {
-                    StartBackButton(action: onBack)
+                    StartBackButton(label: backLabel, action: onBack)
                 }
                 StartDots(step: step, count: count)
                 Spacer(minLength: 0)

@@ -32,7 +32,9 @@ struct TripSettingsSheet: View {
     /// 半頁的標題：只開一段就寫那一段是什麼
     private var title: String {
         if only(.dates) { return "日期" }
-        if only(.basics) { return "住的地方、幾個人" }
+        if only(.ends) { return "幾點到、幾點走" }
+        if only(.stay) { return "住的地方" }
+        if only(.people) { return "幾個人" }
         if only(.style) { return "想怎麼玩" }
         if only(.look) { return "名字和封面" }
         return "這趟的設定"
@@ -216,8 +218,8 @@ struct TripSettingsSheet: View {
             }
             TripForm(value: binding, minStart: minStart, fallbackBase: store.s.settings.base, parts: parts)
             if only(.dates) {
-                // 幾點到、幾點走跟住的地方放在同一段，只開日期這一段時看不到，講一聲在哪裡改
-                DomyText("第一天幾點到、最後一天幾點走，在「住的地方」那一列改。", .footnote, tone: .secondary)
+                // 幾點到、幾點走自己一列，只開日期這一段時看不到，講一聲在哪裡改
+                DomyText("第一天幾點到、最後一天幾點走，在「幾點到、幾點走」那一列改。", .footnote, tone: .secondary)
                     .accessibilityIdentifier("settings-ends-where")
             }
             notice(form, trip, moved)

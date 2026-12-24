@@ -2,7 +2,7 @@
 // 從這趟一站的列右邊的「⋯」、長按那一列打開：sheets.open(.stopMenu(id:))。片 7 的一站頁右上角、片 8 的下一站卡也開這一張。
 // 白卡四列：換一個、移到別天或別的時段、訂好了（要先訂的站才有）、鎖住的開關；下面另一張卡「這站不去」。
 // 每一列叫的都是原本就有的東西，動作照舊走 store.act(undoable: true)：
-// 換一個 → StopSwapSheet（包 StopSwapPane）、移動 → MoveSheet、鎖住 → StopLockRow、不去 → StopDropSheet（包 StopDropPane）。
+// 換一個 → StopSwapSheet（包 StopSwapPane，這一帶沒有牌時是 StopSwapElsePane）、移動 → MoveSheet、鎖住 → StopLockRow、不去 → StopDropSheet（包 StopDropPane）。
 // 訂好的站可以記自己訂的時間（BookTimeSheet）：自己打的、選填，只拿來顯示，不拿去排順序，也不算趕不趕得上。
 // 別的城市（trip.hasPack 是 false）沒有別的可以換，沒有「換一個」那一列。
 import SwiftUI
@@ -223,6 +223,7 @@ struct StopMenuSheet: View {
 // MARK: - 換一個
 
 /// 換一個（半頁）。裡面是 StopSwapPane 的三張牌（片 10）：選一張、按「換成這張」才會叫到下面的 swap。
+/// 這一帶和隔壁一張都發不出來的，改放 StopSwapElsePane：講為什麼沒有，下面一顆「看別帶的」。
 /// 外面一律用 sheets.open(.stopSwap(id:)) 打開
 struct StopSwapSheet: View {
     @Environment(AppStore.self) private var store
@@ -243,13 +244,26 @@ struct StopSwapSheet: View {
 
     var body: some View {
         if let live {
-            StopSwapPane(
-                it: live.found.it, trip: live.trip,
-                onPick: { (place: Place) -> Void in swap(live, place) },
-                onClose: { sheets.close() })
+            if noneNear(live) {
+                StopSwapElsePane(
+                    it: live.found.it, trip: live.trip,
+                    onPick: { (place: Place) -> Void in swap(live, place) },
+                    onClose: { sheets.close() })
+            } else {
+                StopSwapPane(
+                    it: live.found.it, trip: live.trip,
+                    onPick: { (place: Place) -> Void in swap(live, place) },
+                    onClose: { sheets.close() })
+            }
         } else {
             StopSheetGone(title: "換一個")
         }
+    }
+
+    /// 這一帶和隔壁沒有可以換的。換過三輪的不算：那是不能再換了，照舊由 StopSwapPane 講
+    private func noneNear(_ at: StopFreeze) -> Bool {
+        let it: Stop = at.found.it
+        return it.swaps < 3 && alternativesAll(at.trip, store.s.settings, it).isEmpty
     }
 
     /// 換成選中的那一張。換完這一站的代號會變。能復原（提示條和這趟標題旁的「復原」）
@@ -266,6 +280,148 @@ struct StopSwapSheet: View {
             return err ?? "「\(name)」換成「\(p.n)」了。"
         }
         sheets.close()
+    }
+}
+
+/// 這一帶沒有可以換的：照實講原因，按「看別帶的」才發別的區的牌（2026-12-25 多米定）。別帶也沒有就只講，不放按鈕。
+/// 牌、按鈕和識別碼跟 StopSwapPane 同一套；每張都寫離上一站多久，不藏遠近
+private struct StopSwapElsePane: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// 按過「看別帶的」了
+    @State private var opened: Bool = false
+    /// 前面已經發過幾張
+    @State private var dealt: Int = 0
+    /// 自己點的那一張。還沒點、或不在這一手裡，選中的就是這一手第一張
+    @State private var picked: String? = nil
+    let it: Stop
+    let trip: Trip
+    let onPick: (Place) -> Void
+    let onClose: () -> Void
+
+    init(it: Stop, trip: Trip, onPick: @escaping (Place) -> Void, onClose: @escaping () -> Void) {
+        self.it = it
+        self.trip = trip
+        self.onPick = onPick
+        self.onClose = onClose
+    }
+
+    private var detents: Set<PresentationDetent> {
+        if typeSize.isAccessibilitySize { return [.large] }
+        return [.fraction(0.74), .large]  // domy-ignore: 跟 StopSwapPane 一樣高，發牌之後半頁不會跳
+    }
+
+    var body: some View {
+        let all: [Place] = alternativesElsewhere(trip, store.s.settings, it)
+        // 發過頭了（候選在半頁開著的時候變少）就從頭發，不留一手空的
+        let skip: Int = dealt < all.count ? dealt : 0
+        let hand: [Place] = Array(all.dropFirst(skip).prefix(SWAP_HAND))
+        let chosen: Place? = hand.first(where: { (p: Place) -> Bool in p.id == picked }) ?? hand.first
+        SheetScaffold("換掉\(it.n)", onClose: onClose) {
+            if opened, let chosen {
+                DomyText(whenLine, .subheadline, tone: .secondary)
+                    .accessibilityIdentifier("stop-swap-when")
+                PlaceCardHand(hand, selected: chosen.id, idPrefix: "stop-swap") { (p: Place) -> Void in
+                    Haptic.select()
+                    picked = p.id
+                }
+                infoCard(chosen)
+                VStack(spacing: T.Space.s1) {
+                    DomyButton("換成這張", fullWidth: true) {
+                        onPick(chosen)
+                    }
+                    .accessibilityIdentifier("stop-swap-confirm")
+                    moreControl(total: all.count, skip: skip, shown: hand.count)
+                    DomyText(undoLine, .footnote, tone: .secondary, align: .center)
+                        .frame(maxWidth: .infinity)
+                }
+            } else {
+                Card {
+                    DomyText(swapNoneText(trip, store.s.settings, it))
+                }
+                .accessibilityIdentifier("stop-swap-none")
+                if !all.isEmpty {
+                    DomyButton("看別帶的", fullWidth: true) {
+                        withAnimation(Motion.change) {
+                            opened = true
+                        }
+                    }
+                    .accessibilityIdentifier("stop-swap-else")
+                }
+            }
+        }
+        .presentationDetents(detents)
+    }
+
+    /// 標題下面那一行：先講這幾張不在這一帶
+    private var whenLine: String {
+        let how: String = "這幾張不在這一帶，也不在隔壁"
+        guard let at = findItem(trip, it.id)?.s else { return how }
+        return "第 \(at.day) 天\(PART[need: at.part])・\(how)"
+    }
+
+    private var undoLine: String {
+        return it.swaps == 2 ? "換了可以復原。一站最多換三輪，這是最後一輪。" : "換了可以復原"
+    }
+
+    /// 後面還有牌就再發一手；沒有了照實講，發過不只一手的給一顆從頭再看
+    @ViewBuilder
+    private func moreControl(total: Int, skip: Int, shown: Int) -> some View {
+        let left: Int = total - skip - shown
+        if left > 0 {
+            DomyButton("都不要，再發\(cardCount(min(left, SWAP_HAND)))張", variant: .plain, fullWidth: true) {
+                deal(skip + shown)
+            }
+            .accessibilityIdentifier("stop-swap-more")
+        } else {
+            DomyText(
+                skip > 0 ? "\(total) 張都發完了，沒有別的了。" : "可以換的就這 \(total) 張，沒有別的了。",
+                .subheadline, tone: .secondary, align: .center
+            )
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, T.Space.s2)
+            .accessibilityIdentifier("stop-swap-end")
+            if skip > 0 {
+                DomyButton("從第一張再看一次", variant: .plain, fullWidth: true) {
+                    deal(0)
+                }
+                .accessibilityIdentifier("stop-swap-again")
+            }
+        }
+    }
+
+    private func deal(_ from: Int) {
+        withAnimation(Motion.change) {
+            dealt = from
+            picked = nil
+        }
+    }
+
+    /// 選中那張牌的說明：全名、離上一站多久、在哪一帶和停留多久
+    private func infoCard(_ p: Place) -> some View {
+        return Card {
+            VStack(alignment: .leading, spacing: T.Space.s1) {
+                DomyText(p.n, .headline)
+                if let way = swapFromPrev(trip, store.s.settings, it.id, p) {
+                    DomyText(way, .subheadline)
+                }
+                DomyText(detail(p), .subheadline, tone: .secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("stop-swap-info")
+    }
+
+    /// 只寫資料裡有的，沒標要先訂的不寫成不用先訂
+    private func detail(_ p: Place) -> String {
+        var out: String = "在\(AREA[need: p.a])，建議停留\(suggestedStay(p))（估）。"
+        if p.b == true {
+            out += "要先訂。"
+        }
+        if let fee = p.fee, fee != 0 {
+            out += "花費約 " + money(fee) + "（估）。"
+        }
+        return out
     }
 }
 

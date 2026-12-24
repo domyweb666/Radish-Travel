@@ -397,4 +397,30 @@ final class TodayPageUITests: SceneUITestCase {
         pause()
         shot("晚上-今晚")
     }
+
+    /* ---------- 回來之後 ---------- */
+
+    /// 整趟一站都沒標：照實說，放一顆去補標到這趟。有標過的（場景 done）維持原本那一句和看這趟去過的站
+    func test19回來後_一站都沒標可以去補標() {
+        openScene("ready-done")
+        openTab("today")
+        XCTAssertTrue(see("today-unmarked").label.contains("還沒有標去過的站"), byId("today-unmarked").label)
+        XCTAssertFalse(isThere("today-visited"), "一站都沒標，不該有看這趟去過的站")
+        XCTAssertFalse(hasText("都收在這一趟裡"), "一站都沒標，不該說去過的站都收好了")
+        XCTAssertEqual(see("today-mark").label, "去補標")
+        pause()
+        shot("回來後-一站都沒標")
+        tapId("today-mark")
+        XCTAssertTrue(waitUntil(timeout: 10) { self.tabButton("trip").isSelected }, "按了去補標，沒有切到這趟")
+        see("day-head-1")
+        pause()
+        shot("回來後-去補標到這趟")
+
+        openScene("done")
+        openTab("today")
+        see("today-visited")
+        XCTAssertFalse(isThere("today-mark"), "標過去過的，不該再叫他去補標")
+        XCTAssertFalse(isThere("today-unmarked"), "標過去過的，不該說還沒有標")
+        XCTAssertTrue(hasText("去過的站和照片都收在這一趟裡"), "標過去過的，那一句要照舊")
+    }
 }

@@ -31,7 +31,7 @@ extension DomyTheme {
 enum C {
     private static let theme = DomyTheme.radish
     static let canvas = theme.canvas
-    static let accent = theme.accent  // 主要按鈕底、開關啟用、選取圖示、進度
+    static let accent = theme.accent  // 主要按鈕底、選取圖示、進度
     static let onAccent = theme.onAccent  // 壓在 accent 上的字與圖示
     static let strong = theme.strong  // 產品色的文字、連結
     static let soft = theme.soft  // 選取中的分頁、選取列、選項膠囊的底
@@ -47,6 +47,15 @@ enum C {
     /// 淺色對白卡 3.88:1、對畫布 3.53:1，六種底上最低 3.10（改版研究 2026-11-28 第 9 項，多米 2026-12-09 點頭）。
     /// 只有這款 App 用，先不進套件。fieldBorder（#D8D3C8）對白卡只有 1.5:1，留給不能按的分隔
     static let controlBorder = Color(domyLight: 0x85817A, domyDark: 0x7C7872)
+    /// 列最右邊的箭頭（「這列可以點」）。淺色照畫面規格的灰，對白卡 3.88:1、對畫布 3.53:1；
+    /// 深色對卡片 4.95:1，按下的灰底上 4.06:1（原本借 textTertiary，淺色 2.57、深色 2.84，看不清楚）
+    static let chevron = Color(domyLight: 0x85817A, domyDark: 0x8E8A83)
+    /// 選到的實心黑底：月曆的出發日和回來那天。深色時反過來變淺底，字用 onInk，15.63:1
+    static let ink = DomyTokens.Neutral.textPrimary
+    static let onInk = DomyTokens.Neutral.surface
+    /// 開關打開的底。系統開關的圓鈕固定是白的，深色不能跟著 ink 變淺（圓鈕會不見），所以用中間的灰：
+    /// 對白圓鈕 3.44:1、對卡片 4.95:1、對關著的底約 3.4:1
+    static let switchOn = Color(domyLight: 0x1D1D1F, domyDark: 0x8E8A83)
     /// 分段切換選中那一格的底（LocalKit 的 Segmented）。深色時 surface 跟外面那一條 surfaceMuted 太接近，看不出選了哪段，
     /// 所以另外給一個代號：淺色白、深色跟系統分段控制選中的灰一樣。只有這款 App 用，先不進套件
     static let segmentOn = Color(domyLight: 0xFFFFFF, domyDark: 0x48484A)

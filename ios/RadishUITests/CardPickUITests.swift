@@ -79,6 +79,14 @@ final class CardPickUITests: SceneUITestCase {
 
     /* ---------- 走法 ---------- */
 
+    /// 按左上角的返回退一輪，等回到第 round 輪。退到第一輪之後再按才回第二步，那一下用 startBack(to: 2)
+    private func roundBack(to round: Int, file: StaticString = #filePath, line: UInt = #line) {
+        tapId("start-back", file: file, line: line)
+        seeRound(round, file: file, line: line)
+        seeStartStep(3, file: file, line: line)
+        pause()
+    }
+
     /// 開場景，等停在第三步的第 round 輪
     private func openCards(
         _ scene: String, round: Int, _ extra: [String] = [], file: StaticString = #filePath, line: UInt = #line
@@ -214,6 +222,14 @@ final class CardPickUITests: SceneUITestCase {
         XCTAssertFalse(spots.contains { (x: Spot) -> Bool in x.now }, "選完了，不該還有正在選的")
         shot("選完五輪")
 
+        // 選完了按返回：退回第五輪，三張和留的那張都還在，再留一次
+        roundBack(to: 5)
+        XCTAssertFalse(isThere("start-go"), "退回第五輪了，不該還有幫我排")
+        XCTAssertEqual(keptNames().count, 4, byId("card-grid").label)
+        XCTAssertTrue(byId("card-pick-\(kept[4].id)").isSelected, "退回第五輪，選中的不是原本留的那張")
+        XCTAssertEqual(keep((5 - 1) % 3).id, kept[4].id, "退回第五輪，三張的順序變了")
+        see("start-go")
+
         tapStartBar("start-go")
         seePlanned(5)
         see("planned-card")
@@ -273,13 +289,18 @@ final class CardPickUITests: SceneUITestCase {
 
     /* ---------- 選到一半離開 ---------- */
 
-    func test04選到一半_切分頁和返回改日期都還在() {
+    func test04選到一半_切分頁還在_一輪一輪退回去改日期() {
         openScene("start")
         seeStartStep(1)
         fillStart(from: 3, to: 7)
         seeRound(1)
         pause()
-        let kept: [(id: String, name: String)] = [keep(), keep()]
+        let firstHand: [String] = hand()
+        let one: (id: String, name: String) = keep()
+        seeRound(2)
+        let secondHand: [String] = hand()
+        let two: (id: String, name: String) = keep(1)
+        let kept: [(id: String, name: String)] = [one, two]
         let names: [String] = kept.map { (x: (id: String, name: String)) -> String in x.name }
         seeRound(3)
         let cards: [String] = hand()
@@ -292,17 +313,26 @@ final class CardPickUITests: SceneUITestCase {
         XCTAssertEqual(keptNames(), names, "切分頁回來，留的不見了")
         XCTAssertEqual(hand(), cards, "切分頁回來，牌被重發了")
 
-        // 回到第一步再前進，什麼都沒改：同一手牌
+        // 返回先退回上一輪：原本的三張和留的那一張都還在
+        roundBack(to: 2)
+        XCTAssertEqual(hand(), secondHand, "退回第二輪，不是原本那三張")
+        XCTAssertTrue(byId("card-pick-\(two.id)").isSelected, "退回第二輪，選中的不是留過的那張")
+        XCTAssertEqual(keptNames(), [one.name], "退回第二輪，第二輪留的還在格子表上")
+        shot("退回第二輪")
+        roundBack(to: 1)
+        XCTAssertEqual(hand(), firstHand, "退回第一輪，不是原本那三張")
+        XCTAssertEqual(keptNames(), [], "退回第一輪，還有留下來的")
+
+        // 退到第一輪再按才回第二步；什麼都沒改再前進，同一手牌
         startBack(to: 2)
         startBack(to: 1)
         XCTAssertTrue(see("trip-range").label.contains("共 5 天"), byId("trip-range").label)
         startNext(to: 2)
         startNext(to: 3)
-        seeRound(3)
-        XCTAssertEqual(keptNames(), names, "返回再前進，留的不見了")
-        XCTAssertEqual(hand(), cards, "條件沒變，牌不該重發")
+        seeRound(1)
+        XCTAssertEqual(hand(), firstHand, "條件沒變，牌不該重發")
 
-        // 改成六天：留的還在，接著第三輪選。手上的牌不一定同一手，不比
+        // 改成六天：從第一輪選。手上的牌不一定同一手，不比
         startBack(to: 2)
         startBack(to: 1)
         tapDay(dayISO(3))
@@ -311,21 +341,50 @@ final class CardPickUITests: SceneUITestCase {
         XCTAssertTrue(longer, "日期沒改成六天：\(byId("trip-range").label)")
         startNext(to: 2)
         startNext(to: 3)
-        seeRound(3)
-        XCTAssertEqual(keptNames(), names, "改了日期，留的不見了")
-        XCTAssertFalse(isThere("card-out"), "多一天，留的不該排不進去")
+        seeRound(1)
         pause()
-        shot("改成六天-留的還在")
-        let spots: [Spot] = grid()
+        let again: [(id: String, name: String)] = [keep()]
+        seeRound(2)
+        pause()
+        shot("改成六天-第二輪")
+        let spots: [Spot] = grid().filter { (x: Spot) -> Bool in !x.now }
         skipCards()
         seePlanned(6)
-        mustBeThere(kept, spots)
+        mustBeThere(again, spots)
+    }
+
+    /// 留錯了：退回上一輪改留另一張，接著選。原本留的那張不在格子表、也不會排進去
+    func test11留錯了_退回上一輪改留另一張() {
+        openCards("cards", round: 1)
+        let first: (id: String, name: String) = keep()
+        seeRound(2)
+        let wrong: (id: String, name: String) = keep()
+        seeRound(3)
+        roundBack(to: 2)
+        XCTAssertEqual(byId("start-back").label, "回上一輪")
+        XCTAssertTrue(byId("card-pick-\(wrong.id)").isSelected, "退回來，選中的不是留過的那張")
+        let right: (id: String, name: String) = keep(1)
+        XCTAssertNotEqual(right.id, wrong.id)
+        seeRound(3)
+        XCTAssertEqual(keptNames(), [first.name, right.name], "格子表上留的不對")
+        XCTAssertFalse(hand().contains("card-pick-\(wrong.id)"), "改掉的那張又發出來")
+        pause()
+        shot("改留另一張")
+        let spots: [Spot] = grid().filter { (x: Spot) -> Bool in !x.now }
+        skipCards()
+        seePlanned(5)
+        mustBeThere([first, right], spots)
+        for day in 1...5 {
+            if !isThere("day-head-\(day)") { showDay(day) }
+            XCTAssertFalse(isThere("stop-row-\(wrong.id)"), "改掉的「\(wrong.name)」排進第 \(day) 天")
+        }
     }
 
     /// 場景寫的存檔停在第三輪，這裡多留一張再關：重開接在第四輪，才是 app 自己存的
     func test05選到一半_關掉重開還在() {
         openCards("cards-half", round: 3)
         XCTAssertEqual(keptNames().count, 2, byId("card-grid").label)
+        let third: [String] = hand()
         _ = keep()
         seeRound(4)
         let names: [String] = keptNames()
@@ -343,6 +402,12 @@ final class CardPickUITests: SceneUITestCase {
         XCTAssertEqual(keptNames(), names, "重開之後，留的不見了")
         XCTAssertEqual(hand(), cards, "重開之後，牌被重發了")
         shot("重開之後接著選")
+        // 前面幾輪也存著，退得回去
+        roundBack(to: 3)
+        XCTAssertEqual(hand(), third, "重開之後退回第三輪，不是原本那三張")
+        XCTAssertEqual(keptNames(), Array(names.prefix(2)))
+        roundBack(to: 2)
+        roundBack(to: 1)
         // 前兩步填的也帶回來了
         startBack(to: 2)
         for id in ["arrive-am", "leave-pm", "base-C", "people-2"] {

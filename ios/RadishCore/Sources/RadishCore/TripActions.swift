@@ -584,16 +584,16 @@ func wishLine(_ t: Trip, _ chat: [ChatMsg], _ busy: Bool, canSend: Bool = true) 
     case .empty:
         return nil
     case .held:
-        if !canSend { return "沒接 AI，你寫的\(q)先存著，行程沒有照它改。" }
-        return "你寫的\(q)還沒有送給 AI，行程沒有照它改。那句在「問 AI 旅程」的輸入框，隨時可以送。"
+        if !canSend { return "沒接 AI，你寫的\(q)先存著，這趟沒有照它改。" }
+        return "你寫的\(q)還沒有送給 AI，這趟沒有照它改。那句在「問 AI 旅程」的輸入框，隨時可以送。"
     case .removed:
-        return "你寫的\(q)，你從「問 AI 旅程」的輸入框拿掉了，沒有送給 AI，行程沒有照它改。"
+        return "你寫的\(q)，你從「問 AI 旅程」的輸入框拿掉了，沒有送給 AI，這趟沒有照它改。"
     case .edited:
         return "你寫的\(q)，你改過字才講，原本那句沒有送給 AI。講的那句在「問 AI 旅程」看得到。"
     case .waiting:
         return "你寫的\(q)正在問 AI，還沒有改。"
     case .noReply:
-        return "你寫的\(q)沒有收到 AI 的回覆，行程沒有照它改。要的話再講一次。"
+        return "你寫的\(q)沒有收到 AI 的回覆，這趟沒有照它改。要的話再講一次。"
     case .changed(let local):
         return wishChangeLine(t, chat, local)
     case .asking:
@@ -951,5 +951,5 @@ func shareText(_ trip: Trip) -> String {
     let start: String = trip.start
     let end: String = addDays(start, trip.days - 1)
     let body: String = planText(trip, false, { (d: Int) -> String in fmtDay(addDays(start, d - 1)) })
-    return "\(trip.cityNow.name) \(trip.days) 天　\(fmtDay(start))–\(fmtDay(end))\n\n\(body)\n（\(shareChecked(trip))看完跟我說哪天想改。）"
+    return "\(trip.cityNow.name) \(trip.days) 天　\(fmtDay(start))到 \(fmtDay(end))\n\n\(body)\n（\(shareChecked(trip))看完跟我說哪天想改。）"
 }

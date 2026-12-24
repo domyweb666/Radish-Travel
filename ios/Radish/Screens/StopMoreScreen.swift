@@ -71,7 +71,7 @@ private struct StopMorePage: View {
             StopSpendLine(id: id, it: it, trip: trip, day: found.s.day)
             StopPhotoBlock(id: id, it: it, tripId: trip.id)
             if let f = factOf(it.id), !f.src.isEmpty {
-                StopSourceEntry(fact: f)
+                StopSourceEntry(fact: f, dated: true)
             }
             StopLinkRow(it: it)
             // 營業時間、怎麼訂沒查到的那一句，第一屏的開放那一列和要先訂的卡講過了，這裡不再講

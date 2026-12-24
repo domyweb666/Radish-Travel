@@ -1,6 +1,6 @@
 // 這趟的設定（介面重新規劃片 4，.uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 TripSettings）：推進頁，Push.tripSettings。
 // 從這趟右上角那顆進來，取代原本的「更多」半頁。由上到下：
-// 名字和封面、日期、住的地方、幾個人、想怎麼玩（右邊寫現在的值，各開表單自己那一段，Sheets/TripSettingsSheet.swift）；
+// 名字和封面、日期、幾點到幾點走、住的地方、幾個人、想怎麼玩（右邊寫現在的值，各開表單自己那一段，Sheets/TripSettingsSheet.swift）；
 // 傳給旅伴看、貼上別處排好的行程、存一份備份檔；換一趟或開新的一趟；最下面單獨一張「這趟不排了，收起來」。
 // 每一列的動作都是原本更多裡那一列的，可以復原的照舊可以復原。
 // 更多裡其他幾列的新家：復原在這趟標題旁邊（trip-undo）；只動一天的五列在調整這天（Sheets/DaySheet.swift）；
@@ -37,7 +37,7 @@ struct TripSettingsScreen: View {
 
     /* ---------- 這趟的基本資料 ---------- */
 
-    /// 每一列只開表單的一段。住的地方和幾個人在同一段（幾點到、幾點走也在那裡）
+    /// 每一列只開表單的一段，點哪列就只改那件事
     private func formRows(_ trip: Trip) -> some View {
         DomySection {
             SettingsRow("名字和封面", value: tripTitle(trip)) {
@@ -48,12 +48,16 @@ struct TripSettingsScreen: View {
                 sheets.open(.settings(part: .dates))
             }
             .accessibilityIdentifier("set-row-dates")
+            SettingsRow("幾點到、幾點走", value: tripEndsLine(trip.arrive, trip.leave)) {
+                sheets.open(.settings(part: .ends))
+            }
+            .accessibilityIdentifier("set-row-ends")
             SettingsRow("住的地方", value: stayValue(trip)) {
-                sheets.open(.settings(part: .basics))
+                sheets.open(.settings(part: .stay))
             }
             .accessibilityIdentifier("set-row-stay")
             SettingsRow("幾個人", value: "\(trip.people) 個人") {
-                sheets.open(.settings(part: .basics))
+                sheets.open(.settings(part: .people))
             }
             .accessibilityIdentifier("set-row-people")
             // 這趟有什麼不一樣是挑地方時照的，沒有整理好資料的城市不挑，那一段是空的

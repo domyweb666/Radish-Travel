@@ -1,4 +1,4 @@
-// 走完問一句「下次排行程，要記得什麼？」：有哪幾個選項、記到哪一套平常的我、記完寫的那一行、復原怎麼退。
+// 走完問一句「下次排的時候，要記得什麼？」：有哪幾個選項、記到哪一套平常的我、記完寫的那一行、復原怎麼退。
 // 2026-12-23 加的。畫面在 Radish/Components/DoneCard.swift 的 NextTimeCard。
 // 改的是這趟那一種旅行（Trip.kind）的平常的我，下次排才會用到；這趟已經走完，不動 settingsDirty。
 import Foundation
@@ -11,7 +11,7 @@ enum NextTime: String, Codable, CaseIterable, Sendable {
     case same  // 這次這樣就好，什麼都不改
 }
 
-let NEXT_TIME_ASK: String = "下次排行程，要記得什麼？"
+let NEXT_TIME_ASK: String = "下次排的時候，要記得什麼？"
 
 /// 選項上的字
 func nextTimeLabel(_ pick: NextTime) -> String {

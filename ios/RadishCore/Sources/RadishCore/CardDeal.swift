@@ -75,6 +75,17 @@ struct CardPicks: Hashable, Sendable {
     var skip: Set<String> = []
 }
 
+/// 按「留這張」之前那一輪的樣子，返回退一輪時照這個還原。留的那一張就是 picked
+struct CardPast: Codable, Hashable, Sendable {
+    var round: Int
+    var hand: [String]
+    var picked: String?
+    var redealt: Bool
+    var more: Int
+    /// 那時候已經放掉幾張。dropped 只會往後加，退回去就是只留前面這幾張
+    var dropped: Int
+}
+
 /// 選到哪了
 struct CardDeal: Codable, Hashable, Sendable {
     /// 這一手是照哪些條件發的
@@ -95,6 +106,8 @@ struct CardDeal: Codable, Hashable, Sendable {
     var more: Int = 0
     /// 沒選滿五輪就發不出牌的話，停在哪一輪。回去加了天數，從這一輪接著發
     var stuck: Int?
+    /// 前面留過的每一輪，照順序，一輪一份。選到一半的舊存檔沒有這一欄，是 nil，那幾輪退不回去
+    var past: [CardPast]?
 
     init(terms: CardTerms) {
         self.terms = terms
@@ -112,6 +125,11 @@ struct CardDeal: Codable, Hashable, Sendable {
     /// 可不可以按「都不要，換三張」
     var canRedeal: Bool {
         return !done && !redealt && more > 0
+    }
+
+    /// 有沒有上一輪可以退
+    var canBack: Bool {
+        return !kept.isEmpty && !(past ?? []).isEmpty
     }
 }
 
@@ -512,11 +530,37 @@ func cardKeep(
     closed: @escaping ClosedCheck = closedByFacts, parts: @escaping PartCheck = partClosedByFacts
 ) {
     guard let id = deal.picked, deal.hand.contains(id) else { return }
+    let now: CardPast = CardPast(
+        round: deal.round, hand: deal.hand, picked: id, redealt: deal.redealt, more: deal.more,
+        dropped: deal.dropped.count)
+    deal.past = (deal.past ?? []) + [now]
     deal.kept.append(id)
     deal.dropped += deal.hand.filter { (x: String) -> Bool in x != id }
     deal.round += 1
     deal.redealt = false
     cardNext(&deal, rules, rnd, CardTable(deal.terms, closed, parts))
+}
+
+/// 退回上一輪：那一輪的三張和留的那一張照原樣回來，之後選的、放掉的都不算了。沒有上一輪可以退就不動，回 false。
+/// 留了之後條件改過（去平常的我改了設定），那一手有排不進去的才照現在的條件重發
+@discardableResult
+func cardBack(
+    _ deal: inout CardDeal, _ rules: CardRules, _ rnd: () -> Double = { Double.random(in: 0..<1) },
+    closed: @escaping ClosedCheck = closedByFacts, parts: @escaping PartCheck = partClosedByFacts
+) -> Bool {
+    guard deal.canBack, let last = deal.past?.last else { return false }
+    deal.past?.removeLast()
+    deal.kept.removeLast()
+    deal.dropped = Array(deal.dropped.prefix(last.dropped))
+    deal.round = last.round
+    deal.hand = last.hand
+    deal.picked = last.picked
+    deal.redealt = last.redealt
+    deal.more = last.more
+    deal.stuck = nil
+    let terms: CardTerms = deal.terms
+    cardRefresh(&deal, terms, rules, rnd, closed: closed, parts: parts)
+    return true
 }
 
 /// 都不要，換三張：這三張放掉，同一輪再發一手，一輪一次。發不出別的就不動，回 false

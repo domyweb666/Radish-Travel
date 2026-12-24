@@ -21,7 +21,7 @@ struct PrepNextList: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
     let trip: Trip
-    /// 剛標成辦好了、提示條還在：畫面上那幾列先留在原位（圓圈打了勾），按錯了再點一次就退回去；
+    /// 剛標成辦好了、提示條還在：畫面上那幾列先留在原位（圓圈打了勾），按錯了按復原或再點一次就退回去；
     /// 提示條收掉才換成後面的事。不留的話一點下去那一列就不見，下一列補到手指底下
     @State private var held: [PrepStep]? = nil
 
@@ -136,10 +136,9 @@ struct PrepNextList: View {
 
     /* ---------- 動作 ---------- */
 
-    /// 點圓圈。要先訂的站走 markBooked（提示條有復原）；要辦的事、行李打勾，跟檢查這趟裡那個勾是同一個。
-    /// 勾是使用者自己打的，提示條只講標了，不講成 app 確認過
+    /// 點圓圈。要先訂的站走 markBooked；要辦的事、行李走 markCheck，跟檢查這趟裡那個勾是同一個。
+    /// 三種的提示條都有復原（2026-12-25 多米定）
     private func mark(_ x: PrepStep) {
-        let was: Bool = isDone(x)
         if held == nil {
             held = rows
         }
@@ -147,12 +146,7 @@ struct PrepNextList: View {
             store.markBooked(stop.id, stop.n)
             return
         }
-        let key: String = x.id
-        let title: String = x.title
-        store.act { (d: inout AppState) -> String? in
-            d.checks[key] = !was
-            return was ? "改回還沒辦：\(title)。" : "標成辦好了：\(title)。"
-        }
+        store.markCheck(x.id, x.title)
     }
 
     /// 點右邊：要先訂的站進那一站（怎麼訂在那裡），其他的進檢查這趟（整張清單和官方頁在那裡）

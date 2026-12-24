@@ -20,10 +20,10 @@ struct VisitedTrip: Sendable {
     var kept: Trip?
     var left: [String] = []
 
-    /// 12/16（三） – 12/20（日）。沒有出發日就是空字串
+    /// 12/16（三）到 12/20（日）。沒有出發日就是空字串
     var dates: String {
         guard let start, !start.isEmpty, let days, days != 0 else { return "" }
-        return "\(fmtDay(start)) – \(fmtDay(addDays(start, days - 1)))"
+        return "\(fmtDay(start))到 \(fmtDay(addDays(start, days - 1)))"
     }
 
     /// 第幾天的日期，已經排好版的字。沒有出發日或不知道第幾天就沒有

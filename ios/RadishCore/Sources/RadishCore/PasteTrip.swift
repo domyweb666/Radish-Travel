@@ -26,6 +26,8 @@ struct PasteStop: Hashable, Sendable {
     /// 連結給的位置，已經確認在這趟的城市附近
     var lat: Double? = nil
     var lng: Double? = nil
+    /// 傳的人自己記的訂位時間，「18:30」。只有這個 app「用文字傳」出來的才有
+    var bookAt: String? = nil
     /// 貼的那一行原本寫什麼
     var raw: String
 }
@@ -143,6 +145,8 @@ private let PASTE_VERB_OWN: String = #"^(?:先|再|然後|接著|之後|最後|�
 private let PASTE_DOING: String = #"\s*(?:參觀|逛街|散步|拍照|野餐|半日遊|一日遊|看夜景|夜景|商圈|購物|一帶|周邊)$"#
 /// 自己的店名裡不用留的括號：停多久、多少錢、要先訂
 private let PASTE_ASIDE: String = #"\s*[（(][^（()）]*(?:分鐘|小時|韓元|韓幣|₩|\d\s*元|要先訂|AI 加的|不開)[^（()）]*[）)]"#
+/// 傳的人記的訂位時間（ShareTrip.swift 的 shareBookMark）。第 1 組是幾點
+private let PASTE_BOOKED: String = #"\s*[（(]\s*要先訂\s*・\s*訂的時間\s*(\d{1,2}:\d{2})\s*是傳的人自己記的\s*[）)]"#
 /// 站名後面接這些，指的是它旁邊的別的地方
 private let PASTE_NEAR: String = #"^\s*(?:站|旁|附近|對面|出口|\d+\s*號|周邊|樓下|樓上|裡|內|外|往|到|的|前|後|店)"#
 
@@ -391,6 +395,14 @@ func pasteText(_ line: PasteLine) -> String {
     case .stop(let s): return s.raw
     case .unsure(let raw, _, _): return raw
     }
+}
+
+/// 這段字裡傳的人記的訂位時間。有兩個以上就分不出是哪一站的，不讀
+private func pasteBooked(_ text: String) -> String? {
+    guard let cut = pasteCut(PASTE_BOOKED, text), let at = cut.groups[1], !pasteHas(PASTE_BOOKED, cut.rest) else {
+        return nil
+    }
+    return parseBookAt(at)
 }
 
 private func pasteIsStop(_ line: PasteLine) -> Bool {
@@ -650,7 +662,8 @@ private func pasteOwnStops(_ text: String, raw: String, day: Int, part: Part, cl
             name = head
         }
         if !pasteWords(name) { continue }
-        out.append(.stop(PasteStop(name: name, day: day, part: part, clock: time, raw: raw)))
+        out.append(
+            .stop(PasteStop(name: name, day: day, part: part, clock: time, bookAt: pasteBooked(one), raw: raw)))
     }
     return out
 }
@@ -721,9 +734,14 @@ private func pasteSeg(
         if inner.part != nil { st.part = inner.part }
     } else {
         var time: String? = clock ?? st.clock
-        for one in pasteNames(rest, city) {
+        let names: [PasteName] = pasteNames(rest, city)
+        let booked: String? = names.count == 1 ? pasteBooked(rest) : nil
+        for one in names {
             out.append(
-                .stop(PasteStop(name: one.name, day: st.day, part: part, clock: time, place: one.place, raw: raw)))
+                .stop(
+                    PasteStop(
+                        name: one.name, day: st.day, part: part, clock: time, place: one.place, bookAt: booked,
+                        raw: raw)))
             time = nil
         }
         if out.isEmpty { out = [.unsure(bit, day: st.day, part: part)] }
@@ -740,6 +758,9 @@ func pasteForce(_ raw: String, day: Int, part: Part?, city: CityInfo = SEOUL_CIT
     let url: String? = firstLink(raw)
     let read: LinkRead? = url.map { (x: String) -> LinkRead in readLink(x) }
     var name: String = pasteClean(raw)
+    // 一行好幾站的分不出時間是哪一站的，就不讀
+    let booked: String? = name.contains("、") ? nil : pasteBooked(name)
+    if booked != nil { name = pasteTidy(pasteSwap(PASTE_BOOKED, name, "")) }
     var clock: String? = nil
     var at: Part? = part
     if let hit = pasteTime(name, part), pasteWords(hit.rest) {
@@ -756,7 +777,8 @@ func pasteForce(_ raw: String, day: Int, part: Part?, city: CityInfo = SEOUL_CIT
     } else if name.count > PASTE_NAME_MAX {
         name = String(name.prefix(PASTE_NAME_MAX - 1)) + "…"
     }
-    return PasteStop(name: name, day: day, part: at, clock: clock, place: hit?.id, link: read?.link, raw: raw)
+    return PasteStop(
+        name: name, day: day, part: at, clock: clock, place: hit?.id, link: read?.link, bookAt: booked, raw: raw)
 }
 
 /* ---------- 整段 ---------- */
@@ -1033,7 +1055,7 @@ func readPaste(
         return n >= 1 && n <= days
     }
     let first: String? = inside ? nil : dates.min()
-    // 自己傳的第一行：「東京 3 天　4/12（一）–4/14（三）」，哪個城市都認，天數後面是全形空白（ShareTrip.swift）
+    // 自己傳的第一行：「東京 3 天　4/12（一）到 4/14（三）」，哪個城市都認，天數後面是全形空白（ShareTrip.swift）
     let ours: Bool = pasteHas(#"^\s*(?:首爾 \d+ 天\s|\S.{0,59} \d+ 天　)"#, lines.first ?? "")
     var reader: PasteReader = PasteReader(
         start: start, days: days, ours: ours, shift: first.map { (x: String) -> Int in diffDays(start, x) } ?? 0,
@@ -1284,6 +1306,12 @@ private func pasteAdd(
     for x in allItems(trip) where !had.contains(x.it.id) {
         trip.slots[x.si].items[x.ii].n = pasteTitle(s)
         if x.it.kr.isEmpty, let kr = s.kr { trip.slots[x.si].items[x.ii].kr = kr }
+        // 傳的人記的時間留著，但不替使用者標訂好了：標了才會顯示（bookedAt）。
+        // 自己加的站沒有「要先訂」就標不了，傳的人那邊是要先訂的，照帶過來
+        if let at = s.bookAt {
+            trip.slots[x.si].items[x.ii].bookAt = at
+            if s.place == nil { trip.slots[x.si].items[x.ii].b = true }
+        }
     }
 }
 
@@ -1301,6 +1329,16 @@ private func pasteWarn(_ t: Trip, _ s: PasteStop, _ part: Part, _ now: TripNow?)
         return "那時候它不開（\(why)）"
     }
     return nil
+}
+
+/// 傳的人記的訂位時間會怎樣，排進去之前先講。沒有記就是 nil
+func pasteBookLine(_ x: PasteDone) -> String? {
+    guard let at = x.stop.bookAt else { return nil }
+    switch x.spot {
+    case .slot: return "傳的人自己記的時間 \(at)，你標訂好了才會顯示"
+    case .pool: return "傳的人自己記的時間 \(at) 不會留，這份清單只記名字"
+    case .dup: return "傳的人自己記的時間 \(at) 不會放進去，這站照你原本的"
+    }
 }
 
 /// 有沒有真的會加進去的（排進某一天或放進順路清單）

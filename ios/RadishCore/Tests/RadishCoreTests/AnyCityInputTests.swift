@@ -118,6 +118,26 @@ final class AnyCityInputTests: XCTestCase {
         XCTAssertEqual(got, want, text)
     }
 
+    /// 自己加的站也讀得到傳的人記的訂位時間
+    func test東京文字版貼回來訂的時間還在() throws {
+        var d: AppState = try filledTokyo()
+        let all: [Found] = allItems(try XCTUnwrap(d.trip))
+        let tower: Found = try XCTUnwrap(all.first { (x: Found) -> Bool in x.it.n == "晴空塔" })
+        d.trip?.slots[tower.si].items[tower.ii].b = true
+        d.trip?.slots[tower.si].items[tower.ii].bookAt = "18:30"
+        d.checks[bookKey(tower.it.id)] = true
+        let t: Trip = try XCTUnwrap(d.trip)
+        let text: String = sharePlanText(
+            sharePlan(t, d.settings, made: "2027-04-01", withStay: false, checks: d.checks))
+        let read: PasteRead = readPaste(text, start: t.start, days: t.days, city: try tokyoCity())
+        let timed: [String] = pasteChosen(read.lines, [:], city: try tokyoCity()).compactMap {
+            (x: PastePick) -> String? in
+            guard let at = x.stop.bookAt else { return nil }
+            return "\(x.stop.name) \(at)"
+        }
+        XCTAssertEqual(timed, ["晴空塔 18:30"], text)
+    }
+
     /* ---------- AI ---------- */
 
     func testAI給首爾的代號套在東京沒有動() throws {

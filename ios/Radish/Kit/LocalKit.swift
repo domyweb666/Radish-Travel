@@ -73,13 +73,18 @@ struct Segmented<K: Hashable>: View {
     }
 }
 
-/// 選項膠囊：選到的用 Soft 底＋Strong 字。onSurface 是放在白卡上時用灰底
+/// 選項膠囊：每顆一圈能按的框，選到的用 Soft 底＋Strong 字、前面加小勾。onSurface 是放在白卡上時用灰底。
+/// 小勾的位置從左右留白裡讓出來，選到和沒選到一樣寬：點了之後旁邊幾顆不會移動，也不會多換一排。
+/// 停用的、只顯示不能按的不畫框
 struct Chip: View {
     let label: String
     var selected: Bool = false
     var onSurface: Bool = false
     var disabled: Bool = false
     var action: (() -> Void)?
+    /// 小勾多大，跟著字級放大
+    @ScaledMetric(relativeTo: .callout) private var mark: CGFloat = T.Space.s2 + T.Space.s1 / 2
+    @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
 
     init(
         _ label: String,
@@ -98,14 +103,31 @@ struct Chip: View {
     var body: some View {
         let tone: TextTone = disabled ? .disabled : (selected ? .strong : .primary)
         let fill: Color = selected ? C.soft : (onSurface ? C.surfaceMuted : C.surface)
+        // 小勾加上它後面的空，左右各讓一半。字放大後小勾變大，留白跟著加，選到時離邊至少還有 s2
+        let half: CGFloat = (mark + T.Space.s1) / 2
+        let side: CGFloat = max(T.Space.s4, T.Space.s2 + half)
         Button {
             action?()
         } label: {
-            DomyText(label, .callout, tone: tone, lines: 1)
-                .padding(.horizontal, T.Space.s4)
+            HStack(spacing: T.Space.s1) {
+                if selected {
+                    // 不念：選到了由 isSelected 講，膠囊的名字維持原字
+                    Image(systemName: "checkmark")
+                        .resizable()
+                        .scaledToFit()
+                        .fontWeight(.bold)
+                        .frame(width: mark, height: mark)
+                        .foregroundStyle(tone.color)
+                        .accessibilityHidden(true)
+                }
+                // 輔助大字時一顆可能比整列還寬，讓它折行，不截成「…」
+                DomyText(label, .callout, tone: tone, lines: typeSize.isAccessibilitySize ? nil : 1)
+            }
+                .padding(.horizontal, selected ? side - half : side)
                 .controlPad()
                 .frame(minHeight: T.Size.buttonCompact)
                 .background(fill, in: Capsule())
+                .controlFrame(Capsule(), on: !disabled && action != nil)
                 // 換行排的兩排之間靠這裡的空，字放大長高之後才不會黏在一起
                 .padding(.vertical, T.Space.s1)
                 .frame(minHeight: T.Size.touch)
@@ -472,7 +494,7 @@ extension TextRow where Right == EmptyView {
 
 extension View {
     /// 能按的東西外面那一圈 1 點框，用 C.controlBorder（改版研究第 9 項、R31，多米 2026-12-09 決定 11）。
-    /// 次要按鈕（DomyButton 的 secondary）、加照片那顆從這裡接，套件的 API 不用改；
+    /// 次要按鈕（DomyButton 的 secondary）、選項膠囊（Chip）、加照片那顆從這裡接，套件的 API 不用改；
     /// 之後 controlBorder 進套件，把這一處換成套件的寫法就好。on 是 false（例：停用）就不畫
     func controlFrame<S: InsettableShape>(_ shape: S, on: Bool = true) -> some View {
         overlay {

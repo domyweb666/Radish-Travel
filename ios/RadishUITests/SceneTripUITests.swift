@@ -2,7 +2,7 @@ import XCTest
 
 /// 場景測試：這趟頁的版面（大字、這天休館、點分頁換天、整趟、旅途中打開就是今天）。歸 P1a。
 /// 2026-12-15 從 SceneUITests.swift 拆出來；同一天照 0.10.0 的定案改：下一站卡只放今日（這趟的清單標「下一站」）、
-/// 天數分頁最前面多一格「整趟」、點天數會把天數那一排捲到頂、這天有站不開換成修法那一塊。找、捲、點在 SceneShared.swift。
+/// 天數分頁最前面多一格「整趟」、點天數換天時天數那一排停在原位（2026-12-25）、這天有站不開換成修法那一塊。找、捲、點在 SceneShared.swift。
 /// 2026-12-24 介面重新規劃片 5：頁面上的地圖收成這天標題右邊的「地圖」（day-map-N），整趟改成一張白卡、一天一列
 final class SceneTripUITests: SceneUITestCase {
     /* ---------- 這趟：一次看一天，點分頁換天（2026-12-10 起拿掉一路滑） ---------- */
@@ -67,7 +67,7 @@ final class SceneTripUITests: SceneUITestCase {
             let gap: CGFloat = abs(title.frame.midY - settings.frame.midY)
             XCTAssertLessThan(gap, settings.frame.height, "標題和右上角的這趟的設定要在同一排")
         }
-        // 點分頁：換成那一天，其他天不在頁面上；天數那一排往頂端捲（那天的內容短、一頁放得下就停在原位）
+        // 點分頁：換成那一天，其他天不在頁面上；天數那一排停在原位
         let tabBefore: CGFloat = byId("day-tab-1").frame.minY
         tapDayTab("day-tab-4")
         pause(2)
@@ -75,7 +75,7 @@ final class SceneTripUITests: SceneUITestCase {
         XCTAssertEqual(selectedDay(5), 4, "點了第 4 天，分頁沒有標到第 4 天")
         XCTAssertTrue(see("day-head-4").exists, "點了第 4 天，沒看到第 4 天")
         XCTAssertFalse(isThere("day-head-1"), "點了第 4 天，第 1 天還在")
-        XCTAssertLessThanOrEqual(byId("day-tab-4").frame.minY, tabBefore + 1, "點了天數，那一排反而往下跑")
+        XCTAssertEqual(byId("day-tab-4").frame.minY, tabBefore, accuracy: 1, "點了天數，那一排不該跟著動")
         // 清單最後一列是下一天，按了換天
         tapId("day-next-4")
         pause(2)

@@ -784,13 +784,71 @@ func alternativesAll(
     _ t: Trip, _ base: Settings, _ it: Stop, closed: ClosedCheck = closedByFacts,
     parts: PartCheck = partClosedByFacts
 ) -> [Place] {
+    return swapPool(t, base, it, swapNearAreas(it), closed, parts)
+}
+
+/// 換一個的「看別帶的」：這一帶和隔壁都沒有可以換的時候，從其他區挑。除了哪一帶，條件和順序都跟 alternativesAll 一樣，
+/// 不因為遠就收掉，遠近寫在牌上讓使用者自己看。沒有記在哪一帶的站本來就是從整個城市挑，沒有別帶，回空的
+func alternativesElsewhere(
+    _ t: Trip, _ base: Settings, _ it: Stop, closed: ClosedCheck = closedByFacts,
+    parts: PartCheck = partClosedByFacts
+) -> [Place] {
+    if it.a == nil { return [] }
+    let near: [AreaKey] = swapNearAreas(it)
+    let far: [AreaKey] = AreaKey.allCases.filter { (k: AreaKey) -> Bool in !near.contains(k) }
+    return swapPool(t, base, it, far, closed, parts)
+}
+
+/// 這一帶一張都發不出來時講的那句：是真的沒有，還是有、但這一站排的那個時段都不開。別帶也發不出來就一起講
+func swapNoneText(
+    _ t: Trip, _ base: Settings, _ it: Stop, closed: ClosedCheck = closedByFacts,
+    parts: PartCheck = partClosedByFacts
+) -> String {
+    let anyDay: ClosedCheck = { (_: String, _: String) -> String? in nil }
+    let anyPart: PartCheck = { (_: String, _: String, _: Part) -> String? in nil }
+    let head: String = it.a == nil ? "" : "這一帶"
+    let at: Slot? = findItem(t, it.id)?.s
+    let when: String = at.map { (s: Slot) -> String in "第 \(s.day) 天\(PART[need: s.part])" } ?? "那個時段"
+    let nearShut: Bool = !alternativesAll(t, base, it, closed: anyDay, parts: anyPart).isEmpty
+    let out: String = nearShut ? "\(head)有別的可以換，但\(when)都不開。" : "\(head)沒有可以換的。"
+    if it.a == nil || !alternativesElsewhere(t, base, it, closed: closed, parts: parts).isEmpty { return out }
+    if alternativesElsewhere(t, base, it, closed: anyDay, parts: anyPart).isEmpty {
+        return out + "別帶也沒有可以換的。"
+    }
+    return out + (nearShut ? "別帶的也都不開。" : "別帶有，但\(when)都不開。")
+}
+
+/// 換上去的候選離上一站（這天第一站是離住的地方）怎麼去、大概多久，手機算的，一律帶（估）。
+/// stopId 是要換掉的那一站。算不出來（沒有位置）是 nil
+func swapFromPrev(_ t: Trip, _ base: Settings, _ stopId: String, _ p: Place) -> String? {
+    guard let at = findItem(t, stopId)?.s else { return nil }
+    let all: [Found] = dayStops(t, at.day)
+    guard let index = all.firstIndex(where: { (x: Found) -> Bool in x.it.id == stopId }) else { return nil }
+    let st: Settings = tripSettings(base, t.tweaks)
+    let from: GeoPt = index == 0 ? GeoPt(hotelPt(st, t)) : GeoPt(all[index - 1].it)
+    guard let way = tripLeg(t, st, at.day, at.part, from, GeoPt(p)) else { return nil }
+    let origin: String = index == 0 ? "住的地方" : "上一站"
+    if way.mode == LEG_BESIDE { return "就在\(origin)旁邊（估）" }
+    // Leg.mode 走路以外的（地鐵、計程車…）前面補「搭」
+    let by: String = way.mode == "走路" ? way.mode : "搭\(way.mode)"
+    return "離\(origin)\(by)約 \(way.min) 分鐘（估）"
+}
+
+/// 換一個平常看哪幾帶：這一站那一帶和隔壁。沒有記在哪一帶的站看整個城市
+private func swapNearAreas(_ it: Stop) -> [AreaKey] {
+    guard let a = it.a else { return AreaKey.allCases }
+    return [a] + (ADJ[a] ?? [])
+}
+
+/// 這幾帶裡可以拿來換掉這一站的，照發的順序排好
+private func swapPool(
+    _ t: Trip, _ base: Settings, _ it: Stop, _ ar: [AreaKey], _ closed: ClosedCheck, _ parts: PartCheck
+) -> [Place] {
     let at: Slot? = findItem(t, it.id)?.s
     let st: Settings = tripSettings(base, t.tweaks)
     let noUp: Bool = st.body.contains(.stairs)
     let used: Set<String> = usedIds(t)
     let w: [Cat: Int] = planWeights(st)
-    var ar: [AreaKey] = AreaKey.allCases
-    if let a = it.a { ar = [a] + (ADJ[a] ?? []) }
     var pool: [Place] = []
     for p in placesOf(t) {
         if used.contains(p.id) { continue }

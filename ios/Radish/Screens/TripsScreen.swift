@@ -96,7 +96,7 @@ struct TripsScreen: View {
     }
 
     private func range(_ start: String, _ days: Int) -> String {
-        return "\(fmtDay(start)) – \(fmtDay(addDays(start, days - 1)))"
+        return "\(fmtDay(start))到 \(fmtDay(addDays(start, days - 1)))"
     }
 
     private func when(_ t: Trip, _ debugDay: Int?) -> String {

@@ -103,10 +103,8 @@ struct PrepBefore: View {
     }
 
     private func toggle(_ k: String) {
-        store.mutate { (d: inout AppState) -> Void in
-            let now: Bool = d.checks[k] ?? false
-            d.checks[k] = !now
-        }
+        // 跟先辦這幾件同一個動作，可以復原。條文很長，提示條不重複念
+        store.markCheck(k)
     }
 
     /// 只是說明、不用辦的（K-ETA 在期限內、入境卡要填紙本的那段時間）：不畫圓圈、不算件數

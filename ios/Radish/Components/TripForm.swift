@@ -51,8 +51,12 @@ struct TripFormValue: Equatable {
 enum TripFormPart: Hashable, CaseIterable {
     /// 去哪、哪幾天
     case dates
-    /// 幾點到、幾點走、住哪、幾個人（行程設定多一格住宿名稱）
-    case basics
+    /// 第一天幾點到、最後一天幾點走
+    case ends
+    /// 住哪一帶（行程設定多一格住宿名稱）
+    case stay
+    /// 幾個人
+    case people
     /// 想怎麼玩：開一趟是跟誰去，行程設定是這趟有什麼不一樣
     case style
     /// 名字和封面，只有行程設定有
@@ -61,6 +65,16 @@ enum TripFormPart: Hashable, CaseIterable {
 
 /// 每一段都放
 let TRIP_FORM_ALL: Set<TripFormPart> = Set<TripFormPart>(TripFormPart.allCases)
+
+/// 開一趟第二步放的幾段。這趟的設定是一列只開一段
+let TRIP_FORM_BASICS: Set<TripFormPart> = [.ends, .stay, .people]
+
+/// 幾點到、幾點走寫成一行，用的字跟表單上的膠囊一樣（例：下午到、上午走）
+func tripEndsLine(_ arrive: Part, _ leave: Part) -> String {
+    let come: String = ARRIVE.first { (option: (Part, String)) -> Bool in option.0 == arrive }?.1 ?? PART[need: arrive]
+    let go: String = LEAVE.first { (option: (Part, String)) -> Bool in option.0 == leave }?.1 ?? PART[need: leave]
+    return "\(come)到、\(go)走"
+}
 
 extension TripFormValue {
     /// 這個城市有沒有整理好的資料
@@ -328,22 +342,26 @@ struct TripForm: View {
                 rangeField
                     .id(FormSpot.range)
             }
-            if parts.contains(.basics) {
+            if parts.contains(.ends) {
                 arriveField
                     .id(FormSpot.arrive)
                 leaveField
                     .id(FormSpot.leave)
+            }
+            if parts.contains(.stay) {
                 if value.hasPack {
                     baseField
                         .id(FormSpot.base)
                 } else if starting {
                     stayField
                 }
-                peopleField
-                    .id(FormSpot.people)
                 if !starting {
                     stayNameField
                 }
+            }
+            if parts.contains(.people) {
+                peopleField
+                    .id(FormSpot.people)
             }
             if parts.contains(.style) {
                 if starting {

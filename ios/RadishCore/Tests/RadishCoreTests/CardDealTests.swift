@@ -334,6 +334,114 @@ final class CardDealTests: XCTestCase {
         XCTAssertEqual(back.trip?.unpicked, ["p0", "p9"])
     }
 
+    /* ---------- 退回上一輪（2026-12-25） ---------- */
+
+    /// 選完五輪再一輪一輪退：每一輪都跟按「留這張」之前一模一樣，退到第一輪就不能再退
+    func test退回上一輪_一路退到第一輪都照原樣() {
+        for seed in 1...4 {
+            let rnd: () -> Double = cardSeeded(UInt64(seed))
+            let r: CardRules = rules()
+            var deal: CardDeal = cardStart(terms(), r, rnd)
+            XCTAssertFalse(deal.canBack, "第一輪沒有上一輪")
+            var before: [CardDeal] = []
+            while !deal.done && before.count < 10 {
+                // 第二輪先換過三張：退回來還是換過的那一手，不能再換一次
+                if deal.now == .eat { cardRedeal(&deal, r, rnd) }
+                deal.picked = deal.hand.last
+                before.append(deal)
+                cardKeep(&deal, r, rnd)
+            }
+            XCTAssertEqual(before.count, 5)
+            for old in before.reversed() {
+                XCTAssertTrue(deal.canBack)
+                XCTAssertTrue(cardBack(&deal, r, rnd))
+                XCTAssertEqual(deal.round, old.round)
+                XCTAssertEqual(deal.hand, old.hand)
+                XCTAssertEqual(deal.picked, old.picked)
+                XCTAssertEqual(deal.redealt, old.redealt)
+                XCTAssertEqual(deal.more, old.more)
+                XCTAssertEqual(deal.kept, old.kept)
+                XCTAssertEqual(deal.dropped, old.dropped)
+            }
+            let first: CardDeal = deal
+            XCTAssertFalse(deal.canBack)
+            XCTAssertFalse(cardBack(&deal, r, rnd))
+            XCTAssertEqual(deal, first, "不能退就不動")
+        }
+    }
+
+    /// 退回去改留另一張：原本留的那張算放掉，後面沒有重複，排出來也沒有它
+    func test退回上一輪_改留另一張_後面不殘留() throws {
+        let rnd: () -> Double = cardSeeded(5)
+        let r: CardRules = rules()
+        var deal: CardDeal = cardStart(terms(), r, rnd)
+        cardKeep(&deal, r, rnd)
+        let wrong: String = try XCTUnwrap(deal.picked)
+        cardKeep(&deal, r, rnd)
+        cardKeep(&deal, r, rnd)
+        XCTAssertTrue(cardBack(&deal, r, rnd))
+        XCTAssertTrue(cardBack(&deal, r, rnd))
+        XCTAssertEqual(deal.now, .eat)
+        XCTAssertEqual(deal.picked, wrong)
+        let right: String = try XCTUnwrap(deal.hand.first { (id: String) -> Bool in id != wrong })
+        deal.picked = right
+        while !deal.done { cardKeep(&deal, r, rnd) }
+
+        XCTAssertEqual(deal.kept.count, 5)
+        XCTAssertEqual(deal.kept[1], right)
+        XCTAssertFalse(deal.kept.contains(wrong))
+        XCTAssertTrue(deal.dropped.contains(wrong))
+        let all: [String] = deal.kept + deal.dropped
+        XCTAssertEqual(Set<String>(all).count, all.count, "同一張留了兩次，或留了又算放掉")
+        let trip: Trip = generate(
+            draft(terms()), r.settings, cards: cardPicks(deal, terms(), r.settings))
+        for id in deal.kept { XCTAssertTrue(ids(trip).contains(id), id) }
+        XCTAssertFalse(ids(trip).contains(wrong))
+    }
+
+    /// 留了之後去平常的我說不排其中一張：退回去那一手照現在的條件重發，不會看到不排的
+    func test退回上一輪_條件改了才重發那一手() throws {
+        let rnd: () -> Double = cardSeeded(2)
+        var deal: CardDeal = cardStart(terms(), rules(), rnd)
+        let out: String = try XCTUnwrap(deal.hand.last)
+        cardKeep(&deal, rules(), rnd)
+        var st: Settings = defaultSettings()
+        st.learned = [Learned(id: "l", kind: .place, key: out, n: out, source: "測試")]
+        XCTAssertTrue(cardBack(&deal, rules(st), rnd))
+        XCTAssertEqual(deal.now, .big)
+        XCTAssertFalse(deal.hand.isEmpty)
+        XCTAssertFalse(deal.hand.contains(out))
+        XCTAssertEqual(deal.kept, [])
+    }
+
+    /// 選到一半的存檔帶著前面幾輪；沒有這一欄的舊存檔讀得進來，只是退不回去，之後留的照樣退得回來
+    func test退回上一輪_存檔讀回來還能退_舊存檔也讀得進來() throws {
+        let rnd: () -> Double = cardSeeded(3)
+        let r: CardRules = rules()
+        var deal: CardDeal = cardStart(terms(), r, rnd)
+        let hand: [String] = deal.hand
+        cardKeep(&deal, r, rnd)
+        let saved: Data = try JSONEncoder().encode(deal)
+        var back: CardDeal = try JSONDecoder().decode(CardDeal.self, from: saved)
+        XCTAssertEqual(back, deal)
+        XCTAssertTrue(cardBack(&back, r, rnd))
+        XCTAssertEqual(back.hand, hand)
+
+        let raw: Any = try JSONSerialization.jsonObject(with: saved)
+        var json: [String: Any] = try XCTUnwrap(raw as? [String: Any])
+        XCTAssertNotNil(json.removeValue(forKey: "past"))
+        let bare: Data = try JSONSerialization.data(withJSONObject: json)
+        var old: CardDeal = try JSONDecoder().decode(CardDeal.self, from: bare)
+        XCTAssertEqual(old.kept, deal.kept)
+        XCTAssertFalse(old.canBack)
+        XCTAssertFalse(cardBack(&old, r, rnd))
+        cardKeep(&old, r, rnd)
+        XCTAssertTrue(cardBack(&old, r, rnd))
+        XCTAssertEqual(old.kept, deal.kept)
+        XCTAssertEqual(old.dropped, deal.dropped)
+        XCTAssertFalse(old.canBack)
+    }
+
     /* ---------- 第三步有沒有問步調和吃 ---------- */
 
     func test選牌版沒問步調和吃_不算答過() {

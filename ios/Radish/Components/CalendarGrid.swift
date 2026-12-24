@@ -150,9 +150,10 @@ struct CalendarGrid: View {
         .accessibilityHidden(true)
     }
 
-    private func dayTone(_ iso: String, _ off: Bool, _ edge: Bool) -> TextTone {
+    private func dayTone(_ iso: String, _ off: Bool) -> TextTone {
+        // 頭尾兩天是黑底，字色在 dayButton 用 C.onInk 蓋過去
         if off || outOfReach(iso) { return .disabled }
-        return edge ? .onAccent : .primary
+        return .primary
     }
 
     /// 念給 VoiceOver 聽的：哪天，加上是出發、回來還是在這趟裡
@@ -171,11 +172,14 @@ struct CalendarGrid: View {
         return Button {
             onPick(iso)
         } label: {
-            DomyText(String(day), .body, tone: dayTone(iso, off, edge), lines: 1)
+            DomyText(
+                String(day), .body, tone: dayTone(iso, off), weight: edge ? .semibold : nil, lines: 1,
+                color: edge ? C.onInk : nil
+            )
                 // 一格就這麼寬，輔助使用的大字兩位數放不下會變成「…」，放大到一般字級最大那一級為止
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .frame(width: T.Size.buttonCompact, height: T.Size.buttonCompact)
-                .background(edge ? C.accent : Color.clear, in: Capsule())
+                .background(edge ? C.ink : Color.clear, in: Capsule())
                 .frame(maxWidth: .infinity)
                 .background { band(iso) }
                 .frame(height: T.Size.touch)

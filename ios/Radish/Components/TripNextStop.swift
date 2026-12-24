@@ -389,7 +389,7 @@ struct TripNextStop: View {
                         .fillLeading()
                     Image(systemName: showPast ? "chevron.up" : "chevron.down")
                         .font(T.TypeScale.footnote.font.weight(.semibold))
-                        .foregroundStyle(C.textTertiary)
+                        .foregroundStyle(C.chevron)
                         .accessibilityHidden(true)
                 }
                 .padding(.vertical, T.Space.s3)

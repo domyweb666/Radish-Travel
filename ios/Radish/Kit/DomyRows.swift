@@ -46,7 +46,7 @@ struct DomySection<Content: View>: View {
 
 /// 向右的小箭頭
 struct Chevron: View {
-    var color: Color = C.textTertiary
+    var color: Color = C.chevron
 
     var body: some View {
         Image(systemName: "chevron.right")
@@ -129,7 +129,7 @@ struct SettingsRow: View {
     }
 }
 
-/// 設定列：開關，開啟時用產品色。icon 是 SF Symbol 的名字，沒給就不畫
+/// 設定列：開關，開啟時用黑（C.switchOn），產品色只留給要按的那顆。icon 是 SF Symbol 的名字，沒給就不畫
 struct ToggleRow: View {
     let label: String
     var icon: String?
@@ -155,7 +155,7 @@ struct ToggleRow: View {
                 DomyText(label, .body)
             }
         }
-        .tint(C.accent)
+        .tint(C.switchOn)
         .disabled(disabled)
         .padding(.vertical, T.Space.s2)
         .frame(minHeight: T.Size.row)

@@ -101,7 +101,7 @@ struct DoneCard: View {
 
 /* ---------- 下次要記得 ---------- */
 
-/// 「下次排行程，要記得什麼？」：點一顆就好，不答也沒關係。答過剩一行，寫改了什麼、去哪裡改。
+/// 「下次排的時候，要記得什麼？」：點一顆就好，不答也沒關係。答過剩一行，寫改了什麼、去哪裡改。
 /// 一站都沒去過、沒有東西可以改就不出現。選項和改哪一套的規則在 RadishCore 的 NextTime.swift
 private struct NextTimeCard: View {
     @Environment(AppStore.self) private var store

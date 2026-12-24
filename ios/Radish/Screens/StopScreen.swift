@@ -199,8 +199,18 @@ private struct StopPage: View {
         }
         .toolbar {
             if canEdit {
-                ToolbarItem(placement: .topBarTrailing) {
-                    menuButton
+                if #available(iOS 26.0, *) {
+                    // 系統幫自訂按鈕畫的底會左右各多留一點，44 寬的內容變成橢圓。
+                    // 關掉那個底，自己畫一顆 44 的玻璃圓，跟左邊的返回一樣
+                    ToolbarItem(placement: .topBarTrailing) {
+                        menuButton
+                            .glassEffect(.regular.interactive(), in: Circle())
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        menuButton
+                    }
                 }
             }
         }
@@ -355,13 +365,13 @@ private struct StopPage: View {
     }
 
     /// 右上角「⋯」：打開改這一站（換一個、移到別天或別的時段、訂好了、鎖住、這站不去）。
-    /// 導覽列會幫它畫一顆圓底，這裡只放三個點，點擊範圍留 44
+    /// 這裡只放三個點和 44 見方的點擊範圍，圓底在 toolbar 那裡加
     private var menuButton: some View {
         Button {
             sheets.open(.stopMenu(id: id))
         } label: {
             LineIcon(IconPaths.more)
-                .frame(minWidth: T.Size.touch, minHeight: T.Size.touch)
+                .frame(width: T.Size.touch, height: T.Size.touch)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

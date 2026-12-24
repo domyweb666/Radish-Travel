@@ -43,6 +43,17 @@ final class TripAllDaysUITests: SceneUITestCase {
         return Int(head) ?? 0
     }
 
+    /// 天數那一排現在的上緣（量「整趟」那一格）
+    private func tabsTop() -> CGFloat {
+        return byId("day-tab-all").frame.minY
+    }
+
+    /// 換整趟、換天之後，天數那一排還在原本的位置
+    private func tabsStay(_ before: CGFloat, _ why: String, file: StaticString = #filePath, line: UInt = #line) {
+        pause()
+        XCTAssertEqual(tabsTop(), before, accuracy: 1, "\(why)，天數那一排動了", file: file, line: line)
+    }
+
     /// 跟大標題在同一排
     private func besideTitle(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
         let title: CGRect = byId("screen-title").frame
@@ -132,7 +143,9 @@ final class TripAllDaysUITests: SceneUITestCase {
         pause(2)
         XCTAssertTrue(byId("day-tab-2").label.contains("今天"), "天數切換要標出今天：\(byId("day-tab-2").label)")
         XCTAssertFalse(byId("day-tab-3").label.contains("今天"), byId("day-tab-3").label)
+        let top: CGFloat = tabsTop()
         showAllDays()
+        tabsStay(top, "旅途中從今天換到整趟")
         seeAllRows(8)
         XCTAssertTrue(byId("all-day-2").label.contains("今天"), "今天那一列要寫今天：\(byId("all-day-2").label)")
         XCTAssertFalse(isThere("planned-card"), "出發之後不該有剛排好那張卡")
@@ -195,6 +208,35 @@ final class TripAllDaysUITests: SceneUITestCase {
         XCTAssertTrue(byId("all-day-2").label.contains("淺草寺"), byId("all-day-2").label)
         XCTAssertFalse(isThere("planned-card"), "東京從空白開始，不該有剛排好那張卡")
         shot("東京")
+    }
+
+    /// 「N 站要先訂」在天數下面；整趟和單天來回換，天數那一排完全不動。在頁頂、捲到頂兩種都量
+    func test09要先訂那一條在天數下面_換天天數不動() {
+        openScene("book-trip")
+        let note: XCUIElement = see("trip-unbooked")
+        XCTAssertTrue(note.label.contains("站要先訂"), note.label)
+        XCTAssertGreaterThanOrEqual(note.frame.minY, byId("day-tab-all").frame.maxY, "要先訂那一條要在天數下面")
+        XCTAssertLessThan(note.frame.minY, see("day-head-1").frame.minY, "要先訂那一條要在第 1 天的上面")
+        shot("要先訂那一條-單天")
+        var top: CGFloat = tabsTop()
+        showAllDays()
+        tabsStay(top, "在頁頂，單天換到整趟")
+        XCTAssertGreaterThanOrEqual(see("trip-unbooked").frame.minY, byId("day-tab-all").frame.maxY, "整趟也要在天數下面")
+        XCTAssertLessThan(byId("trip-unbooked").frame.minY, byId("all-day-1").frame.minY, "要先訂那一條要在第一列的上面")
+        shot("要先訂那一條-整趟")
+        showDay(2)
+        tabsStay(top, "在頁頂，整趟換到第 2 天")
+
+        // 按清單最後的下一天會捲到頂。整趟比較短，換過去也不能掉下來
+        tapId("day-next-2")
+        see("day-head-3")
+        pause(2)
+        top = tabsTop()
+        showAllDays()
+        tabsStay(top, "捲到頂，單天換到整趟")
+        shot("捲到頂-整趟")
+        showDay(1)
+        tabsStay(top, "捲到頂，整趟換到第 1 天")
     }
 
     /* ---------- 大字 ---------- */

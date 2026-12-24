@@ -747,17 +747,19 @@ struct StopBookDetail: View {
     }
 }
 
-/// 一行「來源」：右邊只寫看過官方頁還是二手資料（哪天看的在這一頁最上面，點進去也有），點了看網站名和網址
+/// 一行「來源」：右邊寫看過官方頁還是二手資料，點了看網站名和網址。
+/// dated 是要不要連哪天看的一起寫：一站頁最上面講過了就不寫；「記一筆、照片、來源」那一頁沒有別的地方講，要寫（2026-12-25 多米定）
 struct StopSourceEntry: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
     @Environment(Nav.self) private var nav
     let fact: PlaceFact
+    var dated: Bool = false
     @State private var showing: Bool = false
 
     var body: some View {
         DomySection {
-            SettingsRow("來源", value: bookStatusWord(fact.status)) {
+            SettingsRow("來源", value: dated ? factLabel(fact) : bookStatusWord(fact.status)) {
                 showing = true
             }
             .accessibilityIdentifier("stop-source")
@@ -833,7 +835,7 @@ private struct StopSourceRow: View {
             .fillLeading()
             Image(systemName: "arrow.up.right")
                 .font(T.TypeScale.footnote.font.weight(.semibold))
-                .foregroundStyle(C.textTertiary)
+                .foregroundStyle(C.chevron)
                 .accessibilityHidden(true)
         }
         .padding(.vertical, T.Space.s3)

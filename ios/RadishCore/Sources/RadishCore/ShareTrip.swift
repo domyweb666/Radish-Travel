@@ -1,6 +1,7 @@
 // 傳給旅伴的行程檔、給長輩看的大字列印版（更多 → 傳給旅伴看，Radish/Sheets/ShareTripSheet.swift）。
 // 兩段：sharePlan 先從這趟挑出要放的欄位（白名單），sharePlanHtml、bigPrintHtml、sharePlanText 只吃挑好的那一份，
 // 之後 Trip、Stop 多了欄位也不會自己跑進檔案裡。純函式，不碰檔案。
+// 訂好的站，使用者自己記的時間會放（多米 2026-12-24 定），三種都寫明是傳的人自己記的。
 // 住的地方預設不放：不寫名字、地址，也不寫從那裡出發、回去要多久（好幾天的距離湊起來推得出住哪）。
 // 網頁是一個檔，不載任何外部的東西，沒網路也打得開。它有自己的樣式，不受「不准寫死數值」檢查。
 import Foundation
@@ -27,6 +28,8 @@ struct ShareStop: Hashable, Sendable {
     var way: String
     /// 要先訂
     var book: Bool
+    /// 傳的人自己記的訂位時間，「18:30」。標訂好又填了時間的站才有
+    var bookAt: String? = nil
     /// 那天、那個時段不開的原因。有開或不知道是 nil
     var shut: String?
     /// AI 加的小標，跟 app 裡同一句（aiTag）
@@ -95,7 +98,9 @@ private func shareShut(_ t: Trip, _ x: Found) -> String? {
     return closedAtTripPart(t.start, x.s.day, x.s.part, x.it.id, partClosedByFacts)
 }
 
-private func shareDay(_ t: Trip, _ st: Settings, _ day: Int, _ withStay: Bool) -> ShareDay {
+private func shareDay(
+    _ t: Trip, _ st: Settings, _ day: Int, _ withStay: Bool, _ checks: [String: Bool]
+) -> ShareDay {
     let date: String = t.start.isEmpty ? "" : fmtDay(addDays(t.start, day - 1))
     let slots: [Slot] = t.slots.filter { (s: Slot) -> Bool in s.day == day }
     let open: [Slot] = slots.filter { (s: Slot) -> Bool in s.off != true }
@@ -135,10 +140,11 @@ private func shareDay(_ t: Trip, _ st: Settings, _ day: Int, _ withStay: Bool) -
                     official: nil, lat: nil, lng: nil))
             continue
         }
+        let book: Bool = x.it.status != .pulled && needsBook(x.it)
         made.append(
             ShareStop(
                 num: i + 1, name: x.it.n, kr: x.it.kr, addr: factOf(x.it.id)?.addr, way: way,
-                book: x.it.status != .pulled && needsBook(x.it), shut: shareShut(t, x), ai: aiTag(x.it),
+                book: book, bookAt: book ? bookedAt(x.it, checks) : nil, shut: shareShut(t, x), ai: aiTag(x.it),
                 official: factOf(x.it.id)?.status == FactStatus.official, lat: x.it.lat, lng: x.it.lng))
     }
 
@@ -165,11 +171,14 @@ private func shareDay(_ t: Trip, _ st: Settings, _ day: Int, _ withStay: Bool) -
     return ShareDay(day: day, date: date, note: nil, parts: parts, back: back)
 }
 
-/// 從這趟挑出要放進檔案的欄位。沒列在 Share… 這幾個型別裡的都不會出去
-func sharePlan(_ t: Trip, _ st: Settings, made: String, withStay: Bool) -> SharePlan {
+/// 從這趟挑出要放進檔案的欄位。沒列在 Share… 這幾個型別裡的都不會出去。
+/// checks 是這趟的勾，看哪幾站標了訂好了；沒給就一個訂的時間都不放
+func sharePlan(
+    _ t: Trip, _ st: Settings, made: String, withStay: Bool, checks: [String: Bool] = [:]
+) -> SharePlan {
     var days: [ShareDay] = []
     for d in stride(from: 1, through: t.days, by: 1) {
-        days.append(shareDay(t, st, d, withStay))
+        days.append(shareDay(t, st, d, withStay, checks))
     }
     return SharePlan(
         title: tripTitle(t), made: made, stay: withStay ? shareStay(t) : nil, days: days, city: t.cityNow.name,
@@ -209,13 +218,18 @@ private func shareMadeLine(_ p: SharePlan) -> String {
     return p.made + " 存的，之後改了這份不會跟著變"
 }
 
-/// 12/4（五）–12/8（二）。沒有出發日是空字串
+/// 12/4（五）到 12/8（二）。沒有出發日是空字串
 private func shareDates(_ p: SharePlan) -> String {
     guard let first = p.days.first, let last = p.days.last, !first.date.isEmpty else { return "" }
-    return first.date == last.date ? first.date : first.date + "–" + last.date
+    return first.date == last.date ? first.date : first.date + "到 " + last.date
 }
 
-/* ---------- 整份行程：一個網頁檔 ---------- */
+/// 網頁檔和大字版寫訂的時間那一行。時間是傳的人自己打的，不寫成 app 確認過
+private func shareBookLine(_ at: String) -> String {
+    return "訂的時間 " + at + "，傳的人自己記的"
+}
+
+/* ---------- 整趟：一個網頁檔 ---------- */
 
 /// 那一天的路線圖。有位置的站不到兩個就不畫
 private func shareMap(_ d: ShareDay, _ stay: ShareStay?) -> String {
@@ -249,6 +263,7 @@ private func shareCard(_ s: ShareStop) -> String {
     out += "<article><div class=\"num\">\(s.num)</div><div class=\"body\"><h4>" + shareEsc(s.name) + "</h4>"
     if !s.kr.isEmpty { out += "<p class=\"kr\" lang=\"ko\">" + shareEsc(s.kr) + "</p>" }
     if !tags.isEmpty { out += "<p class=\"tags\">" + tags + "</p>" }
+    if let at = s.bookAt { out += shareP("booked", shareBookLine(at)) }
     if let shut = s.shut { out += shareP("shut", shut) }
     return out + "</div></article>"
 }
@@ -300,6 +315,7 @@ private let SHARE_CSS: String = """
     .kr{color:var(--muted);font-size:17px}
     .tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}
     .tag{background:var(--soft);border-radius:10px;padding:2px 10px;font-size:14px}
+    .booked{margin:6px 0 0;font-size:16px}
     .shut{color:var(--red);margin:6px 0 0;font-size:16px}
     .blank{color:var(--muted);margin:0 4px}
     footer{margin:40px 4px 0;color:var(--muted);font-size:14px}
@@ -349,10 +365,21 @@ func sharePlanHtml(_ p: SharePlan) -> String {
 
 /* ---------- 用文字傳 ---------- */
 
+/// 文字版裡，標了訂好又記了時間的站，站名後面的標記。
+/// 舊版 app 貼上時，括號裡有「要先訂」才會整個拿掉；括號裡有逗號、頓號，或時間寫在最後，舊版會把站名切壞。
+/// 新版靠 PasteTrip.swift 的 PASTE_BOOKED 讀回時間，改這句兩邊要一起改
+func shareBookMark(_ at: String) -> String {
+    return "（要先訂・訂的時間 " + at + " 是傳的人自己記的）"
+}
+
 /// 站名後面的標記：要先訂、那時候不開、AI 加的。一個標記一個括號，自己貼回來時（PasteTrip.swift）才拿得掉
 private func shareTextStop(_ s: ShareStop) -> String {
     var out: String = s.name
-    if s.book { out += "（要先訂）" }
+    if let at = s.bookAt {
+        out += shareBookMark(at)
+    } else if s.book {
+        out += "（要先訂）"
+    }
     if s.shut != nil { out += "（那時候不開）" }
     if let ai = s.ai { out += "（" + ai + "）" }
     return out
@@ -419,12 +446,13 @@ private func shareBigStop(_ s: ShareStop) -> String {
     var out: String = "<div class=\"stop\">" + shareP("name", "\(s.num). \(s.name)")
     if !s.kr.isEmpty { out += shareP("kr", s.kr) }
     if let addr = s.addr, !addr.isEmpty, addr != s.kr { out += shareP("addr", addr) }
+    if let at = s.bookAt { out += shareP("booked", shareBookLine(at)) }
     if let shut = s.shut { out += shareP("shut", shut) }
     if let ai = s.ai { out += shareP("small", ai) }
     return out + "</div>"
 }
 
-/// 一天一份：日期、時段、站名、韓文名和地址。不放路線圖、怎麼去、要先訂
+/// 一天一份：日期、時段、站名、韓文名和地址、自己記的訂位時間。不放路線圖、怎麼去、要先訂
 func bigPrintHtml(_ p: SharePlan) -> [String] {
     return p.days.map { (d: ShareDay) -> String in
         var out: String = "<!DOCTYPE html>\n<html lang=\"zh-Hant\">\n<head>\n<meta charset=\"utf-8\">\n<style>\n"

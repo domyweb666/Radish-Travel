@@ -49,20 +49,24 @@ private let MAP_W: CGFloat = 360  // domy-ignore: 還沒量到地圖多寬之前
 private let MAP_TYPE_CAP: DynamicTypeSize = .xxLarge
 private let MAP_EM_CAP: CGFloat = 16  // domy-ignore: caption 在 xxLarge 的字級，算圓點和字牌多寬用
 
-/// 號碼圓點：地圖上的標記和清單種類圖示左下那顆用同一個，號碼對得起來（改版研究第 7 項、R32）
+/// 號碼圓點：地圖上的標記和清單種類圖示左下那顆用同一個，號碼對得起來（改版研究第 7 項、R32）。
+/// 清單上是淺灰底深字，橘色只留給要按的那顆。地圖上（onMap）維持產品色：
+/// 地圖的底也是淺灰、米白，淺灰的點會看不到
 struct NumDot: View {
     let label: String
+    var onMap: Bool = false
 
-    init(_ label: String) {
+    init(_ label: String, onMap: Bool = false) {
         self.label = label
+        self.onMap = onMap
     }
 
     var body: some View {
-        DomyText(label, .caption, tone: .onAccent, weight: .bold, lines: 1)
+        DomyText(label, .caption, tone: onMap ? .onAccent : .primary, weight: .bold, lines: 1)
             .fixedSize()
             .padding(.horizontal, T.Space.s1 + T.Space.s1 / 2)
             .frame(minWidth: T.Space.s6, minHeight: T.Space.s6)
-            .background(C.accent, in: Capsule())
+            .background(onMap ? C.accent : C.surfaceMuted, in: Capsule())
             .overlay(Capsule().strokeBorder(C.surface, lineWidth: T.Size.hairline * 2))
             .accessibilityHidden(true)
     }
@@ -382,7 +386,7 @@ struct DayMap: View {
             HomeDot(side: d.side)
         } else {
             // 往哪邊挪，就在另一邊墊兩倍寬的空白：標記的正中間還在原本的位置，圓點看起來挪開了
-            NumDot(d.label)
+            NumDot(d.label, onMap: true)
                 .padding(.leading, max(0, d.dx * 2))
                 .padding(.trailing, max(0, -d.dx * 2))
                 .padding(.top, max(0, d.dy * 2))

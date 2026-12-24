@@ -18,7 +18,9 @@ enum AlbumSource: Hashable {
 private func settingsPartKey(_ part: TripFormPart) -> String {
     switch part {
     case .dates: return "dates"
-    case .basics: return "basics"
+    case .ends: return "ends"
+    case .stay: return "stay"
+    case .people: return "people"
     case .style: return "style"
     case .look: return "look"
     }

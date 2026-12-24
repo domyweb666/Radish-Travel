@@ -1,6 +1,7 @@
 // 傳給旅伴看（這趟的設定 → 傳給旅伴看，SheetReq.shareTrip）。三顆：
-// 整份行程（一個網頁檔）、大字版（A4 的 PDF，給長輩印出來看）、用文字傳（貼在聊天裡的純文字）。
+// 整趟（一個網頁檔）、大字版（A4 的 PDF，給長輩印出來看）、用文字傳（貼在聊天裡的純文字）。
 // 三種放哪些欄位都由 RadishCore/ShareTrip.swift 的 sharePlan 挑。住的地方預設不放，每次打開都是關的。
+// 訂好的站自己記的時間會放，三種都一樣（多米 2026-12-24 定）。
 import SwiftUI
 
 struct ShareTripSheet: View {
@@ -12,7 +13,7 @@ struct ShareTripSheet: View {
     /// 正在排 PDF
     @State private var busy: Bool = false
 
-    private let privacy: String = "照片、那一句、花費、訂位、過敏都不會放進去。"
+    private let privacy: String = "訂好的站，你記的時間會放進去，寫明是你自己記的。照片、那一句、花費、過敏都不會放。"
 
     /// 住處也排成一站時，開關沒開會寫成什麼先講
     private func stayFooter(_ stayStop: Bool) -> String {
@@ -24,7 +25,7 @@ struct ShareTripSheet: View {
         SheetScaffold("傳給旅伴看", onClose: { sheets.close() }) {
             if let trip = store.s.trip {
                 DomySection {
-                    ShareWayRow("整份行程", note: "一個檔，旅伴用手機或電腦打開就能看", disabled: busy) {
+                    ShareWayRow("整趟", note: "一個檔，旅伴用手機或電腦打開就能看", disabled: busy) {
                         sendFile(trip)
                     }
                     .accessibilityIdentifier("share-file")
@@ -60,7 +61,7 @@ struct ShareTripSheet: View {
     }
 
     private func plan(_ trip: Trip) -> SharePlan {
-        return sharePlan(trip, store.s.settings, made: todayISO(), withStay: withStay)
+        return sharePlan(trip, store.s.settings, made: todayISO(), withStay: withStay, checks: store.s.checks)
     }
 
     private func sendFile(_ trip: Trip) {

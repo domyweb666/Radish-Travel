@@ -318,9 +318,9 @@ struct TodayScreen: View {
                         DomyText(bag, .body)
                             .accessibilityIdentifier("today-home-bag")
                     }
-                    // 回程須知是從韓國回來的
+                    // 回程和退稅講的是從韓國回來。按鈕跟點進去的標題、準備那一列同名（2026-12-25 多米定）
                     if trip.hasPack {
-                        DomyButton("看回程須知", variant: .secondary, fullWidth: true) {
+                        DomyButton("看回程和退稅", variant: .secondary, fullWidth: true) {
                             nav.push(.back)
                         }
                         .accessibilityIdentifier("today-open-back")
@@ -464,8 +464,19 @@ struct TodayScreen: View {
         Card(tone: .tint) {
             DomyText("這趟已經回來了", .title2)
                 .accessibilityIdentifier("today-focus")
-            DomyText("去過的站和照片都收在這一趟裡。", .body, tone: .secondary)
-            if !visitedOf(trip).isEmpty {
+            if visitedOf(trip).isEmpty {
+                // 旅途中忘了按很正常：照實說還沒標，讓他回這趟補（2026-12-25 多米定）
+                DomyText("這趟還沒有標去過的站。", .body, tone: .secondary)
+                    .accessibilityIdentifier("today-unmarked")
+                // 一站都沒排的話，過去也沒有東西可以標
+                if !allItems(trip).isEmpty {
+                    DomyButton("去補標", variant: .secondary, fullWidth: true) {
+                        nav.show(.trip)
+                    }
+                    .accessibilityIdentifier("today-mark")
+                }
+            } else {
+                DomyText("去過的站和照片都收在這一趟裡。", .body, tone: .secondary)
                 DomyButton("看這趟去過的站", variant: .secondary, fullWidth: true) {
                     nav.push(.visited(.current))
                 }

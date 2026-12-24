@@ -3,6 +3,7 @@
 //              另外兩個（愛寶樂園 p50、南怡島 p51）都沒排，所以換一個剛好兩張
 //   swap-none  同一趟，三個近郊都排進去了（p49 第 2 天、p50 第 3 天、p51 第 4 天，都在上午）：p49 一張都沒得換。
 //              第 2 天下午明洞逛街（p10）當成換過三輪了，晚上石村湖散步（p29）當成換過兩輪、剩最後一輪
+//   swap-nowhere  同 swap-none，但別帶的主要景點都說過以後不排：p49 連別帶都沒得換
 #if DEBUG
     import Foundation
 
@@ -11,6 +12,7 @@
             switch name {
             case "swap-few": return swapFewScene()
             case "swap-none": return swapNoneScene()
+            case "swap-nowhere": return swapNowhereScene()
             default: return nil
             }
         }
@@ -41,6 +43,15 @@
             setSwaps(&trip, "p10", 3)
             setSwaps(&trip, "p29", 2)
             d.trip = trip
+            return d
+        }
+
+        private static func swapNowhereScene() -> AppState {
+            var d: AppState = swapNoneScene()
+            let big: [Place] = PLACES.filter { (p: Place) -> Bool in p.s == .L && p.a != .J }
+            d.settings.learned += big.map { (p: Place) -> Learned in
+                return Learned(id: "no-\(p.id)", kind: .place, key: p.id, n: p.n, source: "測試")
+            }
             return d
         }
 

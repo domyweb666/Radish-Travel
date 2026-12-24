@@ -34,7 +34,7 @@ struct StopLockRow: View {
                     }
                 }
             }
-            .tint(C.accent)
+            .tint(C.switchOn)
             .disabled(booked)
             .padding(.vertical, T.Space.s2)
             .frame(minHeight: T.Size.row)

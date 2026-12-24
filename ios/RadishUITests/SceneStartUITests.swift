@@ -75,13 +75,19 @@ final class SceneStartUITests: SceneUITestCase {
         pause()
         shot("這趟的設定-日期是剛剛選的")
         closeSheetAndWait()
-        tapId("set-row-people")
-        for id in ["arrive-am", "leave-pm", "base-C", "people-2"] {
-            XCTAssertTrue(see(id).isSelected, "排好之後，這趟的設定裡 \(id) 沒有留著")
+        let rows: [(row: String, picked: [String])] = [
+            (row: "set-row-ends", picked: ["arrive-am", "leave-pm"]), (row: "set-row-stay", picked: ["base-C"]),
+            (row: "set-row-people", picked: ["people-2"]),
+        ]
+        for one in rows {
+            tapId(one.row)
+            for id in one.picked {
+                XCTAssertTrue(see(id).isSelected, "排好之後，這趟的設定裡 \(id) 沒有留著")
+            }
+            pause()
+            shot("這趟的設定-\(one.row)留著")
+            closeSheetAndWait()
         }
-        pause()
-        shot("這趟的設定-到離住哪幾個人都留著")
-        closeSheetAndWait()
     }
 
     /// 打想怎麼玩那一格，按收鍵盤。中文打不進去就改打英文

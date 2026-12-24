@@ -92,7 +92,7 @@ extension SceneUITestCase {
 
     /// 捲回最上面：大標題（screen-title，Kit/Scaffold.swift 的 ScreenHeader）點得到為止。
     /// 每個分頁最上層都有這個標題（2026-12-24 以前拿這趟右上角的更多當記號）。
-    /// 旅途中第 2 天起，打開這趟大約 0.4 秒後會自己把天數那一排捲到頂；點天數分頁也會捲。之後要點頁頂的東西先叫這個
+    /// 旅途中第 2 天起，打開這趟大約 0.4 秒後會自己把天數那一排捲到頂；按清單最後的下一天也會捲。之後要點頁頂的東西先叫這個
     func toTop() {
         for _ in 0..<10 {
             let title: XCUIElement = byId("screen-title")
@@ -255,7 +255,7 @@ extension SceneUITestCase {
 
     /// 這趟分頁：切到看第 day 天，等那天的標題（day-head-N）出來。
     /// 走開一趟表單剛排好的首爾會停在整趟，要點站、加一站、調整這天之前先叫這個。
-    /// 點了天數整頁會把天數那一排捲到頂，之後要點頁頂的東西先 toTop()
+    /// 點天數時那一排停在原位、整頁不捲（2026-12-25）；之前捲下去過的，要點頁頂的東西先 toTop()
     func showDay(_ day: Int, file: StaticString = #filePath, line: UInt = #line) {
         tapDayCell("day-tab-\(day)", file: file, line: line)
         see("day-head-\(day)", file: file, line: line)
@@ -283,7 +283,7 @@ extension SceneUITestCase {
     }
 
     /// 這趟分頁：捲回頁頂，按標題右邊的這趟的設定（open-settings），等那一頁出來。
-    /// 它是推進一頁、不是半頁：裡面的列（set-row-look、set-row-dates、set-row-stay、set-row-people、set-row-style、
+    /// 它是推進一頁、不是半頁：裡面的列（set-row-look、set-row-dates、set-row-ends、set-row-stay、set-row-people、set-row-style、
     /// set-share、set-paste、set-backup、set-trips、set-archive）用 tapId 不帶 inSheet；回這趟用 goBack()
     func openTripSettings(file: StaticString = #filePath, line: UInt = #line) {
         toTop()

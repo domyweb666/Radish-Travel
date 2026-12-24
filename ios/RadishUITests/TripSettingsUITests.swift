@@ -64,12 +64,13 @@ final class TripSettingsUITests: SceneUITestCase {
         XCTAssertFalse(isThere("open-settings"), "沒有這趟，不該還有這趟的設定", file: file, line: line)
     }
 
-    /* ---------- 五列各開自己那一段 ---------- */
+    /* ---------- 六列各開自己那一段 ---------- */
 
     func test01每一列開自己那一段() {
         openScene("plan")
         openTripSettings()
         waitRow("set-row-look", "首爾 5 天", "沒取名字，要寫首爾幾天")
+        waitRow("set-row-ends", "中午前到、下午走", "幾點到、幾點走那一列沒有寫現在的")
         waitRow("set-row-stay", "明洞一帶", "沒填住宿名稱，要寫住哪一帶")
         waitRow("set-row-people", "2 個人", "幾個人那一列沒有寫 2 個人")
         waitRow("set-row-style", "跟平常一樣", "沒選調整，要寫跟平常一樣")
@@ -78,15 +79,19 @@ final class TripSettingsUITests: SceneUITestCase {
             (id: "set-row-look", title: "名字和封面", inside: [], outside: ["trip-range", "people-2", "tweak-easy"]),
             (
                 id: "set-row-dates", title: "日期", inside: ["trip-range", "settings-ends-where"],
-                outside: ["people-2", "tweak-easy"]
+                outside: ["arrive-am", "people-2", "tweak-easy"]
             ),
             (
-                id: "set-row-stay", title: "住的地方、幾個人", inside: ["arrive-am", "leave-pm", "base-C"],
-                outside: ["trip-range", "tweak-easy"]
+                id: "set-row-ends", title: "幾點到、幾點走", inside: ["arrive-am", "leave-pm"],
+                outside: ["trip-range", "base-C", "people-2", "tweak-easy"]
             ),
             (
-                id: "set-row-people", title: "住的地方、幾個人", inside: ["people-2", "people-4"],
-                outside: ["trip-range", "tweak-easy"]
+                id: "set-row-stay", title: "住的地方", inside: ["base-C", "stay-pick"],
+                outside: ["trip-range", "arrive-am", "people-2", "tweak-easy"]
+            ),
+            (
+                id: "set-row-people", title: "幾個人", inside: ["people-2", "people-4"],
+                outside: ["trip-range", "arrive-am", "base-C", "tweak-easy"]
             ),
             (id: "set-row-style", title: "想怎麼玩", inside: ["tweak-easy"], outside: ["trip-range", "people-2"]),
         ]
@@ -123,6 +128,42 @@ final class TripSettingsUITests: SceneUITestCase {
         openTripSettings()
         waitRow("set-row-people", "2 個人", "復原之後沒有回到 2 個人")
         shot("復原")
+    }
+
+    /// 幾點到、幾點走自己一列：改了照原本的規則提示只動頭尾兩天，存了能復原
+    func test13改幾點走再復原() {
+        openScene("plan")
+        openTripSettings()
+        tapId("set-row-ends")
+        tapId("leave-eve", inSheet: true)
+        see("settings-ends")
+        XCTAssertFalse(isThere("settings-regen"), "只改幾點走，不該整趟重排")
+        pause()
+        shot("改成晚上走")
+        saveSheet()
+        waitRow("set-row-ends", "中午前到、晚上走", "存了，那一列沒有跟著改")
+        waitRow("set-row-people", "2 個人", "只改幾點走，人數不該變")
+        goBack()
+        undoFromTitle()
+        openTripSettings()
+        waitRow("set-row-ends", "中午前到、下午走", "復原之後沒有回到下午走")
+    }
+
+    /// 住的地方自己一列：改住哪一帶照樣給「行程不動」和「照新的重排」兩顆，存了能復原
+    func test14改住哪一帶再復原() {
+        openScene("plan")
+        openTripSettings()
+        tapId("set-row-stay")
+        tapId("base-D", inSheet: true)
+        see("settings-choice")
+        see("settings-save-regen")
+        saveSheet()
+        let changed: Bool = waitUntil(timeout: 10) { !self.byId("set-row-stay").label.contains("明洞") }
+        XCTAssertTrue(changed, "存了，住的地方沒有跟著改：\(byId("set-row-stay").label)")
+        goBack()
+        undoFromTitle()
+        openTripSettings()
+        waitRow("set-row-stay", "明洞一帶", "復原之後沒有回到明洞")
     }
 
     /// 改了這趟有什麼不一樣：給兩顆，存起來行程不動、或照新的重排
@@ -253,12 +294,32 @@ final class TripSettingsUITests: SceneUITestCase {
         shot("復原")
     }
 
+    /// 開新的一趟時，最下面那顆寫「回到哪天那趟」，不再寫「不排了」（2026-12-25）；按了回到原本那一趟
+    func test15開新的一趟_回到原本那趟() {
+        openScene("plan")
+        openTripSettings()
+        tapId("set-trips")
+        tapId("trips-new")
+        seeStartStep(1)
+        let back: XCUIElement = bring("start-return")
+        XCTAssertTrue(back.label.hasPrefix("回到"), back.label)
+        XCTAssertFalse(back.label.contains("不排了"), back.label)
+        pause()
+        shot("回到原本那趟")
+        tapId("start-return")
+        see("open-settings")
+        see("day-tab-5")
+        seeTitle("首爾 5 天")
+    }
+
     /* ---------- 東京、回來後 ---------- */
 
     func test08東京沒有想怎麼玩() {
         openScene("tokyo", ["-uitest-places"])
         openTripSettings()
-        for id in ["set-row-look", "set-row-dates", "set-row-stay", "set-row-people", "set-share", "set-archive"] {
+        for id in [
+            "set-row-look", "set-row-dates", "set-row-ends", "set-row-stay", "set-row-people", "set-share", "set-archive",
+        ] {
             see(id)
         }
         XCTAssertFalse(isThere("set-row-style"), "東京不挑地方，不該有想怎麼玩")
@@ -266,7 +327,8 @@ final class TripSettingsUITests: SceneUITestCase {
         pause()
         shot("東京")
         tapId("set-row-stay")
-        see("people-2")
+        see("stay-pick")
+        XCTAssertFalse(isThere("people-2"), "人數有自己的一列，不該在住的地方")
         XCTAssertFalse(isThere("base-C"), "東京沒有哪一帶可以選")
         pause()
         shot("東京-住的地方")
@@ -343,7 +405,7 @@ final class TripSettingsUITests: SceneUITestCase {
     func test12深色大字_半頁() {
         openScene("plan", bigDark)
         openTripSettings()
-        for id in ["set-row-dates", "set-row-people", "set-row-style"] {
+        for id in ["set-row-dates", "set-row-ends", "set-row-stay", "set-row-people", "set-row-style"] {
             tapId(id)
             see("settings-save")
             pause()

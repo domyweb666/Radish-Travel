@@ -58,7 +58,7 @@ struct PrepCost: View {
     /// 出發後粗估收成一列，要看再展開
     private var estimateFold: some View {
         DomySection {
-            PrepFoldRow("出發前的粗估", open: openEstimate, identifier: "cost-estimate-fold") {
+            PrepFoldRow("出發前估的花費", open: openEstimate, identifier: "cost-estimate-fold") {
                 withAnimation(Motion.expand) {
                     openEstimate.toggle()
                 }
@@ -77,8 +77,8 @@ struct PrepCost: View {
     private func estimateCard(_ trip: Trip) -> some View {
         // 沒資料的城市住宿、交通、門票都沒算，標題就要講只算了什麼
         let scope: String =
-            trip.hasPack ? (trip.flight != 0 ? "" : "（不含機票）") : (trip.flight != 0 ? "（只算吃喝和機票）" : "（只算吃喝）")
-        let label: String = "每人粗估" + scope
+            trip.hasPack ? (trip.flight != 0 ? "" : "，不含機票") : (trip.flight != 0 ? "，只算吃喝和機票" : "，只算吃喝")
+        let label: String = "每人花費（估" + scope + "）"
         return Card {
             DomyText(label, .footnote, tone: .secondary)
             DomyText(costRange(trip, store.s.settings), .title1, numeric: true)
@@ -91,7 +91,7 @@ struct PrepCost: View {
         // 沒資料的城市只算得出吃喝和機票，少算了什麼要講
         let footer: String =
             costGap(trip).map { (gap: String) -> String in "\(gap)吃喝的預算在「平常的我」改。" }
-            ?? "都是粗估，不含購物。住宿和吃喝的預算在「平常的我」改。"
+            ?? "都是估的，不含購物。住宿和吃喝的預算在「平常的我」改。"
         return DomySection(footer: footer) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
                 TextRow(r.name, note: prepNote(r.note)) {
@@ -107,7 +107,7 @@ struct PrepCost: View {
     private var flightField: some View {
         DomyTextField(
             "機票（每人，NT$）", text: $flight, placeholder: "例如 12000",
-            helper: "自己填，會加進上面的粗估。", keyboard: .numberPad
+            helper: "自己填，會加進上面估的花費。", keyboard: .numberPad
         )
         .accessibilityIdentifier("spend-flight")
         .onAppear { fillFlight() }
