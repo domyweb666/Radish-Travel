@@ -590,9 +590,12 @@ private func generateBody(
             slots.append(Slot(day: day, part: part, off: nil, rest: restFlag, items: items))
         }
     }
+    // 放掉的記在這一趟上，之後重排才避得開
+    let unpicked: [String] = cards.skip.subtracting(wantIds).sorted()
     return Trip(
         tweaks: d.tweaks, city: d.city, base: d.base, stayName: d.stayName, name: d.name, cover: d.cover,
         start: d.start, days: d.days, arrive: d.arrive, leave: d.leave, people: d.people,
-        slots: slots, flight: 0, spend: nil, rate: nil, kind: d.kind, staySpot: d.staySpot
+        slots: slots, flight: 0, spend: nil, rate: nil, kind: d.kind, staySpot: d.staySpot,
+        unpicked: unpicked.isEmpty ? nil : unpicked
     )
 }

@@ -62,6 +62,7 @@ func ownOf(_ t: Trip) -> (flight: Double, spend: [Spend]?, rate: Double?) {
 /// 重排同一趟一律走這裡，不要直接用 generate() 換掉（那是開新的一趟，句數從 0 算）。
 /// visited 是以前去過的地點（visitedOf(d.baskets)），沒給就當第一次來。
 /// 鎖住、訂好、自己挑的、有照片或寫過一句的站（tripHeld，checks 是 AppState.checks）留在原本那天那個時段。
+/// 開一趟選牌時沒留的（Trip.unpicked）照樣不排；使用者後來自己加的、換上去的算 tripHeld，不受影響。
 /// 這裡只排，不動別的：放不下的站、訂好的勾、提示條要講的，都在 settleReplan（ReplanDay.swift），排完一定要接著叫它
 func replanTrip(
     _ old: Trip, _ draft: TripDraft, _ st: Settings, _ shuffle: Bool = false, visited: [String: Int] = [:],
@@ -78,7 +79,9 @@ func replanTrip(
     var next: Trip =
         own
         ? ownReplan(old, d, st, held, shuffle)
-        : generate(d, st, shuffle, visited: visited, avoid: heldPlaces(old, held))
+        : generate(
+            d, st, shuffle, visited: visited, avoid: heldPlaces(old, held),
+            cards: CardPicks(skip: Set<String>(old.unpicked ?? [])))
     let kept: (flight: Double, spend: [Spend]?, rate: Double?) = ownOf(old)
     next.flight = kept.flight
     next.spend = kept.spend
@@ -92,6 +95,8 @@ func replanTrip(
     next.wishOff = old.wishOff
     // 順路清單是使用者自己加的，跟排法無關
     next.pool = old.pool
+    // 沒留的那幾張跟著這一趟，再重排幾次都算數
+    next.unpicked = old.unpicked
     // 代購清單也是使用者自己打的，重排不能弄丟
     next.errands = old.errands
     // 開一趟時沒選跟誰去的照樣記著；這次換成別種排的，就是使用者選過了

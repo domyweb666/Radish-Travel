@@ -56,7 +56,8 @@ final class AppStore {
     var drafts: [TalkTarget: String] = [:]
     /// 每一列跟 AI 講的那一格，附了哪幾張圖（照片檔名）。送出去就清掉，記進那一則對話
     var talkImages: [TalkTarget: [String]] = [:]
-    /// 開一趟填到一半的。切分頁、去平常的我再回來都還在，開好了或整包換掉才清。只放在記憶體（❓39）
+    /// 開一趟填到一半的。切分頁、去平常的我再回來都還在；有了現在這趟（開好了、貼進來、切到別趟、復原拿回來）
+    /// 或整包換掉就清，存檔裡選到一半的牌（AppState.startCards）同一個時候清。只放在記憶體（❓39）
     var startDraft: StartDraft = StartDraft()
     /// 今天（裝置當地），YYYY-MM-DD。app 回到前景時會更新
     private(set) var today: String = todayISO()
@@ -332,6 +333,7 @@ final class AppStore {
         // 還沒放進哪一趟的順路清單，有了這趟就放進去
         movePool(&draft)
         moveErrands(&draft)
+        dropStartCards(&draft)
         let swap: Bool = tripSwapped(prev, draft)
         if undoable || swap {
             undoStack.append(undoSnap(prev, swap: swap, mark: mark))
@@ -447,6 +449,8 @@ final class AppStore {
     private func leaveTrip(_ next: String?) {
         let old: String? = s.trip?.id
         if old == next { return }
+        // 有了別的一趟：開一趟填到一半的不留，存檔那一份由 dropStartCards 清
+        if next != nil { startDraft = StartDraft() }
         if case .consent(let text, let ask) = talkStage {
             keepPending(text, ask)
         }
@@ -529,6 +533,7 @@ final class AppStore {
         wishLine = nil
         draftBox = [:]
         startDraft = StartDraft()
+        fresh.startCards = nil
         marks = nil
         s = fresh
         refillWishes()

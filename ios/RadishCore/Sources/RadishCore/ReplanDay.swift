@@ -343,6 +343,7 @@ private func replanScore(_ old: Trip, _ next: Trip, _ day: Int, _ held: Set<Stri
 
 /// 只重排第 day 天，回提示條那一句。別天、已經過了的時段、dayHeld 的站都不動；新的站不跟別天、順路清單、
 /// 下次再來重複，那天不開的不排。條件照這趟自己的（tripOwnSettings）。
+/// 選牌時沒留的（Trip.unpicked）也不排；這樣一站新的都排不出來，才放寬再試一輪，真的放了就在那一句裡講。
 /// 沒有別的可以排就不動 d，只回原因。呼叫端先在複本上試，行程真的變了才用 act(undoable: true) 換上去
 func replanDay(
     _ d: inout AppState, _ day: Int, _ now: TripNow?, rnd: () -> Double = { Double.random(in: 0..<1) }
@@ -382,26 +383,31 @@ func replanDay(
     }
     let visited: [String: Int] = visitedOf(d.baskets)
     let plan: (draft: TripDraft, at: Int) = replanDraft(old, day)
+    let unpicked: Set<String> = Set<String>(old.unpicked ?? [])
+    let rounds: [Set<String>] = unpicked.isEmpty ? [unpicked] : [unpicked, []]
 
     var best: Trip? = nil
     var bestScore: Int = 0
     var bestMin: Int = 0
-    for i in 0..<REPLAN_DAY_TRIES {
-        // 一半的版本連這天原本的站都不排，才換得到新的；另一半可以排回來，免得候選不夠
-        let skip: Set<String> = i % 2 == 0 ? avoid.union(free) : avoid
-        let fresh: Trip = generate(plan.draft, st, true, rnd, visited: visited, avoid: skip)
-        let next: Trip = replanMerge(old, day, open, held, fresh, plan.at)
-        let isNew: Bool = dayStops(next, day).contains { (x: Found) -> Bool in
-            return !free.contains(x.it.id) && !held.contains(x.it.id)
-        }
-        if !isNew { continue }
-        let score: Int = replanScore(old, next, day, held)
-        // 一樣好的，路上花的時間少的先。這裡照直線估：同樣的行程要排出同樣的結果，不看班表
-        let minutes: Int = routeMinutes(next, st, day, rough: true) ?? Int.max
-        if best == nil || score < bestScore || (score == bestScore && minutes < bestMin) {
-            best = next
-            bestScore = score
-            bestMin = minutes
+    for passed in rounds where best == nil {
+        let cards: CardPicks = CardPicks(skip: passed)
+        for i in 0..<REPLAN_DAY_TRIES {
+            // 一半的版本連這天原本的站都不排，才換得到新的；另一半可以排回來，免得候選不夠
+            let skip: Set<String> = i % 2 == 0 ? avoid.union(free) : avoid
+            let fresh: Trip = generate(plan.draft, st, true, rnd, visited: visited, avoid: skip, cards: cards)
+            let next: Trip = replanMerge(old, day, open, held, fresh, plan.at)
+            let isNew: Bool = dayStops(next, day).contains { (x: Found) -> Bool in
+                return !free.contains(x.it.id) && !held.contains(x.it.id)
+            }
+            if !isNew { continue }
+            let score: Int = replanScore(old, next, day, held)
+            // 一樣好的，路上花的時間少的先。這裡照直線估：同樣的行程要排出同樣的結果，不看班表
+            let minutes: Int = routeMinutes(next, st, day, rough: true) ?? Int.max
+            if best == nil || score < bestScore || (score == bestScore && minutes < bestMin) {
+                best = next
+                bestScore = score
+                bestMin = minutes
+            }
         }
     }
     guard let done = best else { return "附近沒有別的可以換了，第 \(day) 天沒有動。" }
@@ -409,5 +415,11 @@ func replanDay(
     var was: [String: Part] = [:]
     for x in dayStops(old, day) { was[x.it.id] = x.s.part }
     let still: Int = dayStops(done, day).filter { (x: Found) -> Bool in was[x.it.id] == x.s.part }.count
-    return still > 0 ? "第 \(day) 天重排好了，\(still) 站沒動" : "第 \(day) 天重排好了"
+    let said: String = still > 0 ? "第 \(day) 天重排好了，\(still) 站沒動" : "第 \(day) 天重排好了"
+    let back: [String] = dayStops(done, day).filter { (x: Found) -> Bool in
+        return unpicked.contains(x.it.id) && was[x.it.id] == nil
+    }.map { (x: Found) -> String in x.it.n }
+    if back.isEmpty { return said }
+    let what: String = back.count <= 2 ? replanNames(back) : " \(back.count) 站"
+    return said + "。沒有別的可以排，放了你選牌時沒留的\(what)"
 }

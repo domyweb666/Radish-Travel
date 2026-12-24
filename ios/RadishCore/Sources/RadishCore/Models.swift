@@ -223,6 +223,8 @@ struct Trip: Codable, Hashable, Sendable {
     var nextTime: NextTime?  // 走完問的「下次要記得什麼」答了哪一個（NextTime.swift）。沒答是 nil，舊檔也沒有
     var staySpot: StaySpot?  // 住的地方查到的位置，重排要帶著（draftOf）。沒查到是 nil，舊檔也沒有
     var cityInfo: CityInfo?  // 沒有整理好資料的城市（City.swift）。首爾是 nil，舊檔沒有
+    // 2026-12-24 加的，舊檔沒有
+    var unpicked: [String]?  // 開一趟選牌時沒留的地點代號：這趟先不排，重排、換一版也不排回來。沒選牌是 nil
 }
 
 /// 代購清單的一列：誰託的、買什麼、幾個、買了沒。不算進花費（定稿不做記帳）
@@ -444,7 +446,7 @@ struct AppState: Codable, Hashable, Sendable {
     var kindSettings: [TripKind: Settings] = [:]  // 其他種旅行的平常的我。現在這一種在 settings，不在這裡
     // 2026-12-24 加的，舊檔沒有
     var tryToday: TryToday?  // 今天試試看：今天翻過哪幾張（TryCards.swift）。只記當天，不累積；不進復原紀錄
-    var startCards: StartCards?  // 開一趟選牌選到一半的（CardDeal.swift）。排好了就清掉；不進復原紀錄
+    var startCards: StartCards?  // 開一趟選牌選到一半的（CardDeal.swift）。有了現在這趟就清掉（dropStartCards）；不進復原紀錄
 }
 
 extension AppState {

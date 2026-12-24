@@ -127,6 +127,18 @@ struct StartCards: Codable, Hashable, Sendable {
     var deal: CardDeal
 }
 
+/// 開一趟第三步有沒有問步調和吃：有資料的城市、第一趟、不是選牌那一版才有那兩題。
+/// 有問才把答案寫進平常的我、算自己設過了（Settings.tuned）；沒問就寫，會把預設值講成使用者答的
+func startAsksStyle(first: Bool, hasPack: Bool, cards: Bool) -> Bool {
+    return first && hasPack && !cards
+}
+
+/// 有了現在這趟（開好了、貼進來、切到別趟、復原拿回來），選到一半的牌就不留，不然之後開新的一趟會跳回舊的第三步。
+/// 還沒有這趟就不動：app 被關掉再開要接得上。AppStore 每改一次都叫，草稿（StartDraft）在同一個時候清
+func dropStartCards(_ d: inout AppState) {
+    if d.trip != nil && d.startCards != nil { d.startCards = nil }
+}
+
 /* ---------- 落點 ---------- */
 
 /// 比這個還不順就算不順，整副重排一次看看

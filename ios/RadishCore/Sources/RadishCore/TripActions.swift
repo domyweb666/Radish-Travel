@@ -843,6 +843,7 @@ func applyUndo(_ d: inout AppState, _ snap: UndoSnap) -> String {
     if let key = snap.checkKey {
         d.checks[key] = snap.checkWas
     }
+    dropStartCards(&d)
     return text
 }
 

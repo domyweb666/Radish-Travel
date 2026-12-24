@@ -233,7 +233,150 @@ final class CardDealTests: XCTestCase {
         XCTAssertEqual(settleCards(&d, trip, []), "")
     }
 
+    /* ---------- 沒留的，之後重排也不排回來 ---------- */
+
+    /// 選完牌排好的一趟，跟開一趟一樣
+    private func dealt(_ seed: UInt64) throws -> (state: AppState, dropped: Set<String>) {
+        let deal: CardDeal = finish(terms(), rules(), seed: seed)
+        var d: AppState = AppState()
+        d.trip = generate(draft(terms()), d.settings, cards: cardPicks(deal, terms(), d.settings))
+        XCTAssertFalse(deal.dropped.isEmpty)
+        return (state: d, dropped: Set<String>(deal.dropped))
+    }
+
+    private func put(_ t: inout Trip, _ it: Stop, _ day: Int, _ part: Part) throws {
+        for i in t.slots.indices {
+            t.slots[i].items.removeAll { (x: Stop) -> Bool in x.id == it.id }
+        }
+        let si: Int = try XCTUnwrap(slotAt(t, day, part))
+        t.slots[si].items = [it]
+        t.slots[si].rest = false
+    }
+
+    func test沒留的記在這一趟_換一版和照新設定重排都不排回來() throws {
+        for seed in 1...4 {
+            let made: (state: AppState, dropped: Set<String>) = try dealt(UInt64(seed))
+            var d: AppState = made.state
+            XCTAssertEqual(Set<String>(d.trip?.unpicked ?? []), made.dropped)
+            for _ in 0..<6 {
+                _ = reshuffleCurrent(&d)
+                let now: Trip = try XCTUnwrap(d.trip)
+                XCTAssertTrue(made.dropped.isDisjoint(with: ids(now)), "換一版把沒留的排回來了")
+                XCTAssertEqual(Set<String>(now.unpicked ?? []), made.dropped, "再換一版還要記得")
+            }
+            _ = replanCurrent(&d)
+            XCTAssertTrue(made.dropped.isDisjoint(with: ids(try XCTUnwrap(d.trip))))
+        }
+    }
+
+    func test沒留的_重排這一天也不排回來() throws {
+        var loosened: Int = 0
+        for seed in 1...4 {
+            let made: (state: AppState, dropped: Set<String>) = try dealt(UInt64(seed))
+            for day in 2...4 {
+                var d: AppState = made.state
+                let said: String = try XCTUnwrap(replanDay(&d, day, nil, rnd: cardSeeded(UInt64(seed + day))))
+                let now: Trip = try XCTUnwrap(d.trip)
+                XCTAssertEqual(now.unpicked, made.state.trip?.unpicked)
+                // 真的排回來的一定要講，沒講的就不准有
+                if said.contains("沒留的") {
+                    loosened += 1
+                } else {
+                    XCTAssertTrue(made.dropped.isDisjoint(with: ids(now)), "第 \(day) 天把沒留的排回來了：\(said)")
+                }
+            }
+        }
+        XCTAssertLessThan(loosened, 4, "五天的行程候選還夠，不該常常放寬")
+    }
+
+    func test重排這一天_避開就沒得排才放寬_而且講出來() throws {
+        var d: AppState = AppState()
+        var t: Trip = generate(draft(terms()), d.settings)
+        let used: Set<String> = usedIds(t)
+        t.unpicked = PLACES.map { (p: Place) -> String in p.id }.filter { (id: String) -> Bool in !used.contains(id) }
+        d.trip = t
+        let said: String = try XCTUnwrap(replanDay(&d, 3, nil, rnd: cardSeeded(1)))
+        XCTAssertTrue(said.hasPrefix("第 3 天重排好了"), said)
+        XCTAssertTrue(said.contains("你選牌時沒留的"), said)
+        XCTAssertNotEqual(d.trip?.slots, t.slots)
+    }
+
+    func test沒留的後來自己加_自己換上去_重排都不動() throws {
+        var d: AppState = AppState()
+        var t: Trip = generate(draft(terms()), d.settings)
+        t.unpicked = ["p10", "p44"]
+        try put(&t, planToStop(try place("p10"), "你自己加進來的"), 3, .pm)
+        var swapped: Stop = planToStop(try place("p44"), "測試")
+        swapped.swaps = 1
+        try put(&t, swapped, 4, .am)
+        d.trip = t
+        for seed in 1...5 {
+            _ = reshuffleCurrent(&d)
+            _ = replanDay(&d, 3, nil, rnd: cardSeeded(UInt64(seed)))
+            _ = replanDay(&d, 4, nil, rnd: cardSeeded(UInt64(seed)))
+            let now: Trip = try XCTUnwrap(d.trip)
+            XCTAssertEqual(findItem(now, "p10")?.s.day, 3)
+            XCTAssertEqual(findItem(now, "p10")?.s.part, .pm)
+            XCTAssertEqual(findItem(now, "p44")?.s.day, 4)
+            XCTAssertEqual(findItem(now, "p44")?.s.part, .am)
+        }
+    }
+
+    func test沒留的存了讀得回來_舊檔沒有這一欄也讀得進來() throws {
+        var d: AppState = AppState()
+        d.trip = generate(draft(terms()), d.settings)
+        XCTAssertNil(d.trip?.unpicked, "沒選牌就沒有")
+        let old: Data = try JSONEncoder().encode(d)
+        XCTAssertFalse(String(decoding: old, as: UTF8.self).contains("unpicked"))
+        XCTAssertNil(try XCTUnwrap(AppState.hydrate(old)?.trip).unpicked)
+        d.trip?.unpicked = ["p0", "p9"]
+        let back: AppState = try XCTUnwrap(AppState.hydrate(try JSONEncoder().encode(d)))
+        XCTAssertEqual(back.trip?.unpicked, ["p0", "p9"])
+    }
+
+    /* ---------- 第三步有沒有問步調和吃 ---------- */
+
+    func test選牌版沒問步調和吃_不算答過() {
+        XCTAssertFalse(startAsksStyle(first: true, hasPack: true, cards: true))
+        XCTAssertTrue(startAsksStyle(first: true, hasPack: true, cards: false))
+        XCTAssertFalse(startAsksStyle(first: false, hasPack: true, cards: false), "第二趟起不問")
+        XCTAssertFalse(startAsksStyle(first: true, hasPack: false, cards: false), "沒資料的城市沒有第三步")
+    }
+
     /* ---------- 存檔 ---------- */
+
+    func test選到一半_還沒有這趟就留著_有了這趟就清() throws {
+        let half: StartCards = StartCards(draft: draft(terms()), deal: cardStart(terms(), rules(), cardSeeded(1)))
+        var d: AppState = AppState()
+        d.startCards = half
+        dropStartCards(&d)
+        XCTAssertEqual(d.startCards, half, "app 關掉再開要接得上")
+
+        // 選到一半切到別趟：清掉，那趟收起來之後也不會跑回來
+        d.trip = generate(draft(terms()), d.settings)
+        syncAIUsed(&d)
+        shelveCurrent(&d)
+        dropStartCards(&d)
+        XCTAssertEqual(d.startCards, half, "只是放到一邊，還沒有這趟")
+        _ = openShelved(&d, try XCTUnwrap(d.shelf.first).id)
+        dropStartCards(&d)
+        XCTAssertNil(d.startCards)
+        _ = archiveTrip(&d)
+        XCTAssertNil(d.trip)
+        XCTAssertNil(d.startCards)
+    }
+
+    func test選到一半_復原拿回上一趟也清() {
+        var d: AppState = AppState()
+        d.trip = generate(draft(terms()), d.settings)
+        syncAIUsed(&d)
+        let snap: UndoSnap = undoSnap(d, swap: true)
+        shelveCurrent(&d)
+        d.startCards = StartCards(draft: draft(terms()), deal: cardStart(terms(), rules(), cardSeeded(1)))
+        applyUndo(&d, snap)
+        XCTAssertNotNil(d.trip)
+        XCTAssertNil(d.startCards)
+    }
 
     func test選到一半存了讀得回來_舊檔沒有這一欄也讀得進來() throws {
         let deal: CardDeal = cardStart(terms(), rules(), cardSeeded(1))

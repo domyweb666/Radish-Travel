@@ -3,8 +3,8 @@
 // 外框（圓點、返回、釘在下面的按鈕）在 StartSteps.swift，每一步的欄位在 Components/TripForm.swift（TripFormPart）。
 // 沒有整理好資料的城市只有兩步：不問想怎麼玩，第二步的按鈕寫「開一趟」，從空白開始（2026-12-23 任何城市那條線定的）。
 // 第二步的四題先給一個答案（到離先選下午、住哪先當還沒決定、兩個人），不確定的可以直接按下一步；幫忙選的旁邊會寫。
-// 第一趟在第三步問步調和吃（存進「我」），第二趟起照「平常的我」。目的、喜歡做什麼、這趟有什麼不一樣不在這裡問了，
-// 排完在平常的我和這趟的設定改。
+// 膠囊版第一趟在第三步問步調和吃（存進「我」），第二趟起照「平常的我」；選牌版不問，也就不寫進「我」（startAsksStyle）。
+// 目的、喜歡做什麼、這趟有什麼不一樣不在這裡問了，排完在平常的我和這趟的設定改。
 // 放在「下次再來」的站這趟會先排（RadishCore 的 WantedStops.swift），第三步最上面講一聲。
 // 「還有想去的、不想去的」可以不填：有填就先照表單排好，再把那句當第一句問 AI（AppStore.talkWish）；
 // 沒接 AI、手機也聽不懂的時候不跳半頁，那句先存著，剛排好那張卡上有一行講。
@@ -538,7 +538,7 @@ struct StartTrip: View {
     /// 排。skip 是膠囊版的「都不選，直接排」：這一步選的膠囊都不算，照一般的排法（或平常的我）；打的那句照樣留著。
     /// 選牌版不管從哪一輪按「不選了，直接排」，已經留的照樣排進去、放掉的不排；一張都沒動過就跟都不選一樣
     private func go(skip: Bool = false) {
-        // 先定住：下面會把 tuned 變成 true
+        // 先定住：膠囊版下面會把 tuned 變成 true
         holdFirst()
         store.refreshToday()
         if !missingDates(form).isEmpty {
@@ -563,6 +563,8 @@ struct StartTrip: View {
         // 沒資料的城市沒問偏好，不能當成答過了
         let hasPack: Bool = pack
         let isFirst: Bool = first && hasPack
+        // 選牌版沒問步調和吃，不能把預設值當成他答的寫進平常的我
+        let asked: Bool = startAsksStyle(first: first, hasPack: hasPack, cards: cardsOn)
         let wasTuned: Bool = tuned
         let prefs: StartPrefs = skip ? StartPrefs() : store.startDraft.prefs
         let purposes: [Purpose] = purposesOf(prefs)
@@ -597,7 +599,7 @@ struct StartTrip: View {
                 // 先換成那一種的平常的我，下面照那一套排
                 switchKind(&d, k)
             }
-            if isFirst {
+            if asked {
                 var play: [Cat: Int] = [:]
                 for k in likes {
                     play[k] = wasTuned ? (d.settings.play[k] ?? 1) : 1
@@ -721,6 +723,11 @@ struct StartTrip: View {
         }
     }
 
+    /// 選牌版放不放「先去改平常的我」：真的第一趟不放。選牌不算設過平常的我，所以排過別趟的也要放，不能只看 first
+    private var showsSettings: Bool {
+        return !first || !store.s.shelf.isEmpty || !store.s.baskets.isEmpty
+    }
+
     /// 第三步（選牌）：下次再來會先排的那一句、三張牌和格子表、還有想去的不想去的。
     /// 跟誰去、步調、吃不問，照平常的我（第一趟照一般的排法），排完在這趟的設定和平常的我改
     private var cardsStep: some View {
@@ -735,7 +742,7 @@ struct StartTrip: View {
                     }
                 }
             }
-            if !first {
+            if showsSettings {
                 DomyButton("先去改平常的我", variant: .secondary, size: .compact) {
                     goSettings()
                 }
