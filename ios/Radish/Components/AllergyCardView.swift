@@ -2,7 +2,7 @@
 // app 沒有每家店的食材資料，所以做不到幫你排除，只能幫你把話講清楚。
 // 對應 mobile/src/components/AllergyCard.tsx（RadishCore 裡已經有同名的資料型別 AllergyCard，所以畫面叫 AllergyCardView）。
 // 版面照線框 .uiux/03-線框/線框/A13-Allergy：韓文單獨一塊（給店員看的時候一眼看完），下面是中文意思、複製、未核對。
-// 一站的半頁（S15）、檢查這趟、平常的我都用這一塊。沒設過敏就什麼都不顯示。
+// 一站的半頁（S15）、行李箱那一頁、平常的我都用這一塊。沒設過敏就什麼都不顯示。
 import SwiftUI
 import UIKit
 

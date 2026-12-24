@@ -167,12 +167,12 @@ final class FlowUITests: SceneUITestCase {
         startTrip()
         scrollUp()
 
-        // 2026-12-24 起「旅程須知」改叫「準備」：檢查這趟（行李箱那一列）、代購、當地須知、回程和退稅、花費是五列，各推進一頁
-        openGuide("檢查這趟")
+        // 2026-12-24 起「旅程須知」改叫「準備」：行李箱、代購、當地須知、回程和退稅、花費是五列，各推進一頁
+        openGuide("行李箱")
         // 推進的動畫跑完再截
         RunLoop.current.run(until: Date().addingTimeInterval(1))
-        shot("檢查這趟")
-        scrollShots("檢查這趟", count: 2)
+        shot("行李箱")
+        scrollShots("行李箱", count: 2)
         scrollUp()
 
         openGuide("須知")

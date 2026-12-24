@@ -242,7 +242,7 @@ final class PrepHomeUITests: SceneUITestCase {
         XCTAssertEqual(markValue(markId), "還沒辦", "點右邊不該標成訂好了")
     }
 
-    /// 要辦的事、行李：打勾留在原位，按錯了按復原或再點一次退回去；點右邊進檢查這趟（整張清單在那裡），那裡的勾也能復原
+    /// 要辦的事、行李：打勾留在原位，按錯了按復原或再點一次退回去；點右邊進行李箱那一頁（整張清單在那裡），那裡的勾也能復原
     func test08先辦這幾件_要辦的事打勾可以復原_右邊進檢查這趟() {
         openScene("book-booked")
         openPrep()
@@ -276,15 +276,15 @@ final class PrepHomeUITests: SceneUITestCase {
         see("check-summary")
         see("check-\(stepId)")
         pause()
-        shot("要辦的事-點右邊進檢查這趟")
+        shot("要辦的事-點右邊進行李箱")
         let rowId: String = "check-\(stepId)"
         XCTAssertEqual(markValue(rowId), "還沒打勾", "剛剛退回去了，這裡也要是還沒打勾")
         // 上一條提示條可能還在，貼著下緣的列會被它蓋住：先往上捲一點
         if bring(rowId).frame.maxY > app.frame.height * 0.7 { drag(0.66, 0.4) }
         tapId(rowId)
-        waitMark(rowId, "已打勾", "檢查這趟裡點了沒有打勾")
+        waitMark(rowId, "已打勾", "行李箱裡點了沒有打勾")
         see("notice-undo").tap()
-        waitMark(rowId, "還沒打勾", "檢查這趟裡的勾，按了復原沒有退回")
+        waitMark(rowId, "還沒打勾", "行李箱裡的勾，按了復原沒有退回")
         goBack()
         see("prep-row-bag")
     }

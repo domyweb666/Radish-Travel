@@ -9,7 +9,7 @@ private let REMIND_MAX: Int = 40  // 最多排幾則。系統的上限是 64
 let CARD_AHEAD: Int = 2  // 電子入境卡：抵達前幾天提醒。前 2 天早上九點，不管幾點到都在 72 小時內。SeoulFacts.swift 的 cardFillDay 用
 let CARD_ID: String = "c1"  // 檢查表裡電子入境卡那一條
 
-/// 要先訂、還沒在「檢查這趟」標訂好、也還沒去的站。
+/// 要先訂、還沒在「行李箱」標訂好、也還沒去的站。
 /// today（YYYY-MM-DD，跟 store.today 一樣）有給就不算排在今天之前那幾天的站（旅途中已經過了的日子）；沒給照舊全算
 func unbookedOf(_ trip: Trip, _ checks: [String: Bool], today: String? = nil) -> [Stop] {
     var out: [Stop] = []

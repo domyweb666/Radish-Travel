@@ -85,7 +85,7 @@ final class SceneTodayUITests: SceneUITestCase {
     }
 
     /// 還沒出發不再列「接下來的提醒」（2026-12-24 介面重新規劃片 8：下一件要辦的、之後已經講了），
-    /// 原本卡片下面那顆「去打開提醒」跟著拿掉；提醒的開關照舊在檢查這趟。
+    /// 原本卡片下面那顆「去打開提醒」跟著拿掉；提醒的開關照舊在行李箱那一頁。
     /// 排得出開賣提醒、提醒又沒開時，今日淡底卡上那顆「到時候提醒我」在 TodayPageUITests
     func test52出發前不列提醒_開關在檢查這趟() {
         openScene("plan")
@@ -96,10 +96,10 @@ final class SceneTodayUITests: SceneUITestCase {
         for id in ["today-reminders", "today-remind-off", "today-remind-open"] {
             XCTAssertFalse(isThere(id), "還沒出發，今日不該再有 \(id)")
         }
-        openGuide("檢查這趟")
+        openGuide("行李箱")
         bring("prep-remind")
         pause()
-        shot("檢查這趟-提醒的開關")
+        shot("行李箱-提醒的開關")
     }
 
     /// 下午打開，上午那站沒拔：它不當下一站，收成一行；展開後按「去過了」有拔蘿蔔那一下

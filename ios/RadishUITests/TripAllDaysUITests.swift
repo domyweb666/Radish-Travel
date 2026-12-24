@@ -88,7 +88,7 @@ final class TripAllDaysUITests: SceneUITestCase {
         shot("點了第3天")
     }
 
-    /// 要先訂的：卡上一行、一天一列各有小膠囊，兩邊的數字要對得起來；去看是準備的檢查這趟
+    /// 要先訂的：卡上一行、一天一列各有小膠囊，兩邊的數字要對得起來；去看是準備的行李箱那一頁
     func test02要先訂的站_去看() {
         openScene("book")
         showAllDays()
@@ -101,12 +101,12 @@ final class TripAllDaysUITests: SceneUITestCase {
         pause()
         shot("要先訂")
         tapId("planned-go-prep")
-        let rule: NSPredicate = NSPredicate(format: "identifier == %@ AND label == %@", "screen-title", "檢查這趟")
+        let rule: NSPredicate = NSPredicate(format: "identifier == %@ AND label == %@", "screen-title", "行李箱")
         let page: XCUIElement = app.descendants(matching: .any).matching(rule).firstMatch
-        XCTAssertTrue(page.waitForExistence(timeout: 10), "按了去看，沒有到檢查這趟")
-        XCTAssertTrue(tabButton("guide").isSelected, "檢查這趟要在準備分頁")
+        XCTAssertTrue(page.waitForExistence(timeout: 10), "按了去看，沒有到行李箱")
+        XCTAssertTrue(tabButton("guide").isSelected, "行李箱要在準備分頁")
         pause()
-        shot("去看-檢查這趟")
+        shot("去看-行李箱")
     }
 
     /// 動過之後剛排好那張卡就收掉，復原回到剛排好的樣子又出現；標題那一排有得復原才多一顆

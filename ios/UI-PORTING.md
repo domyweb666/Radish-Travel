@@ -83,7 +83,7 @@ struct StartTrip: View    { init(goSettings: @escaping () -> Void) }
 struct AskScreen: View    { init() }                        // 問 AI 分頁
 struct TripsScreen: View  { init(goTrip: @escaping () -> Void) }
 // 推進頁（nav.push）
-struct CheckScreen: View  { init() }                        // 檢查這趟
+struct CheckScreen: View  { init() }                        // 行李箱那一頁
 struct NotesScreen: View  { init() }                        // 須知
 struct CostScreen: View   { init() }                        // 花費
 struct MeScreen: View     { init() }                        // 平常的我

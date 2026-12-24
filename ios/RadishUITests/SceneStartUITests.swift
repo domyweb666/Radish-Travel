@@ -26,16 +26,16 @@ final class SceneStartUITests: SceneUITestCase {
         see("planned-card")
         shot("剛排好那張卡-換一版")
 
-        // 場景 book 有還沒標訂好的站：卡上多一行和「去看」，去的是準備的檢查這趟
+        // 場景 book 有還沒標訂好的站：卡上多一行和「去看」，去的是準備的行李箱那一頁
         openScene("book")
         showAllDays()
         let book: String = see("planned-book-line").label
         XCTAssertTrue(book.contains("站要先訂"), book)
         shot("剛排好那張卡-有要先訂的")
         tapId("planned-go-prep")
-        let rule: NSPredicate = NSPredicate(format: "identifier == %@ AND label == %@", "screen-title", "檢查這趟")
+        let rule: NSPredicate = NSPredicate(format: "identifier == %@ AND label == %@", "screen-title", "行李箱")
         let check: XCUIElement = app.descendants(matching: .any).matching(rule).firstMatch
-        XCTAssertTrue(check.waitForExistence(timeout: 10), "按了去看，沒有到準備的檢查這趟")
+        XCTAssertTrue(check.waitForExistence(timeout: 10), "按了去看，沒有到準備的行李箱")
     }
 
     func test06回來後那張卡() {

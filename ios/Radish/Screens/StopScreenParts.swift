@@ -772,6 +772,7 @@ struct StopUnpullButton: View {
 /// 按「換成這張」才真的換（onPick，外面走 store.act(undoable: true)）。「都不要，再發三張」照同一個順序往下發。
 /// 牌的順序就是引擎給的順序（RadishCore 的 alternativesAll），這裡不重排、不加權重；
 /// 發完了照實講沒有別的了，不繞回前面假裝還有。想重看前面的，按「從第一張再看一次」。
+/// 一張都發不出來的不會進到這裡：StopSwapSheet（Sheets/StopMenuSheet.swift）改放 StopSwapElsePane，那句只寫在那邊。
 /// 牌下面那張卡只寫算得出來的：離上一站多久（估）、在哪一帶、建議停留（估）、要不要先訂、花費（估）
 struct StopSwapPane: View {
     @Environment(AppStore.self) private var store
@@ -828,11 +829,6 @@ struct StopSwapPane: View {
                     DomyText(undoLine, .footnote, tone: .secondary, align: .center)
                         .frame(maxWidth: .infinity)
                 }
-            } else {
-                Card {
-                    DomyText(emptyText)
-                }
-                .accessibilityIdentifier("stop-swap-none")
             }
         }
         .presentationDetents(detents)
@@ -851,19 +847,6 @@ struct StopSwapPane: View {
     /// 「最多換三輪」只在最後一輪講
     private var undoLine: String {
         return it.swaps == 2 ? "換了可以復原。一站最多換三輪，這是最後一輪。" : "換了可以復原"
-    }
-
-    /// 一張都發不出來：是真的沒有，還是有、但這一站排的那個時段都不開
-    private var emptyText: String {
-        let head: String = it.a == nil ? "" : "這一帶"
-        let all: [Place] = alternativesAll(
-            trip, store.s.settings, it,
-            closed: { (_: String, _: String) -> String? in nil },
-            parts: { (_: String, _: String, _: Part) -> String? in nil })
-        if let at = findItem(trip, it.id)?.s, !all.isEmpty {
-            return "\(head)有別的可以換，但第 \(at.day) 天\(PART[need: at.part])都不開。"
-        }
-        return "\(head)沒有可以換的。"
     }
 
     /// 主要按鈕下面那一顆。後面還有牌：再發一手（剩不到三張就寫剩幾張）。

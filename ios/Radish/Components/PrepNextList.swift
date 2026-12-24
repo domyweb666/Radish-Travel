@@ -1,5 +1,5 @@
 // 先辦這幾件：出發前最多三列，每列寫做什麼、哪天。左邊圓圈標成辦好了，右邊點了看那一件。
-// 2026-12-24 介面重新規劃片 1：從檢查這趟最上面那張白卡搬出來，放在準備最上層；片 8 的今日也用這一份。
+// 2026-12-24 介面重新規劃片 1：從行李箱那一頁最上面那張白卡搬出來，放在準備最上層；片 8 的今日也用這一份。
 // 哪幾件、順序、哪天都是 RadishCore/JourneyPrep.swift 的 prepSteps 算的，這裡只管畫和打勾。
 // 不數還有幾件、不寫做了幾成（產品鐵則：不做成癮機制）。出發之後、都辦好了就整塊不出現。
 import SwiftUI
@@ -125,7 +125,7 @@ struct PrepNextList: View {
             .buttonStyle(RowPressStyle())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(x.title)，\(x.when)")
-            .accessibilityHint(bookStop(x) == nil ? "打開檢查這趟" : "打開這一站")
+            .accessibilityHint(bookStop(x) == nil ? "打開行李箱" : "打開這一站")
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("check-next-\(x.id)")
         }
@@ -136,7 +136,7 @@ struct PrepNextList: View {
 
     /* ---------- 動作 ---------- */
 
-    /// 點圓圈。要先訂的站走 markBooked；要辦的事、行李走 markCheck，跟檢查這趟裡那個勾是同一個。
+    /// 點圓圈。要先訂的站走 markBooked；要辦的事、行李走 markCheck，跟行李箱那一頁裡那個勾是同一個。
     /// 三種的提示條都有復原（2026-12-25 多米定）
     private func mark(_ x: PrepStep) {
         if held == nil {
@@ -149,7 +149,7 @@ struct PrepNextList: View {
         store.markCheck(x.id, x.title)
     }
 
-    /// 點右邊：要先訂的站進那一站（怎麼訂在那裡），其他的進檢查這趟（整張清單和官方頁在那裡）
+    /// 點右邊：要先訂的站進那一站（怎麼訂在那裡），其他的進行李箱那一頁（整張清單和官方頁在那裡）
     private func open(_ x: PrepStep) {
         if let stop = bookStop(x) {
             nav.push(.stop(id: stop.id))

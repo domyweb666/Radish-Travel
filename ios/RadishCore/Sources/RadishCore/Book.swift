@@ -327,7 +327,7 @@ func bookHowText(_ r: BookRow) -> String {
     return ascii ? "到 \(how) 訂。" : "到\(how)訂。"
 }
 
-/* ---------- 檢查這趟那一張卡 ---------- */
+/* ---------- 行李箱那一頁那一張卡 ---------- */
 
 /// 站名旁邊的標籤：已經開賣、已經可以訂位。網路已經停賣的不算（那句照資料講在說明裡）。其他是 nil
 func bookTag(_ r: BookRow, _ today: String) -> String? {
@@ -530,7 +530,7 @@ func recheckStops(_ trip: Trip, fact: (String) -> PlaceFact? = factOf) -> [Stop]
 }
 
 /// 出發前那幾天的橫幅：哪一站休館、哪幾站再查一次。都沒有就是 nil。
-/// head 是 false 就不寫開頭那句「還有 N 天出發。」（檢查這趟最上面那張卡已經寫了）
+/// head 是 false 就不寫開頭那句「還有 N 天出發。」（行李箱那一頁最上面那張卡已經寫了）
 func recheckText(
     _ trip: Trip, _ days: Int, fact: (String) -> PlaceFact? = factOf,
     _ c: SeoulChecked = SeoulChecked.shared, head: Bool = true
@@ -605,11 +605,11 @@ func checkInfoOnly(_ id: String, _ start: String?, _ c: SeoulChecked = SeoulChec
     return rule.before.contains("不用辦")
 }
 
-/* ---------- 檢查這趟還剩什麼 ---------- */
+/* ---------- 行李箱那一頁還剩什麼 ---------- */
 
 /// 過了公告期限、還沒打勾的檢查項，一條一句（例「K-ETA 再查一次：免申請只公告到…」）。句子用資料的原句（DatedText.after），不寫新事實。
 /// start 是這趟到的那天（YYYY-MM-DD），checks 是打的勾（檢查項照 id 存，例 checks["c2"]）。
-/// 這趟頁、今日、檢查這趟把這幾句排在要先訂前面。沒有這趟、沒過期、打勾了、資料沒寫過期那句的都不回
+/// 這趟頁、今日、行李箱那一頁把這幾句排在要先訂前面。沒有這趟、沒過期、打勾了、資料沒寫過期那句的都不回
 func lateCheckLines(_ start: String?, _ checks: [String: Bool], _ c: SeoulChecked = SeoulChecked.shared) -> [String] {
     return lateChecks(start, checks, c).map { (x: LateCheck) -> String in x.text }
 }
@@ -621,7 +621,7 @@ struct LateCheck: Equatable, Sendable {
     var url: String?
 }
 
-/// lateCheckLines 的完整版：檢查這趟頂上那一張要用 id 和官方頁
+/// lateCheckLines 的完整版：行李箱那一頁頂上那一張要用 id 和官方頁
 func lateChecks(_ start: String?, _ checks: [String: Bool], _ c: SeoulChecked = SeoulChecked.shared) -> [LateCheck] {
     guard let on = start else { return [] }
     var out: [LateCheck] = []
@@ -633,7 +633,7 @@ func lateChecks(_ start: String?, _ checks: [String: Bool], _ c: SeoulChecked = 
     return out
 }
 
-/// 檢查這趟還剩幾件：還沒標訂好的站、要辦的、行李要帶的。只是說明的那條（checkInfoOnly）不算
+/// 行李箱那一頁還剩幾件：還沒標訂好的站、要辦的、行李要帶的。只是說明的那條（checkInfoOnly）不算
 struct CheckLeft: Equatable, Sendable {
     var stops: Int
     var todo: Int

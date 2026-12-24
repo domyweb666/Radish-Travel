@@ -5,7 +5,7 @@
 // 規則都是現成的（Remind.swift、Now.swift、Book.swift），這裡只挑今天的出來排。
 // 2026-12-21（.uiux/09-出發前任務線）：前一天提入境卡、抵達那天列打了勾用得到的（Components/TodayReadyCard.swift）、最後一天講行李。規則在 JourneyPrep.swift。
 // 2026-12-23：旅途中 18 點到凌晨 3 點，明天第一站下面多一行末班，點開看全部。什麼時候出現在 RadishCore/Hints.swift 的 nightHint。
-// 2026-12-24 介面重新規劃片 1：去檢查這趟的幾顆按鈕改成切到準備分頁（Nav.showPrep）。要看整張清單、提醒開關的進檢查這趟那一頁，
+// 2026-12-24 介面重新規劃片 1：去行李箱那一頁的幾顆按鈕改成切到準備分頁（Nav.showPrep）。要看整張清單、提醒開關的進行李箱那一頁，
 // 講「接下來哪一件」的停在準備最上層（先辦這幾件在那裡）。回程須知從須知搬出去自己一頁（Push.back）。
 // 2026-12-24 介面重新規劃片 8（畫面規格的 TodayBefore、TodayTrip）：
 // 還沒出發：標題下面寫今天幾號、還有幾天出發；淡底卡「下一件要辦的」（跟準備的先辦這幾件同一份，prepStepsNow）、「之後」兩列、「這趟」一列。
@@ -111,7 +111,7 @@ struct TodayScreen: View {
         // 過了公告期限、要再查的最急（先辦這幾件不列這幾條），跟準備最上層同一張
         PrepLateBanners(trip: trip)
         if let card {
-            Banner(card, actionTitle: "去檢查這趟") {
+            Banner(card, actionTitle: "去行李箱") {
                 nav.showPrep(.check)
             }
             .accessibilityElement(children: .contain)
@@ -190,7 +190,7 @@ struct TodayScreen: View {
         }
     }
 
-    /// 打開提醒：跟檢查這趟的「到時候提醒我」同一個開關，按了才問通知權限。通知沒開就不打開，講去哪裡開
+    /// 打開提醒：跟行李箱那一頁的「到時候提醒我」同一個開關，按了才問通知權限。通知沒開就不打開，講去哪裡開
     private func turnOnRemind() {
         Task { @MainActor in
             let r: AskResult = await askReminders()
@@ -210,7 +210,7 @@ struct TodayScreen: View {
         return Card(tone: .tint) {
             DomyText(daysToGo <= 1 ? "行李和證件再看一次。" : prepTodayIdle(trip), .body)
                 .accessibilityIdentifier("today-idle")
-            DomyButton("去檢查這趟", variant: .secondary, size: .compact) {
+            DomyButton("去行李箱", variant: .secondary, size: .compact) {
                 nav.showPrep(.check)
             }
             .accessibilityIdentifier("today-open-check")
@@ -495,7 +495,7 @@ struct TodayScreen: View {
         let list: [Reminder] = remindersOf(remindState(store.s), store.today).filter { (r: Reminder) -> Bool in
             r.on == store.today
         }
-        // 提醒的開關沒開（檢查這趟的「到時候提醒我」）手機不會通知，不能寫成「提醒你」（整合補的）
+        // 提醒的開關沒開（行李箱那一頁的「到時候提醒我」）手機不會通知，不能寫成「提醒你」（整合補的）
         let on: Bool = store.s.remind
         if !list.isEmpty {
             VStack(alignment: .leading, spacing: T.Space.s3) {
@@ -514,7 +514,7 @@ struct TodayScreen: View {
         }
     }
 
-    /// 提醒還沒開。開關在檢查這趟，現在這趟還有沒到的提醒時那裡才有（PrepBefore 的 firstReminder），沒有就不放按鈕
+    /// 提醒還沒開。開關在行李箱那一頁，現在這趟還有沒到的提醒時那裡才有（PrepBefore 的 firstReminder），沒有就不放按鈕
     private func remindOff(_ now: Date) -> some View {
         // 編號 0 開頭的是現在這趟（remindersOf）
         let hasSwitch: Bool = remindersOf(remindState(store.s), store.today, now: now).contains { (r: Reminder) -> Bool in
@@ -522,7 +522,7 @@ struct TodayScreen: View {
         }
         return VStack(alignment: .leading, spacing: T.Space.s2) {
             DomyText(
-                hasSwitch ? "提醒還沒開，在檢查這趟打開「到時候提醒我」。" : "提醒還沒開。", .footnote, tone: .secondary
+                hasSwitch ? "提醒還沒開，到準備的「行李箱」打開「到時候提醒我」。" : "提醒還沒開。", .footnote, tone: .secondary
             )
             .accessibilityIdentifier("today-remind-off")
             if hasSwitch {

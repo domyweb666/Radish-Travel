@@ -1808,10 +1808,10 @@ private func phoneBooking(_ t: Trip, _ checks: [String: Bool], _ today: String?)
     }
     if all.isEmpty { return "今天起沒有要先訂的站了。" }
     let left: [Stop] = unbookedOf(t, checks, today: today)
-    if left.isEmpty { return "要先訂的 \(all.count) 站，你都在「檢查這趟」標訂好了。" }
+    if left.isEmpty { return "要先訂的 \(all.count) 站，你都在「行李箱」標訂好了。" }
     let unsure: [Stop] = left.filter { (it: Stop) -> Bool in !talkBookChecked(it.id) }
     let names: [String] = left.map { (it: Stop) -> String in "「\(it.n)」" }
-    var out: String = "還沒標訂好的有 \(left.count) 站：\(names.joined(separator: "、"))。訂好了到「檢查這趟」標訂好了。"
+    var out: String = "還沒標訂好的有 \(left.count) 站：\(names.joined(separator: "、"))。訂好了，就到準備的「行李箱」標訂好。"
     if unsure.count == left.count { return out + "要不要先訂是資料裡寫的，還沒核對過。" }
     if !unsure.isEmpty {
         let rest: [String] = unsure.map { (it: Stop) -> String in "「\(it.n)」" }

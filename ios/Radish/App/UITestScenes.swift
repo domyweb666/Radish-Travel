@@ -101,7 +101,7 @@
             case "closed": return palace(shut: true)
             case "checked": return palace(shut: false)
             case "book": return bookTrip()
-            // 同一趟，當成旅途中第 1 天：檢查這趟的出發前的事收成一行（改版研究 5-7）
+            // 同一趟，當成旅途中第 1 天：行李箱那一頁的出發前的事收成一行（改版研究 5-7）
             case "book-trip": return onDay(bookTrip(), 1)
             // 行李箱（2026-12-20）：要先訂的都標訂好、其他還沒做；全部做完
             case "book-booked": return checked(bookTrip(), all: false)
@@ -118,7 +118,7 @@
             case "ready-done": return onDay(checked(bookTrip(), all: true), 6)
             case "late": return lateTrip()
             case "late-next": return onDay(lateTrip(), 2)
-            // 2028 年才到：K-ETA 免申請公告的期限（2027/12/31）過了，檢查這趟最上面要有「再查一次」那一條
+            // 2028 年才到：K-ETA 免申請公告的期限（2027/12/31）過了，行李箱那一頁最上面要有「再查一次」那一條
             case "keta-late": return ketaLateTrip()
             case "part": return partTrip()
             case "part-next": return onDay(partTrip(), 2)

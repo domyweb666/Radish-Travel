@@ -495,7 +495,7 @@ final class AppStore {
         show(text, false)
     }
 
-    /// 檢查這趟：要先訂的那一站標訂好了，或改回還沒標訂好。可以復原，復原只退這一個勾（UndoSnap.checkKey）
+    /// 行李箱那一頁：要先訂的那一站標訂好了，或改回還沒標訂好。可以復原，復原只退這一個勾（UndoSnap.checkKey）
     func markBooked(_ stopId: String, _ name: String) {
         let key: String = bookKey(stopId)
         let was: Bool? = s.checks[key]
@@ -507,7 +507,7 @@ final class AppStore {
         undoStack[undoStack.count - 1].checkWas = was
     }
 
-    /// 要辦的事、行李打勾，或改回還沒辦。先辦這幾件和檢查這趟共用。跟 markBooked 一樣可以復原，復原只退這一個勾。
+    /// 要辦的事、行李打勾，或改回還沒辦。先辦這幾件和行李箱那一頁共用。跟 markBooked 一樣可以復原，復原只退這一個勾。
     /// 勾是使用者自己打的，提示條只講標了，不講成 app 確認過。name 沒給就不講是哪一件
     func markCheck(_ key: String, _ name: String? = nil) {
         let old: Bool? = s.checks[key]

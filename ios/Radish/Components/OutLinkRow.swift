@@ -1,5 +1,5 @@
 // 會跳出 app 開瀏覽器的一列：「打開訂票頁」「打開官方頁」，下面一行小字寫網站名，右邊是外開記號（不用 ›）。
-// 檢查這趟的要先訂卡、檢查項的官方頁共用。2026-12-15 從 PrepBefore.swift 的 linkRow 抽出來。
+// 行李箱那一頁的要先訂卡、檢查項的官方頁共用。2026-12-15 從 PrepBefore.swift 的 linkRow 抽出來。
 import SwiftUI
 
 /// 外開連結的一列。inRow 是 true 時放在 DomySection 裡當一列（左右貼齊 DomySection 的內距，跟 CheckRow 一樣）；

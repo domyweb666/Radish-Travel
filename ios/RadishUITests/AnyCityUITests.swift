@@ -286,7 +286,7 @@ final class AnyCityUITests: SceneUITestCase {
         XCTAssertTrue(cost.contains("吃喝"), "花費那一列沒有寫只算了吃喝：\(cost)")
         XCTAssertTrue(cost.contains("估"), "花費那一列沒有寫是估的：\(cost)")
         // openGuide 每次都先回準備最上層，不用自己捲回去
-        for part in ["檢查這趟", "代購", "須知", "回程", "花費"] {
+        for part in ["行李箱", "代購", "須知", "回程", "花費"] {
             openGuide(part)
             scan("準備-\(part)", drags: part == "代購" || part == "回程" ? 0 : 2)
         }

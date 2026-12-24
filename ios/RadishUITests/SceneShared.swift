@@ -393,11 +393,11 @@ extension SceneUITestCase {
         pause(0.6)
     }
 
-    /// 準備的哪一列、點進去那一頁的大標題。part 收舊的四段名字（檢查這趟、須知、代購、花費）和「回程」，
+    /// 準備的哪一列、點進去那一頁的大標題。part 收短的名字（行李箱、須知、代購、花費）和「回程」，
     /// 也收列上寫的字、那一頁的標題、那一列的識別碼。對不上是 nil
     func prepPage(_ part: String) -> (row: String, title: String)? {
         switch part {
-        case "檢查這趟", "行李箱", "prep-row-bag": return (row: "prep-row-bag", title: "檢查這趟")
+        case "行李箱", "prep-row-bag": return (row: "prep-row-bag", title: "行李箱")
         case "須知", "當地須知", "prep-row-notes": return (row: "prep-row-notes", title: "當地須知")
         case "代購", "prep-row-errands": return (row: "prep-row-errands", title: "代購")
         case "回程", "回程和退稅", "prep-row-back": return (row: "prep-row-back", title: "回程和退稅")
@@ -406,7 +406,7 @@ extension SceneUITestCase {
         }
     }
 
-    /// 準備分頁點某一列進去，等那一頁的大標題出來。原本是切旅程須知上面的四段，呼叫的寫法照舊（openGuide("檢查這趟")）。
+    /// 準備分頁點某一列進去，等那一頁的大標題出來。原本是切旅程須知上面的四段，呼叫的寫法照舊（openGuide("行李箱")）。
     /// 每次都先回準備最上層，連叫兩次不用自己返回。沒有這趟時只有當地須知、回程兩列
     func openGuide(_ part: String, file: StaticString = #filePath, line: UInt = #line) {
         guard let page = prepPage(part) else {

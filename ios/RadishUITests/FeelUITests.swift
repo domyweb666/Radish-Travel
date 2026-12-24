@@ -116,7 +116,7 @@ final class FeelUITests: SceneUITestCase {
 
     func test05行李箱_打勾就放進去_取消就拿出來() {
         openScene("book")
-        openGuide("檢查這趟")
+        openGuide("行李箱")
         see("suitcase")
         pause()
         shot("行李箱-空的")
@@ -134,7 +134,7 @@ final class FeelUITests: SceneUITestCase {
     /// 要先訂的都標訂好：標題換一句。其他的還沒做，不說可以出發了
     func test15行李箱_要先訂的都訂好了() {
         openScene("book-booked")
-        openGuide("檢查這趟")
+        openGuide("行李箱")
         XCTAssertEqual(see("suitcase-title").label, "要先訂的都訂好了")
         pause()
         shot("行李箱-要先訂的都訂好了")
@@ -143,7 +143,7 @@ final class FeelUITests: SceneUITestCase {
     /// 全部做完寫可以出發了；取消一項就回到平常的樣子
     func test16行李箱_可以出發了_取消一項就收回() {
         openScene("book-ready")
-        openGuide("檢查這趟")
+        openGuide("行李箱")
         XCTAssertEqual(see("suitcase-title").label, "可以出發了")
         pause()
         shot("行李箱-可以出發了")
@@ -156,7 +156,7 @@ final class FeelUITests: SceneUITestCase {
     /// 全部做完，但上面還有一條再查一次：不能同時寫可以出發了
     func test18行李箱_還有站要再查_不寫可以出發了() {
         openScene("book-recheck")
-        openGuide("檢查這趟")
+        openGuide("行李箱")
         XCTAssertEqual(see("suitcase-title").label, "清單上的都做完了")
         pause()
         shot("行李箱-還有站要再查")
@@ -164,7 +164,7 @@ final class FeelUITests: SceneUITestCase {
 
     func test17深色大字_可以出發了() {
         openScene("book-ready", bigDark)
-        openGuide("檢查這趟")
+        openGuide("行李箱")
         bring("suitcase")
         pause()
         shot("深色大字-可以出發了")
@@ -291,7 +291,7 @@ final class FeelUITests: SceneUITestCase {
 
     func test11深色大字_行李箱() {
         openScene("book", bigDark)
-        openGuide("檢查這趟")
+        openGuide("行李箱")
         tapId("book-mark-p6")
         pause()
         bring("suitcase")

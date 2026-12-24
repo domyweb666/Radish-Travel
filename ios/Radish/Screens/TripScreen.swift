@@ -1,6 +1,6 @@
 // 「這趟」分頁（S01，線框 A1、A2、A4、A9）。沒有行程時是開一趟。
 // 右上角是這趟的設定（推進一頁，Screens/TripSettingsScreen.swift；原本的「更多」半頁退場了），跟標題同一排；
-// 標題下面一行日期，再來是提醒條。檢查這趟、須知、代購在準備分頁，平常的我在「我」分頁。
+// 標題下面一行日期，再來是提醒條。行李箱那一頁、須知、代購在準備分頁，平常的我在「我」分頁。
 // 2026-12-10 多米改版：「可以一路滑拿掉」。QC-0013 每一天連續排下去的做法拿掉，改回一次看一天：
 // 地圖和天數分頁在上面，點分頁換一天、把地圖和天數捲到頂；點地圖開這一天的路線。
 // 2026-12-15：下一站卡只放今日，這裡不放，清單裡下一站那一列加小標「下一站」（多米決定 2）；
@@ -426,7 +426,7 @@ struct TripScreen: View {
         return "\(dates)・住\(hotel.n)一帶"
     }
 
-    /// 標題下面只留日期那一行。檢查這趟、須知、代購在準備分頁
+    /// 標題下面只留日期那一行。行李箱那一頁、須知、代購在準備分頁
     @ViewBuilder
     private func header(_ trip: Trip, _ phase: Phase) -> some View {
         // 日期、住哪一帶各黏成一段，大字換行時不從中間斷。念的照原字
@@ -437,7 +437,7 @@ struct TripScreen: View {
             .id("trip-top")
     }
 
-    /// 要先訂、還沒在「檢查這趟」標訂好的有幾站。旅途中不算已經過去的那幾天（用這趟的今天，假裝現在是第幾天時也對）。
+    /// 要先訂、還沒在「行李箱」標訂好的有幾站。旅途中不算已經過去的那幾天（用這趟的今天，假裝現在是第幾天時也對）。
     /// 剛排好那張卡還在的時候回 0：那張卡裡自己有一行要先訂，不另外放一條。
     /// 那張卡片 5 起只放在整趟那一格；這一版還沒動過的這段時間，看一天時也不放這一條，那天的站自己有「要先訂」的小標
     private func unbookedCount(_ trip: Trip, _ phase: Phase) -> Int {
@@ -454,7 +454,7 @@ struct TripScreen: View {
     }
 
     /// 天數切換下面那一條：要先訂、還沒標訂好的有幾站。整趟和單天都在同一個位置。
-    /// 點了跳到準備分頁的檢查這趟，跟剛排好那張卡的「去看」、今日的「去檢查這趟」同一個去處（片 1 起檢查這趟住在準備）
+    /// 點了跳到準備分頁的行李箱那一頁，跟剛排好那張卡的「去看」、今日的「去行李箱」同一個去處（片 1 起那一頁住在準備）
     @ViewBuilder
     private func unbookedRow(_ trip: Trip, _ phase: Phase) -> some View {
         let unbooked: Int = unbookedCount(trip, phase)
@@ -466,7 +466,7 @@ struct TripScreen: View {
         }
     }
 
-    /// 天數切換上面的幾條：過了期限要再查的事（各一列能點的，點了到檢查這趟），再來是平常的我改過了。整趟和單天都一樣
+    /// 天數切換上面的幾條：過了期限要再查的事（各一列能點的，點了到行李箱那一頁），再來是平常的我改過了。整趟和單天都一樣
     @ViewBuilder
     private func banners(_ trip: Trip, _ phase: Phase) -> some View {
         let late: [String] = phase == Phase.done || !trip.hasPack ? [] : lateCheckLines(trip.start, store.s.checks)

@@ -148,7 +148,7 @@ final class TodayPageUITests: SceneUITestCase {
         shot("出發前-提醒開著")
     }
 
-    /// 要訂的、要辦的、行李都好了：一句今天沒有要做的，沒有「之後」；那顆去檢查這趟
+    /// 要訂的、要辦的、行李都好了：一句今天沒有要做的，沒有「之後」；那顆去行李箱那一頁
     func test04出發前_都辦好了() {
         openScene("book-ready")
         openTab("today")
@@ -159,10 +159,10 @@ final class TodayPageUITests: SceneUITestCase {
         bring("today-trip")
         pause()
         shot("出發前-都辦好了")
-        // 去檢查這趟：切到準備再進檢查這趟，返回是準備最上層
+        // 去行李箱那一頁：切到準備再進行李箱那一頁，返回是準備最上層
         tapId("today-open-check")
         see("check-summary")
-        XCTAssertTrue(tabButton("guide").isSelected, "去檢查這趟應該切到準備分頁")
+        XCTAssertTrue(tabButton("guide").isSelected, "去行李箱應該切到準備分頁")
         goBack()
         see("prep-row-bag")
     }

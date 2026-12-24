@@ -6,7 +6,7 @@ import Foundation
 
 /* ---------- 出發前：先辦哪幾件 ---------- */
 
-/// 檢查這趟最上面列幾件
+/// 行李箱那一頁最上面列幾件
 let PREP_STEPS_SHOWN: Int = 3
 
 /// 還沒辦的一件。id 是存勾的鍵（b_p6、c1）
@@ -28,7 +28,7 @@ let PREP_NO_DATE: String = "出發前"
 /// 2. 要先訂的站，跟下面「這趟要先訂的」同一個順序（bookUrgent）：已經開賣的、還沒開賣的、不知道哪天開賣的
 /// 3. 要辦的、行李，照檢查表的順序
 /// 4. 還不能填的電子入境卡
-/// 只是說明的（入境卡要填紙本的那段時間也算）、過了公告期限要再查的（lateChecks）不列：後面那種檢查這趟最上面已經整段講了
+/// 只是說明的（入境卡要填紙本的那段時間也算）、過了公告期限要再查的（lateChecks）不列：後面那種行李箱那一頁最上面已經整段講了
 func prepSteps(
     _ trip: Trip, _ checks: [String: Bool], _ today: String, now: Date? = nil,
     _ c: SeoulChecked = SeoulChecked.shared, list: [CheckItem]? = nil,

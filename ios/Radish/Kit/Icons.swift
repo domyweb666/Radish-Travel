@@ -45,7 +45,7 @@ enum IconPaths {
     /// 這趟的設定：兩條橫桿各一顆鈕（這趟右上角那顆，畫布 Trip.dc.html）
     static let settings =
         "M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"
-    /// 檢查這趟：打勾的清單（原本行前分頁的圖示）
+    /// 行李箱那一頁：打勾的清單（原本行前分頁的圖示）
     static let check = tabPrep
     /// 須知：圓圈裡一個 i
     static let notes = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01"

@@ -1,6 +1,6 @@
 // 原本「行前」分頁的四段共用的小元件。四段現在拆到推進頁（TripPages.swift）：
-// 出發前 → 檢查這趟（PrepBefore）、在當地 → 當地須知（PrepThere）、回程 → 回程和退稅（PrepBack）、花費 → 花費（PrepCost）。
-// 2026-12-24 介面重新規劃片 1：過了公告期限要再查的那幾條（PrepLateBanners）抽到這裡，準備最上層和檢查這趟共用。
+// 出發前 → 行李箱那一頁（PrepBefore）、在當地 → 當地須知（PrepThere）、回程 → 回程和退稅（PrepBack）、花費 → 花費（PrepCost）。
+// 2026-12-24 介面重新規劃片 1：過了公告期限要再查的那幾條（PrepLateBanners）抽到這裡，準備最上層和行李箱那一頁共用。
 // 每一條只留一行短的核對狀態；完整的來源收在「看每一條的來源」。
 // 2026-12-15：還沒核對的不再一條一條寫「未核對」，改成段落標題下面一行（PREP_UNCHECKED_HINT），進來第一眼就看得到。
 // 對應 mobile/src/screens/PrepScreen.tsx。
