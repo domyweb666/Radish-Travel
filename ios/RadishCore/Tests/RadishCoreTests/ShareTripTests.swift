@@ -283,7 +283,7 @@ final class ShareTripTests: XCTestCase {
         let p: SharePlan = plan(shareTrip())
         let day: [ShareStop] = stops(p.days[1])
         let why: String = try XCTUnwrap(closedWhy("p0", "2027-04-13"))
-        XCTAssertEqual(day[0].shut, "這天休館：\(why)")
+        XCTAssertEqual(day[0].shut, "這天不開：\(why)")
         XCTAssertEqual(day[1].ai, "AI 加的・還沒查過")
         XCTAssertTrue(day[2].book)
         let html: String = sharePlanHtml(p)

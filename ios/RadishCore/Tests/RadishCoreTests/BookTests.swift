@@ -824,7 +824,7 @@ final class BookTests: XCTestCase {
         var d: AppState = AppState()
         d.trip = t
         let am: TripNow = TripNow(day: 2, part: .am, clock: "09:00")
-        XCTAssertEqual(phoneAnswer("接下來去哪", d, 2, nil, am), "上午去仁寺洞街，在仁寺洞、益善洞一帶。")
+        XCTAssertEqual(phoneAnswer("接下來去哪", d, 2, nil, am), "上午去仁寺洞街，在仁寺洞、益善洞附近。")
         let pm: TripNow = TripNow(day: 2, part: .pm, clock: "14:00")
         XCTAssertEqual(phoneAnswer("接下來去哪", d, 2, nil, pm), "下午去自己加的店。", "不知道在哪一帶就不寫")
     }
