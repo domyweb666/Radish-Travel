@@ -7,7 +7,7 @@
 ## ⏭️ 下一步從哪繼續
 
 1. **新版畫面測試**（程式 22fc9bb，全用 `macos-26-intel`）。看：`gh run list --workflow ios-check.yml --branch work/ui-rework-1224`。看結果的小腳本：`C:\Users\fcharlie\AppData\Local\Temp\claude\s\203413596283\scratchpad\ghget.sh <run id>`（會下載到 C 槽，C 槽快滿，先複製一份改成下載到 E 槽）。紅的派子代理修，截圖派子代理看。
-   51623051760 是機器斷線、等於沒測。用 f3aff5d 重排：51647104727、51647119476、51647133775（依序 CardPick｜DaySheet+FirstOpen｜TripAllDays+SwapCards）。下載腳本改成 `E:\蘿蔔旅行\.claude\tmp\shots\ghget.sh`（下載到 E 槽）。其餘 22fc9bb 的：51623069490 TripSettings/StopQC/Flow（全綠）｜51623103658 SwapCards/TripAllDays/UpdateNotice（24 條紅 2：天數列捲到頂貼著狀態列，是 app 錯，已修，要重跑確認停在 78）｜51623121210 TodayPage/AddStop/FormQC/Errands（全綠，新版編得過）｜51623138428 StartSteps/SceneStart/StopMenu（23 條全綠）｜51623155149 JourneyPrep/PrepHome｜51623174544 SceneStop/Trip/Today/Link｜51623195452 SceneMove/StopOnePage/Paste｜51623212606 Feel/Scene｜51623229078 是機器連不上網、沒跑到，改用 51649687689 TryCard/AnyCity/SceneShare/SceneLock｜51623246474 SceneAsk/Check/Hints/Backup｜51626729069、51626733876 只跑 FirstOpen（試別種機器，可取消）
+   51623051760 是機器斷線、等於沒測。用 f3aff5d 重排：51647104727、51647119476、51647133775（依序 CardPick｜DaySheet+FirstOpen｜TripAllDays+SwapCards）。下載腳本改成 `E:\蘿蔔旅行\.claude\tmp\shots\ghget.sh`（下載到 E 槽）。其餘 22fc9bb 的：51623069490 TripSettings/StopQC/Flow（全綠）｜51623103658 SwapCards/TripAllDays/UpdateNotice（24 條紅 2：天數列捲到頂貼著狀態列，是 app 錯，已修，要重跑確認停在 78）｜51623121210 TodayPage/AddStop/FormQC/Errands（全綠，新版編得過）｜51623138428 StartSteps/SceneStart/StopMenu（23 條全綠）｜51623155149 JourneyPrep/PrepHome（24 條全綠）｜51623174544 SceneStop/Trip/Today/Link｜51623195452 SceneMove/StopOnePage/Paste｜51623212606 Feel/Scene｜51623229078 是機器連不上網、沒跑到，改用 51649687689 TryCard/AnyCity/SceneShare/SceneLock｜51623246474 SceneAsk/Check/Hints/Backup｜51626729069、51626733876 只跑 FirstOpen（試別種機器，可取消）
 2. 前兩份的截圖看完了，問題修在 4da726c 與下一筆。51639053665 是 be06e7f 的小測試（Linux 紅一條是測試多空格，14eb57b 修了）。畫面都改完後要用最新提交整輪重跑一次、再看截圖：⋯ 的右緣、提示條底色、天數列露半格、大字斷行。
 3. 把「圖放哪裡」的樣張給多米選，選了才接進畫面。
 
@@ -32,6 +32,7 @@
 
 - 場景圖放哪裡：B 列表和一站頁都放（推薦）／A 只放一站頁／C 只在挑的時候出現。選 B 時，放了照片的站拿掉列表右邊那張小照片。
 - C 槽 `%LOCALAPPDATA%\Temp\claude` 佔 152GB：刪超過 2 天沒動的（85GB，推薦）／超過 7 天（16GB）／不刪。**他沒點頭不要刪**，刪前重列一次清單。
+- 「鐘路」（區名）和「鍾路」（站名）兩種寫法並存，建議都用韓國官方漢字「鍾路」。
 - 小事，先維持現狀：自己加一站的灰字在名字上面；改這一站半頁偏空；記一筆小標和按鈕同名；第一天「中午前」最後一天「上午」；路線地圖號碼還是橘色。
 
 ## 🚧 刻意沒做
