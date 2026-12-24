@@ -1,11 +1,12 @@
-// 去哪個城市：開一趟最上面那兩顆（首爾、其他城市），和點「其他城市」打開的搜尋半頁。
+// 去哪個城市：開一趟第一步最上面那一列（去哪、現在選的城市、換城市），和點了打開的搜尋半頁。
 // 沒動過就是首爾。查城市在 IO/CitySearch.swift，選到的交給 TripForm 放進表單，按「開一趟」才寫進行程。
+// 2026-12-24（介面重新規劃片 6）：原本是兩顆膠囊（首爾、其他城市），改成一列；要換回首爾，在半頁最上面那一列。
 import SwiftUI
 
 /// 沒資料的城市，選了之後下面那一行
 let CITY_BLANK_NOTE: String = "\(NO_PACK_TEXT)，會從空白開始，站由你自己加。"
 
-/// 開一趟「去哪」：首爾、其他城市。選了別的城市，那一顆換成它的名字，點了可以再換
+/// 開一趟「去哪」：一列白卡，寫現在選的城市，點了打開搜尋半頁換城市
 struct CityChoice: View {
     let city: CityInfo
     let onPick: (CityInfo) -> Void
@@ -14,17 +15,18 @@ struct CityChoice: View {
     var body: some View {
         let pack: Bool = cityHasPack(city.key)
         VStack(alignment: .leading, spacing: T.Space.s2) {
-            ChipRow {
-                Chip(SEOUL_CITY.name, selected: pack) {
-                    onPick(SEOUL_CITY)
-                }
-                .accessibilityIdentifier("city-seoul")
-                Chip(pack ? "其他城市" : city.name, selected: !pack) {
-                    open = true
-                }
-                .accessibilityHint(pack ? "打開搜尋" : "換一個城市")
-                .accessibilityIdentifier("city-other")
+            Button {
+                open = true
+            } label: {
+                row
             }
+            .buttonStyle(PressStyle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("去哪，\(city.name)")
+            .accessibilityHint("換城市")
+            .accessibilityAddTraits(.isButton)
+            // 識別碼沿用原本「其他城市」那一顆：點了一樣是打開搜尋
+            .accessibilityIdentifier("city-other")
             if !pack {
                 DomyText(CITY_BLANK_NOTE, .footnote, tone: .secondary)
                     .accessibilityIdentifier("city-note")
@@ -32,6 +34,7 @@ struct CityChoice: View {
         }
         .sheet(isPresented: $open) {
             CityPickSheet(
+                current: city,
                 onPick: { (c: CityInfo) -> Void in
                     onPick(c)
                     open = false
@@ -41,15 +44,39 @@ struct CityChoice: View {
             .tint(C.accent)
         }
     }
+
+    private var row: some View {
+        HStack(spacing: T.Space.s3) {
+            VStack(alignment: .leading, spacing: T.Space.s1) {
+                DomyText("去哪", .caption, tone: .secondary)
+                DomyText(city.name, .headline)
+            }
+            .fillLeading()
+            DomyText("換城市", .subheadline, tone: .secondary, lines: 1)
+            Chevron()
+        }
+        .padding(.horizontal, T.Space.s4)
+        .padding(.vertical, T.Space.s3)
+        .frame(minHeight: T.Size.row)
+        .background(C.surface, in: RoundedRectangle(cornerRadius: T.Radius.xl, style: .continuous))
+        .contentShape(Rectangle())
+    }
 }
 
-/// 搜尋半頁：打字、一列一個城市
+/// 搜尋半頁：最上面是有整理好資料的城市，下面打字查別的，一列一個城市
 private struct CityPickSheet: View {
+    /// 現在選的城市
+    let current: CityInfo
     let onPick: (CityInfo) -> Void
     let onClose: () -> Void
     @State private var text: String = ""
     @State private var search: CitySearch = CitySearch()
     @State private var task: Task<Void, Never>?
+
+    /// 還沒打字才放整理好資料的那一列，打了字就讓給查到的結果
+    private var blank: Bool {
+        return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     var body: some View {
         SheetScaffold("去哪個城市", onClose: onClose) {
@@ -57,6 +84,17 @@ private struct CityPickSheet: View {
                 "城市", text: $text, placeholder: "打城市名，例如東京", submitLabel: .search, autoFocus: true
             )
             .accessibilityIdentifier("city-search")
+            if blank {
+                DomySection(footer: "其他城市還沒有整理好的資料，會從空白開始，站由你自己加。") {
+                    DomyListRow(
+                        meta: "資料整理好了，可以幫你排", title: SEOUL_CITY.name,
+                        selected: cityHasPack(current.key), pick: true
+                    ) {
+                        onPick(SEOUL_CITY)
+                    }
+                    .accessibilityIdentifier("city-seoul")
+                }
+            }
             if !search.hits.isEmpty {
                 DomySection {
                     ForEach(Array(search.hits.enumerated()), id: \.element.id) { index, hit in

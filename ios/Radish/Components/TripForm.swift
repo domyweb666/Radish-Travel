@@ -5,6 +5,8 @@
 // 這趟有什麼不一樣；去哪、住宿名稱、取名字、封面只在行程設定放。「想怎麼玩」那一格搬到 StartTrip.swift。
 // 2026-12-23：住宿多一列「查它在哪」（StayPick.swift）。開一趟放在住哪一帶下面，行程設定放在住宿名稱下面。
 // 2026-12-23：去哪可以選別的城市（CityPick.swift）。沒有整理好資料的城市不問住哪一帶、這趟有什麼不一樣；行程設定只顯示城市，不能換。
+// 2026-12-24（介面重新規劃片 6）：表單分成幾段（TripFormPart）。開一趟一步放一段（StartTrip.swift），行程設定把全部接成一頁；
+// 開一趟不再問「這趟有什麼不一樣」，跟誰去搬到第三步；第一天幾點到、最後一天幾點走可以先幫忙選下午，旁邊會寫。
 // 對應 mobile/src/components/TripForm.tsx。
 import SwiftUI
 
@@ -39,7 +41,26 @@ struct TripFormValue: Equatable {
     var staySpot: StaySpot?
     /// 去哪個城市。開一趟才能選，排好之後不能換
     var city: CityInfo = SEOUL_CITY
+    /// 第一天幾點到是開一趟先幫忙選的（下午），旁邊要寫。自己點過就不是了
+    var arriveGuess: Bool = false
+    /// 最後一天幾點走是開一趟先幫忙選的（下午）
+    var leaveGuess: Bool = false
 }
+
+/// 表單的幾段。開一趟一步放一段，行程設定全部接成一頁；只想開其中一段，就只給那一段
+enum TripFormPart: Hashable, CaseIterable {
+    /// 去哪、哪幾天
+    case dates
+    /// 幾點到、幾點走、住哪、幾個人（行程設定多一格住宿名稱）
+    case basics
+    /// 想怎麼玩：開一趟是跟誰去，行程設定是這趟有什麼不一樣
+    case style
+    /// 名字和封面，只有行程設定有
+    case look
+}
+
+/// 每一段都放
+let TRIP_FORM_ALL: Set<TripFormPart> = Set<TripFormPart>(TripFormPart.allCases)
 
 extension TripFormValue {
     /// 這個城市有沒有整理好的資料
@@ -93,17 +114,28 @@ func formOf(_ t: Trip) -> TripFormValue {
     )
 }
 
-/// 還沒填的必填欄位，用來告訴使用者為什麼還不能按。順序照畫面上由上到下
-func missingOf(_ v: TripFormValue) -> [String] {
+/// 去哪、哪幾天那一段還沒選的
+func missingDates(_ v: TripFormValue) -> [String] {
     var out: [String] = []
     if (v.start ?? "").isEmpty { out.append("出發日") }
     if (v.days ?? 0) == 0 { out.append("回來那天") }
+    return out
+}
+
+/// 幾點到、住哪、幾個人那一段還沒選的
+func missingBasics(_ v: TripFormValue) -> [String] {
+    var out: [String] = []
     if v.arrive == nil { out.append("第一天幾點到") }
     if v.leave == nil { out.append("最後一天幾點走") }
     // 住哪一帶只有首爾有
     if v.hasPack && !v.baseDone { out.append("住哪一帶") }
     if (v.people ?? 0) == 0 { out.append("幾個人") }
     return out
+}
+
+/// 還沒填的必填欄位，用來告訴使用者為什麼還不能按。順序照畫面上由上到下
+func missingOf(_ v: TripFormValue) -> [String] {
+    return missingDates(v) + missingBasics(v)
 }
 
 /// 必填欄位在頁面上的代號（.id）。開一趟釘在下面的「還沒填」點了捲到這裡；行程設定也掛著，要捲可以用
@@ -128,31 +160,60 @@ func missingSpot(_ v: TripFormValue) -> String? {
 /// 一個欄位：小標在上，內容在下
 private struct FormField<Content: View>: View {
     let label: String
+    /// 開一趟一步只有幾題，題目用大一級的字；行程設定欄位多，照舊用小標
+    var strong: Bool = false
+    /// 題目右邊的小字（例：先幫你選下午）。沒有就不放
+    var aside: String?
+    var asideId: String = ""
     @ViewBuilder var content: Content
 
-    init(_ label: String, @ViewBuilder content: () -> Content) {
+    init(
+        _ label: String, strong: Bool = false, aside: String? = nil, asideId: String = "",
+        @ViewBuilder content: () -> Content
+    ) {
         self.label = label
+        self.strong = strong
+        self.aside = aside
+        self.asideId = asideId
         self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
-            FieldLabel(label)
+            HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
+                if strong {
+                    DomyText(label, .headline)
+                        .accessibilityAddTraits(.isHeader)
+                } else {
+                    FieldLabel(label)
+                }
+                if let aside {
+                    Spacer(minLength: 0)
+                    DomyText(aside, .footnote, tone: .secondary)
+                        .accessibilityIdentifier(asideId)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
+/// 開一趟先幫忙選到離時間時，題目旁邊寫的那句
+private let ENDS_GUESS_NOTE: String = "先幫你選下午"
+
 struct TripForm: View {
     @Environment(AppStore.self) private var store
     @Binding var value: TripFormValue
     let minStart: String
     let fallbackBase: BaseKey
-    /// 開一趟的表單：只放必填的和跟誰去、這趟有什麼不一樣。false 是行程設定，多了去哪、住宿名稱、取名字、封面，沒有跟誰去
+    /// 開一趟的表單：只放必填的和跟誰去。false 是行程設定，多了住宿名稱、這趟有什麼不一樣、取名字、封面，沒有跟誰去，城市不能換
     let starting: Bool
-    /// 第一次開一趟（下面還要問四題）：少放一點。不放跟誰去下面那行說明，這趟有什麼不一樣不放「想輕鬆一點」
+    /// 第一次開一趟：還沒有哪一套平常的我可以講，不放跟誰去下面那行說明
     let first: Bool
+    /// 放哪幾段。沒給就是全部
+    let parts: Set<TripFormPart>
     /// 月曆上剛剛那一下沒選上的原因（太近、太遠）。選上了就清掉
     @State private var rangeNote: String?
     /// 剛剛手動改了住哪一帶，住宿的位置跟著拿掉了：講的那句
@@ -162,13 +223,14 @@ struct TripForm: View {
 
     init(
         value: Binding<TripFormValue>, minStart: String, fallbackBase: BaseKey, starting: Bool = false,
-        first: Bool = false
+        first: Bool = false, parts: Set<TripFormPart> = TRIP_FORM_ALL
     ) {
         self._value = value
         self.minStart = minStart
         self.fallbackBase = fallbackBase
         self.starting = starting
         self.first = first
+        self.parts = parts
     }
 
     /// 月曆點了一下：照 RadishCore 的 pickRange 算出發日和天數
@@ -261,30 +323,37 @@ struct TripForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s5) {
-            whereField
-            rangeField
-                .id(FormSpot.range)
-            arriveField
-                .id(FormSpot.arrive)
-            leaveField
-                .id(FormSpot.leave)
-            if value.hasPack {
-                baseField
-                    .id(FormSpot.base)
-            } else if starting {
-                stayField
+            if parts.contains(.dates) {
+                whereField
+                rangeField
+                    .id(FormSpot.range)
             }
-            if starting {
-                kindField
+            if parts.contains(.basics) {
+                arriveField
+                    .id(FormSpot.arrive)
+                leaveField
+                    .id(FormSpot.leave)
+                if value.hasPack {
+                    baseField
+                        .id(FormSpot.base)
+                } else if starting {
+                    stayField
+                }
+                peopleField
+                    .id(FormSpot.people)
+                if !starting {
+                    stayNameField
+                }
             }
-            peopleField
-                .id(FormSpot.people)
-            // 這幾樣是挑地方的時候照的，沒資料的城市不挑
-            if value.hasPack {
-                tweakField
+            if parts.contains(.style) {
+                if starting {
+                    kindField
+                } else if value.hasPack {
+                    // 這幾樣是挑地方的時候照的，沒資料的城市不挑
+                    tweakField
+                }
             }
-            if !starting {
-                stayNameField
+            if parts.contains(.look) && !starting {
                 nameField
                 coverField
             }
@@ -298,13 +367,15 @@ struct TripForm: View {
         }
     }
 
+    /// 開一趟是一列（小標「去哪」在列裡面），點了換城市；行程設定只顯示，不能換
+    @ViewBuilder
     private var whereField: some View {
-        FormField("去哪") {
-            if starting {
-                CityChoice(city: value.city) { (c: CityInfo) -> Void in
-                    pickCity(c)
-                }
-            } else {
+        if starting {
+            CityChoice(city: value.city) { (c: CityInfo) -> Void in
+                pickCity(c)
+            }
+        } else {
+            FormField("去哪") {
                 ChipRow {
                     Chip(value.city.name, selected: true)
                 }
@@ -315,14 +386,21 @@ struct TripForm: View {
 
     /// 沒有整理好資料的城市：沒有哪一帶可以選，只留「查它在哪」
     private var stayField: some View {
-        FormField("住的地方（可以不填）") {
+        FormField("住的地方（可以不填）", strong: starting) {
             StayPickRow(value: $value, fallbackBase: fallbackBase, starting: true)
         }
     }
 
-    /// 跟誰去：每一種有自己的一套平常的我（2026-12-10 多米：平常的我要分個人遊、親子遊、情侶、朋友多人）
+    /// 人數那幾顆上面的字（例：兩個人）。表上沒有的照數字寫
+    private func peopleName(_ n: Int) -> String {
+        let found: (Int, String)? = PEOPLE.first { (option: (Int, String)) -> Bool in option.0 == n }
+        return found?.1 ?? "\(n) 個人"
+    }
+
+    /// 跟誰去：每一種有自己的一套平常的我（2026-12-10 多米：平常的我要分個人遊、親子遊、情侶、朋友多人）。
+    /// 只有開一趟有，在第三步；整頁的說明已經講可以都不選，題目不再寫一次
     private var kindField: some View {
-        FormField("跟誰去（可以不選）") {
+        FormField("跟誰去", strong: true) {
             ChipRow {
                 ForEach(TripKind.allCases, id: \.self) { (k: TripKind) in
                     Chip(TRIP_KIND[need: k], selected: value.kind == k) {
@@ -344,6 +422,12 @@ struct TripForm: View {
             // 沒資料的城市從空白開始，不照哪一套排
             if !first && value.hasPack {
                 DomyText(kindHelper, .footnote, tone: .secondary)
+                    .accessibilityIdentifier("kind-note")
+            }
+            // 幾個人在上一步，這裡看不到：跟著改了人數要講一聲
+            if value.peopleGuess, let k = value.kind, let n = value.people, TRIP_KIND_PEOPLE[k] == n {
+                DomyText("幾個人先幫你選「\(peopleName(n))」，回上一步可以改。", .footnote, tone: .secondary)
+                    .accessibilityIdentifier("kind-people")
             }
         }
     }
@@ -383,13 +467,18 @@ struct TripForm: View {
         .onChange(of: value.days) { (_: Int?, _: Int?) in rangeNote = nil }
     }
 
+    /// 先幫忙選的（開一趟的下午）題目旁邊寫一句；自己點過任何一顆就不寫了
     private var arriveField: some View {
-        FormField("第一天幾點到") {
+        FormField(
+            "第一天幾點到", strong: starting,
+            aside: value.arriveGuess && value.arrive != nil ? ENDS_GUESS_NOTE : nil, asideId: "arrive-guess"
+        ) {
             ChipRow {
                 ForEach(ARRIVE.indices, id: \.self) { (index: Int) in
                     let option: (Part, String) = ARRIVE[index]
                     Chip(option.1, selected: value.arrive == option.0) {
                         value.arrive = option.0
+                        value.arriveGuess = false
                     }
                     .accessibilityIdentifier("arrive-\(option.0.rawValue)")
                 }
@@ -398,12 +487,16 @@ struct TripForm: View {
     }
 
     private var leaveField: some View {
-        FormField("最後一天幾點走") {
+        FormField(
+            "最後一天幾點走", strong: starting,
+            aside: value.leaveGuess && value.leave != nil ? ENDS_GUESS_NOTE : nil, asideId: "leave-guess"
+        ) {
             ChipRow {
                 ForEach(LEAVE.indices, id: \.self) { (index: Int) in
                     let option: (Part, String) = LEAVE[index]
                     Chip(option.1, selected: value.leave == option.0) {
                         value.leave = option.0
+                        value.leaveGuess = false
                     }
                     .accessibilityIdentifier("leave-\(option.0.rawValue)")
                 }
@@ -412,7 +505,7 @@ struct TripForm: View {
     }
 
     private var peopleField: some View {
-        FormField("幾個人去") {
+        FormField("幾個人去", strong: starting) {
             ChipRow {
                 ForEach(PEOPLE.indices, id: \.self) { (index: Int) in
                     let option: (Int, String) = PEOPLE[index]
@@ -431,7 +524,7 @@ struct TripForm: View {
     }
 
     private var baseField: some View {
-        FormField("住哪一帶") {
+        FormField("住哪一帶", strong: starting) {
             ChipRow {
                 ForEach(BASES, id: \.self) { (k: BaseKey) in
                     Chip(HOTEL[need: k].n, selected: value.baseDone && value.base == k) {
@@ -453,16 +546,11 @@ struct TripForm: View {
         }
     }
 
-    /// 這一格放哪幾種。第一趟下面的四題會問「一天想排多滿」，這裡就不放「想輕鬆一點」；已經選著的照樣放，才取消得掉
-    private var tweakOptions: [Tweak] {
-        if !(starting && first) { return TWEAKS }
-        return TWEAKS.filter { (k: Tweak) -> Bool in k != Tweak.easy || value.tweaks.contains(k) }
-    }
-
+    /// 只有行程設定有（2026-12-24 起開一趟不問，排好再來這裡改）
     private var tweakField: some View {
         FormField("這趟有什麼不一樣（可以不選）") {
             ChipRow {
-                ForEach(tweakOptions, id: \.self) { (k: Tweak) in
+                ForEach(TWEAKS, id: \.self) { (k: Tweak) in
                     Chip(TWEAK_TEXT[need: k].name, selected: value.tweaks.contains(k)) {
                         toggleTweak(k)
                     }
@@ -472,10 +560,7 @@ struct TripForm: View {
             if !value.tweaks.isEmpty {
                 tweakNotes
             }
-            // 第一趟還沒有「平常的我」，不放這行
-            if !(starting && first) {
-                DomyText("只改這一趟，不會動到「平常的我」裡存好的偏好。", .footnote, tone: .secondary)
-            }
+            DomyText("只改這一趟，不會動到「平常的我」裡存好的偏好。", .footnote, tone: .secondary)
         }
     }
 

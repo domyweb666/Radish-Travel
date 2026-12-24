@@ -21,8 +21,12 @@ struct TripSettingsSheet: View {
     @State private var draftTrip: String?
     /// 有改過還沒存就按關閉：問一聲
     @State private var askClose: Bool = false
+    /// 表單放哪幾段。沒給就是整頁；「這趟的設定」每一列只想開自己那一段時給那一段（存的規則一樣，照整份表單算）
+    private let parts: Set<TripFormPart>
 
-    init() {}
+    init(parts: Set<TripFormPart> = TRIP_FORM_ALL) {
+        self.parts = parts
+    }
 
     /// 這趟的草稿。別趟的不算
     private func draftOfThis(_ trip: Trip) -> TripFormValue? {
@@ -195,7 +199,7 @@ struct TripSettingsSheet: View {
                 Banner("現在換成「\(tripTitle(trip))」這趟了。剛剛在上一趟改的沒有存。")
                     .accessibilityIdentifier("settings-swapped")
             }
-            TripForm(value: binding, minStart: minStart, fallbackBase: store.s.settings.base)
+            TripForm(value: binding, minStart: minStart, fallbackBase: store.s.settings.base, parts: parts)
             notice(form, trip, moved)
             if !missing.isEmpty {
                 DomyText("還沒填：\(missing.joined(separator: "、"))", .footnote, tone: .secondary)
