@@ -220,6 +220,118 @@ extension SceneUITestCase {
         see("more-add", file: file, line: line)
     }
 
+    /* ---------- 這趟分頁（2026-12-24 片 2 到 5：「更多」退場，復原在標題旁、只動一天的在調整這天、其餘在這趟的設定） ---------- */
+
+    /// 用這趟標題右邊那顆「復原」（trip-undo，有得復原才出現）退回上一步，只能在這趟分頁最上層用：
+    /// 人還在這趟的設定那一頁要先 goBack()。提示條的「復原」只留幾秒，CI 上看完畫面、截完圖常常就過了；
+    /// 這一顆不會過時，跟提示條按的是同一個 store.undo()。
+    /// 它在標題那一排，捲回頁頂就點得到，不用 tapId（bring 會當成它被狀態列那一條蓋住，白捲一次）
+    func undoFromTitle(file: StaticString = #filePath, line: UInt = #line) {
+        toTop()
+        let button: XCUIElement = see("trip-undo", file: file, line: line)
+        let ready: Bool = waitUntil(timeout: 8) { button.exists && self.placed(button.frame) && button.isHittable }
+        XCTAssertTrue(ready, "這趟標題旁邊的復原點不到", file: file, line: line)
+        button.tap()
+        pause(0.6)
+    }
+
+    /// 天數那一排橫著滑一下（天數多、字放大時那一排可以左右滑）。toLeft 是手指往左滑（看後面的天）
+    func slideDayTabs(toLeft: Bool) {
+        let row: CGRect = byId("trip-pinned").frame
+        guard placed(row) else { return }
+        let y: CGFloat = row.midY
+        let width: CGFloat = app.frame.width
+        let origin: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+        let from: XCUICoordinate = origin.withOffset(CGVector(dx: width * (toLeft ? 0.75 : 0.25), dy: y))
+        let to: XCUICoordinate = origin.withOffset(CGVector(dx: width * (toLeft ? 0.25 : 0.75), dy: y))
+        from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.2)
+        pause()
+    }
+
+    /// 天數那一排的某一格（day-tab-all、day-tab-N）：先上下捲到看得到，不在畫面左右裡面就橫著滑，再點
+    func tapDayCell(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
+        let tab: XCUIElement = bring(id, file: file, line: line)
+        for round in 0..<8 {
+            let box: CGRect = tab.frame
+            if placed(box) && box.minX >= 0 && box.maxX <= app.frame.maxX && tab.isHittable { break }
+            // 在右邊外面往左滑，在左邊外面往右滑；位置讀不到的先往左滑四次，再往右滑
+            let toLeft: Bool = placed(box) ? box.maxX > app.frame.maxX : round < 4
+            slideDayTabs(toLeft: toLeft)
+        }
+        tab.tap()
+    }
+
+    /// 這趟分頁：切到看第 day 天，等那天的標題（day-head-N）出來。
+    /// 走開一趟表單剛排好的首爾會停在整趟，要點站、加一站、調整這天之前先叫這個。
+    /// 點了天數整頁會把天數那一排捲到頂，之後要點頁頂的東西先 toTop()
+    func showDay(_ day: Int, file: StaticString = #filePath, line: UInt = #line) {
+        tapDayCell("day-tab-\(day)", file: file, line: line)
+        see("day-head-\(day)", file: file, line: line)
+        pause()
+    }
+
+    /// 這趟分頁：切到整趟（一天一列 all-day-N；剛排好那張卡 planned-card 只在這一格）
+    func showAllDays(file: StaticString = #filePath, line: UInt = #line) {
+        tapDayCell("day-tab-all", file: file, line: line)
+        see("all-day-1", file: file, line: line)
+        pause()
+    }
+
+    /// 這趟分頁：開第 day 天的調整這天半頁（day-adjust-N），等半頁出來（副標 day-sheet-when 一定在）。
+    /// 現在看的不是那一天就先切過去。裡面的東西用 tapId(…, inSheet: true)：
+    /// day-light、day-rain、day-swap-half、day-swap-day、day-replan、trip-shuffle，有哪幾列看那一天能做什麼。
+    /// 已經回來、旅途中過去的天沒有 day-adjust-N
+    func openDaySheet(_ day: Int, file: StaticString = #filePath, line: UInt = #line) {
+        if !byId("day-head-\(day)").exists {
+            showDay(day, file: file, line: line)
+        }
+        tapId("day-adjust-\(day)", file: file, line: line)
+        see("day-sheet-when", file: file, line: line)
+        pause(0.6)
+    }
+
+    /// 這趟分頁：捲回頁頂，按標題右邊的這趟的設定（open-settings），等那一頁出來。
+    /// 它是推進一頁、不是半頁：裡面的列（set-row-look、set-row-dates、set-row-stay、set-row-people、set-row-style、
+    /// set-share、set-paste、set-backup、set-trips、set-archive）用 tapId 不帶 inSheet；回這趟用 goBack()
+    func openTripSettings(file: StaticString = #filePath, line: UInt = #line) {
+        toTop()
+        let button: XCUIElement = see("open-settings", file: file, line: line)
+        let ready: Bool = waitUntil(timeout: 8) { button.exists && self.placed(button.frame) && button.isHittable }
+        XCTAssertTrue(ready, "這趟標題旁邊的這趟的設定點不到", file: file, line: line)
+        let rule: NSPredicate = NSPredicate(format: "identifier == %@ AND label == %@", "screen-title", "這趟的設定")
+        let titled: XCUIElement = app.descendants(matching: .any).matching(rule).firstMatch
+        button.tap()
+        // 模擬器很慢的時候，點一下會被當成按住，頁面沒推進去：那一顆還點得到就再點一次（跟 openGuide 同一個做法）
+        if !titled.waitForExistence(timeout: 6), let again = visibleElement(in: idQuery("open-settings")) {
+            again.tap()
+        }
+        let isIn: Bool = titled.waitForExistence(timeout: 10)
+        XCTAssertTrue(isIn, "按了這趟的設定，沒有進到那一頁", file: file, line: line)
+        pause(0.6)
+    }
+
+    /// 這趟分頁：按第 day 天清單下面的「在這天加一站」（day-add-N），等半頁的打字框（add-name）出來。
+    /// 現在看的不是那一天就先切過去。打字框空著時下面有這趟的順路清單（pool-plan-<i>、pool-remove-<i>，有加過才有）
+    func openAddSheet(_ day: Int, file: StaticString = #filePath, line: UInt = #line) {
+        if !byId("day-head-\(day)").exists {
+            showDay(day, file: file, line: line)
+        }
+        tapId("day-add-\(day)", file: file, line: line)
+        see("add-name", file: file, line: line)
+        pause(0.6)
+    }
+
+    /// 這趟分頁：按第 day 天標題右邊的「地圖」（day-map-N），等這天的路線半頁出來（route-total）。
+    /// 原本是點嵌在頁面上的地圖（open-map），片 5 收成這一顆。現在看的不是那一天就先切過去
+    func openDayMap(_ day: Int, file: StaticString = #filePath, line: UInt = #line) {
+        if !byId("day-head-\(day)").exists {
+            showDay(day, file: file, line: line)
+        }
+        tapId("day-map-\(day)", file: file, line: line)
+        see("route-total", file: file, line: line)
+        pause()
+    }
+
     /// 切到問 AI 分頁，等輸入框出來。
     /// 跟 AI 講只在問 AI 分頁（QC-0013 #95）：這趟分頁和一站頁最下面都沒有講的那一列了，切過去之前先查一次
     func openAsk(file: StaticString = #filePath, line: UInt = #line) {
