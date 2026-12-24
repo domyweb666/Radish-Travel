@@ -8,7 +8,8 @@
 
 1. 整輪畫面測試在 GitHub 跑，全用 `macos-26-intel`（新款 `macos-15`、`macos-26` 排五小時會被 GitHub 放棄）。看結果：`gh run list --workflow ios-check.yml --branch work/ui-rework-1224`。紅的派子代理修，截圖下載後派子代理看。
    - **過了**：Flow、StartSteps（12 條）、JourneyPrep、PrepHome（24）、Feel、FirstOpen、Errands、AddStop（25）、SwapCards、TodayPage（25 條紅 1，測試誤判，458a595 改了）、Scene、StopMenu、SceneStart、SceneShare、SceneLock（24 條紅 2，見第 2 點）。
-   - **在跑或排隊**：51547986388 TripAllDays/TripSettings/UpdateNotice｜51555398395 Flow/StopQC/FormQC｜51595190087 CardPick/DaySheet｜51595202701 SceneMove/StopOnePage/Paste｜51595214264 SceneStop/Trip/Today/Link｜51595225842 SceneAsk/Check/Hints/Backup｜51595238073 TryCard/AnyCity
+   - TripAllDays、TripSettings、UpdateNotice 24 條紅 2（TripSettings test06、test10，機器慢加測試寫法，都改了，要重跑）。
+   - **在跑或排隊**：51555398395 Flow/StopQC/FormQC｜51595190087 CardPick/DaySheet｜51595202701 SceneMove/StopOnePage/Paste｜51595214264 SceneStop/Trip/Today/Link｜51595225842 SceneAsk/Check/Hints/Backup｜51595238073 TryCard/AnyCity
    - 51566742364（macos-15，多半會被放棄）是重跑 SwapCards/TodayPage/JourneyPrep/PrepHome/StartSteps，被放棄就改排 Intel。
    - 51586202785 是別的對話推送觸發的一次全跑，3 小時內跑不完，不用等。
 2. **StopMenu test02「從列上移到別天」還沒確定**：三次都卡在新半頁沒出來。看程式沒找到 app 會卡住的證據，推測是舊查法佔住主執行緒，fa8148a 改了。重跑 51592978647（Intel 只跑這條）、51592968934（macos-15 整個類別）。還是卡同一步，就在卡住時對 app 跑 `sample` 看堆疊。**這條沒過不要出版。**
@@ -26,6 +27,8 @@
 - 今日按鈕「看回程須知」點進去叫「回程和退稅」，要不要同名。
 - 須知一般字級已放寬到三行，一站頁那張卡同樣。
 - 一站頁右上「⋯」是 52×44 橢圓，規格 44 圓。今日「之後」標題在上日期在下，規格是左日期右事情。
+- 剛把這趟收起來，開一趟最下面的按鈕寫「不排了，回 1/3 那趟」，要不要換字。
+- 這趟的設定「住的地方」「幾個人」開同一張半頁，最上面都是「第一天幾點到」。順路清單的「拿掉」比別列箭頭內縮約 16 點。日期有的用「到」有的用「–」。
 - 「行程沒有照它改」「整份行程」「下次排行程」指整趟，詞彙表叫「這趟」，要不要改。
 
 ## 🧩 剩下的工作
