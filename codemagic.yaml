@@ -40,7 +40,7 @@ workflows:
       - ios/build.log
 
   # GitHub 的 macOS 機器排不到時才用：在 M2 上開三台模擬器同時跑畫面測試，先抓出哪些紅。
-  # 不重試，所以偶發的紅要回 GitHub 那邊再確認。ONLY_TESTING 逗號分隔，空的就全跑。
+  # 不重試，所以偶發的紅要回 GitHub 那邊再確認。ONLY_TESTING 逗號分隔，all 是全跑。
   # 會吃免費分鐘數，跑之前先算剩多少。
   uitest:
     name: 畫面測試（三台同時跑）
@@ -49,7 +49,7 @@ workflows:
     environment:
       xcode: latest
       vars:
-        ONLY_TESTING: ""
+        ONLY_TESTING: all
     scripts:
       - name: 產生 Xcode 專案
         script: |
@@ -76,7 +76,7 @@ workflows:
           print(best[1]); print(best[0], file=sys.stderr)')"
           ONLY=()
           IFS=',' read -r -a PICKS <<< "$ONLY_TESTING"
-          for p in "${PICKS[@]}"; do [ -n "$p" ] && ONLY+=("-only-testing:$p"); done
+          for p in "${PICKS[@]}"; do [ -n "$p" ] && [ "$p" != all ] && ONLY+=("-only-testing:$p"); done
           xcodebuild test \
             -project Radish.xcodeproj \
             -scheme Radish \
