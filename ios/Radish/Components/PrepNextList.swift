@@ -4,6 +4,19 @@
 // 不數還有幾件、不寫做了幾成（產品鐵則：不做成癮機制）。出發之後、都辦好了就整塊不出現。
 import SwiftUI
 
+/// 先辦這幾件的那一份，照急迫排好。準備最上層和今日（出發前）都從這裡拿，兩邊才不會對不起來。只有出發前才有。
+/// 沒有整理好資料的城市不查核對資料：那份是首爾的，站的代號撞到的話會寫出別的地方的開賣日。查不到就照實寫「出發前」
+@MainActor
+func prepStepsNow(_ store: AppStore, _ trip: Trip) -> [PrepStep] {
+    guard case .plan? = store.phase else { return [] }
+    if trip.hasPack {
+        return prepSteps(trip, store.s.checks, store.tripToday, now: store.tripNowDate)
+    }
+    return prepSteps(
+        trip, store.s.checks, store.tripToday, now: store.tripNowDate,
+        fact: { (_: String) -> PlaceFact? in nil })
+}
+
 struct PrepNextList: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
@@ -17,8 +30,7 @@ struct PrepNextList: View {
 
     /// 還沒辦的全部。只有出發前才有
     private var all: [PrepStep] {
-        guard case .plan? = store.phase else { return [] }
-        return prepSteps(trip, store.s.checks, store.tripToday, now: store.tripNowDate)
+        return prepStepsNow(store, trip)
     }
 
     /// 畫面上那幾列

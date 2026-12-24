@@ -3,6 +3,9 @@
 // 收成卡下面一行「上午排的 1 站還沒標去過」，點了才展開。卡最上面多一列剛去過的那一站；
 // 今天開放、要先訂那兩行有上限（快關了或有最後入場才寫開放；還沒標訂好才寫要先訂），拔起來才留在第一屏。
 // 對應 mobile/src/screens/TripScreen.tsx 裡的 NextStop。
+// 2026-12-24 介面重新規劃片 8（畫面規格的 TodayTrip）：右上角的「這站不去」換成「⋯」，開改這一站半頁（Sheets/StopMenuSheet.swift），
+// 這張卡自己不再開不去的半頁；站名放大；卡下面「之後」那一列寫訂好了沒，再下面並排「記一筆」「附近還有什麼」。
+// 記一筆開的是一站頁那一張（StopSpendBlock），記在下一站；今天都去過了記在最後去的那一站，今天沒有站就到花費頁。
 import SwiftUI
 
 /// 剛拔起來的那一站
@@ -11,6 +14,11 @@ private struct PulledStop: Identifiable {
     let name: String
     let size: StopSize
     let line: String
+}
+
+/// 記一筆要記在哪一站
+private struct SpendAt: Identifiable {
+    let id: String
 }
 
 /// 核對狀態短的說法，放在下一站卡那一行後面：「看過官方頁」「二手資料」「未核對」。日期在一站頁
@@ -22,7 +30,7 @@ private func sourceWord(_ s: FactStatus) -> String {
     }
 }
 
-/// 旅途中的下一站卡（線框 A2，改版研究 2026-11-28 第 4 項）。「這站不去」在卡的右上角，跟會改行程的按鈕拉開（02-流程 9-1）；
+/// 旅途中的下一站卡（線框 A2，改版研究 2026-11-28 第 4 項）。右上角的「⋯」開改這一站，這站不去、換一個、移動都在那一張裡；
 /// 字放到輔助大小、沒有修法時，拔起來提到站名下面（2026-12-22）。
 /// 點站名進一站；再來是今天開放、要先訂（都是有才畫）、須知（帶核對狀態，沒有不畫）、交通、給司機看和找路兩顆，最下面是拔起來。
 /// 那天或那個時段不開、手機又算得出移到哪裡時，找路下面多一塊淡紅區（共用的 FixBlock）：狀況、修法為什麼可行、移過去那一顆當主鈕，
@@ -41,10 +49,10 @@ struct TripNextStop: View {
     @State private var pulled: PulledStop? = nil
     /// 給司機看的那一站。有值的時候是全螢幕的韓文名稱
     @State private var driver: Stop? = nil
-    /// 按了「這站不去」、要問只這次還是以後不排的那一站。跟一站頁同一個半頁
-    @State private var dropping: Stop? = nil
-    /// 半頁收起來之後才做的事。半頁還開著就改行程，這張卡會在收半頁的同時換成下一站，兩個動畫會撞在一起
-    @State private var afterDrop: (() -> Void)? = nil
+    /// 記一筆的半頁要記在哪一站。有值的時候半頁開著
+    @State private var spending: SpendAt? = nil
+    /// 在記一筆的半頁按了「換算和整趟花費」：半頁收起來之後才推進花費頁
+    @State private var toCost: Bool = false
     /// 時段已過、還沒標去過的那幾站有沒有展開。平常收成一行
     @State private var showPast: Bool = false
 
@@ -75,6 +83,8 @@ struct TripNextStop: View {
         let after: Found? = at.flatMap { (i: Int) -> Found? in
             all[(i + 1)...].first { (x: Found) -> Bool in x.it.status == .kept }
         }
+        // 記一筆記在哪：下一站；今天都去過了就是最後去的那一站
+        let spendOn: Found? = next ?? all.last { (x: Found) -> Bool in x.it.status == .pulled }
         return VStack(alignment: .leading, spacing: T.Space.s3) {
             Card {
                 if let just {
@@ -103,34 +113,34 @@ struct TripNextStop: View {
             .fullScreenCover(item: $driver) { (it: Stop) in
                 DriverView(name: it.n, kr: it.kr, addr: factOf(it.id)?.addr, city: trip.cityNow)
             }
-            .sheet(item: $dropping, onDismiss: runAfterDrop) { (it: Stop) in
-                StopDropPane(
-                    it: it, choices: learnChoices(it, store.s.settings),
-                    onPick: { (choice: LearnChoice?) -> Void in
-                        let id: String = it.id
-                        afterDrop = { drop(id, choice) }
-                        dropping = nil
-                    },
-                    onClose: { dropping = nil }
-                )
-                .environment(store)
-                .environment(sheets)
-                .environment(nav)
-                .tint(C.accent)
-            }
             if !past.isEmpty {
                 pastBlock(past)
             }
             if let after {
                 afterRow(after)
             }
-            // 附近只有整理好資料的城市算得出來
-            if trip.hasPack {
-                DomyButton("附近還有什麼", variant: .secondary, size: .compact) {
-                    sheets.open(.nearby(day: day))
+            PairLayout(spacing: T.Space.s3) {
+                DomyButton("記一筆", variant: .secondary, size: .compact, fullWidth: true) {
+                    openSpend(spendOn)
                 }
-                .accessibilityIdentifier("next-nearby")
+                .accessibilityIdentifier("next-spend")
+                // 附近只有整理好資料的城市算得出來
+                if trip.hasPack {
+                    DomyButton("附近還有什麼", variant: .secondary, size: .compact, fullWidth: true) {
+                        sheets.open(.nearby(day: day))
+                    }
+                    .accessibilityIdentifier("next-nearby")
+                }
             }
+        }
+        .sheet(item: $spending, onDismiss: afterSpend) { (at: SpendAt) in
+            spendSheet(at)
+                // 有輸入框和數字鍵盤，開整頁才不會把記一筆擠到鍵盤後面（跟一站頁那一張一樣）
+                .presentationDetents([.large])
+                .environment(store)
+                .environment(sheets)
+                .environment(nav)
+                .tint(C.accent)
         }
         .fullScreenCover(item: $pulled) { (p: PulledStop) in
             PullMoment(name: p.name, size: p.size, line: p.line) {
@@ -154,19 +164,22 @@ struct TripNextStop: View {
         let it: Stop = next.it
         let fix: StopFix? = stopFix(trip, it.id, now)
         HStack(alignment: .center, spacing: T.Space.s2) {
-            DomyText("下一站・\(PART[need: next.s.part])・\(areaOf(it))", .footnote, tone: .secondary)
+            DomyText("下一站・\(PART[need: next.s.part])・\(areaOf(it))", .caption, tone: .secondary)
                 .fillLeading()
+            // 「⋯」開改這一站：換一個、移到別天、訂好了、鎖住、這站不去都在那一張，跟這趟站列右邊那顆同一張
             Button {
-                skip(it)
+                sheets.open(.stopMenu(id: it.id))
             } label: {
-                DomyText("這站不去", .subheadline, tone: .strong, lines: 1)
-                    .frame(minHeight: T.Size.touch)
+                LineIcon(IconPaths.more, color: C.textSecondary)
+                    .frame(width: T.Size.touch, height: T.Size.touch)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            // 只縮按鈕的高度：左邊字放大、換行的時候，上下才不會貼到卡邊和站名
+            .buttonStyle(PressStyle())
+            // 往右上角靠、不把這一排撐高：點得到的範圍還是 44
             .padding(.vertical, -T.Space.s2)
-            .accessibilityIdentifier("next-skip")
+            .padding(.trailing, -T.Space.s2)
+            .accessibilityLabel("改這一站：\(it.n)")
+            .accessibilityIdentifier("next-more")
         }
         // 字放到輔助大小時，開放、須知、交通、找路加起來超過一屏，「去過了，拔起來」要捲才看得到。
         // 這時候把它提到站名下面，其他照原本的順序排在後面（多米 2026-12-22）。有修法的時候不提：移過去那一顆才是主鈕
@@ -275,15 +288,17 @@ struct TripNextStop: View {
                 .accessibilityIdentifier("next-booked")
             }
         } else if stopBooked(it, store.s.checks) {
+            // 有記時間就接在後面：「訂好了 18:30」。時間是使用者自己打的，不寫成 app 確認過
+            let at: String? = bookedAt(it, store.s.checks)
             HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
                 Image(systemName: suitcaseSymbol(.ticket))
                     .font(T.TypeScale.subheadline.font)
                     .foregroundStyle(C.strong)
-                DomyText("訂好了", .subheadline, tone: .strong)
+                DomyText(at.map { (x: String) -> String in "訂好了 \(x)" } ?? "訂好了", .subheadline, tone: .strong)
                     .fillLeading()
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("你標了訂好了")
+            .accessibilityLabel(at.map { (x: String) -> String in "你標了訂好了，自己記的時間 \(x)" } ?? "你標了訂好了")
             .accessibilityIdentifier("next-ready")
         }
     }
@@ -432,11 +447,10 @@ struct TripNextStop: View {
             nav.push(.stop(id: it.id))
         } label: {
             HStack(spacing: T.Space.s3) {
-                CatIcon(it)
                 VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
-                    DomyText(it.n, .title2)
+                    DomyText(it.n, .title1)
                     if !it.kr.isEmpty {
-                        DomyText(it.kr, .subheadline, tone: .secondary)
+                        DomyText(it.kr, .body, tone: .secondary)
                     }
                 }
                 .fillLeading()
@@ -462,24 +476,81 @@ struct TripNextStop: View {
         return "從\(from)過去的距離不明，到時候查地圖"
     }
 
-    /// 下一站之後的那一站，點了進一站
+    /// 下一站之後的那一站，點了進一站。左邊小字「之後」，中間站名，下面一行寫哪個時段、訂好了沒
     private func afterRow(_ x: Found) -> some View {
-        Button {
+        let note: String = afterNote(x)
+        return Button {
             nav.push(.stop(id: x.it.id))
         } label: {
-            HStack(spacing: T.Space.s3) {
-                DomyText("之後・\(PART[need: x.s.part])・\(x.it.n)", .subheadline)
-                    .fillLeading()
+            HStack(alignment: .center, spacing: T.Space.s3) {
+                DomyText("之後", .footnote, tone: .secondary, lines: 1)
+                    .fixedSize()
+                VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
+                    DomyText(x.it.n, .headline)
+                    DomyText(note, .footnote, tone: .secondary)
+                }
+                .fillLeading()
                 Chevron()
             }
-            .padding(.vertical, T.Space.s3)
+            .padding(.vertical, T.Space.s2)
             .padding(.horizontal, T.Space.s4)
-            .frame(minHeight: T.Size.touch)
-            .background(C.surface, in: RoundedRectangle(cornerRadius: T.Radius.lg, style: .continuous))
+            .frame(minHeight: T.Size.row + T.Space.s2)
+            .background(C.surface, in: RoundedRectangle(cornerRadius: T.Radius.xl, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("之後，\(x.it.n)，\(note)，看這一站")
+        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("next-after")
+    }
+
+    /// 「晚上・訂好了 18:30」「晚上・要先訂，還沒標訂好」「下午」。訂的時間是使用者自己記的，只照著寫
+    private func afterNote(_ x: Found) -> String {
+        let part: String = PART[need: x.s.part]
+        if stopBooked(x.it, store.s.checks) {
+            guard let at = bookedAt(x.it, store.s.checks) else { return "\(part)・訂好了" }
+            return "\(part)・訂好了 \(at)"
+        }
+        return needsBook(x.it) ? "\(part)・要先訂，還沒標訂好" : part
+    }
+
+    /* ---------- 記一筆 ---------- */
+
+    /// 今日的「記一筆」：開一站頁記花費的那一張，記在那一站。今天沒有站可以記就到花費頁（那裡記的不分站）
+    private func openSpend(_ on: Found?) {
+        guard let on else {
+            nav.push(.cost)
+            return
+        }
+        spending = SpendAt(id: on.it.id)
+    }
+
+    /// 半頁開著的時候那一站可能被拿掉、換掉（按了提示條的復原），每次都照現在的這趟找
+    @ViewBuilder
+    private func spendSheet(_ at: SpendAt) -> some View {
+        if let live = store.s.trip, let found = findItem(live, at.id) {
+            SheetScaffold("在「\(found.it.n)」花的", onClose: { spending = nil }) {
+                StopSpendBlock(
+                    id: at.id, it: found.it, trip: live, day: found.s.day, heading: nil,
+                    onCost: {
+                        toCost = true
+                        spending = nil
+                    })
+            }
+        } else {
+            SheetScaffold("記一筆", onClose: { spending = nil }) {
+                DomyText("這一站不在這趟裡了，可能剛被拿掉或換掉。", .body, tone: .secondary)
+            }
+        }
+    }
+
+    /// 花費頁推進今日這個分頁，返回就回到今日
+    private func afterSpend() {
+        if toCost {
+            toCost = false
+            nav.push(.cost)
+        }
     }
 
     private func pull(_ it: Stop) {
@@ -510,29 +581,6 @@ struct TripNextStop: View {
             d.trip = trip
             if let err { return err }
             return "「\(name)」\(title)了。"
-        }
-    }
-
-    /// 「這站不去」：跟一站頁右上那一顆同一個動作。有「以後不排」可以選就開同一個半頁問；
-    /// 自己加的、AI 加的沒得選，直接放到下次再來，提示條上有復原
-    private func skip(_ it: Stop) {
-        if learnChoices(it, store.s.settings).isEmpty {
-            drop(it.id, nil)
-        } else {
-            dropping = it
-        }
-    }
-
-    private func runAfterDrop() {
-        let f: (() -> Void)? = afterDrop
-        afterDrop = nil
-        f?()
-    }
-
-    private func drop(_ id: String, _ choice: LearnChoice?) {
-        Haptic.impact(.light)
-        store.act(undoable: true) { (d: inout AppState) -> String? in
-            return dropStop(&d, id, choice)
         }
     }
 }
