@@ -208,6 +208,7 @@ struct HarvestSheet: View {
             heap(v)
             counts(v)
             longestCard(v)
+            LeftCard(id: id)
             if fresh {
                 DomyButton("看這趟去過的站", variant: .secondary, fullWidth: true) {
                     sheets.close()
@@ -348,5 +349,40 @@ struct HarvestSheet: View {
             return
         }
         edit = BasketEdit(index: index)
+    }
+}
+
+/* ---------- 排了沒去的 ---------- */
+
+/// 排了沒去的站，問一次要不要留到下次再來。都留了剩一行；沒有這種站就不出現。
+/// 哪幾站要問的規則在 RadishCore 的 WantedStops.swift
+private struct LeftCard: View {
+    @Environment(AppStore.self) private var store
+    let id: String
+
+    var body: some View {
+        if let basket = store.s.baskets.first(where: { (b: Basket) -> Bool in b.id == id }) {
+            let left: [Stop] = leftToKeep(store.s, basket)
+            if !left.isEmpty {
+                Card {
+                    VStack(alignment: .leading, spacing: T.Space.s1) {
+                        DomyText("排了沒去的 \(left.count) 站", .headline)
+                            .accessibilityAddTraits(.isHeader)
+                        DomyText(leftNames(left), .subheadline, tone: .secondary)
+                    }
+                    DomyButton("留到下次再來", variant: .secondary, fullWidth: true) {
+                        store.act(undoable: true) { (d: inout AppState) -> String? in
+                            return keepLeft(&d, id)
+                        }
+                    }
+                    .accessibilityIdentifier("harvest-keep")
+                }
+            } else if let line = leftKeptLine(store.s, basket) {
+                Card {
+                    DomyText(line, .subheadline, tone: .secondary)
+                        .accessibilityIdentifier("harvest-kept")
+                }
+            }
+        }
     }
 }

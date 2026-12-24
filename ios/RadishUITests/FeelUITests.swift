@@ -211,6 +211,25 @@ final class FeelUITests: SceneUITestCase {
         shot("回顧-復原之後")
     }
 
+    /// 沒去的站留到下次再來：卡換成一行，按復原就退回來
+    func test24沒去的留到下次再來() {
+        openScene("done")
+        tapId("trip-archive")
+        see("harvest-done", timeout: 10)
+        pause(2)
+        bring("harvest-keep")
+        shot("回顧-沒去的站")
+        tapId("harvest-keep")
+        see("harvest-kept")
+        gone("harvest-keep")
+        shot("回顧-留到下次之後")
+        tapId("harvest-done")
+        gone("harvest-done")
+        openTab("me")
+        pause()
+        shot("我-下次再來有幾個")
+    }
+
     /// 關掉之後是開一趟那一頁；從去過的那一趟可以再看一次
     func test14關掉回顧_從去過的那一趟再看一次() {
         openScene("done")
