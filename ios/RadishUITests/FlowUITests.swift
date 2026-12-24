@@ -1,6 +1,6 @@
 import XCTest
 
-/// 主流程：從空白開一趟 → 看排好的行程 → 到今日拔一站、看附近 → 一站、路線、更多 → 逛五個分頁和推進頁 → 關掉重開資料還在。
+/// 主流程：從空白開一趟 → 看排好的行程 → 到今日拔一站、看附近 → 一站、路線、這趟的設定 → 逛五個分頁和推進頁 → 關掉重開資料還在。
 /// 每一步截一張圖，下載回來看畫面長得對不對。
 /// 現在幾點固定在早上 9 點（-uitest-hour，UITestScenes）：下一站照現在幾點挑，不固定的話下午、晚上跑出來沒有下一站可以拔。
 final class FlowUITests: SceneUITestCase {
@@ -18,7 +18,7 @@ final class FlowUITests: SceneUITestCase {
         scrollToSee(idQuery(identifier), "識別碼 \(identifier)", file: file, line: line).tap()
     }
 
-    /// 這趟分頁的地圖和天數分頁的下緣（2026-12-10 起不再黏住，會跟著捲走）。不在這趟分頁就是 0。
+    /// 這趟分頁天數那一排的下緣（2026-12-10 起不再黏住，會跟著捲走）。不在這趟分頁就是 0。
     /// 一站要整列在它下面才點
     private func pinBottom() -> CGFloat {
         let tab = idQuery("day-tab-1").firstMatch
@@ -40,7 +40,7 @@ final class FlowUITests: SceneUITestCase {
     }
 
     /// 這趟頁出來了：第 1 天的分頁在（不管有沒有被捲到畫面外）。
-    /// 剛排好那張卡現在比較高（換一版、回去改條件、要先訂那一行），天數分頁不一定在第一屏
+    /// 旅途中打開、點過天數都會自己捲，天數那一排不一定在第一屏
     private func seeDayTabs(_ what: String, timeout: TimeInterval = 15, file: StaticString = #filePath, line: UInt = #line) {
         let ok: Bool = idQuery("day-tab-1").firstMatch.waitForExistence(timeout: timeout)
         XCTAssertTrue(ok, "沒看到\(what)", file: file, line: line)
@@ -62,7 +62,7 @@ final class FlowUITests: SceneUITestCase {
         let go: XCUIElement = requireVisible(idQuery("start-go"), "幫我排")
         XCTAssertTrue(go.isEnabled, "必填的都填了，幫我排還是不能按")
         go.tap()
-        // 排好後不跳半頁，第一眼就是這趟（最上面是剛排好那張卡）
+        // 排好後不跳半頁，第一眼就是這趟。今天出發算旅途中，停在今天那一天（出發前的才停在整趟，剛排好那張卡在那裡）
         seeDayTabs("第 1 天的分頁", timeout: 20)
     }
 
@@ -101,7 +101,7 @@ final class FlowUITests: SceneUITestCase {
         shot("這趟-拔完之後")
     }
 
-    /// 行程裡整個露出來的一站：在地圖和天數分頁下面、分頁列上面。沒有就往下捲
+    /// 行程裡整個露出來的一站：在天數那一排下面、分頁列上面。沒有就往下捲
     private func clearStopRow() -> XCUIElement {
         let rows = app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier BEGINSWITH %@", "stop-row-"))
@@ -146,22 +146,18 @@ final class FlowUITests: SceneUITestCase {
         goBack()
         XCTAssertFalse(idQuery("talk-input").firstMatch.exists, "這趟分頁最下面不該再有講的那一列")
 
-        // 這一天的地圖在天數分頁上面（2026-12-10 起不再黏住），捲回去點，開這天的路線
-        for _ in 0..<8 where visibleElement(in: idQuery("open-map")) == nil {
-            scrollUp()
-        }
-        tapClear("open-map")
+        // 這一天的地圖收成這天標題右邊那一顆（2026-12-24 片 5），捲回去點，開這天的路線
+        openDayMap(1)
         seeText("路線")
         RunLoop.current.run(until: Date().addingTimeInterval(3))
         shot("這天的路線")
         scrollShots("這天的路線", count: 1)
         tapButton("關閉")
 
-        // 更多在右上角，捲回最上面才看得到
-        openMore()
-        seeText("關閉")
-        shot("更多")
-        tapButton("關閉")
+        // 這趟的設定在右上角（2026-12-24 片 4，取代原本的更多），推進一頁
+        openTripSettings()
+        shot("這趟的設定")
+        goBack()
     }
 
     func test03五個分頁推進頁與重開留存() {
@@ -190,13 +186,9 @@ final class FlowUITests: SceneUITestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         shot("回程和退稅")
         scrollShots("回程和退稅", count: 1)
-        openTab("trip")
 
-        // 右上角：更多（半頁）裡的花費推進一頁。更多在頁頂，先捲回去
-        openMore()
-        seeText("關閉")
-        tapSeen("more-cost")
-        seeText("花費", timeout: 10)
+        // 花費原本在這趟的更多裡，2026-12-24 起是準備的一列，推進一頁
+        openGuide("花費")
         shot("花費")
         scrollShots("花費", count: 1)
         goBack()

@@ -19,8 +19,7 @@ final class FeelUITests: SceneUITestCase {
     /// 從第 1 天往後找，停在第一個有標記的那一天。都沒有就 fail
     private func findMarkedDay(_ words: [String], file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         for d in 1...5 {
-            tapId("day-tab-\(d)")
-            pause()
+            showDay(d)
             for w in words {
                 let hit: XCUIElement = marked(w).firstMatch
                 if hit.exists { return hit }
@@ -37,11 +36,21 @@ final class FeelUITests: SceneUITestCase {
 
     /* ---------- 1. 換一版 ---------- */
 
+    /// 整趟換一版：開第 day 天的調整這天，按最下面那一列（trip-shuffle；2026-12-24 片 3 從剛排好那張卡搬過去）。
+    /// 半頁先收掉，約 0.4 秒後清單才翻、提示條才換成這一次的。上一次的提示條可能還在（測試時停 30 秒），
+    /// 只等 notice-undo 出現會等到舊的，所以多停一下
+    private func shuffleTrip(_ day: Int, shotName: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        openDaySheet(day, file: file, line: line)
+        tapId("trip-shuffle", inSheet: true, file: file, line: line)
+        gone("day-sheet-when", file: file, line: line)
+        if let shotName { shot(shotName) }
+        pause(2)
+    }
+
     func test01換一版標出換了哪幾站_復原就收掉() {
         openScene("plan")
-        see("planned-shuffle").tap()
-        // 一按下去就截：洗到一半的樣子，下一顆也要按得到
-        shot("換一版-按下去的當下")
+        // 半頁一收掉就截：清單翻到一半的樣子
+        shuffleTrip(1, shotName: "換一版-半頁剛收掉")
         see("notice-undo", timeout: 10)
         XCTAssertTrue(
             anyElements(containing: "站，條件一樣").firstMatch.exists, "提示條沒有講換了幾站")
@@ -52,8 +61,7 @@ final class FeelUITests: SceneUITestCase {
         pause()
         shot("換一版-換了的站")
         // 提示條收掉之後也還能復原，這裡直接再換一次再復原
-        toTop()
-        tapId("planned-shuffle")
+        shuffleTrip(1)
         see("notice-undo", timeout: 10).tap()
         pause()
         for d in 1...5 {
@@ -64,16 +72,14 @@ final class FeelUITests: SceneUITestCase {
         }
     }
 
-    /// 連按兩次：第二下要接得住，卡還在、按鈕還按得到
-    func test02換一版連按() {
+    /// 連著換兩版：按了半頁就收，所以開兩次各按一次。第二次要接得住，之後「調整這天」還按得到
+    func test02連著換兩版() {
         openScene("plan")
-        let button: XCUIElement = see("planned-shuffle")
-        button.tap()
-        button.tap()
+        shuffleTrip(1)
+        shuffleTrip(1)
         see("notice-undo", timeout: 10)
-        pause()
-        XCTAssertTrue(byId("planned-shuffle").isHittable, "連按之後換一版按不到")
-        shot("換一版-連按兩次之後")
+        XCTAssertTrue(bring("day-adjust-1").isHittable, "連著換兩版之後，調整這天按不到")
+        shot("換一版-連著換兩次之後")
     }
 
     /* ---------- 3. AI 改到的站 ---------- */
@@ -272,10 +278,11 @@ final class FeelUITests: SceneUITestCase {
 
     func test10深色大字_這趟() {
         openScene("plan", bigDark)
-        pause()
+        // 剛排好那張卡只在整趟那一格（2026-12-24 片 5）
+        showAllDays()
+        see("planned-card")
         shot("深色大字-剛排好")
-        tapId("planned-shuffle")
-        pause(2)
+        shuffleTrip(1)
         let row: XCUIElement = findMarkedDay(["換了", "移了"])
         bring(row.identifier)
         pause()

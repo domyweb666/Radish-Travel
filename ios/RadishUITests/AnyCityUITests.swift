@@ -189,18 +189,22 @@ final class AnyCityUITests: SceneUITestCase {
         pause()
         shot("東京-加了一站")
 
-        // 改成四天，整趟重排：那一站還在，只有一個
-        openMore()
-        tapId("more-settings", inSheet: true)
+        // 改成四天，整趟重排：那一站還在，只有一個。日期在這趟的設定自己一列（2026-12-24 片 4，原本是更多裡的行程設定）
+        openTripSettings()
+        tapId("set-row-dates")
         see("settings-save")
         XCTAssertTrue(
-            anyElements(containing: "要去別的城市，開新的一趟。").firstMatch.exists, "行程設定要講換城市要開新的一趟")
+            anyElements(containing: "要去別的城市，開新的一趟。").firstMatch.exists, "改日期那張要講換城市要開新的一趟")
         XCTAssertFalse(byId("city-other").exists, "排好的這趟不能換城市")
-        scan("行程設定")
+        scan("這趟的設定-日期")
         tapDay(dayISO(3), inSheet: true)
         tapDay(dayISO(6), inSheet: true)
         bring("settings-regen", inSheet: true)
         tapId("settings-save", inSheet: true)
+        // 存完半頁收掉，人還在這趟的設定那一頁
+        XCTAssertTrue(waitUntil(timeout: 10) { !self.byId("settings-save").exists }, "存了，半頁沒有收掉")
+        pause()
+        goBack()
         see("day-tab-4", timeout: 15)
         var found: Int = 0
         for d in 1...4 {
@@ -212,7 +216,7 @@ final class AnyCityUITests: SceneUITestCase {
         shot("東京-整趟重排成四天")
 
         // 復原：三天，站在原本的位置
-        undoFromMore()
+        undoFromTitle()
         XCTAssertTrue(waitUntil(timeout: 10) { !self.byId("day-tab-4").exists }, "復原之後還是四天")
         tapId("day-tab-2")
         XCTAssertTrue(hasStop("測試拉麵店"), "復原之後那一站不見了")
@@ -227,8 +231,8 @@ final class AnyCityUITests: SceneUITestCase {
         XCTAssertTrue(hasStop("澀谷天空", 10))
         XCTAssertEqual(order(names), names, "場景的順序")
         shot("重排前")
-        openMore()
-        tapId("more-replan-day", inSheet: true)
+        openDaySheet(2)
+        tapId("day-replan", inSheet: true)
         see("notice-undo", timeout: 10)
         pause()
         let now: [String] = order(names)
@@ -237,7 +241,7 @@ final class AnyCityUITests: SceneUITestCase {
             XCTAssertNotEqual(now[1], "澀谷天空", "西邊那站不該夾在中間")
         }
         shot("重排這一天")
-        undoFromMore()
+        undoFromTitle()
         XCTAssertTrue(waitUntil(timeout: 10) { self.order(names) == names }, "復原之後順序沒有回來")
         shot("重排這一天-復原")
     }
@@ -257,13 +261,22 @@ final class AnyCityUITests: SceneUITestCase {
         scan("整趟", drags: 1)
         tapId("day-tab-2")
 
-        openMore()
-        XCTAssertFalse(byId("more-rain").exists, "東京沒有下雨換室內")
-        scan("更多", drags: 1)
-        tapId("more-share", inSheet: true)
+        // 調整這天：沒有室內點的資料，也沒有哪一版可以換
+        openDaySheet(2)
+        XCTAssertFalse(byId("day-rain").exists, "東京沒有下雨換室內")
+        XCTAssertFalse(byId("trip-shuffle").exists, "東京從空白開始，沒有整趟換一版")
+        scan("調整這天")
+        closeSheet("day-sheet-when")
+        pause()
+        openTripSettings()
+        XCTAssertFalse(byId("set-row-style").exists, "東京不問想怎麼玩，這趟的設定不該有那一列")
+        scan("這趟的設定", drags: 1)
+        tapId("set-share")
         see("share-text")
         scan("傳給旅伴")
         closeSheet("share-text")
+        pause()
+        goBack()
         tapId("day-add-2")
         see("add-name")
         scan("自己加一站")

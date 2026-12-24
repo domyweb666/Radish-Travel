@@ -3,7 +3,7 @@ import MapKit
 import XCTest
 
 /// 加一站查得到（2026-12-15，歸 P2）。前兩條不靠網路：帶 -uitest-places，加一站的半頁固定給三筆明洞附近的假地點
-/// （Sheets/AddSheet.swift 的 AddPlaceLookup.fakeHits）。從場景 plan 的「更多」→「自己加一站」進去。
+/// （Sheets/AddSheet.swift 的 AddPlaceLookup.fakeHits）。從場景 plan 那一天清單下面的「在這天加一站」（day-add-N）進去。
 /// 第三條直接在測試程序裡問 Apple 地圖，只記錄查到幾家，不擋綠燈。找、捲、點在 SceneShared.swift
 final class AddStopUITests: SceneUITestCase {
     override var shotPrefix: String {
@@ -17,15 +17,11 @@ final class AddStopUITests: SceneUITestCase {
 
     /* ---------- 進加一站、打字 ---------- */
 
-    /// 開場景 plan（出發前的五天），切到那一天，從更多進「自己加一站」
+    /// 開場景 plan（出發前的五天），切到那一天，按清單下面的「在這天加一站」
     private func openAdd(_ day: Int) {
         openScene("plan", ["-uitest-places"])
-        see("open-map")
-        see("day-tab-\(day)").tap()
-        pause(2)
-        openMore()
-        tapId("more-add", inSheet: true)
-        see("add-name")
+        see("day-tab-1")
+        openAddSheet(day)
     }
 
     private func typeName(_ text: String) {
