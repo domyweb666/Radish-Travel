@@ -16,6 +16,9 @@ import SwiftUI
 struct StopScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    /// 這一頁看過這一站在這趟裡。記在這裡不靠 onChange 的舊值：掛在 Group 上的 onChange 是跟著裡面那一頁走的，
+    /// 站不見的那一下裡面換成另一頁，新的那一份從「不在」開始算，等不到「從在變成不在」，就不會退
+    @State private var wasHere: Bool = false
     private let id: String
 
     init(id: String) {
@@ -38,8 +41,12 @@ struct StopScreen: View {
             }
         }
         // 剛被拿掉、換掉（在改這一站半頁按的、或用講的改掉的）：這一站不在這趟裡了，回上一頁。提示條上有復原
-        .onChange(of: found != nil) { (old: Bool, new: Bool) in
-            if old && !new {
+        .onChange(of: found != nil, initial: true) { (_: Bool, now: Bool) in
+            if now {
+                wasHere = true
+            } else if wasHere {
+                // 先收回再退：換頁那一下就算叫到兩次，也只退一層
+                wasHere = false
                 dismiss()
             }
         }
