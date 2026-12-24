@@ -31,7 +31,7 @@ GitHub 那邊同一份程式排了三份，只跑 `FlowUITests`、`StartStepsUIT
 
 - 片 0 到 8、10 到 12 的畫面和測試全部提交，`work/next-trip-1223` 併進來了。Linux 規則引擎測試在 e5bb29f 全過。
 - 「更多」退場，東西分到：調整這天、這趟的設定、改這一站、準備。
-- 新測試類別 12 個：StartSteps、PrepHome、TodayPage、SceneStopOnePage、StopMenu、SwapCards、DaySheet、TripSettings、TripAllDays、TryCard、CardPick（都接 `UITests`），共用走法在 `SceneShared.swift`。
+- 新測試類別 11 個：StartSteps、PrepHome、TodayPage、SceneStopOnePage、StopMenu、SwapCards、DaySheet、TripSettings、TripAllDays、TryCard、CardPick（都接 `UITests`），共用走法在 `SceneShared.swift`。
 - 順手修的：排輕一點不再拿掉訂好的站；選牌沒問過就不記成答過；沒留的牌換一版不會排回來；選到一半開別趟會清掉選牌進度。
 - 編譯前靜態審查過一次，沒找到確定的編譯錯。
 - 詞彙表補了新詞，0.13.0 更新說明寫好「東西搬去哪」。
