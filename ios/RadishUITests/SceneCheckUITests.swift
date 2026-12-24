@@ -20,8 +20,7 @@ final class SceneCheckUITests: SceneUITestCase {
 
     func test22花費打字() {
         openScene("trip")
-        toTop()
-        see("open-more").tap()
+        openMore()
         tapId("more-cost", inSheet: true)
         // 還沒填匯率：先用估的，寫明是估的，第一次打金額就換得出台幣
         let rate: XCUIElement = see("spend-rate-line")

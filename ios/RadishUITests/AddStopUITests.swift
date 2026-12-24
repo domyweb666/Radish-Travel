@@ -23,8 +23,7 @@ final class AddStopUITests: SceneUITestCase {
         see("open-map")
         see("day-tab-\(day)").tap()
         pause(2)
-        toTop()
-        see("open-more").tap()
+        openMore()
         tapId("more-add", inSheet: true)
         see("add-name")
     }

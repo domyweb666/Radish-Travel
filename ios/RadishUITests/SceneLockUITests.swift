@@ -23,8 +23,7 @@ final class SceneLockUITests: SceneUITestCase {
         XCTAssertTrue(row.label.contains("不動"), "清單那一列沒有標不動：\(row.label)")
         shot("清單-不動的小標")
 
-        toTop()
-        see("open-more").tap()
+        openMore()
         bring("more-replan-day", inSheet: true)
         pause()
         shot("更多-重排這一天")

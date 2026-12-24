@@ -10,8 +10,7 @@ final class SceneHintsUITests: SceneUITestCase {
         see("stop-row-p29")
         see("stop-row-p25")
 
-        toTop()
-        see("open-more").tap()
+        openMore()
         bring("more-rain", inSheet: true)
         pause()
         shot("更多-下雨換室內")

@@ -186,8 +186,7 @@ final class FlowUITests: SceneUITestCase {
         tapButton("關閉")
 
         // 更多在右上角，捲回最上面才看得到
-        scrollToTop()
-        tapSeen("open-more")
+        openMore()
         seeText("關閉")
         shot("更多")
         tapButton("關閉")
@@ -216,8 +215,7 @@ final class FlowUITests: SceneUITestCase {
         openTab("trip")
 
         // 右上角：更多（半頁）裡的花費推進一頁。更多在頁頂，先捲回去
-        scrollToTop()
-        tapSeen("open-more")
+        openMore()
         seeText("關閉")
         tapSeen("more-cost")
         seeText("花費", timeout: 10)

@@ -5,15 +5,6 @@ import XCTest
 /// 下一站卡只放今日（多米 2026-12-15 決定 2）：從下一站卡點進一站（next-detail）的，都先 openTab("today")。
 /// P4 補兩條：今天的站第一屏就按得到拔起來（test60）、今天的站出狀況時修法是主鈕（test61）
 final class SceneStopUITests: SceneUITestCase {
-    /// 開第 2 天的景福宮那一頁
-    private func openPalace() {
-        tapId("day-tab-2")
-        pause()
-        tapId("stop-row-p0")
-        see("stop-show")
-        pause()
-    }
-
     /* ---------- 旅途中 ---------- */
 
     func test02過敏告知卡() {

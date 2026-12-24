@@ -2,7 +2,7 @@ import XCTest
 
 /// 場景測試（Scene*UITests）共用的底座：截圖檔名，和找、捲、點、打字這幾個多個檔都用的函式。
 /// 2026-12-15 打底從 SceneUITests.swift 拆出來，函式內容一字沒改，只拿掉 private。
-/// 只有一個檔用的（例 openAsk、openMove、fillWish）留在那個檔裡當 private。
+/// 只有一個檔用的（例 openMove、fillWish）留在那個檔裡當 private。
 ///
 /// 2026-12-24（介面重新規劃片 0）起每個測試類別都繼承這一層，Flow、FirstOpen、FormQC、StopQC、Errands
 /// 原本各自一份的 byId、see、pause、drag、bring、tapId、bottomLimit 都拿掉了，用這裡的。
@@ -206,9 +206,35 @@ extension SceneUITestCase {
     /// 用「更多 → 復原上一步」復原，只能在這趟分頁用。提示條的「復原」只留 8 秒，CI 上看完畫面、截完圖常常就過了；
     /// 這一列不會過時，跟提示條按的是同一個 store.undo()
     func undoFromMore(file: StaticString = #filePath, line: UInt = #line) {
+        openMore(file: file, line: line)
+        tapId("more-undo", inSheet: true, file: file, line: line)
+    }
+
+    /* ---------- 幾個類別都走的進法（2026-12-24 片 0 收進來，之後畫面搬家只改這裡） ---------- */
+
+    /// 這趟分頁：捲回頁頂，開右上角的更多，等半頁出來（more-add 那一列有這趟就一定在）
+    func openMore(file: StaticString = #filePath, line: UInt = #line) {
         toTop()
         see("open-more", file: file, line: line).tap()
-        tapId("more-undo", inSheet: true, file: file, line: line)
+        see("more-add", file: file, line: line)
+    }
+
+    /// 切到問 AI 分頁，等輸入框出來。
+    /// 跟 AI 講只在問 AI 分頁（QC-0013 #95）：這趟分頁和一站頁最下面都沒有講的那一列了，切過去之前先查一次
+    func openAsk(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertFalse(byId("talk-input").exists, "這趟分頁最下面不該再有講的那一列", file: file, line: line)
+        openTab("ask", file: file, line: line)
+        see("chat-input", file: file, line: line)
+        pause()
+    }
+
+    /// 這趟分頁：點第 2 天，進景福宮那一站（stop-row-p0）的一站頁。不開 app，場景自己先開（checked）
+    func openPalace(file: StaticString = #filePath, line: UInt = #line) {
+        tapId("day-tab-2", file: file, line: line)
+        pause()
+        tapId("stop-row-p0", file: file, line: line)
+        see("stop-show", file: file, line: line)
+        pause()
     }
 
     /// 等一下，看那個識別碼在不在。不在不算錯

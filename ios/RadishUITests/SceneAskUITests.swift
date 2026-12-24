@@ -5,14 +5,8 @@ import XCTest
 final class SceneAskUITests: SceneUITestCase {
     /* ---------- 跟 AI 講 ---------- */
 
-    /// 跟 AI 講只在問 AI 分頁（QC-0013 #95）：這趟分頁和一站頁最下面都沒有講的那一列了。
-    /// 問 AI 分頁送出後不升半頁，回覆、復原、再送一次、同意都接在對話裡
-    private func openAsk() {
-        XCTAssertFalse(byId("talk-input").exists, "這趟分頁最下面不該再有講的那一列")
-        openTab("ask")
-        see("chat-input")
-        pause()
-    }
+    // 進問 AI 分頁的 openAsk() 在 SceneShared.swift。
+    // 問 AI 分頁送出後不升半頁，回覆、復原、再送一次、同意都接在對話裡
 
     func test08沒網路講一句() {
         openScene("plan", ["-uitest-dest", "bridge", "-uitest-agreed", "-uitest-offline"])

@@ -30,19 +30,10 @@ final class StopQCUITests: SceneUITestCase {
             NSPredicate(format: "identifier BEGINSWITH %@", "stop-spend-del-"))
     }
 
-    /// 開第 2 天的景福宮那一頁
-    private func openPalace(_ extra: [String] = []) {
-        openScene("checked", extra)
-        tapId("day-tab-2")
-        pause()
-        tapId("stop-row-p0")
-        see("stop-show")
-        pause()
-    }
-
     /* ---------- 測試 ---------- */
 
     func test01建議停留_沒有為什麼排() {
+        openScene("checked")
         openPalace()
         shot("一站-最上面")
         let stay: XCUIElement = see("stop-stay")
@@ -67,9 +58,10 @@ final class StopQCUITests: SceneUITestCase {
     }
 
     func test03深色大字_怎麼搭() {
-        openPalace([
-            "-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
-        ])
+        openScene(
+            "checked",
+            ["-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        openPalace()
         bring("stop-leg").tap()
         bring("stop-leg-step-0")
         pause()
@@ -80,6 +72,7 @@ final class StopQCUITests: SceneUITestCase {
     }
 
     func test02在這裡花的_韓元台幣_刪掉再復原() {
+        openScene("checked")
         openPalace()
         // 還沒去的站收成一列，點了開半頁記（改版研究 5-3）
         let line: XCUIElement = bring("stop-spend-open")

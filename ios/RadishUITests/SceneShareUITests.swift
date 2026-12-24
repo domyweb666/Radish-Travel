@@ -6,8 +6,7 @@ import XCTest
 final class SceneShareUITests: SceneUITestCase {
     func test01傳給旅伴三種傳法() {
         openScene("share")
-        toTop()
-        see("open-more").tap()
+        openMore()
         tapId("more-share", inSheet: true)
         see("share-file")
         see("share-big")

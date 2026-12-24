@@ -95,12 +95,6 @@ final class AnyCityUITests: SceneUITestCase {
         return out
     }
 
-    private func openMore() {
-        toTop()
-        see("open-more").tap()
-        see("more-add")
-    }
-
     private func closeSheet(_ id: String) {
         tapButton("關閉")
         let closed: Bool = waitUntil(timeout: 10) { !self.byId(id).exists }

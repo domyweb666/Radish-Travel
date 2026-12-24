@@ -69,8 +69,7 @@ final class SceneMoveUITests: SceneUITestCase {
 
     func test24順路清單與拿掉() {
         openScene("pool")
-        toTop()
-        see("open-more").tap()
+        openMore()
         bring("pool-remove-2", inSheet: true)
         pause()
         shot("順路清單")
@@ -98,8 +97,7 @@ final class SceneMoveUITests: SceneUITestCase {
         openScene(
             "pool",
             ["-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
-        toTop()
-        bring("open-more").tap()
+        openMore()
         bring("pool-remove-0", inSheet: true)
         pause()
         shot("深色大字-順路清單")
@@ -112,9 +110,7 @@ final class SceneMoveUITests: SceneUITestCase {
 
     func test63更多的排法() {
         openScene("plan")
-        toTop()
-        see("open-more").tap()
-        see("more-add")
+        openMore()
         pause()
         shot("更多")
         let add: CGFloat = byId("more-add").frame.minY
@@ -130,9 +126,7 @@ final class SceneMoveUITests: SceneUITestCase {
         openScene(
             "plan",
             ["-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
-        toTop()
-        see("open-more").tap()
-        see("more-add")
+        openMore()
         pause()
         shot("深色大字-更多")
         bring("more-trips", inSheet: true)

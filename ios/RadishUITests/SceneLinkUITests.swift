@@ -11,8 +11,7 @@ final class SceneLinkUITests: SceneUITestCase {
         see("open-map")
         see("day-tab-2").tap()
         pause(2)
-        toTop()
-        see("open-more").tap()
+        openMore()
         tapId("more-add", inSheet: true)
         // 讀得到店名和位置，但要點了才算
         see("add-link-spot")
