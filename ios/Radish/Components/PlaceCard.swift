@@ -2,7 +2,7 @@
 // 換一個的三張牌（Screens/StopScreenParts.swift 的 StopSwapPane）先用，片 12 開一趟選牌也用同一份。
 // PlaceCard 是一張牌，只吃一個地點和幾個顯示用的旗標，不知道自己在哪個流程裡；PlaceCardHand 是並排的一手牌。
 // 牌沒有等級，牌面不印星級；牌的順序是外面給的順序，這裡不重排。
-// 場景圖還沒畫的地點（Components/SceneArt.swift 只有三張樣張）先放種類圖示，不拿別張圖頂。
+// 首爾每一站都有場景圖（Components/SceneArt.swift）；別的城市的地點沒有圖，放種類圖示，不拿別張圖頂。
 import SwiftUI
 
 struct PlaceCard: View {
