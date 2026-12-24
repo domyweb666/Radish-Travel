@@ -765,8 +765,22 @@ func matchPlaces(_ query: String, limit: Int = 3, city: String? = nil) -> [Place
     return Array((exact + head + inside).prefix(max(0, limit)))
 }
 
-/// 同一帶、同大小的三個替代選項。這一站排在哪天哪個時段，就跳過那時候不開的
+/// 換一個一次發幾張
+let SWAP_HAND: Int = 3
+
+/// 同一帶、同大小的替代選項，一次給三個。這一站排在哪天哪個時段，就跳過那時候不開的。
+/// skip 是前面已經發過幾個（「都不要，再發三張」）：照同一個順序往下給，發完了回空的，不會繞回前面
 func alternatives(
+    _ t: Trip, _ base: Settings, _ it: Stop, closed: ClosedCheck = closedByFacts,
+    parts: PartCheck = partClosedByFacts, skip: Int = 0
+) -> [Place] {
+    let all: [Place] = alternativesAll(t, base, it, closed: closed, parts: parts)
+    return Array(all.dropFirst(max(0, skip)).prefix(SWAP_HAND))
+}
+
+/// 換一個全部的候選，照發的順序排好。順序只看平常的我對各種類的喜好，同分的照資料包原本的順序，
+/// 沒有別的權重。畫面拿它算總共幾張、後面還有沒有
+func alternativesAll(
     _ t: Trip, _ base: Settings, _ it: Stop, closed: ClosedCheck = closedByFacts,
     parts: PartCheck = partClosedByFacts
 ) -> [Place] {
@@ -791,10 +805,9 @@ func alternatives(
         }
         pool.append(p)
     }
-    let sorted: [Place] = planStableSorted(pool) { (x: Place, y: Place) -> Bool in
+    return planStableSorted(pool) { (x: Place, y: Place) -> Bool in
         return (w[x.c] ?? 0) > (w[y.c] ?? 0)
     }
-    return Array(sorted.prefix(3))
 }
 
 func replaceWith(_ t: inout Trip, _ fromId: String, _ p: Place) -> String? {

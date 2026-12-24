@@ -765,61 +765,166 @@ struct StopUnpullButton: View {
 
 // MARK: - 換一個（半頁）
 
+/// 換一個：三張牌（介面重新規劃片 10，畫面規格的 CardSwap）。一次發三張，先選中第一張；點別張只是換選中的，
+/// 按「換成這張」才真的換（onPick，外面走 store.act(undoable: true)）。「都不要，再發三張」照同一個順序往下發。
+/// 牌的順序就是引擎給的順序（RadishCore 的 alternativesAll），這裡不重排、不加權重；
+/// 發完了照實講沒有別的了，不繞回前面假裝還有。想重看前面的，按「從第一張再看一次」。
+/// 牌下面那張卡只寫算得出來的：離上一站多久（估）、在哪一帶、建議停留（估）、要不要先訂、花費（估）
 struct StopSwapPane: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// 前面已經發過幾張
+    @State private var dealt: Int = 0
+    /// 自己點的那一張（地點代號）。還沒點、或那張不在這一手裡，選中的就是這一手第一張
+    @State private var picked: String? = nil
     let it: Stop
     let trip: Trip
     let onPick: (Place) -> Void
     let onClose: () -> Void
 
+    init(it: Stop, trip: Trip, onPick: @escaping (Place) -> Void, onClose: @escaping () -> Void) {
+        self.it = it
+        self.trip = trip
+        self.onPick = onPick
+        self.onClose = onClose
+    }
+
+    /// 三張牌、下面那張卡、兩顆按鈕要不用捲就看完。輔助使用的大字一開就是整張高
+    private var detents: Set<PresentationDetent> {
+        if typeSize.isAccessibilitySize { return [.large] }
+        return [.fraction(0.72), .large]  // domy-ignore: 規格的半頁約 560 高，加總後佔 852 高的螢幕七成多
+    }
+
     var body: some View {
-        let alts: [Place] = alternatives(trip, store.s.settings, it)
-        SheetScaffold("把「\(it.n)」換成", onClose: onClose) {
+        let all: [Place] = alternativesAll(trip, store.s.settings, it)
+        // 發過頭了（候選在半頁開著的時候變少）就從頭發，不留一手空的
+        let skip: Int = dealt < all.count ? dealt : 0
+        let hand: [Place] = alternatives(trip, store.s.settings, it, skip: skip)
+        let chosen: Place? = hand.first(where: { (p: Place) -> Bool in p.id == picked }) ?? hand.first
+        SheetScaffold("換掉\(it.n)", onClose: onClose) {
             if it.swaps >= 3 {
                 Card {
                     DomyText("這一站已經換過三輪了。前面那幾個都合你的條件，挑一個就好。想要完全不同的，回「這趟」自己加一站。")
                 }
-            } else if !alts.isEmpty {
-                DomySection(footer: footer(alts.count)) {
-                    ForEach(alts, id: \.id) { (p: Place) in
-                        DomyListRow(meta: meta(p), title: p.n) {
-                            onPick(p)
-                        }
-                        .accessibilityIdentifier("stop-swap-\(p.id)")
+                .accessibilityIdentifier("stop-swap-limit")
+            } else if let chosen {
+                DomyText(whenLine, .subheadline, tone: .secondary)
+                    // 接在標題下面：外框每塊隔 16，這裡縮回 8
+                    .padding(.top, -T.Space.s2)
+                    .accessibilityIdentifier("stop-swap-when")
+                PlaceCardHand(hand, selected: chosen.id, idPrefix: "stop-swap") { (p: Place) -> Void in
+                    Haptic.select()
+                    picked = p.id
+                }
+                infoCard(chosen)
+                VStack(spacing: T.Space.s1) {
+                    DomyButton("換成這張", fullWidth: true) {
+                        onPick(chosen)
                     }
+                    .accessibilityIdentifier("stop-swap-confirm")
+                    moreControl(total: all.count, skip: skip, shown: hand.count)
+                    DomyText(undoLine, .footnote, tone: .secondary, align: .center)
+                        .frame(maxWidth: .infinity)
                 }
             } else {
                 Card {
                     DomyText(emptyText)
                 }
+                .accessibilityIdentifier("stop-swap-none")
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(detents)
     }
 
-    /// 一個都挑不出來：是真的沒有，還是有、但這一站排的那個時段都不開
+    /// 標題下面那一行：「第 3 天下午・挑一張這一帶或隔壁的」。規格寫「挑一張順路的」，
+    /// 但詞彙表把「順路」留給順路清單，這裡照引擎真的做的事寫：同一帶和隔壁。
+    /// 自己加的、AI 加的站沒有記在哪一帶，牌是從整個城市挑的，照實寫
+    private var whenLine: String {
+        let how: String =
+            it.a == nil ? "這一站沒有記在哪一帶，從全\(trip.cityNow.name)挑差不多大小的" : "挑一張這一帶或隔壁的"
+        guard let at = findItem(trip, it.id)?.s else { return how }
+        return "第 \(at.day) 天\(PART[need: at.part])・\(how)"
+    }
+
+    /// 「最多換三輪」只在最後一輪講
+    private var undoLine: String {
+        return it.swaps == 2 ? "換了可以復原。一站最多換三輪，這是最後一輪。" : "換了可以復原"
+    }
+
+    /// 一張都發不出來：是真的沒有，還是有、但這一站排的那個時段都不開
     private var emptyText: String {
         let head: String = it.a == nil ? "" : "這一帶"
-        let all: [Place] = alternatives(
+        let all: [Place] = alternativesAll(
             trip, store.s.settings, it,
             closed: { (_: String, _: String) -> String? in nil },
             parts: { (_: String, _: String, _: Part) -> String? in nil })
         if let at = findItem(trip, it.id)?.s, !all.isEmpty {
-            return "\(head)有別的候選，但第 \(at.day) 天\(PART[need: at.part])都不開。"
+            return "\(head)有別的可以換，但第 \(at.day) 天\(PART[need: at.part])都不開。"
         }
-        return "\(head)沒有別的候選了。"
+        return "\(head)沒有可以換的。"
     }
 
-    /// 自己加的、AI 加的站沒有記在哪一帶，候選是從全首爾挑的。「最多換三輪」只在最後一輪講
-    private func footer(_ count: Int) -> String {
-        let last: String = it.swaps == 2 ? "一站最多換三輪，這是最後一輪。" : ""
-        if it.a == nil {
-            return "這一站沒有記在哪一帶，這 \(count) 個是從全首爾挑的，差不多大小。" + last
+    /// 主要按鈕下面那一顆。後面還有牌：再發一手（剩不到三張就寫剩幾張）。
+    /// 沒有了：照實講，不繞回去；發過不只一手的，給一顆從頭再看
+    @ViewBuilder
+    private func moreControl(total: Int, skip: Int, shown: Int) -> some View {
+        let left: Int = total - skip - shown
+        if left > 0 {
+            DomyButton("都不要，再發\(handCount(min(left, SWAP_HAND)))張", variant: .plain, fullWidth: true) {
+                deal(skip + shown)
+            }
+            .accessibilityIdentifier("stop-swap-more")
+        } else {
+            DomyText(
+                skip > 0 ? "\(total) 張都發完了，沒有別的了。" : "可以換的就這 \(total) 張，沒有別的了。",
+                .subheadline, tone: .secondary, align: .center
+            )
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, T.Space.s2)
+            .accessibilityIdentifier("stop-swap-end")
+            if skip > 0 {
+                DomyButton("從第一張再看一次", variant: .plain, fullWidth: true) {
+                    deal(0)
+                }
+                .accessibilityIdentifier("stop-swap-again")
+            }
         }
-        return "這一帶和旁邊，差不多大小的 \(count) 個。" + last
     }
 
-    /// 候選離上一站（這天第一站是離住的地方）大概多久，手機算的。算不出來（沒有位置）是 nil
+    /// 按鈕上的張數用國字：一張、兩張、三張
+    private func handCount(_ n: Int) -> String {
+        switch n {
+        case 1: return "一"
+        case 2: return "兩"
+        case 3: return "三"
+        default: return " \(n) "
+        }
+    }
+
+    /// 發下一手（或從頭發）。選中的回到那一手的第一張
+    private func deal(_ from: Int) {
+        withAnimation(Motion.change) {
+            dealt = from
+            picked = nil
+        }
+    }
+
+    /// 選中那張牌的說明：全名（牌面放不下的在這裡看得到）、離上一站多久、哪一帶和停留多久
+    private func infoCard(_ p: Place) -> some View {
+        return Card {
+            VStack(alignment: .leading, spacing: T.Space.s1) {
+                DomyText(p.n, .headline)
+                if let near = fromPrev(p) {
+                    DomyText(near, .subheadline)
+                }
+                DomyText(detail(p), .subheadline, tone: .secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("stop-swap-info")
+    }
+
+    /// 候選離上一站（這天第一站是離住的地方）怎麼去、大概多久，手機算的，一律帶（估）。算不出來（沒有位置）是 nil
     private func fromPrev(_ p: Place) -> String? {
         let stopId: String = it.id
         guard let at = findItem(trip, stopId)?.s else { return nil }
@@ -828,19 +933,26 @@ struct StopSwapPane: View {
         let st: Settings = tripSettings(store.s.settings, trip.tweaks)
         let from: GeoPt = index == 0 ? GeoPt(hotelPt(st, trip)) : GeoPt(all[index - 1].it)
         guard let way = tripLeg(trip, st, at.day, at.part, from, GeoPt(p)) else { return nil }
-        return "\(index == 0 ? "離住的地方" : "離上一站")約 \(way.min) 分鐘（估）"
+        let origin: String = index == 0 ? "住的地方" : "上一站"
+        if way.mode == LEG_BESIDE { return "就在\(origin)旁邊（估）" }
+        // Leg.mode 是引擎寫的那幾個字（走路、地鐵、地鐵或公車、計程車、火車或巴士），走路以外前面補「搭」
+        let by: String = way.mode == "走路" ? way.mode : "搭\(way.mode)"
+        return "離\(origin)\(by)約 \(way.min) 分鐘（估）"
     }
 
-    private func meta(_ p: Place) -> String {
-        var out: String = "\(kindName(p))・\(AREA[need: p.a])"
+    /// 哪一帶、建議停留、要不要先訂、花費。只寫資料裡有的：沒標要先訂的不寫成「不用先訂」（那是沒標，不是查過不用）
+    private func detail(_ p: Place) -> String {
+        let name: String = AREA[need: p.a]
+        var place: String = name
+        if let mine = it.a {
+            place = p.a == mine ? "同一帶（\(name)）" : "隔壁的\(name)"
+        }
+        var out: String = "\(place)，建議停留\(suggestedStay(p))（估）。"
         if p.b == true {
-            out += "・要先訂"
+            out += "要先訂。"
         }
         if let fee = p.fee, fee != 0 {
-            out += "・約 " + money(fee) + "（估）"
-        }
-        if let near = fromPrev(p) {
-            out += "・" + near
+            out += "花費約 " + money(fee) + "（估）。"
         }
         return out
     }

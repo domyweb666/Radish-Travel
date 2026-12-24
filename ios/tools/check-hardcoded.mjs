@@ -1,13 +1,13 @@
 // 畫面裡不准寫死色碼、字級、圓角、間距數字，一律用 T 和 C。
 // 跑法：node ios/tools/check-hardcoded.mjs
 // 真的只用一次的數值，在那一行寫 `// domy-ignore: 原因`。
-// 不檢查的檔：代號檔、主題色、角色的向量圖（座標是內容，不是介面）。
+// 不檢查的檔：代號檔、主題色、角色的向量圖、牌面的場景圖（座標和顏色是內容，不是介面）。
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'Radish');
-const SKIP = new Set(['DomyTokens.swift', 'Theme.swift', 'RadishBuddy.swift', 'RadishShape.swift', 'PullMoment.swift']);
+const SKIP = new Set(['DomyTokens.swift', 'Theme.swift', 'RadishBuddy.swift', 'RadishShape.swift', 'PullMoment.swift', 'SceneArt.swift']);
 // 整包從別款 App 搬來、幾款共用同一份的資料夾：顏色字型由外面傳進去，裡面的檔不改，所以不檢查。
 // 支援對話（SupportChat/）的線寬、全螢幕看圖的黑底、圖示字級是那一包自己的，數值見 SupportChatConfig.swift 的 SupportChatMetric
 const SKIP_DIRS = new Set(['SupportChat']);

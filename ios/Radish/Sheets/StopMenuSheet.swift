@@ -208,8 +208,8 @@ struct StopMenuSheet: View {
 
 // MARK: - 換一個
 
-/// 換一個（半頁）。現在裡面是 StopSwapPane 那張候選清單；片 10 換成三張牌時改這裡的內容，
-/// 外面一律用 sheets.open(.stopSwap(id:)) 打開，入口不用跟著改
+/// 換一個（半頁）。裡面是 StopSwapPane 的三張牌（片 10）：選一張、按「換成這張」才會叫到下面的 swap。
+/// 外面一律用 sheets.open(.stopSwap(id:)) 打開
 struct StopSwapSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
@@ -238,7 +238,7 @@ struct StopSwapSheet: View {
         }
     }
 
-    /// 換成候選的那一個（跟一站頁同一步）。換完這一站的代號會變。能復原
+    /// 換成選中的那一張。換完這一站的代號會變。能復原（提示條和這趟標題旁的「復原」）
     private func swap(_ at: StopFreeze, _ p: Place) {
         freeze = at
         let stopId: String = id
