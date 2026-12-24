@@ -281,6 +281,8 @@ private struct PrepHomeRow: View {
     let title: String
     var value: String?
     let action: () -> Void
+    /// 圖示那一格的寬，跟著圖示的字級一起放大，字放大後五列的標題還是對齊
+    @ScaledMetric(relativeTo: .title3) private var iconWidth: CGFloat = T.Space.s8
 
     init(_ symbol: String, _ title: String, value: String? = nil, action: @escaping () -> Void) {
         self.symbol = symbol
@@ -299,7 +301,8 @@ private struct PrepHomeRow: View {
                 }
                 VStack(alignment: .leading, spacing: T.Space.s1) {
                     DomyText(title, .body).fillLeading()
-                    DomyText(value, .footnote, tone: .secondary, numeric: true).fillLeading()
+                    // 金額和「（估）」黏成一段，「（估）」不會自己掉到下一行。念的照原字
+                    DomyText(nameGlued(value), .footnote, tone: .secondary, numeric: true).fillLeading()
                 }
             }
         } else {
@@ -314,7 +317,7 @@ private struct PrepHomeRow: View {
                 Image(systemName: symbol)
                     .font(T.TypeScale.title3.font)
                     .foregroundStyle(C.textPrimary)
-                    .frame(minWidth: T.Space.s8)
+                    .frame(minWidth: iconWidth)
                     .accessibilityHidden(true)
                 words
                 Chevron()
