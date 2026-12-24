@@ -1,4 +1,4 @@
-# Handoff：新介面全部寫完，正在第一次編譯
+# Handoff：新介面全部寫完，第一次編譯就過，接著跑整輪畫面測試
 
 > 2026-12-24。分支 `work/ui-rework-1224`（已推），直接在 E:\蘿蔔旅行 做，不開第二個資料夾。
 > 上一份（0.12.0、任何城市、AI 後端三條線的細節）在 `.vibe/handoff/archive/HANDOFF-2026-12-23-任何城市與AI後端.md`，那三條線的事照它。
@@ -6,17 +6,15 @@
 
 ## ⏭️ 下一步從哪繼續
 
-1. 看 Codemagic 第一次編譯：`bash ios/tools/codemagic.sh wait 6b2cd7702ec2fb6a1d442890`。要重編：`bash ios/tools/codemagic.sh start`，拿回來的 id 再 `wait`。
-   - 失敗時抓產出的 `errors.txt`（API：`GET /api/v3/builds/<id>`，每一步的紀錄在 `/actions/<action_id>/log`）。
-   - token 在使用者環境變數 `CM_API_TOKEN`，**不要印出來**。免費每月 500 分鐘，只拿來抓編譯錯。
-2. 有錯就派子代理修，一輪一輪修到編得過。
-3. 編得過再跑整輪畫面測試（GitHub，免費不限分鐘）。
+1. **編譯已經過了**（Codemagic 6b2cd7702ec2fb6a1d442890，7016a8e，app 和畫面測試都編得過，1 分 40 秒）。直接從工作包 B 開始：把全部測試類別拆份丟 GitHub。
+2. 紅了派子代理修。每次改完先用 Codemagic 確認編得過：`bash ios/tools/codemagic.sh start` 拿 id，再 `bash ios/tools/codemagic.sh wait <id>`（`finished` 是過）。錯誤在編譯那一步的紀錄：`GET /api/v3/builds/<id>/actions`、`/actions/<action_id>/log`。
+   - token 在使用者環境變數 `CM_API_TOKEN`，**不要印出來**。免費每月 500 分鐘。
 
 GitHub 那邊同一份程式排了三份，只跑 `FlowUITests`、`StartStepsUITests`：51533774786（Intel，跑很久了）、51543008719（macos-15）、51543025445（macos-26）。Codemagic 已經編出結果的話，還在排隊的可以取消。
 
 ## 🧩 剩下的工作
 
-- [ ] A：修到編得過｜Codemagic `finished`｜`ios/Radish`、`ios/RadishUITests`｜無
+- [x] A：修到編得過｜Codemagic `finished`｜`ios/Radish`、`ios/RadishUITests`｜無
 - [ ] B：整輪畫面測試修到綠｜全部類別過｜同上｜A
 - [ ] C：看截圖（深色、大字、每個新畫面）｜列出問題並修｜`ios/Radish`｜B
 - [ ] D：請多米看下面那批要定的事，連同截圖一起給｜他回完｜無｜C
