@@ -37,7 +37,7 @@ final class SceneArtTests: XCTestCase {
 
     func test解出來的形狀跟文字一樣() throws {
         let pieces: [ScenePiece] = try scenePieces(
-            "sky r0 0 100 100;roof pM2 56L10 44H42.5V-1.25Z;pink s3 M1 2Q3 4 5 6C1 2 3 4 5-6;purple g50 50 8 6 2;cream o1 2 3 4")
+            "sky r0 0 100 100;roof pM2 56L10 44H42.5V-1.25Z;pink s3M1 2Q3 4 5 6C1 2 3 4 5-6;purple g50 50 8 6 2;cream o1 2 3 4")
         XCTAssertEqual(pieces.count, 5)
         XCTAssertEqual(pieces[0], ScenePiece(ink: .sky, shape: .rect(x: 0, y: 0, w: 100, h: 100)))
         XCTAssertEqual(
