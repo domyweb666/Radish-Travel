@@ -236,6 +236,8 @@ struct PrepSpent: View {
                             editRate = true
                         }
                     }
+                    // 抵掉膠囊自己的內距，字才跟卡片裡別列的右緣切齊；點擊範圍不變
+                    .padding(.trailing, -T.Space.s4)
                     .accessibilityIdentifier("spend-rate-edit")
                 }
             }

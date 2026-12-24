@@ -90,7 +90,8 @@ private struct VisitedRow: View {
         HStack(spacing: T.Space.s3) {
             CatIcon(it)
             VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
-                DomyText(it.n, .headline)
+                DomyText(nameGlued(it.n), .headline)
+                    .accessibilityLabel(it.n)
                 DomyText(line, .subheadline, tone: .secondary)
             }
             .fillLeading()

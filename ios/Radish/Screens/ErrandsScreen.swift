@@ -197,6 +197,8 @@ private struct ErrandRow: View {
             DomyButton("改", variant: .plain, size: .compact, label: "改「\(x.what)」") {
                 onEdit()
             }
+            // 抵掉膠囊自己的內距，字才跟卡片裡別列的右緣切齊；點擊範圍不變
+            .padding(.trailing, -T.Space.s4)
             .accessibilityIdentifier("errand-edit-\(x.id)")
         }
         .padding(.leading, -T.Space.s4)

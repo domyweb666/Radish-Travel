@@ -212,12 +212,12 @@ private struct NoteRow: View {
             HStack(spacing: T.Space.s3) {
                 VStack(alignment: .leading, spacing: T.Space.s1) {
                     DomyText(meta, .footnote, tone: .secondary)
-                    DomyText(name, .headline)
+                    DomyText(nameGlued(name), .headline)
                     if let tipText {
-                        DomyText(tipText, .subheadline, tone: .secondary)
+                        DomyText(sentenceGlued(tipText), .subheadline, tone: .secondary)
                     }
                     if let extraText {
-                        DomyText(extraText, .subheadline, tone: .secondary)
+                        DomyText(sentenceGlued(extraText), .subheadline, tone: .secondary)
                     }
                 }
                 .fillLeading()

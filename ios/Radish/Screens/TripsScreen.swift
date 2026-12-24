@@ -257,7 +257,8 @@ private struct LaterList: View {
     private func seedRow(_ seed: Seed) -> some View {
         HStack(spacing: T.Space.s3) {
             VStack(alignment: .leading, spacing: T.Space.s1) {
-                DomyText(seed.n, .body)
+                DomyText(nameGlued(seed.n), .body)
+                    .accessibilityLabel(seed.n)
                 DomyText("\(seed.a)・\(seed.why)", .footnote, tone: .secondary)
             }
             .fillLeading()

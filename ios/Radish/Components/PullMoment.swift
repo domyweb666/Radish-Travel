@@ -212,7 +212,7 @@ struct PullMoment: View {
     /// 站名、那一句、點一下關掉。照線框 A10 的順序
     private var words: some View {
         VStack(spacing: T.Space.s2) {
-            DomyText(name, .title2, align: .center)
+            DomyText(nameGlued(name), .title2, align: .center)
             DomyText(line, .largeTitle, align: .center)
             DomyText("點一下關掉", .footnote, tone: .secondary, align: .center)
                 .padding(.top, T.Space.s3)

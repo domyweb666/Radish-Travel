@@ -252,7 +252,8 @@ struct PasteTripSheet: View {
         return HStack(spacing: T.Space.s3) {
             VStack(alignment: .leading, spacing: T.Space.s1) {
                 DomyText(meta(x), .footnote, tone: .secondary)
-                DomyText(title, .body)
+                DomyText(nameGlued(title), .body)
+                    .accessibilityLabel(title)
                 if let said {
                     DomyText("原本寫：\(said)", .footnote, tone: .secondary, lines: 3)
                 }
@@ -270,6 +271,8 @@ struct PasteTripSheet: View {
                 DomyButton("不要", variant: .plain, size: .compact, label: "不要加\(title)") {
                     picks[x.line] = false
                 }
+                // 抵掉膠囊自己的內距，字才跟卡片裡別列的右緣切齊；點擊範圍不變
+                .padding(.trailing, -T.Space.s4)
                 .accessibilityIdentifier("paste-drop-\(x.line)")
             }
         }
@@ -346,6 +349,8 @@ struct PasteTripSheet: View {
             DomyButton("加回來", variant: .plain, size: .compact, label: "把\(name)加回來") {
                 picks[i] = nil
             }
+            // 抵掉膠囊自己的內距，字才跟卡片裡別列的右緣切齊；點擊範圍不變
+            .padding(.trailing, -T.Space.s4)
             .accessibilityIdentifier("paste-again-\(i)")
         }
         .padding(.vertical, T.Space.s3)

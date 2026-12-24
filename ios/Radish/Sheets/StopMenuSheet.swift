@@ -154,7 +154,7 @@ struct StopMenuSheet: View {
                     if trip.hasPack {
                         StopMenuRow(
                             icon: "arrow.triangle.2.circlepath", title: "換一個",
-                            note: it.a == nil ? nil : "找同一帶、同類型的"
+                            note: it.a == nil ? nil : "挑一張這一帶或隔壁的"
                         ) {
                             sheets.open(.stopSwap(id: id))
                         }
@@ -401,9 +401,11 @@ private struct StopSwapElsePane: View {
     private func infoCard(_ p: Place) -> some View {
         return Card {
             VStack(alignment: .leading, spacing: T.Space.s1) {
-                DomyText(p.n, .headline)
+                DomyText(nameGlued(p.n), .headline)
+                    .accessibilityLabel(p.n)
                 if let way = swapFromPrev(trip, store.s.settings, it.id, p) {
-                    DomyText(way, .subheadline)
+                    DomyText(legGlued(way), .subheadline)
+                        .accessibilityLabel(way)
                 }
                 DomyText(detail(p), .subheadline, tone: .secondary)
             }

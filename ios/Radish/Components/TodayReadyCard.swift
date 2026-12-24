@@ -30,7 +30,7 @@ struct TodayReadyCard: View {
     private var brief: some View {
         let names: [String] = items.map { (x: ReadyItem) -> String in x.name }
         let spoken: [String] = items.map { (x: ReadyItem) -> String in "\(x.name)，\(x.use)" }
-        return DomyText(names.joined(separator: "、"), .subheadline)
+        return DomyText(names.map { (n: String) -> String in nameGlued(n) }.joined(separator: "、"), .subheadline)
             .fillLeading()
             .accessibilityLabel(spoken.joined(separator: "。"))
             .accessibilityIdentifier("today-ready-brief")
@@ -43,7 +43,7 @@ struct TodayReadyCard: View {
                 .font(T.TypeScale.subheadline.font)
                 .foregroundStyle(C.strong)
                 .frame(minWidth: T.Space.s6)
-            DomyText("\(x.name)・\(x.use)", .subheadline)
+            DomyText("\(nameGlued(x.name))・\(x.use)", .subheadline)
                 .fillLeading()
         }
         .accessibilityElement(children: .ignore)

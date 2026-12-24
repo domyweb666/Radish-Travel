@@ -26,6 +26,8 @@ struct LinkNote: View {
                     DomyButton("不留", variant: .plain, size: .compact, label: "不留這個連結") {
                         paste.drop()
                     }
+                    // 抵掉膠囊自己的內距，字才跟上面輸入框的右緣切齊；點擊範圍不變
+                    .padding(.trailing, -T.Space.s4)
                     .accessibilityIdentifier("link-drop")
                 }
             }

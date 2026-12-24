@@ -49,7 +49,8 @@ struct PoolList: View {
                 .padding(.trailing, -T.Space.s4)
             }
             VStack(alignment: .trailing, spacing: 0) {
-                DomyText(name, .body)
+                DomyText(nameGlued(name), .body)
+                    .accessibilityLabel(name)
                     .fillLeading()
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 0) {

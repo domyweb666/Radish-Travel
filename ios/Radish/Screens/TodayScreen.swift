@@ -259,7 +259,7 @@ struct TodayScreen: View {
                         VStack(alignment: .leading, spacing: T.Space.s1) {
                             DomyText(title, .headline)
                             if let line {
-                                DomyText(line, .subheadline, tone: .secondary, lines: 2)
+                                DomyText(firstDayLine(trip, glued: true) ?? line, .subheadline, tone: .secondary, lines: 2)
                             }
                         }
                         .fillLeading()
@@ -276,12 +276,17 @@ struct TodayScreen: View {
         }
     }
 
-    /// 「第 1 天：明洞街頭 → N 首爾塔 → 明洞餃子」。第 1 天沒排站（晚上才到）就寫有排站的第一天；整趟都沒排是 nil
-    private func firstDayLine(_ trip: Trip) -> String? {
+    /// 「第 1 天：明洞街頭 → N 首爾塔 → 明洞餃子」。第 1 天沒排站（晚上才到）就寫有排站的第一天；整趟都沒排是 nil。
+    /// glued 是給畫面用的：站名不從中間斷，箭頭留在上一行的尾巴，下一站從箭頭後面換行。念的照原字
+    private func firstDayLine(_ trip: Trip, glued: Bool = false) -> String? {
         var day: Int = 1
         while day <= trip.days {
             let names: [String] = dayStops(trip, day).map { (x: Found) -> String in x.it.n }
             if !names.isEmpty {
+                if glued {
+                    let shown: [String] = names.map { (n: String) -> String in nameGlued(n) }
+                    return "第 \(day) 天：\(shown.joined(separator: "\u{00A0}→ "))"
+                }
                 return "第 \(day) 天：\(names.joined(separator: " → "))"
             }
             day += 1
@@ -339,7 +344,8 @@ struct TodayScreen: View {
                 Card {
                     DomyText("今天要去、還沒標訂好的", .headline)
                     ForEach(todayBook, id: \.id) { (it: Stop) in
-                        DomyText(it.n, .body)
+                        DomyText(nameGlued(it.n), .body)
+                            .accessibilityLabel(it.n)
                     }
                     DomyButton("去標訂好", variant: .secondary, size: .compact) {
                         nav.showPrep(.check)
@@ -389,7 +395,7 @@ struct TodayScreen: View {
                 VStack(alignment: .leading, spacing: T.Space.s1) {
                     DomyText("今晚", .caption, tone: .secondary)
                     ForEach(hint.tops, id: \.self) { (x: String) in
-                        DomyText(x, .body)
+                        DomyText(sentenceGlued(x), .body)
                     }
                 }
                 .fillLeading()
@@ -420,9 +426,9 @@ struct TodayScreen: View {
                 HStack(alignment: .center, spacing: T.Space.s3) {
                     VStack(alignment: .leading, spacing: T.Space.s1) {
                         DomyText("明天第一站・\(PART[need: next.s.part])", .footnote, tone: .secondary)
-                        DomyText(next.it.n, .headline)
+                        DomyText(nameGlued(next.it.n), .headline)
                         if let note {
-                            DomyText(note.text, .subheadline, tone: note.warn ? .destructive : .secondary)
+                            DomyText(sentenceGlued(note.text), .subheadline, tone: note.warn ? .destructive : .secondary)
                         }
                     }
                     .fillLeading()

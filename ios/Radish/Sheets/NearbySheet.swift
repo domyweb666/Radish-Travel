@@ -210,7 +210,8 @@ private struct NearbyCard: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: T.Space.s1) {
-                DomyText(pick.place.n, .headline)
+                DomyText(nameGlued(pick.place.n), .headline)
+                    .accessibilityLabel(pick.place.n)
                 // 估的觀光熱門程度（Stars.swift），排序還是照遠近。字變長了，標籤自己一排、放不下會換行（R22）
                 TagRow {
                     Tag(starTag(starOf(pick.place)))
@@ -219,9 +220,12 @@ private struct NearbyCard: View {
                         Tag("要先訂")
                     }
                 }
-                DomyText(nearbyWayText(way), .footnote)
+                DomyText(legGlued(nearbyWayText(way)), .footnote)
+                    .accessibilityLabel(nearbyWayText(way))
                 if let tip = tipOf(asStop, on: visit) {
-                    DomyText("須知：\(tip.text)（\(tipSourceLabel(asStop, on: visit))）", .footnote, tone: .secondary)
+                    let say: String = "須知：\(tip.text)（\(tipSourceLabel(asStop, on: visit))）"
+                    DomyText(sentenceGlued(say), .footnote, tone: .secondary)
+                        .accessibilityLabel(say)
                 }
             }
             buttons

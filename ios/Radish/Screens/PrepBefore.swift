@@ -501,7 +501,7 @@ private struct BookCard: View {
             HStack(spacing: T.Space.s3) {
                 // 站名和「已經可以訂位」上下兩行：長站名加標籤擠在同一行會把站名切掉
                 VStack(alignment: .leading, spacing: T.Space.s1) {
-                    DomyText(row.stop.n, .headline, tone: open ? .primary : .secondary)
+                    DomyText(nameGlued(row.stop.n), .headline, tone: open ? .primary : .secondary)
                     if let tag {
                         Tag(tag, tone: .accent)
                     }

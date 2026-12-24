@@ -393,7 +393,8 @@ struct AddSheet: View {
     private func seedRow(_ index: Int, _ seed: Seed) -> some View {
         HStack(spacing: T.Space.s3) {
             VStack(alignment: .leading, spacing: T.Space.s1) {
-                DomyText(seed.n, .body)
+                DomyText(nameGlued(seed.n), .body)
+                    .accessibilityLabel(seed.n)
                 DomyText("\(seed.a)・\(seed.why)", .footnote, tone: .secondary)
             }
             .fillLeading()
@@ -412,7 +413,8 @@ struct AddSheet: View {
     private func chosen(_ sel: AddPick) -> some View {
         Card {
             VStack(alignment: .leading, spacing: T.Space.s1) {
-                DomyText(sel.title, .headline)
+                DomyText(nameGlued(sel.title), .headline)
+                    .accessibilityLabel(sel.title)
                     .accessibilityIdentifier("add-picked")
                 DomyText(pickNote(sel), .footnote, tone: .secondary)
             }

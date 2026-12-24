@@ -194,7 +194,10 @@ struct TripNextStop: View {
         openLine(it)
         bookLine(it)
         tipLine(it)
-        DomyText(legText(next, all), .subheadline, tone: .secondary)
+        let leg: String = legText(next, all)
+        // 大字時「2 站」「（估）」不會自己掉到下一行。念的照原字
+        DomyText(legGlued(leg), .subheadline, tone: .secondary)
+            .accessibilityLabel(leg)
         if !it.kr.isEmpty {
             // 給司機看在左、找路在右，跟一站頁同一個順序（多米 2026-12-09 決定 7）。字級放大時兩顆放不下，改成一顆一列
             PairLayout(spacing: T.Space.s2) {
@@ -257,8 +260,9 @@ struct TripNextStop: View {
         {
             HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
                 // 輔助大小時不限行數，不然最後入場那半句會被截掉（2026-12-23）
-                DomyText(line, .subheadline, lines: typeSize.isAccessibilitySize ? nil : 3)
+                DomyText(sentenceGlued(line), .subheadline, lines: typeSize.isAccessibilitySize ? nil : 3)
                     .fillLeading()
+                    .accessibilityLabel(line)
                 DomyText(sourceWord(fact.status), .caption, tone: .secondary, lines: 1)
                     .fixedSize()
             }
@@ -273,8 +277,9 @@ struct TripNextStop: View {
     private func bookLine(_ it: Stop) -> some View {
         if needsBook(it) && store.s.checks[bookKey(it.id)] != true {
             HStack(alignment: .center, spacing: T.Space.s2) {
-                DomyText(bookText(it), .subheadline, lines: typeSize.isAccessibilitySize ? nil : 3)
+                DomyText(sentenceGlued(bookText(it)), .subheadline, lines: typeSize.isAccessibilitySize ? nil : 3)
                     .fillLeading()
+                    .accessibilityLabel(bookText(it))
                     .accessibilityIdentifier("next-book")
                 Button {
                     store.markBooked(it.id, it.n)
@@ -324,8 +329,9 @@ struct TripNextStop: View {
     private func tipLine(_ it: Stop) -> some View {
         if let tip = tipOf(it, on: dayISO) {
             HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
-                DomyText(tip.text, .subheadline, lines: typeSize.isAccessibilitySize ? nil : 3)
+                DomyText(sentenceGlued(tip.text), .subheadline, lines: typeSize.isAccessibilitySize ? nil : 3)
                     .fillLeading()
+                    .accessibilityLabel(tip.text)
                 DomyText(sourceWord(tip.status), .caption, tone: .secondary, lines: 1)
                     .fixedSize()
             }
@@ -358,7 +364,7 @@ struct TripNextStop: View {
             nav.push(.stop(id: x.it.id))
         } label: {
             HStack(spacing: T.Space.s3) {
-                DomyText("剛去過・\(x.it.n)　寫一句、加照片", .subheadline)
+                DomyText("剛去過・\(nameGlued(x.it.n))　寫一句、加照片", .subheadline)
                     .fillLeading()
                 Chevron()
             }
@@ -426,7 +432,7 @@ struct TripNextStop: View {
                 nav.push(.stop(id: it.id))
             } label: {
                 HStack(spacing: T.Space.s2) {
-                    DomyText("\(PART[need: x.s.part])排的\(it.n)，去了嗎？", .subheadline)
+                    DomyText("\(PART[need: x.s.part])排的\(nameGlued(it.n))，去了嗎？", .subheadline)
                         .fillLeading()
                     Chevron()
                 }
@@ -451,7 +457,7 @@ struct TripNextStop: View {
         } label: {
             HStack(spacing: T.Space.s3) {
                 VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
-                    DomyText(it.n, .title1)
+                    DomyText(nameGlued(it.n), .title1)
                     if !it.kr.isEmpty {
                         DomyText(it.kr, .body, tone: .secondary)
                     }
@@ -489,8 +495,8 @@ struct TripNextStop: View {
                 DomyText("之後", .footnote, tone: .secondary, lines: 1)
                     .fixedSize()
                 VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
-                    DomyText(x.it.n, .headline)
-                    DomyText(note, .footnote, tone: .secondary)
+                    DomyText(nameGlued(x.it.n), .headline)
+                    DomyText(sentenceGlued(note), .footnote, tone: .secondary)
                 }
                 .fillLeading()
                 Chevron()

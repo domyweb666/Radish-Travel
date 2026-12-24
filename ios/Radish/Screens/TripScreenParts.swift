@@ -951,15 +951,21 @@ struct TripLegRow: View {
 /// 數字和分鐘中間換成不換行的空格，其餘字中間塞看不見的連字號（U+2060）。只給畫面用，念給 VoiceOver 的照原字
 func legGlued(_ text: String) -> String {
     let tail: String = text.hasSuffix(" 分（估）") ? " 分（估）" : " 分鐘（估）"
-    // 只處理字尾就是這段的：不是字尾就照原字，免得把後面的字吃掉
-    guard text.hasSuffix(tail), let r = text.range(of: tail, options: .backwards) else { return text }
+    // 字尾不是這段的（搭車那一步、「這個時間沒有車」）只黏前面那幾種，免得把後面的字吃掉
+    guard text.hasSuffix(tail), let r = text.range(of: tail, options: .backwards) else { return legHeadGlued(text) }
     let joined: String = tail.dropFirst().map { (ch: Character) -> String in String(ch) }.joined(separator: "\u{2060}")
-    // 前面的「約」也黏著數字，不會自己留在上一行的尾巴
-    // 「3 號線」也黏成一段，大字換行時不會斷成「3 號／線」
-    let head: String = String(text[..<r.lowerBound])
+    return legHeadGlued(String(text[..<r.lowerBound])) + "\u{00A0}" + joined
+}
+
+/// 「約」黏著數字，不會自己留在上一行的尾巴；「3 號線」「2 站」「2 次」「2.4 公里」各黏成一段，大字換行時不會斷成「2／站」；
+/// 開頭「從某某站」的站名也不從中間斷。段和段中間的空格、「，」「・」後面照樣能換行
+private func legHeadGlued(_ text: String) -> String {
+    let out: String = text
         .replacingOccurrences(of: "約 ", with: "約\u{00A0}")
         .replacingOccurrences(of: " 號線", with: "\u{00A0}號\u{2060}線")
-    return head + "\u{00A0}" + joined
+        .replacingOccurrences(of: "([0-9]) (站|次|公里)", with: "$1\u{00A0}$2", options: .regularExpression)
+    guard out.hasPrefix("從"), let dot = out.firstIndex(of: "・") else { return out }
+    return nameGlued(String(out[..<dot])) + String(out[dot...])
 }
 
 /// 站名黏成一段，換行時不會從名字中間斷開（例：「通／仁市場」）。名字裡本來的空格、「・」後面照樣能換行。
@@ -975,6 +981,25 @@ func nameGlued(_ name: String) -> String {
         before = ch
     }
     return out
+}
+
+/// 一整句話用的（須知、開放、怎麼訂）：照標點和空格切成小段，五個字以內的各自黏住，不會斷成「中／文場」。
+/// 更長的那幾段不黏：黏了一行放不下，還是會從中間斷。數字和後面的單位也黏著（「15 分鐘」）。只給畫面用，念給 VoiceOver 的照原字
+func sentenceGlued(_ text: String) -> String {
+    let marks: String = " \n　，。、；：！？・（）「」()/／→"
+    var out: String = ""
+    var piece: String = ""
+    for ch in text {
+        if marks.contains(ch) {
+            out += piece.count <= 5 ? nameGlued(piece) : piece
+            piece = ""
+            out.append(ch)
+        } else {
+            piece.append(ch)
+        }
+    }
+    out += piece.count <= 5 ? nameGlued(piece) : piece
+    return out.replacingOccurrences(of: "([0-9]) (?=\\p{Han})", with: "$1\u{00A0}", options: .regularExpression)
 }
 
 /// 路線那一塊前面的小圖：走路、地鐵、計程車、火車或巴士。認不出來的用一般的路線圖

@@ -298,7 +298,8 @@ struct HarvestSheet: View {
             Card {
                 VStack(alignment: .leading, spacing: T.Space.s1) {
                     DomyText("寫最多字的一站", .footnote, tone: .secondary)
-                    DomyText(x.name, .headline)
+                    DomyText(nameGlued(x.name), .headline)
+                        .accessibilityLabel(x.name)
                 }
                 DomyText("「\(x.say)」", .body, lines: 4)
             }

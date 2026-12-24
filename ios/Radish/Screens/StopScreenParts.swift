@@ -147,13 +147,15 @@ struct StopWayRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s1) {
             if way.steps.isEmpty {
-                DomyText(way.line, variant, tone: tone)
+                DomyText(legGlued(way.line), variant, tone: tone)
+                    .accessibilityLabel(way.line)
                     .accessibilityIdentifier(way.home ? "stop-back" : "stop-leg")
             } else {
                 head
             }
             ForEach(way.tips, id: \.self) { (tip: String) in
-                DomyText(tip, .footnote, tone: .secondary)
+                DomyText(sentenceGlued(tip), .footnote, tone: .secondary)
+                    .accessibilityLabel(tip)
             }
             if open {
                 ForEach(Array(way.steps.enumerated()), id: \.offset) { i, step in
@@ -366,7 +368,8 @@ struct StopInfoRow: View {
                     Tag(tag)
                 }
             }
-            DomyText(text, .body, tone: muted ? .secondary : .primary)
+            DomyText(sentenceGlued(text), .body, tone: muted ? .secondary : .primary)
+                .accessibilityLabel(text)
         }
         .padding(.vertical, T.Space.s3)
         .fillLeading()
@@ -898,9 +901,11 @@ struct StopSwapPane: View {
     private func infoCard(_ p: Place) -> some View {
         return Card {
             VStack(alignment: .leading, spacing: T.Space.s1) {
-                DomyText(p.n, .headline)
+                DomyText(nameGlued(p.n), .headline)
+                    .accessibilityLabel(p.n)
                 if let near = fromPrev(p) {
-                    DomyText(near, .subheadline)
+                    DomyText(legGlued(near), .subheadline)
+                        .accessibilityLabel(near)
                 }
                 DomyText(detail(p), .subheadline, tone: .secondary)
             }

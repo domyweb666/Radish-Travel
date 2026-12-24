@@ -197,7 +197,10 @@ struct MapSheet: View {
             : "時間是手機照直線距離估的，出發前再查一次地圖。"
         return DomySection(footer: footer) {
             ForEach(rows) { (row: RouteLeg) in
-                TextRow(row.title, note: row.note)
+                // 大字時「2 站」「（估）」不會自己掉到下一行。念的照原字
+                TextRow(row.title, note: legGlued(row.note))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(row.title)，\(row.note)")
             }
         }
     }

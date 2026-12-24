@@ -49,7 +49,7 @@ struct TryCardRow: View {
                     TryBackMark()
                     VStack(alignment: .leading, spacing: T.Space.s1) {
                         DomyText("今天試試看", .headline)
-                        DomyText("翻一張小事來做，不想做就換", .footnote, tone: .secondary)
+                        DomyText(sentenceGlued("翻一張小事來做，不想做就換"), .footnote, tone: .secondary)
                     }
                     .fillLeading()
                     Chevron()

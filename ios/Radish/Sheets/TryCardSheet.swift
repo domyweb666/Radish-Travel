@@ -162,8 +162,10 @@ struct TryCardSheet: View {
     /// 翻開那一面：標題、怎麼做。照試玩稿的原文，是建議，不寫成一定做得到
     private func front(_ k: TryCard, _ trip: Trip) -> some View {
         return VStack(alignment: .leading, spacing: T.Space.s2) {
-            DomyText(k.t, .title2)
-            DomyText(tryHow(k, trip), .subheadline)
+            DomyText(sentenceGlued(k.t), .title2)
+                .accessibilityLabel(k.t)
+            DomyText(sentenceGlued(tryHow(k, trip)), .subheadline)
+                .accessibilityLabel(tryHow(k, trip))
         }
         .padding(T.Space.s4)
         .frame(maxWidth: .infinity, minHeight: TryLook.cardHeight, alignment: .leading)

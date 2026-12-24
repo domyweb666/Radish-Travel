@@ -65,7 +65,8 @@ private struct StopMorePage: View {
     var body: some View {
         Screen(stopMoreTitle(it)) {
             // 大標題講的是這一頁放什麼，下面一行寫是哪一站
-            DomyText(it.n, .subheadline, tone: .secondary)
+            DomyText(nameGlued(it.n), .subheadline, tone: .secondary)
+                .accessibilityLabel(it.n)
                 .padding(.top, -T.Space.s4)
                 .accessibilityIdentifier("stop-detail-name")
             StopSpendLine(id: id, it: it, trip: trip, day: found.s.day)
