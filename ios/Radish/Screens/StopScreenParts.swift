@@ -815,7 +815,8 @@ struct StopSwapPane: View {
                 }
                 .accessibilityIdentifier("stop-swap-limit")
             } else if let chosen {
-                DomyText(whenLine, .subheadline, tone: .secondary)
+                DomyText(whenGlued, .subheadline, tone: .secondary)
+                    .accessibilityLabel(whenLine)
                     // 接在標題下面。不能往上縮：這是捲動區第一塊，負的留白會被捲動區的上緣切掉
                     .accessibilityIdentifier("stop-swap-when")
                 PlaceCardHand(hand, selected: chosen.id, idPrefix: "stop-swap") { (p: Place) -> Void in
@@ -845,6 +846,13 @@ struct StopSwapPane: View {
             it.a == nil ? "這一站沒有記在哪一帶，從全\(trip.cityNow.name)挑差不多大小的" : "挑一張這一帶或隔壁的"
         guard let at = findItem(trip, it.id)?.s else { return how }
         return "第 \(at.day) 天\(PART[need: at.part])・\(how)"
+    }
+
+    /// 畫面上那一行：句尾的詞各自黏住，不會斷成「隔／壁的」「差不／多大小的」
+    private var whenGlued: String {
+        return ["隔壁的", "差不多", "大小的"].reduce(whenLine) { (line: String, word: String) -> String in
+            return line.replacingOccurrences(of: word, with: nameGlued(word))
+        }
     }
 
     /// 「最多換三輪」只在最後一輪講
@@ -907,7 +915,8 @@ struct StopSwapPane: View {
                     DomyText(legGlued(near), .subheadline)
                         .accessibilityLabel(near)
                 }
-                DomyText(detail(p), .subheadline, tone: .secondary)
+                DomyText(sentenceGlued(detail(p)), .subheadline, tone: .secondary)
+                    .accessibilityLabel(detail(p))
             }
         }
         .accessibilityElement(children: .combine)

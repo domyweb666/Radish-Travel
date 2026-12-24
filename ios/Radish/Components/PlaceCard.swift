@@ -41,7 +41,16 @@ struct PlaceCard: View {
             face
                 .padding(T.Space.s1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(C.surface, in: shape)
+                // 陰影只給白底這一塊。掛在整張牌上，裡面的圖也會投影，牌名後面會多一片灰（2026-12-25 截圖看到）
+                .background {
+                    shape
+                        .fill(C.surface)
+                        .shadow(
+                            color: C.shadow.opacity(lifted ? T.Elevation.level2.opacity : 0),
+                            radius: lifted ? T.Elevation.level2.radius : 0, x: 0,
+                            y: lifted ? T.Elevation.level2.y : 0
+                        )
+                }
                 // 框畫在裡面，選中前後牌一樣大，旁邊的不會被推開
                 .overlay {
                     if selected {
@@ -51,10 +60,6 @@ struct PlaceCard: View {
                 .contentShape(shape)
         }
         .buttonStyle(PressStyle())
-        .shadow(
-            color: C.shadow.opacity(lifted ? T.Elevation.level2.opacity : 0),
-            radius: lifted ? T.Elevation.level2.radius : 0, x: 0, y: lifted ? T.Elevation.level2.y : 0
-        )
         .offset(y: lifted ? -T.Space.s2 : 0)
         .animation(reduceMotion ? nil : Motion.change, value: selected)
         .accessibilityElement(children: .ignore)
@@ -85,7 +90,8 @@ struct PlaceCard: View {
 
     private func words(nameLines: Int?) -> some View {
         return VStack(alignment: .leading, spacing: 0) {
-            DomyText(place.n, .subheadline, weight: .semibold, lines: nameLines)
+            // 一行只放得下五六個字：短的一段各自黏住，不會斷成「明／洞劇場」。整張牌另外念，這裡不影響
+            DomyText(sentenceGlued(place.n), .subheadline, weight: .semibold, lines: nameLines)
             DomyText(kind, .caption, tone: .secondary, lines: nameLines == nil ? nil : 2)
         }
     }

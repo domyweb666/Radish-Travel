@@ -407,7 +407,8 @@ private struct StopSwapElsePane: View {
                     DomyText(legGlued(way), .subheadline)
                         .accessibilityLabel(way)
                 }
-                DomyText(detail(p), .subheadline, tone: .secondary)
+                DomyText(sentenceGlued(detail(p)), .subheadline, tone: .secondary)
+                    .accessibilityLabel(detail(p))
             }
         }
         .accessibilityElement(children: .combine)

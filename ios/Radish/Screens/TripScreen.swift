@@ -22,7 +22,7 @@ private func dayKey(_ d: Int) -> String {
     return "trip-day-\(d)"
 }
 
-/// 地圖和天數分頁那一塊的代號：點清單最後的下一天、旅途中打開時捲到這裡。上面留了 s4，捲到頂時地圖不會貼著狀態列
+/// 天數切換上面那一條 s4 空白的代號：點清單最後的下一天、旅途中打開時捲到這裡，天數那一排才不會貼著狀態列
 private let pinKey: String = "trip-pin"
 
 /// 捲過去之後多久把捲動的目標清掉。清掉了，下次點同一個地方才會再捲一次
@@ -77,8 +77,10 @@ struct TripScreen: View {
     @State private var openedFor: Int? = nil
     /// 這次打開之後手指捲過了。等版面的那一下使用者自己捲了，就不拉回去
     @State private var touched: Bool = false
-    /// 天數那一排現在看不看得到。捲到上面去了是 false
+    /// 天數那一排現在是不是整排看得到。捲上去、被狀態列蓋到一點就是 false
     @State private var tabsSeen: Bool = true
+    /// 狀態列下緣在螢幕上多高。天數那一排的上緣比它高就是被蓋到了
+    @State private var pageTop: CGFloat = 0
     /// 按「整趟換一版」時，正在看的那一天翻一下再攤開
     @State private var flip: PlanFlip = PlanFlip()
 
@@ -143,6 +145,7 @@ struct TripScreen: View {
     /// 回來後（Phase.done）這一頁只給看，輸入列放不放由片 9 決定
     private func tripBody(_ trip: Trip, _ phase: Phase) -> some View {
         let shown: Int = shownDay(trip)
+        let coverEdge: CGFloat = pageTop
         return Screen(
             tripTitle(trip), scrollTo: scrollTarget, scrollAnchor: .top,
             onScrollPhase: { (now: ScrollPhase) in
@@ -166,24 +169,35 @@ struct TripScreen: View {
                 DoneCard(trip: trip)
             }
             banners(trip, phase)
-            TripDayTabs(
-                trip: trip, value: shown, today: today, all: showAll,
-                alerts: troubleDays(trip, phase), onAll: { pickAll() }
-            ) { (d: Int) in
-                pickDay(d, jump: false)
+            VStack(alignment: .leading, spacing: 0) {
+                // 捲動的目標是這一條空白：捲到頂時天數切換上面留 s4，不會被狀態列下緣的淡出蓋到。
+                // 要是真的一塊。代號掛在加了 padding 的天數切換上，scrollTo 不算那段 padding，天數會貼著狀態列（2026-12-25 CI 量到）
+                Color.clear
+                    .frame(height: T.Space.s4)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .id(pinKey)
+                TripDayTabs(
+                    trip: trip, value: shown, today: today, all: showAll,
+                    alerts: troubleDays(trip, phase), onAll: { pickAll() }
+                ) { (d: Int) in
+                    pickDay(d, jump: false)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("trip-pinned")
+                // 用螢幕座標跟狀態列下緣比。scrollView 座標的 0 算不算狀態列那一段，文件沒寫清楚
+                .onGeometryChange(for: Bool.self) { (g: GeometryProxy) -> Bool in
+                    return g.frame(in: .global).minY >= coverEdge
+                } action: { (now: Bool) in
+                    tabsSeen = now
+                }
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("trip-pinned")
-            .onGeometryChange(for: Bool.self) { (g: GeometryProxy) -> Bool in
-                return g.frame(in: .scrollView(axis: .vertical)).minY >= 0
-            } action: { (now: Bool) in
-                tabsSeen = now
-            }
-            // 捲動的目標比這一塊高出 s4：捲到頂時天數切換上面留一點空，不會被狀態列下緣的淡出蓋到。外面再收回來，版面不變
-            .padding(.top, T.Space.s4)
-            .id(pinKey)
+            // 上面那一條空白疊在區塊之間本來的間距裡，版面不變
             .padding(.top, -T.Space.s4)
             belowTabs(trip, phase, shown)
+        }
+        .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.frame(in: .global).minY } action: { (y: CGFloat) in
+            pageTop = y
         }
         .task(id: today) {
             await openOnToday(trip)
@@ -277,7 +291,7 @@ struct TripScreen: View {
         }
     }
 
-    /// 把地圖和天數那一塊捲到頂。Screen 看到 scrollTarget 變了才捲，所以捲完要清回 nil
+    /// 把天數那一排捲到頂。Screen 看到 scrollTarget 變了才捲，所以捲完要清回 nil
     private func jumpToPin() {
         scrollTarget = pinKey
         Task { @MainActor in

@@ -1045,6 +1045,7 @@ private func legHeadGlued(_ text: String) -> String {
 
 /// 站名黏成一段，換行時不會從名字中間斷開（例：「通／仁市場」）。名字裡本來的空格、「・」後面照樣能換行。
 /// 一兩個英數後面接短的中文也不斷開（「N 首爾塔」），中間換成不換行的空格。
+/// 名字後面的括號前面可以換行（「無窮花／（樂天飯店）」）：整串黏住放不下時，會斷成一行只剩一個「）」。
 /// 做法跟 legGlued 一樣塞看不見的 U+2060，只給畫面用，念給 VoiceOver 的照原字
 func nameGlued(_ name: String) -> String {
     let chars: [Character] = Array(name)
@@ -1057,13 +1058,19 @@ func nameGlued(_ name: String) -> String {
                 out += "\u{00A0}"
                 continue
             }
-            if b != " ", b != "・", ch != " ", !(b.isASCII && ch.isASCII) {
+            if b != " ", b != "・", ch != " ", !(b.isASCII && ch.isASCII), !nameTail(chars, i) {
                 out += "\u{2060}"
             }
         }
         out.append(ch)
     }
     return out
+}
+
+/// 這裡是不是名字後面補充的括號開頭。日期的「1/5（二）」、數字後面的括號、「（估）」要跟前面黏著，不算
+private func nameTail(_ chars: [Character], _ i: Int) -> Bool {
+    guard chars[i] == "（", i > 0, !(chars[i - 1].isASCII && chars[i - 1].isNumber) else { return false }
+    return i + 1 >= chars.count || chars[i + 1] != "估"
 }
 
 /// 這個空格前面是不是只有一兩個英數、後面接五個字以內的中文。後面更長的不黏：一行放不下，反而會從中間斷
@@ -1082,7 +1089,8 @@ private func shortHead(_ chars: [Character], _ space: Int) -> Bool {
 }
 
 /// 一整句話用的（須知、開放、怎麼訂）：照標點和空格切成小段，五個字以內的各自黏住，不會斷成「中／文場」。
-/// 更長的那幾段不黏：黏了一行放不下，還是會從中間斷。數字和後面的單位也黏著（「15 分鐘」）。只給畫面用，念給 VoiceOver 的照原字
+/// 更長的那幾段不黏：黏了一行放不下，還是會從中間斷。數字和後面的單位也黏著（「15 分鐘」），
+/// 「（估）」跟著前面的數字走，不會自己掉到下一行。只給畫面用，念給 VoiceOver 的照原字
 func sentenceGlued(_ text: String) -> String {
     let marks: String = " \n　，。、；：！？・（）「」()/／→"
     var out: String = ""
@@ -1097,7 +1105,9 @@ func sentenceGlued(_ text: String) -> String {
         }
     }
     out += piece.count <= 5 ? nameGlued(piece) : piece
-    return out.replacingOccurrences(of: "([0-9]) (?=\\p{Han})", with: "$1\u{00A0}", options: .regularExpression)
+    return out
+        .replacingOccurrences(of: "([0-9]) (?=\\p{Han})", with: "$1\u{00A0}", options: .regularExpression)
+        .replacingOccurrences(of: "（估）", with: "\u{2060}（\u{2060}估\u{2060}）")
 }
 
 /// 路線那一塊前面的小圖：走路、地鐵、計程車、火車或巴士。認不出來的用一般的路線圖
