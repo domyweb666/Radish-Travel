@@ -6,11 +6,19 @@
 
 ## ⏭️ 下一步從哪繼續
 
-1. **編譯已經過了**（Codemagic 6b2cd7702ec2fb6a1d442890，7016a8e，app 和畫面測試都編得過，1 分 40 秒）。直接從工作包 B 開始：把全部測試類別拆份丟 GitHub。
-2. 紅了派子代理修。每次改完先用 Codemagic 確認編得過：`bash ios/tools/codemagic.sh start` 拿 id，再 `bash ios/tools/codemagic.sh wait <id>`（`finished` 是過）。錯誤在編譯那一步的紀錄：`GET /api/v3/builds/<id>/actions`、`/actions/<action_id>/log`。
-   - token 在使用者環境變數 `CM_API_TOKEN`，**不要印出來**。免費每月 500 分鐘。
+1. 整輪測試拆成十份在 GitHub 跑（2026-12-24 17:40 丟的，程式是 04a2b49，改快查法之前的版本）。看結果：`gh run list --branch work/ui-rework-1224`。紅的派子代理修，截圖下載後派子代理看。
+   - 51547600556 Feel/FirstOpen/Errands/AddStop｜51547616442 CardPick/DaySheet/FormQC/StopQC｜51547632540 JourneyPrep/PrepHome｜51547703046 SceneAsk/Check/Hints/Backup｜51547752996 SceneMove/StopOnePage/Paste
+   - 51547905237 SceneStop/Trip/Today/Link｜51547922253 Scene/StopMenu/Start/Share/Lock｜51547961863 SwapCards/TodayPage｜51547986388 TripAllDays/TripSettings/UpdateNotice｜51548015526 TryCard/AnyCity
+   - 51555398395 是最新程式（76f3f36）重跑 Flow/StopQC/FormQC，驗證改快的查法。
+2. 已過：Flow、StartSteps 共 12 條（51533774786，e5bb29f）。那批 67 張截圖看完，修了六處（4a5732a）。
+3. 76f3f36 的編譯檢查在 Codemagic 6b2ce54a2ec2fb6a1d442f66。每次改完 `bash ios/tools/codemagic.sh start` 拿 id，再 `wait <id>`（`finished` 是過）。錯誤：`GET /api/v3/builds/<id>/actions`、`/actions/<action_id>/log`。
+   - token 在使用者環境變數 `CM_API_TOKEN`，**不要印出來**。帳號跟多米其他專案共用，一次跑一個、每月 500 分鐘大家分，所以只跑 `compile`，不要跑 `uitest` 整輪。
 
-GitHub 上 51533774786（Intel，跑 `FlowUITests`、`StartStepsUITests`）先看結果。同時排的兩份 arm64（`macos-15`、`macos-26`）沒跑就被取消了，所以整輪先用預設的 Intel。
+看截圖時記下、要一起問多米的：
+- 號碼圓、月曆頭尾兩天、「產品更新」開關用了主色，規格寫不用。
+- 選項膠囊沒框、選中沒小勾，只靠顏色分。
+- 整趟和單天切換時天數列上下跳約 68 點（單天上面多一條「2 站要先訂」），要不要移到天數列下面。
+- 牌沒有場景圖時三張都是種類圖示，偏空。
 
 ## 🧩 剩下的工作
 
@@ -62,6 +70,6 @@ GitHub 上 51533774786（Intel，跑 `FlowUITests`、`StartStepsUITests`）先�
 - Fable 額度 2026-12-26 14:00 才恢復。用 SendMessage 叫回舊的子代理會沿用舊模型而失敗，要開新的。
 - 每片的識別碼、會壞的測試、沒把握的地方：`C:\Users\fcharlie\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\side-session-notes\local_472fb208-b7ce-4679-877e-1bf05f2324f2\` 的 `測試筆記-片N.md`；給子代理的規矩是同資料夾的 `共用規矩.md`。
 - 跑起來最可能壞的：站列點和長按並存會不會擋捲動（`TripScreenParts.swift` 的 `TripStopRow`）；半頁直接換另一張半頁會不會閃；在一站頁按「這站不去」時兩層一起退。
-- any-city 沒有完整全綠紀錄。`FlowUITests` test01（拔蘿蔔動畫）和 `StopQCUITests` test02 在 45f86d2 三次都紅，前一晚同樣的 app 程式過過，要看是機器慢還是真的壞。
+- any-city 沒有完整全綠紀錄。Flow test01、StopQC test02 之前的紅是雲端機器慢加測試寫法太急，55cc7f4 改了寫法，等 51555398395 驗證。
 - 提交用 `git commit -- <檔名>`，免得把別人剛 `git add` 的帶進去（aa53267 混進了 TripSettingsUITests）。
 - 不要動 `prototype/index.html`。`.uiux/10-選牌排行程-2026-12-23/build.py` 不要跑，會改到 index.html。
