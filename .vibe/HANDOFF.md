@@ -6,15 +6,12 @@
 
 ## ⏭️ 下一步從哪繼續
 
-1. 整輪畫面測試在 GitHub 跑，全用 `macos-26-intel`（新款 `macos-15`、`macos-26` 排五小時會被 GitHub 放棄）。看結果：`gh run list --workflow ios-check.yml --branch work/ui-rework-1224`。紅的派子代理修，截圖下載後派子代理看。
-   - **過了**：Flow、StopQC、FormQC（8 條，新查法一次全過）、StartSteps（9）、JourneyPrep、PrepHome（24）、Feel、FirstOpen、Errands、AddStop（25）、SwapCards、TodayPage（25 條紅 1，測試誤判，458a595 改了）、Scene、StopMenu、SceneStart、SceneShare、SceneLock（24 條紅 2，見第 2 點）。
-   - TripAllDays、TripSettings、UpdateNotice 24 條紅 2（TripSettings test06、test10，機器慢加測試寫法，都改了，要重跑）。
-   - **在跑或排隊**：51595190087 CardPick/DaySheet｜51595202701 SceneMove/StopOnePage/Paste｜51595214264 SceneStop/Trip/Today/Link｜51595225842 SceneAsk/Check/Hints/Backup｜51595238073 TryCard/AnyCity
-   - 用 b8f17f0 重跑改過的：51604648718 StopQC/TripSettings/StopMenu｜51604659149 SwapCards/TodayPage/TripAllDays。JourneyPrep、PrepHome、StartSteps 改過畫面，全綠後要再重拍一次。
-   - 51586202785 是別的對話推送觸發的一次全跑，3 小時內跑不完，不用等。
-2. StopMenu test02「從列上移到別天」：確認是舊查法的問題，51592978647 用新查法一次就過（3 分鐘），app 沒事。
-3. 編譯：4bbb76a 之前都過。Codemagic 免費額度 2026-12-24 21:20 用完（402，要開付費，**不要開**），之後靠 GitHub 測試一起編。
-4. 截圖看完的都修了（4a5732a、458a595、9f066aa、c7bcb5e、aad99f5、fa8148a），要用新截圖確認。
+1. 看下面「33 題全部照推薦」那節列的十一份測試（提交 22fc9bb）。紅的派子代理修，截圖下載後派子代理看。舊編號的 run 都取消了，不用看；51595190087、51595202701 是舊程式 fa8148a，只當參考。
+2. StopQC 要特別看：b8f17f0 改了 DomyField 的 autoFocus（鍵盤沒留住會補設一次）和 StopQC test02 的檢查，還沒在任何一輪驗過。
+3. 其他國家的場景圖畫完給多米看，連同「圖要放哪裡」一起問。
+4. Codemagic 免費額度 2026-12-24 用完（402，要開付費，**不要開**），編譯靠 GitHub 測試一起編。機器用 `macos-26-intel`。
+
+（以下這批問題多米已經回了：全部照推薦，留著當背景）
 
 看截圖時記下、要一起問多米的：
 - 號碼圓、月曆頭尾兩天、「產品更新」開關用了主色，規格寫不用。
