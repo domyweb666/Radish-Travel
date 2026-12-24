@@ -84,21 +84,22 @@ final class SceneTodayUITests: SceneUITestCase {
         XCTAssertTrue(pull.isHittable, "拔起來那一顆點不到")
     }
 
-    /// 還沒出發、提醒還沒開：卡片下面講一次，按了到檢查這趟的開關
-    func test52今日去打開提醒() {
+    /// 還沒出發不再列「接下來的提醒」（2026-12-24 介面重新規劃片 8：下一件要辦的、之後已經講了），
+    /// 原本卡片下面那顆「去打開提醒」跟著拿掉；提醒的開關照舊在檢查這趟。
+    /// 排得出開賣提醒、提醒又沒開時，今日淡底卡上那顆「到時候提醒我」在 TodayPageUITests
+    func test52出發前不列提醒_開關在檢查這趟() {
         openScene("plan")
         openTab("today")
-        bring("today-remind-open")
+        see("today-next-step")
         pause()
-        shot("今日-提醒還沒開")
-        // 2026-12-24 起切到準備分頁、再推進檢查這趟（開關在那一頁）；返回是準備最上層
-        tapId("today-remind-open")
+        shot("今日-出發前不列提醒")
+        for id in ["today-reminders", "today-remind-off", "today-remind-open"] {
+            XCTAssertFalse(byId(id).exists, "還沒出發，今日不該再有 \(id)")
+        }
+        openGuide("檢查這趟")
         bring("prep-remind")
-        XCTAssertTrue(tabButton("guide").isSelected, "去打開提醒應該切到準備分頁")
         pause()
-        shot("今日-去打開提醒之後")
-        goBack()
-        see("prep-row-bag")
+        shot("檢查這趟-提醒的開關")
     }
 
     /// 下午打開，上午那站沒拔：它不當下一站，收成一行；展開後按「去過了」有拔蘿蔔那一下

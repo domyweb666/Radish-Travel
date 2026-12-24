@@ -27,11 +27,16 @@ final class JourneyPrepUITests: SceneUITestCase {
     func test02出發前_今日講接下來那一件() {
         openScene("book-booked")
         openTab("today")
+        // 2026-12-24 片 8：淡底卡「下一件要辦的」只寫那一件的名字，哪天寫在下面一行（today-next-when）
         let line: String = see("today-next-step").label
-        XCTAssertTrue(line.contains("接下來"), "沒有講接下來辦哪一件：\(line)")
+        XCTAssertFalse(line.isEmpty, "下一件要辦的沒有寫是哪一件")
+        XCTAssertFalse(line.contains("訂「"), "要先訂的都標訂好了，下一件不該還是要訂的站：\(line)")
+        let when: String = see("today-next-when").label
+        XCTAssertFalse(when.isEmpty, "下一件要辦的沒有寫哪天")
+        XCTAssertFalse(byId("today-next-how").exists, "下一件不是要先訂的站，不該有看要怎麼訂")
         pause()
         shot("出發前-今日")
-        // 接下來那一件列在準備最上層的先辦這幾件：這顆切到準備分頁，不推進檢查這趟
+        // 那一件列在準備最上層的先辦這幾件：這顆（到準備看）切到準備分頁，不推進檢查這趟
         tapId("today-open-check")
         see("check-next")
         see("prep-row-bag")
@@ -43,6 +48,11 @@ final class JourneyPrepUITests: SceneUITestCase {
     func test03出發前一天_講入境卡() {
         openScene("prep-eve")
         openTab("today")
+        // 2026-12-24 片 8：入境卡那一句從淡底卡搬到自己一張（today-card-due），標題下面那一行寫明天就出發
+        let focus: String = see("today-focus").label
+        XCTAssertTrue(focus.contains("明天就出發"), "標題下面沒有寫明天就出發：\(focus)")
+        let card: XCUIElement = see("today-card-due")
+        XCTAssertTrue(placed(card.frame), "入境卡那一張沒有畫出來")
         seeText("電子入境卡")
         pause()
         shot("出發前一天-今日")
