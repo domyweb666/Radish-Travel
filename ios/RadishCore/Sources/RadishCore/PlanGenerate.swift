@@ -28,7 +28,7 @@ private func prefWhy(_ p: Place, _ st: Settings, _ firstTime: Bool) -> String {
 }
 
 /// 住哪一帶（BaseKey）對到區域（AreaKey）。四個住宿區的字跟區域的字是同一個
-private func areaKey(_ b: BaseKey) -> AreaKey {
+func areaKey(_ b: BaseKey) -> AreaKey {
     switch b {
     case .C: return AreaKey.C
     case .D: return AreaKey.D
@@ -55,6 +55,18 @@ private func leaveParts(_ leave: Part) -> [Part] {
     }
 }
 
+/// 這趟第 day 天有哪幾個時段可以排，其他的在路上。選牌的格子（CardDeal.swift、Components/SlotGrid.swift）也看這個
+func tripParts(_ day: Int, days: Int, arrive: Part, leave: Part) -> [Part] {
+    var parts: [Part] = [.am, .pm, .eve]
+    if day == 1 { parts = arriveParts(arrive) }
+    if day == days { parts = leaveParts(leave) }
+    if days == 1 {
+        let okParts: [Part] = arriveParts(arrive)
+        parts = parts.filter { (p: Part) -> Bool in okParts.contains(p) }
+    }
+    return parts
+}
+
 private struct AreaScore {
     let a: AreaKey
     let v: Double
@@ -66,17 +78,20 @@ private struct AreaScore {
 /// avoid 是一定不排的地點代號，跟它同一組的也不排（重排一天、整趟重排留著的站用，見 ReplanDay.swift）
 /// want 是放在「下次再來」、這趟要先排的地點代號（WantedStops.swift 的 wantedIds）。休館、以後不排、身體狀況的規矩照舊，
 /// 排不進去就不排，不會硬塞
+/// cards 是開一趟選牌留下來的（CardDeal.swift）：先照它說的那一格放好，其他的再照原本的規則補，放掉的不排。
+/// 那一格不開、以後不排的一樣不硬塞，由 settleCards 照實講。空的就跟沒有這個參數一樣
 func generate(
     _ d: TripDraft, _ base0: Settings, _ shuffle: Bool = false,
     _ rnd: () -> Double = { Double.random(in: 0..<1) },
     closed: @escaping ClosedCheck = closedByFacts, parts partCheck: @escaping PartCheck = partClosedByFacts,
-    visited: [String: Int] = [:], avoid: Set<String> = [], want: Set<String> = []
+    visited: [String: Int] = [:], avoid: Set<String> = [], want: Set<String> = [],
+    cards: CardPicks = CardPicks()
 ) -> Trip {
     // 沒有整理好資料的城市不挑地方，從空白開始（OwnPlan.swift）
     if !d.hasPack { return blankTrip(d) }
     // 裡面有好幾個小函式都要用到 rnd，所以先讓它在這個呼叫期間可以被帶著走
     let out: Trip = withoutActuallyEscaping(rnd) { r in
-        generateBody(d, base0, shuffle, r, closed, partCheck, visited, avoid, want)
+        generateBody(d, base0, shuffle, r, closed, partCheck, visited, avoid, want, cards)
     }
     return out
 }
@@ -84,7 +99,7 @@ func generate(
 private func generateBody(
     _ d: TripDraft, _ base0: Settings, _ shuffle: Bool, _ rnd: @escaping () -> Double,
     _ closed: @escaping ClosedCheck, _ partCheck: @escaping PartCheck, _ visited: [String: Int],
-    _ avoid: Set<String>, _ wantIds: Set<String>
+    _ avoid: Set<String>, _ wantIds: Set<String>, _ cards: CardPicks
 ) -> Trip {
     let st: Settings = tripSettings(base0, d.tweaks)
     let w: [Cat: Int] = planWeights(st)
@@ -205,6 +220,26 @@ private func generateBody(
     func near(_ a: AreaKey) -> [AreaKey] {
         return [a] + (ADJ[a] ?? [])
     }
+    // 選牌留下來的先佔好位置，別的時段才不會又排到同一站、同一組。放掉的這趟不排；
+    // 放在下次再來的照舊先排，不看有沒有放掉
+    var cardAt: [CardCell: Place] = [:]
+    for spot in cards.fixed {
+        let hit: Place? = PLACES.first { (p: Place) -> Bool in p.id == spot.id }
+        guard let p = hit, fits(p) else { continue }
+        cardAt[CardCell(day: spot.day, part: spot.part)] = p
+        used.insert(p.id)
+        usedGroup.insert(placeGroup(p.id))
+    }
+    used.formUnion(cards.skip.subtracting(wantIds))
+    /// 現在排的這個時段留的那一站。那天那個時段不開就是 nil
+    func cardStop() -> Stop? {
+        guard let p = cardAt[CardCell(day: today, part: nowPart)], !shut(p) else { return nil }
+        return planToStop(p, CARD_WHY)
+    }
+    /// 白天有留牌的那幾天，不拿去排近郊
+    var cardDays: Set<Int> = []
+    for cell in cardAt.keys where cell.part != .eve { cardDays.insert(cell.day) }
+    let cardFar: Bool = cardAt.values.contains { (p: Place) -> Bool in p.a == AreaKey.J }
     let ALL: [AreaKey] = AreaKey.allCases
     // 去過的不算進那一帶的平均：那一帶去過的越多，越晚輪到。
     // 再加上那一帶最值得去的主要景點（大站）的星級分：第一次來，有景福宮這種三星大站的那一帶先排。
@@ -214,7 +249,7 @@ private func generateBody(
         var count: Int = 0
         var mainStar: Double = 0
         var wanted: Double = 0
-        for p in PLACES where p.a == a && fits(p) && visited[p.id] == nil && !avoid.contains(p.id) {
+        for p in PLACES where p.a == a && fits(p) && visited[p.id] == nil && !used.contains(p.id) {
             sum += score(p)
             count += 1
             if wantIds.contains(p.id) { wanted = WANT_BONUS }
@@ -231,7 +266,8 @@ private func generateBody(
         return x.v > y.v
     }
     let order: [AreaKey] = scoredSorted.map { (x: AreaScore) -> AreaKey in x.a }
-    var usedArea: Set<AreaKey> = []
+    // 留的牌在哪一帶，別天就先去別的地方
+    var usedArea: Set<AreaKey> = Set<AreaKey>(cardAt.values.map { (p: Place) -> AreaKey in p.a })
     var slots: [Slot] = []
     func nextArea() -> AreaKey {
         let free: AreaKey? = order.first { (x: AreaKey) -> Bool in !usedArea.contains(x) }
@@ -244,6 +280,17 @@ private func generateBody(
         usedArea.insert(first)
         return first
     }
+    /// 下午去哪：隔壁還沒去過的那一帶，分數高的先。都去過了就留在同一帶
+    func nextDoor(_ a: AreaKey) -> AreaKey {
+        let adj: [AreaKey] = ADJ[a] ?? []
+        let free: [AreaKey] = adj.filter { (x: AreaKey) -> Bool in !usedArea.contains(x) }
+        let freeSorted: [AreaKey] = planStableSorted(free) { (x: AreaKey, y: AreaKey) -> Bool in
+            let ix: Int = order.firstIndex(of: x) ?? -1
+            let iy: Int = order.firstIndex(of: y) ?? -1
+            return ix < iy
+        }
+        return freeSorted.first ?? a
+    }
     var full: [Int] = []
     for i in stride(from: 2, to: d.days, by: 1) { full.append(i) }
     // 超過七天的行程，白天挑不到時下面還會放寬同一組的另一間（fill），去過的等那裡才放寬
@@ -252,21 +299,23 @@ private func generateBody(
     let wSight: Int = w[.sight] ?? 0
     let wFun: Int = w[.fun] ?? 0
     let wNature: Int = w[.nature] ?? 0
-    if d.days >= 5 && pace != .slow && (wSight >= 3 || wFun >= 3 || wNature >= 3) {
+    // 選牌留了近郊的，就去那一個，不再多排
+    if !cardFar && d.days >= 5 && pace != .slow && (wSight >= 3 || wFun >= 3 || wNature >= 3) {
         var i: Int = min(2, full.count - 1)
         while i >= 0 && i < full.count && tripDays.count < 3 {
             tripDays.insert(full[i])
             i += 4
         }
     }
+    tripDays.subtract(cardDays)
     // 下次再來有近郊的：四天以上、平常不會排近郊的行程，也留一整個白天給它。挑中段第一個有開的那天
     if d.days >= 4 && tripDays.isEmpty {
         let far: [Place] = PLACES.filter { (p: Place) -> Bool in
-            return p.a == AreaKey.J && wantIds.contains(p.id) && fits(p)
+            return p.a == AreaKey.J && wantIds.contains(p.id) && fits(p) && !used.contains(p.id)
         }
         let days: [Int] = Array(full.dropFirst()) + Array(full.prefix(1))
         let open: Int? = days.first { (day: Int) -> Bool in
-            return far.contains { (p: Place) -> Bool in
+            return !cardDays.contains(day) && far.contains { (p: Place) -> Bool in
                 return closedOnTripDay(d.start, day, p.id, closed) == nil
                     && closedAtTripPart(d.start, day, .am, p.id, partCheck) == nil
             }
@@ -305,6 +354,11 @@ private func generateBody(
         cnt[best] = (cnt[best] ?? 0) + 1
         return best
     }
+    /// 這一晚吃的是選牌留的那一間：一樣算進比例，後面幾晚才會輪到別種
+    func countDinner(_ kind: FoodKind?) {
+        eveK += 1
+        if let kind { cnt[kind] = (cnt[kind] ?? 0) + 1 }
+    }
     func dinnerWhyOf(_ p: Place) -> String {
         guard let f = p.f else { return pref(p) }
         let text: String = "晚餐吃\(FOOD[need: f].name)"
@@ -329,14 +383,12 @@ private func generateBody(
     for day in stride(from: 1, through: d.days, by: 1) {
         today = day
         nowPart = .am
-        eatToday = 0
-        var parts: [Part] = [.am, .pm, .eve]
-        if day == 1 { parts = arriveParts(d.arrive) }
-        if day == d.days { parts = leaveParts(d.leave) }
-        if d.days == 1 {
-            let okParts: [Part] = arriveParts(d.arrive)
-            parts = parts.filter { (p: Part) -> Bool in okParts.contains(p) }
-        }
+        let cardAm: Place? = cardAt[CardCell(day: day, part: .am)]
+        let cardPm: Place? = cardAt[CardCell(day: day, part: .pm)]
+        let cardEve: Place? = cardAt[CardCell(day: day, part: .eve)]
+        // 這天白天留了吃的，先算進去，別的時段才不會又排一站吃的
+        eatToday = cardAm?.c == .eat || cardPm?.c == .eat ? 1 : 0
+        let parts: [Part] = tripParts(day, days: d.days, arrive: d.arrive, leave: d.leave)
         let edge: Bool = day == 1 || day == d.days
         let fi: Int = full.firstIndex(of: day) ?? -1
         let lightDay: Bool = !edge && (pace == .fast ? fi % 6 == 5 : fi % 3 == 2)
@@ -345,22 +397,29 @@ private func generateBody(
         if edge {
             amA = base
             pmA = base
+        } else if cardAm?.a == AreaKey.J {
+            amA = AreaKey.J
+            pmA = AreaKey.J
         } else if tripDays.contains(day) && anyOpen(AreaKey.J, StopSize.L) {
             // 近郊那天沒有能去的，就照平常的一天排，不要整個白天空著
             amA = AreaKey.J
             pmA = AreaKey.J
+        } else if let mine = cardAm ?? cardPm ?? cardEve {
+            // 這天有留牌：那天就走那一帶
+            amA = mine.a
+            pmA = amA
+            if let p = cardPm {
+                pmA = p.a
+            } else if pace != .slow {
+                pmA = nextDoor(amA)
+            }
+            usedArea.insert(amA)
+            usedArea.insert(pmA)
         } else {
             amA = nextArea()
             pmA = amA
             if pace != .slow {
-                let adj: [AreaKey] = ADJ[amA] ?? []
-                let free: [AreaKey] = adj.filter { (x: AreaKey) -> Bool in !usedArea.contains(x) }
-                let freeSorted: [AreaKey] = planStableSorted(free) { (x: AreaKey, y: AreaKey) -> Bool in
-                    let ix: Int = order.firstIndex(of: x) ?? -1
-                    let iy: Int = order.firstIndex(of: y) ?? -1
-                    return ix < iy
-                }
-                pmA = freeSorted.first ?? amA
+                pmA = nextDoor(amA)
                 usedArea.insert(pmA)
             }
         }
@@ -376,11 +435,20 @@ private func generateBody(
             let a: AreaKey = part == .am ? amA : pmA
             var items: [Stop] = []
             var restFlag: Bool = false
-            let city: [AreaKey] = a == AreaKey.J ? [base] : near(a)
+            // 選牌留在這個時段的那一站
+            let mine: Stop? = cardStop()
+            var city: [AreaKey] = a == AreaKey.J ? [base] : near(a)
             if part == .eve {
+                // 留的是吃的就是這一晚的晚餐；不是吃的，晚餐在它附近找，吃完再去
+                let mineEat: Bool = mine?.c == .eat
+                if let there = mine?.a { city = near(there) }
                 let treat: Bool = day == treatDay
                 var k: FoodKind = FoodKind.fine
-                if !treat { k = nextKind() }
+                if mineEat {
+                    countDinner(mine?.f)
+                } else if !treat {
+                    k = nextKind()
+                }
                 let kind: FoodKind = k
                 let dinnerWhy: (Place) -> String
                 if treat {
@@ -401,7 +469,7 @@ private func generateBody(
                 let wantDinner: (Place) -> Bool = { (p: Place) -> Bool in
                     return !treat && wantIds.contains(p.id) && eatsNow(p)
                 }
-                let dinner: Stop? = firstPick([
+                let dinnerTries: [() -> Stop?] = [
                     { () -> Stop? in take(city, StopSize.S, wantDinner, dinnerWhy) },
                     // 前半趟等走到那一帶再吃，後半趟還沒吃到就專程去
                     { () -> Stop? in day * 2 > d.days ? take(ALL, StopSize.S, wantDinner, dinnerWhy) : nil },
@@ -410,9 +478,12 @@ private func generateBody(
                     { () -> Stop? in take(city, StopSize.S, eatsNow, dinnerWhy) },
                     { () -> Stop? in take(ALL, StopSize.S, eatsNow, dinnerWhy) },
                     sameGroup,
-                ])
+                ]
+                let dinner: Stop? = mineEat ? mine : firstPick(dinnerTries)
                 if let x = dinner { items.append(x) }
-                if pace == .fast && !edge {
+                if let x = mine, !mineEat {
+                    items.append(x)
+                } else if pace == .fast && !edge {
                     let notEatNotEasy: (Place) -> Bool = { (p: Place) -> Bool in
                         return p.c != .eat && p.l != true
                     }
@@ -434,18 +505,19 @@ private func generateBody(
                 let noBookOK: (Place) -> Bool = { (p: Place) -> Bool in
                     return dayOK(p) && p.b != true
                 }
-                let pick: Stop? = firstPick(
-                    [
-                        { () -> Stop? in take(near(a), StopSize.S, easyOK, edgeWhy) },
-                        { () -> Stop? in take(near(a), StopSize.S, noBookOK, edgeWhy) },
-                    ], again: !longTrip)
+                let edgeTries: [() -> Stop?] = [
+                    { () -> Stop? in take(near(a), StopSize.S, easyOK, edgeWhy) },
+                    { () -> Stop? in take(near(a), StopSize.S, noBookOK, edgeWhy) },
+                ]
+                let pick: Stop? = mine ?? firstPick(edgeTries, again: !longTrip)
                 if let x = pick { items.append(x) }
             } else if a == AreaKey.J {
                 if part == .am {
                     let farWhy: (Place) -> String = { (p: Place) -> String in
                         return "\(pref(p))；近郊來回要一整個白天，排在行程中段"
                     }
-                    let far: Stop? = firstPick([{ () -> Stop? in take([AreaKey.J], StopSize.L, nil, farWhy) }])
+                    let farTries: [() -> Stop?] = [{ () -> Stop? in take([AreaKey.J], StopSize.L, nil, farWhy) }]
+                    let far: Stop? = mine ?? firstPick(farTries)
                     if let x = far { items.append(x) }
                 } else {
                     restFlag = true
@@ -471,7 +543,7 @@ private func generateBody(
                 tries.append({ () -> Stop? in take([a], StopSize.S, dayOK, pref) })
                 tries.append({ () -> Stop? in take(near(a), StopSize.S, dayOK, pref) })
                 // 順路的第二站（下面的 more）不放寬去過的：空著比排去過的好
-                let pick: Stop? = firstPick(tries, again: !longTrip)
+                let pick: Stop? = mine ?? firstPick(tries, again: !longTrip)
                 if let x = pick { items.append(x) }
                 // 要少走的話，半天只排一站（選「排滿」的例外）
                 let first: Stop? = items.first

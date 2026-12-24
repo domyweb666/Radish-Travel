@@ -2,12 +2,14 @@
 // 對照表在 Resources/scenes.json，是手寫的獨立一份：seoul.json 是 export-seoul.ts 轉出來的，重轉會被蓋掉，所以不放進去。
 // 這裡只管「地點 → 場景代號」。哪幾張已經畫好、長什麼樣在 app 的 Components/SceneArt.swift，
 // 還沒畫的、對不到的（別的城市、資料包之後新加的地點）牌面不放場景圖。
-// 片 12 的「晚上適合」那幾站之後也放進同一個檔，加欄位就好，這裡多讀一欄。
+// 片 12 的「晚上適合」那幾站（evening）放同一個檔：選牌問晚上想做什麼時從這裡發（CardDeal.swift）。
 import Foundation
 
 struct CardScenes: Codable, Sendable {
     /// 場景代號 → 用這張圖的地點代號
     var scenes: [String: [String]]
+    /// 晚上適合去的地點代號。舊的檔沒有這一欄
+    var evening: [String]? = nil
 
     /// 跟著 app 打包的那一份
     static let bundled: CardScenes = load()

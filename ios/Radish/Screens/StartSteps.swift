@@ -102,6 +102,10 @@ struct StartStepShell<Content: View, Bar: View>: View {
     let count: Int
     let title: String
     let note: String
+    /// 圓點那一排最右邊的小字（選牌還有幾輪）。沒有就不放
+    var aside: String?
+    /// 同一步裡換了一頁（選牌的下一輪）也要捲回最上面
+    var page: Int
     var onBack: (() -> Void)?
     /// 設了就捲到那個 id（還沒選的那一格）。捲完自己不會清掉，要呼叫的人清
     var scrollTo: String?
@@ -112,13 +116,16 @@ struct StartStepShell<Content: View, Bar: View>: View {
     @State private var scrolledDown: Bool = false
 
     init(
-        step: Int, count: Int, title: String, note: String, onBack: (() -> Void)? = nil, scrollTo: String? = nil,
+        step: Int, count: Int, title: String, note: String, aside: String? = nil, page: Int = 0,
+        onBack: (() -> Void)? = nil, scrollTo: String? = nil,
         @ViewBuilder content: () -> Content, @ViewBuilder bar: () -> Bar
     ) {
         self.step = step
         self.count = count
         self.title = title
         self.note = note
+        self.aside = aside
+        self.page = page
         self.onBack = onBack
         self.scrollTo = scrollTo
         self.content = content()
@@ -163,6 +170,9 @@ struct StartStepShell<Content: View, Bar: View>: View {
                 // 換了一步：從頭看起。不演動畫，上一步捲到哪跟這一步無關
                 proxy.scrollTo(startTop, anchor: .top)
             }
+            .onChange(of: page) { (_: Int, _: Int) in
+                proxy.scrollTo(startTop, anchor: .top)
+            }
             .onChange(of: scrollTo) { (_: String?, target: String?) in
                 guard let target else { return }
                 withAnimation(Motion.transition) {
@@ -181,6 +191,10 @@ struct StartStepShell<Content: View, Bar: View>: View {
                 }
                 StartDots(step: step, count: count)
                 Spacer(minLength: 0)
+                if let aside {
+                    DomyText(aside, .footnote, tone: .secondary, align: .trailing)
+                        .accessibilityIdentifier("start-aside")
+                }
             }
             .frame(minHeight: T.Size.iconButton)
             DomyText(title, .largeTitle)

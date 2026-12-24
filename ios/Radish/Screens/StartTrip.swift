@@ -9,7 +9,9 @@
 // 「還有想去的、不想去的」可以不填：有填就先照表單排好，再把那句當第一句問 AI（AppStore.talkWish）；
 // 沒接 AI、手機也聽不懂的時候不跳半頁，那句先存著，剛排好那張卡上有一行講。
 // 填到一半的（含走到第幾步）放在 AppStore.startDraft，切分頁、按返回再回來都還在。
-// 片 12 的選牌接在第三步：換掉 styleStep 的內容，排的時候把留下來的牌交給 go() 裡 generate 那一行。
+// 片 12（2026-12-24）起第三步是選牌（Screens/CardPickStep.swift，規則在 RadishCore/CardDeal.swift）：五輪，發三張留一張，
+// 隨時可以「不選了，直接排」，已經留的照樣排進去。跟誰去、步調、吃那三組膠囊的版本留著（styleStep），用 startCardsOn 切。
+// 選到一半的另外存一份進存檔（AppState.startCards），app 被關掉再開也接得上（resumeCards）。
 // 對應 mobile/src/screens/StartTrip.tsx。
 import SwiftUI
 import UIKit
@@ -63,6 +65,14 @@ struct StartDraft {
     var fromVisits: [String: String] = [:]
     /// 走到第幾步（從 1 算）。跟著草稿留著，切分頁再回來還在同一步
     var step: Int = 1
+    /// 第三步的選牌選到哪。還沒走到第三步是 nil；回前兩步改條件也留著
+    var cards: CardDeal?
+}
+
+/// 選牌照著哪些東西發。有一樣變了（前兩步改了、去平常的我改了設定）就要對一次手上的牌
+private struct CardWatch: Equatable {
+    let terms: CardTerms
+    let rules: CardRules
 }
 
 /// 一題：題目在上，選項在下（TS 的 Group；SwiftUI 已經有 Group，所以改名）。題目的字級跟 TripForm 開一趟那幾題一樣
@@ -218,7 +228,7 @@ struct StartTrip: View {
         switch now {
         case 1: return "要去哪、哪幾天？"
         case 2: return pack ? "幾點到、住哪一帶？" : "幾點到、住哪裡？"
-        default: return "想怎麼玩？"
+        default: return cardsOn ? cardTitle(store.startDraft.cards) : "想怎麼玩？"
         }
     }
 
@@ -230,6 +240,7 @@ struct StartTrip: View {
         case 2:
             return "不確定的先不用改，之後在「\(SETTINGS_NAME)」補。"
         default:
+            if cardsOn { return cardNote(store.startDraft.cards) }
             return first ? "可以都不選，先照一般的排法，排完再改。" : "可以都不選，照「平常的我」排，排完再改。"
         }
     }
@@ -265,6 +276,8 @@ struct StartTrip: View {
         Haptic.select()
         nagged = false
         store.startDraft.step = now + 1
+        // 牌在同一下就發好，不等畫面更新：不然下面那顆會先閃一下「幫我排」
+        prepareCards(cardWatch)
     }
 
     /// 第二步的四題先給一個答案，不確定的可以直接按下一步。已經選過的不動。
@@ -396,7 +409,134 @@ struct StartTrip: View {
         }
     }
 
-    /// 排。skip 是「都不選，直接排」：這一步選的膠囊都不算，照一般的排法（或平常的我）；打的那句照樣留著
+    /* ---------- 第三步的選牌 ---------- */
+
+    /// 有資料的城市才有第三步，也才有牌
+    private var cardsOn: Bool {
+        return pack && startCardsOn
+    }
+
+    /// 前兩步填的，影響牌落在哪一格的那幾樣。還沒填完是 nil
+    private var cardTerms: CardTerms? {
+        guard let start = form.start, !start.isEmpty, let days = form.days, days > 0,
+            let arrive = form.arrive, let leave = form.leave
+        else { return nil }
+        return CardTerms(
+            start: start, days: days, arrive: arrive, leave: leave, base: form.base ?? store.s.settings.base)
+    }
+
+    private var cardRules: CardRules {
+        var st: Settings = store.s.settings
+        if let k = form.kind, k != store.s.kind, let own = store.s.kindSettings[k] { st = own }
+        return CardRules(
+            settings: tripSettings(st, form.cleanTweaks),
+            visited: Set<String>(visitedOf(store.s.baskets).keys),
+            wanted: wantedIds(store.s, sameTrip: store.startDraft.from != nil))
+    }
+
+    /// 在選牌那一步才有
+    private var cardWatch: CardWatch? {
+        guard cardsOn, step == stepCount, let terms = cardTerms else { return nil }
+        return CardWatch(terms: terms, rules: cardRules)
+    }
+
+    /// 走到選牌、或條件變了：還沒發過就發第一輪，發過的對一次手上的還排不排得進去
+    private func prepareCards(_ watch: CardWatch?) {
+        guard let watch else { return }
+        if var deal = store.startDraft.cards {
+            cardRefresh(&deal, watch.terms, watch.rules, cardRoll)
+            store.startDraft.cards = deal
+        } else {
+            store.startDraft.cards = cardStart(watch.terms, watch.rules, cardRoll)
+        }
+        saveCards()
+    }
+
+    /// 改一下牌，存起來
+    private func editCards(_ change: (inout CardDeal) -> Void) {
+        guard var deal = store.startDraft.cards else { return }
+        change(&deal)
+        withAnimation(Motion.change) {
+            store.startDraft.cards = deal
+        }
+        saveCards()
+    }
+
+    private func keepCard() {
+        guard let deal = store.startDraft.cards, deal.picked != nil else { return }
+        let rules: CardRules = cardRules
+        editCards { (d: inout CardDeal) -> Void in
+            cardKeep(&d, rules, cardRoll)
+        }
+        // 換了一輪，畫面整個換掉，用聽的也要知道
+        UIAccessibility.post(notification: .announcement, argument: cardTitle(store.startDraft.cards))
+    }
+
+    private func redealCards() {
+        let rules: CardRules = cardRules
+        editCards { (d: inout CardDeal) -> Void in
+            _ = cardRedeal(&d, rules, cardRoll)
+        }
+    }
+
+    /// 選到哪了，連前兩步填的一起放進存檔。這不是行程，所以不留復原
+    private func saveCards() {
+        guard let deal = store.startDraft.cards, let start = form.start, let days = form.days,
+            let arrive = form.arrive, let leave = form.leave, let people = form.people
+        else { return }
+        var draft: TripDraft = TripDraft(
+            tweaks: form.cleanTweaks, base: form.base, stayName: form.cleanStayName,
+            start: start, days: days, arrive: arrive, leave: leave, people: people,
+            kind: form.kind, staySpot: form.cleanStaySpot)
+        draft.setCity(form.city)
+        let saved: StartCards = StartCards(
+            draft: draft, wish: form.wish, arriveGuess: form.arriveGuess, leaveGuess: form.leaveGuess,
+            peopleGuess: form.peopleGuess, deal: deal)
+        if store.s.startCards == saved { return }
+        store.act(animated: false) { (d: inout AppState) -> String? in
+            d.startCards = saved
+            return nil
+        }
+    }
+
+    /// app 被關掉再開：上次選到一半的接著選。這次已經開始填了就不蓋掉；出發日過了的不接，清掉
+    private func resumeCards() {
+        guard cardsOn, let saved = store.s.startCards else { return }
+        let now: StartDraft = store.startDraft
+        if now.step != 1 || now.cards != nil || now.from != nil || now.expired != nil || now.form != blankForm() {
+            return
+        }
+        store.refreshToday()
+        if saved.draft.start < store.today {
+            store.act(animated: false) { (d: inout AppState) -> String? in
+                d.startCards = nil
+                return nil
+            }
+            return
+        }
+        var f: TripFormValue = blankForm()
+        f.start = saved.draft.start
+        f.days = saved.draft.days
+        f.arrive = saved.draft.arrive
+        f.leave = saved.draft.leave
+        f.people = saved.draft.people
+        f.base = saved.draft.base
+        f.baseDone = true
+        f.stayName = saved.draft.stayName ?? ""
+        f.staySpot = saved.draft.staySpot
+        f.tweaks = saved.draft.tweaks ?? []
+        f.kind = saved.draft.kind
+        f.wish = saved.wish
+        f.arriveGuess = saved.arriveGuess
+        f.leaveGuess = saved.leaveGuess
+        f.peopleGuess = saved.peopleGuess
+        store.startDraft.form = f
+        store.startDraft.cards = saved.deal
+        store.startDraft.step = stepCount
+    }
+
+    /// 排。skip 是膠囊版的「都不選，直接排」：這一步選的膠囊都不算，照一般的排法（或平常的我）；打的那句照樣留著。
+    /// 選牌版不管從哪一輪按「不選了，直接排」，已經留的照樣排進去、放掉的不排；一張都沒動過就跟都不選一樣
     private func go(skip: Bool = false) {
         // 先定住：下面會把 tuned 變成 true
         holdFirst()
@@ -439,6 +579,14 @@ struct StartTrip: View {
         let from: String? = store.startDraft.from
         let visits: [String: String] = store.startDraft.fromVisits
         let wish: String? = hasPack ? cleanWish(filled.wish) : nil
+        // 落點用畫面上那張格子表同一個算法、同一份設定算
+        let deal: CardDeal? = cardsOn ? store.startDraft.cards : nil
+        var cards: CardPicks = CardPicks()
+        if let deal, let terms = cardTerms {
+            cards = cardPicks(deal, terms, cardRules.settings)
+        }
+        let kept: [String] = deal?.kept ?? []
+        let picks: CardPicks = cards
         // 沒寫 undoable，提示條不放「復原」；換了一趟，act 照樣會留一步。
         // 有寫那句的話，同一下可能還要升半頁，兩個動畫不要撞在一起
         store.act(animated: wish == nil) { (d: inout AppState) -> String? in
@@ -468,10 +616,13 @@ struct StartTrip: View {
             )
             draft.setCity(filled.city)
             // 以前收起來的旅行裡去過的，這趟往後排；一個都沒有就是第一次來，熱門的先排
-            // 放在「下次再來」的先排。片 12 選牌留下來的站也從這一行交給 generate
+            // 放在「下次再來」的先排；選牌留下來的放在畫面上講的那一格
             let want: Set<String> = wantedIds(d, sameTrip: from != nil)
-            var trip: Trip = generate(draft, d.settings, visited: visitedOf(d.baskets), want: want)
-            let wantedSaid: String = settleWanted(&d, &trip, want)
+            var trip: Trip = generate(draft, d.settings, visited: visitedOf(d.baskets), want: want, cards: picks)
+            var wantedSaid: String = settleWanted(&d, &trip, want)
+            // 留了但沒排進去的，放進下次再來，照實講
+            wantedSaid += settleCards(&d, trip, kept)
+            d.startCards = nil
             trip.planTweaks = draft.tweaks ?? []
             trip.wish = wish
             // 沒選跟誰去：照現在那一套排，但不講成使用者選的（TripKind.swift 的 saidKind）
@@ -506,12 +657,19 @@ struct StartTrip: View {
     var body: some View {
         let now: Int = step
         StartStepShell(
-            step: now, count: stepCount, title: title(now), note: note(now), onBack: backAction(now),
+            step: now, count: stepCount, title: title(now), note: note(now), aside: onCards(now) ? cardLeft(store.startDraft.cards) : nil,
+            page: onCards(now) ? (store.startDraft.cards?.round ?? 0) : 0, onBack: backAction(now),
             scrollTo: scrollTarget
         ) {
             stepContent(now)
         } bar: {
             bar(now)
+        }
+        .onAppear {
+            resumeCards()
+        }
+        .onChange(of: cardWatch, initial: true) { (_: CardWatch?, watch: CardWatch?) in
+            prepareCards(watch)
         }
         // 清掉之後（開好了、匯入）也要重新定
         .onChange(of: store.startDraft.first == nil, initial: true) { (_: Bool, _: Bool) in
@@ -525,6 +683,11 @@ struct StartTrip: View {
         }
     }
 
+    /// 這一步是不是選牌
+    private func onCards(_ now: Int) -> Bool {
+        return cardsOn && now == stepCount
+    }
+
     /* ---------- 每一步的內容 ---------- */
 
     @ViewBuilder
@@ -535,7 +698,11 @@ struct StartTrip: View {
         case 2:
             formPart(.basics)
         default:
-            styleStep
+            if cardsOn {
+                cardsStep
+            } else {
+                styleStep
+            }
         }
     }
 
@@ -554,8 +721,31 @@ struct StartTrip: View {
         }
     }
 
-    /// 第三步：下次再來會先排的那一句、跟誰去、（第一趟）步調和吃、還有想去的不想去的。
-    /// 片 12 的選牌換掉的就是這一塊
+    /// 第三步（選牌）：下次再來會先排的那一句、三張牌和格子表、還有想去的不想去的。
+    /// 跟誰去、步調、吃不問，照平常的我（第一趟照一般的排法），排完在這趟的設定和平常的我改
+    private var cardsStep: some View {
+        VStack(alignment: .leading, spacing: T.Space.s5) {
+            wantedNote
+            if let deal = store.startDraft.cards {
+                CardPickStep(deal: deal, settings: cardRules.settings) { (p: Place) -> Void in
+                    if p.id == store.startDraft.cards?.picked { return }
+                    Haptic.select()
+                    editCards { (d: inout CardDeal) -> Void in
+                        d.picked = p.id
+                    }
+                }
+            }
+            if !first {
+                DomyButton("先去改平常的我", variant: .secondary, size: .compact) {
+                    goSettings()
+                }
+                .accessibilityIdentifier("start-settings")
+            }
+            WishField(text: wishText, helper: wishHelper)
+        }
+    }
+
+    /// 第三步（膠囊版，startCardsOn 是 false 才用）：下次再來會先排的那一句、跟誰去、（第一趟）步調和吃、還有想去的不想去的
     private var styleStep: some View {
         VStack(alignment: .leading, spacing: T.Space.s5) {
             wantedNote
@@ -642,13 +832,15 @@ struct StartTrip: View {
             .accessibilityHint("點了捲到還沒選的那一格")
             .accessibilityIdentifier("start-missing")
         }
-        if now >= stepCount {
+        if onCards(now), let deal = store.startDraft.cards, !deal.done {
+            cardBar(deal)
+        } else if now >= stepCount {
             DomyButton(pack ? "幫我排" : "開一趟", fullWidth: true) {
                 go()
             }
             .accessibilityIdentifier("start-go")
-            // 沒資料的城市沒有想怎麼玩那一步，沒有東西可以不選
-            if pack {
+            // 沒資料的城市沒有想怎麼玩那一步，沒有東西可以不選；牌選完了也沒有
+            if pack && !cardsOn {
                 DomyButton("都不選，直接排", variant: .plain, fullWidth: true) {
                     go(skip: true)
                 }
@@ -659,6 +851,27 @@ struct StartTrip: View {
                 next()
             }
             .accessibilityIdentifier("start-next")
+        }
+    }
+
+    /// 選牌時的三顆。「不選了，直接排」跟膠囊版的「都不選，直接排」是同一顆，識別碼沿用
+    @ViewBuilder
+    private func cardBar(_ deal: CardDeal) -> some View {
+        DomyButton("留這張", fullWidth: true) {
+            keepCard()
+        }
+        .accessibilityIdentifier("card-keep")
+        PairLayout(spacing: T.Space.s2) {
+            if deal.canRedeal {
+                DomyButton("都不要，換\(cardCount(min(deal.more, SWAP_HAND)))張", variant: .plain, fullWidth: true) {
+                    redealCards()
+                }
+                .accessibilityIdentifier("card-redeal")
+            }
+            DomyButton("不選了，直接排", variant: .plain, fullWidth: true) {
+                go()
+            }
+            .accessibilityIdentifier("start-skip")
         }
     }
 

@@ -207,8 +207,8 @@ func settleReplan(_ d: inout AppState, _ old: Trip, _ next: Trip) -> ReplanSaid 
 /// 只重排一天最多試幾版
 private let REPLAN_DAY_TRIES: Int = 8
 
-/// 使用者自己挑進來、但沒有標 mine 的站，「為什麼排這一站」是這兩句（Plan.swift 的 addKnown、addNearby）
-private let REPLAN_OWN_WHY: Set<String> = ["你自己加進來的", "你從「附近還有什麼」排進來的"]
+/// 使用者自己挑進來、但沒有標 mine 的站，「為什麼排這一站」是這幾句（Plan.swift 的 addKnown、addNearby，CardDeal.swift 的選牌）
+private let REPLAN_OWN_WHY: Set<String> = ["你自己加進來的", "你從「附近還有什麼」排進來的", CARD_WHY]
 
 /// 重排時不動的站：鎖住的、標訂好的、自己加的、拔起來的。重排這一天、整趟重排（tripHeld）、下雨換室內都看這個。
 /// 自己加的包括「換一個」換上的（swaps，下雨換室內按了換上的也算）、從下次再來排回來的（back）。checks 是 AppState.checks。
