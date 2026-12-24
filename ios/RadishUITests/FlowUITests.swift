@@ -76,11 +76,16 @@ final class FlowUITests: SceneUITestCase {
         openTab("today")
         shot("今日")
         tapClear("next-pull")
-        requireVisible(idQuery("pull-moment"), "拔蘿蔔動畫", timeout: 8)
+        // 動畫全長約 2.2 秒就自己關。只問一次在不在：requireVisible 要連問四次（在、位置、點得到），
+        // 慢的機器上問到一半它已經播完，就誤判成沒出現（2026-12-24，45f86d2 三次都這樣紅）
+        let popped: Bool = waitUntil(timeout: 8) { self.idQuery("pull-moment").count > 0 }
+        XCTAssertTrue(popped, "按了去過了，拔蘿蔔動畫沒有出現")
         shot("拔蘿蔔")
-        // 動畫播完會自己關，等它關掉就好
-        RunLoop.current.run(until: Date().addingTimeInterval(5))
-        XCTAssertFalse(idQuery("pull-moment").firstMatch.exists, "拔蘿蔔動畫沒有自己關掉")
+        // 沒有人點它，播完要自己關
+        let closed: Bool = waitUntil(timeout: 12) { self.idQuery("pull-moment").count == 0 }
+        XCTAssertTrue(closed, "拔蘿蔔動畫沒有自己關掉")
+        // 真的記成去過了：下一站卡最上面多一列「剛去過」
+        see("next-just")
         shot("拔完之後")
 
         // 下一站卡上的附近還有什麼（半頁），一樣在今日

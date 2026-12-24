@@ -13,9 +13,65 @@ final class StopQCUITests: SceneUITestCase {
         return "StopQC-" + method
     }
 
-    /// 捲到真的點得到的輸入框，點下去打字
+    /* ---------- 記一筆那張半頁裡的找和捲 ----------
+       共用的 see、bring 用 firstMatch 問「在不在」。半頁疊在一站頁上、鍵盤又開著時，雲端機器問一次平均十幾秒，
+       超過 30 秒 XCTest 就判這條失敗（2026-12-24，45f86d2）。同一個時候整批抓（count、allElementsBoundByIndex）
+       平均兩秒多，所以半頁裡的都用下面這幾個；半頁沒有分頁列和開一趟那一條，也不去找。 */
+
+    /// 等半頁裡那個識別碼出現
+    @discardableResult
+    private func seeInSheet(_ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let query: XCUIElementQuery = idQuery(id)
+        let there: Bool = waitUntil(timeout: 15) { query.count > 0 }
+        XCTAssertTrue(there, "半頁裡沒看到識別碼 \(id)", file: file, line: line)
+        return query.element(boundBy: 0)
+    }
+
+    /// 半頁裡看得到、不會被蓋住的最下緣：螢幕、提示條、鍵盤
+    private func sheetBottom() -> CGFloat {
+        var limit: CGFloat = app.frame.maxY - 34
+        if let notice = idQuery("notice-bar").allElementsBoundByIndex.first, notice.exists {
+            let box: CGRect = notice.frame
+            if placed(box) { limit = min(limit, box.minY - 8) }
+        }
+        let keyboard: XCUIElement = app.keyboards.firstMatch
+        if keyboard.exists && !keyboard.frame.isEmpty {
+            limit = min(limit, keyboard.frame.minY - 8)
+        }
+        return limit
+    }
+
+    /// 半頁裡捲到整個看得到，捲法跟共用的 bring 一樣
+    @discardableResult
+    private func bringInSheet(_ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let element: XCUIElement = seeInSheet(id, file: file, line: line)
+        var lost: Int = 0
+        for _ in 0..<16 {
+            let before: CGRect = element.frame
+            if !placed(before) {
+                lost += 1
+                if lost <= 5 {
+                    drag(0.66, 0.3)
+                } else {
+                    drag(0.3, 0.62)
+                }
+                continue
+            }
+            if before.minY < 64 {
+                drag(0.3, 0.62)
+            } else if before.maxY > sheetBottom() {
+                drag(0.66, 0.3)
+            } else {
+                break
+            }
+            if element.frame == before { break }
+        }
+        return element
+    }
+
+    /// 半頁裡捲到真的點得到的輸入框，點下去打字
     private func enter(_ id: String, _ text: String, file: StaticString = #filePath, line: UInt = #line) {
-        bring(id, file: file, line: line)
+        bringInSheet(id, file: file, line: line)
         let field: XCUIElement = fieldById(id)
         XCTAssertTrue(field.isHittable, "點不到輸入框 \(id)", file: file, line: line)
         field.tap()
@@ -88,7 +144,7 @@ final class StopQCUITests: SceneUITestCase {
         XCTAssertTrue(line.label.contains("記一筆"), "花的那一列沒有寫記一筆：\(line.label)")
         shot("在這裡花的-一列")
         line.tap()
-        see("stop-spend-amount")
+        seeInSheet("stop-spend-amount")
         // 記一筆一打開，金額那一格就在打字，不用再點一下
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8), "記一筆打開了，鍵盤沒有自己出來")
         pause()
@@ -98,30 +154,29 @@ final class StopQCUITests: SceneUITestCase {
 
         enter("stop-spend-amount", "12000")
         enter("stop-spend-note", "門票")
-        tapId("stop-spend-add")
+        bringInSheet("stop-spend-add").tap()
         pause()
-        XCTAssertTrue(spendRows().firstMatch.waitForExistence(timeout: 8), "記了一筆，列表沒有出現")
+        XCTAssertTrue(waitUntil(timeout: 8) { self.spendRows().count > 0 }, "記了一筆，列表沒有出現")
         XCTAssertEqual(spendRows().count, 1)
         XCTAssertTrue(anyElements(containing: "₩ 12,000").count > 0, "記的那一筆沒有寫韓元金額")
         shot("在這裡花的-記了韓元")
 
         // 換台幣再記一筆：合計分開寫，不把台幣當韓元加
-        bring("stop-spend-cur")
+        bringInSheet("stop-spend-cur")
         app.buttons["台幣"].firstMatch.tap()
         enter("stop-spend-amount", "300")
-        tapId("stop-spend-add")
+        bringInSheet("stop-spend-add").tap()
         pause()
         XCTAssertEqual(spendRows().count, 2, "記了台幣那一筆，列表沒有變兩筆")
         XCTAssertTrue(anyElements(containing: "₩ 12,000 和 NT$ 300").count > 0, "合計沒有把韓元和台幣分開寫")
         shot("在這裡花的-韓元和台幣")
 
         // 點那一筆右邊的「刪掉」，按復原回來
-        let row: XCUIElement = spendRows().firstMatch
-        let rowId: String = row.identifier
-        tapId(rowId)
+        let rowId: String = spendRows().element(boundBy: 0).identifier
+        bringInSheet(rowId).tap()
         pause()
         XCTAssertEqual(spendRows().count, 1, "點了刪掉，那一筆還在")
-        see("notice-undo").tap()
+        seeInSheet("notice-undo").tap()
         pause()
         XCTAssertEqual(spendRows().count, 2, "按了復原，那一筆沒有回來")
         shot("在這裡花的-復原之後")
