@@ -29,6 +29,11 @@ on:
         type: boolean
         required: false
         default: false
+      runner:
+        description: "用哪種 macOS 機器。Intel 排不到時換 macos-15（arm64，也有 Xcode 26）"
+        type: string
+        required: false
+        default: "macos-26-intel"
 
 permissions:
   contents: read
@@ -36,7 +41,7 @@ permissions:
 # 手動只跑部分 UI 測試（only_testing 有填）跟推送觸發的整輪分開排，不會互相取消。
 # 錄影的用固定名字：一次點很多條測試時，整串名字塞進來會太長，整輪直接失敗
 concurrency:
-  group: ios-check-${{ github.ref }}-${{ inputs.record && 'record' || inputs.only_testing || 'all' }}-${{ inputs.reduce_motion && 'still' || 'motion' }}
+  group: ios-check-${{ github.ref }}-${{ inputs.record && 'record' || inputs.only_testing || 'all' }}-${{ inputs.reduce_motion && 'still' || 'motion' }}-${{ inputs.runner || 'macos-26-intel' }}
   cancel-in-progress: true
 
 jobs:
@@ -63,7 +68,7 @@ jobs:
   ui-check:
     name: 編譯與模擬器截圖（macOS）
     # 2026-12-23 改用 Intel，arm64 那批常排好幾小時還被放棄
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 180  # QC-0013 這趟頁改成每天連續排，元件變多，UI 測試從 35 分鐘拉長到 70 分鐘上下
     steps:
       - uses: actions/checkout@v4
