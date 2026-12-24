@@ -24,11 +24,7 @@ struct StopLockRow: View {
             Toggle(isOn: locked) {
                 HStack(spacing: T.Space.s3) {
                     if inCard {
-                        Image(systemName: "lock")
-                            .font(T.TypeScale.body.font)
-                            .foregroundStyle(C.textPrimary)
-                            .frame(width: T.Space.s6)
-                            .accessibilityHidden(true)
+                        MenuRowIcon("lock")
                     }
                     VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
                         DomyText("鎖住，重排時不動它", .body)

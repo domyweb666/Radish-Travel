@@ -12,7 +12,7 @@ final class SceneLinkUITests: SceneUITestCase {
         openAddSheet(2)
         // 讀得到店名和位置，但要點了才算
         see("add-link-spot")
-        XCTAssertFalse(byId("add-go").exists, "還沒點之前不該自動加進去")
+        XCTAssertFalse(isThere("add-go"), "還沒點之前不該自動加進去")
         XCTAssertTrue(byId("add-link-spot").label.contains("Leeum Museum of Art"), "店名沒有從網址讀出來")
         pause()
         shot("貼連結-是這裡嗎")

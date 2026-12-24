@@ -48,8 +48,8 @@ final class TodayPageUITests: SceneUITestCase {
     /// 等半頁收完，再按主畫面提示條的復原。半頁裡也有一條提示條，收到一半時按會按到那一條
     private func undoOnPage(file: StaticString = #filePath, line: UInt = #line) {
         let closed: Bool = waitUntil(timeout: 10) {
-            !self.byId("stop-menu-when").exists && !self.byId("stop-drop-once").exists
-                && !self.byId("pull-moment").exists
+            !self.isThere("stop-menu-when") && !self.isThere("stop-drop-once")
+                && !self.isThere("pull-moment")
         }
         XCTAssertTrue(closed, "半頁、拔蘿蔔那一下沒有收起來", file: file, line: line)
         pause()
@@ -64,7 +64,7 @@ final class TodayPageUITests: SceneUITestCase {
         openTab("today")
         let focus: String = see("today-focus").label
         XCTAssertTrue(focus.contains("天出發"), "標題下面沒有寫還有幾天出發：\(focus)")
-        XCTAssertFalse(byId("today-date").exists, "出發前那一行改叫 today-focus，不該還有 today-date")
+        XCTAssertFalse(isThere("today-date"), "出發前那一行改叫 today-focus，不該還有 today-date")
         let step: String = see("today-next-step").label
         XCTAssertTrue(step.hasPrefix("訂「"), "場景有還沒訂的站，下一件應該是要先訂的站：\(step)")
         let when: String = see("today-next-when").label
@@ -127,11 +127,11 @@ final class TodayPageUITests: SceneUITestCase {
         XCTAssertTrue(when.contains("台灣時間"), "開賣時間要寫明是台灣時間：\(when)")
         let source: String = see("today-next-source").label
         XCTAssertTrue(source.hasPrefix("看過官方頁"), "昌德宮的開賣是看過官方頁的：\(source)")
-        XCTAssertFalse(byId("today-next-remind").exists, "提醒沒開，不能先講開賣前會提醒你")
+        XCTAssertFalse(isThere("today-next-remind"), "提醒沒開，不能先講開賣前會提醒你")
         see("today-remind-on")
         let how: String = see("today-next-how").label
         XCTAssertTrue(how.contains("怎麼訂"), "有怎麼訂的資料，那顆要寫看要怎麼訂：\(how)")
-        XCTAssertFalse(byId("today-open-check").exists, "下一件是要先訂的站，不該是到準備看")
+        XCTAssertFalse(isThere("today-open-check"), "下一件是要先訂的站，不該是到準備看")
         pause()
         shot("出發前-提醒沒開")
     }
@@ -143,7 +143,7 @@ final class TodayPageUITests: SceneUITestCase {
         see("today-next-step")
         let line: String = see("today-next-remind").label
         XCTAssertTrue(line.contains("前會提醒你"), "提醒開著，要講開賣前會提醒你：\(line)")
-        XCTAssertFalse(byId("today-remind-on").exists, "提醒已經開了，不該還有到時候提醒我")
+        XCTAssertFalse(isThere("today-remind-on"), "提醒已經開了，不該還有到時候提醒我")
         pause()
         shot("出發前-提醒開著")
     }
@@ -154,8 +154,8 @@ final class TodayPageUITests: SceneUITestCase {
         openTab("today")
         let idle: String = see("today-idle").label
         XCTAssertTrue(idle.contains("今天沒有要做的"), "都辦好了那一句的字不對：\(idle)")
-        XCTAssertFalse(byId("today-next-step").exists, "一件都沒有了，不該還有下一件要辦的")
-        XCTAssertFalse(byId("today-later").exists, "一件都沒有了，不該還有之後")
+        XCTAssertFalse(isThere("today-next-step"), "一件都沒有了，不該還有下一件要辦的")
+        XCTAssertFalse(isThere("today-later"), "一件都沒有了，不該還有之後")
         bring("today-trip")
         pause()
         shot("出發前-都辦好了")
@@ -188,7 +188,7 @@ final class TodayPageUITests: SceneUITestCase {
         see("today-next-step")
         XCTAssertEqual(see("today-next-when").label, "出發前", "東京算不出日期，哪天只寫出發前")
         for id in ["today-next-source", "today-next-remind", "today-remind-on", "today-next-how", "today-card-due"] {
-            XCTAssertFalse(byId(id).exists, "東京的今日不該有 \(id)")
+            XCTAssertFalse(isThere(id), "東京的今日不該有 \(id)")
         }
         pause()
         shot("東京-出發前")
@@ -224,7 +224,7 @@ final class TodayPageUITests: SceneUITestCase {
         openTab("today")
         let before: String = see("next-detail").label
         XCTAssertTrue(before.contains("廣藏市場"), "場景的下一站應該是廣藏市場：\(before)")
-        XCTAssertFalse(byId("next-skip").exists, "下一站卡右上的這站不去換成「⋯」了")
+        XCTAssertFalse(isThere("next-skip"), "下一站卡右上的這站不去換成「⋯」了")
         tapId("next-more")
         see("stop-menu-when")
         pause()
@@ -254,7 +254,7 @@ final class TodayPageUITests: SceneUITestCase {
         let before: String = see("next-detail").label
         tapId("next-pull")
         see("pull-moment", timeout: 8)
-        let closed: Bool = waitUntil(timeout: 12) { !self.byId("pull-moment").exists }
+        let closed: Bool = waitUntil(timeout: 12) { !self.isThere("pull-moment") }
         XCTAssertTrue(closed, "拔蘿蔔那一下沒有自己關掉")
         let moved: Bool = waitUntil(timeout: 8) { self.nextLabel() != before }
         XCTAssertTrue(moved, "拔起來了，下一站卡還是同一站：\(nextLabel())")
@@ -296,7 +296,7 @@ final class TodayPageUITests: SceneUITestCase {
         pause()
         shot("記一筆-記了")
         tapButton("關閉")
-        let closed: Bool = waitUntil(timeout: 8) { !self.byId("stop-spend-amount").exists }
+        let closed: Bool = waitUntil(timeout: 8) { !self.isThere("stop-spend-amount") }
         XCTAssertTrue(closed, "按了關閉，記一筆的半頁還在")
         see("next-spend")
         XCTAssertTrue(tabButton("today").isSelected, "記完應該還在今日")
@@ -308,7 +308,7 @@ final class TodayPageUITests: SceneUITestCase {
         openTab("today")
         tapId("next-spend")
         see("spend-krw")
-        XCTAssertFalse(byId("stop-spend-amount").exists, "今天沒有站，不該開記在某一站的半頁")
+        XCTAssertFalse(isThere("stop-spend-amount"), "今天沒有站，不該開記在某一站的半頁")
         pause()
         shot("今天沒有站-花費頁")
         goBack()
@@ -332,7 +332,7 @@ final class TodayPageUITests: SceneUITestCase {
         let ready: XCUIElement = bring("next-ready")
         XCTAssertTrue(ready.label.contains("13:30"), "下一站卡沒有寫記的時間：\(ready.label)")
         XCTAssertTrue(ready.label.contains("自己記的"), "記的時間要講是自己記的：\(ready.label)")
-        XCTAssertFalse(byId("next-book").exists, "標訂好了，還寫要先訂")
+        XCTAssertFalse(isThere("next-book"), "標訂好了，還寫要先訂")
         pause()
         shot("下一站-訂好了和時間")
     }
@@ -342,7 +342,7 @@ final class TodayPageUITests: SceneUITestCase {
         openScene("tokyo-day")
         openTab("today")
         let spend: XCUIElement = bring("next-spend")
-        XCTAssertFalse(byId("next-nearby").exists, "東京沒有附近還有什麼")
+        XCTAssertFalse(isThere("next-nearby"), "東京沒有附近還有什麼")
         if placed(spend.frame) {
             XCTAssertGreaterThan(spend.frame.width, app.frame.width * 0.6, "只剩記一筆一顆，要佔整排")
         }
@@ -350,7 +350,7 @@ final class TodayPageUITests: SceneUITestCase {
         shot("東京-旅途中")
         tapId("next-more")
         see("stop-menu-when")
-        XCTAssertFalse(byId("stop-menu-swap").exists, "東京沒有別的可以換，不該有換一個")
+        XCTAssertFalse(isThere("stop-menu-swap"), "東京沒有別的可以換，不該有換一個")
         pause()
         shot("東京-改這一站")
         tapButton("關閉")

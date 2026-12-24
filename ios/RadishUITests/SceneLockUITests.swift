@@ -10,7 +10,7 @@ final class SceneLockUITests: SceneUITestCase {
         tapId("stop-row-p10")
         see("stop-title")
         // 2026-12-24（介面重新規劃片 7）：鎖住的開關不在一站頁上了，在右上角「⋯」打開的改這一站半頁裡（stop-menu-lock）
-        XCTAssertFalse(byId("stop-lock").exists, "一站頁上不該再有鎖住的開關")
+        XCTAssertFalse(isThere("stop-lock"), "一站頁上不該再有鎖住的開關")
         openStopMenu()
         bring("stop-menu-lock", inSheet: true)
         let toggle: XCUIElement = app.switches["stop-menu-lock"].firstMatch
@@ -34,7 +34,7 @@ final class SceneLockUITests: SceneUITestCase {
         shot("調整這天-重排這一天")
         tapId("day-replan", inSheet: true)
         see("notice-undo")
-        XCTAssertTrue(waitUntil(timeout: 10) { !self.byId("day-sheet-when").exists }, "重排好了，調整這天的半頁沒有收掉")
+        XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("day-sheet-when") }, "重排好了，調整這天的半頁沒有收掉")
         pause()
         XCTAssertTrue(byId("stop-row-p10").exists, "鎖住的站不見了")
         let both: Bool = byId("stop-row-p28").exists && byId("stop-row-p29").exists

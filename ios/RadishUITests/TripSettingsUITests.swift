@@ -51,7 +51,7 @@ final class TripSettingsUITests: SceneUITestCase {
     /// 在表單半頁按存起來，等半頁收掉
     private func saveSheet(file: StaticString = #filePath, line: UInt = #line) {
         tapId("settings-save", inSheet: true, file: file, line: line)
-        let gone: Bool = waitUntil(timeout: 10) { !self.byId("settings-save").exists }
+        let gone: Bool = waitUntil(timeout: 10) { !self.isThere("settings-save") }
         XCTAssertTrue(gone, "按了存起來，半頁沒有收掉", file: file, line: line)
         pause(0.6)
     }
@@ -60,8 +60,8 @@ final class TripSettingsUITests: SceneUITestCase {
     private func seeStartAgain(file: StaticString = #filePath, line: UInt = #line) {
         seeStartStep(1, file: file, line: line)
         XCTAssertTrue(tabButton("trip").isSelected, "收起來之後，不在這趟分頁", file: file, line: line)
-        XCTAssertFalse(byId("set-archive").exists, "收起來之後，還停在這趟的設定", file: file, line: line)
-        XCTAssertFalse(byId("open-settings").exists, "沒有這趟，不該還有這趟的設定", file: file, line: line)
+        XCTAssertFalse(isThere("set-archive"), "收起來之後，還停在這趟的設定", file: file, line: line)
+        XCTAssertFalse(isThere("open-settings"), "沒有這趟，不該還有這趟的設定", file: file, line: line)
     }
 
     /* ---------- 五列各開自己那一段 ---------- */
@@ -96,7 +96,7 @@ final class TripSettingsUITests: SceneUITestCase {
             seeSheetTitle(row.title)
             for id in row.inside { see(id) }
             for id in row.outside {
-                XCTAssertFalse(byId(id).exists, "\(row.title)那一段不該有 \(id)")
+                XCTAssertFalse(isThere(id), "\(row.title)那一段不該有 \(id)")
             }
             pause()
             shot("\(row.id)-\(row.title)")
@@ -105,7 +105,7 @@ final class TripSettingsUITests: SceneUITestCase {
         // 只是打開看：沒有多一步復原
         goBack()
         toTop()
-        XCTAssertFalse(byId("trip-undo").exists, "什麼都沒改，不該有復原")
+        XCTAssertFalse(isThere("trip-undo"), "什麼都沒改，不該有復原")
     }
 
     /* ---------- 改了、復原 ---------- */
@@ -203,7 +203,7 @@ final class TripSettingsUITests: SceneUITestCase {
         row.tap()
         var failed: Bool = false
         waitUntil(timeout: 20) { () -> Bool in
-            failed = self.byId("notice-bar").exists
+            failed = self.isThere("notice-bar")
             return failed || !self.byId("set-backup").isHittable
         }
         XCTAssertFalse(failed, "備份檔沒有做成")
@@ -229,7 +229,7 @@ final class TripSettingsUITests: SceneUITestCase {
         undo.tap()
         see("open-settings")
         see("day-tab-5")
-        let back: Bool = waitUntil(timeout: 8) { !self.byId("start-bar").exists }
+        let back: Bool = waitUntil(timeout: 8) { !self.isThere("start-bar") }
         XCTAssertTrue(back, "復原了，還停在開一趟")
         seeTitle("首爾 5 天")
         shot("復原")
@@ -260,13 +260,13 @@ final class TripSettingsUITests: SceneUITestCase {
         for id in ["set-row-look", "set-row-dates", "set-row-stay", "set-row-people", "set-share", "set-archive"] {
             see(id)
         }
-        XCTAssertFalse(byId("set-row-style").exists, "東京不挑地方，不該有想怎麼玩")
+        XCTAssertFalse(isThere("set-row-style"), "東京不挑地方，不該有想怎麼玩")
         XCTAssertEqual(byId("set-row-stay").label, "住的地方", "東京沒填住宿，右邊不該寫哪一帶")
         pause()
         shot("東京")
         tapId("set-row-stay")
         see("people-2")
-        XCTAssertFalse(byId("base-C").exists, "東京沒有哪一帶可以選")
+        XCTAssertFalse(isThere("base-C"), "東京沒有哪一帶可以選")
         pause()
         shot("東京-住的地方")
     }
@@ -274,16 +274,16 @@ final class TripSettingsUITests: SceneUITestCase {
     /// 回來後沒有在這天加一站，順路清單改從這裡看、拿掉；不給排進第幾天
     func test09回來後_順路清單在這裡() {
         openScene("pool-done")
-        XCTAssertFalse(byId("day-add-1").exists, "已經回來了，不該有在這天加一站")
+        XCTAssertFalse(isThere("day-add-1"), "已經回來了，不該有在這天加一站")
         openTripSettings()
-        XCTAssertFalse(byId("set-paste").exists, "已經回來了，不該有貼上行程")
+        XCTAssertFalse(isThere("set-paste"), "已經回來了，不該有貼上行程")
         see("set-pool")
         bring("pool-remove-2")
-        XCTAssertFalse(byId("pool-plan-0").exists, "已經回來了，不該有排進第幾天")
+        XCTAssertFalse(isThere("pool-plan-0"), "已經回來了，不該有排進第幾天")
         pause()
         shot("回來後-順路清單")
         tapId("pool-remove-0")
-        let shorter: Bool = waitUntil(timeout: 8) { !self.byId("pool-remove-2").exists }
+        let shorter: Bool = waitUntil(timeout: 8) { !self.isThere("pool-remove-2") }
         XCTAssertTrue(shorter, "拿掉一個，清單沒有變短")
         pause()
         shot("回來後-拿掉一個")
@@ -303,7 +303,7 @@ final class TripSettingsUITests: SceneUITestCase {
         // 旅途中打開會自己把天數捲到頂，等它捲完
         pause(2)
         openTripSettings()
-        XCTAssertFalse(byId("set-pool").exists, "還沒回來，順路清單在加一站半頁，不該放在這趟的設定")
+        XCTAssertFalse(isThere("set-pool"), "還沒回來，順路清單在加一站半頁，不該放在這趟的設定")
         goBack()
         openAddSheet(3)
         XCTAssertTrue(see("pool-plan-0").label.contains("排進第 3 天"), byId("pool-plan-0").label)
@@ -315,7 +315,7 @@ final class TripSettingsUITests: SceneUITestCase {
         field.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8), "點了打字框，鍵盤沒有出來")
         field.typeText("a")
-        let hidden: Bool = waitUntil(timeout: 8) { !self.byId("pool-remove-0").exists }
+        let hidden: Bool = waitUntil(timeout: 8) { !self.isThere("pool-remove-0") }
         XCTAssertTrue(hidden, "開始打字了，順路清單還在")
         shot("打了字")
         fieldById("add-name").typeText(XCUIKeyboardKey.delete.rawValue)
@@ -326,13 +326,13 @@ final class TripSettingsUITests: SceneUITestCase {
 
     func test11到處都沒有更多() {
         openScene("plan")
-        XCTAssertFalse(byId("open-more").exists, "這趟分頁還有更多")
+        XCTAssertFalse(isThere("open-more"), "這趟分頁還有更多")
         openTripSettings()
-        XCTAssertFalse(byId("open-more").exists, "這趟的設定還有更多")
+        XCTAssertFalse(isThere("open-more"), "這趟的設定還有更多")
         for key in ["today", "guide", "ask", "me"] {
             openTab(key)
             pause()
-            XCTAssertFalse(byId("open-more").exists, "\(key) 分頁還有更多")
+            XCTAssertFalse(isThere("open-more"), "\(key) 分頁還有更多")
         }
     }
 

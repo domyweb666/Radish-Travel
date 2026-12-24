@@ -57,7 +57,7 @@ final class SceneMoveUITests: SceneUITestCase {
         see("move-go")
         // 下面那一塊一直都在（還沒選的時候寫這一站現在在哪）；右上角有關閉，下面不另外放取消
         see("move-summary")
-        XCTAssertFalse(byId("move-cancel").exists, "移站半頁下面還有取消")
+        XCTAssertFalse(isThere("move-cancel"), "移站半頁下面還有取消")
         pause()
         shot("移到別的時段")
         for index in 1...2 {
@@ -79,7 +79,7 @@ final class SceneMoveUITests: SceneUITestCase {
         // 半頁開著超過 0.8 秒，提示條才在半頁裡出現
         pause(2)
         shot("加一站-順路清單-拿掉之後的提示條")
-        XCTAssertFalse(byId("pool-remove-2").exists, "拿掉一個，清單沒有變短")
+        XCTAssertFalse(isThere("pool-remove-2"), "拿掉一個，清單沒有變短")
         see("notice-undo").tap()
         see("pool-remove-2")
         pause()
@@ -88,7 +88,7 @@ final class SceneMoveUITests: SceneUITestCase {
         tapId("pool-plan-0", inSheet: true)
         pause(2)
         shot("加一站-順路清單-排進這一天之後的提示條")
-        XCTAssertFalse(byId("pool-remove-2").exists, "排進這一天之後，清單沒有變短")
+        XCTAssertFalse(isThere("pool-remove-2"), "排進這一天之後，清單沒有變短")
         see("notice-undo").tap()
         see("pool-remove-2")
         pause()

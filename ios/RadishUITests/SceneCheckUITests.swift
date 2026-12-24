@@ -66,7 +66,7 @@ final class SceneCheckUITests: SceneUITestCase {
         let fold: XCUIElement = bring("check-before-fold")
         XCTAssertTrue(fold.label.contains("要辦的"), "旅途中出發前的事沒有收成一行：\(fold.label)")
         XCTAssertFalse(fold.label.contains("／"), "收起來的那一行不該有計數")
-        XCTAssertFalse(byId("check-c1").exists, "旅途中入境卡還攤著")
+        XCTAssertFalse(isThere("check-c1"), "旅途中入境卡還攤著")
 
         // 點圓圈：標訂好了，提示條可以復原
         let mark: XCUIElement = bring("book-mark-p6")

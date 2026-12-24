@@ -35,7 +35,7 @@ final class PrepHomeUITests: SceneUITestCase {
             XCTAssertGreaterThan(box.minY, last, "\(id) 排的位置不對", file: file, line: line)
             last = box.minY
         }
-        XCTAssertFalse(byId("guide-parts").exists, "上面那排四段切換應該拿掉了", file: file, line: line)
+        XCTAssertFalse(isThere("guide-parts"), "上面那排四段切換應該拿掉了", file: file, line: line)
     }
 
     /// 準備最上層不數還有幾件、不寫做了幾成（產品鐵則：不做成癮機制）
@@ -100,7 +100,7 @@ final class PrepHomeUITests: SceneUITestCase {
         openPrep()
         let head: String = see("prep-head").label
         XCTAssertTrue(head.contains("旅途中第 1 天"), "標題下面沒有寫旅途中第幾天：\(head)")
-        XCTAssertFalse(byId("check-next").exists, "出發之後不該還有先辦這幾件")
+        XCTAssertFalse(isThere("check-next"), "出發之後不該還有先辦這幾件")
         seeRows()
         pause()
         shot("旅途中")
@@ -111,7 +111,7 @@ final class PrepHomeUITests: SceneUITestCase {
         openPrep()
         let head: String = see("prep-head").label
         XCTAssertTrue(head.contains("已經回來了"), "標題下面沒有照實寫回來了：\(head)")
-        XCTAssertFalse(byId("check-next").exists, "回來之後不該還有先辦這幾件")
+        XCTAssertFalse(isThere("check-next"), "回來之後不該還有先辦這幾件")
         seeRows()
         // 場景全部打勾了：行李箱那一列只寫放進幾件，不寫總數
         let bag: String = byId("prep-row-bag").label
@@ -141,10 +141,10 @@ final class PrepHomeUITests: SceneUITestCase {
         openScene("start")
         openPrep()
         see("prep-start")
-        XCTAssertFalse(byId("prep-head").exists, "沒有這趟，不該寫還有幾天")
-        XCTAssertFalse(byId("check-next").exists, "沒有這趟，不該有先辦這幾件")
+        XCTAssertFalse(isThere("prep-head"), "沒有這趟，不該寫還有幾天")
+        XCTAssertFalse(isThere("check-next"), "沒有這趟，不該有先辦這幾件")
         for id in ["prep-row-bag", "prep-row-errands", "prep-row-cost"] {
-            XCTAssertFalse(byId(id).exists, "沒有這趟，不該有 \(id)")
+            XCTAssertFalse(isThere(id), "沒有這趟，不該有 \(id)")
         }
         see("prep-row-notes")
         see("prep-row-back")
@@ -202,7 +202,7 @@ final class PrepHomeUITests: SceneUITestCase {
         openGuide("花費")
         see("spend-krw")
         openPrep()
-        let isOut: Bool = waitUntil(timeout: 8) { !self.byId("spend-krw").exists }
+        let isOut: Bool = waitUntil(timeout: 8) { !self.isThere("spend-krw") }
         XCTAssertTrue(isOut, "在花費那一頁再點一次準備分頁，沒有退回最上層")
         see("prep-head")
     }
@@ -287,9 +287,9 @@ final class PrepHomeUITests: SceneUITestCase {
         tapId(markId)
         waitMark(markId, "辦好了", "點了圓圈沒有打勾")
         shot("換下一件-提示條還在")
-        let noticeGone: Bool = waitUntil(timeout: 25) { !self.byId("notice-bar").exists }
+        let noticeGone: Bool = waitUntil(timeout: 25) { !self.isThere("notice-bar") }
         XCTAssertTrue(noticeGone, "提示條沒有自己收掉")
-        let rowGone: Bool = waitUntil(timeout: 8) { !self.byId(markId).exists }
+        let rowGone: Bool = waitUntil(timeout: 8) { !self.isThere(markId) }
         XCTAssertTrue(rowGone, "提示條收掉了，辦好的那一件還留在先辦這幾件")
         // 後面還有事：整塊還在，換成別件
         XCTAssertTrue(marks(markHead).firstMatch.waitForExistence(timeout: 5), "辦好一件之後，先辦這幾件整塊不見了")
@@ -306,7 +306,7 @@ final class PrepHomeUITests: SceneUITestCase {
         tapId("today-open-back")
         seeTitle("回程和退稅")
         see("back-refund")
-        XCTAssertFalse(byId("back-no-pack").exists, "首爾有整理好的資料，不該說沒有")
+        XCTAssertFalse(isThere("back-no-pack"), "首爾有整理好的資料，不該說沒有")
         pause()
         shot("最後一天-回程和退稅")
         bring("back-refund")

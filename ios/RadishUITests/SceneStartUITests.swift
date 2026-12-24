@@ -10,7 +10,7 @@ final class SceneStartUITests: SceneUITestCase {
     func test05剛排好那張卡() {
         openScene("plan")
         see("day-head-1")
-        XCTAssertFalse(byId("planned-card").exists, "看一天的時候不放剛排好那張卡")
+        XCTAssertFalse(isThere("planned-card"), "看一天的時候不放剛排好那張卡")
         showAllDays()
         see("planned-card")
         let title: String = see("planned-title").label
@@ -65,7 +65,7 @@ final class SceneStartUITests: SceneUITestCase {
         shot("沒接AI排出來的")
         let wish: XCUIElement = bring("planned-wish")
         XCTAssertTrue(wish.label.contains("先存著"), wish.label)
-        XCTAssertFalse(byId("planned-send").exists, "沒接 AI、手機也聽不懂那句，不該叫他去送")
+        XCTAssertFalse(isThere("planned-send"), "沒接 AI、手機也聽不懂那句，不該叫他去送")
         shot("沒接AI排出來的-剛排好那張卡")
         // 改條件在這趟的設定（2026-12-24 片 5 拿掉「回去改條件」）：剛剛選的日期、到離、住哪、幾個人都帶著
         openTripSettings()

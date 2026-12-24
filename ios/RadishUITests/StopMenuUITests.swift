@@ -21,10 +21,18 @@ final class StopMenuUITests: SceneUITestCase {
         pause(0.6)
     }
 
-    /// 等那個識別碼不見
+    /// 等那個識別碼不見。先停一下讓半頁收完再問：正在收的時候問，慢的機器一次要十幾秒
     private func waitGone(_ id: String, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
-        let gone: Bool = waitUntil(timeout: 10) { !self.byId(id).exists }
+        pause()
+        let gone: Bool = waitUntil(timeout: 10) { !self.isThere(id) }
         XCTAssertTrue(gone, message, file: file, line: line)
+    }
+
+    /// 按改這一站半頁裡會換成另一張半頁的那一列：舊的收掉、新的升起來，中間先不問畫面，再等新的那張的 next 出來
+    private func openNext(_ id: String, _ next: String, file: StaticString = #filePath, line: UInt = #line) {
+        tapId(id, inSheet: true, file: file, line: line)
+        pause(2)
+        see(next, file: file, line: line)
     }
 
     /// 等那一列念的字有（或沒有）這一段
@@ -97,10 +105,9 @@ final class StopMenuUITests: SceneUITestCase {
         openRowMenu("p10")
         let when: String = byId("stop-menu-when").label
         XCTAssertTrue(when.contains("第 2 天") && when.contains("下午"), "沒有寫這一站排在哪：\(when)")
-        XCTAssertFalse(byId("stop-menu-book").exists, "不用先訂的站，不該有訂好了那一列")
+        XCTAssertFalse(isThere("stop-menu-book"), "不用先訂的站，不該有訂好了那一列")
         shot("改這一站-一般")
-        tapId("stop-menu-swap", inSheet: true)
-        see("stop-swap-confirm")
+        openNext("stop-menu-swap", "stop-swap-confirm")
         pause()
         let rule: NSPredicate = NSPredicate(format: "identifier MATCHES %@", "stop-swap-p[0-9]+[a-z]?")
         let card: XCUIElement = app.descendants(matching: .any).matching(rule).firstMatch
@@ -121,8 +128,7 @@ final class StopMenuUITests: SceneUITestCase {
     func test02從列上移到別天_復原() {
         openDayTwo("lock")
         openRowMenu("p10")
-        tapId("stop-menu-move", inSheet: true)
-        see("move-go")
+        openNext("stop-menu-move", "move-go")
         pause()
         pickMoveCell("move-3-am")
         shot("改這一站-移到第 3 天上午")
@@ -154,8 +160,7 @@ final class StopMenuUITests: SceneUITestCase {
     func test04從列上這站不去_復原() {
         openDayTwo("lock")
         openRowMenu("p10")
-        tapId("stop-menu-drop", inSheet: true)
-        see("stop-drop-once")
+        openNext("stop-menu-drop", "stop-drop-once")
         pause()
         shot("改這一站-這站不去")
         tapId("stop-drop-cancel", inSheet: true)
@@ -164,7 +169,7 @@ final class StopMenuUITests: SceneUITestCase {
         pause()
 
         openRowMenu("p10")
-        tapId("stop-menu-drop", inSheet: true)
+        openNext("stop-menu-drop", "stop-drop-once")
         tapId("stop-drop-once", inSheet: true)
         waitGone("stop-drop-once", "選了只是這次不想，半頁沒有收掉")
         waitGone("stop-row-p10", "這站不去之後，清單還有它")
@@ -186,7 +191,7 @@ final class StopMenuUITests: SceneUITestCase {
         shot("改這一站-自己加的")
         tapId("stop-menu-drop", inSheet: true)
         waitGone("stop-menu-when", "自己加的站按了不去，半頁沒有收掉")
-        XCTAssertFalse(byId("stop-drop-once").exists, "自己加的站不該再問只這次還是以後")
+        XCTAssertFalse(isThere("stop-drop-once"), "自己加的站不該再問只這次還是以後")
         waitGone("stop-row-\(id)", "自己加的站按了不去，清單還有它")
         undoFromTitle()
         see("stop-row-\(id)")
@@ -212,8 +217,7 @@ final class StopMenuUITests: SceneUITestCase {
         pause()
         shot("改這一站-標訂好了")
 
-        tapId("stop-menu-book", inSheet: true)
-        see("book-time-save")
+        openNext("stop-menu-book", "book-time-save")
         pause()
         shot("訂的時間-空的")
         // 用數字的錯法：鍵盤一開就是數字那一面
@@ -258,10 +262,10 @@ final class StopMenuUITests: SceneUITestCase {
         pause()
         shot("改這一站-長按開的")
         closeSheetAndWait()
-        XCTAssertFalse(byId("stop-title").exists, "長按放開，不該推進一站頁")
+        XCTAssertFalse(isThere("stop-title"), "長按放開，不該推進一站頁")
         tapId("stop-row-p10")
         see("stop-title")
-        XCTAssertFalse(byId("stop-menu-when").exists, "輕點那一列，不該開改這一站")
+        XCTAssertFalse(isThere("stop-menu-when"), "輕點那一列，不該開改這一站")
     }
 
     /// 沒有整理好資料的城市沒有別的可以換，其他照樣能改
@@ -275,7 +279,7 @@ final class StopMenuUITests: SceneUITestCase {
         for id in ["stop-menu-move", "stop-menu-lock", "stop-menu-drop"] {
             see(id)
         }
-        XCTAssertFalse(byId("stop-menu-swap").exists, "東京沒有別的可以換，不該有換一個")
+        XCTAssertFalse(isThere("stop-menu-swap"), "東京沒有別的可以換，不該有換一個")
         shot("改這一站-東京")
         closeSheetAndWait()
     }
@@ -285,11 +289,11 @@ final class StopMenuUITests: SceneUITestCase {
         openDayTwo("lock")
         toTop()
         see("open-settings")
-        XCTAssertFalse(byId("trip-undo").exists, "還沒改過，不該有復原")
+        XCTAssertFalse(isThere("trip-undo"), "還沒改過，不該有復原")
         lockFromRow("p10")
         see("trip-undo")
         openRowMenu("p29")
-        tapId("stop-menu-drop", inSheet: true)
+        openNext("stop-menu-drop", "stop-drop-once")
         tapId("stop-drop-once", inSheet: true)
         waitGone("stop-row-p29", "這站不去之後，清單還有它")
         toTop()

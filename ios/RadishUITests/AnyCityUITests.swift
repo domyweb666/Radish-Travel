@@ -40,7 +40,7 @@ final class AnyCityUITests: SceneUITestCase {
         XCTAssertTrue(row.label.contains("日本"), "第二行要寫國家：\(row.label)")
         if shots { shot("去哪個城市-找到東京") }
         row.tap()
-        let closed: Bool = waitUntil(timeout: 10) { !self.byId("city-search").exists }
+        let closed: Bool = waitUntil(timeout: 10) { !self.isThere("city-search") }
         XCTAssertTrue(closed, "選了城市，搜尋的半頁沒有收掉")
         let note: XCUIElement = see("city-note")
         XCTAssertTrue(note.label.contains("還沒有整理好的資料"), note.label)
@@ -74,7 +74,7 @@ final class AnyCityUITests: SceneUITestCase {
 
     private func closeSheet(_ id: String) {
         tapButton("關閉")
-        let closed: Bool = waitUntil(timeout: 10) { !self.byId(id).exists }
+        let closed: Bool = waitUntil(timeout: 10) { !self.isThere(id) }
         XCTAssertTrue(closed, "按了關閉，半頁沒有收掉")
     }
 
@@ -110,7 +110,7 @@ final class AnyCityUITests: SceneUITestCase {
         // 2026-12-24 起「去哪」是一整列（識別碼沿用 city-other），上面寫現在選的城市
         let city: String = see("city-other").label
         XCTAssertTrue(city.contains("首爾"), "沒動過，去哪那一列要寫首爾：\(city)")
-        XCTAssertFalse(byId("city-note").exists, "首爾不該說沒有資料")
+        XCTAssertFalse(isThere("city-note"), "首爾不該說沒有資料")
         pause()
         shot("開一趟-沒動過就是首爾")
         // 首爾三步：fillStart 走到第三步（選牌），一張都不選，直接排
@@ -137,9 +137,9 @@ final class AnyCityUITests: SceneUITestCase {
         // 東京只有兩步：fillStart 停在第二步，那裡就是「開一趟」。住哪一帶在第二步、想怎麼玩在第三步，到了第二步才查得出有沒有
         fillStart(from: 3, to: 5, picks: ["arrive-am", "leave-pm", "people-2"])
         see("start-step-2")
-        XCTAssertFalse(byId("base-C").exists, "東京不問住哪一帶")
-        XCTAssertFalse(byId("start-wish").exists, "東京不問想怎麼玩")
-        XCTAssertFalse(byId("start-next").exists, "東京的第二步就是最後一步，不該還有下一步")
+        XCTAssertFalse(isThere("base-C"), "東京不問住哪一帶")
+        XCTAssertFalse(isThere("start-wish"), "東京不問想怎麼玩")
+        XCTAssertFalse(isThere("start-next"), "東京的第二步就是最後一步，不該還有下一步")
         let go: XCUIElement = see("start-go")
         XCTAssertTrue(go.label.contains("開一趟"), go.label)
         XCTAssertTrue(go.isEnabled, "必填的都填了，開一趟還是不能按")
@@ -150,8 +150,8 @@ final class AnyCityUITests: SceneUITestCase {
         seeText("開好了，從加一站開始", timeout: 6)
         shot("東京-剛開好")
         see("day-tab-3")
-        XCTAssertFalse(byId("day-tab-4").exists, "只有三天")
-        XCTAssertFalse(byId("planned-card").exists, "沒有排東西，剛排好那張卡不該出現")
+        XCTAssertFalse(isThere("day-tab-4"), "只有三天")
+        XCTAssertFalse(isThere("planned-card"), "沒有排東西，剛排好那張卡不該出現")
         XCTAssertTrue(app.staticTexts.matching(named("東京 3 天")).firstMatch.exists, "標題不是東京 3 天")
         for d in 1...3 {
             tapId("day-tab-\(d)")
@@ -191,14 +191,14 @@ final class AnyCityUITests: SceneUITestCase {
         see("settings-save")
         XCTAssertTrue(
             anyElements(containing: "要去別的城市，開新的一趟。").firstMatch.exists, "改日期那張要講換城市要開新的一趟")
-        XCTAssertFalse(byId("city-other").exists, "排好的這趟不能換城市")
+        XCTAssertFalse(isThere("city-other"), "排好的這趟不能換城市")
         scan("這趟的設定-日期")
         tapDay(dayISO(3), inSheet: true)
         tapDay(dayISO(6), inSheet: true)
         bring("settings-regen", inSheet: true)
         tapId("settings-save", inSheet: true)
         // 存完半頁收掉，人還在這趟的設定那一頁
-        XCTAssertTrue(waitUntil(timeout: 10) { !self.byId("settings-save").exists }, "存了，半頁沒有收掉")
+        XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("settings-save") }, "存了，半頁沒有收掉")
         pause()
         goBack()
         see("day-tab-4", timeout: 15)
@@ -213,10 +213,10 @@ final class AnyCityUITests: SceneUITestCase {
 
         // 復原：三天，站在原本的位置
         undoFromTitle()
-        XCTAssertTrue(waitUntil(timeout: 10) { !self.byId("day-tab-4").exists }, "復原之後還是四天")
+        XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("day-tab-4") }, "復原之後還是四天")
         tapId("day-tab-2")
         XCTAssertTrue(hasStop("測試拉麵店"), "復原之後那一站不見了")
-        XCTAssertFalse(byId("day-blank-2-pm").exists, "那一站要回到第 2 天下午")
+        XCTAssertFalse(isThere("day-blank-2-pm"), "那一站要回到第 2 天下午")
         shot("東京-復原")
     }
 
@@ -250,7 +250,7 @@ final class AnyCityUITests: SceneUITestCase {
         tapId("day-tab-2")
         see("day-head-2")
         scan("這趟", drags: 2)
-        XCTAssertFalse(byId("day-nearby-2").exists, "東京沒有附近還有什麼")
+        XCTAssertFalse(isThere("day-nearby-2"), "東京沒有附近還有什麼")
         toTop()
         tapId("day-tab-all")
         see("all-day-1")
@@ -259,13 +259,13 @@ final class AnyCityUITests: SceneUITestCase {
 
         // 調整這天：沒有室內點的資料，也沒有哪一版可以換
         openDaySheet(2)
-        XCTAssertFalse(byId("day-rain").exists, "東京沒有下雨換室內")
-        XCTAssertFalse(byId("trip-shuffle").exists, "東京從空白開始，沒有整趟換一版")
+        XCTAssertFalse(isThere("day-rain"), "東京沒有下雨換室內")
+        XCTAssertFalse(isThere("trip-shuffle"), "東京從空白開始，沒有整趟換一版")
         scan("調整這天")
         closeSheet("day-sheet-when")
         pause()
         openTripSettings()
-        XCTAssertFalse(byId("set-row-style").exists, "東京不問想怎麼玩，這趟的設定不該有那一列")
+        XCTAssertFalse(isThere("set-row-style"), "東京不問想怎麼玩，這趟的設定不該有那一列")
         scan("這趟的設定", drags: 1)
         tapId("set-share")
         see("share-text")
@@ -293,7 +293,7 @@ final class AnyCityUITests: SceneUITestCase {
         // 回程和退稅是從韓國回來的，東京直說沒有，不放韓國的退稅單
         openGuide("回程")
         see("back-no-pack")
-        XCTAssertFalse(byId("back-refund").exists, "東京不該有韓國的退稅單")
+        XCTAssertFalse(isThere("back-refund"), "東京不該有韓國的退稅單")
         openGuide("須知")
         let blank: XCUIElement = anyElements(containing: "還沒有整理好的資料").firstMatch
         XCTAssertTrue(blank.waitForExistence(timeout: 10), "須知要直說這裡還沒有整理好的資料")
@@ -334,12 +334,12 @@ final class AnyCityUITests: SceneUITestCase {
         see("stop-title")
         // 淺草寺排在今天：找路在第一屏「今天這站」那一塊
         see("apple-route")
-        XCTAssertFalse(byId("stop-naver").exists, "東京不用 Naver 找路")
+        XCTAssertFalse(isThere("stop-naver"), "東京不用 Naver 找路")
         scan("一站頁", drags: 2)
         // 片 7：第二層也有找路，一樣是 Apple 地圖，也不該有首爾才有的字
         openStopDetail()
         see("apple-route")
-        XCTAssertFalse(byId("stop-naver").exists, "東京不用 Naver 找路（第二層）")
+        XCTAssertFalse(isThere("stop-naver"), "東京不用 Naver 找路（第二層）")
         scan("一站頁-第二層", drags: 1)
     }
 
@@ -357,9 +357,9 @@ final class AnyCityUITests: SceneUITestCase {
         XCTAssertTrue(app.staticTexts.matching(named("東京 3 天")).firstMatch.waitForExistence(timeout: 10), "標題不是東京 3 天")
         tapId("day-tab-2")
         XCTAssertTrue(hasStop("淺草寺", 10), "東京第 2 天沒看到淺草寺")
-        XCTAssertFalse(byId("stop-row-p28").exists, "首爾的站跑到東京")
-        XCTAssertFalse(byId("stop-row-p29").exists, "首爾的站跑到東京")
-        XCTAssertFalse(byId("day-nearby-2").exists, "東京沒有附近還有什麼")
+        XCTAssertFalse(isThere("stop-row-p28"), "首爾的站跑到東京")
+        XCTAssertFalse(isThere("stop-row-p29"), "首爾的站跑到東京")
+        XCTAssertFalse(isThere("day-nearby-2"), "東京沒有附近還有什麼")
         noSeoul("這趟")
     }
 
@@ -413,10 +413,10 @@ final class AnyCityUITests: SceneUITestCase {
         startNext(to: 2)
         // 東京只有兩步：第二步就是「開一趟」，不問住哪一帶，也沒有牌可以選
         see("start-go")
-        XCTAssertFalse(byId("start-next").exists, "東京的第二步就是最後一步")
-        XCTAssertFalse(byId("base-C").exists, "東京不問住哪一帶")
-        XCTAssertFalse(byId("card-keep").exists, "東京沒有整理好的資料，沒有牌可以選")
-        XCTAssertFalse(byId("card-grid").exists, "東京不選牌，不該有格子表")
+        XCTAssertFalse(isThere("start-next"), "東京的第二步就是最後一步")
+        XCTAssertFalse(isThere("base-C"), "東京不問住哪一帶")
+        XCTAssertFalse(isThere("card-keep"), "東京沒有整理好的資料，沒有牌可以選")
+        XCTAssertFalse(isThere("card-grid"), "東京不選牌，不該有格子表")
 
         tapId("stay-pick")
         see("stay-name")
@@ -436,10 +436,10 @@ final class AnyCityUITests: SceneUITestCase {
         tapId("city-other")
         see("city-search")
         tapId("city-seoul", inSheet: true)
-        let closed: Bool = waitUntil(timeout: 10) { !self.byId("city-search").exists }
+        let closed: Bool = waitUntil(timeout: 10) { !self.isThere("city-search") }
         XCTAssertTrue(closed, "點了首爾，搜尋的半頁沒有收掉")
         XCTAssertTrue(see("city-other").label.contains("首爾"), "去哪那一列要換回首爾")
-        XCTAssertFalse(byId("city-note").exists, "換回首爾，不該還說沒有資料")
+        XCTAssertFalse(isThere("city-note"), "換回首爾，不該還說沒有資料")
         XCTAssertTrue(see("trip-range").label.contains("共 3 天"), "換城市不該動到選好的日期")
         pause()
         shot("換回首爾")
@@ -447,7 +447,7 @@ final class AnyCityUITests: SceneUITestCase {
         startNext(to: 2)
         see("base-C")
         XCTAssertTrue(byId("start-next").exists, "首爾的第二步後面還有一步")
-        XCTAssertFalse(byId("stay-remove").exists, "換了城市，住處要清掉")
+        XCTAssertFalse(isThere("stay-remove"), "換了城市，住處要清掉")
         startNext(to: 3)
         see("card-keep")
         see("card-grid")
@@ -457,9 +457,9 @@ final class AnyCityUITests: SceneUITestCase {
         pickTokyo(shots: false)
         startNext(to: 2)
         XCTAssertTrue(byId("stay-pick").waitForExistence(timeout: 5))
-        XCTAssertFalse(byId("stay-remove").exists, "再換回東京，住處也不該回來")
-        XCTAssertFalse(byId("start-next").exists, "換回東京，第二步又是最後一步")
-        XCTAssertFalse(byId("card-keep").exists, "換回東京，首爾發過的牌不該留在畫面上")
+        XCTAssertFalse(isThere("stay-remove"), "再換回東京，住處也不該回來")
+        XCTAssertFalse(isThere("start-next"), "換回東京，第二步又是最後一步")
+        XCTAssertFalse(isThere("card-keep"), "換回東京，首爾發過的牌不該留在畫面上")
     }
 
     /// 東京兩步走完（2026-12-24 片 6）：第二步先幫忙選好到離和人數，按鈕直接是「開一趟」，沒有「不選了，直接排」
@@ -483,12 +483,12 @@ final class AnyCityUITests: SceneUITestCase {
             see(id)
         }
         see("stay-pick")
-        XCTAssertFalse(byId("base-none").exists, "東京不問住哪一帶")
+        XCTAssertFalse(isThere("base-none"), "東京不問住哪一帶")
         let go: XCUIElement = see("start-go")
         XCTAssertTrue(go.label.contains("開一趟"), go.label)
-        XCTAssertFalse(byId("start-next").exists, "東京的第二步就是最後一步")
-        XCTAssertFalse(byId("start-skip").exists, "東京沒有選牌那一步，沒有東西可以不選")
-        XCTAssertFalse(byId("start-step-3").exists, "東京沒有第三步")
+        XCTAssertFalse(isThere("start-next"), "東京的第二步就是最後一步")
+        XCTAssertFalse(isThere("start-skip"), "東京沒有選牌那一步，沒有東西可以不選")
+        XCTAssertFalse(isThere("start-step-3"), "東京沒有第三步")
         pause()
         shot("東京-第二步就是開一趟")
         // 回上一步：日期還在
@@ -500,8 +500,8 @@ final class AnyCityUITests: SceneUITestCase {
         see("day-tab-1", timeout: 20)
         seeText("開好了，從加一站開始", timeout: 6)
         see("day-tab-3")
-        XCTAssertFalse(byId("day-tab-4").exists, "只有三天")
-        XCTAssertFalse(byId("planned-card").exists, "沒有排東西，剛排好那張卡不該出現")
+        XCTAssertFalse(isThere("day-tab-4"), "只有三天")
+        XCTAssertFalse(isThere("planned-card"), "沒有排東西，剛排好那張卡不該出現")
         shot("東京-兩步開好了")
     }
 

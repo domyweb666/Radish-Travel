@@ -54,8 +54,8 @@ final class StartStepsUITests: SceneUITestCase {
     private func seePlanned(file: StaticString = #filePath, line: UInt = #line) {
         see("day-tab-1", timeout: 20, file: file, line: line)
         see("day-tab-5", file: file, line: line)
-        XCTAssertFalse(byId("day-tab-6").exists, "應該只有 5 天", file: file, line: line)
-        let gone: Bool = waitUntil(timeout: 5) { !self.byId("start-bar").exists }
+        XCTAssertFalse(isThere("day-tab-6"), "應該只有 5 天", file: file, line: line)
+        let gone: Bool = waitUntil(timeout: 5) { !self.isThere("start-bar") }
         XCTAssertTrue(gone, "排好了，開一趟釘在下面那一條還在", file: file, line: line)
     }
 
@@ -67,9 +67,9 @@ final class StartStepsUITests: SceneUITestCase {
         XCTAssertTrue(see("start-title").label.contains("哪幾天"), byId("start-title").label)
         XCTAssertTrue(see("start-note").label.contains("三題"), byId("start-note").label)
         XCTAssertTrue(see("city-other").label.contains("首爾"), byId("city-other").label)
-        XCTAssertFalse(byId("start-back").exists, "第一步沒有返回")
-        XCTAssertFalse(byId("start-go").exists, "第一步不該有幫我排")
-        XCTAssertFalse(byId("start-missing").exists, "還沒按下一步，不該先講還沒選什麼")
+        XCTAssertFalse(isThere("start-back"), "第一步沒有返回")
+        XCTAssertFalse(isThere("start-go"), "第一步不該有幫我排")
+        XCTAssertFalse(isThere("start-missing"), "還沒按下一步，不該先講還沒選什麼")
         pickDates()
         pause()
         shot("第一步-選好日期")
@@ -84,17 +84,17 @@ final class StartStepsUITests: SceneUITestCase {
         XCTAssertTrue(see("people-guess").label.contains("先幫你選的"), byId("people-guess").label)
         XCTAssertTrue(see("base-note").label.contains("先當作住"), byId("base-note").label)
         XCTAssertTrue(byId("start-next").exists, "首爾的第二步後面還有一步")
-        XCTAssertFalse(byId("start-go").exists, "首爾的第二步還不能排")
-        XCTAssertFalse(byId("card-keep").exists, "選牌在第三步")
+        XCTAssertFalse(isThere("start-go"), "首爾的第二步還不能排")
+        XCTAssertFalse(isThere("card-keep"), "選牌在第三步")
         pause()
         shot("第二步-先幫你選的")
         // 自己點過那一題，旁邊那句就收掉；沒點的那一題還寫著
         tapId("arrive-am")
-        let gone: Bool = waitUntil(timeout: 5) { !self.byId("arrive-guess").exists }
+        let gone: Bool = waitUntil(timeout: 5) { !self.isThere("arrive-guess") }
         XCTAssertTrue(gone, "自己選了幾點到，「先幫你選下午」還在")
         XCTAssertTrue(byId("leave-guess").exists, "幾點走沒動過，「先幫你選下午」不該不見")
         tapId("base-C")
-        XCTAssertFalse(byId("start-missing").exists, "都有答案，不該講還沒選什麼")
+        XCTAssertFalse(isThere("start-missing"), "都有答案，不該講還沒選什麼")
         pause()
         shot("第二步-自己改了兩題")
 
@@ -106,13 +106,13 @@ final class StartStepsUITests: SceneUITestCase {
             see(id)
         }
         for id in ["kind-solo", "pace-mid", "lean-local"] {
-            XCTAssertFalse(byId(id).exists, "選牌版不問 \(id)")
+            XCTAssertFalse(isThere(id), "選牌版不問 \(id)")
         }
-        XCTAssertFalse(byId("start-settings").exists, "第一趟不放「先去改平常的我」")
-        XCTAssertFalse(byId("start-wanted").exists, "下次再來是空的，不該講會先排")
-        XCTAssertFalse(byId("arrive-am").exists, "幾點到在第二步")
-        XCTAssertFalse(byId("start-next").exists, "第三步是最後一步")
-        XCTAssertFalse(byId("start-go").exists, "牌還沒選完，不該先放幫我排")
+        XCTAssertFalse(isThere("start-settings"), "第一趟不放「先去改平常的我」")
+        XCTAssertFalse(isThere("start-wanted"), "下次再來是空的，不該講會先排")
+        XCTAssertFalse(isThere("arrive-am"), "幾點到在第二步")
+        XCTAssertFalse(isThere("start-next"), "第三步是最後一步")
+        XCTAssertFalse(isThere("start-go"), "牌還沒選完，不該先放幫我排")
         for id in ["card-keep", "card-redeal", "start-skip"] {
             barAboveTabs(id)
         }
@@ -128,7 +128,7 @@ final class StartStepsUITests: SceneUITestCase {
         // 2026-12-24 片 5：出發前剛排好的首爾停在「整趟」，不是第 1 天
         XCTAssertTrue(byId("day-tab-all").isSelected, "剛排好要停在整趟")
         see("all-day-1")
-        XCTAssertFalse(byId("day-head-1").exists, "停在整趟，不該還排著第 1 天的清單")
+        XCTAssertFalse(isThere("day-head-1"), "停在整趟，不該還排著第 1 天的清單")
         pause()
         shot("三步走完-排好了")
     }
@@ -150,19 +150,19 @@ final class StartStepsUITests: SceneUITestCase {
         startBack(to: 2)
         chosen(basics, "回到第二步")
         startBack(to: 1)
-        XCTAssertFalse(byId("start-back").exists, "第一步沒有返回")
+        XCTAssertFalse(isThere("start-back"), "第一步沒有返回")
         let range: String = see("trip-range").label
         XCTAssertTrue(range.contains("共 5 天"), "回到第一步，日期不見了：\(range)")
-        XCTAssertFalse(byId("start-missing").exists, "日期還在，不該講還沒選")
+        XCTAssertFalse(isThere("start-missing"), "日期還在，不該講還沒選")
         pause()
         shot("回到第一步-日期還在")
 
         // 再前進：到離、住哪、幾個人都還選著，自己選的不寫先幫你選
         startNext(to: 2)
         chosen(basics, "再前進到第二步")
-        XCTAssertFalse(byId("arrive-guess").exists, "自己選的幾點到，不該寫先幫你選下午")
-        XCTAssertFalse(byId("leave-guess").exists, "自己選的幾點走，不該寫先幫你選下午")
-        XCTAssertFalse(byId("people-guess").exists, "自己選的人數，不該寫先幫你選的")
+        XCTAssertFalse(isThere("arrive-guess"), "自己選的幾點到，不該寫先幫你選下午")
+        XCTAssertFalse(isThere("leave-guess"), "自己選的幾點走，不該寫先幫你選下午")
+        XCTAssertFalse(isThere("people-guess"), "自己選的人數，不該寫先幫你選的")
         pause()
         shot("再前進-第二步還選著")
         startNext(to: 3)
@@ -207,9 +207,9 @@ final class StartStepsUITests: SceneUITestCase {
         chosen(["people-2"], "第二步先幫忙選的")
         startNext(to: 3)
         XCTAssertTrue(see("start-title").label.contains("想怎麼玩"), byId("start-title").label)
-        XCTAssertFalse(byId("card-keep").exists, "帶了 -uitest-no-cards，不該是選牌")
+        XCTAssertFalse(isThere("card-keep"), "帶了 -uitest-no-cards，不該是選牌")
         chosen(["pace-mid", "lean-local"], "第一趟沒動過的步調和吃")
-        XCTAssertFalse(byId("kind-note").exists, "第一趟還沒有哪一套平常的我可以講")
+        XCTAssertFalse(isThere("kind-note"), "第一趟還沒有哪一套平常的我可以講")
         barAboveTabs("start-go")
         barAboveTabs("start-skip")
         let style: [String] = ["kind-family", "pace-slow", "lean-street"]
@@ -225,11 +225,11 @@ final class StartStepsUITests: SceneUITestCase {
         chosen(["people-4"], "選了親子遊")
         see("people-guess")
         tapId("people-2")
-        let gone: Bool = waitUntil(timeout: 5) { !self.byId("people-guess").exists }
+        let gone: Bool = waitUntil(timeout: 5) { !self.isThere("people-guess") }
         XCTAssertTrue(gone, "自己選了人數，「先幫你選的」還在")
         startNext(to: 3)
         chosen(style, "回上一步再前進")
-        XCTAssertFalse(byId("kind-people").exists, "人數自己選過了，第三步不該還說先幫你選")
+        XCTAssertFalse(isThere("kind-people"), "人數自己選過了，第三步不該還說先幫你選")
         let skip: XCUIElement = see("start-skip")
         XCTAssertTrue(skip.label.contains("都不選"), skip.label)
         tapStartBar("start-skip")
@@ -242,10 +242,10 @@ final class StartStepsUITests: SceneUITestCase {
     func test05下次再來的站第三步講會先排() {
         openScene("start-wanted")
         seeStartStep(1)
-        XCTAssertFalse(byId("start-wanted").exists, "那一句在第三步，第一步不講")
+        XCTAssertFalse(isThere("start-wanted"), "那一句在第三步，第一步不講")
         pickDates()
         startNext(to: 2)
-        XCTAssertFalse(byId("start-wanted").exists, "那一句在第三步，第二步不講")
+        XCTAssertFalse(isThere("start-wanted"), "那一句在第三步，第二步不講")
         startNext(to: 3)
         // 識別碼掛在整張卡上，卡裡的字才有 label：連字一起認
         let rule: NSPredicate = NSPredicate(
@@ -291,8 +291,8 @@ final class StartStepsUITests: SceneUITestCase {
         pickDates()
         startNext(to: 2)
         startNext(to: 3)
-        XCTAssertFalse(byId("pace-mid").exists, "平常的我設過了，不該再問步調")
-        XCTAssertFalse(byId("lean-local").exists, "平常的我設過了，不該再問吃")
+        XCTAssertFalse(isThere("pace-mid"), "平常的我設過了，不該再問步調")
+        XCTAssertFalse(isThere("lean-local"), "平常的我設過了，不該再問吃")
         XCTAssertTrue(see("start-note").label.contains("平常的我"), byId("start-note").label)
         XCTAssertTrue(see("kind-note").label.contains("個人遊"), byId("kind-note").label)
         see("start-settings")

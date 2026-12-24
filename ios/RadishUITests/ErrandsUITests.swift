@@ -45,8 +45,8 @@ final class ErrandsUITests: SceneUITestCase {
         see("errand-what")
         pause()
         XCTAssertEqual(rows().count, 0)
-        XCTAssertFalse(byId("errand-qty").exists, "加一樣不該問幾個")
-        XCTAssertFalse(byId("errand-note").exists, "加一樣不該問備註")
+        XCTAssertFalse(isThere("errand-qty"), "加一樣不該問幾個")
+        XCTAssertFalse(isThere("errand-note"), "加一樣不該問備註")
         shot("代購-空的")
 
         // 先寫誰託的，買什麼打完按完成就加進去

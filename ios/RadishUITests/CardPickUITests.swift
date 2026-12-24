@@ -133,7 +133,7 @@ final class CardPickUITests: SceneUITestCase {
     /// 等這幾張牌都不見。換手的時候舊的在淡出，不能邊等邊叫 hand()：數到一半牌不見了會記一條失敗
     private func waitGone(_ cards: [String], file: StaticString = #filePath, line: UInt = #line) {
         let gone: Bool = waitUntil(timeout: 10) {
-            cards.allSatisfy { (id: String) -> Bool in !self.byId(id).exists }
+            cards.allSatisfy { (id: String) -> Bool in !self.isThere(id) }
         }
         XCTAssertTrue(gone, "還看得到上一手的牌：\(cards)", file: file, line: line)
         pause()
@@ -156,8 +156,8 @@ final class CardPickUITests: SceneUITestCase {
     private func seePlanned(_ days: Int, file: StaticString = #filePath, line: UInt = #line) {
         see("day-tab-1", timeout: 20, file: file, line: line)
         see("day-tab-\(days)", file: file, line: line)
-        XCTAssertFalse(byId("day-tab-\(days + 1)").exists, "應該只有 \(days) 天", file: file, line: line)
-        let gone: Bool = waitUntil(timeout: 5) { !self.byId("start-bar").exists }
+        XCTAssertFalse(isThere("day-tab-\(days + 1)"), "應該只有 \(days) 天", file: file, line: line)
+        let gone: Bool = waitUntil(timeout: 5) { !self.isThere("start-bar") }
         XCTAssertTrue(gone, "排好了，開一趟釘在下面那一條還在", file: file, line: line)
     }
 
@@ -171,7 +171,7 @@ final class CardPickUITests: SceneUITestCase {
                 XCTFail("留了「\(one.name)」，格子表上沒有", file: file, line: line)
                 continue
             }
-            if !byId("day-head-\(spot.day)").exists {
+            if !isThere("day-head-\(spot.day)") {
                 showDay(spot.day, file: file, line: line)
             }
             // 站的列念「上午，景福宮，…」。近郊的用掉整個白天，排在上午那一格
@@ -193,7 +193,7 @@ final class CardPickUITests: SceneUITestCase {
         for round in 1...5 {
             seeRound(round)
             XCTAssertEqual(keptNames(), kept.map { (x: (id: String, name: String)) -> String in x.name }, "格子表沒有跟著填")
-            XCTAssertFalse(byId("start-go").exists, "還沒選完，不該有幫我排")
+            XCTAssertFalse(isThere("start-go"), "還沒選完，不該有幫我排")
             shot("第\(round)輪")
             if round == 5 {
                 XCTAssertTrue(see("start-aside").label.contains("最後一輪"), byId("start-aside").label)
@@ -207,7 +207,7 @@ final class CardPickUITests: SceneUITestCase {
         XCTAssertTrue(go.label.contains("幫我排"), go.label)
         barAboveTabs("start-go")
         for id in ["card-keep", "card-redeal", "start-skip", "start-aside", "card-info"] {
-            XCTAssertFalse(byId(id).exists, "五輪選完了，不該還有 \(id)")
+            XCTAssertFalse(isThere(id), "五輪選完了，不該還有 \(id)")
         }
         let spots: [Spot] = grid()
         XCTAssertEqual(spots.count, 5, byId("card-grid").label)
@@ -235,7 +235,7 @@ final class CardPickUITests: SceneUITestCase {
         let second: [String] = hand()
         XCTAssertFalse(second.isEmpty, "換三張之後沒有牌")
         XCTAssertTrue(Set<String>(first).isDisjoint(with: second), "換掉的又發出來：\(first)、\(second)")
-        XCTAssertFalse(byId("card-redeal").exists, "一輪只能換一次")
+        XCTAssertFalse(isThere("card-redeal"), "一輪只能換一次")
         XCTAssertEqual(keptNames(), [], "換牌不算留")
         shot("換過三張")
 
@@ -253,9 +253,9 @@ final class CardPickUITests: SceneUITestCase {
         mustBeThere(kept, spots)
         // 換掉的那三張這趟先不排
         for day in 1...5 {
-            if !byId("day-head-\(day)").exists { showDay(day) }
+            if !isThere("day-head-\(day)") { showDay(day) }
             for card in first {
-                XCTAssertFalse(byId("stop-row-\(placeId(card))").exists, "換掉的 \(card) 又排進第 \(day) 天")
+                XCTAssertFalse(isThere("stop-row-\(placeId(card))"), "換掉的 \(card) 又排進第 \(day) 天")
             }
         }
     }
@@ -313,7 +313,7 @@ final class CardPickUITests: SceneUITestCase {
         startNext(to: 3)
         seeRound(3)
         XCTAssertEqual(keptNames(), names, "改了日期，留的不見了")
-        XCTAssertFalse(byId("card-out").exists, "多一天，留的不該排不進去")
+        XCTAssertFalse(isThere("card-out"), "多一天，留的不該排不進去")
         pause()
         shot("改成六天-留的還在")
         let spots: [Spot] = grid()
@@ -356,7 +356,7 @@ final class CardPickUITests: SceneUITestCase {
     func test06選到一半_出發日過了就重新開始() {
         openScene("cards-old")
         seeStartStep(1, timeout: 20)
-        XCTAssertFalse(byId("card-keep").exists, "出發日過了，不該接著選牌")
+        XCTAssertFalse(isThere("card-keep"), "出發日過了，不該接著選牌")
         fillStart(from: 3, to: 7)
         seeRound(1)
         XCTAssertEqual(keptNames(), [], "上次留的跑出來了")

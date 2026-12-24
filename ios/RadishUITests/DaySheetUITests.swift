@@ -52,13 +52,13 @@ final class DaySheetUITests: SceneUITestCase {
 
     /// 等調整這天半頁自己收掉
     private func daySheetGone(file: StaticString = #filePath, line: UInt = #line) {
-        let gone: Bool = waitUntil(timeout: 10) { !self.byId("day-sheet-when").exists }
+        let gone: Bool = waitUntil(timeout: 10) { !self.isThere("day-sheet-when") }
         XCTAssertTrue(gone, "做完了，調整這天半頁沒有收掉", file: file, line: line)
     }
 
     /// 沒有東西可以復原：標題旁邊沒有那一顆
     private func noUndo(_ why: String, file: StaticString = #filePath, line: UInt = #line) {
-        let gone: Bool = waitUntil(timeout: 6) { !self.byId("trip-undo").exists }
+        let gone: Bool = waitUntil(timeout: 6) { !self.isThere("trip-undo") }
         XCTAssertTrue(gone, why, file: file, line: line)
     }
 
@@ -201,9 +201,9 @@ final class DaySheetUITests: SceneUITestCase {
         XCTAssertFalse(byId("day-rain").label.contains("會換掉"), "沒得換，不該寫會換掉幾站")
         tapId("day-rain", inSheet: true)
         seeSaid("這天沒有戶外的站，不用換")
-        XCTAssertFalse(byId("rain-go").exists, "沒得換，不該開確認那一張")
+        XCTAssertFalse(isThere("rain-go"), "沒得換，不該開確認那一張")
         XCTAssertTrue(byId("day-sheet-when").exists, "沒得換，半頁要留著")
-        XCTAssertFalse(byId("notice-undo").exists, "什麼都沒動，提示條不該有復原")
+        XCTAssertFalse(isThere("notice-undo"), "什麼都沒動，提示條不該有復原")
         pause()
         shot("下雨-沒得換")
         closeSheetAndWait()
@@ -226,7 +226,7 @@ final class DaySheetUITests: SceneUITestCase {
         daySheetGone()
         waitStops(["stop-row-p6"], "排輕一點之後，要剩下訂好的昌德宮")
         openDaySheet(2)
-        XCTAssertFalse(byId("day-light").exists, "只剩訂好的那一站，不該還有排輕一點")
+        XCTAssertFalse(isThere("day-light"), "只剩訂好的那一站，不該還有排輕一點")
         pause()
         shot("只剩訂好的")
         closeSheetAndWait()
@@ -241,8 +241,8 @@ final class DaySheetUITests: SceneUITestCase {
         openDaySheet(2)
         see("day-swap-half")
         see("day-replan")
-        XCTAssertFalse(byId("day-rain").exists, "東京沒有室內點的資料，不該有下雨那一列")
-        XCTAssertFalse(byId("trip-shuffle").exists, "東京沒有哪一版可以換，不該有整趟換一版")
+        XCTAssertFalse(isThere("day-rain"), "東京沒有室內點的資料，不該有下雨那一列")
+        XCTAssertFalse(isThere("trip-shuffle"), "東京沒有哪一版可以換，不該有整趟換一版")
         pause()
         shot("東京")
     }
@@ -251,7 +251,7 @@ final class DaySheetUITests: SceneUITestCase {
         openScene("done")
         for d in [1, 5] {
             showDay(d)
-            XCTAssertFalse(byId("day-adjust-\(d)").exists, "已經回來了，第 \(d) 天不該有調整這天")
+            XCTAssertFalse(isThere("day-adjust-\(d)"), "已經回來了，第 \(d) 天不該有調整這天")
         }
         pause()
         shot("回來後")
@@ -264,14 +264,14 @@ final class DaySheetUITests: SceneUITestCase {
         pause(2)
         openDaySheet(2)
         // 有去過的站：整趟重排會把去過的紀錄洗掉，不給換
-        XCTAssertFalse(byId("trip-shuffle").exists, "有去過的站，不該有整趟換一版")
+        XCTAssertFalse(isThere("trip-shuffle"), "有去過的站，不該有整趟換一版")
         pause()
         shot("旅途中的今天")
         closeSheetAndWait()
         showDay(3)
         see("day-adjust-3")
         showDay(1)
-        XCTAssertFalse(byId("day-adjust-1").exists, "第 1 天過了，不該有調整這天")
+        XCTAssertFalse(isThere("day-adjust-1"), "第 1 天過了，不該有調整這天")
         pause()
         shot("旅途中-過去的天")
     }

@@ -6,7 +6,7 @@ import XCTest
 /// 其他 UI 測試不掛更新提示，這裡都要帶 -uitest-updates。
 final class UpdateNoticeUITests: SceneUITestCase {
     private func gone(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
-        let isGone: Bool = waitUntil(timeout: 10) { !byId(id).exists }
+        let isGone: Bool = waitUntil(timeout: 10) { !isThere(id) }
         XCTAssertTrue(isGone, "\(id) 應該收掉了", file: file, line: line)
     }
 
@@ -42,7 +42,7 @@ final class UpdateNoticeUITests: SceneUITestCase {
         launch(reset: false, ["-uitest-updates"])
         seeTabBar(timeout: 40)
         pause(4)
-        XCTAssertFalse(byId("whatsNewTitle").exists, "第二次打開不再出現")
+        XCTAssertFalse(isThere("whatsNewTitle"), "第二次打開不再出現")
     }
 
     /// 全新安裝什麼都不跳；開關預設開著，關掉之後重開還是關著；兩個視窗叫得出來、收得掉
@@ -50,8 +50,8 @@ final class UpdateNoticeUITests: SceneUITestCase {
         launch(reset: true, ["-uitest-updates"])
         seeTabBar(timeout: 40)
         pause(4)
-        XCTAssertFalse(byId("whatsNewTitle").exists, "全新安裝不出現新功能頁")
-        XCTAssertFalse(byId("updatePromptTitle").exists)
+        XCTAssertFalse(isThere("whatsNewTitle"), "全新安裝不出現新功能頁")
+        XCTAssertFalse(isThere("updatePromptTitle"))
 
         openDev()
         bring("me-updates-simulate").tap()

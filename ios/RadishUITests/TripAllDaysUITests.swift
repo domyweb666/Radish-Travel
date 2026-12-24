@@ -30,9 +30,9 @@ final class TripAllDaysUITests: SceneUITestCase {
             XCTAssertGreaterThan(row.frame.minY, last, "第 \(d) 天排的位置不對", file: file, line: line)
             last = row.frame.minY
         }
-        XCTAssertFalse(byId("all-day-\(days + 1)").exists, "多了一天", file: file, line: line)
+        XCTAssertFalse(isThere("all-day-\(days + 1)"), "多了一天", file: file, line: line)
         for id in ["day-head-1", "day-map-1", "day-add-1", "day-adjust-1"] {
-            XCTAssertFalse(byId(id).exists, "整趟這一頁不該有 \(id)", file: file, line: line)
+            XCTAssertFalse(isThere(id), "整趟這一頁不該有 \(id)", file: file, line: line)
         }
     }
 
@@ -71,8 +71,8 @@ final class TripAllDaysUITests: SceneUITestCase {
         tapId("all-day-3")
         see("day-head-3")
         XCTAssertTrue(waitUntil(timeout: 5) { self.byId("day-tab-3").isSelected }, "點了第 3 天那一列，天數沒有標到第 3 天")
-        XCTAssertFalse(byId("all-day-1").exists, "看一天的時候，不該還有整趟的列")
-        XCTAssertFalse(byId("planned-card").exists, "看一天的時候，不放剛排好那張卡")
+        XCTAssertFalse(isThere("all-day-1"), "看一天的時候，不該還有整趟的列")
+        XCTAssertFalse(isThere("planned-card"), "看一天的時候，不放剛排好那張卡")
         pause()
         shot("點了第3天")
     }
@@ -101,7 +101,7 @@ final class TripAllDaysUITests: SceneUITestCase {
     /// 動過之後剛排好那張卡就收掉，復原回到剛排好的樣子又出現；標題那一排有得復原才多一顆
     func test03動過就收掉那張卡_標題旁的復原() {
         openScene("day-adjust")
-        XCTAssertFalse(byId("trip-undo").exists, "還沒動過，不該有復原")
+        XCTAssertFalse(isThere("trip-undo"), "還沒動過，不該有復原")
         besideTitle("open-settings")
         // 卡要先出現過一次，app 才記得住這一版的樣子
         showAllDays()
@@ -118,12 +118,12 @@ final class TripAllDaysUITests: SceneUITestCase {
             byId("trip-undo").frame.midX, byId("open-settings").frame.midX, "復原要在這趟的設定左邊")
         shot("標題旁的復原")
         showAllDays()
-        XCTAssertFalse(byId("planned-card").exists, "動過了，剛排好那張卡要收掉")
+        XCTAssertFalse(isThere("planned-card"), "動過了，剛排好那張卡要收掉")
         seeAllRows(5)
         shot("整趟-平常")
         undoFromTitle()
         see("planned-card")
-        XCTAssertTrue(waitUntil(timeout: 6) { !self.byId("trip-undo").exists }, "退完了，復原還在")
+        XCTAssertTrue(waitUntil(timeout: 6) { !self.isThere("trip-undo") }, "退完了，復原還在")
     }
 
     func test04旅途中的整趟_今天那一列() {
@@ -135,7 +135,7 @@ final class TripAllDaysUITests: SceneUITestCase {
         showAllDays()
         seeAllRows(8)
         XCTAssertTrue(byId("all-day-2").label.contains("今天"), "今天那一列要寫今天：\(byId("all-day-2").label)")
-        XCTAssertFalse(byId("planned-card").exists, "出發之後不該有剛排好那張卡")
+        XCTAssertFalse(isThere("planned-card"), "出發之後不該有剛排好那張卡")
         shot("旅途中")
         showDay(8)
         XCTAssertTrue(byId("day-tab-8").isSelected, "點了第 8 天，天數沒有標到")
@@ -173,7 +173,7 @@ final class TripAllDaysUITests: SceneUITestCase {
         closeSheetAndWait()
         showAllDays()
         seeAllRows(5)
-        XCTAssertFalse(byId("planned-card").exists, "回來後不該有剛排好那張卡")
+        XCTAssertFalse(isThere("planned-card"), "回來後不該有剛排好那張卡")
         // 來不及訂了，不再提
         for d in 1...5 {
             XCTAssertEqual(bookCount(byId("all-day-\(d)").label), 0, byId("all-day-\(d)").label)
@@ -185,7 +185,7 @@ final class TripAllDaysUITests: SceneUITestCase {
     func test07東京空白的天() {
         openScene("tokyo", ["-uitest-places"])
         see("day-head-1")
-        XCTAssertFalse(byId("day-map-1").exists, "空白那天沒有路線，不該有地圖")
+        XCTAssertFalse(isThere("day-map-1"), "空白那天沒有路線，不該有地圖")
         XCTAssertFalse(byId("trip-dates").label.contains("住"), "東京沒有哪一帶：\(byId("trip-dates").label)")
         showDay(2)
         see("day-map-2")
@@ -193,7 +193,7 @@ final class TripAllDaysUITests: SceneUITestCase {
         seeAllRows(3)
         XCTAssertTrue(byId("all-day-1").label.contains("這天沒有排站"), byId("all-day-1").label)
         XCTAssertTrue(byId("all-day-2").label.contains("淺草寺"), byId("all-day-2").label)
-        XCTAssertFalse(byId("planned-card").exists, "東京從空白開始，不該有剛排好那張卡")
+        XCTAssertFalse(isThere("planned-card"), "東京從空白開始，不該有剛排好那張卡")
         shot("東京")
     }
 

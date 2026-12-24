@@ -33,7 +33,7 @@ final class JourneyPrepUITests: SceneUITestCase {
         XCTAssertFalse(line.contains("訂「"), "要先訂的都標訂好了，下一件不該還是要訂的站：\(line)")
         let when: String = see("today-next-when").label
         XCTAssertFalse(when.isEmpty, "下一件要辦的沒有寫哪天")
-        XCTAssertFalse(byId("today-next-how").exists, "下一件不是要先訂的站，不該有看要怎麼訂")
+        XCTAssertFalse(isThere("today-next-how"), "下一件不是要先訂的站，不該有看要怎麼訂")
         pause()
         shot("出發前-今日")
         // 那一件列在準備最上層的先辦這幾件：這顆（到準備看）切到準備分頁，不推進檢查這趟
@@ -76,7 +76,7 @@ final class JourneyPrepUITests: SceneUITestCase {
         openTab("today")
         see("today-focus")
         pause()
-        XCTAssertFalse(byId("today-ready").exists)
+        XCTAssertFalse(isThere("today-ready"))
         shot("抵達那天-都沒打勾")
     }
 
@@ -85,8 +85,8 @@ final class JourneyPrepUITests: SceneUITestCase {
         openScene("ready-next", ["-uitest-hour", "14"])
         openTab("today")
         bring("next-ready")
-        XCTAssertFalse(byId("next-book").exists, "標訂好了，還寫要先訂")
-        XCTAssertFalse(byId("today-ready").exists, "第 2 天還列抵達那天的東西")
+        XCTAssertFalse(isThere("next-book"), "標訂好了，還寫要先訂")
+        XCTAssertFalse(isThere("today-ready"), "第 2 天還列抵達那天的東西")
         pause()
         shot("下一站-訂好了")
     }
@@ -105,8 +105,8 @@ final class JourneyPrepUITests: SceneUITestCase {
         openTab("today")
         see("today-focus")
         pause()
-        XCTAssertFalse(byId("today-ready").exists)
-        XCTAssertFalse(byId("today-home-bag").exists)
+        XCTAssertFalse(isThere("today-ready"))
+        XCTAssertFalse(isThere("today-home-bag"))
         shot("回來後-今日")
     }
 

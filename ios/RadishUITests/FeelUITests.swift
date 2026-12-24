@@ -30,7 +30,7 @@ final class FeelUITests: SceneUITestCase {
     }
 
     private func gone(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
-        let isGone: Bool = waitUntil(timeout: 10) { !byId(id).exists }
+        let isGone: Bool = waitUntil(timeout: 10) { !isThere(id) }
         XCTAssertTrue(isGone, "\(id) 應該收掉了", file: file, line: line)
     }
 

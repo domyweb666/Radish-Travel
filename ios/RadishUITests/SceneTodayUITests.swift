@@ -94,7 +94,7 @@ final class SceneTodayUITests: SceneUITestCase {
         pause()
         shot("今日-出發前不列提醒")
         for id in ["today-reminders", "today-remind-off", "today-remind-open"] {
-            XCTAssertFalse(byId(id).exists, "還沒出發，今日不該再有 \(id)")
+            XCTAssertFalse(isThere(id), "還沒出發，今日不該再有 \(id)")
         }
         openGuide("檢查這趟")
         bring("prep-remind")
@@ -115,7 +115,7 @@ final class SceneTodayUITests: SceneUITestCase {
         XCTAssertTrue(toggle.label.contains("還沒標去過"), "時段已過那一行的字不對：\(toggle.label)")
         pause()
         shot("下午的今日-上午那站收成一行")
-        XCTAssertFalse(byId("next-past-p9").exists, "還沒點開就列出時段已過的站")
+        XCTAssertFalse(isThere("next-past-p9"), "還沒點開就列出時段已過的站")
         toggle.tap()
         let row: XCUIElement = see("next-past-p9")
         XCTAssertTrue(row.label.contains("去了嗎"), "展開那一列的字不對：\(row.label)")

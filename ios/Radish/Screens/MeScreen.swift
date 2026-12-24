@@ -269,7 +269,7 @@ struct MeScreen: View {
         var parts: [String] = []
         switch store.phase {
         case .plan?:
-            parts.append("\(fmtDayFar(trip.start, today: store.today)) 出發")
+            parts.append("\(fmtDayFar(trip.start, today: store.today))出發")
         case .trip(let day)?:
             parts.append("旅途中第 \(day) 天")
         case .done?:

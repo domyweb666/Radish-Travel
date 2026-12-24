@@ -71,12 +71,12 @@ final class SceneStopUITests: SceneUITestCase {
         openScene("checked")
         openPalace()
         shot("核對過的一站")
-        XCTAssertFalse(byId("stop-closed").exists, "有開的日子，不該寫休館")
+        XCTAssertFalse(isThere("stop-closed"), "有開的日子，不該寫休館")
         // 第一屏的開放那一列現在是一列合成的元素，字在它自己的 label
         let open: String = see("stop-open").label
         XCTAssertTrue(open.contains("開放"), "開放那一列沒有寫開放：\(open)")
         // 來源、給司機看在第二層（2026-12-24 片 7）
-        XCTAssertFalse(byId("stop-source").exists, "還沒去的站，來源不該還在第一屏")
+        XCTAssertFalse(isThere("stop-source"), "還沒去的站，來源不該還在第一屏")
         openStopDetail()
         see("stop-open-all")
         bring("stop-source")
@@ -108,7 +108,7 @@ final class SceneStopUITests: SceneUITestCase {
         XCTAssertTrue(has("stop-book-time", 2), "要先訂的卡上沒有填時間那一顆")
         // 看全年的展開鈕、訂之前要知道的那一列拿掉了，內容搬到第二層直接攤開
         for id in ["stop-open-year", "stop-book-more"] {
-            XCTAssertFalse(byId(id).exists, "還沒去的站不該再有 \(id)")
+            XCTAssertFalse(isThere(id), "還沒去的站不該再有 \(id)")
         }
         openStopDetail()
         bring("stop-open-all")
@@ -182,14 +182,14 @@ final class SceneStopUITests: SceneUITestCase {
         see("stop-book")
         let title: String = see("stop-book-title").label
         XCTAssertTrue(title.contains("要先訂"), "卡的標題要寫要先訂：\(title)")
-        XCTAssertFalse(byId("stop-book-open").exists, "沒有核對資料，不該有打開訂票頁")
+        XCTAssertFalse(isThere("stop-book-open"), "沒有核對資料，不該有打開訂票頁")
         // 開放那一列也一定在：沒查到就講要自己查
         let open: String = see("stop-open").label
         XCTAssertTrue(open.contains("還沒查到"), "沒有核對資料，開放那一列要講還沒查到：\(open)")
         // 來源、全年的開放、訂之前要知道的在第二層，沒有核對資料就都不出現
         openStopDetail()
         for id in ["stop-source", "stop-open-all", "stop-book-detail"] {
-            XCTAssertFalse(byId(id).exists, "沒有核對資料，不該出現 \(id)")
+            XCTAssertFalse(isThere(id), "沒有核對資料，不該出現 \(id)")
         }
         bring("stop-show")
         shot("沒有核對資料的要先訂-第二層")

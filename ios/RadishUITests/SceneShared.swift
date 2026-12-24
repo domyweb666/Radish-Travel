@@ -42,14 +42,18 @@ extension SceneUITestCase {
         return idQuery(id).count > 0
     }
 
-    /// 等那個識別碼出現（不管有沒有被捲到畫面外）
+    /// 等那個識別碼出現（不管有沒有被捲到畫面外）。
+    /// 先停 1 秒再問（waitForExistence 本來也是等 1 秒才問第一次），讓換頁、換半頁的動畫先跑；
+    /// 還沒出現的時候用 isThere 問：waitForExistence 用的是 firstMatch，問還不在的東西很慢，
+    /// 換半頁時曾經連續三次超過 30 秒直接判失敗（2026-12-24，StopMenu test02）
     @discardableResult
     func see(
         _ id: String, timeout: TimeInterval = 15, file: StaticString = #filePath, line: UInt = #line
     ) -> XCUIElement {
-        let element: XCUIElement = byId(id)
-        XCTAssertTrue(element.waitForExistence(timeout: timeout), "沒看到識別碼 \(id)", file: file, line: line)
-        return element
+        pause()
+        let found: Bool = waitUntil(timeout: timeout) { self.isThere(id) }
+        XCTAssertTrue(found, "沒看到識別碼 \(id)", file: file, line: line)
+        return byId(id)
     }
 
     /// 讓動畫跑完

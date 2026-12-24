@@ -49,7 +49,7 @@ final class SceneTripUITests: SceneUITestCase {
         see("day-head-1")
         pause(2)
         shot("最上面-天數切換")
-        XCTAssertFalse(byId("talk-input").exists, "這趟分頁最下面不該再有講的那一列")
+        XCTAssertFalse(isThere("talk-input"), "這趟分頁最下面不該再有講的那一列")
         // 這天標題右邊兩顆：地圖、調整這天。日期長、字放大會換到標題正下面，都算貼著標題
         let head: CGRect = see("day-head-1").frame
         for id in ["day-map-1", "day-adjust-1"] {
@@ -59,7 +59,7 @@ final class SceneTripUITests: SceneUITestCase {
         XCTAssertEqual(selectedDay(5), 1, "一打開要標第 1 天")
         XCTAssertTrue(byId("day-tab-all").exists, "天數分頁最前面要有「整趟」那一格")
         XCTAssertFalse(byId("day-tab-all").isSelected, "一打開標的是第 1 天，不是整趟")
-        XCTAssertFalse(byId("day-head-2").exists, "一次只看一天，第 2 天不該排在下面")
+        XCTAssertFalse(isThere("day-head-2"), "一次只看一天，第 2 天不該排在下面")
         // 標題和右上角的這趟的設定同一排
         let title: XCUIElement = app.staticTexts.matching(named("首爾 5 天")).firstMatch
         let settings: XCUIElement = see("open-settings")
@@ -74,14 +74,14 @@ final class SceneTripUITests: SceneUITestCase {
         shot("點了第4天")
         XCTAssertEqual(selectedDay(5), 4, "點了第 4 天，分頁沒有標到第 4 天")
         XCTAssertTrue(see("day-head-4").exists, "點了第 4 天，沒看到第 4 天")
-        XCTAssertFalse(byId("day-head-1").exists, "點了第 4 天，第 1 天還在")
+        XCTAssertFalse(isThere("day-head-1"), "點了第 4 天，第 1 天還在")
         XCTAssertLessThanOrEqual(byId("day-tab-4").frame.minY, tabBefore + 1, "點了天數，那一排反而往下跑")
         // 清單最後一列是下一天，按了換天
         tapId("day-next-4")
         pause(2)
         XCTAssertEqual(selectedDay(5), 5, "按了下一天，分頁沒有標到第 5 天")
         XCTAssertTrue(see("day-head-5").exists, "按了下一天，沒看到第 5 天")
-        XCTAssertFalse(byId("day-next-5").exists, "最後一天不該有下一天那一列")
+        XCTAssertFalse(isThere("day-next-5"), "最後一天不該有下一天那一列")
         shot("按下一天到第5天")
         // 最後一天在路上的時段在站的後面，那一列要排在下面
         let road: XCUIElement = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "在路上")).firstMatch
@@ -95,12 +95,12 @@ final class SceneTripUITests: SceneUITestCase {
         shot("整趟")
         XCTAssertTrue(byId("day-tab-all").isSelected, "點了整趟，那一格沒有標起來")
         XCTAssertNil(selectedDay(5), "看整趟的時候，不該還標著某一天")
-        XCTAssertFalse(byId("day-map-5").exists, "看整趟的時候不放某一天的地圖")
-        XCTAssertFalse(byId("day-add-5").exists, "看整趟的時候不放在這天加一站")
+        XCTAssertFalse(isThere("day-map-5"), "看整趟的時候不放某一天的地圖")
+        XCTAssertFalse(isThere("day-add-5"), "看整趟的時候不放在這天加一站")
         let planned: CGRect = see("planned-card").frame
         XCTAssertGreaterThan(planned.minY, byId("day-tab-all").frame.minY, "剛排好那張卡要在天數切換下面")
         XCTAssertLessThan(planned.minY, byId("all-day-1").frame.minY, "剛排好那張卡要在一天一列的上面")
-        XCTAssertFalse(byId("day-head-5").exists, "看整趟的時候，不該還排著某一天的清單")
+        XCTAssertFalse(isThere("day-head-5"), "看整趟的時候，不該還排著某一天的清單")
         XCTAssertTrue(byId("all-day-5").exists, "整趟要一天一列，少了第 5 天")
         // 點那一列切到那一天
         tapId("all-day-3")
@@ -135,7 +135,7 @@ final class SceneTripUITests: SceneUITestCase {
         let next: XCUIElement = rows.firstMatch
         XCTAssertTrue(next.waitForExistence(timeout: 10), "今天的清單裡，下一站那一列要標「下一站」")
         XCTAssertGreaterThan(next.frame.minY, see("day-head-2").frame.minY, "下一站那一列要在今天那一行下面")
-        XCTAssertFalse(byId("day-nearby-2").exists, "今天的附近在今日分頁，這趟的今天不放")
+        XCTAssertFalse(isThere("day-nearby-2"), "今天的附近在今日分頁，這趟的今天不放")
         // 點地圖開這一天的路線
         openDayMap(2)
         shot("旅途中-點地圖開今天的路線")
@@ -175,7 +175,7 @@ final class SceneTripUITests: SceneUITestCase {
         XCTAssertTrue(has("notice-undo", 6), "照修法移過去之後，提示條上沒有復原")
         pause()
         shot("這天休館-移過去了")
-        XCTAssertFalse(byId("stop-row-p0").exists, "移到別天之後，這天的清單不該還有那一站")
+        XCTAssertFalse(isThere("stop-row-p0"), "移到別天之後，這天的清單不該還有那一站")
         see("notice-undo").tap()
         XCTAssertTrue(has("stop-row-p0", 6), "按了復原，那一站要回到這天")
     }
@@ -185,7 +185,7 @@ final class SceneTripUITests: SceneUITestCase {
     func test53排太滿的那天有一句() {
         openScene("full")
         see("day-head-1")
-        XCTAssertFalse(byId("day-full-1").exists, "第 1 天沒有排太滿，不該有那一句")
+        XCTAssertFalse(isThere("day-full-1"), "第 1 天沒有排太滿，不該有那一句")
         tapDayTab("day-tab-2")
         let line: XCUIElement = see("day-full-2")
         XCTAssertTrue(line.label.contains("3 個主要景點"), line.label)
@@ -210,7 +210,7 @@ final class SceneTripUITests: SceneUITestCase {
         tapId("next-time-pace")
         let line: XCUIElement = see("next-time-done")
         XCTAssertTrue(line.label.contains("一天少排一點"), line.label)
-        XCTAssertFalse(byId("next-time-walk").exists, "答過了，選項還在")
+        XCTAssertFalse(isThere("next-time-walk"), "答過了，選項還在")
         XCTAssertFalse(app.buttons["照新的設定重排"].exists, "走完的這趟不該叫人重排")
         shot("下次要記得-答過")
         see("notice-undo", timeout: 6).tap()

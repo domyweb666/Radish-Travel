@@ -52,10 +52,10 @@ final class FirstOpenUITests: SceneUITestCase {
         requireVisible(idQuery("trip-range"), "月曆上面那一行")
         checkBarAboveTabs()
         XCTAssertTrue(byId("start-next").isEnabled, "下一步一開始就要能按，按了才講缺什麼")
-        XCTAssertFalse(byId("start-go").exists, "第一步不該有幫我排")
-        XCTAssertFalse(byId("start-back").exists, "第一步沒有返回")
-        XCTAssertFalse(byId("start-missing").exists, "還沒按下一步，不該先講還沒選什麼")
-        XCTAssertFalse(byId("open-notes").exists, "開一趟不放須知膠囊了")
+        XCTAssertFalse(isThere("start-go"), "第一步不該有幫我排")
+        XCTAssertFalse(isThere("start-back"), "第一步沒有返回")
+        XCTAssertFalse(isThere("start-missing"), "還沒按下一步，不該先講還沒選什麼")
+        XCTAssertFalse(isThere("open-notes"), "開一趟不放須知膠囊了")
         settle()
         shot("第一次打開")
 
@@ -72,7 +72,7 @@ final class FirstOpenUITests: SceneUITestCase {
         let missing: XCUIElement = requireVisible(idQuery("start-missing"), "還沒選那一行")
         XCTAssertTrue(missing.label.contains("出發日"), missing.label)
         XCTAssertTrue(byId("start-step-1").exists, "日期還沒選，不該走到下一步")
-        XCTAssertFalse(byId("start-step-2").exists, "日期還沒選，不該走到下一步")
+        XCTAssertFalse(isThere("start-step-2"), "日期還沒選，不該走到下一步")
         checkBarAboveTabs()
         settle(1.5)
         requireVisible(idQuery("trip-range"), "按了下一步之後的月曆")
@@ -92,7 +92,7 @@ final class FirstOpenUITests: SceneUITestCase {
         let today: XCUIElement = tabButton("today")
         let onToday: Bool = waitUntil(timeout: 10) { today.isSelected }
         XCTAssertTrue(onToday, "有這趟，打開應該照舊停在「今日」")
-        XCTAssertFalse(byId("start-bar").exists, "有這趟不該出現開一趟釘在下面的那一條")
+        XCTAssertFalse(isThere("start-bar"), "有這趟不該出現開一趟釘在下面的那一條")
         settle()
         shot("有這趟-打開在今日")
     }

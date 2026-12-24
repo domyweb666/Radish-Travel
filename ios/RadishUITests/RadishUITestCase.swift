@@ -88,12 +88,16 @@ class RadishUITestCase: XCTestCase {
 
 extension RadishUITestCase {
     /// 等到條件成立，沒等到回 false。每隔一小段重看一次，不是固定睡幾秒。
+    /// 至少問兩次：慢的雲端機器上，半頁正在收的時候問一次就要 15 到 26 秒，答的還是剛開始問那一刻的樣子，
+    /// 只問一次就過了期限，會把已經收好的半頁誤判成沒收（2026-12-24，StopMenu test04 三次都這樣紅）
     @discardableResult
     func waitUntil(timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
+        var asked: Int = 0
         while true {
             if condition() { return true }
-            if Date() >= deadline { return false }
+            asked += 1
+            if asked >= 2 && Date() >= deadline { return false }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
         }
     }

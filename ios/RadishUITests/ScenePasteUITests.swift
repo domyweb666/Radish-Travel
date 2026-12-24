@@ -9,7 +9,7 @@ final class ScenePasteUITests: SceneUITestCase {
     func test91貼一段行程排進這趟再復原() {
         openScene("paste", ["-uitest-paste", ScenePasteUITests.text])
         showDay(2)
-        XCTAssertFalse(byId("stop-row-p0").exists, "貼之前第 2 天不該有景福宮")
+        XCTAssertFalse(isThere("stop-row-p0"), "貼之前第 2 天不該有景福宮")
         openTripSettings()
         tapId("set-paste")
         see("paste-text")
@@ -34,7 +34,7 @@ final class ScenePasteUITests: SceneUITestCase {
         XCTAssertTrue(byId("stop-row-p29").exists, "原本排的站不見了")
         shot("貼行程-排進來了")
         undoFromTitle()
-        XCTAssertTrue(waitUntil(timeout: 10) { !self.byId("stop-row-p0").exists }, "復原之後貼的站還在")
+        XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("stop-row-p0") }, "復原之後貼的站還在")
         XCTAssertTrue(byId("stop-row-p29").exists, "復原把原本的站弄不見了")
     }
 

@@ -27,7 +27,7 @@ final class SceneStopOnePageUITests: SceneUITestCase {
     /// 這幾個識別碼現在都不該在
     private func mustLack(_ ids: [String], _ where_: String, file: StaticString = #filePath, line: UInt = #line) {
         for id in ids {
-            XCTAssertFalse(byId(id).exists, "\(where_)不該有 \(id)", file: file, line: line)
+            XCTAssertFalse(isThere(id), "\(where_)不該有 \(id)", file: file, line: line)
         }
     }
 
@@ -107,7 +107,7 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         // 按鍵盤的完成送出，跟按「存起來」是同一步（BookTimeSheet 的 onSubmit）。
         // 不去點「存起來」：半頁只有半高，鍵盤出來時那一顆常被蓋住，捲的起點會落在鍵盤上
         field.typeText("18:30\n")
-        let closed: Bool = waitUntil(timeout: 10) { !self.byId("book-time-save").exists }
+        let closed: Bool = waitUntil(timeout: 10) { !self.isThere("book-time-save") }
         XCTAssertTrue(closed, "打了時間按完成，訂的時間半頁沒有收掉")
         let title: XCUIElement = see("stop-book-title")
         let saved: Bool = waitUntil(timeout: 8) { title.label == "訂好了 18:30" }
@@ -150,7 +150,7 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         }
         goBack()
         see("stop-title")
-        XCTAssertFalse(byId("stop-detail-name").exists, "按了返回，還停在第二層")
+        XCTAssertFalse(isThere("stop-detail-name"), "按了返回，還停在第二層")
     }
 
     /// 右上角 → 這站不去 → 只是這次不想：半頁收掉、一站頁自己退回這趟，那一列不見；復原後回來。
@@ -164,10 +164,10 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         pause()
         shot("一站-這站不去-問只這次還是以後")
         tapId("stop-drop-once", inSheet: true)
-        let left: Bool = waitUntil(timeout: 10) { !self.byId("stop-title").exists }
+        let left: Bool = waitUntil(timeout: 10) { !self.isThere("stop-title") }
         XCTAssertTrue(left, "這站拿掉了，一站頁沒有退回上一頁")
         see("day-tab-2")
-        let dropped: Bool = waitUntil(timeout: 10) { !self.byId("stop-row-p6").exists }
+        let dropped: Bool = waitUntil(timeout: 10) { !self.isThere("stop-row-p6") }
         XCTAssertTrue(dropped, "這站不去之後，這天的清單還有它")
         XCTAssertTrue(byId("stop-row-p0").exists, "別的站不該跟著不見")
         pause()
@@ -194,7 +194,7 @@ final class SceneStopOnePageUITests: SceneUITestCase {
             "不用先訂的站第一屏")
         XCTAssertEqual(more.label, "記一筆、照片、來源")
         openStopMenu()
-        XCTAssertFalse(byId("stop-menu-book").exists, "不用先訂的站，改這一站不該有訂好了那一列")
+        XCTAssertFalse(isThere("stop-menu-book"), "不用先訂的站，改這一站不該有訂好了那一列")
         mustHave(["stop-menu-swap", "stop-menu-move", "stop-menu-lock", "stop-menu-drop"], "改這一站半頁")
         closeSheetAndWait()
         XCTAssertTrue(fits, "不用先訂的站，第一屏要不用捲就看到最下面那一列：下緣在 \(moreBottom)")
@@ -290,7 +290,7 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         mustHave(["stop-open", "stop-move", "stop-detail", "stop-menu-open"], "東京的站第一屏")
         XCTAssertEqual(byId("stop-detail").label, "記一筆、照片")
         openStopMenu()
-        XCTAssertFalse(byId("stop-menu-swap").exists, "東京沒有別的可以換，改這一站不該有換一個")
+        XCTAssertFalse(isThere("stop-menu-swap"), "東京沒有別的可以換，改這一站不該有換一個")
         mustHave(["stop-menu-move", "stop-menu-lock", "stop-menu-drop"], "東京的改這一站半頁")
         closeSheetAndWait()
         openStopDetail()

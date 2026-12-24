@@ -33,7 +33,7 @@ final class SwapCardsUITests: SceneUITestCase {
     }
 
     private func waitGone(_ id: String, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
-        let gone: Bool = waitUntil(timeout: 10) { !self.byId(id).exists }
+        let gone: Bool = waitUntil(timeout: 10) { !self.isThere(id) }
         XCTAssertTrue(gone, message, file: file, line: line)
     }
 
@@ -71,7 +71,7 @@ final class SwapCardsUITests: SceneUITestCase {
         tapId("stop-swap-more", inSheet: true, file: file, line: line)
         // 舊的牌淡出的時候兩手會同時在，等舊的都不見才數。不能邊等邊叫 hand()：數到一半牌不見了會記一條失敗
         let changed: Bool = waitUntil(timeout: 8) {
-            before.allSatisfy { (id: String) -> Bool in !self.byId(id).exists }
+            before.allSatisfy { (id: String) -> Bool in !self.isThere(id) }
         }
         XCTAssertTrue(changed, "按了再發，還看得到上一手的牌：\(before)", file: file, line: line)
         pause()
@@ -135,7 +135,7 @@ final class SwapCardsUITests: SceneUITestCase {
         mustPick(first[1], first)
         closeSheetAndWait()
         XCTAssertTrue(byId("stop-row-p10").exists, "沒按換成這張，那一站不該不見")
-        XCTAssertFalse(byId("trip-undo").exists, "沒有改行程，不該有復原")
+        XCTAssertFalse(isThere("trip-undo"), "沒有改行程，不該有復原")
     }
 
     /* ---------- 再發、發完 ---------- */
@@ -150,8 +150,8 @@ final class SwapCardsUITests: SceneUITestCase {
         var now: [String] = first
         var round: Int = 1
         var sawLong: Bool = false
-        while byId("stop-swap-more").exists && round < 40 {
-            XCTAssertFalse(byId("stop-swap-end").exists, "還能再發，不該寫沒有別的了")
+        while isThere("stop-swap-more") && round < 40 {
+            XCTAssertFalse(isThere("stop-swap-end"), "還能再發，不該寫沒有別的了")
             now = dealMore(now)
             round += 1
             let again: [String] = now.filter { (id: String) -> Bool in seen.contains(id) }
@@ -175,7 +175,7 @@ final class SwapCardsUITests: SceneUITestCase {
             NSLog("%@", "[SwapCards] 這次沒有發到牌名最長的 p13c")
         }
         XCTAssertGreaterThan(round, 1, "明洞逛街的候選應該不只一手")
-        XCTAssertFalse(byId("stop-swap-more").exists, "發了四十手還有，可能繞回前面了")
+        XCTAssertFalse(isThere("stop-swap-more"), "發了四十手還有，可能繞回前面了")
         let end: String = bring("stop-swap-end", inSheet: true).label
         XCTAssertEqual(end, "\(seen.count) 張都發完了，沒有別的了。")
         bring("stop-swap-again", inSheet: true)
@@ -221,8 +221,8 @@ final class SwapCardsUITests: SceneUITestCase {
         XCTAssertEqual(Set(cards), Set(["stop-swap-p50", "stop-swap-p51"]), "近郊剩下的兩個都要發出來")
         let end: String = see("stop-swap-end").label
         XCTAssertEqual(end, "可以換的就這 2 張，沒有別的了。")
-        XCTAssertFalse(byId("stop-swap-more").exists, "沒有別的了，不該能再發")
-        XCTAssertFalse(byId("stop-swap-again").exists, "只有一手，不用從第一張再看")
+        XCTAssertFalse(isThere("stop-swap-more"), "沒有別的了，不該能再發")
+        XCTAssertFalse(isThere("stop-swap-again"), "只有一手，不用從第一張再看")
         // 不到三張靠左，牌不會變大：一張不超過半頁寬的四成
         if let top = cards.first {
             XCTAssertLessThan(byId(top).frame.width, app.frame.width * 0.4, "只有兩張時牌變大了")
@@ -238,7 +238,7 @@ final class SwapCardsUITests: SceneUITestCase {
         openSwap("p49")
         seeText("這一帶沒有可以換的")
         XCTAssertTrue(hand().isEmpty, "沒有可以換的，不該有牌：\(hand())")
-        XCTAssertFalse(byId("stop-swap-confirm").exists, "沒有牌，不該有換成這張")
+        XCTAssertFalse(isThere("stop-swap-confirm"), "沒有牌，不該有換成這張")
         shot("換一個-一張都沒有")
         closeSheetAndWait()
     }

@@ -21,10 +21,10 @@ final class SceneHintsUITests: SceneUITestCase {
         byId("rain-go").tap()
 
         see("notice-undo")
-        XCTAssertTrue(waitUntil(timeout: 5) { !self.byId("stop-row-p29").exists }, "石村湖還在")
-        XCTAssertFalse(byId("stop-row-p25").exists, "首爾林還在")
+        XCTAssertTrue(waitUntil(timeout: 5) { !self.isThere("stop-row-p29") }, "石村湖還在")
+        XCTAssertFalse(isThere("stop-row-p25"), "首爾林還在")
         see("stop-row-p21")
-        XCTAssertTrue(waitUntil(timeout: 10) { !self.byId("day-sheet-when").exists }, "換好了，調整這天的半頁沒有收掉")
+        XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("day-sheet-when") }, "換好了，調整這天的半頁沒有收掉")
         pause()
         shot("換好了")
         undoFromTitle()

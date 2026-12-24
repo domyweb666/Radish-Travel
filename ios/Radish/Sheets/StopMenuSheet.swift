@@ -26,6 +26,25 @@ private struct StopSheetGone: View {
     }
 }
 
+/// 改這一站半頁每一列左邊的小圖示，鎖住那一列（StopLockRow）也用。
+/// 那一格的寬跟著字級一起放大：定死的話，大字時圖示會凸到卡片左邊、貼到標題（2026-12-24）
+struct MenuRowIcon: View {
+    let icon: String
+    @ScaledMetric(relativeTo: .body) private var width: CGFloat = T.Space.s6
+
+    init(_ icon: String) {
+        self.icon = icon
+    }
+
+    var body: some View {
+        Image(systemName: icon)
+            .font(T.TypeScale.body.font)
+            .foregroundStyle(C.textPrimary)
+            .frame(width: width)
+            .accessibilityHidden(true)
+    }
+}
+
 /// 改這一站半頁的一列：左邊小圖示、標題、下面一行灰字，右邊是往右的箭頭或幾個字。放在 DomySection 裡。
 /// 調整這天半頁（DaySheet.swift、ReplanDayRow、RainRow）的列也用這一個，兩張半頁長得一樣
 struct StopMenuRow: View {
@@ -49,11 +68,7 @@ struct StopMenuRow: View {
         Button(action: onTap) {
             HStack(spacing: T.Space.s3) {
                 if let icon {
-                    Image(systemName: icon)
-                        .font(T.TypeScale.body.font)
-                        .foregroundStyle(C.textPrimary)
-                        .frame(width: T.Space.s6)
-                        .accessibilityHidden(true)
+                    MenuRowIcon(icon)
                 }
                 VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
                     DomyText(

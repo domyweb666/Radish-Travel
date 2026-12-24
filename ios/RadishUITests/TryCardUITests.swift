@@ -69,7 +69,7 @@ final class TryCardUITests: SceneUITestCase {
     /// 等畫面上是一張蓋著的牌（翻開的那一張不在了）
     private func seeBack(file: StaticString = #filePath, line: UInt = #line) {
         let ok: Bool = waitUntil(timeout: 10) {
-            self.byId("try-card-back").exists && !self.byId("try-card").exists
+            self.byId("try-card-back").exists && !self.isThere("try-card")
         }
         XCTAssertTrue(ok, "應該是一張蓋著的牌", file: file, line: line)
         pause(0.5)
@@ -155,19 +155,19 @@ final class TryCardUITests: SceneUITestCase {
         see("try-card-back")
         // 牌還蓋著，三顆按鈕藏起來
         for id in ["try-did", "try-next", "try-later", "try-card", "try-only", "try-empty"] {
-            XCTAssertFalse(byId(id).exists, "牌還蓋著，不該有 \(id)")
+            XCTAssertFalse(isThere(id), "牌還蓋著，不該有 \(id)")
         }
         noTally("半頁")
         shot("半頁-牌蓋著")
 
         flip()
         noKorean(seeCard("走到底再決定吃哪攤"))
-        XCTAssertFalse(byId("try-card-back").exists, "翻開了，牌背應該不在")
+        XCTAssertFalse(isThere("try-card-back"), "翻開了，牌背應該不在")
         for id in ["try-did", "try-next", "try-later"] {
             see(id)
         }
         XCTAssertTrue(byId("try-next").isEnabled, "市場還有別張，換一張應該按得了")
-        XCTAssertFalse(byId("try-only").exists, "還有別張可以換，不該寫只剩這一張")
+        XCTAssertFalse(isThere("try-only"), "還有別張可以換，不該寫只剩這一張")
         noTally("半頁")
         // 還沒捲：一般字級、0.75 高的半頁，三顆按鈕看這一張
         shot("半頁-翻開")
@@ -179,18 +179,18 @@ final class TryCardUITests: SceneUITestCase {
         // 做了：收掉這張，再發一張蓋著的；不放煙火、不寫做了幾張
         tapId("try-did", inSheet: true)
         seeBack()
-        XCTAssertFalse(byId("try-did").exists, "下一張還蓋著，不該有做了")
+        XCTAssertFalse(isThere("try-did"), "下一張還蓋著，不該有做了")
         noTally("半頁")
         shot("半頁-做了之後")
 
         flip()
         seeCard("各買一樣，不准先講")
         tapId("try-later", inSheet: true)
-        let closed: Bool = waitUntil(timeout: 10) { !self.byId("try-place-market").exists }
+        let closed: Bool = waitUntil(timeout: 10) { !self.isThere("try-place-market") }
         XCTAssertTrue(closed, "按了等一下再做，半頁沒有關掉")
         let said: Bool = anyElements(containing: "這張先留著").firstMatch.waitForExistence(timeout: 8)
         XCTAssertTrue(said, "提示條沒有講這張先留著")
-        XCTAssertFalse(byId("notice-undo").exists, "翻牌不改行程，提示條不該有復原")
+        XCTAssertFalse(isThere("notice-undo"), "翻牌不改行程，提示條不該有復原")
         XCTAssertTrue(tabButton("today").isSelected, "關掉半頁應該還在今日")
         XCTAssertEqual(nextLabel(), stopBefore, "翻牌不該動到下一站")
         pause()
@@ -199,7 +199,7 @@ final class TryCardUITests: SceneUITestCase {
         // 再打開：直接是留著的那一張，翻開的
         openTry()
         seeCard("各買一樣，不准先講")
-        XCTAssertFalse(byId("try-card-back").exists, "留著的那張應該直接翻開")
+        XCTAssertFalse(isThere("try-card-back"), "留著的那張應該直接翻開")
         XCTAssertTrue(byId("try-place-market").isSelected, "留著的是市場的牌，場合應該選在市場")
         see("try-did")
         shot("再打開-留著的那張")
@@ -223,7 +223,7 @@ final class TryCardUITests: SceneUITestCase {
         tapId("try-did", inSheet: true)
         seeBack()
         // 牌蓋著的時候不講只剩一張（那一行跟按鈕一起藏著）
-        XCTAssertFalse(byId("try-only").exists, "牌還蓋著，不該有只剩這一張")
+        XCTAssertFalse(isThere("try-only"), "牌還蓋著，不該有只剩這一張")
 
         flip()
         seeCard("各買一樣，不准先講")
@@ -240,7 +240,7 @@ final class TryCardUITests: SceneUITestCase {
         XCTAssertTrue(empty.label.contains("這裡今天的都做了"), "都做了那一張的字不對：\(empty.label)")
         XCTAssertTrue(empty.label.contains("換個地方再翻"), "都做了那一張沒有講換個地方：\(empty.label)")
         for id in ["try-card-back", "try-card", "try-did", "try-next", "try-later", "try-only"] {
-            XCTAssertFalse(byId(id).exists, "這個場合都做了，不該有 \(id)")
+            XCTAssertFalse(isThere(id), "這個場合都做了，不該有 \(id)")
         }
         noTally("半頁")
         pause()
@@ -249,7 +249,7 @@ final class TryCardUITests: SceneUITestCase {
         // 換到排隊中又有牌
         pickPlace("queue")
         seeBack()
-        XCTAssertFalse(byId("try-empty").exists, "排隊中還有牌，不該寫都做了")
+        XCTAssertFalse(isThere("try-empty"), "排隊中還有牌，不該寫都做了")
         flip()
         seeCard("猜前面那組會點什麼")
         shot("換到排隊中")
@@ -257,7 +257,7 @@ final class TryCardUITests: SceneUITestCase {
         // 換回市場還是都做了，做過的不會回來
         pickPlace("market")
         see("try-empty")
-        XCTAssertFalse(byId("try-card-back").exists, "市場今天的都做了，不該再發牌")
+        XCTAssertFalse(isThere("try-card-back"), "市場今天的都做了，不該再發牌")
         closeSheetAndWait()
     }
 
@@ -302,7 +302,7 @@ final class TryCardUITests: SceneUITestCase {
         }
         // 公園、住的地方第一版不出
         for key in ["park", "room"] {
-            XCTAssertFalse(byId("try-place-\(key)").exists, "第一版不該有 try-place-\(key)")
+            XCTAssertFalse(isThere("try-place-\(key)"), "第一版不該有 try-place-\(key)")
         }
         closeSheetAndWait()
     }
@@ -335,7 +335,7 @@ final class TryCardUITests: SceneUITestCase {
         flip()
         seeCard("用鼻子選一攤")
         tapId("try-later", inSheet: true)
-        let closed: Bool = waitUntil(timeout: 10) { !self.byId("try-place-market").exists }
+        let closed: Bool = waitUntil(timeout: 10) { !self.isThere("try-place-market") }
         XCTAssertTrue(closed, "按了等一下再做，半頁沒有關掉")
         // 存檔晚 0.3 秒才寫（AppStore 的 saveDelay），等它寫完再關
         pause(2)
@@ -346,7 +346,7 @@ final class TryCardUITests: SceneUITestCase {
         openTab("today")
         openTry()
         seeCard("用鼻子選一攤")
-        XCTAssertFalse(byId("try-card-back").exists, "重開之後，留著的那張應該直接翻開")
+        XCTAssertFalse(isThere("try-card-back"), "重開之後，留著的那張應該直接翻開")
         XCTAssertTrue(byId("try-place-market").isSelected, "留著的是市場的牌，場合應該選在市場")
         shot("重開之後-留著的那張")
 
@@ -369,7 +369,7 @@ final class TryCardUITests: SceneUITestCase {
         see("today-focus")
         // 捲到最下面那一列（這趟）再查，整頁都看過
         bring("today-trip")
-        XCTAssertFalse(byId("today-try").exists, "還沒出發，今日不該有今天試試看")
+        XCTAssertFalse(isThere("today-try"), "還沒出發，今日不該有今天試試看")
         pause()
         shot("出發前-沒有這一列")
 
@@ -377,7 +377,7 @@ final class TryCardUITests: SceneUITestCase {
         openTab("today")
         see("today-focus")
         pause()
-        XCTAssertFalse(byId("today-try").exists, "已經回來了，今日不該有今天試試看")
+        XCTAssertFalse(isThere("today-try"), "已經回來了，今日不該有今天試試看")
         shot("回來後-沒有這一列")
     }
 

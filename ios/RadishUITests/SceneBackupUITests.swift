@@ -30,7 +30,7 @@ final class SceneBackupUITests: SceneUITestCase {
         see("me-row-backup-save")
         see("me-row-backup-copy")
         see("me-row-import")
-        XCTAssertFalse(byId("me-row-backup-kept").exists, "還沒換過，不該有換回剛才那份")
+        XCTAssertFalse(isThere("me-row-backup-kept"), "還沒換過，不該有換回剛才那份")
         pause()
         shot("備份")
         tapId("me-row-backup-open")
