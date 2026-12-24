@@ -214,8 +214,9 @@ final class TripSettingsUITests: SceneUITestCase {
     /* ---------- 收起來 ---------- */
 
     /// 一站都沒去過：放到我的旅行，提示條上按復原拿得回來
+    /// 按復原之前要查開一趟那一頁對不對，雲端機器查完就超過 30 秒，所以提示條停久一點
     func test06收起來_用提示條復原() {
-        openScene("plan")
+        openScene("plan", ["-uitest-notice-keep"])
         openTripSettings()
         bring("set-archive")
         XCTAssertTrue(anyElements(containing: "「我的旅行」找得回來").firstMatch.exists, "沒去過的那趟，下面要寫收到我的旅行")

@@ -391,7 +391,9 @@ struct TripScreen: View {
     /// 標題下面只留日期那一行。檢查這趟、須知、代購在準備分頁
     @ViewBuilder
     private func header(_ trip: Trip, _ phase: Phase) -> some View {
-        DomyText(subtitle(trip, phase), .subheadline, tone: .secondary)
+        // 日期、住哪一帶各黏成一段，大字換行時不從中間斷。念的照原字
+        DomyText(nameGlued(subtitle(trip, phase)), .subheadline, tone: .secondary)
+            .accessibilityLabel(subtitle(trip, phase))
             .accessibilityIdentifier("trip-dates")
             .padding(.top, -T.Space.s4)
             .id("trip-top")

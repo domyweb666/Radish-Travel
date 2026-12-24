@@ -448,7 +448,9 @@ struct TripForm: View {
             waiting ? start.map { (s: String) -> ClosedRange<String> in rangeReach(s) } : nil
         // 沒有小標：上面那一行自己會講下一下要點什麼（點出發那天、再點回來那天）
         return VStack(alignment: .leading, spacing: T.Space.s2) {
-            DomyText(rangeLine(start, value.days), .headline)
+            // 日期黏成一段，大字換行時「（四）」不會自己掉到下一行。念的照原字
+            DomyText(nameGlued(rangeLine(start, value.days)), .headline)
+                .accessibilityLabel(rangeLine(start, value.days))
                 .accessibilityIdentifier("trip-range")
             CalendarGrid(
                 min: minStart, value: start, end: rangeEnd(start, value.days), reach: reach

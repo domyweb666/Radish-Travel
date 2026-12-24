@@ -30,9 +30,12 @@ final class AppStore {
     private static let noticeSeconds: Double = 8  // 提示停留時間，不是動畫
     /// 開著 VoiceOver 時停留多久：要先聽完那句，再一格一格滑到「復原」，8 秒來不及
     private static let noticeSecondsSpoken: Double = 30
+    /// UI 測試帶 -uitest-notice-keep 時停多久：按「復原」之前還要查好幾樣東西的測試用，30 秒不夠。正式版用不到
+    private static let noticeSecondsKept: Double = 120
     /// 這一則要停多久。UI 測試帶 -uitest-notice-long 時跟 VoiceOver 一樣久：雲端機器查一次畫面要好幾秒，8 秒內按不到「復原」
     private static var noticeStay: Double {
         #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-uitest-notice-keep") { return noticeSecondsKept }
             if ProcessInfo.processInfo.arguments.contains("-uitest-notice-long") { return noticeSecondsSpoken }
         #endif
         return UIAccessibility.isVoiceOverRunning ? noticeSecondsSpoken : noticeSeconds

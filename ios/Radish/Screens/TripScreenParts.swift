@@ -529,7 +529,8 @@ struct TripStopRow: View {
         let aiWord: String? = aiTag(it)
         let closed: Bool = shut?.gone == false
         return VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
-            DomyText("\(part)・\(areaOf(it))", .footnote, tone: .secondary)
+            // 哪一帶黏成一段，大字換行時不從名字中間斷
+            DomyText(nameGlued("\(part)・\(areaOf(it))"), .footnote, tone: .secondary)
             DomyText(nameGlued(it.n), .headline, tone: pulled ? .secondary : .primary)
                 .strikethrough(pulled)
             // 理由行拿掉（2026-12-10 多米：「文字敘述太多」）。理由還在一站頁，VoiceOver 也照念
@@ -1240,7 +1241,7 @@ struct TripAllDays: View {
                         DomyText(full, .footnote, tone: .secondary)
                     }
                     ForEach(troubles, id: \.self) { (text: String) in
-                        DomyText(text, .footnote, tone: .destructive)
+                        DomyText(nameGlued(text), .footnote, tone: .destructive)
                     }
                 }
                 .fillLeading()

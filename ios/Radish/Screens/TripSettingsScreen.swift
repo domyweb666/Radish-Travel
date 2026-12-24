@@ -44,7 +44,7 @@ struct TripSettingsScreen: View {
                 sheets.open(.settings(part: .look))
             }
             .accessibilityIdentifier("set-row-look")
-            SettingsRow("日期", value: datesValue(trip)) {
+            SettingsRow("日期", value: datesValue(trip), glued: true) {
                 sheets.open(.settings(part: .dates))
             }
             .accessibilityIdentifier("set-row-dates")

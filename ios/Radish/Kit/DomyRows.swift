@@ -61,12 +61,18 @@ struct Chevron: View {
 struct SettingsRow: View {
     let label: String
     var value: String?
+    /// 值排不下、換到標題下面時，日期黏成一段，「（四）」不會自己掉到下一行。念的照原字
+    var glued: Bool = false
     var destructive: Bool = false
     var action: (() -> Void)?
 
-    init(_ label: String, value: String? = nil, destructive: Bool = false, action: (() -> Void)? = nil) {
+    init(
+        _ label: String, value: String? = nil, glued: Bool = false, destructive: Bool = false,
+        action: (() -> Void)? = nil
+    ) {
         self.label = label
         self.value = value
+        self.glued = glued
         self.destructive = destructive
         self.action = action
     }
@@ -86,7 +92,7 @@ struct SettingsRow: View {
                 }
                 VStack(alignment: .leading, spacing: T.Space.s1) {
                     name()
-                    DomyText(value, .body, tone: .secondary).fillLeading()
+                    DomyText(glued ? nameGlued(value) : value, .body, tone: .secondary).fillLeading()
                 }
             }
         } else {
