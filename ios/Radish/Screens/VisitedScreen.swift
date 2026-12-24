@@ -75,9 +75,11 @@ func makeAlbumFile(_ v: VisitedTrip) async -> URL? {
 
 /* ---------- 一站的列 ---------- */
 
-/// 清單裡的一站：圖示、名字、那一句、照片。onTap 是 nil 就不給點
+/// 清單裡的一站：圖（配不到是種類圖示）、名字、那一句、照片。onTap 是 nil 就不給點
 private struct VisitedRow: View {
     let it: BasketItem
+    /// 場景圖的代號。配不到是 nil
+    let scene: String?
     let onTap: (() -> Void)?
 
     private var line: String {
@@ -87,11 +89,17 @@ private struct VisitedRow: View {
     }
 
     private var head: some View {
-        HStack(spacing: T.Space.s3) {
-            CatIcon(it)
+        let picture: StopPicture? = StopPicture(photos: it.photos, scene: scene, edge: StopPicture.row)
+        return HStack(spacing: T.Space.s3) {
+            if let picture {
+                picture
+            } else {
+                CatIcon(it)
+            }
             VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
+                // 種類圖示自己會念種類；換成圖之後圖不念，種類改接在站名前面
                 DomyText(nameGlued(it.n), .headline)
-                    .accessibilityLabel(it.n)
+                    .accessibilityLabel(picture == nil ? it.n : "\(kindName(it))，\(it.n)")
                 DomyText(line, .subheadline, tone: .secondary)
             }
             .fillLeading()
@@ -492,12 +500,22 @@ struct VisitedScreen: View {
             } else {
                 DomySection {
                     ForEach(rows, id: \.i) { (row: (i: Int, it: BasketItem)) in
-                        VisitedRow(it: row.it, onTap: tapOf(v, row.i, row.it))
+                        VisitedRow(it: row.it, scene: sceneFor(v, row.it), onTap: tapOf(v, row.i, row.it))
                             .accessibilityIdentifier("album-item-\(row.i)")
                     }
                 }
             }
         }
+    }
+
+    /// 這一站用哪張場景圖。那一趟還留著就照那一趟的站配，跟這趟的清單同一張；
+    /// 舊檔沒有留整趟，只看站名（kr 可能是地址，不能拿來配）
+    private func sceneFor(_ v: VisitedTrip, _ it: BasketItem) -> String? {
+        let trip: Trip? = v.basketId == nil ? store.s.trip : v.kept
+        if let trip, let id = it.id, let x = findItem(trip, id) {
+            return stopScene(x.it, trip)
+        }
+        return scenePick(id: it.id, names: [it.n], cat: it.c, city: trip?.cityNow)
     }
 
     private func emptyDay(_ v: VisitedTrip) -> String {

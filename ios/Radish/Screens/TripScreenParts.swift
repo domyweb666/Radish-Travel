@@ -404,7 +404,8 @@ private struct GlowWatch: View {
 }
 
 /// 去過的站，名稱劃掉、變淡。列上不放蘿蔔。
-/// 種類圖示左下疊號碼小圓（跟地圖同號）。列本身點了進這一站；還能改的站右邊多一顆獨立的「⋯」，
+/// 最左邊是這一站的圖（自己的照片或場景圖，Components/StopPicture.swift），配不到圖的放種類圖示；
+/// 左下疊號碼小圓（跟地圖同號）。列本身點了進這一站；還能改的站右邊多一顆獨立的「⋯」，
 /// 點它或長按這一列都開「改這一站」半頁（介面重新規劃片 2）。不能改的（去過的站、已經回來）右邊照舊是 ›。
 /// 列不用 Button：按鈕上再掛長按，放開時會連點一下的動作一起觸發，所以點和長按各掛一個手勢，按下的灰底自己畫
 struct TripStopRow: View {
@@ -418,6 +419,8 @@ struct TripStopRow: View {
     let slot: Slot
     /// 這天第幾站，跟地圖上的號碼一樣
     var num: Int? = nil
+    /// 場景圖的代號（stopScene）。配不到是 nil，放種類圖示。外面算好傳進來，按下去變灰時不用再配一次
+    var scene: String? = nil
     /// 那天去不了（休館、歇業）。去得了是 nil。核對過的不用加標籤
     var shut: StopShut? = nil
     /// 排的那個時段不開。開、或那天整天不開是 nil
@@ -462,9 +465,8 @@ struct TripStopRow: View {
     /// 列本身：點了進這一站，長按開改這一站。識別碼 stop-row-站代號 掛在這裡，不含右邊那顆「⋯」
     private func main(_ part: String) -> some View {
         HStack(spacing: T.Space.s3) {
-            kindIcon
+            lead
             texts(part)
-            StopThumb(stop: it)
             if onMore == nil {
                 Chevron()
             }
@@ -499,19 +501,29 @@ struct TripStopRow: View {
         .modifier(StopRowMore(onMore: onMore))
     }
 
-    /// 種類圖示和號碼小圓。一般字級疊在左下角；輔助大字時號碼跟著變大、圖示不變，
-    /// 疊著會蓋住圖示，所以改成排在圖示下面（2026-12-24）
+    /// 這一站的圖，配不到就是種類圖示。兩種一樣大，換了版面不動
     @ViewBuilder
-    private var kindIcon: some View {
+    private var face: some View {
+        if let picture = StopPicture(photos: it.photos, scene: scene, edge: StopPicture.row) {
+            picture
+        } else {
+            CatIcon(it)
+        }
+    }
+
+    /// 圖和號碼小圓。一般字級疊在左下角；輔助大字時號碼跟著變大、圖不變，
+    /// 疊著會蓋住圖，所以改成排在圖下面（2026-12-24）
+    @ViewBuilder
+    private var lead: some View {
         if typeSize.isAccessibilitySize {
             VStack(spacing: T.Space.s1) {
-                CatIcon(it)
+                face
                 if let num {
                     NumDot(String(num))
                 }
             }
         } else {
-            CatIcon(it)
+            face
                 .overlay(alignment: .bottomLeading) {
                     if let num {
                         NumDot(String(num))
@@ -975,7 +987,8 @@ struct TripDayCard: View {
         // 訂好了沒、自己記的時間：只拿來顯示，不影響這一列排在哪
         let checks: [String: Bool] = store.s.checks
         return TripStopRow(
-            it: it, slot: slot, num: num, shut: stopShut(trip, it, slot.day, store.phase),
+            it: it, slot: slot, num: num, scene: stopScene(it, trip),
+            shut: stopShut(trip, it, slot.day, store.phase),
             partShut: stopPartShut(trip, it, slot, store.phase),
             caution: stopCaution(trip, it, slot.day, store.phase),
             isNext: id == nextId, mark: word, framed: swapped && !byAI, glow: glow && byAI && word != nil,

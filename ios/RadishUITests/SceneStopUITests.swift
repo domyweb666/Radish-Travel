@@ -153,18 +153,29 @@ final class SceneStopUITests: SceneUITestCase {
         see("stop-title")
         pause()
         shot("後苑-1")
-        // 2026-12-24（片 7）第一屏收成一屏：最下面那一列（進第二層）不用捲就整列看得到。
+        // 要先訂的站一屏放不下（2026-12-25）：規格那張是一句開賣、一行開放，真的資料是五行怎麼訂、三行開放、
+        // 去和回兩段路，最下面那一列的下緣在 1002，看得到的只到 783；站名下面再加 96 的圖又多 40。
+        // 所以要求改成：去之前要辦的（打開訂票頁、訂好了填時間）和那天開到幾點，不用捲就整塊看得到。
+        // 不用先訂的站照舊要一屏看完（SceneStopOnePageUITests 的 test74）。
         // 位置先記下來，等後面的圖都拍完才比：沒過也看得到第二層的圖
-        let more: XCUIElement = see("stop-detail")
-        let moreBottom: CGFloat = more.frame.maxY
-        let fits: Bool = placed(more.frame) && moreBottom <= bottomLimit(false)
+        let limit: CGFloat = bottomLimit(false)
+        var low: [String] = []
+        for id in ["stop-book-open", "stop-book-time", "stop-open"] {
+            let box: CGRect = see(id).frame
+            if !placed(box) || box.maxY > limit { low.append("\(id) 下緣在 \(box.maxY)") }
+        }
+        // 最下面那一列捲得到、不被分頁列蓋住
+        let more: CGRect = bring("stop-detail").frame
+        let reached: Bool = placed(more) && more.maxY <= bottomLimit(false)
+        shot("後苑-1-捲到最下面")
         // 往下捲的改拍第二層
         openStopDetail()
         for index in 1...4 {
             shot("後苑-第二層-\(index)")
             drag(0.66, 0.2)
         }
-        XCTAssertTrue(fits, "要先訂的站，第一屏要不用捲就看到最下面那一列：下緣在 \(moreBottom)")
+        XCTAssertTrue(low.isEmpty, "要先訂的站，第一屏不用捲就要看到怎麼訂和那天開到幾點（到 \(limit) 為止）：\(low)")
+        XCTAssertTrue(reached, "要先訂的站，捲到底也看不到整列記一筆、照片、來源：下緣在 \(more.maxY)")
     }
 
     func test39要先訂但沒有核對資料() {

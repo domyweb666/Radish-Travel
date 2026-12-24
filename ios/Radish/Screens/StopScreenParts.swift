@@ -26,6 +26,7 @@ struct StopCheckedLine: View {
 }
 
 /// 大標題下面：當地名稱、第幾天哪天哪個時段、哪一帶哪一種，和狀態小標籤。
+/// 2026-12-25（多米選的 B）：左邊放這一站的圖（自己的照片或場景圖，Components/StopPicture.swift），配不到就只有字。
 /// 2026-12-24（介面重新規劃片 7）：前面的種類小圖拿掉，多一行當地名稱；這幾行合成一個元素，
 /// 識別碼 stop-title，UI 測試拿它認「進到一站頁了」（大標題是外框畫的，識別碼是每頁共用的 screen-title）
 struct StopHeader: View {
@@ -63,6 +64,12 @@ struct StopHeader: View {
     }
 
     var body: some View {
+        StopSide(StopPicture(photos: it.photos, scene: stopScene(it, trip), edge: StopPicture.page)) {
+            lines
+        }
+    }
+
+    private var lines: some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
             VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
                 if let localName {

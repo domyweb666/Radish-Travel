@@ -139,9 +139,19 @@ private struct StopPreview: View {
     }
 
     private var header: some View {
+        let picture: StopPicture? = StopPicture(photos: nil, scene: sceneOf(place.id), edge: StopPicture.page)
+        return StopSide(picture) {
+            headerLines(icon: picture == nil)
+        }
+    }
+
+    /// icon 是要不要放種類圖示：有場景圖就不放，種類後面那行字有寫
+    private func headerLines(icon: Bool) -> some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
             HStack(alignment: .center, spacing: T.Space.s3) {
-                CatIcon(place)
+                if icon {
+                    CatIcon(place)
+                }
                 DomyText("\(AREA[need: place.a])・\(kindName(place))", .subheadline, tone: .secondary)
                     .fillLeading()
             }
