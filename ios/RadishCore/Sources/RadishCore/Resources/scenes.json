@@ -1,5 +1,5 @@
 {
-  "about": "牌面的場景圖：哪張圖給哪幾個地點用。手寫的，不是 export-seoul.ts 轉出來的，重轉 seoul.json 不會動到這份。對照表從 .uiux/10-選牌排行程-2026-12-23/template.html 的 SC 搬來；street 是 2026-12-24 照畫面規格 CardSwap 新加的（仁寺洞從 hanok 搬過來）。圖畫好了沒看 app 的 Components/SceneArt.swift，還沒畫的牌面先放種類圖示。",
+  "about": "牌面的場景圖：哪張圖給哪幾個地點用。手寫的，不是 export-seoul.ts 轉出來的，重轉 seoul.json 不會動到這份。對照表從 .uiux/10-選牌排行程-2026-12-23/template.html 的 SC 搬來；street 是 2026-12-24 照畫面規格 CardSwap 新加的（仁寺洞從 hanok 搬過來）。圖的座標在 scene-art.json（場景圖/export_app.py 匯出）。",
   "scenes": {
     "palace": ["p0", "p6"],
     "hanok": ["p2", "p7"],

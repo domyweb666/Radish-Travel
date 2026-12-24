@@ -15,7 +15,9 @@ let package = Package(
         ),
         .testTarget(
             name: "RadishCoreTests",
-            dependencies: ["RadishCore"]
+            dependencies: ["RadishCore"],
+            // 挑圖的測試題，測試照檔案位置讀，不打包
+            exclude: ["scene-cases.json"]
         ),
     ],
     swiftLanguageVersions: [.v5]

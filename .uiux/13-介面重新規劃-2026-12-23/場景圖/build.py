@@ -1,21 +1,13 @@
-# 讀 scenes.py，產生預覽（預覽-淺色.png、預覽-深色.png）和 ios 的 SceneArt+*.swift。
-# 跑法：python build.py（要有 Chrome）；只要預覽加 --preview；只對 Swift 跟來源一不一樣加 --check
+# 讀 scenes.py，產生預覽（預覽-淺色.png、預覽-深色.png），再跑 export_app.py 把全部的圖匯出給 app。
+# 跑法：python build.py（要有 Chrome）；只要預覽加 --preview；只對 app 的資料跟來源一不一樣加 --check
 import json, re, subprocess, sys
 from pathlib import Path
-from scenes import FILES, INK, LABELS, SCENES
+from scenes import INK, SCENES
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 CORE = ROOT / "ios/RadishCore/Sources/RadishCore/Resources"
-OUT = ROOT / "ios/Radish/Components"
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
-TITLES = {
-    "Old": "老房子與古蹟", "Landmark": "高的地方、大建築、表演", "Food": "吃的喝的", "Fun": "逛街、體驗、晚上", "Outdoor": "戶外",
-}
-
-
-def num(v):
-    return str(int(v)) if float(v).is_integer() else str(v)
 
 
 def svg_piece(kind, a, ink):
@@ -99,68 +91,23 @@ def preview():
     shoot(page(True), "預覽-深色.png", 1200, 1200)
 
 
-# ---------- Swift ----------
-
-def swift_path(kind, a):
-    if kind in ("rect", "oval"):
-        name = "sceneRect" if kind == "rect" else "sceneOval"
-        return f"{name}({', '.join(num(v) for v in a)})"
-    if kind == "roof":
-        x, y, w, rise, inset = (num(v) for v in a)
-        return f"sceneRoof({x}, {y}, {w}, rise: {rise}, inset: {inset})"
-    if kind == "ring":
-        return f"sceneRing({', '.join(num(v) for v in a[:4])}, {num(a[4])})"
-    if kind == "shape":
-        return f'svgPath("{a[0]}")'
-    return f'sceneLine("{a[0]}", {num(a[1])})'
-
-
-def swift_files():
-    out = {}
-    for file, title in TITLES.items():
-        keys = [k for k in SCENES if FILES[k] == file]
-        s = (f"// 牌面場景圖的座標：{title}。用腳本產生，不要手改：\n"
-             "// 改 .uiux/13-介面重新規劃-2026-12-23/場景圖/scenes.py，再跑同資料夾的 build.py（預覽圖和這份一起重出）。\n"
-             "import SwiftUI\n\nextension SceneKind {\n")
-        funcs = []
-        for k in keys:
-            rows = "\n".join(f"            ScenePiece(path: {swift_path(kind, a)}, color: SceneInk.{ink})," for kind, a, ink in SCENES[k])
-            funcs.append(f"    /// {LABELS[k]}\n    static func {k}Pieces() -> [ScenePiece] {{\n        return [\n{rows}\n        ]\n    }}\n")
-        out[f"SceneArt+{file}.swift"] = s + "\n".join(funcs) + "}\n"
-    return out
-
+# ---------- 對 app ----------
 
 def check():
-    """把 Swift 檔讀回來，一塊一塊跟 scenes.py 對；順便對 SceneArt.swift 的 case、說明、顏色"""
-    row = re.compile(r"ScenePiece\(path: (.+), color: SceneInk\.(\w+)\),$")
-    seen = {}
-    for f in OUT.glob("SceneArt+*.swift"):
-        key = None
-        for ln in f.read_text("utf8").splitlines():
-            m = re.search(r"static func (\w+)Pieces\(\)", ln)
-            if m:
-                key = m[1]
-                seen[key] = []
-            m = row.search(ln)
-            if m:
-                seen[key].append((m[1], m[2]))
-    want = {k: [(swift_path(kind, a), ink) for kind, a, ink in v] for k, v in SCENES.items()}
-    assert seen == want, "Swift 的座標跟 scenes.py 不一樣，重跑 build.py"
-    main = (OUT / "SceneArt.swift").read_text("utf8")
-    assert re.findall(r"^    case (\w+)$", main, re.M) == list(SCENES), "SceneKind 的 case 跟 scenes.py 不一樣"
-    assert dict(re.findall(r'case \.(\w+): return "(.+)"', main)) == LABELS, "label 跟 scenes.py 不一樣"
-    assert dict(re.findall(r"case \.(\w+): return SceneKind\.(\w+)Pieces\(\)", main)) == {k: k for k in SCENES}
-    inks = {n: "#" + a for n, a, b in re.findall(r"static let (\w+) = Color\(domyLight: 0x(\w{6}), domyDark: 0x(\w{6})\)", main) if a == b}
-    assert inks == INK, "SceneInk 的顏色跟 scenes.py 不一樣"
+    """首爾 30 張的對照表齊不齊，再看 app 裡的資料檔是不是最新的（座標、顏色、比對字）"""
     names()
-    print(f"[check] {len(SCENES)} 張、{sum(map(len, SCENES.values()))} 塊，Swift 和 scenes.py 一致")
+    main = (ROOT / "ios/Radish/Components/SceneArt.swift").read_text("utf8")
+    inks = {n: "#" + a for n, a, b in re.findall(
+        r"case \.(\w+): return Color\(domyLight: 0x(\w{6}), domyDark: 0x(\w{6})\)", main) if a == b}
+    assert inks == INK, "SceneArt.swift 的顏色跟 scenes.py 不一樣"
+    subprocess.run([sys.executable, str(HERE / "export_app.py"), "--check"], check=True)
+    print(f"[check] {len(SCENES)} 張首爾的圖和 app 的資料一致")
 
 
 if __name__ == "__main__":
     if "--check" not in sys.argv:
         preview()
     if "--check" not in sys.argv and "--preview" not in sys.argv:
-        for name, text in swift_files().items():
-            (OUT / name).write_text(text, "utf8", newline="\n")
+        subprocess.run([sys.executable, str(HERE / "export_app.py")], check=True)
     if "--preview" not in sys.argv:
         check()

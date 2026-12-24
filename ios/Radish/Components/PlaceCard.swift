@@ -93,8 +93,8 @@ struct PlaceCard: View {
     /// 近正方形的圖。整張牌念的是牌名和分類，圖不另外念
     private var art: some View {
         ZStack {
-            if let scene = SceneKind(placeId: place.id) {
-                SceneArt(kind: scene)
+            if let scene = SceneArt(scene: sceneOf(place.id)) {
+                scene
             } else {
                 C.surfaceMuted
                 CatIcon(place)

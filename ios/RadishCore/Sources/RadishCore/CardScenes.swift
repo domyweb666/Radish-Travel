@@ -1,7 +1,6 @@
 // 牌面的場景圖：哪個地點用哪一張（介面重新規劃片 10）。mobile/ 沒有對應的 TS。
 // 對照表在 Resources/scenes.json，是手寫的獨立一份：seoul.json 是 export-seoul.ts 轉出來的，重轉會被蓋掉，所以不放進去。
-// 這裡只管「地點 → 場景代號」。哪幾張已經畫好、長什麼樣在 app 的 Components/SceneArt.swift，
-// 還沒畫的、對不到的（別的城市、資料包之後新加的地點）牌面不放場景圖。
+// 這裡只管「地點 → 場景代號」。圖長什麼樣在 SceneBook.swift；不在這張表上的站照名字配，看 ScenePick.swift。
 // 片 12 的「晚上適合」那幾站（evening）放同一個檔：選牌問晚上想做什麼時從這裡發（CardDeal.swift）。
 import Foundation
 
