@@ -12,23 +12,6 @@ final class FlowUITests: SceneUITestCase {
     /// 每次開 app 都帶：把現在固定在早上 9 點
     private let clock: [String] = ["-uitest-hour", "9"]
 
-    /// 今天往後第幾天，yyyy-MM-dd
-    private func isoAfter(_ offset: Int) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: Date().addingTimeInterval(Double(offset) * 86400))
-    }
-
-    private func todayISO() -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: Date())
-    }
-
     /// 往下捲到看得到那個識別碼的東西再點。跟共用的 tapId 不一樣：只往下捲、要真的點得到（isHittable），
     /// 半頁裡的東西也用這個（共用的 tapId 在半頁裡要另外帶 inSheet）
     private func tapSeen(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -75,18 +58,9 @@ final class FlowUITests: SceneUITestCase {
         launch(reset: true, clock)
         seeText("開一趟", timeout: 40)
         shot("開一趟-空白")
-        tapClear("cal-\(todayISO())")
-        // 回來那天直接點月曆（QC-0013 #104）：今天出發、第 5 天回來
-        let end: String = isoAfter(4)
-        if !idQuery("cal-\(end)").firstMatch.waitForExistence(timeout: 2) {
-            tapClear("cal-next")
-        }
-        tapClear("cal-\(end)")
-        tapClear("arrive-am")
-        tapClear("leave-pm")
-        // 2026-12-15 起住哪一帶排在幾個人去上面
-        tapClear("base-C")
-        tapClear("people-2")
+        // 回來那天直接點月曆（QC-0013 #104）：今天出發、第 5 天回來。
+        // 點法照舊用 tapClear（只往下捲），下面那張截圖才會停在原本的位置
+        fillStart(from: 0, to: 4, tap: { (id: String) -> Void in self.tapClear(id) })
         shot("開一趟-填到幾個人")
         // 「幫我排」釘在分頁列上方（start-bar），一直看得到，不用捲
         let go: XCUIElement = requireVisible(idQuery("start-go"), "幫我排")

@@ -265,4 +265,58 @@ extension SceneUITestCase {
         }
         element.tap()
     }
+
+    /* ---------- 開一趟表單 ---------- */
+
+    /// 今天往後第幾天的 'YYYY-MM-DD'（西元、模擬器當地時區，跟 app 的 todayISO 一樣）
+    func dayISO(_ offset: Int) -> String {
+        var cal: Calendar = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone.current
+        let date: Date = cal.date(byAdding: .day, value: offset, to: Date()) ?? Date()
+        let formatter: DateFormatter = DateFormatter()
+        formatter.calendar = cal
+        formatter.timeZone = TimeZone.current
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+
+    /// 月曆上點某一天，不在這個月就往後翻一頁（只往後；要往前翻的在 FormQCUITests 自己寫）。
+    /// tap 不給就用 tapId（上下捲）；FlowUITests 傳 tapClear（只往下捲），它的截圖才會停在原本的位置
+    func tapDay(
+        _ iso: String, inSheet: Bool = false, tap: ((String) -> Void)? = nil,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let id: String = "cal-\(iso)"
+        if !has(id, 5) {
+            if let tap {
+                tap("cal-next")
+            } else {
+                tapId("cal-next", inSheet: inSheet, file: file, line: line)
+            }
+        }
+        if let tap {
+            tap(id)
+        } else {
+            tapId(id, inSheet: inSheet, file: file, line: line)
+        }
+    }
+
+    /// 開一趟：點出發日（今天往後 from 天）、回來那天（往後 to 天），再照順序點 picks 那幾格。
+    /// 不開 app、不截圖、不按幫我排：這三樣每條測試查的東西不一樣，留在各自的檔。
+    /// 東京不問住哪一帶，picks 自己給（少 base-C）
+    func fillStart(
+        from: Int, to: Int, picks: [String] = ["arrive-am", "leave-pm", "base-C", "people-2"],
+        tap: ((String) -> Void)? = nil, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        tapDay(dayISO(from), tap: tap, file: file, line: line)
+        tapDay(dayISO(to), tap: tap, file: file, line: line)
+        for id in picks {
+            if let tap {
+                tap(id)
+            } else {
+                tapId(id, file: file, line: line)
+            }
+        }
+    }
 }

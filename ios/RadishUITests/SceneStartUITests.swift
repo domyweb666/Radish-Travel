@@ -4,15 +4,6 @@ import XCTest
 /// 2026-12-15 從 SceneUITests.swift 拆出來。找、捲、點在 SceneShared.swift。
 /// 同一天 P5 改過：開一趟沒接 AI 不再跳半頁、想怎麼玩搬到表單最後、剛排好那張卡多了換一版和回去改條件
 final class SceneStartUITests: SceneUITestCase {
-    /// 今天往後幾天，YYYY-MM-DD
-    private func dayISO(_ offset: Int) -> String {
-        let formatter: DateFormatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: Date().addingTimeInterval(Double(offset) * 86400))
-    }
-
     /* ---------- 剛排好、回來後 ---------- */
 
     func test05剛排好那張卡() {
@@ -40,21 +31,8 @@ final class SceneStartUITests: SceneUITestCase {
 
     func test18開一趟填想怎麼玩() {
         openScene("start")
-        let iso: String = dayISO(3)
-        if !byId("cal-\(iso)").waitForExistence(timeout: 5) {
-            // 三天後是下個月
-            tapId("cal-next")
-        }
-        tapId("cal-\(iso)")
-        // 回來那天直接點月曆（QC-0013 #104）：去 5 天
-        let end: String = dayISO(7)
-        if !byId("cal-\(end)").waitForExistence(timeout: 3) {
-            tapId("cal-next")
-        }
-        tapId("cal-\(end)")
-        for id in ["arrive-am", "leave-pm", "base-C", "people-2"] {
-            tapId(id)
-        }
+        // 三天後出發，回來那天直接點月曆（QC-0013 #104）：去 5 天
+        fillStart(from: 3, to: 7)
         // 想怎麼玩在表單最後、釘在下面那一條的上面
         fillWish()
         see("start-bar")

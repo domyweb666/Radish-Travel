@@ -21,29 +21,6 @@ final class AnyCityUITests: SceneUITestCase {
         "Naver", "₩", "K-ETA", "入境卡", "地鐵", "住哪一帶", "明洞", "韓", "首爾",
     ]
 
-    /* ---------- 日期 ---------- */
-
-    /// 今天往後第幾天的 'YYYY-MM-DD'（西元、模擬器當地時區）
-    private func dayISO(_ offset: Int) -> String {
-        var cal: Calendar = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone.current
-        let date: Date = cal.date(byAdding: .day, value: offset, to: Date()) ?? Date()
-        let formatter: DateFormatter = DateFormatter()
-        formatter.calendar = cal
-        formatter.timeZone = TimeZone.current
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
-    }
-
-    /// 月曆上點某一天，不在這個月就往後翻一頁
-    private func tapDay(_ iso: String, inSheet: Bool = false) {
-        if !has("cal-\(iso)", 3) {
-            tapId("cal-next", inSheet: inSheet)
-        }
-        tapId("cal-\(iso)", inSheet: inSheet)
-    }
-
     /* ---------- 選東京 ---------- */
 
     private func pickTokyo(shots: Bool) {
@@ -134,11 +111,7 @@ final class AnyCityUITests: SceneUITestCase {
         XCTAssertFalse(byId("city-note").exists, "首爾不該說沒有資料")
         pause()
         shot("開一趟-沒動過就是首爾")
-        tapDay(dayISO(3))
-        tapDay(dayISO(7))
-        for id in ["arrive-am", "leave-pm", "base-C", "people-2"] {
-            tapId(id)
-        }
+        fillStart(from: 3, to: 7)
         let go: XCUIElement = see("start-go")
         XCTAssertTrue(go.label.contains("幫我排"), go.label)
         XCTAssertTrue(go.isEnabled, "必填的都填了，幫我排還是不能按")
@@ -163,11 +136,7 @@ final class AnyCityUITests: SceneUITestCase {
         XCTAssertFalse(byId("start-wish").exists, "東京不問想怎麼玩")
         pause()
         shot("開一趟-選好東京")
-        tapDay(dayISO(3))
-        tapDay(dayISO(5))
-        for id in ["arrive-am", "leave-pm", "people-2"] {
-            tapId(id)
-        }
+        fillStart(from: 3, to: 5, picks: ["arrive-am", "leave-pm", "people-2"])
         let go: XCUIElement = see("start-go")
         XCTAssertTrue(go.label.contains("開一趟"), go.label)
         XCTAssertTrue(go.isEnabled, "必填的都填了，開一趟還是不能按")
