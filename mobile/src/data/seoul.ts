@@ -5,7 +5,7 @@ import type { AreaKey, BaseKey, Cat, FoodKind, Part, Place, Purpose } from '../d
 export const DATA_CHECKED = '2026-11-14';
 
 export const AREA: Record<AreaKey, string> = {
-  "A": "鐘路・景福宮",
+  "A": "鍾路・景福宮",
   "B": "仁寺洞・益善洞",
   "C": "明洞・南山",
   "D": "弘大・延南・望遠",

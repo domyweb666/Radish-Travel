@@ -141,7 +141,7 @@ struct CardPickStep: View {
         .accessibilityIdentifier("card-info")
     }
 
-    /// 「第 2 天上午，鐘路・景福宮一帶」
+    /// 「第 2 天上午，鍾路・景福宮一帶」
     private func whereText(_ p: Place, _ spot: CardSpot) -> String {
         let area: String = AREA[need: p.a]
         if p.a == .J { return "第 \(spot.day) 天整個白天，\(area)" }
