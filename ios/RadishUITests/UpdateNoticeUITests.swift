@@ -81,7 +81,7 @@ final class UpdateNoticeUITests: SceneUITestCase {
         goBack()
         bring("me-updates")
         let toggle: XCUIElement = app.switches["me-updates"].firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "「我」要有「產品更新」開關")
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "「我」要有「更新提醒」開關")
         XCTAssertEqual(toggle.value as? String, "1", "預設開著")
         settledShot("我-產品更新")
         flip(toggle)

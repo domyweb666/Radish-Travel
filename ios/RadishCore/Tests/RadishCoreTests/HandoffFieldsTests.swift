@@ -35,7 +35,7 @@ final class HandoffFieldsTests: XCTestCase {
         XCTAssertNil(it.lock)
         XCTAssertNil(it.link)
         XCTAssertNil(it.seen)
-        XCTAssertEqual(aiTag(it), "AI 加的・未核對")
+        XCTAssertEqual(aiTag(it), "AI 加的・還沒查過")
     }
 
     func test新欄位_存了再讀一樣() throws {
@@ -133,7 +133,7 @@ final class HandoffFieldsTests: XCTestCase {
         XCTAssertEqual(mine.count, 3)
         for s in mine {
             XCTAssertNil(s.seen, s.n)
-            XCTAssertEqual(aiTag(s), "AI 加的・未核對")
+            XCTAssertEqual(aiTag(s), "AI 加的・還沒查過")
         }
     }
 

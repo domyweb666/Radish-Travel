@@ -121,7 +121,7 @@ final class SubwayLegTests: XCTestCase {
         XCTAssertTrue(night[0].line.hasPrefix("從聖水・"), night[0].line)
         XCTAssertTrue(night[1].line.hasPrefix("回住的地方・"), night[1].line)
         for w in night {
-            XCTAssertTrue(w.tips.first?.hasPrefix(w.home ? "回去的末班大概" : "末班大概") == true, "\(w)")
+            XCTAssertTrue(w.tips.first?.hasPrefix(w.home ? "回去的最後一班大概" : "最後一班大概") == true, "\(w)")
             XCTAssertTrue(w.tips.first?.hasSuffix("（平日班表），出發前再查一次。") == true, "\(w)")
         }
     }
@@ -144,7 +144,7 @@ final class SubwayLegTests: XCTestCase {
         XCTAssertEqual(stopWays(t, st, all[0]), [])
         let after: [StopWay] = stopWays(t, st, all[1])
         XCTAssertEqual(after.count, 1, "走路回住處不用另外寫")
-        XCTAssertEqual(after[0].line, "從不知道在哪過去的距離不明，到時候查地圖")
+        XCTAssertEqual(after[0].line, "從不知道在哪過去不知道多遠，到時候查地圖")
         XCTAssertEqual(after[0].steps, [])
     }
 }

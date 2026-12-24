@@ -138,7 +138,7 @@ final class HintsTests: XCTestCase {
         let st: Settings = defaultSettings()
         let t: Trip = try itaewonTrip()
         let hint: NightHint = try XCTUnwrap(nightHint(t, st, 2, hour: 20))
-        XCTAssertEqual(hint.tops, ["回去的末班大概 23:39 從梨泰院站開（平日班表），出發前再查一次。"])
+        XCTAssertEqual(hint.tops, ["回去的最後一班大概 23:39 從梨泰院站開（平日班表），出發前再查一次。"])
         let home: StopWay = try XCTUnwrap(stopWays(t, st, try XCTUnwrap(dayStops(t, 2).last)).last)
         XCTAssertTrue(home.home)
         XCTAssertEqual(home.tips.first, hint.tops.first)
@@ -171,11 +171,11 @@ final class HintsTests: XCTestCase {
         let t: Trip = try XCTUnwrap(hintState("2027-04-13", .eve, .eve).trip)
         let landing: String = try XCTUnwrap(nightHint(t, st, 1, hour: 21)?.tops.first)
         XCTAssertTrue(landing.contains("只到數位媒體城，到不了弘大和首爾站"), landing)
-        XCTAssertTrue(landing.hasSuffix("（二手資料）。"), landing)
+        XCTAssertTrue(landing.hasSuffix("（別的網站寫的）。"), landing)
         let leaving: NightHint = try XCTUnwrap(nightHint(t, st, 3, hour: 19))
         let line: String = try XCTUnwrap(leaving.tops.first)
         XCTAssertTrue(line.contains("到不了機場"), line)
-        XCTAssertTrue(line.hasSuffix("（二手資料）。"), line)
+        XCTAssertTrue(line.hasSuffix("（別的網站寫的）。"), line)
         XCTAssertFalse(leaving.lines.contains { (x: NightLine) -> Bool in x.name.contains("進市區") })
     }
 
@@ -199,7 +199,7 @@ final class HintsTests: XCTestCase {
         let tops: [String] = try XCTUnwrap(nightHint(t, d.settings, 1, hour: 20)).tops
         XCTAssertEqual(tops.count, 2)
         XCTAssertTrue(tops[0].contains("只到數位媒體城"), tops[0])
-        XCTAssertTrue(tops[1].hasPrefix("回去的末班大概"), tops[1])
+        XCTAssertTrue(tops[1].hasPrefix("回去的最後一班大概"), tops[1])
     }
 
     /// 末班那句寫了從哪站回去，不能跟著行程檔傳出去
@@ -208,7 +208,7 @@ final class HintsTests: XCTestCase {
         for stay in [false, true] {
             let p: SharePlan = sharePlan(t, defaultSettings(), made: "2026-12-23", withStay: stay)
             let text: String = sharePlanHtml(p) + bigPrintHtml(p).joined()
-            XCTAssertFalse(text.contains("末班"), "withStay \(stay)")
+            XCTAssertFalse(text.contains("最後一班"), "withStay \(stay)")
         }
     }
 
@@ -232,14 +232,14 @@ final class HintsTests: XCTestCase {
         var d: AppState = hintState("2027-02-08")
         try hintPut(&d, 2, .am, try hintStop("p0"))
         let open: String = try XCTUnwrap(festivalLine(try XCTUnwrap(d.trip), 2, nil))
-        XCTAssertTrue(open.contains("照公休規則推的，去之前再看公告"), open)
+        XCTAssertTrue(open.contains("照平常的休息日算的。去之前再看公告"), open)
         XCTAssertNil(festivalLine(try XCTUnwrap(d.trip), 3, nil), "那天沒有補休的站")
 
         var e: AppState = hintState("2027-02-08")
         try hintPut(&e, 3, .am, try hintStop("p0"))
         let shut: String = try XCTUnwrap(festivalLine(try XCTUnwrap(e.trip), 3, nil))
         XCTAssertTrue(shut.contains("「景福宮」"), shut)
-        XCTAssertTrue(shut.contains("照公休規則推的，去之前再看公告"), shut)
+        XCTAssertTrue(shut.contains("照平常的休息日算的。去之前再看公告"), shut)
     }
 
     /* ---------- 資料 ---------- */

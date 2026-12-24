@@ -50,7 +50,7 @@ final class NowTests: XCTestCase {
         XCTAssertTrue(applyOps(&t, &seeds, add, now).notes.first?.contains("已經過了") == true)
 
         let swapToday: [Any] = [opJSON(.swapDays(a: 3, b: 4))]
-        XCTAssertTrue(applyOps(&t, &seeds, swapToday, now).notes.first?.contains("不能整天對調") == true)
+        XCTAssertTrue(applyOps(&t, &seeds, swapToday, now).notes.first?.contains("不能整天交換") == true)
 
         let remove: [Any] = [opJSON(.remove(id: old.it.id))]
         XCTAssertEqual(applyOps(&t, &seeds, remove, now).changes.count, 0)
@@ -75,7 +75,7 @@ final class NowTests: XCTestCase {
         let r: (changes: [String], notes: [String]) = applyOps(&t, &seeds, [opJSON(.remove(id: x.it.id))])
         XCTAssertEqual(r.changes.count, 0)
         XCTAssertTrue(r.notes.first?.contains("拔起來了") == true)
-        XCTAssertTrue(applyOps(&t, &seeds, [opJSON(.swapDays(a: 4, b: 5))]).notes.first?.contains("不能整天對調") == true)
+        XCTAssertTrue(applyOps(&t, &seeds, [opJSON(.swapDays(a: 4, b: 5))]).notes.first?.contains("不能整天交換") == true)
     }
 
     func test本機指令_今天就是第幾天_旅途中不整趟重排() {

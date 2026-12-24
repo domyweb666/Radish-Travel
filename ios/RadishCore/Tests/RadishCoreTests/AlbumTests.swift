@@ -27,7 +27,7 @@ final class AlbumTests: XCTestCase {
         XCTAssertFalse(html.contains("<script>alert(1)"), "那一句裡的標籤要被換掉")
         XCTAssertTrue(html.contains("首爾 &lt;5&gt; 天"))
         XCTAssertTrue(html.contains("第 1 天") && html.contains("第 2 天"))
-        XCTAssertTrue(html.contains("有 1 站沒有位置資料"))
+        XCTAssertTrue(html.contains("有 1 站不知道在哪"))
         XCTAssertEqual(count(html, "<article "), 2)
         XCTAssertTrue(html.contains("integrity=\"sha256-"), "外部的 Leaflet 要帶完整性雜湊")
     }

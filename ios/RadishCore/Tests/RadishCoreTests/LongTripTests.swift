@@ -97,7 +97,7 @@ final class LongTripTests: XCTestCase {
         st.food = [.street: 0, .local: 3, .famous: 0, .fine: 0]
         let whys: [String] = dinnerWhys(st, 6)
         let usual: String = "晚餐吃\(FOOD[need: .local].name)，你說主要吃這種"
-        let same: String = "晚餐吃\(FOOD[need: .local].name)，這一晚沒有別類的店可以排"
+        let same: String = "晚餐吃\(FOOD[need: .local].name)，這一晚沒有別種店可以排"
         XCTAssertTrue(whys.contains(usual), "\(whys)")
         XCTAssertTrue(whys.contains(same), "\(whys)")
         XCTAssertTrue(whys.allSatisfy { (w: String) -> Bool in w == usual || w == same }, "\(whys)")

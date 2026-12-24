@@ -110,7 +110,7 @@ final class TalkFixesTests: XCTestCase {
         let far: BrainOut = localBrain("第 2 天跟第 9 天對調", t)
         XCTAssertTrue(far.ops.isEmpty)
         XCTAssertTrue(far.reply.contains("沒有第 9 天"), far.reply)
-        XCTAssertFalse(far.reply.contains("對調了"), far.reply)
+        XCTAssertFalse(far.reply.contains("交換了"), far.reply)
 
         XCTAssertNil(slotAt(t, 1, .am), "第 1 天上午在路上")
         let road: BrainOut = localBrain("第 1 天上午下午對調", t)
@@ -130,10 +130,10 @@ final class TalkFixesTests: XCTestCase {
         let t: Trip = trip()
         let full: BrainOut = localBrain("第 2 天跟第 4 天對調", t)
         XCTAssertEqual(full.ops.count, 1)
-        XCTAssertEqual(full.reply, "第 2 天和第 4 天整天對調了。")
+        XCTAssertEqual(full.reply, "第 2 天和第 4 天整天交換了。")
         let half: BrainOut = localBrain("第 1 天跟第 3 天對調", t)
         XCTAssertEqual(half.ops.count, 1)
-        XCTAssertTrue(half.reply.contains("在路上的時段沒有動"), half.reply)
+        XCTAssertTrue(half.reply.contains("在路上的時間沒有動"), half.reply)
     }
 
     func test本機指令_動到自己加的站_說要點頭_不說拿掉了() throws {
@@ -160,7 +160,7 @@ final class TalkFixesTests: XCTestCase {
         XCTAssertTrue(out.reply.contains("拔起來了"), out.reply)
         let none: BrainOut = localBrain("第 3 天輕鬆一點", emptyDay(trip(), 3))
         XCTAssertTrue(none.ops.isEmpty)
-        XCTAssertTrue(none.reply.contains("沒有還能拿掉的站"), none.reply)
+        XCTAssertTrue(none.reply.contains("沒有站可以拿掉了"), none.reply)
     }
 
     func test本機指令_這趟已經有的調整_不再跳確認卡() {

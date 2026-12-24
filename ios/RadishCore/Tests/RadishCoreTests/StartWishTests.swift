@@ -47,7 +47,7 @@ final class StartWishTests: XCTestCase {
         XCTAssertEqual(c.head, "手機排的，沒有問 AI")
         let line: String = try XCTUnwrap(c.wish)
         XCTAssertTrue(line.contains("還沒有送給 AI"))
-        XCTAssertTrue(line.contains("在「問 AI 旅程」的輸入框"), line)
+        XCTAssertTrue(line.contains("在「問 AI 旅程」打字的地方"), line)
     }
 
     func test還沒送_沒接AI手機也聽不懂_只說先存著_不叫他去送() throws {

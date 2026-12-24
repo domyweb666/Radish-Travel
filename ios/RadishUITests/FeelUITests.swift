@@ -44,7 +44,7 @@ final class FeelUITests: SceneUITestCase {
         shot("換一版-按下去的當下")
         see("notice-undo", timeout: 10)
         XCTAssertTrue(
-            anyElements(containing: "站，條件一樣").firstMatch.exists, "提示條沒有講換了幾站")
+            anyElements(containing: "站，你選的沒變").firstMatch.exists, "提示條沒有講換了幾站")
         pause()
         shot("換一版-演完")
         let row: XCUIElement = findMarkedDay(["換了", "移了"])

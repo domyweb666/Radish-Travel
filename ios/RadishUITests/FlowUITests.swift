@@ -222,7 +222,7 @@ final class FlowUITests: RadishUITestCase {
         scrollUp()
 
         openGuide("須知")
-        for part in ["在當地", "按天", "回程"] {
+        for part in ["在當地", "每天", "回程"] {
             tapButton(part)
             RunLoop.current.run(until: Date().addingTimeInterval(1))
             shot("須知-\(part)")

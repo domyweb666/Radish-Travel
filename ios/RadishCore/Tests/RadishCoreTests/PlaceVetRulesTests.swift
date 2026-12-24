@@ -101,7 +101,7 @@ final class PlaceVetRulesTests: XCTestCase {
         XCTAssertEqual(mine.map { (s: Stop) -> String in s.n }, ["甲咖啡", "丙咖啡"])
         XCTAssertEqual(mine.first?.lat, 37.5636)
         XCTAssertEqual(mine.first.flatMap { (s: Stop) -> String? in aiTag(s) }, "AI 加的・位置查得到")
-        XCTAssertEqual(mine.last.flatMap { (s: Stop) -> String? in aiTag(s) }, "AI 加的・未核對")
+        XCTAssertEqual(mine.last.flatMap { (s: Stop) -> String? in aiTag(s) }, "AI 加的・還沒查過")
     }
 
     func test來不及查的_照排() {

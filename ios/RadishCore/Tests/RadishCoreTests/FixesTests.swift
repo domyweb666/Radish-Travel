@@ -118,7 +118,7 @@ final class FixesTests: XCTestCase {
         let night: String = addOwn(&t, &seeds, "宵夜", 4, fixNow(4, .eve))
         XCTAssertEqual(night, "「宵夜」排在第 4 天晚上")
         let other: String = addOwn(&t, &seeds, "那家店", 2, fixNow(4, .am))
-        XCTAssertTrue(other.hasPrefix("第 2 天沒有能排的時段了"), other)
+        XCTAssertTrue(other.hasPrefix("第 2 天沒有能排的時間了"), other)
         let x: Found = try XCTUnwrap(allItems(t).first { (f: Found) -> Bool in f.it.n == "那家店" })
         XCTAssertFalse(slotPast(fixNow(4, .am), x.s.day, x.s.part))
         XCTAssertEqual(seeds.count, 0)

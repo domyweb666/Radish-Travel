@@ -247,16 +247,16 @@ final class PlanEditsTests: XCTestCase {
         var t: Trip = fourDays()
         editPut(&t, 4, .am, editStop("d", "丁"))
         let said: String = swapWholeDays(&t, 2, 4)
-        XCTAssertTrue(said.hasPrefix("第 2 天跟第 4 天對調了。"), said)
+        XCTAssertTrue(said.hasPrefix("第 2 天跟第 4 天交換了。"), said)
         XCTAssertEqual(editNames(t, 4, .am), ["甲"])
         XCTAssertEqual(editNames(t, 2, .am), ["丁"])
         XCTAssertEqual(editNames(t, 2, .eve), ["夜市"], "第 4 天晚上在路上，夜市留在第 2 天")
         XCTAssertTrue(said.contains("第 2 天晚上"), said)
-        XCTAssertTrue(said.contains("留在原地"), said)
+        XCTAssertTrue(said.contains("沒有換"), said)
 
         var plain: Trip = fourDays()
         let ok: String = swapWholeDays(&plain, 2, 3)
-        XCTAssertEqual(ok, "第 2 天跟第 3 天對調了。")
+        XCTAssertEqual(ok, "第 2 天跟第 3 天交換了。")
         XCTAssertEqual(editNames(plain, 3, .eve), ["夜市"])
         XCTAssertEqual(editNames(plain, 2, .pm), ["乙"])
     }
@@ -266,7 +266,7 @@ final class PlanEditsTests: XCTestCase {
         let before: Trip = t
         let noon: TripNow = TripNow(day: 2, part: .pm, clock: "13:00")
         let said: String = swapWholeDays(&t, 2, 3, noon)
-        XCTAssertTrue(said.contains("不能整天對調"), said)
+        XCTAssertTrue(said.contains("不能整天交換"), said)
         XCTAssertEqual(t, before)
     }
 
@@ -305,7 +305,7 @@ final class PlanEditsTests: XCTestCase {
         let st: Settings = defaultSettings()
         let lost: MoveFrom = moveFrom(t, st, "m", 2, .am)
         XCTAssertNil(lost.leg)
-        XCTAssertEqual(moveFromText(lost), "從前一站過去・距離不明，到時候查地圖")
+        XCTAssertEqual(moveFromText(lost), "從前一站過去・不知道多遠，到時候查地圖")
         let near: MoveFrom = moveFrom(t, st, "r", 2, .am)
         XCTAssertEqual(moveFromText(near), "從前一站過去・就在旁邊（估）")
     }

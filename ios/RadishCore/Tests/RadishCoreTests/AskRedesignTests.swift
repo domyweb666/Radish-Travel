@@ -111,13 +111,13 @@ final class AskRedesignTests: XCTestCase {
         let before: String = try XCTUnwrap(askPreviewNote(p, onTrip: false))
         XCTAssertTrue(before.contains("站不會動"), before)
         let onTrip: String = try XCTUnwrap(askPreviewNote(p, onTrip: true))
-        XCTAssertTrue(onTrip.contains("旅途中不整趟重排"), onTrip)
+        XCTAssertTrue(onTrip.contains("旅途中不整趟重新排"), onTrip)
         XCTAssertNil(t.tweaks, "試算沒有記到行程上")
     }
 
     func test要確認的那句_不再寫操作說明() {
         XCTAssertFalse(NEED_CONFIRM.contains("下面那張卡"))
-        XCTAssertFalse(NEED_CONFIRM.contains("套用"))
+        XCTAssertFalse(NEED_CONFIRM.contains("就這樣改"))
     }
 
     /* ---------- 說法卡（第 6 項；2026-12-15 照階段換、試得過才放） ---------- */
@@ -169,11 +169,11 @@ final class AskRedesignTests: XCTestCase {
         XCTAssertEqual(list.first, "第 2 天輕鬆一點", list.joined(separator: "、"))
         XCTAssertTrue(list.contains("第 2 天要注意什麼"), list.joined(separator: "、"))
         XCTAssertTrue(cards.contains(SAY_BOOKING))
-        XCTAssertTrue(list.contains("第 2 天上午下午對調"), "跟著這句問的那天")
-        XCTAssertEqual(list.last, "第 2 天跟第 3 天對調")
+        XCTAssertTrue(list.contains("第 2 天上午下午交換"), "跟著這句問的那天")
+        XCTAssertEqual(list.last, "第 2 天跟第 3 天交換")
         XCTAssertFalse(list.contains("這趟想輕鬆一點"), "只記調整、站不會動的那張不放")
         // 順序固定：輕鬆一點、要注意什麼、要先訂、上午下午對調、兩天對調
-        let order: [String] = ["第 2 天輕鬆一點", "第 2 天要注意什麼", "有哪些要先訂", "第 2 天上午下午對調", "第 2 天跟第 3 天對調"]
+        let order: [String] = ["第 2 天輕鬆一點", "第 2 天要注意什麼", "有哪些要先訂", "第 2 天上午下午交換", "第 2 天跟第 3 天交換"]
         XCTAssertEqual(list, order.filter { (s: String) -> Bool in list.contains(s) })
         try assertDoable(cards, d, nil)
         // phase 沒給當成出發前
@@ -245,14 +245,14 @@ final class AskRedesignTests: XCTestCase {
     func test最後一天_整天對調換成前一天() {
         let t: Trip = trip()
         let cards: [SayCard] = localSayCards(state(t), nil, nil, day: 5)
-        XCTAssertTrue(cards.contains { (c: SayCard) -> Bool in c.say == "第 4 天跟第 5 天對調" })
+        XCTAssertTrue(cards.contains { (c: SayCard) -> Bool in c.say == "第 4 天跟第 5 天交換" })
     }
 
     func test上午下午對調那張_第二行寫哪一站改到哪() throws {
         let t: Trip = trip()
         let day: Int = try fullDay(t)
         let cards: [SayCard] = localSayCards(state(t), nil, nil, day: day)
-        let swap: SayCard = try XCTUnwrap(cards.first { (c: SayCard) -> Bool in c.say == "第 \(day) 天上午下午對調" })
+        let swap: SayCard = try XCTUnwrap(cards.first { (c: SayCard) -> Bool in c.say == "第 \(day) 天上午下午交換" })
         let am: Found = try XCTUnwrap(dayStops(t, day).first { (x: Found) -> Bool in x.s.part == .am })
         XCTAssertTrue(swap.does.contains("\(am.it.n)改下午"), swap.does)
     }
@@ -260,7 +260,7 @@ final class AskRedesignTests: XCTestCase {
     func test兩天對調那張_第二行也是試算出來的() throws {
         let t: Trip = trip()
         let cards: [SayCard] = localSayCards(state(t), nil, nil, day: 2)
-        let swap: SayCard = try XCTUnwrap(cards.first { (c: SayCard) -> Bool in c.say == "第 2 天跟第 3 天對調" })
+        let swap: SayCard = try XCTUnwrap(cards.first { (c: SayCard) -> Bool in c.say == "第 2 天跟第 3 天交換" })
         XCTAssertTrue(swap.does.contains("改到第"), swap.does)
         // 沒列出名字的那幾站，講清楚也會換天
         let count: Int = dayStops(t, 2).count + dayStops(t, 3).count
@@ -276,7 +276,7 @@ final class AskRedesignTests: XCTestCase {
         let first: [SayCard] = aiSayCards(t, nil, day: 1)
         XCTAssertEqual(says(first), ["第 1 天要注意什麼", "多排一間咖啡廳", "有哪些要先訂"])
         XCTAssertEqual(first.first?.does, SAY_ONLY_ANSWER)
-        XCTAssertEqual(says(aiSayCards(t, nil, day: 2)), ["第 2 天上午下午對調", "多排一間咖啡廳", "有哪些要先訂"])
+        XCTAssertEqual(says(aiSayCards(t, nil, day: 2)), ["第 2 天上午下午交換", "多排一間咖啡廳", "有哪些要先訂"])
         // 整天沒有站：對調和要注意什麼都不放
         var empty: Trip = t
         for si in empty.slots.indices where empty.slots[si].day == 1 {
@@ -384,7 +384,7 @@ final class AskRedesignTests: XCTestCase {
         XCTAssertEqual(rows.count, 3)
         XCTAssertEqual(rows[0].title, "送到你連的那台電腦（192.168.1.23:8787）")
         XCTAssertEqual(rows[1].title, "用那台電腦登入的 Claude 帳號")
-        XCTAssertFalse(rows[1].title.contains("費用"), "程式沒寫 CLI 的費用怎麼算，不寫錢")
+        XCTAssertFalse(rows[1].title.contains("錢"), "程式沒寫 CLI 的費用怎麼算，不寫錢")
         XCTAssertEqual(rows[2].title, "手機到電腦這一段沒有加密")
         XCTAssertTrue(rows[2].warn)
         XCTAssertEqual(rows[2].note, "手機跟電腦要在同一個 Wi-Fi")
@@ -398,7 +398,7 @@ final class AskRedesignTests: XCTestCase {
         XCTAssertTrue(CLAUDE_URL.hasPrefix("https://"), "金鑰那條路真的走 https")
         let rows: [AIWhereRow] = aiWhereRows(AIDest(kind: .key, origin: aiOrigin(CLAUDE_URL)))
         XCTAssertEqual(rows.count, 3)
-        XCTAssertEqual(rows[1].title, "費用算在你的 Anthropic 帳號")
+        XCTAssertEqual(rows[1].title, "錢算在你的 Anthropic 帳號")
         XCTAssertFalse(rows[2].warn)
         XCTAssertTrue(rows[2].title.contains("有加密"))
     }

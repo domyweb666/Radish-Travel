@@ -22,7 +22,7 @@ final class SceneShareUITests: SceneUITestCase {
         // 系統的分享選單，識別碼是 Apple 取的，換版可能會改：等得到就截圖，等不到不算錯。
         // 沒做成功的提示條幾秒就收掉，所以邊等邊看
         let menu: XCUIElement = app.otherElements["ActivityListView"].firstMatch
-        let sorry: XCUIElement = anyElements(containing: "大字版沒做成功").firstMatch
+        let sorry: XCUIElement = anyElements(containing: "大字版沒做好").firstMatch
         var failed: Bool = false
         waitUntil(timeout: 20) { () -> Bool in
             failed = sorry.exists

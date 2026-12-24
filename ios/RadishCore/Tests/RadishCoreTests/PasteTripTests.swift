@@ -174,7 +174,7 @@ final class PasteTripTests: XCTestCase {
                 "3 eve p29", "7 - p51", "5 - 明洞買伴手禮",
             ])
         XCTAssertEqual(unsure(r), ["記得帶護照喔"])
-        XCTAssertEqual(pasteOverLine(r.lines, 5), "這趟只有 5 天。第 7 天的先放順路有空再去。")
+        XCTAssertEqual(pasteOverLine(r.lines, 5), "這趟只有 5 天。第 7 天的先放「順路有空再去」。")
     }
 
     func test接著去的跟前一句的時段_沒講的不猜() {
@@ -295,9 +295,9 @@ final class PasteTripTests: XCTestCase {
         try put(&d, "p9", 3, .pm, lock: true)
         let before: AppState = d
         let r: PasteRead = read("第 2 天\n上午 10:00 景福宮\n下午 廣藏市場\n下午 某某咖啡\n第 6 天\n北村\n第 7 天\n南怡島")
-        XCTAssertEqual(pasteOverLine(r.lines, 5), "這份有 7 天，這趟只有 5 天。第 6、7 天的先放順路有空再去。")
+        XCTAssertEqual(pasteOverLine(r.lines, 5), "這份有 7 天，這趟只有 5 天。第 6、7 天的先放「順路有空再去」。")
         let said: String? = applyPaste(&d, pasteChosen(r.lines, [:]))
-        XCTAssertEqual(said, "加了 2 站，2 站放進順路有空再去，1 站本來就有，沒有重複加。")
+        XCTAssertEqual(said, "加了 2 站，2 站放進「順路有空再去」，1 站本來就有，沒有重複加。")
         XCTAssertEqual(try names(d, 2, .am), ["景福宮 10:00"])
         XCTAssertEqual(try names(d, 2, .pm), ["某某咖啡"])
         XCTAssertEqual(d.trip?.pool, ["北村韓屋村", "南怡島"])
@@ -328,7 +328,7 @@ final class PasteTripTests: XCTestCase {
         var d: AppState = state()
         let now: TripNow = TripNow(day: 3, part: .pm, clock: "14:00")
         let said: String? = applyPaste(&d, pasteChosen(read("第 2 天\n某某咖啡\n第 3 天\n景福宮").lines, [:]), now)
-        XCTAssertEqual(said, "加了 1 站，1 站放進順路有空再去。")
+        XCTAssertEqual(said, "加了 1 站，1 站放進「順路有空再去」。")
         XCTAssertEqual(d.trip?.pool, ["某某咖啡"])
         XCTAssertEqual(try names(d, 3, .pm), ["景福宮"])
     }

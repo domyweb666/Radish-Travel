@@ -21,7 +21,7 @@ final class StopQCTests: XCTestCase {
         XCTAssertEqual(suggestedStay(try place("p9")), "約 1 到 2 小時")  // 廣藏市場
         let far: String = suggestedStay(try place("p50"))  // 愛寶樂園
         XCTAssertTrue(far.hasPrefix("約 5 小時以上"), far)
-        XCTAssertTrue(far.hasSuffix("來回車程另外算"), far)
+        XCTAssertTrue(far.hasSuffix("來回坐車另外算"), far)
     }
 
     func test建議停留_每個地點都有_都寫約() {

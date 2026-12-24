@@ -5,6 +5,8 @@
 // 每一行 ANCHOR|名字|值，把值貼進下面 ANCHOR_WANT 同名那一格。只能抄 cce0b56 跑出來的，不准拿改過的版本來填。
 // 空的一律算沒過。資料包或排法刻意改了，才回頭重新抄。
 //
+// 「重排一天」最後那句是畫面上的話，2026-12-24 改成小孩聽得懂的說法時跟著換，站的部分沒動。
+//
 // 值的寫法：第幾天＋時段＝站代號，照順序。off 是在路上，rest 是留白，none 是空著；有站又標留白的，後面加 ~。
 import XCTest
 
@@ -14,15 +16,15 @@ private let ANCHOR_WANT: [String: String] = [
     "一般-開一趟": "1am=off 1pm=p9 1eve=p42~ 2am=p0 2pm=p6 2eve=p12~ 3am=p27 3pm=p26b,p24 3eve=p30a~ 4am=p46,p36 4pm=p10,p11 4eve=p16a~ 5am=p54 5pm=off 5eve=off",
     "一般-整趟重排": "1am=off 1pm=p9 1eve=p42~ 2am=p0 2pm=p6 2eve=p3~ 3am=p27 3pm=p31,p32 3eve=p30a~ 4am=p46,p10 4pm=p11,p15a 4eve=p16a~ 5am=p12 5pm=off 5eve=off",
     "一般-換一版": "1am=off 1pm=p9 1eve=p42~ 2am=p45 2pm=p4b,p10 2eve=p54~ 3am=p27 3pm=p35a,p31 3eve=p30b~ 4am=p3,p2 4pm=p8,p7 4eve=p16b~ 5am=p12 5pm=off 5eve=off",
-    "一般-重排一天": "1am=off 1pm=p9 1eve=p42~ 2am=p0 2pm=p6 2eve=p12~ 3am=p56,p28 3pm=p31,p32 3eve=p4c~ 4am=p46,p36 4pm=p10,p11 4eve=p16a~ 5am=p54 5pm=off 5eve=off 第 3 天重排好了",
+    "一般-重排一天": "1am=off 1pm=p9 1eve=p42~ 2am=p0 2pm=p6 2eve=p12~ 3am=p56,p28 3pm=p31,p32 3eve=p4c~ 4am=p46,p36 4pm=p10,p11 4eve=p16a~ 5am=p54 5pm=off 5eve=off 第 3 天重新排好了",
     "短天數-開一趟": "1am=off 1pm=off 1eve=p30c 2am=p36 2pm=p37~ 2eve=p19 3am=p29 3pm=p32 3eve=off",
     "短天數-整趟重排": "1am=off 1pm=off 1eve=p30c 2am=p36 2pm=p37~ 2eve=p19 3am=p29 3pm=p32 3eve=off",
     "短天數-換一版": "1am=off 1pm=off 1eve=p30c 2am=p36 2pm=p37~ 2eve=p19 3am=p29 3pm=p32 3eve=off",
-    "短天數-重排一天": "1am=off 1pm=off 1eve=p30c 2am=p25 2pm=p24~ 2eve=p42 3am=p29 3pm=p32 3eve=off 第 2 天重排好了",
+    "短天數-重排一天": "1am=off 1pm=off 1eve=p30c 2am=p25 2pm=p24~ 2eve=p42 3am=p29 3pm=p32 3eve=off 第 2 天重新排好了",
     "長天數-開一趟": "1am=off 1pm=off 1eve=off 2am=p0,p4a 2pm=p8,p7 2eve=p16b,p39~ 3am=p44,p46 3pm=p10,p15a 3eve=p47b,p43~ 4am=p50 4pm=rest 4eve=p42,p21~ 5am=p13c,p41 5pm=p23,p24 5eve=p33b,p28~ 6am=p17,p20b 6pm=p38,p37 6eve=p22b,p31~ 7am=p35a,p32 7pm=p30b,p29 7eve=p26c~ 8am=p51 8pm=rest 8eve=p34b~ 9am=p1,p5b 9pm=p40 9eve=p4b,p14b~ 10am=p18 10pm=p36 10eve=off",
     "長天數-整趟重排": "1am=off 1pm=off 1eve=off 2am=p0,p44 2pm=p10,p15a 2eve=p16a,p39~ 3am=p1,p4a 3pm=p8,p7 3eve=p33a,p14a~ 4am=p50 4pm=rest 4eve=p42,p21~ 5am=p27,p28 5pm=p31,p32 5eve=p47b,p37~ 6am=p13c,p41 6pm=p23,p24 6eve=p22a,p43~ 7am=p17,p18 7pm=p38,p36 7eve=p34a,p48~ 8am=p51 8pm=rest 8eve=p26a,p20a~ 9am=p45 9pm=p40 9eve=p30a~ 10am=rest 10pm=rest 10eve=off",
     "長天數-換一版": "1am=off 1pm=off 1eve=off 2am=p0,p45 2pm=p15b,p10 2eve=p16a,p39~ 3am=p8,p7 3pm=p1,p5a 3eve=p33a,p14b~ 4am=p51 4pm=rest 4eve=p42,p21~ 5am=p17,p18 5pm=p38,p37 5eve=p47b,p31~ 6am=p13c,p41 6pm=p26b,p35c 6eve=p22a,p28~ 7am=p30a,p29 7pm=p32,p36 7eve=p34b~ 8am=p50 8pm=rest 8eve=p4a,p20b~ 9am=p44 9pm=p40 9eve=p4c,p43~ 10am=rest 10pm=rest 10eve=off",
-    "長天數-重排一天": "1am=off 1pm=off 1eve=off 2am=p0,p4a 2pm=p8,p7 2eve=p16b,p39~ 3am=p44,p46 3pm=p10,p15a 3eve=p47b,p43~ 4am=p50 4pm=rest 4eve=p42,p21~ 5am=p13c,p41 5pm=p23,p24 5eve=p33b,p28~ 6am=p45,p37 6pm=p38,p31 6eve=p22a,p17~ 7am=p35a,p32 7pm=p30b,p29 7eve=p26c~ 8am=p51 8pm=rest 8eve=p34b~ 9am=p1,p5b 9pm=p40 9eve=p4b,p14b~ 10am=p18 10pm=p36 10eve=off 第 6 天重排好了，1 站沒動",
+    "長天數-重排一天": "1am=off 1pm=off 1eve=off 2am=p0,p4a 2pm=p8,p7 2eve=p16b,p39~ 3am=p44,p46 3pm=p10,p15a 3eve=p47b,p43~ 4am=p50 4pm=rest 4eve=p42,p21~ 5am=p13c,p41 5pm=p23,p24 5eve=p33b,p28~ 6am=p45,p37 6pm=p38,p31 6eve=p22a,p17~ 7am=p35a,p32 7pm=p30b,p29 7eve=p26c~ 8am=p51 8pm=rest 8eve=p34b~ 9am=p1,p5b 9pm=p40 9eve=p4b,p14b~ 10am=p18 10pm=p36 10eve=off 第 6 天重新排好了，1 站沒動",
 ]
 
 /// 固定亂數：同一個種子每次都一樣

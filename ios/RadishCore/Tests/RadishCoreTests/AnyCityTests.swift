@@ -248,7 +248,7 @@ final class AnyCityTests: XCTestCase {
         d.trip = t
         let said: String = try XCTUnwrap(replanDay(&d, 2, nil))
         let next: Trip = try XCTUnwrap(d.trip)
-        XCTAssertTrue(said.contains("重排好了"), said)
+        XCTAssertTrue(said.contains("重新排好了"), said)
         XCTAssertEqual(names(next), names(t))
         XCTAssertEqual(dayStops(next, 3).count, 1)
         let mid: String? = dayStops(next, 2).dropFirst().first?.it.n

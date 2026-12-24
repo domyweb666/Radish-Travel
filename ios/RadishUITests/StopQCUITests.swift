@@ -151,10 +151,10 @@ final class StopQCUITests: RadishUITestCase {
         openPalace()
         shot("一站-最上面")
         let stay: XCUIElement = see("stop-stay")
-        XCTAssertTrue(stay.label.contains("建議停留"), "建議停留那一列沒有小標：\(stay.label)")
+        XCTAssertTrue(stay.label.contains("待多久"), "待多久那一列沒有小標：\(stay.label)")
         XCTAssertTrue(stay.label.contains("約"), "建議停留沒有寫約多久：\(stay.label)")
         XCTAssertTrue(stay.label.contains("（估）"), "建議停留沒有寫（估）：\(stay.label)")
-        XCTAssertFalse(stay.label.contains("粗估"), "估的一律寫（估），不用「粗估」小標籤：\(stay.label)")
+        XCTAssertFalse(stay.label.contains("大概"), "估的一律寫（估），不用「大概」小標籤：\(stay.label)")
         // 沒資料的格子不畫：不該出現這幾句
         for gone in ["還沒有須知", "還沒有資料", "還沒記"] {
             XCTAssertEqual(anyElements(containing: gone).count, 0, "一站頁不該再寫「\(gone)」")

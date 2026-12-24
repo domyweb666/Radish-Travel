@@ -124,9 +124,9 @@ final class TripMarksTests: XCTestCase {
         let after: Trip = try XCTUnwrap(d.trip)
         let swapped: Int = stopMarks(before, after).values.filter { (m: StopMark) -> Bool in m == .swapped }.count
         if swapped > 0 {
-            XCTAssertEqual(said, "換了 \(swapped) 站，條件一樣。")
+            XCTAssertEqual(said, "換了 \(swapped) 站，你選的沒變。")
         } else {
-            XCTAssertEqual(said, "移了 \(stopMarks(before, after).count) 站，條件一樣。")
+            XCTAssertEqual(said, "移了 \(stopMarks(before, after).count) 站，你選的沒變。")
         }
     }
 

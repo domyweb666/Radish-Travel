@@ -216,7 +216,7 @@ final class SceneMoveUITests: SceneUITestCase {
         pause()
         shot("附近-能排的時段都不開")
         XCTAssertFalse(add.isEnabled, "晚上不開的地方，還是可以排進晚上")
-        XCTAssertTrue(add.label.contains("都不開"), "不能按的那顆沒有寫為什麼：\(add.label)")
+        XCTAssertTrue(add.label.contains("都沒開"), "不能按的那顆沒有寫為什麼：\(add.label)")
         tapId("nearby-open-0", inSheet: true)
         see("stop-show")
         pause()

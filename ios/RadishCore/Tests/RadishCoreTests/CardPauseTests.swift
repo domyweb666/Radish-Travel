@@ -23,8 +23,8 @@ final class CardPauseTests: XCTestCase {
         (start: "2027-01-10", mode: .online),
     ]
 
-    private let paperText: String = "電子入境卡官網維護中，官方公告到 2027/1/6，時間可能變動。在機上或抵達後填紙本就好"
-    private let retryText: String = "電子入境卡官網公告維護到 2027/1/6，之後再試線上填（免費）。還不能填，就在機上或抵達後填紙本"
+    private let paperText: String = "電子入境卡官網在維護，官方說到 2027/1/6，時間可能會改。在飛機上或到了再填紙本就好"
+    private let retryText: String = "電子入境卡官網說維護到 2027/1/6，之後再試線上填（免費）。還不能填，就在飛機上或到了再填紙本"
 
     private func cardReminder(_ start: String, _ today: String, now: Date? = nil) throws -> Reminder? {
         let zone: TimeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Taipei"))
@@ -79,16 +79,16 @@ final class CardPauseTests: XCTestCase {
     func test先辦這幾件_剛恢復那幾天到的() {
         XCTAssertEqual(
             cardStep("2027-01-09", "2026-12-23"),
-            PrepStep(id: CARD_ID, title: "填電子入境卡", when: "1/7（四）再試線上填，還不能填就填紙本", on: "2027-01-07"))
+            PrepStep(id: CARD_ID, title: "填電子入境卡", when: "1/7（四）再上網試一次，還不能填就填紙的", on: "2027-01-07"))
         XCTAssertEqual(
             cardStep("2027-01-09", "2027-01-07"),
-            PrepStep(id: CARD_ID, title: "填電子入境卡", when: "現在再試線上填，還不能填就填紙本", on: "2027-01-07"))
+            PrepStep(id: CARD_ID, title: "填電子入境卡", when: "現在再上網試一次，還不能填就填紙的", on: "2027-01-07"))
         XCTAssertEqual(cardStep("2027-01-10", "2026-12-23")?.when, "1/8（五）填就來得及")
         XCTAssertEqual(cardStep("2026-12-13", "2026-12-01")?.when, "12/11（五）填就來得及")
     }
 
     func test前一天今日那句() {
-        let retry: String = "電子入境卡 1/6（三）後再試線上填，還不能填就在機上或抵達後填紙本。"
+        let retry: String = "電子入境卡 1/6（三）後再上網試一次。還不能填，就在飛機上或到了之後填紙的。"
         for x in edges {
             let t: Trip = pTrip(x.start)
             let eve: String = addDays(x.start, -1)
@@ -96,10 +96,10 @@ final class CardPauseTests: XCTestCase {
             let ticked: String? = cardDueLine(t, [CARD_ID: true], eve)
             switch x.mode {
             case .online:
-                XCTAssertEqual(line, "電子入境卡還沒打勾，抵達前要線上填好。")
+                XCTAssertEqual(line, "電子入境卡還沒打勾，到之前要上網填好。")
                 XCTAssertNil(ticked)
             case .paper:
-                XCTAssertEqual(line, "電子入境卡官網公告維護到 1/6（三），在機上或抵達後填紙本就好。")
+                XCTAssertEqual(line, "電子入境卡的官網說要修到 1/6（三）。在飛機上或到了之後，填紙的就好。")
                 XCTAssertEqual(ticked, line, "停用前打的勾用不到")
             case .retry:
                 XCTAssertEqual(line, retry)
@@ -126,7 +126,7 @@ final class CardPauseTests: XCTestCase {
         let plain: Reminder = try XCTUnwrap(cardReminder("2027-01-10", "2026-12-23"))
         XCTAssertEqual(plain.title, "首爾 3 天・1/10（日）出發，電子入境卡可以填了")
         let again: Reminder = try XCTUnwrap(cardReminder("2027-01-09", "2026-12-23"))
-        XCTAssertEqual(again.title, "首爾 3 天・1/9（六）出發，電子入境卡再試一次線上填")
+        XCTAssertEqual(again.title, "首爾 3 天・1/9（六）出發，電子入境卡再上網試填一次")
         XCTAssertEqual(again.body, retryText + "。官網 e-arrivalcard.go.kr。")
     }
 

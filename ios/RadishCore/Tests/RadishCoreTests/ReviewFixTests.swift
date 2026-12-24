@@ -71,7 +71,7 @@ final class ReviewFixTests: XCTestCase {
         XCTAssertEqual(
             closedLines(rvTrip("2026-12-07", .eve, rvStop("p2"))), ["第 1 天北村韓屋村排在晚上，紅區只開 10:00 到 17:00"])
         XCTAssertEqual(
-            closedLines(rvTrip("2026-12-07", .eve, rvStop("p0"))), ["第 1 天景福宮排在晚上，這個時段不開"])
+            closedLines(rvTrip("2026-12-07", .eve, rvStop("p0"))), ["第 1 天景福宮排在晚上，這個時間沒開"])
         let pig: Stop = rvStop("p30c")
         XCTAssertEqual(
             closedLines(rvTrip("2026-12-07", .pm, pig)), ["第 1 天\(pig.n)排在下午，還沒開，16:00 才開"])
@@ -82,7 +82,7 @@ final class ReviewFixTests: XCTestCase {
         let t: Trip = rvTrip("2026-12-07", .pm, pig)
         let one: String = try XCTUnwrap(phoneAnswer("這一站要注意什麼", rvState(t), 1, "p30c", nil))
         XCTAssertTrue(one.contains("排在下午，還沒開，16:00 才開"), one)
-        XCTAssertTrue(one.contains("二手資料"), one)
+        XCTAssertTrue(one.contains("別的網站寫的"), one)
         let day: String = try XCTUnwrap(phoneAnswer("第 1 天要注意什麼", rvState(t), 1, nil, nil))
         XCTAssertTrue(day.contains("排在下午，還沒開，16:00 才開"), day)
         var done: Stop = pig
@@ -107,7 +107,7 @@ final class ReviewFixTests: XCTestCase {
     func test算不出開賣日_有網頁的指到下面那一列_去過了不講() throws {
         let show: Stop = rvStop("p14a")
         let r: BookRow = try XCTUnwrap(bookPlan(rvTrip("2026-12-07", .eve, show), [:], "2026-11-25").first)
-        XCTAssertEqual(bookOpenText(r, "2026-11-25"), "哪天開賣沒查到")
+        XCTAssertEqual(bookOpenText(r, "2026-11-25"), "哪天開始賣票沒查到")
         XCTAssertNil(factOf("p14a")?.last, "網路賣到幾點不是最後入場")
         XCTAssertEqual(factOf("p14a")?.book?.how.contains("開演前 2 小時"), true)
         var done: Stop = show
@@ -137,8 +137,11 @@ final class ReviewFixTests: XCTestCase {
         }
     }
 
-    func test二手的說法統一_其他照原本() {
-        XCTAssertEqual(statusWord("二手核對"), "二手資料")
-        for x in ["看過官方頁", "來源較舊", "未核對"] { XCTAssertEqual(statusWord(x), x) }
+    func test資料裡的狀態_換成畫面上的說法() {
+        XCTAssertEqual(statusWord("二手核對"), "別的網站寫的")
+        XCTAssertEqual(statusWord("看過官方頁"), "看過官網")
+        XCTAssertEqual(statusWord("來源較舊"), "資料比較舊")
+        XCTAssertEqual(statusWord("未核對"), "還沒查過")
+        for x in ["看過官網", "還沒查過"] { XCTAssertEqual(statusWord(x), x, "程式裡直接寫新說法的，照原本") }
     }
 }

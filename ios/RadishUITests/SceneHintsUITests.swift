@@ -37,12 +37,12 @@ final class SceneHintsUITests: SceneUITestCase {
         openTab("today")
         bring("today-night")
         XCTAssertTrue(
-            waitUntil(timeout: 20) { self.byId("today-night").label.contains("回去的末班大概") },
+            waitUntil(timeout: 20) { self.byId("today-night").label.contains("回去的最後一班大概") },
             "沒有寫回住處的末班：\(byId("today-night").label)")
         pause()
         shot("今日-末班")
         tapId("today-night")
-        let row: XCUIElement = anyElements(containing: "末班越早").firstMatch
+        let row: XCUIElement = anyElements(containing: "最後一班越早").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8), "半頁打開了，裡面沒有末班那句")
         pause()
         shot("晚上怎麼回去")

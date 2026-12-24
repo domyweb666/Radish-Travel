@@ -126,8 +126,8 @@ final class CheckRedesignTests: XCTestCase {
     func test已經開賣做成標籤_說明不再寫一次() throws {
         let rows: [BookRow] = cRows("2026-12-06")
         let a: BookRow = try XCTUnwrap(rows.first { (r: BookRow) -> Bool in r.stop.id == "a" })
-        XCTAssertEqual(bookTag(a, "2026-12-06"), "已經開賣")
-        XCTAssertFalse(bookCardNote(a, "2026-12-06").contains("已經開賣"))
+        XCTAssertEqual(bookTag(a, "2026-12-06"), "開始賣了")
+        XCTAssertFalse(bookCardNote(a, "2026-12-06").contains("開始賣了"))
         XCTAssertFalse(bookCardNote(a, "2026-12-06").contains("\n"))
         let m: BookRow = try XCTUnwrap(rows.first { (r: BookRow) -> Bool in r.stop.id == "m" })
         XCTAssertNil(bookTag(m, "2026-12-06"), "還沒開賣沒有標籤")
@@ -161,19 +161,19 @@ final class CheckRedesignTests: XCTestCase {
         XCTAssertEqual(call.label, "打電話訂位")
         XCTAssertEqual(call.number, "02-317-7061")
         XCTAssertEqual(call.note, "熱門日期 3 個月前開放")
-        XCTAssertEqual(bookStatusWord(p.status), "二手資料")
+        XCTAssertEqual(bookStatusWord(p.status), "別的網站寫的")
         XCTAssertFalse(bookCardNote(p, "2026-12-01").contains("\n"), "下面另有打電話那一列")
         let q: BookRow = try XCTUnwrap(rows.first { (r: BookRow) -> Bool in r.stop.id == "q" })
         XCTAssertNil(bookPhoneText(q), "有訂位頁的用打開訂位頁")
         XCTAssertNil(bookPhoneCall(q))
         let r: BookRow = try XCTUnwrap(rows.first { (r: BookRow) -> Bool in r.stop.id == "r" })
         XCTAssertNil(bookPhoneText(r))
-        XCTAssertEqual(bookStatusWord(.official), "看過官方頁")
-        XCTAssertEqual(bookStatusWord(FactStatus.none), "未核對")
+        XCTAssertEqual(bookStatusWord(.official), "看過官網")
+        XCTAssertEqual(bookStatusWord(FactStatus.none), "還沒查過")
     }
 
     func test下面那句_只有一行_有查到資料才有() {
-        XCTAssertEqual(bookFooter(cRows("2026-12-06")), "規則會變，訂之前以訂票頁為準。")
+        XCTAssertEqual(bookFooter(cRows("2026-12-06")), "規則會變，訂票頁寫的才準。")
         var t: Trip = cTrip()
         cPut(&t, 1, cStop("u", "不知道的"))
         XCTAssertNil(bookFooter(bookPlan(t, [:], "2026-12-06", fact: cFacts)), "一站都沒查到怎麼訂，不寫")
@@ -186,7 +186,7 @@ final class CheckRedesignTests: XCTestCase {
             return cFact(BookInfo(how: "官網", url: "https://w.example.kr"))
         }
         let r: BookRow = try XCTUnwrap(bookPlan(t, [:], "2026-12-06", fact: fact).first)
-        XCTAssertEqual(bookOpenText(r, "2026-12-06"), "哪天開賣沒查到")
+        XCTAssertEqual(bookOpenText(r, "2026-12-06"), "哪天開始賣票沒查到")
     }
 
     /* ---------- 標訂好了可以復原 ---------- */
@@ -208,7 +208,7 @@ final class CheckRedesignTests: XCTestCase {
         XCTAssertEqual(d.checks["c5"], true, "後來打的勾不跟著退")
         XCTAssertEqual(d.checks["c1"], true)
         d.checks["b_g"] = true
-        XCTAssertEqual(toggleBooked(&d, "g", "昌德宮與後苑"), "昌德宮與後苑改回還沒標訂好。")
+        XCTAssertEqual(toggleBooked(&d, "g", "昌德宮與後苑"), "昌德宮與後苑改回還沒訂好。")
         XCTAssertEqual(d.checks["b_g"], false)
     }
 

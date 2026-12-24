@@ -93,7 +93,7 @@ final class RouteSuggestTests: XCTestCase {
         applyOps(&good, &seeds, [Op.swapParts(day: 1, a: .pm, b: .eve)] as [Any], nil, true)
         let worse: [Any] = [Op.swapParts(day: 1, a: .pm, b: .eve)]
         guard case .smooth = routeTry(good, st, 1, worse, nil, by: .ai) else { return XCTFail("改了更繞，不該給") }
-        XCTAssertEqual(routeVerdictText(.smooth, .ai), "AI 看過了，這天的順序已經算順，沒有更省的改法。")
+        XCTAssertEqual(routeVerdictText(.smooth, .ai), "AI 看過了，這天的順序已經很順，沒有更省時間的改法。")
     }
 
     func test試套時動到別天_用了不准用的動作_一律擋掉() throws {
@@ -123,7 +123,7 @@ final class RouteSuggestTests: XCTestCase {
                 return XCTFail("這串應該擋掉：\(ops)")
             }
         }
-        XCTAssertEqual(routeVerdictText(.broken, .ai), "AI 提的改法套不上，這天先不動。")
+        XCTAssertEqual(routeVerdictText(.broken, .ai), "AI 想的改法用不上，這天先不動。")
 
         // 只動第 1 天的照樣給，而且第 2 天一點都沒變
         let ok: [Any] = [["op": "swapParts", "day": 1, "a": "pm", "b": "eve"] as [String: Any]]

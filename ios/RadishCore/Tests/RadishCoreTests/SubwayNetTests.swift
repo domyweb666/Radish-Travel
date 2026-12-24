@@ -66,7 +66,7 @@ final class SubwayNetTests: XCTestCase {
         let off: SubwayRoute = try go(SUB_SEONGSU, SUB_MYEONGDONG, 1200, .holiday)
         XCTAssertEqual(off.last?.minute, 1422)
         XCTAssertFalse(off.dayGuessed)
-        XCTAssertEqual(subwayLastText(off), "末班大概 23:42 從聖水站開（假日班表），出發前再查一次。")
+        XCTAssertEqual(subwayLastText(off), "最後一班大概 23:42 從聖水站開（假日班表），出發前再查一次。")
         let guess: SubwayRoute = try go(SUB_SEONGSU, SUB_MYEONGDONG, 1200, nil)
         XCTAssertTrue(guess.dayGuessed)
         XCTAssertEqual(guess.day, .weekday)
@@ -79,17 +79,17 @@ final class SubwayNetTests: XCTestCase {
         let r: SubwayRoute = try go(itaewon, SUB_HONGDAE, 1260)
         XCTAssertEqual(r.transfers, 1)
         XCTAssertEqual(r.last?.minute, 1419, "沒多留的話是 23:48")
-        XCTAssertEqual(subwayLastText(r, home: true), "回去的末班大概 23:39 從梨泰院站開（平日班表），出發前再查一次。")
+        XCTAssertEqual(subwayLastText(r, home: true), "回去的最後一班大概 23:39 從梨泰院站開（平日班表），出發前再查一次。")
     }
 
     /// 班表算得出坐得到底的那一班，最晚那幾班坐不到底也要一起講
     func testAirportLastTrain() throws {
         let into: String = try XCTUnwrap(subwayLastText(go(SUB_AIRPORT, SUB_HONGDAE, 1260)))
-        XCTAssertTrue(into.hasPrefix("末班大概 23:38 從"), into)
-        XCTAssertTrue(into.hasSuffix("機場線再晚的車只到數位媒體城，到不了弘大和首爾站（二手資料）。"), into)
+        XCTAssertTrue(into.hasPrefix("最後一班大概 23:38 從"), into)
+        XCTAssertTrue(into.hasSuffix("機場線再晚的車只到數位媒體城，到不了弘大和首爾站（別的網站寫的）。"), into)
         let away: String = try XCTUnwrap(subwayLastText(go(SUB_HONGDAE, SUB_AIRPORT, 1260)))
-        XCTAssertTrue(away.hasPrefix("末班大概 23:48 從弘大入口站開"), away)
-        XCTAssertTrue(away.hasSuffix("機場線再晚的車只到黔岩，到不了機場（二手資料）。"), away)
+        XCTAssertTrue(away.hasPrefix("最後一班大概 23:48 從弘大入口站開"), away)
+        XCTAssertTrue(away.hasSuffix("機場線再晚的車只到黔岩，到不了機場（別的網站寫的）。"), away)
     }
 
     func testExitStation() {

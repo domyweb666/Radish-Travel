@@ -108,7 +108,7 @@ final class CheckedTests: XCTestCase {
         XCTAssertEqual(partClosedWhy("p4c", "2026-12-12", .eve), "15:00 就關了")
         XCTAssertNil(partClosedWhy("p4c", "2026-12-13", .eve), "週日整天休，看 closedWhy")
         XCTAssertEqual(partClosedWhy("p2", "2026-12-07", .eve), "紅區只開 10:00 到 17:00")
-        XCTAssertEqual(partClosedWhy("p0", "2026-12-07", .eve), "這個時段不開")
+        XCTAssertEqual(partClosedWhy("p0", "2026-12-07", .eve), "這個時間沒開")
         XCTAssertNotNil(partClosedWhy("p6", "2026-12-08", .eve))
         XCTAssertEqual(partClosedWhy("p5a", "2026-12-07", .eve), "19:00 就關了")
         XCTAssertEqual(partClosedWhy("p44", "2026-12-08", .eve), "17:30 就關了")
@@ -156,9 +156,9 @@ final class CheckedTests: XCTestCase {
         XCTAssertEqual(closedNotes(t), ["第 1 天 12/7（一）上午「\(ckStop("p26c").n)」還沒開，16:00 才開。"])
         ckPut(&t, 2, .am, ckStop("p16a"))
         t.start = "2026-12-06"
-        XCTAssertTrue(closedNotes(t).contains("第 1 天 12/6（日）「鍾路蔘雞湯」公休：每週日休。"), "\(closedNotes(t))")
-        XCTAssertTrue(closedNotes(t).contains { (s: String) -> Bool in s.contains("「韓國之家韓定食」公休") })
-        XCTAssertTrue(closedNotes(t).allSatisfy { (s: String) -> Bool in !s.contains("休館") })
+        XCTAssertTrue(closedNotes(t).contains("第 1 天 12/6（日）「鍾路蔘雞湯」休息：每週日休。"), "\(closedNotes(t))")
+        XCTAssertTrue(closedNotes(t).contains { (s: String) -> Bool in s.contains("「韓國之家韓定食」休息") })
+        XCTAssertTrue(closedNotes(t).allSatisfy { (s: String) -> Bool in !s.contains("」沒開") })
     }
 
     func test換一個_附近_排回這趟_避開不開的時段() throws {
@@ -184,7 +184,7 @@ final class CheckedTests: XCTestCase {
         var seeds: [Seed] = [
             Seed(id: "s1", n: "鍾路蔘雞湯", a: "", why: "測試", stop: ckStop("p4c"), from: SeedFrom(day: 1, part: .pm))
         ]
-        XCTAssertEqual(restoreSeed(&t, &seeds, "s1"), "「鍾路蔘雞湯」排回第 1 天下午了，但那天它公休（每週日休）")
+        XCTAssertEqual(restoreSeed(&t, &seeds, "s1"), "「鍾路蔘雞湯」排回第 1 天下午了，但那天它休息（每週日休）")
     }
 
     /* ---------- 休館、提醒 ---------- */
@@ -198,7 +198,7 @@ final class CheckedTests: XCTestCase {
         XCTAssertNotNil(cautionWhy("p44", "2027-03-01"))
         XCTAssertNil(cautionWhy("p44", "2026-12-07"))
         let f: PlaceFact = try XCTUnwrap(factOf("p44"))
-        XCTAssertEqual(closedText(f), "3、6、9、12 月第 1 個週一，部分節日也休")
+        XCTAssertEqual(closedText(f), "3、6、9、12 月第 1 個週一，有些節日也休")
         XCTAssertEqual(closedShort(f), "3、6、9、12 月第 1 個週一休")
     }
 
@@ -209,9 +209,9 @@ final class CheckedTests: XCTestCase {
         var t: Trip = ckTrip("2027-02-01", 1)
         ckPut(&t, 1, .eve, ckStop("p11"))
         let notes: [String] = closedNotes(t)
-        XCTAssertEqual(notes, ["第 1 天 2/1（一）「N 首爾塔」：官網公告 2027 年 1 到 3 月展望台限制使用，重開日期未公布。"])
+        XCTAssertEqual(notes, ["第 1 天 2/1（一）「N 首爾塔」：官網寫 2027 年 1 到 3 月展望台限制使用，哪天重開還沒說。"])
         XCTAssertEqual(closedLines(t).count, 1)
-        XCTAssertFalse(closedLines(t).joined().contains("休館"))
+        XCTAssertFalse(closedLines(t).joined().contains("那天沒開"))
     }
 
     func test南大門市場不擋_戰爭紀念館連假隔天休_韓國之家假日不猜() {
@@ -333,11 +333,11 @@ final class CheckedTests: XCTestCase {
             XCTAssertNil(r.decideOn)
             return bookOpenText(r, today)
         }
-        XCTAssertEqual(try text("2026-12-05"), "已經開賣")
-        XCTAssertEqual(try text("2026-12-07"), "已經開賣")
-        XCTAssertEqual(try text("2026-12-08"), "網路賣到 12/7，今天 9:00 起現場賣（當地時間）")
+        XCTAssertEqual(try text("2026-12-05"), "開始賣了")
+        XCTAssertEqual(try text("2026-12-07"), "開始賣了")
+        XCTAssertEqual(try text("2026-12-08"), "網路賣到 12/7，今天 9:00 起在那邊賣（當地時間）")
         let b: BookInfo = try XCTUnwrap(factOf("p6")?.book)
-        XCTAssertEqual(bookOnlineText(b, "2026-12-08", "2026-12-01"), "網路賣到 12/7，當天 9:00 起現場賣（當地時間）")
+        XCTAssertEqual(bookOnlineText(b, "2026-12-08", "2026-12-01"), "網路賣到 12/7，當天 9:00 起在那邊賣（當地時間）")
         XCTAssertNil(bookOnlineText(BookInfo(how: "官網"), "2026-12-08", "2026-12-01"))
     }
 
@@ -401,7 +401,7 @@ final class CheckedTests: XCTestCase {
         var d: AppState = AppState()
         d.trip = t
         let one: String = try XCTUnwrap(phoneAnswer("這一站要注意什麼", d, 2, "p27", nil))
-        XCTAssertTrue(one.contains("還沒核對過的：先上網買票通常比較便宜；假日人多，去之前查一下"), one)
+        XCTAssertTrue(one.contains("還沒查過的：先上網買票通常比較便宜；假日人多，去之前查一下"), one)
         XCTAssertFalse(one.contains("要先訂"), one)
     }
 
@@ -414,6 +414,6 @@ final class CheckedTests: XCTestCase {
         var d: AppState = AppState()
         d.trip = t
         let text: String = try XCTUnwrap(phoneAnswer("有哪些要先訂", d, 2, nil, nil))
-        XCTAssertTrue(text.contains("每一站都核對過"), text)
+        XCTAssertTrue(text.contains("每一站都查過"), text)
     }
 }

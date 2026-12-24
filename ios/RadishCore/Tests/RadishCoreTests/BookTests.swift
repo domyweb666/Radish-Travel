@@ -184,10 +184,10 @@ final class BookTests: XCTestCase {
             guard let r = rows.first else { return "" }
             return bookNote(r, today)
         }
-        XCTAssertEqual(note("2026-11-25", [:]), "第 2 天 12/8（二）上午・免費取消到 12/5\n12/2（三）9:00 開賣（台灣時間）")
-        XCTAssertEqual(note("2026-12-02", [:]), "第 2 天 12/8（二）上午・免費取消到 12/5\n今天 9:00 開賣（台灣時間）")
-        XCTAssertEqual(note("2026-12-05", [:]), "第 2 天 12/8（二）上午・免費取消到 12/5\n已經開賣")
-        XCTAssertEqual(note("2026-12-06", [:]), "第 2 天 12/8（二）上午・免費取消的期限過了\n已經開賣")
+        XCTAssertEqual(note("2026-11-25", [:]), "第 2 天 12/8（二）上午・免費取消到 12/5\n12/2（三）9:00 開始賣票（台灣時間）")
+        XCTAssertEqual(note("2026-12-02", [:]), "第 2 天 12/8（二）上午・免費取消到 12/5\n今天 9:00 開始賣票（台灣時間）")
+        XCTAssertEqual(note("2026-12-05", [:]), "第 2 天 12/8（二）上午・免費取消到 12/5\n開始賣了")
+        XCTAssertEqual(note("2026-12-06", [:]), "第 2 天 12/8（二）上午・不能免費取消了\n開始賣了")
         XCTAssertEqual(note("2026-11-25", ["b_g": true]), "第 2 天 12/8（二）上午・免費取消到 12/5")
         XCTAssertEqual(
             note("2025-12-25", ["b_g": true]), "第 2 天 2026/12/8（二）上午・免費取消到 2026/12/5", "離今天太遠，兩個日期都帶年份")
@@ -197,12 +197,12 @@ final class BookTests: XCTestCase {
         var t: Trip = bTrip()
         bPut(&t, 2, .am, bStop("g", "昌德宮與後苑"))
         let r: BookRow = try XCTUnwrap(bookPlan(t, [:], "2026-11-25", fact: noFact).first)
-        XCTAssertEqual(bookNote(r, "2026-11-25"), "第 2 天 12/8（二）上午\n開賣時間還不知道")
+        XCTAssertEqual(bookNote(r, "2026-11-25"), "第 2 天 12/8（二）上午\n哪天賣票還不知道")
         let day: BookInfo = BookInfo(how: "官網", opensDays: 6)
         let s: BookRow = try XCTUnwrap(
             bookPlan(t, [:], "2026-11-25", fact: { (_: String) -> PlaceFact? in bFact(day) }).first)
-        XCTAssertEqual(bookOpenText(s, "2026-11-25"), "12/2（三）開賣，幾點還不知道")
-        XCTAssertEqual(bookOpenText(s, "2026-12-02"), "今天開賣，幾點還不知道")
+        XCTAssertEqual(bookOpenText(s, "2026-11-25"), "12/2（三）開始賣票，幾點還不知道")
+        XCTAssertEqual(bookOpenText(s, "2026-12-02"), "今天開始賣票，幾點還不知道")
     }
 
     func test下面那句_有資料和沒資料講的不一樣() {
@@ -211,7 +211,7 @@ final class BookTests: XCTestCase {
         // 2026-12-15：有查到怎麼訂才有那一行，而且只有一行；一站都沒查到就不寫
         let known: String? = bookFooter(bookPlan(t, [:], "2026-11-25", fact: gardenFact))
         let none: String? = bookFooter(bookPlan(t, [:], "2026-11-25", fact: noFact))
-        XCTAssertEqual(known, "規則會變，訂之前以訂票頁為準。")
+        XCTAssertEqual(known, "規則會變，訂票頁寫的才準。")
         XCTAssertNil(none)
     }
 
@@ -240,7 +240,7 @@ final class BookTests: XCTestCase {
 
     func test開賣提醒的字() throws {
         let r: Reminder = try XCTUnwrap(remindersOf(garden(2), "2026-11-25", fact: gardenFact, checkItems: false).first)
-        XCTAssertEqual(r.title, "昌德宮與後苑 9:00（台灣時間）開賣")
+        XCTAssertEqual(r.title, "昌德宮與後苑 9:00（台灣時間）開始賣票")
         XCTAssertEqual(r.body, "第 2 天 12/8（二）上午要去。到官網訂。")
         XCTAssertEqual(remindWhen(r, "2026-11-25"), "12/2（三）早上 8:45（台灣時間）")
     }
@@ -249,21 +249,21 @@ final class BookTests: XCTestCase {
         var food: Stop = bStop("g", "Jungsik")
         food.c = .eat
         let r: Reminder = try XCTUnwrap(remindersOf(oneTrip(2, food), "2026-11-25", fact: gardenFact, checkItems: false).first)
-        XCTAssertEqual(r.title, "Jungsik 9:00（台灣時間）開放訂位")
+        XCTAssertEqual(r.title, "Jungsik 9:00（台灣時間）開始訂位")
         let day: BookInfo = BookInfo(how: "官網", opensDays: 6)
         let dayFact: (String) -> PlaceFact? = { (_: String) -> PlaceFact? in bFact(day) }
         let plain: Reminder = try XCTUnwrap(remindersOf(oneTrip(2, food), "2026-11-25", fact: dayFact, checkItems: false).first)
-        XCTAssertEqual(plain.title, "Jungsik今天開放訂位")
-        XCTAssertTrue(plain.body.hasPrefix("幾點開放訂位還不知道。"), plain.body)
+        XCTAssertEqual(plain.title, "Jungsik今天開始訂位")
+        XCTAssertTrue(plain.body.hasPrefix("幾點開始訂位還不知道。"), plain.body)
 
         var t: Trip = bTrip()
         bPut(&t, 2, .am, food)
         let before: BookRow = try XCTUnwrap(bookPlan(t, [:], "2026-11-25", fact: gardenFact).first)
-        XCTAssertEqual(bookOpenText(before, "2026-11-25"), "12/2（三）9:00 開放訂位（台灣時間）")
+        XCTAssertEqual(bookOpenText(before, "2026-11-25"), "12/2（三）9:00 開始訂位（台灣時間）")
         let after: BookRow = try XCTUnwrap(bookPlan(t, [:], "2026-12-05", fact: gardenFact).first)
-        XCTAssertEqual(bookOpenText(after, "2026-12-05"), "已經可以訂位")
+        XCTAssertEqual(bookOpenText(after, "2026-12-05"), "可以訂位了")
         let none: BookRow = try XCTUnwrap(bookPlan(t, [:], "2026-11-25", fact: noFact).first)
-        XCTAssertEqual(bookOpenText(none, "2026-11-25"), "開放訂位時間還不知道")
+        XCTAssertEqual(bookOpenText(none, "2026-11-25"), "哪天能訂還不知道")
         let foodOnly: String = bookFooter(bookPlan(t, [:], "2026-11-25", fact: gardenFact)) ?? ""
         XCTAssertTrue(foodOnly.contains("訂位頁") && !foodOnly.contains("訂票頁"), foodOnly)
 
@@ -273,7 +273,7 @@ final class BookTests: XCTestCase {
         let allFact: (String) -> PlaceFact? = { (_: String) -> PlaceFact? in bFact(GARDEN) }
         let both: String = bookFooter(bookPlan(t, [:], "2026-11-25", fact: allFact)) ?? ""
         XCTAssertTrue(both.contains("訂票頁、訂位頁"), both)
-        XCTAssertEqual(bookWords(.sight).opened, "已經開賣")
+        XCTAssertEqual(bookWords(.sight).opened, "開始賣了")
         XCTAssertEqual(bookWords(.cafe).page, "訂位頁")
     }
 
@@ -362,7 +362,7 @@ final class BookTests: XCTestCase {
         let all: Reminder = try XCTUnwrap(list.first)
         XCTAssertEqual(all.on, "2026-11-30")
         XCTAssertEqual(all.title, "首爾 5 天・12/7（一）出發，有要先訂的站")
-        XCTAssertEqual(all.body, "還沒標訂好：公演、韓定食。", "標題講過的不再講一次")
+        XCTAssertEqual(all.body, "還沒標成訂好：公演、韓定食。", "標題講過的不再講一次")
         XCTAssertFalse(all.body.contains("後苑"), all.body)
     }
 
@@ -446,8 +446,8 @@ final class BookTests: XCTestCase {
         let r: Reminder = try XCTUnwrap(list.last)
         XCTAssertEqual(r.on, "2026-12-05")
         XCTAssertNil(r.at)
-        XCTAssertTrue(r.body.contains("官方頁寫今天是免費取消的最後一天"), r.body)
-        XCTAssertTrue(r.body.contains("以訂的那邊為準"), r.body)
+        XCTAssertTrue(r.body.contains("官網寫今天是免費取消的最後一天"), r.body)
+        XCTAssertTrue(r.body.contains("要看訂的那邊怎麼寫"), r.body)
     }
 
     func test最晚決定日_二手資料不說是官方頁() throws {
@@ -456,7 +456,7 @@ final class BookTests: XCTestCase {
         let list: [Reminder] = remindersOf(garden(2), "2026-11-25", fact: fact, checkItems: false)
         let r: Reminder = try XCTUnwrap(list.last)
         XCTAssertEqual(r.on, "2026-12-05")
-        XCTAssertFalse(r.body.contains("官方頁"), r.body)
+        XCTAssertFalse(r.body.contains("官網"), r.body)
     }
 
     func test最晚決定日跟開賣同一天_只留開賣那則() {
@@ -522,12 +522,12 @@ final class BookTests: XCTestCase {
             if id != "k" && id != "m" { return nil }
             return PlaceFact(status: .official, checked: "2026-11-25", src: [], closed: [2])
         }
-        XCTAssertEqual(closedLines(t, fact: fact, calm), ["第 2 天景福宮那天休館（每週二休）"])
+        XCTAssertEqual(closedLines(t, fact: fact, calm), ["第 2 天景福宮那天沒開（每週二休）"])
         let left: [String] = recheckStops(t, fact: fact).map { (x: Stop) -> String in x.id }
         XCTAssertEqual(left, ["u"])
         XCTAssertEqual(
             recheckText(t, 3, fact: fact, calm),
-            "還有 3 天出發。第 2 天景福宮那天休館（每週二休）。這 1 站有訂位、休館日或班次，再查一次：美術館。")
+            "還有 3 天出發。第 2 天景福宮那天沒開（每週二休）。這 1 站的訂位、休息日或班次，再查一次：美術館。")
     }
 
     func test沒查到的不當成核對過_休館照closedWhy_都沒有就沒有橫幅() {
@@ -536,7 +536,7 @@ final class BookTests: XCTestCase {
         let none: (String) -> PlaceFact? = { (_: String) -> PlaceFact? in
             PlaceFact(status: .none, checked: "2026-11-25", src: [], closed: [2])
         }
-        XCTAssertEqual(closedLines(t, fact: none, calm), ["第 2 天景福宮那天休館（每週二休）"], "不看核對狀態")
+        XCTAssertEqual(closedLines(t, fact: none, calm), ["第 2 天景福宮那天沒開（每週二休）"], "不看核對狀態")
         XCTAssertEqual(recheckStops(t, fact: none).count, 1)
         // 核對過但沒查到哪天休，須知又寫了休館：還是要他再查
         let blank: (String) -> PlaceFact? = { (_: String) -> PlaceFact? in
@@ -627,8 +627,8 @@ final class BookTests: XCTestCase {
         }
         XCTAssertEqual(tail([]), "")
         XCTAssertEqual(
-            tail(["甲", "乙"]), "第 3 天 12/8（二）「甲」休館：每週二休。第 3 天 12/8（二）「乙」休館：每週二休。")
-        XCTAssertEqual(tail(["甲", "乙", "丙"]), "有 3 站的開放時間要注意，點開那一站看：甲、乙、丙。")
+            tail(["甲", "乙"]), "第 3 天 12/8（二）「甲」沒開：每週二休。第 3 天 12/8（二）「乙」沒開：每週二休。")
+        XCTAssertEqual(tail(["甲", "乙", "丙"]), "有 3 站的開門時間要注意，點開那一站看：甲、乙、丙。")
     }
 
     /* ---------- 跟著日期走的字 ---------- */
@@ -773,8 +773,8 @@ final class BookTests: XCTestCase {
         let r: BookRow = try XCTUnwrap(bookPlan(t, [:], "2026-12-20", fact: gardenFact).first)
         XCTAssertEqual(bookWhen(r, "2026-12-20"), "第 2 天 2028/1/11（二）上午")
         XCTAssertEqual(bookWhen(r, "2027-12-20"), "第 2 天 1/11（二）上午")
-        XCTAssertEqual(bookOpenText(r, "2026-12-20"), "2028/1/5（三）9:00 開賣（台灣時間）")
-        XCTAssertEqual(bookOpenText(r, "2027-12-20"), "1/5（三）9:00 開賣（台灣時間）")
+        XCTAssertEqual(bookOpenText(r, "2026-12-20"), "2028/1/5（三）9:00 開始賣票（台灣時間）")
+        XCTAssertEqual(bookOpenText(r, "2027-12-20"), "1/5（三）9:00 開始賣票（台灣時間）")
     }
 
     /* ---------- 今日那句：要先訂的都還沒開賣 ---------- */
@@ -783,10 +783,10 @@ final class BookTests: XCTestCase {
         let trip: Trip = try XCTUnwrap(garden(2).trip)
         XCTAssertEqual(
             notOnSaleLine(trip, [:], "2026-11-25", fact: gardenFact),
-            "還有 1 站要先訂，現在還不能訂。12/2（三）9:00（台灣時間）「昌德宮與後苑」開賣。")
+            "還有 1 站要先訂，現在還不能訂。12/2（三）9:00（台灣時間）「昌德宮與後苑」開始賣票。")
         XCTAssertEqual(
             notOnSaleLine(trip, [:], "2026-12-02", now: tw("2026-12-02", "8:00"), fact: gardenFact),
-            "還有 1 站要先訂，現在還不能訂。今天 9:00（台灣時間）「昌德宮與後苑」開賣。")
+            "還有 1 站要先訂，現在還不能訂。今天 9:00（台灣時間）「昌德宮與後苑」開始賣票。")
         XCTAssertNil(
             notOnSaleLine(trip, [:], "2026-12-02", now: tw("2026-12-02", "9:00"), fact: gardenFact), "開賣了")
         XCTAssertNil(notOnSaleLine(trip, ["b_g": true], "2026-11-25", fact: gardenFact), "標訂好了，沒有要訂的")
@@ -797,7 +797,7 @@ final class BookTests: XCTestCase {
         let both: (String) -> PlaceFact? = { (_: String) -> PlaceFact? in bFact(GARDEN) }
         XCTAssertEqual(
             notOnSaleLine(two, [:], "2026-11-25", fact: both),
-            "還有 2 站要先訂，現在都還不能訂。最早 12/2（三）9:00（台灣時間）「昌德宮與後苑」開賣。")
+            "還有 2 站要先訂，現在都還不能訂。最早 12/2（三）9:00（台灣時間）「昌德宮與後苑」開始賣票。")
         // 另一站不知道哪天開賣：說不定現在就能訂
         XCTAssertNil(notOnSaleLine(two, [:], "2026-11-25", fact: gardenFact))
         // 後苑已經開賣，另一站還沒
@@ -809,7 +809,7 @@ final class BookTests: XCTestCase {
         let fact: (String) -> PlaceFact? = { (_: String) -> PlaceFact? in bFact(BookInfo(how: "官網", opensDays: 6)) }
         XCTAssertEqual(
             notOnSaleLine(trip, [:], "2026-11-25", fact: fact),
-            "還有 1 站要先訂，現在還不能訂。12/2（三）「昌德宮與後苑」開賣，幾點還不知道。")
+            "還有 1 站要先訂，現在還不能訂。12/2（三）「昌德宮與後苑」開始賣票，幾點還不知道。")
         XCTAssertNil(notOnSaleLine(trip, [:], "2026-12-02", fact: fact), "今天開賣、不知道幾點，可能已經能訂")
     }
 
@@ -838,7 +838,7 @@ final class BookTests: XCTestCase {
         XCTAssertEqual(
             phoneAnswer("第 2 天要注意什麼", d, 2, nil, nil),
             "第 2 天・12/8（二）要注意的：\n公演：要脫鞋\n韓定食：只收現金\n"
-                + "這些是資料裡寫的，還沒核對過，營業時間、票價去之前查一下。")
+                + "這些是資料裡寫的，還沒查過對不對。幾點開、門票多少錢，去之前查一下。")
         XCTAssertEqual(phoneAnswer("第 3 天要注意什麼", d, 2, nil, nil), "第 3 天・12/9（三）沒有排站。")
     }
 

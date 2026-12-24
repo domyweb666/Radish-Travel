@@ -202,7 +202,7 @@ final class SceneTripUITests: SceneUITestCase {
         let line: XCUIElement = see("next-time-done")
         XCTAssertTrue(line.label.contains("一天少排一點"), line.label)
         XCTAssertFalse(byId("next-time-walk").exists, "答過了，選項還在")
-        XCTAssertFalse(app.buttons["照新的設定重排"].exists, "走完的這趟不該叫人重排")
+        XCTAssertFalse(app.buttons["照新的重新排"].exists, "走完的這趟不該叫人重排")
         shot("下次要記得-答過")
         see("notice-undo", timeout: 6).tap()
         see("next-time-pace")

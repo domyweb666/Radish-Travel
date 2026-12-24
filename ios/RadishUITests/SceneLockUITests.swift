@@ -10,7 +10,7 @@ final class SceneLockUITests: SceneUITestCase {
         tapId("stop-row-p10")
         bring("stop-lock")
         let toggle: XCUIElement = app.switches["stop-lock"].firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "一站頁沒看到「重排時不要動它」")
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "一站頁沒看到「重新排時不動它」")
         XCTAssertEqual(toggle.value as? String, "0", "預設不鎖")
         // 點右邊的開關本身，點到字不一定會切
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()

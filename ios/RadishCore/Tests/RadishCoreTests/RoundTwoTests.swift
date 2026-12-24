@@ -37,7 +37,7 @@ final class RoundTwoTests: XCTestCase {
         XCTAssertEqual(wishStatus(t, [], false), WishStatus.removed)
         let c: PlanCardText = planCardText(t, defaultSettings(), [], false)
         let line: String = try XCTUnwrap(c.wish)
-        XCTAssertTrue(line.contains("拿掉"))
+        XCTAssertTrue(line.contains("刪掉"))
         XCTAssertFalse(line.contains("隨時可以送"))
         XCTAssertTrue(c.head.contains("沒有問 AI"))
     }
@@ -81,7 +81,7 @@ final class RoundTwoTests: XCTestCase {
         let chat: [ChatMsg] = [ChatMsg(r: .me, t: next, day: 1), ChatMsg(r: .ai, t: "好。")]
         XCTAssertEqual(wishStatus(t, chat, false), WishStatus.edited)
         let c: PlanCardText = planCardText(t, defaultSettings(), chat, false)
-        XCTAssertTrue(try XCTUnwrap(c.wish).contains("改過字才講"))
+        XCTAssertTrue(try XCTUnwrap(c.wish).contains("改了字才送出"))
         XCTAssertFalse(c.head.contains("沒有問 AI"), "改過的那句問過了")
         XCTAssertEqual(wishTyped(t, chat, said, "", nil).off, .edited, "講過了就一直是改過再講")
     }

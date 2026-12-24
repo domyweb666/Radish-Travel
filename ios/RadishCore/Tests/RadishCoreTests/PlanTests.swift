@@ -270,7 +270,7 @@ final class PlanTests: XCTestCase {
         XCTAssertNil(routeMinutes(t, st, 2), "沒有位置，算不出這天路上幾分鐘")
         let near: Place = try XCTUnwrap(PLACES.first)
         let msg: String? = locateStop(&t, x.it.id, kr: "서울 어딘가", lat: near.lat, lng: near.lng, why: OWN_PLACED_WHY)
-        XCTAssertEqual(msg, "「那家店」的位置補上了，地圖上看得到，前後的交通也算得出來（估）")
+        XCTAssertEqual(msg, "「那家店」的位置補上了。地圖上看得到，前後怎麼去也算得出來（估）")
         let y: Found = try XCTUnwrap(findItem(t, x.it.id))
         XCTAssertEqual(y.it.lat, near.lat)
         XCTAssertEqual(y.it.lng, near.lng)

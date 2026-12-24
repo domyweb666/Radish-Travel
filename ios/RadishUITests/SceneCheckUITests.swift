@@ -136,7 +136,7 @@ final class SceneCheckUITests: SceneUITestCase {
         openScene("book")
         openGuide("須知")
         pause()
-        tapButton("按天")
+        tapButton("每天")
         pause()
         shot("須知-按天")
         // 整趟一路列下去，不用再選第幾天：第 2 天的景福宮捲得到

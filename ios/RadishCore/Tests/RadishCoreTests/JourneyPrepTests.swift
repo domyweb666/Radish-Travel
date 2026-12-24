@@ -70,9 +70,9 @@ final class JourneyPrepTests: XCTestCase {
         XCTAssertEqual(Array(ids(list).prefix(4)), ["b_online", "b_sale", "b_cancel", "c3"])
         XCTAssertEqual(list[0].when, "網路賣到 12/22（二）")
         XCTAssertEqual(list[1].title, "訂「昌德宮」")
-        XCTAssertEqual(list[1].when, "12/16（三）9:00 開賣（台灣時間）")
+        XCTAssertEqual(list[1].when, "12/16（三）9:00 開始賣票（台灣時間）")
         XCTAssertEqual(list[2], PrepStep(id: "b_cancel", title: "訂「韓服」", when: "出發前", on: nil), "取消的期限不寫成訂的期限")
-        XCTAssertEqual(list[3], PrepStep(id: "c3", title: "看一下護照到期日", when: "出發前", on: nil))
+        XCTAssertEqual(list[3], PrepStep(id: "c3", title: "看護照哪天到期", when: "出發前", on: nil))
         let last: PrepStep = try XCTUnwrap(list.last)
         XCTAssertEqual(last, PrepStep(id: "c1", title: "填電子入境卡", when: "12/20（日）填就來得及", on: "2026-12-20"))
         XCTAssertTrue(list.dropFirst(3).dropLast().allSatisfy { (x: PrepStep) -> Bool in x.on == nil })
@@ -115,7 +115,7 @@ final class JourneyPrepTests: XCTestCase {
     func test已經開賣又沒有期限的_寫哪天去() throws {
         let t: Trip = jTrip([jStop("open", "樂園")])
         let x: PrepStep = try step(steps(t, [:], today), "b_open")
-        XCTAssertEqual(x.when, "已經開賣，12/22（二）要去")
+        XCTAssertEqual(x.when, "開始賣了，12/22（二）要去")
         XCTAssertEqual(x.on, "2026-12-22")
     }
 
@@ -150,7 +150,7 @@ final class JourneyPrepTests: XCTestCase {
         let list: [PrepStep] = steps(t, [:], "2026-12-20")
         XCTAssertEqual(Array(ids(list).prefix(2)), ["b_online", "b_sale"], "已經開賣的先，12/28 才開賣的在後")
         XCTAssertEqual(list[0].when, "網路賣到 1/1（五）")
-        XCTAssertEqual(list[1].when, "12/28（一）9:00 開賣（台灣時間）")
+        XCTAssertEqual(list[1].when, "12/28（一）9:00 開始賣票（台灣時間）")
         XCTAssertEqual(list.last?.id, "c1")
         XCTAssertEqual(list.last?.when, "12/31（四）填就來得及")
         // 一年多以後的帶年份
@@ -165,15 +165,15 @@ final class JourneyPrepTests: XCTestCase {
         XCTAssertEqual(early.last?.when, "12/20（日）填就來得及")
         XCTAssertEqual(early.first?.id, "c3")
         let open: [PrepStep] = steps(t, [:], "2026-12-20")
-        XCTAssertEqual(open.first, PrepStep(id: "c1", title: "填電子入境卡", when: "現在可以填，抵達前填好", on: "2026-12-20"))
+        XCTAssertEqual(open.first, PrepStep(id: "c1", title: "填電子入境卡", when: "現在可以填，到之前填好", on: "2026-12-20"))
         XCTAssertEqual(steps(t, [:], "2026-12-21").first?.id, "c1")
     }
 
     func test今日那一句_沒有要先訂的就不說都訂好了() {
-        let x: PrepStep = PrepStep(id: "c3", title: "看一下護照到期日", when: "出發前", on: nil)
+        let x: PrepStep = PrepStep(id: "c3", title: "看護照哪天到期", when: "出發前", on: nil)
         let booked: Trip = jTrip([jStop("sale", "昌德宮")])
-        XCTAssertEqual(prepTodayLine(booked, x), "要先訂的都訂好了。接下來：看一下護照到期日，出發前弄好就行。")
-        XCTAssertEqual(prepTodayLine(jTrip([]), x), "接下來：看一下護照到期日，出發前弄好就行。")
+        XCTAssertEqual(prepTodayLine(booked, x), "要先訂的都訂好了。接下來：看護照哪天到期，出發前弄好就行。")
+        XCTAssertEqual(prepTodayLine(jTrip([]), x), "接下來：看護照哪天到期，出發前弄好就行。")
         XCTAssertEqual(prepTodayIdle(booked), "要先訂的都訂好了，今天沒有要做的。")
         XCTAssertEqual(prepTodayIdle(jTrip([])), "今天沒有要做的。")
     }
@@ -187,7 +187,7 @@ final class JourneyPrepTests: XCTestCase {
         XCTAssertNil(prepTodayStep(steps(t, rest, "2026-12-19"), "2026-12-19"), "還不能填，今天沒有要做的")
         let card: PrepStep = try XCTUnwrap(prepTodayStep(steps(t, rest, "2026-12-20"), "2026-12-20"))
         XCTAssertEqual(card.id, "c1")
-        XCTAssertEqual(prepTodayLine(t, card), "接下來：填電子入境卡，現在可以填，抵達前填好。")
+        XCTAssertEqual(prepTodayLine(t, card), "接下來：填電子入境卡，現在可以填，到之前填好。")
         // 還有別的：可以填之前挑沒有日期的第一件，可以填了入境卡排前面
         XCTAssertEqual(prepTodayStep(steps(t, [:], "2026-12-19"), "2026-12-19")?.id, "c3")
         XCTAssertEqual(prepTodayStep(steps(t, [:], "2026-12-20"), "2026-12-20")?.id, "c1")
@@ -196,7 +196,7 @@ final class JourneyPrepTests: XCTestCase {
     func test前一天才提入境卡_打勾了就不提() {
         let t: Trip = jTrip([])
         XCTAssertNil(cardDueLine(t, [:], "2026-12-20", calm), "這天是提醒在講")
-        XCTAssertEqual(cardDueLine(t, [:], "2026-12-21", calm), "電子入境卡還沒打勾，抵達前要線上填好。")
+        XCTAssertEqual(cardDueLine(t, [:], "2026-12-21", calm), "電子入境卡還沒打勾，到之前要上網填好。")
         XCTAssertNil(cardDueLine(t, ["c1": true], "2026-12-21", calm))
         XCTAssertNil(cardDueLine(t, [:], "2026-12-22", calm), "到了就不提")
     }
@@ -264,8 +264,8 @@ final class JourneyPrepTests: XCTestCase {
 
     func test最後一天的行李_只講帶來的() {
         let t: Trip = jTrip([])
-        XCTAssertEqual(homeBagLine(t, ready, phase(t, 3)), "收行李時看一眼：轉接頭、常用藥。行動電源要手提，不能託運。")
-        XCTAssertEqual(homeBagLine(t, ["c9": true], phase(t, 3)), "行動電源要手提，不能託運。")
+        XCTAssertEqual(homeBagLine(t, ready, phase(t, 3)), "收行李時看一眼：轉接頭、常用藥。行動電源要隨身帶，不能放大行李箱。")
+        XCTAssertEqual(homeBagLine(t, ["c9": true], phase(t, 3)), "行動電源要隨身帶，不能放大行李箱。")
         XCTAssertEqual(homeBagLine(t, ["c4": true], phase(t, 3)), "收行李時看一眼：轉接頭。")
         XCTAssertNil(homeBagLine(t, ["c4": false, "c1": true], phase(t, 3)))
     }
@@ -274,7 +274,7 @@ final class JourneyPrepTests: XCTestCase {
     func test託運那句跟回程須知對得上() {
         XCTAssertTrue(
             GIFT_RULES.contains { (r: String) -> Bool in
-                r.contains("行動電源") && r.contains("不能放託運") && r.contains("手提")
+                r.contains("行動電源") && r.contains("不能放進交給航空公司的行李") && r.contains("自己帶上飛機")
             })
     }
 

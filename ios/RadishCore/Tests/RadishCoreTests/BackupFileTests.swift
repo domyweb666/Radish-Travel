@@ -182,7 +182,7 @@ final class BackupFileTests: XCTestCase {
     func test畫面上的字() {
         XCTAssertEqual(
             backupAsk(made: day, trips: 3, photos: 12),
-            "這份是 2026-12-23 存的，有 3 趟、12 張照片。換回來之後，現在手機裡的會被換掉。")
+            "這份是 2026-12-23 存的，有 3 趟、12 張照片。換回來後，手機裡現在的會被這份換掉。")
         XCTAssertEqual(backupSaved(trips: 3, photos: 12, lost: 0), "備份檔存好了，3 趟、12 張照片。")
         XCTAssertEqual(backupDone(lost: 0), "換好了。")
     }

@@ -181,7 +181,7 @@ final class ConsentTests: XCTestCase {
         let safe: String = aiWhereText(AIDest(kind: .bridge, origin: "https://my-mac.example.com"))
         XCTAssertFalse(safe.contains("沒有加密"))
         let key: String = aiWhereText(AIDest(kind: .key, origin: "https://api.anthropic.com"))
-        XCTAssertTrue(key.contains("費用算在你的 Anthropic 帳號"))
+        XCTAssertTrue(key.contains("要花的錢算在你的 Anthropic 帳號"))
         let server: String = aiWhereText(AIDest(kind: .server, origin: "https://api.example.com"))
         XCTAssertTrue(server.contains("蘿蔔旅行的伺服器（api.example.com）"))
     }

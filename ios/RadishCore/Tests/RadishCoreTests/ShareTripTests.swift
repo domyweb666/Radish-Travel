@@ -134,7 +134,7 @@ final class ShareTripTests: XCTestCase {
         XCTAssertEqual(stops(off.days[1])[0].way, "從住的地方出發")
         XCTAssertNil(off.days[1].back)
         XCTAssertTrue(stops(off.days[1])[1].way.contains("號線"), "站和站之間照寫")
-        for word in ["新盆唐線", "末班", "江南"] {
+        for word in ["新盆唐線", "最後一班", "江南"] {
             XCTAssertFalse(files(off).contains(word), word)
         }
         let on: SharePlan = plan(t, stay: true)
@@ -208,7 +208,7 @@ final class ShareTripTests: XCTestCase {
         let text: String = sharePlanText(plan(shareTrip()))
         XCTAssertTrue(text.hasPrefix("首爾 3 天　4/12（一）–4/14（三）\n"), text)
         XCTAssertTrue(text.contains("第 2 天 4/13（二）\n"), text)
-        XCTAssertTrue(text.contains("AI 說的咖啡（AI 加的・未核對）"), text)
+        XCTAssertTrue(text.contains("AI 說的咖啡（AI 加的・還沒查過）"), text)
         XCTAssertTrue(text.contains("要訂的餐廳（要先訂）"), text)
         XCTAssertTrue(text.contains("（那時候不開）、AI 說的咖啡"), "週二景福宮休館")
         XCTAssertTrue(text.contains("  上午：在路上\n"), text)
@@ -219,9 +219,9 @@ final class ShareTripTests: XCTestCase {
     func test文字版_幾站看過官方頁_住處不算() {
         var t: Trip = shareTrip()
         for i in t.slots.indices { t.slots[i].items = [] }
-        XCTAssertFalse(sharePlanText(plan(t)).contains("官方頁"), "一站都沒有就不講")
+        XCTAssertFalse(sharePlanText(plan(t)).contains("官網"), "一站都沒有就不講")
         t.slots[1].items = [shareStop("m1", "那家店"), shareStop("m9", "秘密旅館")]
-        XCTAssertTrue(sharePlanText(plan(t)).contains("這 1 站都還沒看過官方頁"))
+        XCTAssertTrue(sharePlanText(plan(t)).contains("這 1 站都還沒看過官網"))
     }
 
     func test文字版_貼得回來() {
@@ -267,7 +267,7 @@ final class ShareTripTests: XCTestCase {
         XCTAssertTrue(html.contains("在路上"))
         XCTAssertTrue(html.contains("留白"))
         XCTAssertTrue(html.contains("4/13（二）"))
-        XCTAssertTrue(html.contains("2026-12-23 存的，之後改了這份不會跟著變"))
+        XCTAssertTrue(html.contains("2026-12-23 存的。之後再改行程，這份不會跟著變"))
     }
 
     func test整天在路上() {
@@ -284,11 +284,11 @@ final class ShareTripTests: XCTestCase {
         let day: [ShareStop] = stops(p.days[1])
         let why: String = try XCTUnwrap(closedWhy("p0", "2027-04-13"))
         XCTAssertEqual(day[0].shut, "這天休館：\(why)")
-        XCTAssertEqual(day[1].ai, "AI 加的・未核對")
+        XCTAssertEqual(day[1].ai, "AI 加的・還沒查過")
         XCTAssertTrue(day[2].book)
         let html: String = sharePlanHtml(p)
         XCTAssertTrue(html.contains(shareEsc(why)))
-        XCTAssertTrue(html.contains("AI 加的・未核對"))
+        XCTAssertTrue(html.contains("AI 加的・還沒查過"))
         XCTAssertEqual(count(html, ">要先訂<"), 1)
     }
 
@@ -304,8 +304,8 @@ final class ShareTripTests: XCTestCase {
 
     func test沒有位置的站_距離不亂寫() {
         let p: SharePlan = plan(shareTrip(), stay: true)
-        XCTAssertEqual(stops(p.days[0])[0].way, "從住的地方・這一段距離不明，到時候查地圖")
-        XCTAssertEqual(p.days[0].back, "回住的地方・這一段距離不明，到時候查地圖")
+        XCTAssertEqual(stops(p.days[0])[0].way, "從住的地方・不知道這一段多遠，到時候查地圖")
+        XCTAssertEqual(p.days[0].back, "回住的地方・不知道這一段多遠，到時候查地圖")
     }
 
     /* ---------- 大字版 ---------- */
@@ -316,7 +316,7 @@ final class ShareTripTests: XCTestCase {
         XCTAssertTrue(days[0].contains("第 1 天") && !days[0].contains("第 2 天"))
         XCTAssertTrue(days[1].contains("景福宮") && days[1].contains("경복궁"))
         XCTAssertFalse(days[0].contains("景福宮"))
-        XCTAssertTrue(days[1].contains("AI 加的・未核對"))
+        XCTAssertTrue(days[1].contains("AI 加的・還沒查過"))
         XCTAssertTrue(days[2].contains("留白"))
         if let addr = factOf("p0")?.addr {
             XCTAssertTrue(days[1].contains(addr), "核對過的韓文地址要在，司機看得懂")
