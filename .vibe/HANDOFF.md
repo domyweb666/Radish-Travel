@@ -11,7 +11,9 @@
    - 51547905237 SceneStop/Trip/Today/Link｜51547922253 Scene/StopMenu/Start/Share/Lock｜51547961863 SwapCards/TodayPage｜51547986388 TripAllDays/TripSettings/UpdateNotice｜51548015526 TryCard/AnyCity
    - 51555398395 是最新程式（76f3f36）重跑 Flow/StopQC/FormQC，驗證改快的查法。
 2. 已過：Flow、StartSteps 共 12 條（51533774786，e5bb29f）。那批 67 張截圖看完，修了六處（4a5732a）。
-3. 76f3f36 的編譯檢查在 Codemagic 6b2ce54a2ec2fb6a1d442f66。每次改完 `bash ios/tools/codemagic.sh start` 拿 id，再 `wait <id>`（`finished` 是過）。錯誤：`GET /api/v3/builds/<id>/actions`、`/actions/<action_id>/log`。
+   - 已回來：JourneyPrep/PrepHome 24 條全過；SwapCards/TodayPage 25 條過 24，紅的 TodayPage test01 是測試誤判，458a595 改了。兩批截圖看完，修在 458a595、9f066aa、c7bcb5e。
+   - 51566742364 是 c7bcb5e 重跑 SwapCards/TodayPage/JourneyPrep/PrepHome/StartSteps（macos-15，一條約 45 秒，之後都用它，整輪可以併成三份）。
+3. c7bcb5e 的編譯檢查在 Codemagic 6b2cf54b2ec2fb6a1d443703；76f3f36 的編譯檢查在 Codemagic 6b2ce54a2ec2fb6a1d442f66。每次改完 `bash ios/tools/codemagic.sh start` 拿 id，再 `wait <id>`（`finished` 是過）。錯誤：`GET /api/v3/builds/<id>/actions`、`/actions/<action_id>/log`。
    - token 在使用者環境變數 `CM_API_TOKEN`，**不要印出來**。帳號跟多米其他專案共用，一次跑一個、每月 500 分鐘大家分，所以只跑 `compile`，不要跑 `uitest` 整輪。
 
 看截圖時記下、要一起問多米的：
@@ -19,6 +21,10 @@
 - 選項膠囊沒框、選中沒小勾，只靠顏色分。
 - 整趟和單天切換時天數列上下跳約 68 點（單天上面多一條「2 站要先訂」），要不要移到天數列下面。
 - 牌沒有場景圖時三張都是種類圖示，偏空。
+- 「這一帶沒有可以換的。」下面整片空白，要不要加下一步。
+- 往右箭頭比規格 #85817A 淡，深色更不明顯，要不要全 app 調深。
+- 回來後一站都沒標去過，今日只剩一句話沒有按鈕，要不要換內容。
+- 今日按鈕「看回程須知」點進去叫「回程和退稅」，要不要同名。
 
 ## 🧩 剩下的工作
 
