@@ -240,6 +240,7 @@ struct SuitcaseCard: View {
             ZStack(alignment: .leading) {
                 blankLines
                 DomyText(nameGlued(x.name), .caption, tone: .strong, lines: big ? nil : 2)
+                    .accessibilityLabel(x.name)
             }
         }
         .fillLeading()
