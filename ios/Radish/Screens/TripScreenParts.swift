@@ -1088,9 +1088,13 @@ private func shortHead(_ chars: [Character], _ space: Int) -> Bool {
     return (1...2).contains(head) && tail.count <= 5 && !first.isASCII && first.isLetter
 }
 
+/// 常出現在長句裡、拆開會讀錯的詞（截圖看到「你自／己記的」「整趟排／好」）。長的排前面，先黏了短的就對不到長的
+private let GLUED_WORDS: [String] = ["自己記的", "平常的我", "自己", "排好"]
+
 /// 一整句話用的（須知、開放、怎麼訂）：照標點和空格切成小段，五個字以內的各自黏住，不會斷成「中／文場」。
 /// 更長的那幾段不黏：黏了一行放不下，還是會從中間斷。數字和後面的單位也黏著（「15 分鐘」），
 /// 「（估）」跟著前面的數字走，不會自己掉到下一行。只給畫面用，念給 VoiceOver 的照原字
+/// 長的那幾段裡，GLUED_WORDS 列的詞也不拆開
 func sentenceGlued(_ text: String) -> String {
     let marks: String = " \n　，。、；：！？・（）「」()/／→"
     var out: String = ""
@@ -1105,6 +1109,9 @@ func sentenceGlued(_ text: String) -> String {
         }
     }
     out += piece.count <= 5 ? nameGlued(piece) : piece
+    for word in GLUED_WORDS {
+        out = out.replacingOccurrences(of: word, with: nameGlued(word))
+    }
     return out
         .replacingOccurrences(of: "([0-9]) (?=\\p{Han})", with: "$1\u{00A0}", options: .regularExpression)
         .replacingOccurrences(of: "（估）", with: "\u{2060}（\u{2060}估\u{2060}）")

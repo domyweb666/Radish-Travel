@@ -219,7 +219,9 @@ struct TripSettingsSheet: View {
             TripForm(value: binding, minStart: minStart, fallbackBase: store.s.settings.base, parts: parts)
             if only(.dates) {
                 // 幾點到、幾點走自己一列，只開日期這一段時看不到，講一聲在哪裡改
-                DomyText("第一天幾點到、最後一天幾點走，在「幾點到、幾點走」那一列改。", .footnote, tone: .secondary)
+                let ends: String = "第一天幾點到、最後一天幾點走，在「幾點到、幾點走」那一列改。"
+                DomyText(sentenceGlued(ends), .footnote, tone: .secondary)
+                    .accessibilityLabel(ends)
                     .accessibilityIdentifier("settings-ends-where")
             }
             notice(form, trip, moved)

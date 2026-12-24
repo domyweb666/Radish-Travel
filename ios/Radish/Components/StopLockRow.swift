@@ -27,7 +27,9 @@ struct StopLockRow: View {
                         MenuRowIcon("lock")
                     }
                     VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
-                        DomyText("鎖住，重排時不動它", .body)
+                        // 大字換行時斷在逗號後面，不會斷成「不／動它」。念的照原字
+                        DomyText("鎖住，" + nameGlued("重排時不動它"), .body)
+                            .accessibilityLabel("鎖住，重排時不動它")
                         if booked {
                             DomyText("訂好了的會自動鎖住", .footnote, tone: .secondary)
                         }

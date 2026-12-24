@@ -362,7 +362,8 @@ struct Banner: View {
 
     var body: some View {
         Card(tone: .tint) {
-            DomyText(text, .subheadline, tone: .secondary)
+            DomyText(sentenceGlued(text), .subheadline, tone: .secondary)
+                .accessibilityLabel(text)
             if let actionTitle, let action {
                 DomyButton(actionTitle, variant: .secondary, size: .compact, action: action)
             }

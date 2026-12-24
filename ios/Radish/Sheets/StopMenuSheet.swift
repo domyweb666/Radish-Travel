@@ -513,7 +513,9 @@ struct BookTimeSheet: View {
     private func page(_ it: Stop) -> some View {
         if stopBooked(it, store.s.checks) {
             SheetScaffold("訂的時間", onClose: { sheets.close() }) {
-                DomyText("「\(it.n)」訂的是幾點？這是你自己記的，只拿來顯示，不會照它排順序。", .body, tone: .secondary)
+                let ask: String = "「\(it.n)」訂的是幾點？這是你自己記的，只拿來顯示，不會照它排順序。"
+                DomyText(sentenceGlued(ask), .body, tone: .secondary)
+                    .accessibilityLabel(ask)
                 DomyTextField(
                     "幾點", text: $text, placeholder: "例：18:30", helper: "24 小時制。可以不填。", error: error,
                     keyboard: .numbersAndPunctuation, autoFocus: true, onSubmit: { save(it) })

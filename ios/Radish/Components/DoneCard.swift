@@ -41,7 +41,7 @@ struct DoneCard: View {
     }
 
     private func countLine(_ pulled: Int) -> String {
-        if pulled > 0 { return "這趟去了 \(pulled) 站。" }
+        if pulled > 0 { return "去了 \(pulled) 站。" }
         return "這趟沒有按過「去過了」的站。有去過但沒按到的，點那一站可以補。"
     }
 

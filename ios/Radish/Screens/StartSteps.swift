@@ -223,11 +223,14 @@ struct StartStepShell<Content: View, Bar: View>: View {
                 }
             }
             .frame(minHeight: T.Size.iconButton)
-            DomyText(title, .largeTitle)
+            // 大字換行時斷在標點後面，不會斷成「住／哪一帶」。念的照原字
+            DomyText(sentenceGlued(title), .largeTitle)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .accessibilityLabel(title)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("start-title")
-            DomyText(note, .body, tone: .secondary)
+            DomyText(sentenceGlued(note), .body, tone: .secondary)
+                .accessibilityLabel(note)
                 .accessibilityIdentifier("start-note")
         }
         .frame(maxWidth: .infinity, alignment: .leading)

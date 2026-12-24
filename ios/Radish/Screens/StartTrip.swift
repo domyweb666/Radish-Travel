@@ -603,6 +603,8 @@ struct StartTrip: View {
         }
         let kept: [String] = deal?.kept ?? []
         let picks: CardPicks = cards
+        // 出發前第一眼就是「排好了，5 天 N 站」那張卡，提示條不用再講一次。今天就出發的沒有那張卡，照講
+        let cardSays: Bool = start > store.today
         // 沒寫 undoable，提示條不放「復原」；換了一趟，act 照樣會留一步。
         // 有寫那句的話，同一下可能還要升半頁，兩個動畫不要撞在一起
         store.act(animated: wish == nil) { (d: inout AppState) -> String? in
@@ -654,6 +656,7 @@ struct StartTrip: View {
             if let k = filled.kind, own, !isFirst {
                 return "排好了，照「\(TRIP_KIND[need: k])」那一套平常的我排的。" + wantedSaid
             }
+            if wantedSaid.isEmpty && cardSays { return nil }
             return "排好了。" + wantedSaid
         }
         store.startDraft = StartDraft()

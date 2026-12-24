@@ -187,6 +187,7 @@ private struct FormField<Content: View>: View {
     var aside: String?
     var asideId: String = ""
     @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(
         _ label: String?, strong: Bool = false, aside: String? = nil, asideId: String = "",
@@ -199,18 +200,27 @@ private struct FormField<Content: View>: View {
         self.content = content()
     }
 
+    /// 題目和旁邊的小字。輔助使用的大字並排放不下，題目會斷成「幾／點走」，小字改放題目下面
+    private var headRow: AnyLayout {
+        if typeSize.isAccessibilitySize {
+            return AnyLayout(VStackLayout(alignment: .leading, spacing: T.Space.s1))
+        }
+        return AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: T.Space.s2))
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
             if let label {
-                HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
+                headRow {
                     if strong {
                         DomyText(label, .headline)
                             .accessibilityAddTraits(.isHeader)
+                            .fillLeading()
                     } else {
                         FieldLabel(label)
+                            .fillLeading()
                     }
                     if let aside {
-                        Spacer(minLength: 0)
                         DomyText(aside, .footnote, tone: .secondary)
                             .accessibilityIdentifier(asideId)
                     }
@@ -442,7 +452,8 @@ struct TripForm: View {
             // 第一趟還沒有哪一套平常的我可以講，不放這行
             // 沒資料的城市從空白開始，不照哪一套排
             if !first && value.hasPack {
-                DomyText(kindHelper, .footnote, tone: .secondary)
+                DomyText(sentenceGlued(kindHelper), .footnote, tone: .secondary)
+                    .accessibilityLabel(kindHelper)
                     .accessibilityIdentifier("kind-note")
             }
             // 幾個人在上一步，這裡看不到：跟著改了人數要講一聲
@@ -470,7 +481,9 @@ struct TripForm: View {
         // 沒有小標：上面那一行自己會講下一下要點什麼（點出發那天、再點回來那天）
         return VStack(alignment: .leading, spacing: T.Space.s2) {
             // 日期黏成一段，大字換行時「（四）」不會自己掉到下一行。念的照原字
-            DomyText(nameGlued(rangeLine(start, value.days)), .headline)
+            DomyText(
+                nameGlued(rangeLine(start, value.days)).replacingOccurrences(of: "共 ", with: "共\u{00A0}"), .headline
+            )
                 .accessibilityLabel(rangeLine(start, value.days))
                 .accessibilityIdentifier("trip-range")
             CalendarGrid(
@@ -530,7 +543,10 @@ struct TripForm: View {
     /// 這趟的設定只開這一段時，半頁的標題就是「幾個人」，不再放一次小標
     private var peopleField: some View {
         let alone: Bool = !starting && parts == [.people]
-        return FormField(alone ? nil : "幾個人去", strong: starting) {
+        return FormField(
+            alone ? nil : "幾個人去", strong: starting,
+            aside: value.peopleGuess && value.people != nil ? "先幫你選的" : nil, asideId: "people-guess"
+        ) {
             ChipRow {
                 ForEach(PEOPLE.indices, id: \.self) { (index: Int) in
                     let option: (Int, String) = PEOPLE[index]
@@ -540,10 +556,6 @@ struct TripForm: View {
                     }
                     .accessibilityIdentifier("people-\(option.0)")
                 }
-            }
-            if value.peopleGuess && value.people != nil {
-                DomyText("先幫你選的", .footnote, tone: .secondary)
-                    .accessibilityIdentifier("people-guess")
             }
         }
     }

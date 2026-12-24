@@ -126,12 +126,15 @@ struct CardPickStep: View {
     }
 
     private func infoCard(_ p: Place, _ board: CardBoard, _ before: CardBoard) -> some View {
+        let more: String = detail(p) + movedText(board, before)
         return Card {
             VStack(alignment: .leading, spacing: T.Space.s1) {
                 if let spot = board.spot(p.id) {
-                    DomyText(whereText(p, spot), .headline)
+                    DomyText(sentenceGlued(whereText(p, spot)), .headline)
+                        .accessibilityLabel(whereText(p, spot))
                 }
-                DomyText(detail(p) + movedText(board, before), .subheadline, tone: .secondary)
+                DomyText(sentenceGlued(more), .subheadline, tone: .secondary)
+                    .accessibilityLabel(more)
             }
         }
         .accessibilityElement(children: .combine)

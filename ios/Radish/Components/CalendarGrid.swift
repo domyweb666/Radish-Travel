@@ -153,7 +153,8 @@ struct CalendarGrid: View {
     private func dayTone(_ iso: String, _ off: Bool) -> TextTone {
         // 頭尾兩天是黑底，字色在 dayButton 用 C.onInk 蓋過去
         if off || outOfReach(iso) { return .disabled }
-        return .primary
+        // 中間那幾天是淡底，字用產品色（規格 Start1）
+        return inRange(iso) ? .strong : .primary
     }
 
     /// 念給 VoiceOver 聽的：哪天，加上是出發、回來還是在這趟裡
