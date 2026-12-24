@@ -37,8 +37,8 @@
 - [x] A：修到編得過｜Codemagic `finished`｜`ios/Radish`、`ios/RadishUITests`｜無
 - [ ] B：整輪畫面測試修到綠｜全部類別過｜同上｜A
 - [ ] C：看截圖（深色、大字、每個新畫面）｜列出問題並修｜`ios/Radish`｜B
-- [ ] D：請多米看下面那批要定的事，連同截圖一起給｜他回完｜無｜C
-- [ ] E：更新 `.uiux/審查紀錄.md` 記這次改版｜有一條紀錄｜該檔｜C
+- [ ] D：33 題已整理成 `.uiux/13-介面重新規劃-2026-12-23/要多米定的/index.html`（12-24 深夜傳給多米，等他回；他可能只回「1A 2B，其他照推薦」，推薦都是 A）｜他回完｜無｜C
+- [x] E：更新 `.uiux/審查紀錄.md` 記這次改版｜有一條紀錄｜該檔｜C
 - [ ] F：出 TestFlight **要先問多米**。出版前改 `ios/project.yml` 版本號到 0.13.0、`ios.yml` 的 `TESTFLIGHT_NOTES`（現在還是 0.12.0 的內容，寫著「更多」）
 
 整輪拆份：`gh workflow run ios-check.yml --ref work/ui-rework-1224 -f only_testing="RadishUITests/A,RadishUITests/B"`。一份四到五個類別，六個類別曾經跑滿 180 分鐘被砍。紅的會自動重跑兩次，三次都紅才算紅。`runner` 可選 `macos-26-intel`（預設）、`macos-15`、`macos-26`，哪種先輪到用哪種。帳號所有專案合起來同時只能跑 5 個 macOS 工作。
