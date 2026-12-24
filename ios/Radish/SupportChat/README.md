@@ -22,12 +22,15 @@ API 契約在官網 repo 的 `docs/支援對話-API.md`。
 | `SupportChatRows.swift` | 泡泡、訊息列 |
 | `SupportChatInputBar.swift` | 輸入列 |
 | `SupportChatDraftBox.swift` | 打到一半的字：每張工單各存一份 |
+| `SupportChatConsentAlert.swift` | 第一次傳送前的同意框（系統 alert） |
+| `SupportChatConsent.swift` | 同意的記錄和框裡的字。這款放在 `RadishCore/Sources/RadishCore/`（單元測試跑得到），不在這個資料夾 |
 | `SupportChatListView.swift` | 「我的回報」清單頁、清單的一列 |
 | `SupportChatView.swift` | 一張工單的對話頁 |
 
 ## 幾個規則
 
 - 裝置代碼第一次送訊息時才產生，存在 Keychain（`kSecAttrAccessibleAfterFirstUnlock`，不同步到 iCloud，不放 App Group）。還沒送過訊息的人，撈清單、撈訊息、查未讀都不連網。
+- 第一次按傳送前跳同意框，講明文字會交給 Anthropic 的 Claude 分類；沒同意就不送，也不連網。同意存在 `UserDefaults.standard`，鍵是 `supportChat.aiConsent.<app 代號>`。App Store 審查準則 5.1.2(i) 要求，搬到別款 app 不能拿掉。
 - 一個代碼可以開好幾張工單。工單清單每次都向官網撈，app 不另外存。
 - 開新工單：送第一則時不帶 `conversation_id`，官網回的 `conversation.id` 就是新的那張，之後在這頁送、撈都帶它。第一則還沒送成功前，傳送鈕按不下去，免得多開一張。
 - 第一則沒送出去，點一下重送，一樣不帶 `conversation_id`、用同一個 `client_id`，官網認得出來，不會多開一張。
@@ -43,7 +46,7 @@ API 契約在官網 repo 的 `docs/支援對話-API.md`。
 
 ## 搬到別款 app
 
-1. 把整個 `SupportChat/` 資料夾複製到那款 app 的 App 原始碼資料夾。只放主 app 的 target，不要放進小工具、鍵盤這類擴充。
+1. 把整個 `SupportChat/` 資料夾複製到那款 app 的 App 原始碼資料夾。只放主 app 的 target，不要放進小工具、鍵盤這類擴充。`SupportChatConsent.swift` 要另外從 `RadishCore/Sources/RadishCore/` 複製。
 2. 在那款 app 寫一個像豆鍵 `App/SupportChatSetup.swift` 的檔，要改的是這幾行：
    - `SupportChatConfig` 的 `appSlug`（例如 `qieji`）、`baseURL`（`https://domyweb.org`）、`appName`。
    - `SupportChatStyle` 的顏色和字型，從那款 app 自己的設計代號接。
