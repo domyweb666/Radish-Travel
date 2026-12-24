@@ -54,7 +54,7 @@ struct TodayPath: View {
                 picture(step)
                     .frame(width: T.Size.touch, height: T.Size.touch)
                 VStack(alignment: .leading, spacing: T.Space.s1) {
-                    DomyText(step.stop.n, .headline, tone: step.mark == .been ? .secondary : .primary)
+                    DomyText(nameGlued(step.stop.n), .headline, tone: step.mark == .been ? .secondary : .primary)
                     if step.mark == .next {
                         Tag("下一站", tone: .accent)
                     }

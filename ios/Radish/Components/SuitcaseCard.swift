@@ -239,7 +239,7 @@ struct SuitcaseCard: View {
                 .frame(minWidth: T.Space.s6)
             ZStack(alignment: .leading) {
                 blankLines
-                DomyText(x.name, .caption, tone: .strong, lines: big ? nil : 2)
+                DomyText(nameGlued(x.name), .caption, tone: .strong, lines: big ? nil : 2)
             }
         }
         .fillLeading()

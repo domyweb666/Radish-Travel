@@ -118,6 +118,8 @@ struct TripDayTabs: View {
     private func allTab(_ onAll: @escaping () -> Void) -> some View {
         Button(action: onAll) {
             cell("整趟", on: all, wide: false)
+                // 不定住的話，那一排平分寬度時會先把這一格壓窄，大字時字貼到白底的邊
+                .fixedSize(horizontal: true, vertical: false)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
@@ -335,6 +337,8 @@ struct TripStopRow: View {
     /// 放在最前面：最後一個參數要留給 action，呼叫的地方才能用尾隨的大括號
     @State private var pressed: Bool = false
     @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
+    /// 右邊「⋯」多大，跟著字級放大（做法同下一站卡右上角那顆）
+    @ScaledMetric(relativeTo: .title3) private var moreSize: CGFloat = IconPaths.tabSize
     let it: Stop
     let slot: Slot
     /// 這天第幾站，跟地圖上的號碼一樣
@@ -445,8 +449,8 @@ struct TripStopRow: View {
     /// 右邊那顆「⋯」：獨立的按鈕，點擊範圍 44，VoiceOver 念「改這一站」加站名
     private func moreButton(_ onMore: @escaping () -> Void) -> some View {
         Button(action: onMore) {
-            LineIcon(IconPaths.more, color: C.textSecondary)
-                .frame(width: T.Size.touch, height: T.Size.touch)
+            LineIcon(IconPaths.more, color: C.textSecondary, size: moreSize)
+                .frame(minWidth: T.Size.touch, minHeight: T.Size.touch)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
@@ -526,7 +530,7 @@ struct TripStopRow: View {
         let closed: Bool = shut?.gone == false
         return VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
             DomyText("\(part)・\(areaOf(it))", .footnote, tone: .secondary)
-            DomyText(it.n, .headline, tone: pulled ? .secondary : .primary)
+            DomyText(nameGlued(it.n), .headline, tone: pulled ? .secondary : .primary)
                 .strikethrough(pulled)
             // 理由行拿掉（2026-12-10 多米：「文字敘述太多」）。理由還在一站頁，VoiceOver 也照念
             warns
@@ -776,7 +780,9 @@ struct TripDayCard: View {
             .background(C.surface)
             .clipShape(RoundedRectangle(cornerRadius: T.Radius.xl, style: .continuous))
             if let total = tripDayTotalLine(plan) {
-                DomyText(total, .footnote, tone: .secondary)
+                // 「87 分鐘（估）」黏成一段，「（估）」不會自己掉到下一行。念的照原字
+                DomyText(legGlued(total), .footnote, tone: .secondary)
+                    .accessibilityLabel(total)
                     .padding(.horizontal, T.Space.s4)
                     .accessibilityIdentifier("day-total-\(day)")
             }
@@ -952,13 +958,13 @@ func legGlued(_ text: String) -> String {
     return head + "\u{00A0}" + joined
 }
 
-/// 站名黏成一段，換行時不會從名字中間斷開（例：「通／仁市場」）。名字裡本來的空格照樣能換行。
+/// 站名黏成一段，換行時不會從名字中間斷開（例：「通／仁市場」）。名字裡本來的空格、「・」後面照樣能換行。
 /// 做法跟 legGlued 一樣塞看不見的 U+2060，只給畫面用，念給 VoiceOver 的照原字
 func nameGlued(_ name: String) -> String {
     var out: String = ""
     var before: Character? = nil
     for ch in name {
-        if let b = before, b != " ", ch != " ", !(b.isASCII && ch.isASCII) {
+        if let b = before, b != " ", b != "・", ch != " ", !(b.isASCII && ch.isASCII) {
             out += "\u{2060}"
         }
         out.append(ch)

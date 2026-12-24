@@ -177,7 +177,9 @@ struct PrepBefore: View {
         if let trip {
             Card {
                 VStack(alignment: .leading, spacing: T.Space.s1) {
-                    DomyText(summaryHead(trip), .headline, numeric: true)
+                    // 日期黏成一段，「（二）」不會自己掉到下一行。念的照原字
+                    DomyText(summaryHead(trip, glued: true), .headline, numeric: true)
+                        .accessibilityLabel(summaryHead(trip))
                     if let line = summaryLeft(trip) {
                         DomyText(line, .subheadline, tone: .secondary, numeric: true)
                     }
@@ -194,10 +196,11 @@ struct PrepBefore: View {
     }
 
     /// 「還有 11 天出發・12/22（二）」。旅途中寫第幾天
-    private func summaryHead(_ trip: Trip) -> String {
+    private func summaryHead(_ trip: Trip, glued: Bool = false) -> String {
         switch store.phase {
         case .plan(let daysToGo)?:
-            return "還有 \(daysToGo) 天出發・\(fmtDayFar(trip.start, today: tripToday))"
+            let date: String = fmtDayFar(trip.start, today: tripToday)
+            return "還有 \(daysToGo) 天出發・\(glued ? nameGlued(date) : date)"
         case .trip(let day)?:
             return "旅途中第 \(day) 天"
         case .done?:

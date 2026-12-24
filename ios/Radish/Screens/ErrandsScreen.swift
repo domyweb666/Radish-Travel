@@ -207,7 +207,8 @@ private struct ErrandRow: View {
     }
 
     private var rowContent: some View {
-        HStack(alignment: .top, spacing: T.Space.s3) {
+        // 只有一行時圓圈和字上下置中，下面有備註才對齊第一行
+        HStack(alignment: errandNote(x) == nil ? .center : .top, spacing: T.Space.s3) {
             CheckCircle(checked: x.done)
             VStack(alignment: .leading, spacing: T.Space.s1) {
                 DomyText(x.what, .body, tone: whatTone)
