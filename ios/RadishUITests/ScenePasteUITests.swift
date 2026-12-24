@@ -8,12 +8,10 @@ final class ScenePasteUITests: SceneUITestCase {
 
     func test91貼一段行程排進這趟再復原() {
         openScene("paste", ["-uitest-paste", ScenePasteUITests.text])
-        see("open-map")
-        see("day-tab-2").tap()
-        pause(2)
+        showDay(2)
         XCTAssertFalse(byId("stop-row-p0").exists, "貼之前第 2 天不該有景福宮")
-        openMore()
-        tapId("more-paste", inSheet: true)
+        openTripSettings()
+        tapId("set-paste")
         see("paste-text")
         pause()
         shot("貼行程-輸入框")
@@ -30,11 +28,12 @@ final class ScenePasteUITests: SceneUITestCase {
         XCTAssertTrue(waitUntil(timeout: 5) { self.byId("paste-go").isEnabled }, "都選完了要能按")
         shot("貼行程-都選完了")
         tapId("paste-go", inSheet: true)
+        // 排進去之後自己回到這趟，不停在這趟的設定
         see("notice-undo")
         see("stop-row-p0")
         XCTAssertTrue(byId("stop-row-p29").exists, "原本排的站不見了")
         shot("貼行程-排進來了")
-        undoFromMore()
+        undoFromTitle()
         XCTAssertTrue(waitUntil(timeout: 10) { !self.byId("stop-row-p0").exists }, "復原之後貼的站還在")
         XCTAssertTrue(byId("stop-row-p29").exists, "復原把原本的站弄不見了")
     }
@@ -47,8 +46,8 @@ final class ScenePasteUITests: SceneUITestCase {
                 "UICTContentSizeCategoryAccessibilityL",
             ])
         see("day-tab-1")
-        openMore()
-        tapId("more-paste", inSheet: true)
+        openTripSettings()
+        tapId("set-paste")
         see("paste-text")
         pause()
         shot("深色大字-貼行程-輸入框")

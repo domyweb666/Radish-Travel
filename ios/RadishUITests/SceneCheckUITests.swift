@@ -22,8 +22,7 @@ final class SceneCheckUITests: SceneUITestCase {
 
     func test22花費打字() {
         openScene("trip")
-        openMore()
-        tapId("more-cost", inSheet: true)
+        openGuide("花費")
         // 還沒填匯率：先用估的，寫明是估的，第一次打金額就換得出台幣
         let rate: XCUIElement = see("spend-rate-line")
         XCTAssertTrue(rate.label.contains("估"), "沒填匯率時沒有寫是估的：\(rate.label)")

@@ -151,9 +151,9 @@ final class SceneAskUITests: SceneUITestCase {
         openScene("route")
         tapId("day-tab-2")
         pause()
-        // 這天的地圖黏在上面，跟著標到的那一天換。點地圖開這一天的路線
+        // 這天的地圖是這天標題右邊那一顆（2026-12-24 片 5），點了開這一天的路線
         XCTAssertTrue(byId("day-tab-2").isSelected, "點了第 2 天，分頁沒有標到第 2 天")
-        byId("open-map").tap()
+        openDayMap(2)
         see("route-ask")
         pause(2)
         byId("route-ask").tap()

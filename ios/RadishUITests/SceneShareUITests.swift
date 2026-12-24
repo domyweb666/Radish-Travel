@@ -1,13 +1,13 @@
 import XCTest
 
-/// 場景測試：更多 → 傳給旅伴看。找、捲、點在 SceneShared.swift。
+/// 場景測試：這趟的設定 → 傳給旅伴看。找、捲、點在 SceneShared.swift。
 /// 檔案裡放了什麼、私人欄位有沒有漏，在 RadishCoreTests/ShareTripTests.swift 測；這裡看三顆都在、
 /// 住的地方預設不放、大字版的 PDF 真的排得出來（只有模擬器跑得到系統的列印排版）
 final class SceneShareUITests: SceneUITestCase {
     func test01傳給旅伴三種傳法() {
         openScene("share")
-        openMore()
-        tapId("more-share", inSheet: true)
+        openTripSettings()
+        tapId("set-share")
         see("share-file")
         see("share-big")
         see("share-text")

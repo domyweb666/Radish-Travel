@@ -8,11 +8,8 @@ final class SceneLinkUITests: SceneUITestCase {
 
     func test90貼Google連結加一站_一站頁看得到連結() {
         openScene("plan", ["-uitest-places", "-uitest-paste", SceneLinkUITests.url])
-        see("open-map")
-        see("day-tab-2").tap()
-        pause(2)
-        openMore()
-        tapId("more-add", inSheet: true)
+        see("day-tab-1")
+        openAddSheet(2)
         // 讀得到店名和位置，但要點了才算
         see("add-link-spot")
         XCTAssertFalse(byId("add-go").exists, "還沒點之前不該自動加進去")

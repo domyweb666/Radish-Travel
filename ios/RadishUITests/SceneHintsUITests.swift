@@ -1,6 +1,6 @@
 import XCTest
 
-/// 場景測試：更多的「這天下雨，換成室內的」，和今日頁晚上的末班。找、捲、點在 SceneShared.swift。
+/// 場景測試：調整這天的「下雨，換成室內的」，和今日頁晚上的末班。找、捲、點在 SceneShared.swift。
 /// 換成哪裡、哪些不換在 RadishCoreTests/RainSwapTests.swift 測；這裡走一次畫面：先列出來、換、復原
 final class SceneHintsUITests: SceneUITestCase {
     func test01下雨換成室內的() {
@@ -10,11 +10,11 @@ final class SceneHintsUITests: SceneUITestCase {
         see("stop-row-p29")
         see("stop-row-p25")
 
-        openMore()
-        bring("more-rain", inSheet: true)
+        openDaySheet(2)
+        bring("day-rain", inSheet: true)
         pause()
-        shot("更多-下雨換室內")
-        tapId("more-rain", inSheet: true)
+        shot("調整這天-下雨換室內")
+        tapId("day-rain", inSheet: true)
         see("rain-go")
         pause()
         shot("下雨換室內-先列出來")
@@ -24,8 +24,10 @@ final class SceneHintsUITests: SceneUITestCase {
         XCTAssertTrue(waitUntil(timeout: 5) { !self.byId("stop-row-p29").exists }, "石村湖還在")
         XCTAssertFalse(byId("stop-row-p25").exists, "首爾林還在")
         see("stop-row-p21")
+        XCTAssertTrue(waitUntil(timeout: 10) { !self.byId("day-sheet-when").exists }, "換好了，調整這天的半頁沒有收掉")
+        pause()
         shot("換好了")
-        undoFromMore()
+        undoFromTitle()
         see("stop-row-p29")
         see("stop-row-p25")
     }
