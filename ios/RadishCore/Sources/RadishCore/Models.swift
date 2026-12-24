@@ -442,6 +442,8 @@ struct AppState: Codable, Hashable, Sendable {
     var aiLog: [String: Int] = [:]  // 每一趟問了 AI 幾句，用 Trip.id 記。不進復原紀錄，所以復原退不掉
     var kind: TripKind = .solo  // settings 是哪一種旅行的平常的我。舊檔只有一套，當成個人遊
     var kindSettings: [TripKind: Settings] = [:]  // 其他種旅行的平常的我。現在這一種在 settings，不在這裡
+    // 2026-12-24 加的，舊檔沒有
+    var tryToday: TryToday?  // 今天試試看：今天翻過哪幾張（TryCards.swift）。只記當天，不累積；不進復原紀錄
 }
 
 extension AppState {
@@ -471,6 +473,9 @@ extension AppState {
         // 這兩欄讀不懂就當成只有一套，不要讓整包讀不回來
         out.kind = (try? box.decodeIfPresent(TripKind.self, forKey: .kind)) ?? .solo
         out.kindSettings = (try? box.decodeIfPresent([TripKind: Settings].self, forKey: .kindSettings)) ?? [:]
+        // 今天翻過的牌讀不懂就當成沒有（明天本來就會清掉），不要讓整包讀不回來
+        let tried: TryToday? = try? box.decodeIfPresent(TryToday.self, forKey: .tryToday)
+        out.tryToday = tried
         // 舊檔的順路清單不分趟：有現在這趟就放進這趟，沒有就先留著
         movePool(&out)
         moveErrands(&out)

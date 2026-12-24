@@ -330,7 +330,8 @@ struct TodayScreen: View {
             // 下一站卡、時段已過的站、之後那一列、記一筆和附近還有什麼
             TripNextStop(trip: trip, day: day, at: now)
             tonight(trip, day, chatClock(Phase.trip(day: day), now))
-            // 片 11：「今天試試看」那一列加在這裡（今晚下面）
+            // 片 11：「今天試試看」那一列（Components/TryCardRow.swift）。白天沒有「今晚」，就直接接在記一筆下面。只有旅途中有
+            TryCardRow(trip: trip)
             // 今天的站排成一條小路（Components/TodayPath.swift）。今天沒有站可以畫時它自己不出現。有自己的標題，上面多留一點
             TodayPath(trip: trip, now: clock)
                 .padding(.top, T.Space.s2)
