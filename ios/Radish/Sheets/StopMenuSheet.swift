@@ -26,8 +26,9 @@ private struct StopSheetGone: View {
     }
 }
 
-/// 改這一站半頁的一列：左邊小圖示、標題、下面一行灰字，右邊是往右的箭頭或幾個字。放在 DomySection 裡
-private struct StopMenuRow: View {
+/// 改這一站半頁的一列：左邊小圖示、標題、下面一行灰字，右邊是往右的箭頭或幾個字。放在 DomySection 裡。
+/// 調整這天半頁（DaySheet.swift、ReplanDayRow、RainRow）的列也用這一個，兩張半頁長得一樣
+struct StopMenuRow: View {
     /// SF Symbol 的名字。沒給就不畫
     var icon: String? = nil
     let title: String

@@ -3,6 +3,7 @@
 // 用法：`@Environment(Sheets.self) private var sheets`，然後 `sheets.open(.more(day: 1))`、`sheets.close()`。一站、去過的那一趟是推進頁，用 `nav.push`。
 // 自己加一站：`sheets.open(.add(day: 2, part: nil))`；替沒有位置的站補位置：`sheets.open(.locate(id: it.id))`。
 // 改這一站：`sheets.open(.stopMenu(id: it.id))`；裡面的換一個、這站不去、訂的時間也各有一張，可以直接開。
+// 調整這天：`sheets.open(.daySheet(day: 3))`。裡面的「整趟換一版」按了是 `sheets.askShuffle()`，由這趟那一頁接手。
 import Observation
 import SwiftUI
 
@@ -42,6 +43,8 @@ enum SheetReq: Identifiable, Hashable {
     case stopDrop(id: String)
     /// 訂好的站記自己訂的時間
     case bookTime(id: String)
+    /// 調整這天（Sheets/DaySheet.swift）：這趟每天標題右邊那顆打開。day 是要調整的那一天
+    case daySheet(day: Int)
 
     var id: String {
         switch self {
@@ -60,6 +63,7 @@ enum SheetReq: Identifiable, Hashable {
         case .stopSwap(let id): return "stop-swap-\(id)"
         case .stopDrop(let id): return "stop-drop-\(id)"
         case .bookTime(let id): return "book-time-\(id)"
+        case .daySheet(let day): return "day-sheet-\(day)"
         }
     }
 }
@@ -68,6 +72,9 @@ enum SheetReq: Identifiable, Hashable {
 @Observable
 final class Sheets {
     var req: SheetReq?
+    /// 調整這天按了幾次「整趟換一版」。這趟那一頁（TripScreen）看到數字變了才換：
+    /// 清單要翻一下再攤開的那份（PlanFlip）在它手上，而且要等半頁收起來才看得到翻
+    private(set) var shuffleAsk: Int = 0
 
     func open(_ next: SheetReq) {
         req = next
@@ -75,6 +82,12 @@ final class Sheets {
 
     func close() {
         req = nil
+    }
+
+    /// 「整趟換一版」：先收掉半頁，交給這趟那一頁去換
+    func askShuffle() {
+        req = nil
+        shuffleAsk += 1
     }
 }
 
@@ -114,6 +127,8 @@ struct SheetRouter: View {
             StopDropSheet(id: id)
         case .bookTime(let id):
             BookTimeSheet(id: id)
+        case .daySheet(let day):
+            DaySheet(day: day)
         }
     }
 }

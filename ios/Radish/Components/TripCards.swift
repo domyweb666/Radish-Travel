@@ -20,23 +20,17 @@ enum PlannedSeen {
     }
 }
 
-/// 一行寫這一版是誰排的，右邊「換一版」（同樣條件洗牌重排）和「回去改條件」（回到開一趟，剛剛填的都留著），兩顆都可以復原。
+/// 一行寫這一版是誰排的，右邊「回去改條件」（回到開一趟，剛剛填的都留著），可以復原。
+/// 原本這裡還有一顆「換一版」，介面重新規劃片 3 搬到調整這天最下面，叫「整趟換一版」（Sheets/DaySheet.swift）。
 /// 下面看情況多一行：開一趟時寫的那句現在怎樣（還沒送、又送得出去才放「到問 AI 旅程送出」）、有幾站要先訂。
 /// 只在出發前、這一版還沒動過時出現；改過一站、關掉 app 再開，就不出現了
 struct PlannedCard: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion: Bool
     private let trip: Trip
-    /// 換一版時，正在看的那一天怎麼翻（TripScreenParts.swift）
-    private let flip: PlanFlip
-    /// 正在看第幾天。在看整趟就是 nil，沒有清單可以翻
-    private let day: Int?
 
-    init(trip: Trip, flip: PlanFlip, day: Int?) {
+    init(trip: Trip) {
         self.trip = trip
-        self.flip = flip
-        self.day = day
     }
 
     private var visible: Bool {
@@ -55,7 +49,7 @@ struct PlannedCard: View {
     var body: some View {
         if visible {
             card
-                // 第一次出現、換一版之後（新的一版還沒記）都記一次
+                // 第一次出現、整趟換一版之後（新的一版還沒記）都記一次
                 .onChange(of: trip.planMark == nil, initial: true) { (_: Bool, _: Bool) in
                     remember()
                 }
@@ -70,7 +64,7 @@ struct PlannedCard: View {
         // 沒接 AI、那句先存著：下面那行已經講了沒接 AI，這行不再寫一次「沒有問 AI」
         let head: String = (held && !canSend && trip.planBy != .ai) ? "手機排的" : text.head
         return Card {
-            // 放得下就一行：字在左、兩顆在右。字級大到放不下，兩顆換到下一行；兩顆並排也放不下，再上下排
+            // 放得下就一行：字在左、按鈕在右。字級大到放不下，按鈕換到下一行
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: 0) {
                     DomyText(head, .footnote, tone: .secondary, lines: 1)
@@ -81,14 +75,8 @@ struct PlannedCard: View {
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     DomyText(head, .footnote, tone: .secondary)
-                    ViewThatFits(in: .horizontal) {
-                        headButtons
-                        VStack(alignment: .leading, spacing: 0) {
-                            shuffleButton
-                            dropButton
-                        }
-                    }
-                    .padding(.leading, -T.Space.s4)
+                    dropButton
+                        .padding(.leading, -T.Space.s4)
                 }
             }
             if let wish = text.wish {
@@ -121,23 +109,13 @@ struct PlannedCard: View {
         .accessibilityIdentifier("planned-card")
     }
 
-    /// 右邊那兩顆並排。最右邊那顆的字貼齊卡的內距。
-    /// 照字的完整寬度定住不給壓：跟左邊那行字擠同一排時，HStack 會先只分一半寬給這兩顆，「回去改條件」就被截成「回去改…」。
-    /// 放不下時由外面的 ViewThatFits 換到下一行或上下排，不會截字
+    /// 右邊那一顆。字貼齊卡的內距。
+    /// 照字的完整寬度定住不給壓：跟左邊那行字擠同一排時，HStack 會先只分一半寬給它，「回去改條件」就被截成「回去改…」。
+    /// 放不下時由外面的 ViewThatFits 換到下一行，不會截字
     private var headButtons: some View {
-        HStack(alignment: .center, spacing: 0) {
-            shuffleButton
-            dropButton
-                .padding(.trailing, -T.Space.s4)
-        }
-        .fixedSize()
-    }
-
-    private var shuffleButton: some View {
-        DomyButton("換一版", variant: .plain, size: .compact) {
-            shuffle()
-        }
-        .accessibilityIdentifier("planned-shuffle")
+        dropButton
+            .padding(.trailing, -T.Space.s4)
+            .fixedSize()
     }
 
     private var dropButton: some View {
@@ -156,18 +134,6 @@ struct PlannedCard: View {
             guard var t = d.trip else { return }
             t.planMark = mark
             d.trip = t
-        }
-    }
-
-    /// 同樣的條件再排一版。可以復原。換到了，正在看的那一天翻一下、震一次；排不出別的版本就不翻也不震，提示條會講。
-    /// 開著「減少動態效果」就不翻，直接換
-    private func shuffle() {
-        guard let now = store.s.trip else { return }
-        let done: Bool = flip.run(now, store.marks, day: reduceMotion ? nil : day) { () -> Bool in
-            return store.shufflePlan()
-        }
-        if done {
-            Haptic.select()
         }
     }
 

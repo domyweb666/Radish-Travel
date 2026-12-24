@@ -8,6 +8,7 @@
 // 第一趟排好後的三步操作說明拿掉了（02-流程 1-4、❓38 建議刪，方向說明 A17「跟著 1-4 刪操作說明」）。
 // 對應 mobile/src/screens/TripScreen.tsx。子元件（每天的分頁、地圖、一站的列、這天有站不開、整趟）在 TripScreenParts.swift，
 // 下一站卡在 Components/TripNextStop.swift（今日用），剛排好那張卡在 Components/TripCards.swift，回來後那張卡在 Components/DoneCard.swift。
+// 介面重新規劃片 3：每天標題右邊多一顆「調整這天」，打開 Sheets/DaySheet.swift；剛排好那張卡上的「換一版」搬進那張半頁最下面。
 import SwiftUI
 
 /// 每一天那一塊的代號（換天時整塊換掉）
@@ -23,6 +24,9 @@ private let scrollClear: Double = 0.6  // 等捲動跑完的時間，不是動�
 
 /// 旅途中打開這趟，等版面排好多久才捲（準則 4-9：太早指定位置，上面幾塊的高度還沒定）
 private let openBeat: Double = 0.4  // 等版面排好的時間，不是動畫
+
+/// 調整這天按了「整趟換一版」，等半頁收起來多久才換。半頁還蓋著就換，清單翻的那一下看不到
+private let sheetBeat: Double = 0.4  // 等半頁收完的時間，不是動畫
 
 /// 這趟標題右邊那一排：「復原」（有得復原才出現，介面重新規劃片 2）和更多。
 /// 提示條幾秒就收掉，這一顆一直在，改錯了隨時退得回去。更多裡的「復原上一步」先留著，片 4 更多退場時一起拿掉，
@@ -51,6 +55,7 @@ struct TripScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
     @Environment(Sheets.self) private var sheets
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion: Bool
     /// 這一天每一站在畫面上的位置。原本給操作說明照亮第一站用，說明拿掉了，TripDayCard 還要這個參數
     @State private var frames: SpotFrames = SpotFrames()
     /// 天數分頁標的是最前面那一格「整趟」。點了某一天、換了一趟就回到一次看一天
@@ -61,7 +66,7 @@ struct TripScreen: View {
     @State private var openedFor: Int? = nil
     /// 這次打開之後手指捲過了。等版面的那一下使用者自己捲了，就不拉回去
     @State private var touched: Bool = false
-    /// 按「換一版」時，正在看的那一天翻一下再攤開
+    /// 按「整趟換一版」時，正在看的那一天翻一下再攤開
     @State private var flip: PlanFlip = PlanFlip()
 
     init() {}
@@ -118,8 +123,8 @@ struct TripScreen: View {
             if phase == Phase.done {
                 DoneCard(trip: trip)
             } else if trip.hasPack {
-                // 沒資料的城市從空白開始，沒有哪一版可以換
-                PlannedCard(trip: trip, flip: flip, day: showAll ? nil : shown)
+                // 沒資料的城市從空白開始，沒有剛排好的那一版
+                PlannedCard(trip: trip)
             }
             banners(trip, phase)
             VStack(alignment: .leading, spacing: T.Space.s3) {
@@ -157,6 +162,31 @@ struct TripScreen: View {
         .onChange(of: trip.id) { (_: String?, _: String?) in
             // 換了一趟：回到一次看一天（看哪一天由外殼的 DayWatch 重設）
             showAll = false
+        }
+        .onChange(of: sheets.shuffleAsk) { (_: Int, _: Int) in
+            shuffleAfterSheet()
+        }
+    }
+
+    /// 調整這天按了「整趟換一版」（Sheets 的 askShuffle）：等半頁收完再換，清單翻的那一下才看得到
+    private func shuffleAfterSheet() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(sheetBeat))
+            shuffle()
+        }
+    }
+
+    /// 同樣的條件整趟再排一版（原本是剛排好那張卡上的「換一版」）。可以復原。
+    /// 換到了，正在看的那一天翻一下、震一次；排不出別的版本就不翻也不震，提示條會講。
+    /// 在看整趟、開著「減少動態效果」就不翻，直接換
+    private func shuffle() {
+        guard let now = store.s.trip else { return }
+        let day: Int? = (showAll || reduceMotion) ? nil : shownDay(now)
+        let done: Bool = flip.run(now, store.marks, day: day) { () -> Bool in
+            return store.shufflePlan()
+        }
+        if done {
+            Haptic.select()
         }
     }
 
@@ -225,8 +255,25 @@ struct TripScreen: View {
         let canNear: Bool = canEditDay(d) && d != today && trip.hasPack
         // 換一版剛按下去、清單還沒翻過去的那一下，這裡還是上一版
         let seen: Trip = flip.shown(trip, d)
+        // 這天現在一樣都調整不了（已經回來、過去的天、整天在路上又沒別的可以動）就不放那顆
+        let canAdjust: Bool = !dayAdjust(store.s, store.phase, d).isEmpty
         return VStack(alignment: .leading, spacing: T.Space.s3) {
-            TripDayHead(trip: trip, day: d, today: today)
+            if canAdjust {
+                // 放得下就一行：標題在左、「調整這天」在右。字級大到放不下，按鈕換到標題下面
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: T.Space.s3) {
+                        TripDayHead(trip: trip, day: d, today: today)
+                            .fillLeading()
+                        adjustButton(d)
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        TripDayHead(trip: trip, day: d, today: today)
+                        adjustButton(d)
+                    }
+                }
+            } else {
+                TripDayHead(trip: trip, day: d, today: today)
+            }
             FestivalLine(day: d)
             if let full = dayFullLine(seen, d, store.phase) {
                 DomyText(full, .subheadline, tone: .secondary)
@@ -259,6 +306,16 @@ struct TripScreen: View {
                 }
             }
         }
+    }
+
+    /// 每天標題右邊那顆「調整這天」：打開半頁（Sheets/DaySheet.swift），動的是這一天，不是今天。
+    /// 照字的完整寬度定住不給壓，放不下由外面的 ViewThatFits 換到標題下面
+    private func adjustButton(_ d: Int) -> some View {
+        return DomyButton("調整這天", variant: .secondary, size: .compact, label: "調整第 \(d) 天") {
+            sheets.open(.daySheet(day: d))
+        }
+        .fixedSize()
+        .accessibilityIdentifier("day-adjust-\(d)")
     }
 
     /// 標題下面一行，短：出發前「還有 24 天出發・住明洞一帶」、旅途中「今天第 2 天・住明洞一帶」、回來後「已經回來」。

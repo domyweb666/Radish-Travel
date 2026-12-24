@@ -360,7 +360,7 @@ final class AppStore {
         }
     }
 
-    /// 剛排好那張卡的「換一版」。換到了回 true，動到的站記進 marks；
+    /// 調整這天最下面的「整趟換一版」（原本在剛排好那張卡上）。換到了回 true，動到的站記進 marks；
     /// 排不出別的版本、有去過的站就只講原因，不留復原，回 false（不用演洗牌）
     @discardableResult
     func shufflePlan() -> Bool {

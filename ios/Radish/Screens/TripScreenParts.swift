@@ -163,9 +163,9 @@ private let foldAngle: Double = 89
 /// 翻的時候遠近差多少。太大整列會歪
 private let foldDepth: CGFloat = 0.4
 
-/// 按「換一版」之後，正在看的那一天怎麼演：要換掉的站翻起來（Motion.flip），翻到一半換成新的一版，再攤開。
+/// 按「整趟換一版」（調整這天半頁最下面）之後，正在看的那一天怎麼演：要換掉的站翻起來（Motion.flip），翻到一半換成新的一版，再攤開。
 /// 行程按下去就換好、存好了，這裡只是讓那一天的清單晚一點點換，所以中途關掉 app、按復原都不會掉資料。
-/// TripScreen 拿著一份，傳給 PlannedCard（按的人）和 TripDayCard（翻的人）
+/// TripScreen 拿著一份：自己的 shuffle() 按，傳給 TripDayCard 翻
 @MainActor
 @Observable
 final class PlanFlip {
