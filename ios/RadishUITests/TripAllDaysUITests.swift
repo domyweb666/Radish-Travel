@@ -1,0 +1,221 @@
+import XCTest
+
+/// 整趟一覽、一天一頁瘦身（介面重新規劃片 5，2026-12-24）。
+/// app 在 Screens/TripScreen.swift、TripScreenParts.swift（TripDayTabs、TripAllDays）、Components/TripCards.swift（剛排好那張卡）。
+/// 點天數換天、旅途中打開就是今天、排太滿和休館的那幾天在 SceneTripUITests；開一趟三步的欄位在 StartStepsUITests。
+/// 進法（showAllDays、showDay、openDayMap、undoFromTitle）在 SceneShared.swift；場景 day-adjust 在 App/UITestScenes+Trip.swift
+final class TripAllDaysUITests: SceneUITestCase {
+    override var shotPrefix: String {
+        let last: String = name.components(separatedBy: " ").last ?? name
+        var method: String = last.replacingOccurrences(of: "]", with: "")
+        if method.hasPrefix("test") {
+            method = String(method.dropFirst(4))
+        }
+        return "TripAllDays-" + method
+    }
+
+    private let bigDark: [String] = [
+        "-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
+    ]
+
+    /* ---------- 小工具 ---------- */
+
+    /// 一天一列都在、由上到下；某一天才有的東西（標題、地圖、加一站）不在
+    private func seeAllRows(_ days: Int, file: StaticString = #filePath, line: UInt = #line) {
+        var last: CGFloat = -1
+        for d in 1...days {
+            let row: XCUIElement = see("all-day-\(d)", file: file, line: line)
+            XCTAssertTrue(row.label.contains("第 \(d) 天"), row.label, file: file, line: line)
+            if !placed(row.frame) { continue }
+            XCTAssertGreaterThan(row.frame.minY, last, "第 \(d) 天排的位置不對", file: file, line: line)
+            last = row.frame.minY
+        }
+        XCTAssertFalse(byId("all-day-\(days + 1)").exists, "多了一天", file: file, line: line)
+        for id in ["day-head-1", "day-map-1", "day-add-1", "day-adjust-1"] {
+            XCTAssertFalse(byId(id).exists, "整趟這一頁不該有 \(id)", file: file, line: line)
+        }
+    }
+
+    /// 「N 站要先訂」前面的數字，沒有這幾個字是 0
+    private func bookCount(_ text: String) -> Int {
+        guard let hit = text.range(of: "[0-9]+ 站要先訂", options: .regularExpression) else { return 0 }
+        let head: String = String(text[hit]).components(separatedBy: " ").first ?? ""
+        return Int(head) ?? 0
+    }
+
+    /// 跟大標題在同一排
+    private func besideTitle(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
+        let title: CGRect = byId("screen-title").frame
+        let button: CGRect = see(id, file: file, line: line).frame
+        XCTAssertLessThan(abs(title.midY - button.midY), button.height, "\(id) 要跟標題同一排", file: file, line: line)
+        XCTAssertGreaterThan(button.minX, title.minX, "\(id) 要在標題右邊", file: file, line: line)
+    }
+
+    /* ---------- 整趟 ---------- */
+
+    /// 當場排出來的停在整趟，第一眼是「排好了，5 天 N 站」
+    func test01剛排好停在整趟() {
+        openScene("start")
+        fillStart(from: 10, to: 14)
+        tapStartBar("start-go")
+        let title: String = see("planned-title", timeout: 20).label
+        XCTAssertTrue(title.hasPrefix("排好了，5 天 ") && title.hasSuffix(" 站"), title)
+        see("planned-by")
+        XCTAssertTrue(byId("day-tab-all").isSelected, "剛排好要停在整趟")
+        seeAllRows(5)
+        let dates: String = see("trip-dates").label
+        XCTAssertTrue(dates.contains("到") && dates.contains("住明洞一帶"), "標題下面要寫哪幾天、住哪一帶：\(dates)")
+        pause()
+        shot("剛排好")
+        // 點某一列進那一天，剛排好那張卡只在整趟
+        tapId("all-day-3")
+        see("day-head-3")
+        XCTAssertTrue(waitUntil(timeout: 5) { self.byId("day-tab-3").isSelected }, "點了第 3 天那一列，天數沒有標到第 3 天")
+        XCTAssertFalse(byId("all-day-1").exists, "看一天的時候，不該還有整趟的列")
+        XCTAssertFalse(byId("planned-card").exists, "看一天的時候，不放剛排好那張卡")
+        pause()
+        shot("點了第3天")
+    }
+
+    /// 要先訂的：卡上一行、一天一列各有小膠囊，兩邊的數字要對得起來；去看是準備的檢查這趟
+    func test02要先訂的站_去看() {
+        openScene("book")
+        showAllDays()
+        let card: Int = bookCount(see("planned-book-line").label)
+        XCTAssertGreaterThan(card, 0, byId("planned-book-line").label)
+        var rows: Int = 0
+        for d in 1...5 { rows += bookCount(see("all-day-\(d)").label) }
+        XCTAssertEqual(rows, card, "每一天加起來，跟卡上寫的幾站要先訂對不起來")
+        XCTAssertGreaterThan(bookCount(byId("all-day-2").label), 0, "第 2 天有昌德宮，要寫要先訂：\(byId("all-day-2").label)")
+        pause()
+        shot("要先訂")
+        tapId("planned-go-prep")
+        let rule: NSPredicate = NSPredicate(format: "identifier == %@ AND label == %@", "screen-title", "檢查這趟")
+        let page: XCUIElement = app.descendants(matching: .any).matching(rule).firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 10), "按了去看，沒有到檢查這趟")
+        XCTAssertTrue(tabButton("guide").isSelected, "檢查這趟要在準備分頁")
+        pause()
+        shot("去看-檢查這趟")
+    }
+
+    /// 動過之後剛排好那張卡就收掉，復原回到剛排好的樣子又出現；標題那一排有得復原才多一顆
+    func test03動過就收掉那張卡_標題旁的復原() {
+        openScene("day-adjust")
+        XCTAssertFalse(byId("trip-undo").exists, "還沒動過，不該有復原")
+        besideTitle("open-settings")
+        // 卡要先出現過一次，app 才記得住這一版的樣子
+        showAllDays()
+        see("planned-card")
+        pause()
+        openDaySheet(2)
+        tapId("day-swap-half", inSheet: true)
+        see("trip-undo")
+        toTop()
+        pause()
+        besideTitle("trip-undo")
+        besideTitle("open-settings")
+        XCTAssertLessThan(
+            byId("trip-undo").frame.midX, byId("open-settings").frame.midX, "復原要在這趟的設定左邊")
+        shot("標題旁的復原")
+        showAllDays()
+        XCTAssertFalse(byId("planned-card").exists, "動過了，剛排好那張卡要收掉")
+        seeAllRows(5)
+        shot("整趟-平常")
+        undoFromTitle()
+        see("planned-card")
+        XCTAssertTrue(waitUntil(timeout: 6) { !self.byId("trip-undo").exists }, "退完了，復原還在")
+    }
+
+    func test04旅途中的整趟_今天那一列() {
+        openScene("trip")
+        // 旅途中打開會自己把天數捲到頂，等它捲完
+        pause(2)
+        XCTAssertTrue(byId("day-tab-2").label.contains("今天"), "天數切換要標出今天：\(byId("day-tab-2").label)")
+        XCTAssertFalse(byId("day-tab-3").label.contains("今天"), byId("day-tab-3").label)
+        showAllDays()
+        seeAllRows(8)
+        XCTAssertTrue(byId("all-day-2").label.contains("今天"), "今天那一列要寫今天：\(byId("all-day-2").label)")
+        XCTAssertFalse(byId("planned-card").exists, "出發之後不該有剛排好那張卡")
+        shot("旅途中")
+        showDay(8)
+        XCTAssertTrue(byId("day-tab-8").isSelected, "點了第 8 天，天數沒有標到")
+        shot("旅途中-第8天")
+    }
+
+    /* ---------- 一天一頁 ---------- */
+
+    /// 5 天的天數一排放得下；每天第一站在螢幕上半；地圖開那一天的路線
+    func test05一天一頁_第一站在上半_地圖() {
+        openScene("plan")
+        for d in 1...5 {
+            let box: CGRect = see("day-tab-\(d)").frame
+            XCTAssertTrue(box.minX >= 0 && box.maxX <= app.frame.maxX, "5 天要一排放得下，第 \(d) 天在外面")
+        }
+        for d in [2, 3] {
+            showDay(d)
+            let rule: NSPredicate = NSPredicate(format: "identifier BEGINSWITH %@", "stop-row-")
+            let first: XCUIElement = app.descendants(matching: .any).matching(rule).firstMatch
+            XCTAssertTrue(first.waitForExistence(timeout: 8), "第 \(d) 天沒有站")
+            XCTAssertLessThan(first.frame.minY, app.frame.height / 2, "第 \(d) 天的第一站要在螢幕上半")
+            shot("第\(d)天")
+        }
+        openDayMap(3)
+        shot("第3天的地圖")
+        closeSheetAndWait()
+        see("day-head-3")
+    }
+
+    func test06回來後看得到地圖() {
+        openScene("done")
+        let dates: String = see("trip-dates").label
+        XCTAssertTrue(dates.contains("已經回來"), dates)
+        openDayMap(1)
+        closeSheetAndWait()
+        showAllDays()
+        seeAllRows(5)
+        XCTAssertFalse(byId("planned-card").exists, "回來後不該有剛排好那張卡")
+        // 來不及訂了，不再提
+        for d in 1...5 {
+            XCTAssertEqual(bookCount(byId("all-day-\(d)").label), 0, byId("all-day-\(d)").label)
+        }
+        shot("回來後")
+    }
+
+    /// 東京第 2 天有站，第 1、3 天空著：空的那天沒有路線可看，整趟照實寫沒有排站
+    func test07東京空白的天() {
+        openScene("tokyo", ["-uitest-places"])
+        see("day-head-1")
+        XCTAssertFalse(byId("day-map-1").exists, "空白那天沒有路線，不該有地圖")
+        XCTAssertFalse(byId("trip-dates").label.contains("住"), "東京沒有哪一帶：\(byId("trip-dates").label)")
+        showDay(2)
+        see("day-map-2")
+        showAllDays()
+        seeAllRows(3)
+        XCTAssertTrue(byId("all-day-1").label.contains("這天沒有排站"), byId("all-day-1").label)
+        XCTAssertTrue(byId("all-day-2").label.contains("淺草寺"), byId("all-day-2").label)
+        XCTAssertFalse(byId("planned-card").exists, "東京從空白開始，不該有剛排好那張卡")
+        shot("東京")
+    }
+
+    /* ---------- 大字 ---------- */
+
+    func test08深色大字() {
+        openScene("book", bigDark)
+        showAllDays()
+        bring("planned-card")
+        pause()
+        shot("深色大字-剛排好那張卡")
+        bring("all-day-2")
+        pause()
+        shot("深色大字-整趟")
+        bring("all-day-5")
+        pause()
+        shot("深色大字-整趟-最下面")
+        showDay(2)
+        let head: CGRect = see("day-head-2").frame
+        for id in ["day-map-2", "day-adjust-2"] {
+            XCTAssertGreaterThan(see(id).frame.minY, head.midY, "大字放不下一排，\(id) 要換到標題下面")
+        }
+        shot("深色大字-第2天")
+    }
+}
