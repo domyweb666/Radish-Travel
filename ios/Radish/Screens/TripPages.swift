@@ -430,8 +430,11 @@ struct GuideScreen: View {
 
     /* ---------- 每一列右邊的字 ---------- */
 
-    /// 「放進 12 件」：只數放進去的，不寫總數。還沒放東西就不寫
+    /// 「放進 12 件」：只數放進去的，不寫總數。還沒放東西就不寫。
+    /// 出發後那一頁不畫箱子，這裡也不寫件數，免得點進去找不到
     private func bagValue(_ trip: Trip) -> String? {
+        let phase: Phase = phaseOf(trip.start, trip.days, store.today, store.s.debugDay)
+        guard case .plan = phase else { return nil }
         let count: Int = suitcaseOf(trip, store.s.checks).items.count
         return count > 0 ? "放進 \(count) 件" : nil
     }

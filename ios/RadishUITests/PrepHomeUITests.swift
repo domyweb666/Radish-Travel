@@ -113,10 +113,9 @@ final class PrepHomeUITests: SceneUITestCase {
         XCTAssertTrue(head.contains("已經回來了"), "標題下面沒有照實寫回來了：\(head)")
         XCTAssertFalse(isThere("check-next"), "回來之後不該還有先辦這幾件")
         seeRows()
-        // 場景全部打勾了：行李箱那一列只寫放進幾件，不寫總數
+        // 場景全部打勾了，但回來後那一頁不畫箱子：這一列也不寫放進幾件
         let bag: String = byId("prep-row-bag").label
-        XCTAssertTrue(bag.contains("放進"), "行李箱那一列沒有寫放進幾件：\(bag)")
-        XCTAssertFalse(bag.contains("／"), "行李箱那一列不寫總數：\(bag)")
+        XCTAssertFalse(bag.contains("放進"), "回來之後，行李箱那一列不該寫放進幾件：\(bag)")
         pause()
         shot("回來後")
     }
