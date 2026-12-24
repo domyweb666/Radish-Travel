@@ -38,3 +38,73 @@ workflows:
     artifacts:
       - ios/errors.txt
       - ios/build.log
+
+  # GitHub 的 macOS 機器排不到時才用：在 M2 上開三台模擬器同時跑畫面測試，先抓出哪些紅。
+  # 不重試，所以偶發的紅要回 GitHub 那邊再確認。ONLY_TESTING 逗號分隔，空的就全跑。
+  # 會吃免費分鐘數，跑之前先算剩多少。
+  uitest:
+    name: 畫面測試（三台同時跑）
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: latest
+      vars:
+        ONLY_TESTING: ""
+    scripts:
+      - name: 產生 Xcode 專案
+        script: |
+          set -e
+          xcodebuild -version
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          cd ios
+          xcodegen generate
+      - name: 編譯並跑畫面測試
+        script: |
+          cd ios
+          mkdir -p screenshots
+          export TEST_RUNNER_RADISH_SCREENSHOT_DIR="$PWD/screenshots"
+          UDID="$(xcrun simctl list -j devices available | python3 -c '
+          import json, re, sys
+          best = None
+          for rt, devs in json.load(sys.stdin)["devices"].items():
+              m = re.search(r"iOS-(\d+)-(\d+)", rt)
+              if not m: continue
+              for d in devs:
+                  if re.fullmatch(r"iPhone \d+( Pro)?", d["name"]):
+                      key = (int(m[1]), int(m[2]), d["name"])
+                      if best is None or key > best[0]: best = (key, d["udid"])
+          print(best[1]); print(best[0], file=sys.stderr)')"
+          ONLY=()
+          IFS=',' read -r -a PICKS <<< "$ONLY_TESTING"
+          for p in "${PICKS[@]}"; do [ -n "$p" ] && ONLY+=("-only-testing:$p"); done
+          xcodebuild test \
+            -project Radish.xcodeproj \
+            -scheme Radish \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath "$PWD/DerivedData" \
+            -resultBundlePath "$PWD/UITests.xcresult" \
+            ${ONLY[@]+"${ONLY[@]}"} \
+            -parallel-testing-enabled YES \
+            -parallel-testing-worker-count 3 \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 600 \
+            -maximum-test-execution-time-allowance 600 \
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGNING_REQUIRED=NO \
+            > uitest.log 2>&1 &
+          XC=$!
+          # 自己在 105 分鐘收掉，不等平台砍，不然紀錄和截圖會跟著不見
+          ( sleep 6300; kill -INT $XC ) >/dev/null 2>&1 &
+          KILLER=$!
+          status=0
+          wait $XC || status=$?
+          kill $KILLER >/dev/null 2>&1 || true
+          grep -E "error:|Test [Cc]ase .*(passed|failed)|TEST (SUCCEEDED|FAILED)" uitest.log > summary.txt || true
+          grep -cE "passed" summary.txt || true
+          grep -E "failed|TEST " summary.txt || true
+          (cd screenshots && zip -qr ../screenshots.zip .) || true
+          exit $status
+    artifacts:
+      - ios/summary.txt
+      - ios/uitest.log
+      - ios/screenshots.zip
