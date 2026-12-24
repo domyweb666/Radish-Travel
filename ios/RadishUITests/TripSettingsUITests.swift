@@ -1,0 +1,356 @@
+import XCTest
+
+/// 這趟的設定（介面重新規劃片 4，2026-12-24；回來後的順路清單是片 5）。
+/// app 在 Screens/TripSettingsScreen.swift、Sheets/TripSettingsSheet.swift、Components/PoolList.swift。
+/// 別的檔已經走過的不在這裡重複：
+///   由上到下的排法、深色大字的截圖、順路清單拿掉和排進這天 → SceneMoveUITests
+///   改日期之後整趟重排、東京逐頁的字 → AnyCityUITests
+///   貼一段行程排進來 → ScenePasteUITests　三種傳法 → SceneShareUITests
+/// 進法（openTripSettings、openAddSheet、undoFromTitle）在 SceneShared.swift；場景 pool-done 在 App/UITestScenes+Trip.swift
+final class TripSettingsUITests: SceneUITestCase {
+    override var shotPrefix: String {
+        let last: String = name.components(separatedBy: " ").last ?? name
+        var method: String = last.replacingOccurrences(of: "]", with: "")
+        if method.hasPrefix("test") {
+            method = String(method.dropFirst(4))
+        }
+        return "TripSettings-" + method
+    }
+
+    private let bigDark: [String] = [
+        "-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
+    ]
+
+    /* ---------- 小工具 ---------- */
+
+    /// 那一頁的大標題（screen-title）是這幾個字
+    private func seeTitle(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        let rule: NSPredicate = NSPredicate(format: "identifier == %@ AND label == %@", "screen-title", title)
+        let hit: XCUIElement = app.descendants(matching: .any).matching(rule).firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 10), "大標題不是「\(title)」", file: file, line: line)
+    }
+
+    /// 半頁最上面的標題是這幾個字
+    private func seeSheetTitle(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        let hit: XCUIElement = app.staticTexts.matching(named(title)).firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 10), "半頁的標題不是「\(title)」", file: file, line: line)
+    }
+
+    /// 等那一列念出來的字有這一段（列右邊寫現在的值，跟標題念在一起）
+    private func waitRow(
+        _ id: String, _ part: String, _ why: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        see(id, file: file, line: line)
+        let ok: Bool = waitUntil(timeout: 10) {
+            let row: XCUIElement = self.byId(id)
+            return row.exists && row.label.contains(part)
+        }
+        XCTAssertTrue(ok, "\(why)：\(byId(id).label)", file: file, line: line)
+    }
+
+    /// 在表單半頁按存起來，等半頁收掉
+    private func saveSheet(file: StaticString = #filePath, line: UInt = #line) {
+        tapId("settings-save", inSheet: true, file: file, line: line)
+        let gone: Bool = waitUntil(timeout: 10) { !self.byId("settings-save").exists }
+        XCTAssertTrue(gone, "按了存起來，半頁沒有收掉", file: file, line: line)
+        pause(0.6)
+    }
+
+    /// 收起來之後：回到這趟分頁最上層，變成開一趟
+    private func seeStartAgain(file: StaticString = #filePath, line: UInt = #line) {
+        seeStartStep(1, file: file, line: line)
+        XCTAssertTrue(tabButton("trip").isSelected, "收起來之後，不在這趟分頁", file: file, line: line)
+        XCTAssertFalse(byId("set-archive").exists, "收起來之後，還停在這趟的設定", file: file, line: line)
+        XCTAssertFalse(byId("open-settings").exists, "沒有這趟，不該還有這趟的設定", file: file, line: line)
+    }
+
+    /* ---------- 五列各開自己那一段 ---------- */
+
+    func test01每一列開自己那一段() {
+        openScene("plan")
+        openTripSettings()
+        waitRow("set-row-look", "首爾 5 天", "沒取名字，要寫首爾幾天")
+        waitRow("set-row-stay", "明洞一帶", "沒填住宿名稱，要寫住哪一帶")
+        waitRow("set-row-people", "2 個人", "幾個人那一列沒有寫 2 個人")
+        waitRow("set-row-style", "跟平常一樣", "沒選調整，要寫跟平常一樣")
+        // inside 是那一段才有的；outside 是別段的，不該一起出來
+        let rows: [(id: String, title: String, inside: [String], outside: [String])] = [
+            (id: "set-row-look", title: "名字和封面", inside: [], outside: ["trip-range", "people-2", "tweak-easy"]),
+            (
+                id: "set-row-dates", title: "日期", inside: ["trip-range", "settings-ends-where"],
+                outside: ["people-2", "tweak-easy"]
+            ),
+            (
+                id: "set-row-stay", title: "住的地方、幾個人", inside: ["arrive-am", "leave-pm", "base-C"],
+                outside: ["trip-range", "tweak-easy"]
+            ),
+            (
+                id: "set-row-people", title: "住的地方、幾個人", inside: ["people-2", "people-4"],
+                outside: ["trip-range", "tweak-easy"]
+            ),
+            (id: "set-row-style", title: "想怎麼玩", inside: ["tweak-easy"], outside: ["trip-range", "people-2"]),
+        ]
+        for row in rows {
+            tapId(row.id)
+            see("settings-save")
+            seeSheetTitle(row.title)
+            for id in row.inside { see(id) }
+            for id in row.outside {
+                XCTAssertFalse(byId(id).exists, "\(row.title)那一段不該有 \(id)")
+            }
+            pause()
+            shot("\(row.id)-\(row.title)")
+            closeSheetAndWait()
+        }
+        // 只是打開看：沒有多一步復原
+        goBack()
+        toTop()
+        XCTAssertFalse(byId("trip-undo").exists, "什麼都沒改，不該有復原")
+    }
+
+    /* ---------- 改了、復原 ---------- */
+
+    func test02改幾個人再復原() {
+        openScene("plan")
+        openTripSettings()
+        tapId("set-row-people")
+        tapId("people-4", inSheet: true)
+        saveSheet()
+        waitRow("set-row-people", "4 個人", "存了，那一列沒有跟著改")
+        shot("改成4個人")
+        goBack()
+        undoFromTitle()
+        openTripSettings()
+        waitRow("set-row-people", "2 個人", "復原之後沒有回到 2 個人")
+        shot("復原")
+    }
+
+    /// 改了這趟有什麼不一樣：給兩顆，存起來行程不動、或照新的重排
+    func test03想怎麼玩_只存起來() {
+        openScene("plan")
+        openTripSettings()
+        tapId("set-row-style")
+        tapId("tweak-easy", inSheet: true)
+        see("settings-choice")
+        see("settings-save-regen")
+        bring("settings-save-regen", inSheet: true)
+        pause()
+        shot("想怎麼玩-選了一個")
+        saveSheet()
+        waitRow("set-row-style", "想輕鬆一點", "存了，那一列沒有寫選了什麼")
+        goBack()
+        undoFromTitle()
+        openTripSettings()
+        waitRow("set-row-style", "跟平常一樣", "復原之後，選的還在")
+    }
+
+    func test04取名字_標題跟著換() {
+        openScene("plan")
+        openTripSettings()
+        tapId("set-row-look")
+        see("settings-save")
+        pause()
+        // 這一段只有一格可以打字
+        let field: XCUIElement = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "名字和封面沒有取名字那一格")
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8), "點了取名字那一格，鍵盤沒有出來")
+        // 最後按完成收鍵盤，存起來那一顆才不會被蓋住
+        field.typeText("Kimchi\n")
+        _ = waitUntil(timeout: 5) { !self.app.keyboards.firstMatch.exists }
+        saveSheet()
+        waitRow("set-row-look", "Kimchi", "存了，那一列沒有寫新的名字")
+        goBack()
+        seeTitle("Kimchi")
+        shot("標題換了")
+        undoFromTitle()
+        seeTitle("首爾 5 天")
+    }
+
+    /* ---------- 傳出去、貼進來、換一趟、備份 ---------- */
+
+    func test05傳給旅伴_貼行程_換一趟_存備份() {
+        openScene("plan")
+        openTripSettings()
+        tapId("set-share")
+        see("share-file")
+        see("share-big")
+        see("share-text")
+        pause()
+        shot("傳給旅伴看")
+        closeSheetAndWait()
+
+        tapId("set-paste")
+        see("paste-text")
+        pause()
+        shot("貼上別處排好的行程")
+        closeSheetAndWait()
+
+        tapId("set-trips")
+        seeTitle("我的旅行")
+        see("trip-card-current")
+        see("trips-new")
+        pause()
+        shot("換一趟")
+        goBack()
+        seeTitle("這趟的設定")
+
+        // 存一份備份檔：做好檔會跳系統的存檔畫面，那是 Apple 的，識別碼會跟著系統版本改，所以只拍下來。
+        // 做不成才會跳提示條，提示條出來就是壞了。系統畫面蓋著就不往下走了，放在最後
+        let row: XCUIElement = bring("set-backup")
+        XCTAssertTrue(row.label.contains("存一份備份檔"), row.label)
+        XCTAssertTrue(row.isEnabled, "存一份備份檔按不下去")
+        row.tap()
+        var failed: Bool = false
+        waitUntil(timeout: 20) { () -> Bool in
+            failed = self.byId("notice-bar").exists
+            return failed || !self.byId("set-backup").isHittable
+        }
+        XCTAssertFalse(failed, "備份檔沒有做成")
+        pause(2)
+        shot("存備份檔-系統的存檔畫面")
+    }
+
+    /* ---------- 收起來 ---------- */
+
+    /// 一站都沒去過：放到我的旅行，提示條上按復原拿得回來
+    func test06收起來_用提示條復原() {
+        openScene("plan")
+        openTripSettings()
+        bring("set-archive")
+        XCTAssertTrue(anyElements(containing: "「我的旅行」找得回來").firstMatch.exists, "沒去過的那趟，下面要寫收到我的旅行")
+        pause()
+        shot("最下面")
+        tapId("set-archive")
+        seeStartAgain()
+        let undo: XCUIElement = see("notice-undo")
+        pause()
+        shot("收起來之後")
+        undo.tap()
+        see("open-settings")
+        see("day-tab-5")
+        let back: Bool = waitUntil(timeout: 8) { !self.byId("start-bar").exists }
+        XCTAssertTrue(back, "復原了，還停在開一趟")
+        seeTitle("首爾 5 天")
+        shot("復原")
+    }
+
+    /// 有去過的站：收進去過的地方。提示條過了，開一趟最下面那一顆也拿得回來
+    func test07有去過的站收起來_從開一趟復原() {
+        openScene("trip")
+        openTripSettings()
+        bring("set-archive")
+        XCTAssertTrue(anyElements(containing: "「去過的地方」找得回來").firstMatch.exists, "有去過的站，下面要寫收到去過的地方")
+        tapId("set-archive")
+        seeStartAgain()
+        bring("start-undo")
+        pause()
+        shot("開一趟的復原")
+        tapId("start-undo")
+        see("open-settings")
+        see("day-tab-8")
+        shot("復原")
+    }
+
+    /* ---------- 東京、回來後 ---------- */
+
+    func test08東京沒有想怎麼玩() {
+        openScene("tokyo", ["-uitest-places"])
+        openTripSettings()
+        for id in ["set-row-look", "set-row-dates", "set-row-stay", "set-row-people", "set-share", "set-archive"] {
+            see(id)
+        }
+        XCTAssertFalse(byId("set-row-style").exists, "東京不挑地方，不該有想怎麼玩")
+        XCTAssertEqual(byId("set-row-stay").label, "住的地方", "東京沒填住宿，右邊不該寫哪一帶")
+        pause()
+        shot("東京")
+        tapId("set-row-stay")
+        see("people-2")
+        XCTAssertFalse(byId("base-C").exists, "東京沒有哪一帶可以選")
+        pause()
+        shot("東京-住的地方")
+    }
+
+    /// 回來後沒有在這天加一站，順路清單改從這裡看、拿掉；不給排進第幾天
+    func test09回來後_順路清單在這裡() {
+        openScene("pool-done")
+        XCTAssertFalse(byId("day-add-1").exists, "已經回來了，不該有在這天加一站")
+        openTripSettings()
+        XCTAssertFalse(byId("set-paste").exists, "已經回來了，不該有貼上行程")
+        see("set-pool")
+        bring("pool-remove-2")
+        XCTAssertFalse(byId("pool-plan-0").exists, "已經回來了，不該有排進第幾天")
+        pause()
+        shot("回來後-順路清單")
+        tapId("pool-remove-0")
+        let shorter: Bool = waitUntil(timeout: 8) { !self.byId("pool-remove-2").exists }
+        XCTAssertTrue(shorter, "拿掉一個，清單沒有變短")
+        pause()
+        shot("回來後-拿掉一個")
+        goBack()
+        undoFromTitle()
+        openTripSettings()
+        see("pool-remove-2")
+        see("set-trips")
+        see("set-archive")
+    }
+
+    /* ---------- 加一站半頁的順路清單 ---------- */
+
+    /// 打字框空著才看得到；排進去的是打開半頁的那一天
+    func test10加一站半頁_打字時順路清單收起來() {
+        openScene("pool")
+        // 旅途中打開會自己把天數捲到頂，等它捲完
+        pause(2)
+        openTripSettings()
+        XCTAssertFalse(byId("set-pool").exists, "還沒回來，順路清單在加一站半頁，不該放在這趟的設定")
+        goBack()
+        openAddSheet(3)
+        XCTAssertTrue(see("pool-plan-0").label.contains("排進第 3 天"), byId("pool-plan-0").label)
+        see("pool-remove-0")
+        see("pool-remove-2")
+        pause()
+        shot("順路清單")
+        let field: XCUIElement = fieldById("add-name")
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8), "點了打字框，鍵盤沒有出來")
+        field.typeText("a")
+        let hidden: Bool = waitUntil(timeout: 8) { !self.byId("pool-remove-0").exists }
+        XCTAssertTrue(hidden, "開始打字了，順路清單還在")
+        shot("打了字")
+        fieldById("add-name").typeText(XCUIKeyboardKey.delete.rawValue)
+        see("pool-remove-0")
+    }
+
+    /* ---------- 更多退場 ---------- */
+
+    func test11到處都沒有更多() {
+        openScene("plan")
+        XCTAssertFalse(byId("open-more").exists, "這趟分頁還有更多")
+        openTripSettings()
+        XCTAssertFalse(byId("open-more").exists, "這趟的設定還有更多")
+        for key in ["today", "guide", "ask", "me"] {
+            openTab(key)
+            pause()
+            XCTAssertFalse(byId("open-more").exists, "\(key) 分頁還有更多")
+        }
+    }
+
+    /* ---------- 大字 ---------- */
+
+    /// 這趟的設定那一頁的深色大字在 SceneMoveUITests，這裡拍打開的半頁
+    func test12深色大字_半頁() {
+        openScene("plan", bigDark)
+        openTripSettings()
+        for id in ["set-row-dates", "set-row-people", "set-row-style"] {
+            tapId(id)
+            see("settings-save")
+            pause()
+            shot("深色大字-\(id)")
+            bring("settings-save", inSheet: true)
+            pause()
+            shot("深色大字-\(id)-最下面")
+            closeSheetAndWait()
+        }
+    }
+}
