@@ -69,13 +69,11 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         shot("一站-右上角開改這一站")
         closeSheetAndWait()
 
-        // 換一個：有候選就列出來，沒有也要講為什麼沒有
+        // 換一個（2026-12-24 片 10 改成選牌）：有牌就有「換成這張」，一張都沒有也要講為什麼沒有
         tapId("stop-swap")
-        seeText("換成")
-        let alts: XCUIElementQuery = app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier BEGINSWITH %@", "stop-swap-"))
-        let listed: Bool = alts.firstMatch.waitForExistence(timeout: 6)
-        XCTAssertTrue(listed || hasText("候選"), "換一個的半頁沒有候選，也沒有講為什麼沒有")
+        see("stop-swap-when")
+        XCTAssertTrue(
+            has("stop-swap-confirm") || has("stop-swap-none", 1), "換一個的半頁沒有牌，也沒有講為什麼沒有")
         pause()
         shot("一站-換一個")
         closeSheetAndWait()

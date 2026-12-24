@@ -1,6 +1,6 @@
 import XCTest
 
-/// 場景測試：改行程的半頁（附近還有什麼、移到別的時段、更多、更多裡的順路清單）。歸 P3。
+/// 場景測試：改行程的半頁（附近還有什麼、移到別的時段、加一站裡的順路清單），和這趟的設定的排法。歸 P3。
 /// 2026-12-15 從 SceneUITests.swift 拆出來。找、捲、點在 SceneShared.swift。
 /// test03、38、41 從下一站卡的「附近還有什麼」（next-nearby）進來，test04 從下一站卡點進一站；
 /// 下一站卡只放今日（多米 2026-12-15 決定 2），所以那幾條先 openTab("today")
@@ -66,73 +66,75 @@ final class SceneMoveUITests: SceneUITestCase {
         }
     }
 
-    /* ---------- 更多裡的順路清單 ---------- */
+    /* ---------- 加一站半頁裡的順路清單（2026-12-24 片 4 從更多搬過來） ---------- */
 
     func test24順路清單與拿掉() {
+        // 旅途中第 2 天。打字框空著時，下面就是順路清單
         openScene("pool")
-        openMore()
+        openAddSheet(2)
         bring("pool-remove-2", inSheet: true)
         pause()
-        shot("順路清單")
+        shot("加一站-順路清單")
         tapId("pool-remove-0", inSheet: true)
         // 半頁開著超過 0.8 秒，提示條才在半頁裡出現
         pause(2)
-        shot("順路清單-拿掉之後的提示條")
+        shot("加一站-順路清單-拿掉之後的提示條")
         XCTAssertFalse(byId("pool-remove-2").exists, "拿掉一個，清單沒有變短")
         see("notice-undo").tap()
         see("pool-remove-2")
         pause()
-        shot("順路清單-復原之後")
+        shot("加一站-順路清單-復原之後")
         // 排進這一天：同一步從清單拿掉，提示條講排到哪，可以復原
         tapId("pool-plan-0", inSheet: true)
         pause(2)
-        shot("順路清單-排進這一天之後的提示條")
+        shot("加一站-順路清單-排進這一天之後的提示條")
         XCTAssertFalse(byId("pool-remove-2").exists, "排進這一天之後，清單沒有變短")
         see("notice-undo").tap()
         see("pool-remove-2")
         pause()
-        shot("順路清單-排進這一天-復原之後")
+        shot("加一站-順路清單-排進這一天-復原之後")
     }
 
     func test25深色大字的順路清單() {
         openScene(
             "pool",
             ["-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
-        openMore()
+        openAddSheet(2)
         bring("pool-remove-0", inSheet: true)
         pause()
-        shot("深色大字-順路清單")
+        shot("深色大字-加一站-順路清單")
         bring("pool-remove-2", inSheet: true)
         pause()
-        shot("深色大字-順路清單-往下捲")
+        shot("深色大字-加一站-順路清單-往下捲")
     }
 
-    /* ---------- 更多：這一天那組在前、這趟那組在後 ---------- */
+    /* ---------- 這趟的設定（2026-12-24 片 4 取代更多）：基本資料在前，傳出去的在中間，換一趟、收起來在最後 ---------- */
 
-    func test63更多的排法() {
+    func test63這趟的設定的排法() {
         openScene("plan")
-        openMore()
-        pause()
-        shot("更多")
-        let add: CGFloat = byId("more-add").frame.minY
-        let cost: CGFloat = see("more-cost").frame.minY
-        XCTAssertLessThan(add, cost, "「第 N 天」那組要排在「這趟」那組前面")
-        see("more-trips")
+        openTripSettings()
+        shot("這趟的設定")
+        let dates: CGFloat = see("set-row-dates").frame.minY
+        let share: CGFloat = see("set-share").frame.minY
+        let trips: CGFloat = see("set-trips").frame.minY
+        let archive: CGFloat = see("set-archive").frame.minY
+        XCTAssertLessThan(dates, share, "這趟的基本資料要排在傳給旅伴前面")
+        XCTAssertLessThan(share, trips, "傳給旅伴要排在換一趟前面")
+        XCTAssertLessThan(trips, archive, "收起來要排在最下面")
         drag(0.75, 0.3)
         pause()
-        shot("更多-往下捲")
+        shot("這趟的設定-往下捲")
     }
 
-    func test65深色大字_更多() {
+    func test65深色大字_這趟的設定() {
         openScene(
             "plan",
             ["-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
-        openMore()
+        openTripSettings()
+        shot("深色大字-這趟的設定")
+        bring("set-archive")
         pause()
-        shot("深色大字-更多")
-        bring("more-trips", inSheet: true)
-        pause()
-        shot("深色大字-更多-往下捲")
+        shot("深色大字-這趟的設定-往下捲")
     }
 
     /* ---------- 移站碰到休館、時段不開 ---------- */

@@ -2,22 +2,40 @@ import XCTest
 
 /// 場景測試：開一趟、剛排好那張卡、回來後那張卡。歸 P5。
 /// 2026-12-15 從 SceneUITests.swift 拆出來。找、捲、點在 SceneShared.swift。
-/// 同一天 P5 改過：開一趟沒接 AI 不再跳半頁、想怎麼玩搬到表單最後、剛排好那張卡多了換一版和回去改條件
+/// 同一天 P5 改過：開一趟沒接 AI 不再跳半頁、想怎麼玩搬到表單最後。
+/// 2026-12-24 介面重新規劃片 3、5：剛排好那張卡只放在「整趟」那一格，換一版搬進調整這天，改條件在這趟的設定
 final class SceneStartUITests: SceneUITestCase {
     /* ---------- 剛排好、回來後 ---------- */
 
     func test05剛排好那張卡() {
         openScene("plan")
-        bring("planned-drop")
-        see("planned-shuffle")
-        pause()
+        see("day-head-1")
+        XCTAssertFalse(byId("planned-card").exists, "看一天的時候不放剛排好那張卡")
+        showAllDays()
+        see("planned-card")
+        let title: String = see("planned-title").label
+        XCTAssertTrue(title.contains("排好了") && title.contains("5 天"), "剛排好那張卡沒有寫排好了幾天：\(title)")
+        see("planned-by")
         shot("剛排好那張卡")
-        // 換一版：同樣條件再排一版，卡還在，提示條有復原
-        byId("planned-shuffle").tap()
+        // 整趟換一版（調整這天最下面）：同樣條件再排一版，卡還在，提示條有復原
+        openDaySheet(1)
+        tapId("trip-shuffle", inSheet: true)
         see("notice-undo", timeout: 10)
         pause()
+        showAllDays()
         see("planned-card")
         shot("剛排好那張卡-換一版")
+
+        // 場景 book 有還沒標訂好的站：卡上多一行和「去看」，去的是準備的檢查這趟
+        openScene("book")
+        showAllDays()
+        let book: String = see("planned-book-line").label
+        XCTAssertTrue(book.contains("站要先訂"), book)
+        shot("剛排好那張卡-有要先訂的")
+        tapId("planned-go-prep")
+        let rule: NSPredicate = NSPredicate(format: "identifier == %@ AND label == %@", "screen-title", "檢查這趟")
+        let check: XCUIElement = app.descendants(matching: .any).matching(rule).firstMatch
+        XCTAssertTrue(check.waitForExistence(timeout: 10), "按了去看，沒有到準備的檢查這趟")
     }
 
     func test06回來後那張卡() {
@@ -41,7 +59,7 @@ final class SceneStartUITests: SceneUITestCase {
         pause()
         shot("填好了-幫我排釘在下面")
         tapId("start-go")
-        // 沒接 AI：不跳半頁，第一眼就是行程；那句先存著，剛排好那張卡上有一行講
+        // 沒接 AI：不跳半頁，第一眼就是行程，停在整趟；那句先存著，剛排好那張卡上有一行講
         see("day-tab-1", timeout: 20)
         XCTAssertFalse(has("reply-wish-held", 2), "沒接 AI 不該再跳半頁")
         pause()
@@ -50,28 +68,21 @@ final class SceneStartUITests: SceneUITestCase {
         XCTAssertTrue(wish.label.contains("先存著"), wish.label)
         XCTAssertFalse(byId("planned-send").exists, "沒接 AI、手機也聽不懂那句，不該叫他去送")
         shot("沒接AI排出來的-剛排好那張卡")
-        // 回去改條件：回到開一趟的第一步，剛剛選的日期還在
-        tapId("planned-drop")
-        seeStartStep(1, timeout: 15)
+        // 改條件在這趟的設定（2026-12-24 片 5 拿掉「回去改條件」）：剛剛選的日期、到離、住哪、幾個人都帶著
+        openTripSettings()
+        tapId("set-row-dates")
         let range: XCUIElement = see("trip-range")
         XCTAssertTrue(range.label.contains("共 5 天"), range.label)
         pause()
-        shot("回去改條件-剛剛填的都留著")
-        // 第二步：到離、住哪、幾個人照原本那趟，是自己選的，不寫「先幫你選」
-        startNext(to: 2)
+        shot("這趟的設定-日期是剛剛選的")
+        closeSheetAndWait()
+        tapId("set-row-people")
         for id in ["arrive-am", "leave-pm", "base-C", "people-2"] {
-            XCTAssertTrue(see(id).isSelected, "回去改條件，\(id) 沒有留著")
+            XCTAssertTrue(see(id).isSelected, "排好之後，這趟的設定裡 \(id) 沒有留著")
         }
-        XCTAssertFalse(byId("arrive-guess").exists, "原本那趟自己選的，不該寫先幫你選下午")
-        XCTAssertFalse(byId("people-guess").exists, "原本那趟自己選的，不該寫先幫你選的")
-        // 第三步：那句還在；排過一趟了，不再問步調
-        startNext(to: 3)
-        XCTAssertFalse(byId("pace-mid").exists, "排過一趟了，不該再問步調")
-        see("start-go")
-        let kept: String = (bringField("start-wish").value as? String) ?? ""
-        XCTAssertTrue(kept.contains("慢慢逛") || kept.contains("slow"), "那句沒有留著：\(kept)")
         pause()
-        shot("回去改條件-第三步那句還在")
+        shot("這趟的設定-到離住哪幾個人都留著")
+        closeSheetAndWait()
     }
 
     /// 打想怎麼玩那一格，按收鍵盤。中文打不進去就改打英文

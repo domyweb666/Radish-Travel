@@ -81,23 +81,9 @@ extension SceneUITestCase {
         return !frame.isEmpty && !frame.isInfinite && frame.minY.isFinite && frame.maxY.isFinite
     }
 
-    /// 這趟分頁的地圖到天數分頁那一塊的上下緣。不在這趟分頁、在看「整趟」（沒有地圖）就是 nil。
-    /// 2026-12-10 起這一塊不再黏在上面，會跟著整頁捲走；還留著這個判斷，是不讓 bring 把東西停在跟它疊到的位置
-    func pinBand() -> (top: CGFloat, bottom: CGFloat)? {
-        let map: XCUIElement = byId("open-map")
-        let tab: XCUIElement = byId("day-tab-1")
-        guard map.exists, tab.exists, placed(map.frame), placed(tab.frame) else { return nil }
-        return (top: map.frame.minY, bottom: tab.frame.maxY)
-    }
-
-    /// 是不是地圖、天數分頁那一塊裡面的東西（含「整趟」那一格 day-tab-all）
-    func inPin(_ id: String) -> Bool {
-        return id == "open-map" || id.hasPrefix("day-tab-")
-    }
-
     /// 捲回最上面：大標題（screen-title，Kit/Scaffold.swift 的 ScreenHeader）點得到為止。
-    /// 2026-12-24 以前拿右上角的更多（open-more）當記號，更多之後會拿掉，換成每個分頁最上層都有的標題。
-    /// 旅途中第 2 天起，打開這趟大約 0.4 秒後會自己把地圖和天數捲到頂；點天數分頁也會捲。之後要點頁頂的東西先叫這個
+    /// 每個分頁最上層都有這個標題（2026-12-24 以前拿這趟右上角的更多當記號）。
+    /// 旅途中第 2 天起，打開這趟大約 0.4 秒後會自己把天數那一排捲到頂；點天數分頁也會捲。之後要點頁頂的東西先叫這個
     func toTop() {
         for _ in 0..<10 {
             let title: XCUIElement = byId("screen-title")
@@ -125,11 +111,8 @@ extension SceneUITestCase {
                 }
                 continue
             }
-            let band: (top: CGFloat, bottom: CGFloat)? = inSheet || inPin(id) ? nil : pinBand()
-            // 狀態列底下那一條有遮底，藏在裡面的點不到；跟地圖、天數分頁疊到的也不點
+            // 狀態列底下那一條有遮底，藏在裡面的點不到
             if before.minY < 64 {
-                drag(0.3, 0.62)
-            } else if let band, before.minY < band.bottom, before.maxY > band.top {
                 drag(0.3, 0.62)
             } else if before.maxY > bottomLimit(inSheet) {
                 drag(0.66, 0.3)
@@ -202,22 +185,6 @@ extension SceneUITestCase {
         _ id: String, inSheet: Bool = false, file: StaticString = #filePath, line: UInt = #line
     ) {
         bring(id, inSheet: inSheet, file: file, line: line).tap()
-    }
-
-    /// 用「更多 → 復原上一步」復原，只能在這趟分頁用。提示條的「復原」只留 8 秒，CI 上看完畫面、截完圖常常就過了；
-    /// 這一列不會過時，跟提示條按的是同一個 store.undo()
-    func undoFromMore(file: StaticString = #filePath, line: UInt = #line) {
-        openMore(file: file, line: line)
-        tapId("more-undo", inSheet: true, file: file, line: line)
-    }
-
-    /* ---------- 幾個類別都走的進法（2026-12-24 片 0 收進來，之後畫面搬家只改這裡） ---------- */
-
-    /// 這趟分頁：捲回頁頂，開右上角的更多，等半頁出來（more-add 那一列有這趟就一定在）
-    func openMore(file: StaticString = #filePath, line: UInt = #line) {
-        toTop()
-        see("open-more", file: file, line: line).tap()
-        see("more-add", file: file, line: line)
     }
 
     /* ---------- 這趟分頁（2026-12-24 片 2 到 5：「更多」退場，復原在標題旁、只動一天的在調整這天、其餘在這趟的設定） ---------- */
@@ -322,7 +289,7 @@ extension SceneUITestCase {
     }
 
     /// 這趟分頁：按第 day 天標題右邊的「地圖」（day-map-N），等這天的路線半頁出來（route-total）。
-    /// 原本是點嵌在頁面上的地圖（open-map），片 5 收成這一顆。現在看的不是那一天就先切過去
+    /// 原本是點嵌在頁面上的地圖，片 5 收成這一顆。現在看的不是那一天就先切過去
     func openDayMap(_ day: Int, file: StaticString = #filePath, line: UInt = #line) {
         if !byId("day-head-\(day)").exists {
             showDay(day, file: file, line: line)

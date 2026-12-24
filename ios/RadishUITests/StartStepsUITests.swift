@@ -134,6 +134,10 @@ final class StartStepsUITests: SceneUITestCase {
         tapStartBar("start-go")
         seePlanned()
         see("planned-card")
+        // 2026-12-24 片 5：出發前剛排好的首爾停在「整趟」，不是第 1 天
+        XCTAssertTrue(byId("day-tab-all").isSelected, "剛排好要停在整趟")
+        see("all-day-1")
+        XCTAssertFalse(byId("day-head-1").exists, "停在整趟，不該還排著第 1 天的清單")
         pause()
         shot("三步走完-排好了")
     }
