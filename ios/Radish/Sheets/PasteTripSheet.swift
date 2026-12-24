@@ -1,4 +1,4 @@
-// 貼上別處排好的行程（更多 → 貼上別處排好的行程，SheetReq.pasteTrip(day:)）。day 是從哪一天打開的。
+// 貼上別處排好的行程（這趟的設定 → 貼上別處排好的行程，SheetReq.pasteTrip(day:)）。day 是這趟分頁那時候看的那一天。
 // 第一步一個大輸入框。第二步照天列出每一站會排到哪，看不懂的每一行由使用者選「當成一站」或「不用」，都選完才能排進去。
 // 拆字、排哪一格都在 RadishCore/PasteTrip.swift，只在手機上看字，不連網。
 // 第二步的清單是拿一份複本真的排一次（pasteRun）的結果，按下去再對這趟排一次，所以看到的就是會排成的樣子。
@@ -7,6 +7,7 @@ import SwiftUI
 struct PasteTripSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
+    @Environment(Nav.self) private var nav
     let day: Int
 
     @State private var text: String = ""
@@ -357,5 +358,7 @@ struct PasteTripSheet: View {
             return applyPaste(&d, chosen, at)
         }
         sheets.close()
+        // 是從這趟的設定那一頁打開的：排進去之後回這趟最上層，才看得到排成什麼樣，標題旁邊也有「復原」
+        nav.show(.trip)
     }
 }

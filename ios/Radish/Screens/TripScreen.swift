@@ -1,5 +1,6 @@
 // 「這趟」分頁（S01，線框 A1、A2、A4、A9）。沒有行程時是開一趟。
-// 右上角是更多，跟標題同一排；標題下面一行日期，再來是提醒條。檢查這趟、須知、代購在旅程須知分頁，平常的我在「我」分頁。
+// 右上角是這趟的設定（推進一頁，Screens/TripSettingsScreen.swift；原本的「更多」半頁退場了），跟標題同一排；
+// 標題下面一行日期，再來是提醒條。檢查這趟、須知、代購在準備分頁，平常的我在「我」分頁。
 // 2026-12-10 多米改版：「可以一路滑拿掉」。QC-0013 每一天連續排下去的做法拿掉，改回一次看一天：
 // 地圖和天數分頁在上面，點分頁換一天、把地圖和天數捲到頂；點地圖開這一天的路線。
 // 2026-12-15：下一站卡只放今日，這裡不放，清單裡下一站那一列加小標「下一站」（多米決定 2）；
@@ -28,14 +29,13 @@ private let openBeat: Double = 0.4  // 等版面排好的時間，不是動畫
 /// 調整這天按了「整趟換一版」，等半頁收起來多久才換。半頁還蓋著就換，清單翻的那一下看不到
 private let sheetBeat: Double = 0.4  // 等半頁收完的時間，不是動畫
 
-/// 這趟標題右邊那一排：「復原」（有得復原才出現，介面重新規劃片 2）和更多。
-/// 提示條幾秒就收掉，這一顆一直在，改錯了隨時退得回去。更多裡的「復原上一步」先留著，片 4 更多退場時一起拿掉，
-/// 那時把 onMore 換成這趟的設定（open-settings）就好。
+/// 這趟標題右邊那一排：「復原」（有得復原才出現，介面重新規劃片 2）和這趟的設定（片 4，取代原本的更多）。
+/// 提示條幾秒就收掉，「復原」這一顆一直在，改錯了隨時退得回去。
 /// 這一排不是空的，外框（Screen）才認得這是分頁最上層：再點一次分頁會捲回頁頂
 private struct TripTopActions: View {
     let canUndo: Bool
     let onUndo: () -> Void
-    let onMore: () -> Void
+    let onSettings: () -> Void
 
     var body: some View {
         HStack(spacing: T.Space.s2) {
@@ -44,8 +44,8 @@ private struct TripTopActions: View {
                     .accessibilityIdentifier("trip-undo")
                     .transition(.opacity)
             }
-            DomyIconButton(icon: IconPaths.more, label: "更多", neutral: true, action: onMore)
-                .accessibilityIdentifier("open-more")
+            DomyIconButton(icon: IconPaths.settings, label: "這趟的設定", neutral: true, action: onSettings)
+                .accessibilityIdentifier("open-settings")
         }
         .animation(Motion.transition, value: canUndo)
     }
@@ -116,7 +116,7 @@ struct TripScreen: View {
                         store.dismissNotice()
                         store.undo()
                     },
-                    onMore: { sheets.open(.more(day: shown)) })
+                    onSettings: { nav.push(.tripSettings) })
             }
         ) {
             header(trip, phase)
@@ -319,7 +319,7 @@ struct TripScreen: View {
     }
 
     /// 標題下面一行，短：出發前「還有 24 天出發・住明洞一帶」、旅途中「今天第 2 天・住明洞一帶」、回來後「已經回來」。
-    /// 住宿名字、這趟的調整在更多的「行程設定」
+    /// 住宿名字、這趟的調整在這趟的設定
     private func subtitle(_ trip: Trip, _ phase: Phase) -> String {
         // 住哪一帶只有首爾有
         let hotel: HotelPt = HOTEL[need: baseOf(trip, store.s.settings)]
@@ -357,7 +357,8 @@ struct TripScreen: View {
         return unbookedOf(trip, store.s.checks, today: from).count
     }
 
-    /// 地圖上面的幾條：過了期限要再查的事、要先訂還沒標訂好的（各一列能點的，點了推進檢查這趟），再來是平常的我改過了
+    /// 地圖上面的幾條：過了期限要再查的事、要先訂還沒標訂好的（各一列能點的），再來是平常的我改過了。
+    /// 點了跳到準備分頁的檢查這趟，跟剛排好那張卡的「看要先訂的」、今日的「去檢查這趟」同一個去處（片 1 起檢查這趟住在準備）
     @ViewBuilder
     private func banners(_ trip: Trip, _ phase: Phase) -> some View {
         let late: [String] = phase == Phase.done || !trip.hasPack ? [] : lateCheckLines(trip.start, store.s.checks)
@@ -366,12 +367,12 @@ struct TripScreen: View {
             VStack(alignment: .leading, spacing: T.Space.s2) {
                 ForEach(late, id: \.self) { (line: String) in
                     TripNoteRow(line, warn: true) {
-                        nav.push(.check)
+                        nav.showPrep(.check)
                     }
                 }
                 if unbooked > 0 {
                     TripNoteRow("\(unbooked) 站要先訂，還沒標訂好") {
-                        nav.push(.check)
+                        nav.showPrep(.check)
                     }
                     .accessibilityIdentifier("trip-unbooked")
                 }

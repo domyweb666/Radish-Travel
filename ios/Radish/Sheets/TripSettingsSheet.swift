@@ -1,4 +1,5 @@
-// 行程設定：排好之後回來改這趟的基本資料。
+// 改這趟的基本資料的半頁：排好之後回來改。從這趟的設定（Screens/TripSettingsScreen.swift）的每一列打開，
+// 一次只開表單的一段（sheets.open(.settings(part:))）；存的規則照整份表單算，沒開的那幾段照這趟現在的值。
 // 只改名稱、封面、出發日、人數、住宿名稱，行程原樣留著。
 // 只有改天數才一定整趟重排；已經有去過的站時不讓重排，免得去過的紀錄被排掉。
 // 改住哪一帶、這趟有什麼不一樣：給兩顆，「存起來，行程不動」或照新的重排（2026-12-15，不洗掉手動改過的）。
@@ -26,6 +27,20 @@ struct TripSettingsSheet: View {
 
     init(parts: Set<TripFormPart> = TRIP_FORM_ALL) {
         self.parts = parts
+    }
+
+    /// 半頁的標題：只開一段就寫那一段是什麼
+    private var title: String {
+        if only(.dates) { return "日期" }
+        if only(.basics) { return "住的地方、幾個人" }
+        if only(.style) { return "想怎麼玩" }
+        if only(.look) { return "名字和封面" }
+        return "這趟的設定"
+    }
+
+    /// 只開了這一段
+    private func only(_ part: TripFormPart) -> Bool {
+        return parts.count == 1 && parts.contains(part)
     }
 
     /// 這趟的草稿。別趟的不算
@@ -138,8 +153,8 @@ struct TripSettingsSheet: View {
                 let after: ReplanSaid = settleReplan(&d, trip, made)
                 d.settingsDirty = false
                 // 沒資料的城市：站都在原位就不說重排了
-                if !trip.hasPack && sameSpots(trip, made) { return "行程設定改好了，站都沒有動。" + after.lost }
-                return "行程設定改了，整趟重排了。" + after.kept + after.lost
+                if !trip.hasPack && sameSpots(trip, made) { return "這趟的設定改好了，站都沒有動。" + after.lost }
+                return "這趟的設定改了，整趟重排了。" + after.kept + after.lost
             }
             let before: Trip = trip
             let ends: Bool = arrive != trip.arrive || leave != trip.leave
@@ -152,7 +167,7 @@ struct TripSettingsSheet: View {
             trip.staySpot = form.cleanStaySpot
             trip.name = form.cleanName
             trip.cover = form.cover
-            var said: String = "行程設定改好了。"
+            var said: String = "這趟的設定改好了。"
             if ends {
                 // 到離時間：只關掉頭尾兩天新變成在路上的時段，那裡的站放到下次再來；其他站不動
                 var seeds: [Seed] = d.seeds
@@ -194,12 +209,17 @@ struct TripSettingsSheet: View {
             }
         )
         let minStart: String = trip.start < store.today ? trip.start : store.today
-        return SheetScaffold("行程設定", onClose: { close(trip) }) {
+        return SheetScaffold(title, onClose: { close(trip) }) {
             if stale(trip) {
                 Banner("現在換成「\(tripTitle(trip))」這趟了。剛剛在上一趟改的沒有存。")
                     .accessibilityIdentifier("settings-swapped")
             }
             TripForm(value: binding, minStart: minStart, fallbackBase: store.s.settings.base, parts: parts)
+            if only(.dates) {
+                // 幾點到、幾點走跟住的地方放在同一段，只開日期這一段時看不到，講一聲在哪裡改
+                DomyText("第一天幾點到、最後一天幾點走，在「住的地方」那一列改。", .footnote, tone: .secondary)
+                    .accessibilityIdentifier("settings-ends-where")
+            }
             notice(form, trip, moved)
             if !missing.isEmpty {
                 DomyText("還沒填：\(missing.joined(separator: "、"))", .footnote, tone: .secondary)

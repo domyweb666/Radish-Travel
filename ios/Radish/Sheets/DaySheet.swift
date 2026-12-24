@@ -2,9 +2,8 @@
 // 從這趟每天標題右邊那顆「調整這天」打開：sheets.open(.daySheet(day:))。動的都是帶進來的那一天，不是今天。
 // 白卡四列：這天排輕一點、下雨換成室內的、上午和下午對調、整天跟別天對調；隔一段一張卡「重排這一天」；
 // 再隔一段小標「整趟」，下面「整趟換一版」（原本在剛排好那張卡上，叫「換一版」）。
-// 每一列叫的都是更多（MoreSheet）裡同一列的引擎函式，照舊走 store.act(undoable: true)，這趟標題旁的「復原」退得回來。
-// 更多裡那五列先留著，片 4 更多退場時一起拿掉。
-// 做不了的列不出現（跟更多一樣）；只有下雨那一列每天都在，沒得換時按了講原因（Components/RainRow.swift）。
+// 這幾列原本在「更多」半頁（片 4 退場了），引擎函式沒換，照舊走 store.act(undoable: true)，這趟標題旁的「復原」退得回來。
+// 做不了的列不出現；只有下雨那一列每天都在，沒得換時按了講原因（Components/RainRow.swift）。
 // 別的城市（trip.hasPack 是 false）沒有下雨那一列，也沒有整趟換一版（從空白開始，沒有哪一版可以換）。
 import SwiftUI
 
@@ -36,7 +35,7 @@ func dayAdjust(_ s: AppState, _ phase: Phase?, _ day: Int) -> DayAdjust {
     guard day >= 1, day <= trip.days else { return out }
     let now: TripNow? = tripNow(chatClock(phase))
     if let now, day < now.day { return out }
-    // 規則跟更多一樣：有已經過了的時段、有拔起來的站就不能對調
+    // 有已經過了的時段、有拔起來的站就不能對調
     let hasHalves: Bool = slotAt(trip, day, .am) != nil && slotAt(trip, day, .pm) != nil
     out.light = lightenPick(trip, day, s.checks)
     out.rain = trip.hasPack
@@ -110,7 +109,7 @@ struct DaySheet: View {
             }
             if can.replan {
                 DomySection {
-                    ReplanDayRow(day: day, daySheet: true)
+                    ReplanDayRow(day: day)
                 }
                 // 規格兩張卡之間隔 20：外框每塊隔 16，這裡補 4
                 .padding(.top, T.Space.s1)
@@ -143,7 +142,7 @@ struct DaySheet: View {
                 .accessibilityIdentifier("day-light")
             }
             if can.rain {
-                RainRow(day: day, daySheet: true)
+                RainRow(day: day)
             }
             if can.swapHalf {
                 StopMenuRow(title: "上午和下午對調") {
@@ -164,7 +163,6 @@ struct DaySheet: View {
         }
     }
 
-    /// 跟更多的「上午和下午對調」同一步
     private func swapHalves() {
         let which: Int = day
         // 按下那一刻的現在：半頁開著的時候上午過了、或剛拔了一站，就不換
@@ -199,7 +197,7 @@ struct DaySheet: View {
         sheets.close()
     }
 
-    /// 這天排輕一點：那一站整站放進下次再來，之後排得回來。更多裡只有旅途中的今天有，這裡每一天都能按，
+    /// 這天排輕一點：那一站整站放進下次再來，之後排得回來。每一天都能按（原本只有旅途中的今天有），
     /// 提示條照實講是哪一天
     private func lighten(_ stop: Stop) {
         let big: Bool = isBig(stop)

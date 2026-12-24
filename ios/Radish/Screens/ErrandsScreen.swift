@@ -32,20 +32,11 @@ struct ErrandsScreen: View {
     /// 正在改的那一列打到一半的字
     @State private var edit: ErrandDraft = ErrandDraft()
 
-    /// true 是放在旅程須知分頁裡（不畫大標題）
-    private let embedded: Bool
-
-    init(embedded: Bool = false) {
-        self.embedded = embedded
-    }
+    init() {}
 
     var body: some View {
-        if embedded {
+        Screen("代購") {
             inner
-        } else {
-            Screen("代購") {
-                inner
-            }
         }
     }
 
@@ -64,7 +55,7 @@ struct ErrandsScreen: View {
         let names: [String] = errandNames(list)
         if let line = errandsLine(list) {
             DomyText(line, .subheadline, tone: .secondary, numeric: true)
-                .padding(.top, embedded ? 0 : -T.Space.s4)
+                .padding(.top, -T.Space.s4)
                 .accessibilityIdentifier("errands-left")
         }
         addCard(names)

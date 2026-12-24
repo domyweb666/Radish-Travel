@@ -19,7 +19,7 @@ let tabBarClearance: CGFloat = noticeHeight + T.Space.s3 + T.Space.s3
 private let screenTop: String = "screen-top"
 
 /// 分頁的外框：畫布色、左右 20 邊距、大標題、區塊之間間距 s6。
-/// actions 是跟大標題同一排、靠右的圓鈕（分頁最上層的更多）；推進頁不給。2026-12-15 起不再自己佔一排，第一屏多一列內容。
+/// actions 是跟大標題同一排、靠右的圓鈕（這趟的「復原」和這趟的設定）；推進頁不給。2026-12-15 起不再自己佔一排，第一屏多一列內容。
 /// 鍵盤出來時 SwiftUI 會自己把正在打的那一格推上來。
 /// 要捲到某一塊：在那一塊加 `.id("名字")`，外面包 ScrollViewReader 傳 proxy 進來用，或用 `scrollTo` 參數。
 struct Screen<Actions: View, Content: View>: View {

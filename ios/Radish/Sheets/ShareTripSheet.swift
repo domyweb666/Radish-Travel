@@ -1,4 +1,4 @@
-// 傳給旅伴看（更多 → 傳給旅伴看，SheetReq.shareTrip）。三顆：
+// 傳給旅伴看（這趟的設定 → 傳給旅伴看，SheetReq.shareTrip）。三顆：
 // 整份行程（一個網頁檔）、大字版（A4 的 PDF，給長輩印出來看）、用文字傳（貼在聊天裡的純文字）。
 // 三種放哪些欄位都由 RadishCore/ShareTrip.swift 的 sharePlan 挑。住的地方預設不放，每次打開都是關的。
 import SwiftUI

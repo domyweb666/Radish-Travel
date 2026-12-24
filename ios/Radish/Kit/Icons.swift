@@ -38,8 +38,11 @@ enum IconPaths {
     static let tabMe = "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"
     /// 問 AI：對話框
     static let tabAsk = "M4 5h16v11H10l-6 4zM8 9.5h8M8 12.5h5"
-    /// 更多：三個點
+    /// 三個點：站列右邊的「改這一站」
     static let more = "M5 12h.01M12 12h.01M19 12h.01"
+    /// 這趟的設定：兩條橫桿各一顆鈕（這趟右上角那顆，畫布 Trip.dc.html）
+    static let settings =
+        "M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"
     /// 檢查這趟：打勾的清單（原本行前分頁的圖示）
     static let check = tabPrep
     /// 須知：圓圈裡一個 i

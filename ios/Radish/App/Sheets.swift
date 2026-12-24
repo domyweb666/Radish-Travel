@@ -1,7 +1,8 @@
 // 彈出卡的總管：畫面只要說「打開哪一張」，同一時間只會有一張。
 // 對應 mobile/src/sheets/host.tsx。
-// 用法：`@Environment(Sheets.self) private var sheets`，然後 `sheets.open(.more(day: 1))`、`sheets.close()`。一站、去過的那一趟是推進頁，用 `nav.push`。
+// 用法：`@Environment(Sheets.self) private var sheets`，然後 `sheets.open(.map(day: 1))`、`sheets.close()`。一站、去過的那一趟、這趟的設定是推進頁，用 `nav.push`。
 // 自己加一站：`sheets.open(.add(day: 2, part: nil))`；替沒有位置的站補位置：`sheets.open(.locate(id: it.id))`。
+// 這趟的設定裡改一段：`sheets.open(.settings(part: .dates))`，一次只開表單的一段。
 // 改這一站：`sheets.open(.stopMenu(id: it.id))`；裡面的換一個、這站不去、訂的時間也各有一張，可以直接開。
 // 調整這天：`sheets.open(.daySheet(day: 3))`。裡面的「整趟換一版」按了是 `sheets.askShuffle()`，由這趟那一頁接手。
 import Observation
@@ -11,6 +12,16 @@ import SwiftUI
 enum AlbumSource: Hashable {
     case current
     case basket(id: String)
+}
+
+/// 表單的一段在 SheetReq.id 裡的字。段別換了，半頁要當成另一張
+private func settingsPartKey(_ part: TripFormPart) -> String {
+    switch part {
+    case .dates: return "dates"
+    case .basics: return "basics"
+    case .style: return "style"
+    case .look: return "look"
+    }
 }
 
 /// 半頁。一站、去過的那一趟改成推進頁了（Nav.swift 的 Push），不在這裡
@@ -27,8 +38,8 @@ enum SheetReq: Identifiable, Hashable {
     case add(day: Int, part: Part?)
     /// 替沒有位置的站補位置（查它在哪）。id 是那一站。跟自己加一站同一張半頁
     case locate(id: String)
-    case settings
-    case more(day: Int)
+    /// 改這趟的基本資料（Sheets/TripSettingsSheet.swift）。part 是表單的哪一段：這趟的設定每一列只開自己那一段
+    case settings(part: TripFormPart)
     /// 這趟的回顧（Components/HarvestSheet.swift）。id 是收起來的那一趟；fresh 是剛按收起來打開的
     case harvest(id: String, fresh: Bool)
     /// 傳給旅伴看
@@ -54,8 +65,7 @@ enum SheetReq: Identifiable, Hashable {
         case .move(let id): return "move-\(id)"
         case .add(let day, let part): return "add-\(day)-\(part?.rawValue ?? "any")"
         case .locate(let id): return "locate-\(id)"
-        case .settings: return "settings"
-        case .more(let day): return "more-\(day)"
+        case .settings(let part): return "settings-\(settingsPartKey(part))"
         case .harvest(let id, _): return "harvest-\(id)"
         case .shareTrip: return "share-trip"
         case .pasteTrip(let day): return "paste-trip-\(day)"
@@ -109,10 +119,8 @@ struct SheetRouter: View {
             AddSheet(day: day, part: part)
         case .locate(let id):
             AddSheet(locate: id)
-        case .settings:
-            TripSettingsSheet()
-        case .more(let day):
-            MoreSheet(day: day)
+        case .settings(let part):
+            TripSettingsSheet(parts: [part])
         case .harvest(let id, let fresh):
             HarvestSheet(id: id, fresh: fresh)
         case .shareTrip:
