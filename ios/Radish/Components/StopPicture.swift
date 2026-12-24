@@ -36,6 +36,8 @@ struct StopPicture: View {
         }
         .frame(width: edge, height: edge)
         .clipShape(RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous))
+        // 有些圖的地面是米色，跟淺色的頁面一樣，沒有細線圖的下緣會看不見
+        .overlay(RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous).strokeBorder(C.separator, lineWidth: T.Size.hairline))
         .accessibilityHidden(true)
     }
 }
