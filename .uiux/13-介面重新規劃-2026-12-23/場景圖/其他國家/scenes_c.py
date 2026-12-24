@@ -102,33 +102,32 @@ scene("c_plateau", "CSight", "山上白牆紅牆的高原宮殿",
 
 NAMES["c_grotto"] = "石窟"
 WORDS["c_grotto"] = ["石窟", "莫高窟", "千佛洞", "Mogao", "Grottoes", "龍門石窟", "雲岡", "麥積山", "大足石刻"]
-scene("c_grotto", "CSight", "山崖上一格一格的石窟和樓閣",
+scene("c_grotto", "CSight", "山崖上的石窟和一尊大佛",
       bg("sky"),
-      shape("M-2 32Q14 20 28 25Q50 12 74 24Q90 18 102 30V100H-2Z", "orange"),
-      *[shape(f"M{x} {y + 13}V{y + 6}Q{x} {y} {x + 5} {y}Q{x + 10} {y} {x + 10} {y + 6}V{y + 13}Z", "brown")
-        for y in (36, 54, 72) for x in (3, 16, 74, 87)],
-      line("M-2 51.5H27M73 51.5H102M-2 69.5H27M73 69.5H102M-2 87.5H27M73 87.5H102", 2.5, "cream"),
-      rect(32, 24, 36, 66, "brick"),
-      *[p for y, w in ((30, 26), (46, 38), (64, 50)) for p in (
-          shape(f"M{50 - w / 2 + 5:g} {y - 8}H{50 + w / 2 - 5:g}L{50 + w / 2:g} {y}H{50 - w / 2:g}Z", "green"),
-          line(f"M{50 - w / 2:g} {y}H{50 + w / 2:g}", 2.5, "yellow"))],
-      *[rect(x, y, 6, 8, "yellow") for y in (35, 52) for x in (38, 47, 56)],
-      shape("M43 90V78Q43 71 50 71Q57 71 57 78V90Z", "brown"),
+      shape("M-2 26L10 18L22 21L34 9L52 5L70 10L80 19L92 16L102 26V100H-2Z", "orange"),
+      line("M-2 40L14 37L24 41M76 39L88 35L102 38M-2 66L18 63M82 65L102 62", 3, "brick"),
+      shape("M22 92V46Q22 17 50 17Q78 17 78 46V92Z", "brown"),
+      oval(50, 45, 18, 19, "brick"), oval(50, 45, 14, 15, "yellow"),
+      oval(50, 33, 5, 5, "cream"), oval(50, 44, 8, 10, "cream"),
+      shape("M31 80Q30 60 44 55H56Q70 60 69 80Z", "cream"), shape("M24 90Q24 76 50 76Q76 76 76 90Z", "cream"),
+      line("M41 58Q46 72 62 74M36 84Q50 78 64 84", 2.6, "orange"),
+      *[oval(x, y, w, w + 1.5, "brown") for x, y, w in ((8, 30, 4), (12, 52, 5.5), (5, 78, 5), (89, 27, 4), (91, 50, 6), (88, 77, 5))],
       rect(0, 90, 100, 10, "yellow"))
 
 NAMES["c_warriors"] = "兵馬俑坑"
 WORDS["c_warriors"] = ["兵馬俑", "兵马俑", "Terracotta", "秦始皇", "秦陵", "漢陽陵"]
 
-scene("c_warriors", "CSight", "土坑裡的石片頭盔和盾牌",
-      bg("yellow"),
-      rect(0, 0, 100, 16, "brown"), rect(0, 16, 100, 7, "orange"), rect(0, 86, 100, 14, "orange"),
-      line("M62 92V8M94 92V8", 3.5, "brown"), leaf(62, 14, 0, -16, .3, "cream"), leaf(94, 14, 0, -16, .3, "cream"),
-      shape("M78 26Q83 35 95 36Q90 50 98 62V90H58V62Q66 50 61 36Q73 35 78 26Z", "brick"),
-      line("M66 70L78 58L90 70M66 81L78 69L90 81M71 45L78 38L85 45", 3.5, "yellow"),
-      shape("M19 50L6 82Q38 96 70 82L57 50Z", "roof"), shape("M16 54Q12 20 38 20Q64 20 60 54Z", "roof"),
-      shape("M25 50H51V62Q51 70 38 70Q25 70 25 62Z", "brown"),
-      line("M18 48H58", 5, "cream"), line("M23 34Q38 28 53 34M38 24V44M28 37V44M48 37V44M14 70L22 72M62 70L54 72M10 80Q38 90 66 80M38 74V84M26 74L24 82M50 74L52 82", 2.4, "cream"),
-      oval(38, 18, 6, 5, "brick"))
+scene("c_warriors", "CSight", "土坑裡一排排的陶俑",
+      bg("brown"),
+      rect(0, 0, 100, 9, "yellow"), rect(0, 9, 100, 4, "orange"),
+      *[p for x, y, k, a, b in ((4, 33, .8, "brick", "brown"), (35, 33, .8, "brick", "brown"), (65, 33, .8, "brick", "brown"), (96, 33, .8, "brick", "brown"),
+                                (19, 53, 1.15, "orange", "brown"), (50, 53, 1.15, "orange", "brown"), (81, 53, 1.15, "orange", "brown")) for p in (
+          oval(x + 4 * k, y - 11 * k, 4 * k, 4.5 * k, a), shape(f"M{x - 7 * k:g} {y - 8 * k:g}Q{x:g} {y - 13 * k:g} {x + 7 * k:g} {y - 8 * k:g}L{x + 6 * k:g} {y + 5 * k:g}Q{x:g} {y + 13 * k:g} {x - 6 * k:g} {y + 5 * k:g}Z", a), rect(x - 3 * k, y + 5 * k, 6 * k, 8 * k, a),
+          line(f"M{x - 6.5 * k:g} {y - 4 * k:g}H{x + 6.5 * k:g}", 2 * k, b),
+          shape(f"M{x - 13 * k:g} {y + 20 * k:g}Q{x - 12 * k:g} {y + 12 * k:g} {x - 3 * k:g} {y + 11 * k:g}H{x + 3 * k:g}Q{x + 12 * k:g} {y + 12 * k:g} {x + 13 * k:g} {y + 20 * k:g}V{y + 50 * k:g}H{x - 13 * k:g}Z", a),
+          line(f"M{x - 9 * k:g} {y + 22 * k:g}V{y + 50 * k:g}M{x + 9 * k:g} {y + 22 * k:g}V{y + 50 * k:g}", 1.8 * k, b),
+          *[shape(f"M{x + dx * k - 2 * k:g} {y + dy * k:g}h{4 * k:g}v{3 * k:g}l{-2 * k:g} {2 * k:g}l{-2 * k:g} {-2 * k:g}Z", "yellow" if a == "orange" else "orange") for dy, xs in ((18, (-3, 3)), (25, (-3, 3)), (32, (-3, 3))) for dx in xs])],
+      rect(0, 94, 100, 6, "yellow"))
 
 NAMES["c_tulou"] = "圓形土樓"
 WORDS["c_tulou"] = ["土樓", "土楼", "Tulou", "田螺坑", "雲水謠"]
@@ -383,12 +382,13 @@ NAMES["c_jianbing"] = "煎餅果子"
 WORDS["c_jianbing"] = ["煎餅果子", "煎饼果子", "Jianbing", "雜糧煎餅", "山東煎餅", "天津煎餅"]
 scene("c_jianbing", "CFood", "鐵板上攤開的煎餅果子",
       bg("orange"),
-      oval(46, 54, 46, 45, "roof"), oval(46, 54, 39, 38, "yellow"),
-      oval(30, 40, 13, 10, "cream"), oval(30, 40, 5.5, 5, "orange"),
-      box(53, 62, 42, 24, "orange", -14),
-      *[poly(53, 62, ((x - 2.5, y), (x, y - 2.5), (x + 2.5, y), (x, y + 2.5)), "brick", -14) for x, y in ((-14, -5), (-4, 5), (4, -5), (14, 5), (-14, 6), (14, -6))],
-      line("M50 28L55 31M62 40L67 37M20 58L24 63M34 82L40 80M56 84L61 81M74 66L77 62M46 42L42 46M16 48L20 45", 3.2, "green"),
-      line("M66 30L94 4", 5, "brown"), line("M56 22L76 42", 6, "brown"))
+      shape("M34 6L86 12Q92 13 91 20L82 66L22 56L28 11Q29 5 34 6Z", "yellow"),
+      line("M37 15L83 20", 9, "brick"),
+      *[oval(x, y, 7, 6, "green") for x, y in ((30, 21), (40, 19), (51, 22), (62, 22), (73, 25), (84, 26))],
+      shape("M24 24L88 32Q92 33 91 38L80 78L16 66L18 29Q19 23 24 24Z", "yellow"),
+      oval(41, 43, 13, 9, "cream"), oval(41, 43, 5, 4.4, "orange"),
+      line("M61 38L66 41M77 38L80 43M66 54L72 52M57 47L60 51M26 32L24 37M27 54L31 57", 3.4, "green"),
+      shape("M10 54L86 66L72 98Q40 100 16 90Z", "cream"), shape("M10 54L52 61L30 95L16 90Z", "sky"), line("M52 61L30 95", 3, "brick"))
 
 NAMES["c_gaiwan"] = "蓋碗茶"
 WORDS["c_gaiwan"] = ["蓋碗茶", "盖碗茶", "Gaiwan", "鶴鳴茶社", "老舍茶館", "成都茶館", "龍井茶館"]
@@ -426,14 +426,16 @@ NAMES["c_hktea"] = "港式奶茶"
 WORDS["c_hktea"] = ["港式奶茶", "絲襪奶茶", "丝袜奶茶", "茶餐廳", "冰室", "Cha Chaan Teng", "蘭芳園", "鴛鴦奶茶"]
 scene("c_hktea", "CHongKong", "用布袋濾茶沖下來的奶茶",
       bg("green"),
-      rect(0, 88, 100, 12, "yellow"),
-      line("M64 17H95", 5, "roof"),
-      shape("M20 18H66Q64 40 50 52Q43 57 36 52Q22 40 20 18Z", "cream"), shape("M27 38Q43 44 59 38Q55 48 49 52.5Q43 56 37 52.5Q31 48 27 38Z", "brown"),
-      ring(43, 17, 23, 5.5, 4, "roof"),
-      line("M43 54V70", 5, "orange"),
-      line("M66 72Q82 71 80 79T65 86", 5.5, "cream"),
-      shape("M18 66H68V84Q68 93 58 93H28Q18 93 18 84Z", "cream"),
-      oval(43, 67, 25, 6, "cream"), oval(43, 67, 21, 4.2, "orange"), rect(18, 78, 50, 5, "brick"))
+      rect(0, 90, 100, 10, "yellow"),
+      line("M50 10H78", 5.5, "roof"),
+      shape("M10 11H46Q44 34 42 50Q40 65 34 67Q27 69 23 60Q14 40 10 11Z", "cream"), shape("M13 30H44L42 50Q40 65 34 67Q27 69 23 60Q16 44 13 30Z", "brown"),
+      ring(28, 11, 17, 4.6, 4, "roof"),
+      line("M33 68V80", 5, "orange"),
+      rect(72, 26, 24, 34, "cream"), rect(72, 34, 24, 17, "brick"), oval(84, 26, 12, 4, "sky"), oval(84, 60, 12, 4, "cream"),
+      line("M72 28Q58 34 56 74", 4, "cream"),
+      line("M72 78Q88 76 85 83T68 89", 6, "cream"),
+      shape("M12 74H76Q76 90 60 94H28Q12 90 12 74Z", "cream"), oval(44, 74, 32, 8, "cream"), oval(44, 74, 27, 5.4, "orange"), oval(56, 74, 7, 2, "cream"),
+      oval(44, 95, 38, 4, "sky"))
 
 NAMES["c_bolo"] = "菠蘿包"
 WORDS["c_bolo"] = ["菠蘿包", "菠萝包", "菠蘿油", "Pineapple Bun", "Bolo Bun", "金華冰廳", "冰火菠蘿"]

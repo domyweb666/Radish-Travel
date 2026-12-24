@@ -373,13 +373,13 @@ scene("mountain", "World", "登山步道", "通往山頂的步道", "黃山、�
 
 scene("flower", "World", "花田", "一整片花田", "大叻繡球花田、伊犁薰衣草、東芭樂園",
       bg("sky"),
-      oval(82, 16, 9, 9, "yellow"),
-      oval(50, 42, 70, 14, "leaf"),
-      rect(0, 40, 100, 60, "green"),
-      rect(0, 40, 100, 6, "yellow"), rect(0, 49, 100, 7, "brick"), rect(0, 60, 100, 9, "yellow"),
-      line("M20 104V74M50 104V74M80 104V74", 4, "leaf"), line("M20 98Q24 88 33 86M50 98Q56 88 65 86M80 98Q74 88 67 90", 5, "leaf"),
-      *[shape(f"M{x - 13} {y}L{x - 5} {y + 7}L{x} {y - 3}L{x + 5} {y + 7}L{x + 13} {y}V{y + 14}Q{x + 13} {y + 28} {x} {y + 28}Q{x - 13} {y + 28} {x - 13} {y + 14}Z", c)
-        for x, y, c in ((20, 54, "cream"), (50, 46, "orange"), (80, 54, "cream"))])
+      oval(18, 16, 9, 9, "yellow"),
+      oval(50, 46, 72, 16, "leaf"), rect(0, 46, 100, 54, "leaf"),
+      line("M-4 46Q50 30 104 46", 6, "brick"), line("M-4 58Q50 42 104 58", 6, "yellow"), line("M-4 70Q50 54 104 70", 6, "orange"),
+      line("M22 104V70M52 104V56M81 104V74", 4, "green"), line("M22 96Q28 86 36 86M52 98Q44 88 38 90M81 98Q74 88 68 88", 5, "green"),
+      *[p for x, y, r, c in ((22, 64, 18, "cream"), (52, 46, 20, "brick"), (81, 67, 17, "orange")) for p in (
+          *[oval(round(x + r * .62 * math.sin(i * math.tau / 6), 1), round(y - r * .62 * math.cos(i * math.tau / 6), 1), round(r * .44, 1), round(r * .44, 1), c) for i in range(6)],
+          oval(x, y, round(r * .36, 1), round(r * .36, 1), "brown" if c == "orange" else "yellow"))])
 
 scene("nightmarket", "World", "夜市", "亮著燈的帳篷攤位和入口招牌", "喬德夜市、峴港山茶夜市、廟街夜市",
       bg("night"),

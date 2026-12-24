@@ -243,11 +243,12 @@ scene("crater", "Korea", "火山口與海", "海邊的火山口和日出", "濟�
 
 scene("tomb", "Korea", "草丘古墳", "草地上圓圓的古墳", "慶州大陵苑、天馬塚、公州武寧王陵",
       bg("sky"),
-      shape("M36 84C44 50 58 34 74 34C90 34 104 50 112 84Z", "leaf"), rect(0, 82, 100, 18, "leaf"),
-      shape("M-14 86C-6 56 14 42 32 42C50 42 70 56 78 86Z", "green"),
-      shape("M22 86V68H42V86Z", "cream"), rect(26.5, 73, 11, 13, "brown"),
-      shape("M26 86H38L50 100H14Z", "cream"),
-      rect(84.5, 70, 4, 20, "brown"), oval(86.5, 64, 9, 12, "green"))
+      shape("M46 84C52 48 66 34 80 34C94 34 106 48 114 84Z", "leaf"), shape("M-22 84C-16 52 -4 40 8 40C22 40 32 54 38 84Z", "leaf"),
+      rect(0, 80, 100, 20, "leaf"),
+      shape("M4 86C10 40 28 20 48 20C68 20 86 40 92 86Z", "green"),
+      *[oval(x, 86, 6, 5, "cream") for x in (8, 20, 76, 88)],
+      shape("M30 90V62H66V90Z", "roof"), shape("M25 64L29 55H67L71 64Z", "cream"), rect(40, 68, 16, 22, "brown"),
+      rect(24, 88, 48, 5, "cream"), rect(18, 93, 60, 5, "cream"))
 
 
 # ---------- 預覽 ----------

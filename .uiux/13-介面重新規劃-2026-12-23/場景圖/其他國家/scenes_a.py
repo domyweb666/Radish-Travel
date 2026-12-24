@@ -48,13 +48,12 @@ def put(d, x, y, deg=0, s=1.0):
 
 scene("a_udon", "Japan2", "粗白麵條和油豆皮的一碗烏龍麵",
       bg("leaf"),
-      oval(50, 52, 46, 44, "night"), oval(50, 50, 38, 36, "orange"),
-      line("M20 42Q30 34 40 42T60 42", 8, "cream"), line("M17 56Q28 48 40 56T64 56T82 54", 8, "cream"),
-      line("M24 70Q36 62 48 70T74 68", 8, "cream"),
-      shape("M46 20L84 36L56 56Z", "brick"), line("M46 20L84 36L56 56Z", 7, "brick"),
-      shape("M48 23L80 36L57 52Z", "yellow"), line("M48 23L80 36L57 52Z", 3, "yellow"),
-      oval(34, 70, 11, 10, "cream"), ring(34, 70, 10, 9, 2.6, "brick"), oval(34, 70, 3.5, 3, "brick"),
-      *[oval(x, y, 3.2, 3.2, "green") for x, y in ((30, 28), (37, 23), (58, 78), (66, 74), (74, 62))])
+      shape("M5 46H95Q93 82 66 90V95H34V90Q7 82 5 46Z", "brown"), line("M15 66Q50 86 85 66", 4, "yellow"),
+      oval(50, 46, 45, 21, "brown"), oval(50, 46, 40, 17, "orange"),
+      line("M14 50Q16 33 34 32Q54 32 56 52M25 54Q27 42 35 42Q45 42 46 56", 8, "cream"), line("M60 57Q74 58 84 48M42 60Q52 63 62 60", 7, "cream"),
+      shape("M56 10L90 40L48 47Z", "yellow"), line("M56 10L90 40L48 47Z", 6, "yellow"), line("M57 17L81 39L53 43Z", 3, "orange"),
+      oval(20, 40, 11, 9.5, "cream"), ring(20, 40, 6, 5, 3, "brick"),
+      line("M66 52L70 54M52 54L55 51M36 54L33 57", 3.5, "green"))
 about("a_udon", "烏龍麵", "烏龍麵", "烏冬", "讚岐", "丸龜製麵", "udon", "うどん")
 
 scene("a_soba", "Japan2", "竹簍上的蕎麥冷麵和一杯沾醬",
@@ -303,17 +302,18 @@ scene("a_shinkansen", "Japan2", "長鼻子的新幹線",
       line("M10 82H100", 4, "brown"))
 about("a_shinkansen", "新幹線", "新幹線", "shinkansen", "bullet train")
 
-scene("a_ryokan", "Japan2", "榻榻米和室",
-      bg("cream"),
-      rect(0, 0, 100, 8, "brown"),
-      rect(6, 8, 88, 46, "brown"),
-      rect(9, 11, 25, 40, "cream"), rect(66, 11, 25, 40, "cream"), rect(36, 11, 28, 40, "sky"),
-      oval(52, 32, 13, 11, "green"), rect(50, 38, 4, 13, "brown"), shape("M36 51V45Q50 38 64 46V51Z", "leaf"), rect(36, 51, 28, 3, "brown"),
-      line("M21.5 11V51M9 24H34M9 37H34M78.5 11V51M66 24H91M66 37H91", 2.2, "brown"),
-      rect(0, 54, 100, 46, "leaf"), line("M30 54L12 100M70 54L88 100M0 74H100", 3, "green"),
-      oval(14, 84, 13, 7, "night"), oval(86, 84, 13, 7, "night"),
-      rect(30, 76, 5, 16, "brown"), rect(65, 76, 5, 16, "brown"), rect(22, 70, 56, 8, "brick"),
-      oval(46, 64, 8, 6.5, "roof"), line("M53 63L58 60", 3, "roof"), rect(62, 63, 7, 7, "cream"))
+scene("a_ryokan", "Japan2", "榻榻米和室裡鋪好的兩床被褥",
+      bg("leaf"),
+      rect(0, 0, 100, 42, "brown"),
+      rect(4, 4, 28, 35, "cream"), rect(68, 4, 28, 35, "cream"), rect(35, 4, 30, 35, "sky"),
+      oval(53, 20, 12, 10, "green"), rect(51, 25, 4, 12, "brown"), shape("M35 39V35Q50 29 65 36V39Z", "leaf"),
+      line("M18 4V39M4 16H32M4 28H32M82 4V39M68 16H96M68 28H96", 2.2, "brown"),
+      line("M50 42V100M0 70H100", 2.6, "green"),
+      *[p for x in (6, 54) for p in (
+          shape(f"M{x + 3} 47H{x + 37}Q{x + 40} 47 {x + 40} 50V95H{x}V50Q{x} 47 {x + 3} 47Z", "cream"),
+          line(f"M{x + 13} 56H{x + 27}", 9, "orange"),
+          rect(x, 68, 40, 28, "night"), rect(x, 66, 40, 7, "sky"),
+          *[oval(x + dx, y, 3.4, 3.4, "yellow") for dx, y in ((9, 81), (20, 88), (31, 81))])])
 about("a_ryokan", "榻榻米和室旅館", "和室", "日式旅館", "溫泉旅館", "榻榻米", "ryokan", "tatami")
 
 # ---------- 風景與老地方 ----------

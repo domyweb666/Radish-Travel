@@ -93,15 +93,16 @@ scene("e_canyon", "America", "一層一層的紅色峽谷",
       shape("M-2 84H102V102H-2Z", "brown"),
       shape("M48 70H53Q47 78 56 84Q66 91 60 100H40Q50 91 43 84Q38 77 48 70Z", "sky"))
 
-scene("e_hotspring", "America", "從上面看的彩色熱泉",
-      bg("brown"),
-      shape("M34 24L-6 8L18 40L-8 46L18 54L-4 84L30 68L28 106L46 72L62 104L66 70L104 88L84 56L106 50L84 38L106 10L74 22L70 -8L58 20L38 -6Z", "orange"),
-      shape("M14 34Q22 12 50 12Q78 6 94 24Q108 44 94 64Q84 82 58 82Q34 88 20 72Q6 56 14 34Z", "orange"),
-      shape("M21 38Q28 20 52 19Q76 14 88 29Q98 45 87 60Q78 75 57 75Q36 79 26 67Q15 54 21 38Z", "yellow"),
-      shape("M30 40Q36 26 54 26Q74 22 82 34Q89 46 80 57Q72 68 57 68Q40 71 33 61Q25 51 30 40Z", "leaf"),
-      shape("M37 41Q43 32 56 32Q70 30 76 38Q80 47 74 53Q67 61 56 61Q44 63 39 56Q33 49 37 41Z", "sky"),
-      shape("M47 43Q51 38 58 39Q67 38 69 44Q70 50 64 52Q56 56 50 52Q44 48 47 43Z", "night"),
-      line("M-4 86Q30 100 60 94T104 80", 6, "cream"))
+scene("e_hotspring", "America", "冒著熱氣、一圈一圈顏色的熱泉",
+      bg("sky"),
+      *[shape(f"M{x} {t}L{x + 9} 36H{x - 9}Z", "green") for x, t in ((2, 12), (14, 18), (27, 10), (40, 17), (60, 17), (73, 9), (86, 17), (98, 11))],
+      rect(0, 33, 100, 67, "leaf"),
+      shape("M-4 58Q4 34 34 38Q62 28 82 40Q106 44 102 64Q98 90 62 88Q44 96 26 88Q-6 84 -4 58Z", "brown"),
+      shape("M4 59Q10 40 38 42Q62 34 78 44Q98 48 95 63Q90 84 60 82Q44 88 28 82Q2 78 4 59Z", "orange"),
+      shape("M13 60Q18 46 42 47Q62 42 74 49Q88 52 86 63Q80 77 58 76Q44 80 30 75Q12 72 13 60Z", "yellow"),
+      shape("M22 60Q28 51 46 52Q74 47 78 61Q72 71 54 71Q24 73 22 60Z", "leaf"), shape("M29 60Q35 54 49 55Q68 52 71 61Q66 67 52 67Q32 68 29 60Z", "sky"), oval(51, 61, 13, 4, "night"),
+      line("M37 54Q30 44 37 35T37 17M52 54Q45 41 52 31T52 11M67 54Q60 44 67 35T67 17", 4.5, "cream"),
+      line("M-4 95H104", 6, "cream"))
 
 scene("e_fountain", "America", "夜裡的音樂噴泉",
       bg("night"),
@@ -204,18 +205,17 @@ scene("e_cactus", "America", "夕陽下的巨大仙人掌",
       line("M40 84V20M48 84V20M20 58V44M66 48V34", 2, "leaf"),
       oval(44, 9, 5, 4, "cream"), oval(80, 88, 9, 7, "green"), line("M80 84V92M75 86V91M85 86V91", 1.5, "leaf"))
 
-scene("e_machu", "America", "尖山下的山上古城",
+scene("e_machu", "America", "尖山下的石砌古城和一隻羊駝",
       bg("sky"),
-      oval(14, 26, 18, 7, "cream"), oval(94, 18, 14, 6, "cream"),
-      shape("M4 62Q18 36 27 34Q34 34 46 58V72H4Z", "green"),
-      shape("M36 66Q50 42 56 14Q62 2 70 12Q80 38 106 60V72H36Z", "green"),
-      line("M64 14Q62 32 68 42M58 32Q56 46 60 54", 3, "leaf"),
-      rect(0, 58, 100, 42, "leaf"),
-      shape("M4 70V52L13 42L22 52V56H30V50L39 40L48 50V70Z", "cream"), shape("M70 70V56L79 46L88 56V60H98V74H70Z", "cream"),
-      *[rect(x, y, w, h, "brown") for x, y, w, h in ((10.5, 55, 5, 11), (24, 60, 4, 4), (36.5, 54, 5, 12), (76.5, 59, 5, 12), (90, 64, 4, 4))],
-      *[p for y in (68, 78, 88) for p in (
-          shape(f"M0 {y}H48Q60 {y} 68 {y + 3}Q78 {y + 6} 100 {y + 4}V100H0Z", "cream"),
-          shape(f"M0 {y + 4}H48Q60 {y + 4} 68 {y + 7}Q78 {y + 10} 100 {y + 8}V100H0Z", "green" if y == 78 else "leaf"))])
+      oval(14, 20, 16, 6, "cream"),
+      shape("M-4 60Q12 34 24 32Q34 34 46 58V70H-4Z", "green"),
+      shape("M22 66Q42 40 48 12Q53 2 61 11Q72 38 104 58V70H22Z", "green"), line("M56 13Q54 30 61 42M49 30Q46 44 51 52", 3, "leaf"),
+      rect(0, 56, 100, 44, "leaf"),
+      *[p for y in (62, 75, 88) for p in (rect(0, y, 100, 5, "roof"), line(f"M12 {y}V{y + 5}M34 {y}V{y + 5}M56 {y}V{y + 5}M78 {y}V{y + 5}", 1.6, "leaf"))],
+      shape("M4 62V47L12 38L20 47V62Z", "roof"), shape("M24 62V50H32V46H40V62Z", "roof"), rect(9.5, 50, 5, 12, "brown"), rect(30, 53, 4.5, 9, "brown"),
+      line("M58 76V93M66 76V93M77 76V93M84 76V93", 4.6, "cream"),
+      shape("M54 66Q56 60 64 60H78L79 42Q80 34 87 34Q97 35 97 41Q96 46 89 46L88 70Q87 80 78 80H62Q53 79 54 66Z", "cream"),
+      line("M82 36L80 28M88 35L88 27", 3.6, "cream"), line("M58 66H76", 7, "brick"), line("M60 73H74", 2.6, "orange"), oval(89, 40, 1.6, 1.6, "brown"))
 
 scene("e_sugarloaf", "America", "海灣邊像麵包的大岩山",
       bg("yellow"),
@@ -466,9 +466,16 @@ def lamp(x, y, r, base, a, b):
 
 
 scene("e_lamp", "Desert", "掛著的彩色玻璃燈",
-      bg("night"),
-      *lamp(20, 32, 15, "green", "yellow", "leaf"), *lamp(82, 26, 14, "sky", "night", "brick"),
-      *lamp(52, 62, 24, "brick", "orange", "sky"))
+      bg("brown"),
+      oval(50, 58, 46, 42, "brick"),
+      line("M50 -4V16M33 38L50 14L67 38", 2.6, "yellow"),
+      shape("M36 30Q40 20 50 17Q60 20 64 30Z", "yellow"),
+      oval(50, 56, 30, 28, "night"),
+      *[shape(f"M{x} {y - 7}L{x + 5.4} {y}L{x} {y + 7}L{x - 5.4} {y}Z", c) for x, y, c in (
+          (50, 39, "yellow"), (38, 44, "sky"), (62, 44, "sky"), (30, 56, "orange"), (70, 56, "orange"), (38, 68, "leaf"), (62, 68, "leaf"), (50, 73, "yellow"),
+          (50, 56, "cream"), (41, 56, "brick"), (59, 56, "brick"))],
+      shape("M37 81H63Q60 89 53 90L50 99L47 90Q40 89 37 81Z", "yellow"),
+      *lamp(11, 26, 11, "green", "yellow", "leaf"), *lamp(89, 26, 11, "sky", "night", "orange"))
 
 scene("e_spice", "Desert", "堆成尖山的香料",
       bg("green"),

@@ -387,17 +387,17 @@ scene("f_noodles", "Eat", "麵杓把麵倒進一碗湯裡",
       line("M13 78Q50 94 87 78", 5, "brick"))
 words("f_noodles", "湯麵", "湯麵", "麵館", "麵店", "麵攤", "noodle", "麺処", "국수", "칼국수", "ก๋วยเตี๋ยว", "bún bò", "bún chả")
 
-scene("f_buffet", "Eat", "一格一格的自助餐菜盤",
-      bg("roof"),
-      *[rect(x, y, 28, 42, "cream") for x in (4, 36, 68) for y in (5, 53)],
-      *[rect(x + 3, y + 3, 22, 36, c) for x, y, c in (
-          (4, 5, "green"), (36, 5, "yellow"), (68, 5, "brick"), (4, 53, "orange"), (36, 53, "brown"), (68, 53, "leaf"))],
-      line("M12 16L22 20M12 27L20 23M13 38L23 34", 4, "leaf"),
-      line("M44 17Q50 12 56 17M44 28Q50 23 56 28M44 39Q50 34 56 39", 4, "orange"),
-      *[oval(x, y, 5, 4.5, "orange") for x, y in ((77, 16), (87, 22), (77, 29), (87, 36))],
-      line("M12 64L16 72M22 64L19 73M12 80L17 86M23 80L20 88", 4, "yellow"),
-      *[oval(x, y, 5, 4, "brick") for x, y in ((45, 66), (55, 72), (45, 80), (55, 86))],
-      line("M82 72L96 32", 5, "sky"), oval(80, 78, 9, 11, "sky"), oval(80, 78, 5, 7, "green"))
+scene("f_buffet", "Eat", "掀開蓋子的兩個保溫餐爐，菜盛得滿滿的",
+      bg("brick"),
+      rect(0, 72, 100, 28, "cream"), *[oval(x, 73, 10, 8, "yellow") for x in (0, 20, 40, 60, 80, 100)], rect(0, 66, 100, 7, "yellow"),
+      *[p for x, a, b in ((3, "orange", "yellow"), (52, "green", "leaf")) for p in (
+          shape(f"M{x + 1} 44Q{x + 1} 12 {x + 22.5} 12Q{x + 44} 12 {x + 44} 44Z", "sky"), line(f"M{x + 9} 34Q{x + 11} 22 {x + 20} 20", 3, "cream"),
+          line(f"M{x + 17} 9H{x + 28}", 5, "roof"),
+          *[oval(x + dx, y, 8, 7, c) for dx, y, c in ((10, 43, a), (23, 39, a), (35, 43, a), (16, 45, b), (29, 45, b))],
+          rect(x, 45, 45, 13, "roof"), rect(x - 1, 44, 47, 4, "cream"),
+          rect(x + 5, 58, 4, 9, "roof"), rect(x + 36, 58, 4, 9, "roof"))],
+      line("M66 41L84 24", 4.5, "roof"),
+      *[oval(26, y, 18, 4.5, c) for y, c in ((94, "roof"), (91, "sky"), (88, "roof"), (85, "sky"))])
 words("f_buffet", "自助餐", "自助餐", "吃到飽", "buffet", "all you can eat", "食べ放題", "ビュッフェ", "バイキング", "뷔페", "บุฟเฟ่ต์")
 
 scene("f_veggie", "Eat", "花椰菜、紅蘿蔔和茄子",
@@ -462,11 +462,14 @@ def eggroll(x, y):
 
 scene("f_twbreakfast", "Eat", "切段的蛋餅和一杯豆漿",
       bg("green"),
-      line("M80 24L86 2", 5, "brick"),
-      shape("M62 18H98L93 78H67Z", "sky"), shape("M63.2 32H96.8L93.3 74H66.7Z", "cream"),
-      oval(44, 84, 43, 12, "cream"), oval(44, 82, 34, 7, "brown"),
-      *eggroll(18, 72), *eggroll(38, 74), *eggroll(58, 76),
-      *eggroll(28, 54), *eggroll(48, 56))
+      line("M82 16L86 0", 5, "brick"),
+      shape("M66 12H98L94 56H70Z", "sky"), shape("M69 24H95L92 52H72Z", "cream"), rect(64, 9, 36, 6, "cream"),
+      oval(48, 82, 47, 15, "cream"), oval(48, 80, 40, 10, "brown"),
+      *[p for x, y in ((6, 62), (49, 62), (27, 42)) for p in (
+          line(f"M{x + 9} {y + 9}H{x + 31}", 20, "cream"), line(f"M{x + 9} {y + 9}H{x + 31}", 14, "yellow"),
+          line(f"M{x + 32} {y + 9}H{x + 10}", 3, "cream"),
+          line(f"M{x + 9} {y - 1}H{x + 13}M{x + 20} {y - 1}H{x + 27}", 2.6, "orange"),
+          line(f"M{x + 12} {y + 5}H{x + 14}M{x + 25} {y + 5}H{x + 27}M{x + 18} {y + 13}H{x + 20}", 2.8, "green"))])
 words("f_twbreakfast", "早餐店蛋餅豆漿", "蛋餅", "豆漿", "早餐店", "燒餅油條", "中式早餐", "soy milk")
 
 
