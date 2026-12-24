@@ -95,12 +95,13 @@ extension SceneUITestCase {
         return id == "open-map" || id.hasPrefix("day-tab-")
     }
 
-    /// 這趟分頁捲回最上面：右上角的更多點得到為止。
+    /// 捲回最上面：大標題（screen-title，Kit/Scaffold.swift 的 ScreenHeader）點得到為止。
+    /// 2026-12-24 以前拿右上角的更多（open-more）當記號，更多之後會拿掉，換成每個分頁最上層都有的標題。
     /// 旅途中第 2 天起，打開這趟大約 0.4 秒後會自己把地圖和天數捲到頂；點天數分頁也會捲。之後要點頁頂的東西先叫這個
     func toTop() {
         for _ in 0..<10 {
-            let more: XCUIElement = byId("open-more")
-            if more.exists && placed(more.frame) && more.frame.minY >= 44 && more.isHittable { return }
+            let title: XCUIElement = byId("screen-title")
+            if title.exists && placed(title.frame) && title.frame.minY >= 44 && title.isHittable { return }
             drag(0.25, 0.8)
         }
     }

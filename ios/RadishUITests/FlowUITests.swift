@@ -28,13 +28,6 @@ final class FlowUITests: SceneUITestCase {
         return 0
     }
 
-    /// 這趟分頁捲回最上面：右上角的更多看得到為止
-    private func scrollToTop() {
-        for _ in 0..<8 where visibleElement(in: idQuery("open-more")) == nil {
-            scrollUp()
-        }
-    }
-
     /// 有出現就點，沒出現就算了（看狀態才會有的按鈕）
     @discardableResult
     private func tapIfShown(_ identifier: String, timeout: TimeInterval = 3) -> Bool {

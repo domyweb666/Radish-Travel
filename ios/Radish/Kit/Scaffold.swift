@@ -154,6 +154,8 @@ private struct ScreenHeader<Actions: View>: View {
             DomyText(title, .largeTitle)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .accessibilityAddTraits(.isHeader)
+                // UI 測試拿它認「捲到頂了」（SceneShared.swift 的 toTop）。每一頁的標題字不一樣，要有固定的代號才認得
+                .accessibilityIdentifier("screen-title")
                 .fillLeading()
                 .layoutPriority(1)
             actions

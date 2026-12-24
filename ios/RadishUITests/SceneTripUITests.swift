@@ -55,7 +55,7 @@ final class SceneTripUITests: SceneUITestCase {
         XCTAssertFalse(byId("day-tab-all").isSelected, "一打開標的是第 1 天，不是整趟")
         XCTAssertFalse(byId("day-head-2").exists, "一次只看一天，第 2 天不該排在下面")
         // 標題和右上角的更多同一排
-        let title: XCUIElement = app.staticTexts["首爾 5 天"].firstMatch
+        let title: XCUIElement = app.staticTexts.matching(named("首爾 5 天")).firstMatch
         let more: XCUIElement = see("open-more")
         if title.exists && placed(title.frame) {
             let gap: CGFloat = abs(title.frame.midY - more.frame.midY)

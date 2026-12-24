@@ -118,7 +118,7 @@ final class AnyCityUITests: SceneUITestCase {
         go.tap()
         see("day-tab-1", timeout: 20)
         see("planned-card")
-        XCTAssertTrue(app.staticTexts["首爾 5 天"].firstMatch.exists, "標題不是首爾 5 天")
+        XCTAssertTrue(app.staticTexts.matching(named("首爾 5 天")).firstMatch.exists, "標題不是首爾 5 天")
         tapId("day-tab-2")
         let packStop: NSPredicate = NSPredicate(format: "identifier BEGINSWITH %@", "stop-row-p")
         let stop: XCUIElement = app.descendants(matching: .any).matching(packStop).firstMatch
@@ -149,7 +149,7 @@ final class AnyCityUITests: SceneUITestCase {
         see("day-tab-3")
         XCTAssertFalse(byId("day-tab-4").exists, "只有三天")
         XCTAssertFalse(byId("planned-card").exists, "沒有排東西，剛排好那張卡不該出現")
-        XCTAssertTrue(app.staticTexts["東京 3 天"].firstMatch.exists, "標題不是東京 3 天")
+        XCTAssertTrue(app.staticTexts.matching(named("東京 3 天")).firstMatch.exists, "標題不是東京 3 天")
         for d in 1...3 {
             tapId("day-tab-\(d)")
             see("day-head-\(d)")
@@ -321,7 +321,7 @@ final class AnyCityUITests: SceneUITestCase {
     }
 
     private func checkTokyo() {
-        XCTAssertTrue(app.staticTexts["東京 3 天"].firstMatch.waitForExistence(timeout: 10), "標題不是東京 3 天")
+        XCTAssertTrue(app.staticTexts.matching(named("東京 3 天")).firstMatch.waitForExistence(timeout: 10), "標題不是東京 3 天")
         tapId("day-tab-2")
         XCTAssertTrue(hasStop("淺草寺", 10), "東京第 2 天沒看到淺草寺")
         XCTAssertFalse(byId("stop-row-p28").exists, "首爾的站跑到東京")
@@ -340,7 +340,7 @@ final class AnyCityUITests: SceneUITestCase {
         pause()
         shot("我的旅行-兩個城市")
         tapId("trip-card-uitest-seoul")
-        XCTAssertTrue(app.staticTexts["首爾 5 天"].firstMatch.waitForExistence(timeout: 10), "沒有切到首爾那趟")
+        XCTAssertTrue(app.staticTexts.matching(named("首爾 5 天")).firstMatch.waitForExistence(timeout: 10), "沒有切到首爾那趟")
         tapId("day-tab-2")
         see("stop-row-p28")
         see("stop-row-p29")
