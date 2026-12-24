@@ -514,7 +514,7 @@ private func generateBody(
             } else if a == AreaKey.J {
                 if part == .am {
                     let farWhy: (Place) -> String = { (p: Place) -> String in
-                        return "\(pref(p))；近郊來回要一整個白天，排在行程中段"
+                        return "\(pref(p))；近郊來回要一整個白天，排在這趟中段"
                     }
                     let farTries: [() -> Stop?] = [{ () -> Stop? in take([AreaKey.J], StopSize.L, nil, farWhy) }]
                     let far: Stop? = mine ?? firstPick(farTries)

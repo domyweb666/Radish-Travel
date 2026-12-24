@@ -730,7 +730,7 @@ extension AppStore {
         let target: TalkTarget = .day(1)
         if talkBusy {
             keepDraft(wish, target)
-            show("行程排好了。上一句還在等回覆，你寫的那句還沒有送給 AI。那句在「問 AI 旅程」的輸入框，隨時可以送。", false)
+            show("這趟排好了。上一句還在等回覆，你寫的那句還沒有送給 AI。那句在「問 AI 旅程」的輸入框，隨時可以送。", false)
             return false
         }
         if wishNoAI(wish, target) {
@@ -1002,7 +1002,7 @@ extension AppStore {
             // 開一趟寫的那句，往下滑掉說明：半頁沒了，用提示條講
             if case .wishHeld = talkStage {
                 talkStage = .idle
-                show("行程排好了。你寫的那句沒有送給 AI。那句在「問 AI 旅程」的輸入框，隨時可以送。", false)
+                show("這趟排好了。你寫的那句沒有送給 AI。那句在「問 AI 旅程」的輸入框，隨時可以送。", false)
             }
         case .held, .wishHeld:
             talkStage = .idle

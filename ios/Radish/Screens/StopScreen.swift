@@ -205,6 +205,8 @@ private struct StopPage: View {
                     ToolbarItem(placement: .topBarTrailing) {
                         menuButton
                             .glassEffect(.regular.interactive(), in: Circle())
+                            // 關掉底之後系統留給底的那一點空還在，會離右緣 20；往右推回來，跟左邊返回離左緣一樣是 16
+                            .offset(x: T.Space.s1)
                     }
                     .sharedBackgroundVisibility(.hidden)
                 } else {

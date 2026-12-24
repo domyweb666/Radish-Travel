@@ -246,7 +246,9 @@ struct SheetScaffold<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: T.Space.s3) {
-                DomyText(title, .title2, lines: 2)
+                // 大字換行時斷在「、」和空格，不會斷成「幾／點走」。念的照原字
+                DomyText(sentenceGlued(title), .title2, lines: 2)
+                    .accessibilityLabel(title)
                     .fillLeading()
                     .accessibilityAddTraits(.isHeader)
                 DomyIconButton(title: "關閉", label: "關閉", neutral: true, action: onClose)

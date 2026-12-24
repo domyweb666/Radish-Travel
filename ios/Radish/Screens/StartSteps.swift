@@ -138,9 +138,26 @@ struct StartStepShell<Content: View, Bar: View>: View {
         self.bar = bar()
     }
 
-    /// 捲到底時最後一塊離下面那一條多遠。有提示條的時候讓出它的高度，才不會被蓋住
-    private var bottomRoom: CGFloat {
-        return max(T.Space.s5, NoticeStage.shared.room(shellTab))
+    /// 提示條佔的那一段多高（連上下的空）。沒有提示條是 0
+    private var noticeRoom: CGFloat {
+        return NoticeStage.shared.room(shellTab)
+    }
+
+    /// 提示條後面墊一條畫布色，捲動內容停在它上面，最後那顆按鈕不會從提示條旁邊露出半截字。
+    /// 做法同半頁裡的提示條（Kit/Scaffold.swift 的 SheetNotice）。放在 StartBar 外面，才不會算進它回報的高度
+    @ViewBuilder
+    private var noticeBand: some View {
+        if noticeRoom > 0 {
+            C.canvas
+                .frame(height: noticeRoom)
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .top) {
+                    CanvasFade()
+                        .rotationEffect(.degrees(180))
+                        .offset(y: -T.Space.s4)
+                }
+                .accessibilityHidden(true)
+        }
     }
 
     var body: some View {
@@ -152,7 +169,7 @@ struct StartStepShell<Content: View, Bar: View>: View {
                 }
                 .padding(.top, T.Space.s2)
                 .padding(.horizontal, T.Size.screenMargin)
-                .padding(.bottom, bottomRoom)
+                .padding(.bottom, T.Space.s5)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .id(startTop)
             }
@@ -164,11 +181,14 @@ struct StartStepShell<Content: View, Bar: View>: View {
             }
             .background(C.canvas.ignoresSafeArea())
             .safeAreaInset(edge: .top, spacing: 0) { statusCover }
-            // 鍵盤出來時收起來，不擋正在打的那一格
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !KeyboardStage.shared.up {
-                    StartBar {
-                        bar
+                VStack(spacing: 0) {
+                    noticeBand
+                    // 鍵盤出來時收起來，不擋正在打的那一格
+                    if !KeyboardStage.shared.up {
+                        StartBar {
+                            bar
+                        }
                     }
                 }
             }

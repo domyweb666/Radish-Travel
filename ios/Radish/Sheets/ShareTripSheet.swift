@@ -18,7 +18,7 @@ struct ShareTripSheet: View {
     /// 住處也排成一站時，開關沒開會寫成什麼先講
     private func stayFooter(_ stayStop: Bool) -> String {
         if !stayStop || withStay { return privacy }
-        return "行程裡的飯店、民宿會寫成「\(STAY_WORD)」。" + privacy
+        return "這趟的飯店、民宿會寫成「\(STAY_WORD)」。" + privacy
     }
 
     var body: some View {

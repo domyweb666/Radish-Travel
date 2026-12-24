@@ -48,7 +48,7 @@ enum BackupPhotoResult: Sendable {
 enum BackupIO {
     /// 檔案上限 1 GB，大約三千張照片。存的時候也擋，才不會存出一份換不回來的
     static let maxBytes: Int = 1024 * 1024 * 1024
-    static let failedSwap: String = "沒有換成功，手機的空間可能滿了。現在的行程沒有動到。"
+    static let failedSwap: String = "沒有換成功，手機的空間可能滿了。手機裡的每一趟都沒有動到。"
     private static let keptMark: String = ".before-import-"
 
     /* ---------- 存一份 ---------- */
@@ -120,7 +120,7 @@ enum BackupIO {
             if scoped { url.stopAccessingSecurityScopedResource() }
         }
         // 先複製一份再讀：雲碟裡的檔讀到一半可能被換掉或收走
-        var problem: String? = "這個檔打不開，沒有動到手機裡的行程。"
+        var problem: String? = "這個檔打不開，手機裡的每一趟都沒有動到。"
         var coordError: NSError?
         NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: [], error: &coordError) {
             (at: URL) -> Void in
@@ -143,7 +143,7 @@ enum BackupIO {
         }
         guard let data = try? Data(contentsOf: copy, options: .mappedIfSafe) else {
             clearTemp("in")
-            return .failed("這個檔打不開，沒有動到手機裡的行程。")
+            return .failed("這個檔打不開，手機裡的每一趟都沒有動到。")
         }
         switch readBackup(data) {
         case .ok(let state, let made, let photos):
@@ -156,10 +156,10 @@ enum BackupIO {
             return .failed("這份是比較新的版本存的，先更新 app 再換。")
         case .broken:
             clearTemp("in")
-            return .failed("這個備份檔壞了或沒有存完整，沒有動到手機裡的行程。")
+            return .failed("這個備份檔壞了或沒有存完整，手機裡的每一趟都沒有動到。")
         case .bad:
             clearTemp("in")
-            return .failed("這個檔不是蘿蔔旅行的備份，沒有動到手機裡的行程。")
+            return .failed("這個檔不是蘿蔔旅行的備份，手機裡的每一趟都沒有動到。")
         }
     }
 

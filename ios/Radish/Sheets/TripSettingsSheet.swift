@@ -2,7 +2,7 @@
 // 一次只開表單的一段（sheets.open(.settings(part:))）；存的規則照整份表單算，沒開的那幾段照這趟現在的值。
 // 只改名稱、封面、出發日、人數、住宿名稱，行程原樣留著。
 // 只有改天數才一定整趟重排；已經有去過的站時不讓重排，免得去過的紀錄被排掉。
-// 改住哪一帶、這趟有什麼不一樣：給兩顆，「存起來，行程不動」或照新的重排（2026-12-15，不洗掉手動改過的）。
+// 改住哪一帶、這趟有什麼不一樣：給兩顆，「存起來，這趟不動」或照新的重排（2026-12-15，不洗掉手動改過的）。
 // 改到離時間：只動第一天、最後一天（RadishCore/PlanEdits.swift 的 reslotEnds），新變成在路上的時段裡的站放到下次再來。
 // 對應 mobile/src/sheets/TripSettingsSheet.tsx。
 import SwiftUI
@@ -253,15 +253,15 @@ struct TripSettingsSheet: View {
         }
     }
 
-    /// 改了住哪一帶或這趟有什麼不一樣：「存起來，行程不動」是主鈕，照新的重排是次要的。
+    /// 改了住哪一帶或這趟有什麼不一樣：「存起來，這趟不動」是主鈕，照新的重排是次要的。
     /// 已經有去過的站不給重排（去過的紀錄會不見），那一顆不畫，上面那段話會講
     @ViewBuilder
     private func chooseButtons(
         _ form: TripFormValue, _ trip: Trip, off: Bool, movedAny: Bool, visited: Bool
     ) -> some View {
         VStack(spacing: T.Space.s2) {
-            // 到離時間也改了、有站要放到下次再來：不能講成行程不動
-            DomyButton(movedAny ? "存起來，其他站不動" : "存起來，行程不動", disabled: off, fullWidth: true) {
+            // 到離時間也改了、有站要放到下次再來：不能講成這趟不動
+            DomyButton(movedAny ? "存起來，其他站不動" : "存起來，這趟不動", disabled: off, fullWidth: true) {
                 save(form, false, trip.id)
             }
             .accessibilityIdentifier("settings-save")
@@ -285,8 +285,8 @@ struct TripSettingsSheet: View {
     /// 整趟重排留著哪些站，跟 dayHeld（RadishCore/ReplanDay.swift）同一套
     /// 沒資料的城市每一站都是自己挑的，照樣會換位置，不能講成留著
     private func keptWords(_ trip: Trip) -> String {
-        if !trip.hasPack { return "訂好的、名字寫了幾點的、有照片或寫過一句的、你說不要動的站" }
-        return "訂好的、自己挑的、有照片或寫過一句的、你說不要動的站"
+        if !trip.hasPack { return "訂好的、名字寫了幾點的、有照片或寫過一句的、鎖住的站" }
+        return "訂好的、自己挑的、有照片或寫過一句的、鎖住的站"
     }
 
     /// 兩顆上面那段話：只存起來會怎樣、重排會怎樣。不把沒照新條件排的講成排好了

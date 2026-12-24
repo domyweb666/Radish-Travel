@@ -365,7 +365,7 @@ struct MapSheet: View {
             Haptic.notify(.error)
             back()
             withAnimation(Motion.change) {
-                note = RouteNote(text: "行程剛剛變了，這個改法套不上，這天先不動。", detail: nil)
+                note = RouteNote(text: "這趟剛剛變了，這個改法套不上，這天先不動。", detail: nil)
             }
             return
         }

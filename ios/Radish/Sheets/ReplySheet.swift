@@ -362,7 +362,7 @@ struct TalkConsent: View {
             DomyText("送出之前，先講清楚", .title2)
                 .accessibilityAddTraits(.isHeader)
             if ask.wish {
-                DomyText("行程已經照你選的排好了。按「先不要」行程一樣在，只是你寫的那句不會送。", .body)
+                DomyText("這趟已經照你選的排好了。按「先不要」這趟一樣在，只是你寫的那句不會送。", .body)
                     .accessibilityIdentifier("chat-consent-wish")
             }
             if let line = why(ask) {
@@ -553,7 +553,7 @@ struct ReplySheet: View {
 
     /// 剛開好一趟，寫的那句沒有送給 AI：行程在，那句留在問 AI 旅程的輸入框（第 1 天）
     @ViewBuilder private func wishHeld(_ why: WishHold) -> some View {
-        DomyText("行程排好了。你寫的那句還沒有送給 AI。", .headline)
+        DomyText("這趟排好了。你寫的那句還沒有送給 AI。", .headline)
             .accessibilityIdentifier("reply-wish-held")
         if let wish = store.s.trip?.wish {
             TalkMine(text: wish)
@@ -579,7 +579,7 @@ struct ReplySheet: View {
     /// 等回覆時寫的字。開一趟寫的那句，多講一句行程已經在了
     private func waitLine(_ m: ChatMsg) -> String {
         if !store.talkBusy { return "這句沒有回覆。" }
-        if m.wish == true { return "行程先由手機照你選的排好了。AI 正在看這句，回了會列出改了哪些。" }
+        if m.wish == true { return "這趟先由手機照你選的排好了。AI 正在看這句，回了會列出改了哪些。" }
         return "想一下…"
     }
 
@@ -627,7 +627,7 @@ struct ReplySheet: View {
         Card {
             DomyText("這句沒有收到回覆，這趟沒有動。", .headline)
             if me < store.s.chat.count, store.s.chat[me].wish == true {
-                DomyText("行程在，是手機照你選的排的。", .body, tone: .secondary)
+                DomyText("這趟還在，是手機照你選的排的。", .body, tone: .secondary)
             }
             if let line = store.talkAgainWhy {
                 DomyText(line, .body, tone: .secondary)

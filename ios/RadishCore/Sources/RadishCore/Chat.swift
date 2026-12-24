@@ -2167,7 +2167,7 @@ struct SayCard: Equatable, Sendable {
 }
 
 /// 只回答的那幾張，第二行都寫這句
-let SAY_ONLY_ANSWER: String = "只回答，不改行程"
+let SAY_ONLY_ANSWER: String = "只回答，不改這趟"
 /// 只回答、不改行程的那張
 let SAY_BOOKING: SayCard = SayCard(say: "有哪些要先訂", does: SAY_ONLY_ANSWER)
 /// 旅途中打開附近半頁的那張

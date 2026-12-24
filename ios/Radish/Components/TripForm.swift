@@ -76,6 +76,12 @@ func tripEndsLine(_ arrive: Part, _ leave: Part) -> String {
     return "\(come)到、\(go)走"
 }
 
+/// 幾個人，用的字跟表單上的膠囊一樣（例：三四個人）。表上沒有的照數字寫
+func tripPeopleLine(_ n: Int) -> String {
+    let found: (Int, String)? = PEOPLE.first { (option: (Int, String)) -> Bool in option.0 == n }
+    return found?.1 ?? "\(n) 個人"
+}
+
 extension TripFormValue {
     /// 這個城市有沒有整理好的資料
     var hasPack: Bool {
@@ -173,7 +179,8 @@ func missingSpot(_ v: TripFormValue) -> String? {
 
 /// 一個欄位：小標在上，內容在下
 private struct FormField<Content: View>: View {
-    let label: String
+    /// 沒給就不放小標（半頁的標題已經寫了）
+    let label: String?
     /// 開一趟一步只有幾題，題目用大一級的字；行程設定欄位多，照舊用小標
     var strong: Bool = false
     /// 題目右邊的小字（例：先幫你選下午）。沒有就不放
@@ -182,7 +189,7 @@ private struct FormField<Content: View>: View {
     @ViewBuilder var content: Content
 
     init(
-        _ label: String, strong: Bool = false, aside: String? = nil, asideId: String = "",
+        _ label: String?, strong: Bool = false, aside: String? = nil, asideId: String = "",
         @ViewBuilder content: () -> Content
     ) {
         self.label = label
@@ -194,20 +201,22 @@ private struct FormField<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
-            HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
-                if strong {
-                    DomyText(label, .headline)
-                        .accessibilityAddTraits(.isHeader)
-                } else {
-                    FieldLabel(label)
+            if let label {
+                HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
+                    if strong {
+                        DomyText(label, .headline)
+                            .accessibilityAddTraits(.isHeader)
+                    } else {
+                        FieldLabel(label)
+                    }
+                    if let aside {
+                        Spacer(minLength: 0)
+                        DomyText(aside, .footnote, tone: .secondary)
+                            .accessibilityIdentifier(asideId)
+                    }
                 }
-                if let aside {
-                    Spacer(minLength: 0)
-                    DomyText(aside, .footnote, tone: .secondary)
-                        .accessibilityIdentifier(asideId)
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -409,12 +418,6 @@ struct TripForm: View {
         }
     }
 
-    /// 人數那幾顆上面的字（例：兩個人）。表上沒有的照數字寫
-    private func peopleName(_ n: Int) -> String {
-        let found: (Int, String)? = PEOPLE.first { (option: (Int, String)) -> Bool in option.0 == n }
-        return found?.1 ?? "\(n) 個人"
-    }
-
     /// 跟誰去：每一種有自己的一套平常的我（2026-12-10 多米：平常的我要分個人遊、親子遊、情侶、朋友多人）。
     /// 只有開一趟有，在第三步；整頁的說明已經講可以都不選，題目不再寫一次
     private var kindField: some View {
@@ -444,7 +447,7 @@ struct TripForm: View {
             }
             // 幾個人在上一步，這裡看不到：跟著改了人數要講一聲
             if value.peopleGuess, let k = value.kind, let n = value.people, TRIP_KIND_PEOPLE[k] == n {
-                DomyText("幾個人先幫你選「\(peopleName(n))」，回上一步可以改。", .footnote, tone: .secondary)
+                DomyText("幾個人先幫你選「\(tripPeopleLine(n))」，回上一步可以改。", .footnote, tone: .secondary)
                     .accessibilityIdentifier("kind-people")
             }
         }
@@ -524,8 +527,10 @@ struct TripForm: View {
         }
     }
 
+    /// 這趟的設定只開這一段時，半頁的標題就是「幾個人」，不再放一次小標
     private var peopleField: some View {
-        FormField("幾個人去", strong: starting) {
+        let alone: Bool = !starting && parts == [.people]
+        return FormField(alone ? nil : "幾個人去", strong: starting) {
             ChipRow {
                 ForEach(PEOPLE.indices, id: \.self) { (index: Int) in
                     let option: (Int, String) = PEOPLE[index]

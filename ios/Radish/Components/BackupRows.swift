@@ -90,7 +90,7 @@ struct BackupRows: View {
     private var saveRow: some View {
         BackupRow(
             "存一份備份檔",
-            note: busy == .saving ? "正在把行程和照片收成一個檔…" : "行程、照片、設定和問 AI 的對話都在裡面，可以放進 iCloud 雲碟",
+            note: busy == .saving ? "正在把每一趟和照片收成一個檔…" : "每一趟、照片、設定和問 AI 的對話都在裡面，可以放進 iCloud 雲碟",
             disabled: busy != .none
         ) {
             save()
@@ -167,7 +167,7 @@ struct BackupRows: View {
                 look(url)
             case .failure(let error):
                 if !cancelled(error) {
-                    store.say("這個檔打不開，沒有動到手機裡的行程。")
+                    store.say("這個檔打不開，手機裡的每一趟都沒有動到。")
                 }
             }
         }
@@ -219,7 +219,7 @@ struct BackupRows: View {
     private func back() {
         guard busy == .none else { return }
         guard let old = BackupIO.readKept() else {
-            store.say("留著的那份讀不出來，沒有動到現在的行程。")
+            store.say("留著的那份讀不出來，手機裡的每一趟都沒有動到。")
             return
         }
         busy = .back

@@ -445,7 +445,7 @@ struct MeScreen: View {
 
     /// 備份那一頁：備份檔三列（BackupRows），再來只有文字的兩列
     private var backupSection: some View {
-        DomySection(footer: "手機有開 iCloud 備份的話，行程和照片也會跟著備份。那是 Apple 在做，這裡看不到有沒有成功。") {
+        DomySection(footer: "手機有開 iCloud 備份的話，每一趟和照片也會跟著備份。那是 Apple 在做，這裡看不到有沒有成功。") {
             BackupRows()
             // 識別碼原本是 me-row-backup，那個名字給根頁的「備份」那一列用了
             BackupRow("複製備份", note: "只有文字，沒有照片") {

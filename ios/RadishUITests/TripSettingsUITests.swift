@@ -72,7 +72,7 @@ final class TripSettingsUITests: SceneUITestCase {
         waitRow("set-row-look", "首爾 5 天", "沒取名字，要寫首爾幾天")
         waitRow("set-row-ends", "中午前到、下午走", "幾點到、幾點走那一列沒有寫現在的")
         waitRow("set-row-stay", "明洞一帶", "沒填住宿名稱，要寫住哪一帶")
-        waitRow("set-row-people", "2 個人", "幾個人那一列沒有寫 2 個人")
+        waitRow("set-row-people", "兩個人", "幾個人那一列沒有寫兩個人")
         waitRow("set-row-style", "跟平常一樣", "沒選調整，要寫跟平常一樣")
         // inside 是那一段才有的；outside 是別段的，不該一起出來
         let rows: [(id: String, title: String, inside: [String], outside: [String])] = [
@@ -119,14 +119,16 @@ final class TripSettingsUITests: SceneUITestCase {
         openScene("plan")
         openTripSettings()
         tapId("set-row-people")
+        see("people-4")
+        XCTAssertFalse(app.staticTexts["幾個人去"].exists, "半頁標題已經是幾個人，不該再有小標")
         tapId("people-4", inSheet: true)
         saveSheet()
-        waitRow("set-row-people", "4 個人", "存了，那一列沒有跟著改")
-        shot("改成4個人")
+        waitRow("set-row-people", "三四個人", "存了，那一列要寫選的那一顆的字")
+        shot("改成三四個人")
         goBack()
         undoFromTitle()
         openTripSettings()
-        waitRow("set-row-people", "2 個人", "復原之後沒有回到 2 個人")
+        waitRow("set-row-people", "兩個人", "復原之後沒有回到兩個人")
         shot("復原")
     }
 
@@ -142,14 +144,14 @@ final class TripSettingsUITests: SceneUITestCase {
         shot("改成晚上走")
         saveSheet()
         waitRow("set-row-ends", "中午前到、晚上走", "存了，那一列沒有跟著改")
-        waitRow("set-row-people", "2 個人", "只改幾點走，人數不該變")
+        waitRow("set-row-people", "兩個人", "只改幾點走，人數不該變")
         goBack()
         undoFromTitle()
         openTripSettings()
         waitRow("set-row-ends", "中午前到、下午走", "復原之後沒有回到下午走")
     }
 
-    /// 住的地方自己一列：改住哪一帶照樣給「行程不動」和「照新的重排」兩顆，存了能復原
+    /// 住的地方自己一列：改住哪一帶照樣給「這趟不動」和「照新的重排」兩顆，存了能復原
     func test14改住哪一帶再復原() {
         openScene("plan")
         openTripSettings()
@@ -166,7 +168,7 @@ final class TripSettingsUITests: SceneUITestCase {
         waitRow("set-row-stay", "明洞一帶", "復原之後沒有回到明洞")
     }
 
-    /// 改了這趟有什麼不一樣：給兩顆，存起來行程不動、或照新的重排
+    /// 改了這趟有什麼不一樣：給兩顆，存起來這趟不動、或照新的重排
     func test03想怎麼玩_只存起來() {
         openScene("plan")
         openTripSettings()

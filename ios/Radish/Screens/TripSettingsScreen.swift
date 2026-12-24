@@ -56,7 +56,7 @@ struct TripSettingsScreen: View {
                 sheets.open(.settings(part: .stay))
             }
             .accessibilityIdentifier("set-row-stay")
-            SettingsRow("幾個人", value: "\(trip.people) 個人") {
+            SettingsRow("幾個人", value: tripPeopleLine(trip.people)) {
                 sheets.open(.settings(part: .people))
             }
             .accessibilityIdentifier("set-row-people")

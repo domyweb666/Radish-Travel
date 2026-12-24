@@ -25,6 +25,11 @@ struct TripDayTabs: View {
     let onChange: (Int) -> Void
     /// 分頁那一排橫向捲到哪一格。只管這一排，不會動到外面整頁
     @State private var at: Int? = nil
+    /// 量到的寬：看得到的那一段、「整趟」那一格、只寫數字的一格、寫「今天」的那一格。左右滑的時候用來算一格多寬
+    @State private var viewW: CGFloat = 0
+    @State private var allW: CGFloat = 0
+    @State private var dayW: CGFloat = 0
+    @State private var todayW: CGFloat = 0
 
     init(
         trip: Trip, value: Int, today: Int?, all: Bool = false, alerts: Set<Int> = [],
@@ -44,6 +49,63 @@ struct TripDayTabs: View {
         return all ? allTabKey : value
     }
 
+    /// 旅途中的今天那一格寫「今天」，比只有數字的寬多少。不在旅途中是 0
+    private var todayExtra: CGFloat {
+        guard let today, today >= 1, today <= trip.days else { return 0 }
+        return max(0, todayW - dayW)
+    }
+
+    /// 左右滑的時候一格（只寫數字的）多寬：停在最前面時，最後露出的那一格剛好露一半，看得出後面還有。
+    /// 露出的格數盡量多，一格不比字需要的窄。跟標到哪一格無關，換天時不會變。還沒量到是 nil，照字的寬度
+    private var peekW: CGFloat? {
+        guard viewW > 0, dayW > 0, trip.days > 1 else { return nil }
+        let gap: CGFloat = T.Space.s1 / 2
+        let lead: CGFloat = onAll == nil ? 0 : allW + gap
+        // full 是整格都看得到的天數，它的下一格露一半
+        for full in stride(from: trip.days - 1, through: 1, by: -1) {
+            var extra: CGFloat = 0
+            if let today {
+                if today <= full {
+                    extra = todayExtra
+                } else if today == full + 1 {
+                    extra = todayExtra / 2
+                }
+            }
+            let room: CGFloat = viewW - lead - CGFloat(full) * gap - extra
+            let width: CGFloat = room / (CGFloat(full) + 0.5)
+            if width >= dayW { return width }
+        }
+        return nil
+    }
+
+    /// 左右滑的時候第 d 天那一格多寬
+    private func slideW(_ d: Int) -> CGFloat? {
+        guard let peekW else { return nil }
+        return d == today ? peekW + todayExtra : peekW
+    }
+
+    /// 看不見的三格，只拿來量字需要多寬
+    private var rulers: some View {
+        ZStack {
+            cell("整趟", on: true, wide: false)
+                .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.width } action: { (w: CGFloat) in
+                    allW = w
+                }
+            cell("\(max(1, trip.days))", on: true, wide: false)
+                .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.width } action: { (w: CGFloat) in
+                    dayW = w
+                }
+            cell("今天", on: true, wide: false)
+                .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.width } action: { (w: CGFloat) in
+                    todayW = w
+                }
+        }
+        .fixedSize()
+        .hidden()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
     var body: some View {
         let days: [Int] = Array(1...max(1, trip.days))
         return ViewThatFits(in: .horizontal) {
@@ -51,7 +113,7 @@ struct TripDayTabs: View {
             HStack(spacing: T.Space.s1 / 2) {
                 cells(days, wide: true)
             }
-            // 放不下（天數多、字放大）：照字的寬度排，左右滑
+            // 放不下（天數多、字放大）：左右滑，最後露出的那一格只露一半（peekW）
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: T.Space.s1 / 2) {
                     cells(days, wide: false)
@@ -60,6 +122,10 @@ struct TripDayTabs: View {
             }
             .scrollPosition(id: $at, anchor: .center)
         }
+        .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.width } action: { (w: CGFloat) in
+            viewW = w
+        }
+        .background { rulers }
         .padding(.horizontal, T.Space.s1)
         .background(C.surfaceMuted, in: RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous))
         .onChange(of: marked, initial: true) { (old: Int, now: Int) in
@@ -88,14 +154,23 @@ struct TripDayTabs: View {
     /// 一格的樣子：一行字，標到的是白底。字不截、不折行；寬度不夠時吃掉左右的留白。
     /// 白底上下各讓 s1 當外面那一條的邊，點擊範圍連這一段算，一般字級剛好湊滿點擊高度。
     /// alert 是這天有站不開，白底右上角一顆紅點
-    private func cell(_ text: String, on: Bool, wide: Bool, alert: Bool = false) -> some View {
+    /// 寬度一律照標到時的粗字留，換天時每一格都不會變寬變窄。width 是左右滑時要撐到多寬
+    private func cell(
+        _ text: String, on: Bool, wide: Bool, alert: Bool = false, width: CGFloat? = nil
+    ) -> some View {
         let weight: Font.Weight = on ? Font.Weight.semibold : Font.Weight.medium
-        return DomyText(text, .subheadline, tone: on ? .primary : .secondary, weight: weight, lines: 1)
+        return DomyText(text, .subheadline, weight: .semibold, lines: 1)
+            .hidden()
+            .overlay {
+                DomyText(text, .subheadline, tone: on ? .primary : .secondary, weight: weight, lines: 1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
             .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, T.Space.s3)
             .controlPad()
             .frame(
-                minWidth: T.Size.touch, maxWidth: wide ? CGFloat.infinity : nil, minHeight: T.Size.buttonCompact
+                minWidth: max(T.Size.touch, width ?? 0), maxWidth: wide ? CGFloat.infinity : nil,
+                minHeight: T.Size.buttonCompact
             )
             .background(
                 on ? C.segmentOn : Color.clear,
@@ -139,7 +214,7 @@ struct TripDayTabs: View {
         return Button {
             onChange(d)
         } label: {
-            cell(isToday ? "今天" : "\(d)", on: on, wide: wide, alert: alert)
+            cell(isToday ? "今天" : "\(d)", on: on, wide: wide, alert: alert, width: wide ? nil : slideW(d))
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
@@ -969,18 +1044,41 @@ private func legHeadGlued(_ text: String) -> String {
 }
 
 /// 站名黏成一段，換行時不會從名字中間斷開（例：「通／仁市場」）。名字裡本來的空格、「・」後面照樣能換行。
+/// 一兩個英數後面接短的中文也不斷開（「N 首爾塔」），中間換成不換行的空格。
 /// 做法跟 legGlued 一樣塞看不見的 U+2060，只給畫面用，念給 VoiceOver 的照原字
 func nameGlued(_ name: String) -> String {
+    let chars: [Character] = Array(name)
     var out: String = ""
-    var before: Character? = nil
-    for ch in name {
-        if let b = before, b != " ", b != "・", ch != " ", !(b.isASCII && ch.isASCII) {
-            out += "\u{2060}"
+    for i in chars.indices {
+        let ch: Character = chars[i]
+        if i > 0 {
+            let b: Character = chars[i - 1]
+            if ch == " " && shortHead(chars, i) {
+                out += "\u{00A0}"
+                continue
+            }
+            if b != " ", b != "・", ch != " ", !(b.isASCII && ch.isASCII) {
+                out += "\u{2060}"
+            }
         }
         out.append(ch)
-        before = ch
     }
     return out
+}
+
+/// 這個空格前面是不是只有一兩個英數、後面接五個字以內的中文。後面更長的不黏：一行放不下，反而會從中間斷
+private func shortHead(_ chars: [Character], _ space: Int) -> Bool {
+    var head: Int = 0
+    while head < space {
+        let c: Character = chars[space - 1 - head]
+        if !c.isASCII || !(c.isLetter || c.isNumber) { break }
+        head += 1
+    }
+    let tail: ArraySlice<Character> = chars[(space + 1)...].prefix(while: { (c: Character) -> Bool in
+        return c != " " && c != "・"
+    })
+    guard let first = tail.first else { return false }
+    return (1...2).contains(head) && tail.count <= 5 && !first.isASCII && first.isLetter
 }
 
 /// 一整句話用的（須知、開放、怎麼訂）：照標點和空格切成小段，五個字以內的各自黏住，不會斷成「中／文場」。

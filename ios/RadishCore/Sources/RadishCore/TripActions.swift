@@ -601,7 +601,7 @@ func wishLine(_ t: Trip, _ chat: [ChatMsg], _ busy: Bool, canSend: Bool = true) 
     case .agreed:
         return "AI 看了你寫的\(q)，它提的改動你按了「套用」。"
     case .answered(let local):
-        return local ? "你寫的\(q)是手機回的，沒有問 AI，行程沒有改。" : "AI 回了你寫的\(q)，行程沒有改。"
+        return local ? "你寫的\(q)是手機回的，沒有問 AI，這趟沒有改。" : "AI 回了你寫的\(q)，這趟沒有改。"
     case .gone:
         return "照你寫的\(q)改過，但這一版沒有那些改動。"
     }

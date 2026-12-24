@@ -406,7 +406,7 @@ struct StartTrip: View {
         store.startDraft.form.start = nil
         store.startDraft.expired = start
         store.startDraft.step = 1
-        store.say("你選的 \(fmtDay(start))已經過了，行程還沒排。重選一次出發日。")
+        store.say("你選的 \(fmtDay(start))已經過了，這趟還沒排。重選一次出發日。")
         jump()
     }
 
@@ -834,7 +834,7 @@ struct StartTrip: View {
         let lack: [String] = missing(now)
         // 這兩行字都靠左：兩行時置中會變成第一行滿版、第二行縮在中間，看起來像兩種對齊
         if now == 1, let past = store.startDraft.expired, form.start == nil {
-            DomyText("你選的 \(fmtDay(past))已經過了，行程還沒排。重選一次出發日。", .footnote, tone: .destructive)
+            DomyText("你選的 \(fmtDay(past))已經過了，這趟還沒排。重選一次出發日。", .footnote, tone: .destructive)
                 .fillLeading()
                 .accessibilityIdentifier("start-expired")
         }
