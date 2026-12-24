@@ -945,7 +945,9 @@ struct StopSwapPane: View {
         let name: String = AREA[need: p.a]
         var place: String = name
         if let mine = it.a {
-            place = p.a == mine ? "同一帶（\(name)）" : "隔壁的\(name)"
+            // 「首爾近郊（當日來回）」自己帶括號，外面不再包一層
+            let same: String = name.contains("（") ? "同一帶\(name)" : "同一帶（\(name)）"
+            place = p.a == mine ? same : "隔壁的\(name)"
         }
         var out: String = "\(place)，建議停留\(suggestedStay(p))（估）。"
         if p.b == true {

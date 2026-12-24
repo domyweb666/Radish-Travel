@@ -45,6 +45,8 @@ struct TripNextStop: View {
     @Environment(Sheets.self) private var sheets
     @Environment(Nav.self) private var nav
     @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
+    /// 右上角「⋯」多大，跟著字級放大（做法同準備頁那五列的圖示）
+    @ScaledMetric(relativeTo: .title3) private var moreSize: CGFloat = IconPaths.tabSize
     // 剛拔起來的那一站。有值的時候整個畫面是拔蘿蔔的那一下
     @State private var pulled: PulledStop? = nil
     /// 給司機看的那一站。有值的時候是全螢幕的韓文名稱
@@ -170,8 +172,8 @@ struct TripNextStop: View {
             Button {
                 sheets.open(.stopMenu(id: it.id))
             } label: {
-                LineIcon(IconPaths.more, color: C.textSecondary)
-                    .frame(width: T.Size.touch, height: T.Size.touch)
+                LineIcon(IconPaths.more, color: C.textSecondary, size: moreSize)
+                    .frame(minWidth: T.Size.touch, minHeight: T.Size.touch)
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
@@ -316,12 +318,13 @@ struct TripNextStop: View {
         return "\(head)。\(say)"
     }
 
-    /// 須知一行，放在交通上面，後面帶核對到哪裡（改版研究 R07）。最多兩行，完整的在一站頁；沒有須知不畫
+    /// 須知一行，放在交通上面，後面帶核對到哪裡（改版研究 R07）。一般字級最多三行，輔助大字不限行數，
+    /// 不然重要的那半句會被截掉（2026-12-24）；沒有須知不畫
     @ViewBuilder
     private func tipLine(_ it: Stop) -> some View {
         if let tip = tipOf(it, on: dayISO) {
             HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
-                DomyText(tip.text, .subheadline, lines: 2)
+                DomyText(tip.text, .subheadline, lines: typeSize.isAccessibilitySize ? nil : 3)
                     .fillLeading()
                 DomyText(sourceWord(tip.status), .caption, tone: .secondary, lines: 1)
                     .fixedSize()

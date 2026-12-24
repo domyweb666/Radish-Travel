@@ -16,9 +16,11 @@ struct LineIcon: View {
 
     var body: some View {
         let scale: CGFloat = size / IconPaths.viewBox
+        // 圖示跟著字級放大時線也跟著變粗；平常的大小和更小的照原本的線寬
+        let line: CGFloat = IconPaths.stroke * max(1, size / IconPaths.tabSize)
         svgPath(d)
             .applying(CGAffineTransform(scaleX: scale, y: scale))
-            .stroke(color, style: StrokeStyle(lineWidth: IconPaths.stroke, lineCap: .round, lineJoin: .round))
+            .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .round, lineJoin: .round))
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }

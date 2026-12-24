@@ -334,6 +334,7 @@ struct TripStopRow: View {
     /// 手指按在列上（還沒放開）。Button 才有的按下灰底，這裡自己畫。
     /// 放在最前面：最後一個參數要留給 action，呼叫的地方才能用尾隨的大括號
     @State private var pressed: Bool = false
+    @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
     let it: Stop
     let slot: Slot
     /// 這天第幾站，跟地圖上的號碼一樣
@@ -382,13 +383,7 @@ struct TripStopRow: View {
     /// 列本身：點了進這一站，長按開改這一站。識別碼 stop-row-站代號 掛在這裡，不含右邊那顆「⋯」
     private func main(_ part: String) -> some View {
         HStack(spacing: T.Space.s3) {
-            CatIcon(it)
-                .overlay(alignment: .bottomLeading) {
-                    if let num {
-                        NumDot(String(num))
-                            .offset(x: -T.Space.s1, y: T.Space.s1)
-                    }
-                }
+            kindIcon
             texts(part)
             StopThumb(stop: it)
             if onMore == nil {
@@ -423,6 +418,28 @@ struct TripStopRow: View {
         }
         .accessibilityIdentifier("stop-row-\(it.id)")
         .modifier(StopRowMore(onMore: onMore))
+    }
+
+    /// 種類圖示和號碼小圓。一般字級疊在左下角；輔助大字時號碼跟著變大、圖示不變，
+    /// 疊著會蓋住圖示，所以改成排在圖示下面（2026-12-24）
+    @ViewBuilder
+    private var kindIcon: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(spacing: T.Space.s1) {
+                CatIcon(it)
+                if let num {
+                    NumDot(String(num))
+                }
+            }
+        } else {
+            CatIcon(it)
+                .overlay(alignment: .bottomLeading) {
+                    if let num {
+                        NumDot(String(num))
+                            .offset(x: -T.Space.s1, y: T.Space.s1)
+                    }
+                }
+        }
     }
 
     /// 右邊那顆「⋯」：獨立的按鈕，點擊範圍 44，VoiceOver 念「改這一站」加站名

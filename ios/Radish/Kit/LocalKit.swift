@@ -348,7 +348,8 @@ struct Banner: View {
     }
 }
 
-/// 打勾的圓圈。沒打勾是 2 點的能按框（C.controlBorder，改版研究 R31），打勾了是實心產品色
+/// 打勾的圓圈。沒打勾是 2 點的能按框（C.controlBorder，改版研究 R31），打勾了是實心產品色。
+/// 兩種狀態的圓都畫在背景、外徑一樣；符號自己的圓比它的外框小一圈，只用來放勾和撐出大小
 struct CheckCircle: View {
     let checked: Bool
     static let ring: CGFloat = 2  // domy-ignore: 沒打勾圓圈的框線，照改版研究 R31
@@ -356,10 +357,13 @@ struct CheckCircle: View {
     var body: some View {
         Image(systemName: "checkmark.circle.fill")
             .font(T.TypeScale.title2.font)
-            .foregroundStyle(C.accent)
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(C.onAccent, C.accent)
             .opacity(checked ? 1 : 0)
             .background {
-                if !checked {
+                if checked {
+                    Circle().fill(C.accent)
+                } else {
                     Circle().strokeBorder(C.controlBorder, lineWidth: CheckCircle.ring)
                 }
             }

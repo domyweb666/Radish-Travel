@@ -95,7 +95,10 @@ struct PrepCost: View {
         return DomySection(footer: footer) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
                 TextRow(r.name, note: prepNote(r.note)) {
-                    DomyText(money(r.amount), .headline, numeric: true)
+                    // 機票沒填不等於 0 元：右邊不寫金額，只留下面那句「還沒填」
+                    if r.name != "機票" || r.amount != 0 {
+                        DomyText(money(r.amount), .headline, numeric: true)
+                    }
                 }
             }
         }
