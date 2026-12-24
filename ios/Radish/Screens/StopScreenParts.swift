@@ -157,7 +157,9 @@ struct StopWayRow: View {
             }
             if open {
                 ForEach(Array(way.steps.enumerated()), id: \.offset) { i, step in
-                    DomyText(step, .footnote, tone: .secondary)
+                    // 大字時「（估）」不會自己掉到下一行，做法同上面那一行。念的照原字
+                    DomyText(legGlued(step), .footnote, tone: .secondary)
+                        .accessibilityLabel(step)
                         .accessibilityIdentifier("\(way.home ? "stop-back" : "stop-leg")-step-\(i)")
                 }
             }

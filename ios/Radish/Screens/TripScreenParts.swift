@@ -955,7 +955,10 @@ func legGlued(_ text: String) -> String {
     guard text.hasSuffix(tail), let r = text.range(of: tail, options: .backwards) else { return text }
     let joined: String = tail.dropFirst().map { (ch: Character) -> String in String(ch) }.joined(separator: "\u{2060}")
     // 前面的「約」也黏著數字，不會自己留在上一行的尾巴
-    let head: String = String(text[..<r.lowerBound]).replacingOccurrences(of: "約 ", with: "約\u{00A0}")
+    // 「3 號線」也黏成一段，大字換行時不會斷成「3 號／線」
+    let head: String = String(text[..<r.lowerBound])
+        .replacingOccurrences(of: "約 ", with: "約\u{00A0}")
+        .replacingOccurrences(of: " 號線", with: "\u{00A0}號\u{2060}線")
     return head + "\u{00A0}" + joined
 }
 

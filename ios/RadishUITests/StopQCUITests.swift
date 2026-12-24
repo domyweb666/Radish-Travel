@@ -150,6 +150,8 @@ final class StopQCUITests: SceneUITestCase {
         pause()
         XCTAssertEqual(spendRows().count, 0, "還沒記，不該有任何一筆")
         XCTAssertEqual(anyElements(containing: "還沒有記").count, 0, "還沒記的時候不畫「還沒有記」那一列")
+        // 上面查了好幾秒，鍵盤要還在：以前出來一下又自己收掉，也算過了
+        XCTAssertNotNil(keyboardTop(), "記一筆的鍵盤出來又自己收掉了")
         shot("在這裡花的-一打開鍵盤就在")
 
         enter("stop-spend-amount", "12000")

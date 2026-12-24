@@ -382,6 +382,10 @@ struct DomyTextField: View {
             try? await Task.sleep(for: .seconds(T.Motion.transition * 2))
             if Task.isCancelled { return }
             focused = true
+            // 手機慢的時候半頁還沒停好，鍵盤出來又會自己收掉（2026-12-24 截圖看到）。再等一次，沒留住就補設一次，只補這一次
+            try? await Task.sleep(for: .seconds(T.Motion.transition * 2))
+            if Task.isCancelled || focused { return }
+            focused = true
         }
     }
 }
