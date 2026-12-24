@@ -137,7 +137,7 @@
         private static func more(_ name: String) -> AppState? {
             let packs: [(String) -> AppState?] = [
                 sceneBackup, sceneShare, sceneLink, sceneLock, scenePack, scenePaste, sceneHints, sceneCity,
-                sceneStart, sceneToday, sceneStop, sceneTry,
+                sceneStart, sceneToday, sceneStop, sceneTry, sceneTrip,
             ]
             for make in packs {
                 if let out = make(name) { return out }
