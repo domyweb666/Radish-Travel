@@ -7,6 +7,7 @@
 //   -uitest-agreed                    那個地方當成同意過了
 //   -uitest-offline                   假裝沒網路（在 IO/Network.swift）
 //   -uitest-notice-long               提示條停 30 秒，平常是 8 秒（AppStore.swift 的 noticeStay）。測試底座的 launch 預設會帶
+//   -uitest-no-cards                  開一趟第三步走膠囊那一版（Screens/CardPickStep.swift 的 startCardsOn）。沒帶就跟正式版一樣是選牌
 //   -uitest-dark                      指定深色（RadishApp.swift 的 forcedScheme）。測試切系統深淺在 CI 上沒有作用
 //   -uitest-hour <0 到 23>            把「現在幾點」固定在這個小時（RadishCore/Now.swift 的 PINNED_HOUR）。
 //                                     有帶 -uitest-scene 而沒帶這個，一律固定早上 9 點：下一站照現在幾點挑，不固定的話下午、晚上跑出來的畫面會不一樣。
@@ -138,7 +139,7 @@
             let packs: [(String) -> AppState?] = [
                 sceneBackup, sceneShare, sceneLink, sceneLock, scenePack, scenePaste, sceneHints, sceneCity,
                 sceneStart, sceneToday, sceneStop, sceneTry, sceneTrip,
-                sceneMenu,
+                sceneMenu, sceneCards,
             ]
             for make in packs {
                 if let out = make(name) { return out }

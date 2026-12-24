@@ -467,8 +467,9 @@ extension SceneUITestCase {
     }
 
     /// 開一趟：第一步點出發日（今天往後 from 天）、回來那天（往後 to 天），按下一步；第二步照順序點 picks 那幾格。
-    /// 2026-12-24（介面重新規劃片 6）起開一趟拆成三步：toLast 是 true（預設）就再走到最後一步，停在看得到 start-go 的地方。
-    /// 首爾的最後一步是第三步（想怎麼玩），東京只有兩步，第二步就是最後一步。
+    /// 2026-12-24（介面重新規劃片 6）起開一趟拆成三步：toLast 是 true（預設）就再走到最後一步。
+    /// 首爾的最後一步是第三步（選牌），停在第一輪，只是要排出一趟就接著叫 skipCards()；
+    /// 東京只有兩步，第二步就是最後一步，下面那顆是 start-go。
     /// toLast 傳 false 就停在第二步（要截第二步的圖、要在第二步查東西的用），之後自己叫 startNext(to: 3)。
     /// 不開 app、不截圖、不按幫我排：這三樣每條測試查的東西不一樣，留在各自的檔。
     /// 東京不問住哪一帶，picks 自己給（少 base-C）
@@ -486,7 +487,7 @@ extension SceneUITestCase {
                 tapId(id, file: file, line: line)
             }
         }
-        // 釘在下面那一條不是「下一步」就是「幫我排／開一趟」：還有下一步的（首爾）再走一步
+        // 釘在下面那一條還有「下一步」的（首爾）再走一步
         if toLast && byId("start-next").exists {
             startNext(to: 3, file: file, line: line)
         }
@@ -502,13 +503,31 @@ extension SceneUITestCase {
         return see("start-step-\(step)", timeout: timeout, file: file, line: line)
     }
 
-    /// 點釘在下面那一條（start-bar）裡的東西：start-next、start-go、start-skip、start-missing。
+    /// 點釘在下面那一條（start-bar）裡的東西：start-next、start-go、start-skip、start-missing、card-keep、card-redeal。
     /// 它不跟著內容捲，不用 tapId：bring 會當成它被那一條蓋住，白捲一次，內容就不在原本的位置了
     func tapStartBar(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
         let button: XCUIElement = see(id, file: file, line: line)
         let ready: Bool = waitUntil(timeout: 8) { button.exists && self.placed(button.frame) && button.isHittable }
         XCTAssertTrue(ready, "釘在下面那一條的 \(id) 點不到", file: file, line: line)
         button.tap()
+    }
+
+    /// 首爾第三步（選牌）：不再選了，按「不選了，直接排」，等排好的這趟出來。
+    /// 一張都沒留就是照一般的排法（或平常的我）排；已經留的照樣排進去。只是要排出一趟的測試都用這個，比選完五輪快
+    func skipCards(file: StaticString = #filePath, line: UInt = #line) {
+        see("card-keep", file: file, line: line)
+        tapStartBar("start-skip", file: file, line: line)
+        see("day-tab-1", timeout: 20, file: file, line: line)
+    }
+
+    /// 釘在下面那一條的那顆按鈕整顆在分頁列上面
+    func barAboveTabs(_ button: String, file: StaticString = #filePath, line: UInt = #line) {
+        let main: XCUIElement = see(button, file: file, line: line)
+        guard let tabs = systemTabBarTop() else {
+            XCTFail("沒有分頁列", file: file, line: line)
+            return
+        }
+        XCTAssertLessThanOrEqual(main.frame.maxY, tabs + 1, "\(button) 疊到分頁列了", file: file, line: line)
     }
 
     /// 按「下一步」，等走到第 step 步。換步時內容會捲回最上面

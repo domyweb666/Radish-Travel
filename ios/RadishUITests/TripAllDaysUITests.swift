@@ -57,7 +57,7 @@ final class TripAllDaysUITests: SceneUITestCase {
     func test01剛排好停在整趟() {
         openScene("start")
         fillStart(from: 10, to: 14)
-        tapStartBar("start-go")
+        skipCards()
         let title: String = see("planned-title", timeout: 20).label
         XCTAssertTrue(title.hasPrefix("排好了，5 天 ") && title.hasSuffix(" 站"), title)
         see("planned-by")

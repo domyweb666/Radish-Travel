@@ -58,10 +58,8 @@ final class FlowUITests: SceneUITestCase {
         fillStart(from: 0, to: 4, toLast: false, tap: { (id: String) -> Void in self.tapClear(id) })
         shot("開一趟-填到幾個人")
         startNext(to: 3)
-        // 「幫我排」在第三步，釘在分頁列上方（start-bar），不用捲
-        let go: XCUIElement = requireVisible(idQuery("start-go"), "幫我排")
-        XCTAssertTrue(go.isEnabled, "必填的都填了，幫我排還是不能按")
-        go.tap()
+        // 第三步是選牌：一張都不選，直接排。選完五輪的在 CardPickUITests
+        skipCards()
         // 排好後不跳半頁，第一眼就是這趟。今天出發算旅途中，停在今天那一天（出發前的才停在整趟，剛排好那張卡在那裡）
         seeDayTabs("第 1 天的分頁", timeout: 20)
     }

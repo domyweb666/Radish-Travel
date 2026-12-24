@@ -8,12 +8,11 @@ import SwiftUI
 private let START_CARDS: Bool = true
 
 /// 現在第三步是不是選牌。
-/// UI 測試（帶 -uitest）預設是膠囊那一版，原本走到第三步的測試照舊；要測選牌帶 -uitest-cards。
-/// 正式版跑的是選牌，所以選牌一定要有自己帶旗標的測試，不能只看舊的那些是綠的
+/// UI 測試跟正式版一樣照 START_CARDS，測到的才是使用者看到的畫面。
+/// 膠囊那一版是退路，要測它另外帶 -uitest-no-cards
 var startCardsOn: Bool {
     #if DEBUG
-        let args: [String] = ProcessInfo.processInfo.arguments
-        if args.contains("-uitest") { return args.contains("-uitest-cards") }
+        if ProcessInfo.processInfo.arguments.contains("-uitest-no-cards") { return false }
     #endif
     return START_CARDS
 }

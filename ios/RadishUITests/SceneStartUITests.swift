@@ -50,17 +50,16 @@ final class SceneStartUITests: SceneUITestCase {
     func test18開一趟填想怎麼玩() {
         openScene("start")
         // 三天後出發，回來那天直接點月曆（QC-0013 #104）：去 5 天。
-        // 2026-12-24 起開一趟拆三步，fillStart 走到第三步（想怎麼玩）
+        // 2026-12-24 起開一趟拆三步，fillStart 走到第三步（選牌）
         fillStart(from: 3, to: 7)
         see("start-step-3")
-        // 想怎麼玩那一格在第三步最後、釘在下面那一條的上面
+        // 還有想去的不想去的那一格在第三步最後（牌和格子表下面）、釘在下面那一條的上面
         fillWish()
         see("start-bar")
         pause()
-        shot("填好了-幫我排釘在下面")
-        tapId("start-go")
+        shot("填好了-直接排釘在下面")
+        skipCards()
         // 沒接 AI：不跳半頁，第一眼就是行程，停在整趟；那句先存著，剛排好那張卡上有一行講
-        see("day-tab-1", timeout: 20)
         XCTAssertFalse(has("reply-wish-held", 2), "沒接 AI 不該再跳半頁")
         pause()
         shot("沒接AI排出來的")
