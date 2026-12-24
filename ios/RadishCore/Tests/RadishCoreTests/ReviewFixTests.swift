@@ -71,7 +71,7 @@ final class ReviewFixTests: XCTestCase {
         XCTAssertEqual(
             closedLines(rvTrip("2026-12-07", .eve, rvStop("p2"))), ["第 1 天北村韓屋村排在晚上，紅區只開 10:00 到 17:00"])
         XCTAssertEqual(
-            closedLines(rvTrip("2026-12-07", .eve, rvStop("p0"))), ["第 1 天景福宮排在晚上，這個時間沒開"])
+            closedLines(rvTrip("2026-12-07", .eve, rvStop("p0"))), ["第 1 天景福宮排在晚上，這個時間不開"])
         let pig: Stop = rvStop("p30c")
         XCTAssertEqual(
             closedLines(rvTrip("2026-12-07", .pm, pig)), ["第 1 天\(pig.n)排在下午，還沒開，16:00 才開"])
@@ -82,7 +82,7 @@ final class ReviewFixTests: XCTestCase {
         let t: Trip = rvTrip("2026-12-07", .pm, pig)
         let one: String = try XCTUnwrap(phoneAnswer("這一站要注意什麼", rvState(t), 1, "p30c", nil))
         XCTAssertTrue(one.contains("排在下午，還沒開，16:00 才開"), one)
-        XCTAssertTrue(one.contains("別的網站寫的"), one)
+        XCTAssertTrue(one.contains("在別的網站查到的"), one)
         let day: String = try XCTUnwrap(phoneAnswer("第 1 天要注意什麼", rvState(t), 1, nil, nil))
         XCTAssertTrue(day.contains("排在下午，還沒開，16:00 才開"), day)
         var done: Stop = pig

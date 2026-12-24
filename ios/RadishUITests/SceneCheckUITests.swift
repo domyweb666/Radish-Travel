@@ -68,16 +68,16 @@ final class SceneCheckUITests: SceneUITestCase {
 
         // 點圓圈：標訂好了，提示條可以復原
         let mark: XCUIElement = bring("book-mark-p6")
-        XCTAssertEqual(mark.value as? String, "還沒標訂好")
+        XCTAssertEqual(mark.value as? String, "還沒標成訂好")
         mark.tap()
         pause()
         seeText("標成訂好了")
-        XCTAssertEqual(byId("book-mark-p6").value as? String, "已標訂好", "點了圓圈沒有標起來")
+        XCTAssertEqual(byId("book-mark-p6").value as? String, "已標成訂好", "點了圓圈沒有標起來")
         XCTAssertTrue(byId("book-open-p6").exists, "提示條還在，訂票那段不該立刻收掉")
         shot("旅途中-檢查這趟-標訂好了")
         see("notice-undo").tap()
         pause()
-        XCTAssertEqual(byId("book-mark-p6").value as? String, "還沒標訂好", "按了復原沒有退回還沒標訂好")
+        XCTAssertEqual(byId("book-mark-p6").value as? String, "還沒標成訂好", "按了復原沒有退回還沒標成訂好")
         shot("旅途中-檢查這趟-復原之後")
 
         // 展開出發前的事

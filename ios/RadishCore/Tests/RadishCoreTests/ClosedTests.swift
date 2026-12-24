@@ -330,7 +330,7 @@ final class ClosedTests: XCTestCase {
         var seeds: [Seed] = [closedSeed(closedStop("x1", "景福宮"), SeedFrom(day: 2, part: .am))]
         let shut: ClosedCheck = closedOnly(["x1"], "2026-12-02", "每週三休")
         let msg: String = restoreSeed(&t, &seeds, "s-x1", nil, closed: shut)
-        XCTAssertEqual(msg, "第 2 天「景福宮」沒開（每週三休），改排在第 3 天上午")
+        XCTAssertEqual(msg, "第 2 天「景福宮」不開（每週三休），改排在第 3 天上午")
         XCTAssertEqual(try XCTUnwrap(findItem(t, "x1")).s.day, 3)
         XCTAssertEqual(seeds.count, 0)
         XCTAssertEqual(closedNotes(t, closed: shut), [])
@@ -369,7 +369,7 @@ final class ClosedTests: XCTestCase {
         var t: Trip = closedTrip()
         var seeds: [Seed] = [closedSeed(closedStop("x1", "景福宮"), SeedFrom(day: 2, part: .am))]
         let msg: String = restoreSeed(&t, &seeds, "s-x1", nil, closed: alwaysClosed)
-        XCTAssertEqual(msg, "「景福宮」排回第 2 天上午了，但那天它沒開（天天休），能排的別天也都沒開")
+        XCTAssertEqual(msg, "「景福宮」排回第 2 天上午了，但那天它不開（天天休），能排的別天也都不開")
         XCTAssertEqual(try XCTUnwrap(findItem(t, "x1")).s.day, 2)
         XCTAssertEqual(seeds.count, 0)
     }
@@ -397,7 +397,7 @@ final class ClosedTests: XCTestCase {
             return id == "x2" ? "整修" : "每週\(weekday(iso))休"
         }
         let want: [String] = [
-            "第 1 天 12/1（二）「景福宮」沒開：每週二休。", "第 4 天 12/4（五）「國立中央博物館」沒開：整修。",
+            "第 1 天 12/1（二）「景福宮」不開：每週二休。", "第 4 天 12/4（五）「國立中央博物館」不開：整修。",
         ]
         XCTAssertEqual(closedNotes(t, closed: shut), want)
         XCTAssertEqual(warnings(t, closed: shut), want)
@@ -414,7 +414,7 @@ final class ClosedTests: XCTestCase {
         let shut: ClosedCheck = closedOnly(["x1"], "2026-12-03", "每週四休")
         XCTAssertEqual(closedNotes(t, closed: shut), [])
         XCTAssertNil(moveItem(&t, "x1", 3, .pm))
-        XCTAssertEqual(closedNotes(t, closed: shut), ["第 3 天 12/3（四）「景福宮」沒開：每週四休。"])
+        XCTAssertEqual(closedNotes(t, closed: shut), ["第 3 天 12/3（四）「景福宮」不開：每週四休。"])
         XCTAssertNil(swapDays(&t, 3, 4))
         XCTAssertEqual(closedNotes(t, closed: shut), [], "換到第 4 天就沒事了")
         XCTAssertNil(swapDays(&t, 3, 4))
@@ -508,7 +508,7 @@ final class ClosedTests: XCTestCase {
         var t: Trip = closedTrip()
         closedPut(&t, 2, .am, closedStop("x1", "那家店"))
         closedPut(&t, 2, .pm, closedStop("x2", "另一家"))
-        XCTAssertTrue(shareText(t).contains("這 2 站都還沒看過官網"), shareText(t))
+        XCTAssertTrue(shareText(t).contains("這 2 站的資料都還沒查過官網"), shareText(t))
         for p in PLACES { closedPut(&t, 3, .am, planToStop(p, "測試")) }
         var seen: Int = 0
         for p in PLACES {
@@ -518,9 +518,9 @@ final class ClosedTests: XCTestCase {
         let text: String = shareText(t)
         let all: Int = PLACES.count + 2
         if seen == 0 {
-            XCTAssertTrue(text.contains("這 \(all) 站都還沒看過官網"), text)
+            XCTAssertTrue(text.contains("這 \(all) 站的資料都還沒查過官網"), text)
         } else {
-            XCTAssertTrue(text.contains("有 \(seen) 站看過官網，\(all - seen) 站沒有"), text)
+            XCTAssertTrue(text.contains("，\(seen) 站的資料查過官網，\(all - seen) 站還沒"), text)
         }
         XCTAssertFalse(shareText(closedTrip()).contains("官網"), "一站都沒有就不講")
     }

@@ -108,7 +108,7 @@ final class CheckedTests: XCTestCase {
         XCTAssertEqual(partClosedWhy("p4c", "2026-12-12", .eve), "15:00 就關了")
         XCTAssertNil(partClosedWhy("p4c", "2026-12-13", .eve), "週日整天休，看 closedWhy")
         XCTAssertEqual(partClosedWhy("p2", "2026-12-07", .eve), "紅區只開 10:00 到 17:00")
-        XCTAssertEqual(partClosedWhy("p0", "2026-12-07", .eve), "這個時間沒開")
+        XCTAssertEqual(partClosedWhy("p0", "2026-12-07", .eve), "這個時間不開")
         XCTAssertNotNil(partClosedWhy("p6", "2026-12-08", .eve))
         XCTAssertEqual(partClosedWhy("p5a", "2026-12-07", .eve), "19:00 就關了")
         XCTAssertEqual(partClosedWhy("p44", "2026-12-08", .eve), "17:30 就關了")
@@ -158,7 +158,7 @@ final class CheckedTests: XCTestCase {
         t.start = "2026-12-06"
         XCTAssertTrue(closedNotes(t).contains("第 1 天 12/6（日）「鍾路蔘雞湯」休息：每週日休。"), "\(closedNotes(t))")
         XCTAssertTrue(closedNotes(t).contains { (s: String) -> Bool in s.contains("「韓國之家韓定食」休息") })
-        XCTAssertTrue(closedNotes(t).allSatisfy { (s: String) -> Bool in !s.contains("」沒開") })
+        XCTAssertTrue(closedNotes(t).allSatisfy { (s: String) -> Bool in !s.contains("」不開") })
     }
 
     func test換一個_附近_排回這趟_避開不開的時段() throws {
@@ -211,7 +211,7 @@ final class CheckedTests: XCTestCase {
         let notes: [String] = closedNotes(t)
         XCTAssertEqual(notes, ["第 1 天 2/1（一）「N 首爾塔」：官網寫 2027 年 1 到 3 月展望台限制使用，哪天重開還沒說。"])
         XCTAssertEqual(closedLines(t).count, 1)
-        XCTAssertFalse(closedLines(t).joined().contains("那天沒開"))
+        XCTAssertFalse(closedLines(t).joined().contains("那天不開"))
     }
 
     func test南大門市場不擋_戰爭紀念館連假隔天休_韓國之家假日不猜() {
@@ -335,9 +335,9 @@ final class CheckedTests: XCTestCase {
         }
         XCTAssertEqual(try text("2026-12-05"), "開始賣了")
         XCTAssertEqual(try text("2026-12-07"), "開始賣了")
-        XCTAssertEqual(try text("2026-12-08"), "網路賣到 12/7，今天 9:00 起在那邊賣（當地時間）")
+        XCTAssertEqual(try text("2026-12-08"), "網路賣到 12/7，今天 9:00 起在售票口賣（當地時間）")
         let b: BookInfo = try XCTUnwrap(factOf("p6")?.book)
-        XCTAssertEqual(bookOnlineText(b, "2026-12-08", "2026-12-01"), "網路賣到 12/7，當天 9:00 起在那邊賣（當地時間）")
+        XCTAssertEqual(bookOnlineText(b, "2026-12-08", "2026-12-01"), "網路賣到 12/7，去的那天 9:00 起在售票口賣（當地時間）")
         XCTAssertNil(bookOnlineText(BookInfo(how: "官網"), "2026-12-08", "2026-12-01"))
     }
 

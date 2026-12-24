@@ -191,7 +191,7 @@ struct StayPickSheet: View {
         let spot: AddFound? = paste.spot(n)
         let hits: [AddPlaceHit] = lookup.hits
         let listed: Bool = found != nil || spot != nil || !hits.isEmpty
-        let check: String = pack ? "位置還沒查過。選好之後，看一下那一帶對不對。" : "位置還沒查過。選好之後，看一下地圖對不對。"
+        let check: String = pack ? "位置還沒查過對不對。選好之後，看一下那一帶。" : "位置還沒查過對不對。選好之後，看一下地圖。"
         DomySection(listed ? "是這裡嗎？" : nil, footer: listed ? check : nil) {
             if let found {
                 DomyListRow(meta: found.kr.isEmpty ? "Apple 地圖查到的" : found.kr, title: found.name) {

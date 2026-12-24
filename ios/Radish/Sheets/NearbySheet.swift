@@ -107,7 +107,7 @@ struct NearbySheet: View {
     /// 「排進今天下午」；不是今天就寫第幾天；整天在路上、能排的時段都過了、能排的時段它都不開，就不能按
     private func addTitle(_ trip: Trip, _ part: Part?, _ left: Bool) -> String {
         guard let part else {
-            if left { return "能排的時間它都沒開" }
+            if left { return "能排的時間它都不開" }
             return dayOnRoad(trip, day) ? "這天都在路上" : "能排的時間都過了"
         }
         return "排進\(dayWord)\(PART[need: part])"
@@ -150,7 +150,7 @@ struct NearbySheet: View {
     private var emptyState: some View {
         DomyEmptyState(
             icon: IconPaths.sprout, title: "附近沒有別的可以排",
-            message: "離這裡 \(Int(NEARBY_MAX_KM)) 公里內（估），app 裡有的地方都排進這趟了，或這天沒開，或你說過不排。",
+            message: "離這裡 \(Int(NEARBY_MAX_KM)) 公里內（估），app 裡有的地方都排進這趟了，或這天不開，或你說過不排。",
             actionTitle: "叫 AI 幫忙找"
         ) {
             goAsk()

@@ -164,7 +164,7 @@ func dropMovedBooks(_ d: inout AppState, _ old: Trip, _ next: Trip) -> String {
         names.append(x.it.n)
     }
     if names.isEmpty { return "" }
-    return "\(replanNames(names))不在原本那天了。「訂好了」的勾拿掉了，記得去改訂的日期。"
+    return "\(replanNames(names))不在原本那天了。「訂好了」的勾拿掉了，記得把訂的日期也改掉。"
 }
 
 /// 把 replanTrip 排好的 next 換上去。old 裡該留著、但 next 放不下的站，連照片、那一句、位置、連結整站放進下次再來。

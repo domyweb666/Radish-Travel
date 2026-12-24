@@ -126,7 +126,7 @@ func bookOnlineSay(
     guard today <= visit, let text = b.onsiteAt, let minutes = bookMinutes(text) else { return line }
     if visit == today, let clock = at, clock >= minutes {
         if last.contains(where: { (x: String) -> Bool in lastShowPassed(x, clock) }) { return line }
-        return "\(line)；那邊 \(bookClock(minutes)) 開始賣票，還有沒有要到那邊問"
+        return "\(line)；售票口 \(bookClock(minutes)) 開始賣票，還有沒有票要到售票口問"
     }
     let when: String
     if visit == today {
@@ -136,5 +136,5 @@ func bookOnlineSay(
     } else {
         when = "去的那天"
     }
-    return "\(line)；\(when)當地 \(bookClock(minutes)) 那邊也賣票"
+    return "\(line)；\(when)當地 \(bookClock(minutes)) 售票口也賣票"
 }

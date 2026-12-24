@@ -11,11 +11,11 @@ import SwiftUI
 let AI_SENDS: [String] = [
     "這趟的行程：在哪個城市、日期、每天排的站、拔過哪幾站、幾個人、住哪一帶、這趟有什麼不一樣（例如帶長輩）。旅行的時候，還有今天第幾天、現在幾點",
     "你在看哪一天、哪一站",
-    "「平常的我」裡的習慣，包括過敏、不吃的、身體上要避開的、喜歡住哪種地方、想花多少錢、你自己打的那一格",
+    "「平常的我」裡的習慣，包括過敏、不吃的、身體上要避開的、想住哪種、想花多少錢、你在「其他想做的」打的字",
     "你跟 AI 前面說過的話，最多 8 則",
     "請 AI 看某一天的路線時：那天每一站大概在地圖上的哪裡、每一段怎麼走",
 ]
-let AI_NOT_SENT: String = "不會送：手機的定位、名字、聯絡方式、照片。"
+let AI_NOT_SENT: String = "不會送：手機的定位、名字、聯絡方式、你存在旅行裡的照片。你自己附在問題裡的圖會送。"
 
 /// 幾點說的：兩分鐘內寫「剛剛」，今天寫幾點幾分，更早的加日期
 private func talkWhen(_ at: Double) -> String {
@@ -108,7 +108,7 @@ func talkTag(_ m: ChatMsg) -> String? {
 /// 要確認的那一則回的字只是「要你點頭」：小標已經寫了，不再顯示（5-5：不用文字補介面）
 private func talkBodyHidden(_ m: ChatMsg) -> Bool {
     if (m.ask ?? []).isEmpty { return false }
-    return m.t == NEED_CONFIRM || m.t == NEED_CONFIRM_OLD
+    return m.t == NEED_CONFIRM || NEED_CONFIRM_OLD.contains(m.t)
 }
 
 /// 確認卡：這幾樣要按「套用」才改。按之前先列出會動哪幾站（決定 9）；按過了卡留著，寫結果

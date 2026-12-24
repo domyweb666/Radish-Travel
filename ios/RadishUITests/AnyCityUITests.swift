@@ -299,9 +299,9 @@ final class AnyCityUITests: SceneUITestCase {
         scan("自己加一站")
         closeSheet("add-name")
 
-        for part in ["檢查這趟", "須知", "代購", "花費"] {
+        for part in ["檢查這趟", "須知", "幫買", "花費"] {
             openGuide(part)
-            scan("旅程須知-\(part)", drags: part == "代購" ? 0 : 2)
+            scan("旅程須知-\(part)", drags: part == "幫買" ? 0 : 2)
             // 下一段的按鈕在最上面，捲回去才點得到
             for _ in 0..<4 { drag(0.3, 0.8) }
         }

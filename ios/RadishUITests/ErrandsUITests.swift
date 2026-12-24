@@ -129,7 +129,7 @@ final class ErrandsUITests: RadishUITestCase {
 
     func test01加一樣_勾買到_復原() {
         openScene("plan")
-        openGuide("代購")
+        openGuide("幫買")
         // 空的時候就是加一樣那張卡，只有買什麼、誰託的
         see("errand-what")
         pause()

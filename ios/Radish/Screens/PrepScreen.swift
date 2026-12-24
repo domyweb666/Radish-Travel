@@ -8,7 +8,9 @@ import SwiftUI
 /// 列上只放短的：二手資料 2026/11/14，或是未核對。日期帶年份，跟一站頁的 factLabel 同一種寫法
 func prepFactShort(_ f: Fact) -> String {
     if f.checked.isEmpty { return "還沒查過" }
-    return "\(statusWord(f.status)) \(factYearDay(f.checked))"
+    let day: String = factYearDay(f.checked)
+    if f.status == "二手核對" { return "\(day) 在別的網站查到的" }
+    return "\(statusWord(f.status)) \(day)"
 }
 
 /// 還沒核對的那幾條共用的一句，放在段落標題下面第一行

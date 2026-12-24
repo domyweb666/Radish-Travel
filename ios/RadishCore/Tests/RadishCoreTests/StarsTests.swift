@@ -224,8 +224,8 @@ final class StarsTests: XCTestCase {
         XCTAssertEqual(starMarks(9), "★★★")
         XCTAssertTrue(starSpoken(2).contains("估"))
         XCTAssertTrue(STAR_NOTE.contains("估"))
-        // 卡上的小標講明是很多人去、是估的（R22）
-        XCTAssertEqual(starTag(2), "很多人去 ★★☆（估）")
-        XCTAssertTrue(starSpoken(1).contains("很多人去"))
+        // 卡上的小標講明是想去的人、是估的（R22）
+        XCTAssertEqual(starTag(2), "想去的人 ★★☆（估）")
+        XCTAssertTrue(starSpoken(1).contains("想去的人"))
     }
 }

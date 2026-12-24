@@ -336,7 +336,7 @@ func partClosedWhy(
     }
     if let a = opensAt { return closedAt == nil ? "還沒開，\(clockText(a)) 才開" : "休息，\(clockText(a)) 再開" }
     if let b = closedAt { return "\(clockText(b)) 就關了" }
-    return "這個時間沒開"
+    return "這個時間不開"
 }
 
 func partClosedWhy(_ id: String, _ iso: String, _ part: Part) -> String? {
@@ -392,11 +392,11 @@ func nthText(_ nth: [NthDay]) -> String {
     return list.joined(separator: "、") + " 月" + names.joined(separator: "、")
 }
 
-/// 核對到哪裡，短的：「看過官方頁 2026/11/25」「二手資料 2026/11/25」「未核對」。帶年份，跨年才不會看錯
+/// 核對到哪裡，短的：「看過官方頁 2026/11/25」「2026/11/25 在別的網站查到的」「還沒查過」。帶年份，跨年才不會看錯
 func factLabel(_ f: PlaceFact?) -> String {
     guard let x = f, x.status != FactStatus.none else { return "還沒查過" }
     let ymd: String = factYearDay(x.checked)
-    return x.status == FactStatus.official ? "看過官網 \(ymd)" : "別的網站寫的 \(ymd)"
+    return x.status == FactStatus.official ? "看過官網 \(ymd)" : "\(ymd) 在別的網站查到的"
 }
 
 /// 資料裡的核對狀態換成畫面上的說法。資料裡的值不動，程式會拿來比對

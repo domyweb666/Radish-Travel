@@ -195,7 +195,7 @@ struct StopTodayBlock: View {
                 StopRouteButtons(it: it, onDriver: onDriver)
             }
             if eats && !allergy.isEmpty && trip.hasPack {
-                DomyButton("給店員看過敏卡", variant: .secondary, size: .compact, fullWidth: true, action: onAllergy)
+                DomyButton("過敏卡", variant: .secondary, size: .compact, fullWidth: true, action: onAllergy)
                     .accessibilityIdentifier("stop-allergy")
             }
             DomyButton(

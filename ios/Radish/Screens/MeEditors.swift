@@ -564,7 +564,7 @@ private struct MeImportSheet: View {
             DomyTextField(
                 "備份內容",
                 text: $backup,
-                helper: "把之前複製的備份整段貼進來。手機裡現在的旅行和設定，會換成備份裡的。換之前會先留一份。",
+                helper: "把之前複製的備份整段貼進來。手機裡現在的旅行、下次再來、設定、跟 AI 說過的話，都會換成備份裡的。換之前會先留一份。",
                 error: importErr,
                 multiline: true
             )
@@ -614,7 +614,7 @@ private struct MeResetSheet: View {
 
     var body: some View {
         SheetScaffold("全部清掉？", onClose: close) {
-            DomyText("旅行、下次再來、設定、跟 AI 說過的話、你同意送給 AI 的事，全部會刪掉。刪掉就救不回來。", .body)
+            DomyText("旅行、下次再來、設定、跟 AI 說過的話、你按過的「同意送給 AI」，全部會從手機刪掉。刪掉就救不回來。", .body)
             DomyText("你填的 Claude API 金鑰、跟電腦的連線，也會從這支手機刪掉。要用，就再填一次、再連一次。", .body)
             DomyText("想留著行程和照片，先回上一頁，按「存一份備份檔」。備份檔裡沒有金鑰，也沒有電腦連線。", .body)
             DomyText("照片檔不會刪，還留在手機裡，之後換回備份看得到。要連照片一起刪，就把 app 刪掉。", .footnote, tone: .secondary)
@@ -928,13 +928,13 @@ private struct MeBridgeSheet: View {
             } catch let e as AskError {
                 checking = false
                 if case .badKey = e {
-                    err = "密碼對不上。電腦上的轉接程式重開過，密碼就會換，要重新掃一次。"
+                    err = "密碼對不上。電腦上的程式重開過，密碼就會換，要重新掃一次。"
                 } else {
-                    err = "連上了但回得怪怪的（\(e.description)）。看一下電腦上的轉接程式有沒有在跑。"
+                    err = "連上了但回得怪怪的（\(e.description)）。看一下電腦上的程式有沒有在跑。"
                 }
             } catch {
                 checking = false
-                err = "連不到電腦。看看手機跟電腦有沒有連同一個 Wi-Fi、轉接程式有沒有在跑、iPhone 設定裡蘿蔔旅行的「區域網路」有沒有打開。"
+                err = "連不到電腦。看看手機跟電腦有沒有連同一個 Wi-Fi、電腦上的程式有沒有在跑、iPhone 設定裡蘿蔔旅行的「區域網路」有沒有打開。"
             }
         }
     }

@@ -53,10 +53,10 @@ private let TWEAK_WORDS: [(word: String, tweak: Tweak)] = [
     (word: "長輩", tweak: .elder), (word: "輕鬆", tweak: .easy), (word: "省", tweak: .save), (word: "慶祝", tweak: .treat),
 ]
 
-/// 要確認的改動，本機指令回話時講的那一句。卡上的小標已經寫「要你點頭才改」，畫面上不重複顯示這句（改版研究 5-5：不用文字補介面）
-let NEED_CONFIRM: String = "要你點頭才改。"
-/// 舊存檔裡要確認的那一則回的字（2026-12 以前），畫面上一樣不顯示
-let NEED_CONFIRM_OLD: String = "這個要你點頭：下面那張卡按「套用」才會改。"
+/// 要確認的改動，本機指令回話時講的那一句。卡上的小標已經寫「你同意才改」，畫面上不重複顯示這句（改版研究 5-5：不用文字補介面）
+let NEED_CONFIRM: String = "你同意才改。"
+/// 舊存檔裡要確認的那一則回的字，畫面上一樣不顯示。改了 NEED_CONFIRM 就把舊的加進來，不能刪
+let NEED_CONFIRM_OLD: [String] = ["這個要你點頭：下面那張卡按「套用」才會改。", "要你點頭才改。"]
 let AI_HINTS: [String] = ["第 2 天上午下午交換", "第 3 天輕鬆一點", "多排一點咖啡廳", "有一天想整天逛街", "下雨天可以去哪"]
 
 /// 旅途中說要整趟重排時回的話
@@ -666,7 +666,7 @@ private func chatApplyOne(_ t: inout Trip, _ seeds: inout [Seed], _ o: [String: 
                 changes.append("第 \(chatText(o["a"])) 天和第 \(chatText(o["b"])) 天整天交換")
             }
         } else {
-            err = "這兩天沒有一樣的時間可以換"
+            err = "這兩天沒有可以交換的時間"
         }
     } else if op == "remove" {
         var it: Stop? = nil
@@ -854,7 +854,7 @@ func applyOps(
             continue
         }
         if level == .confirm && !confirmed {
-            notes.append("\(opLine(t, o))：要你確認才改")
+            notes.append("\(opLine(t, o))：你同意才改")
             continue
         }
         if let stop = chatFrozen(t, o, now) {
@@ -1238,7 +1238,7 @@ func aiPrompt(
         return stopLocked(x.it) && x.it.status != .pulled ? "[\(x.it.id)] \(x.it.n)" : nil
     }
     if !locked.isEmpty {
-        mid += "\n使用者說過不要動這幾站：\(locked.joined(separator: "、"))。不能移、換、拿掉它，它在的時段和那一天也不能整個對調。使用者要動它，請他先到那一站把「重排時不要動它」關掉。"
+        mid += "\n使用者說過不要動這幾站：\(locked.joined(separator: "、"))。不能移、換、拿掉它，它在的時段和那一天也不能整個對調。使用者要動它，請他先到那一站把「重新排時不動它」關掉。"
     }
     if tripHasStayStop(trip) {
         mid += "\n行程裡寫「\(STAY_WORD)」的站是他的住處或旅館，叫什麼、在哪沒有給你。reply 裡照樣叫它「\(STAY_WORD)」。"
@@ -1904,14 +1904,14 @@ private func phoneNext(_ t: Trip, _ base: Settings, _ now: TripNow?) -> String {
 private func phoneNearby(_ t: Trip, _ base: Settings, _ day: Int) -> String {
     if day < 1 || day > t.days { return "這趟只有 \(t.days) 天。" }
     let names: [String] = nearbyPool(t, day, tripSettings(base, t.tweaks))
-    if names.isEmpty { return "第 \(day) 天那附近，資料裡沒有小地方可以再排了。" }
+    if names.isEmpty { return "第 \(day) 天去的地方附近，資料裡沒有小地方可以再排了。" }
     let quoted: [String] = names.map { (n: String) -> String in "「\(n)」" }
     let unsure: [String] = names.filter { (n: String) -> Bool in
         let p: Place? = placesOf(t).first { (q: Place) -> Bool in q.n == n }
         guard let hit = p else { return true }
         return !talkChecked(hit.id)
     }
-    let head: String = "第 \(day) 天那附近還沒排的：\(quoted.joined(separator: "、"))。這是照在哪一區挑的，沒有照遠近排"
+    let head: String = "第 \(day) 天去的地方附近還沒排的：\(quoted.joined(separator: "、"))。這是照在哪一區挑的，沒有照遠近排"
     if unsure.isEmpty { return head + "。" }
     if unsure.count == names.count { return head + "，資料也還沒查過。" }
     let rest: [String] = unsure.map { (n: String) -> String in "「\(n)」" }
@@ -1958,7 +1958,7 @@ private func phoneVisited(_ t: Trip) -> String {
         (x: Found) -> String in "「\(talkBare(x.it.n))」"
     }
     if pulled.isEmpty { return "這趟還沒有拔起來的站。" }
-    return "這趟拔起來的有 \(pulled.count) 個：\(pulled.joined(separator: "、"))。有去過但沒按到的，點那一站可以補。"
+    return "這趟拔起來的有 \(pulled.count) 個：\(pulled.joined(separator: "、"))。去過但忘了按的，點那一站可以補。"
 }
 
 private func phoneSeeds(_ seeds: [Seed]) -> String {

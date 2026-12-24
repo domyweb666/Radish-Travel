@@ -122,15 +122,15 @@ final class FactsDataTests: XCTestCase {
         func text(_ id: String) -> String {
             return CHECKLIST.first { (r: CheckItem) -> Bool in r.id == id }?.text ?? ""
         }
-        XCTAssertEqual(text("c5"), "買好 eSIM 或網卡")
-        XCTAssertEqual(text("c6"), "保好旅遊險")
+        XCTAssertEqual(text("c5"), "買好上網用的 eSIM 或網卡")
+        XCTAssertEqual(text("c6"), "買好旅遊險")
         for word in ["氣候同行卡", "T-money", "現金"] {
             XCTAssertTrue(text("c8").contains(word), "交通卡那條沒講\(word)：\(text("c8"))")
         }
         for word in ["在台灣先註冊", "KakaoTalk"] {
             XCTAssertTrue(text("c14").contains(word), "Kakao T 那條沒講\(word)：\(text("c14"))")
         }
-        XCTAssertTrue(text("c3").hasPrefix("看一下護照到期日"), text("c3"))
+        XCTAssertTrue(text("c3").hasPrefix("看護照哪天到期"), text("c3"))
     }
 
     func test緊急電話_每一條都拆得出號碼() {

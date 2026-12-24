@@ -293,7 +293,7 @@ struct AskScreen: View {
         if let code = m.failed {
             let fail: TalkFail = talkFailOf(code)
             VStack(alignment: .trailing, spacing: T.Space.s1) {
-                DomyText("這句沒有收到回答，行程沒有動。", .footnote, tone: .secondary, align: .trailing)
+                DomyText("這句沒有收到回覆，行程沒有變。", .footnote, tone: .secondary, align: .trailing)
                 if let why = talkFailWhy(fail, bridge: store.aiDest?.kind == AIKind.bridge) {
                     DomyText(why, .footnote, tone: .secondary, align: .trailing)
                         .accessibilityIdentifier("chat-fail-why-\(index)")

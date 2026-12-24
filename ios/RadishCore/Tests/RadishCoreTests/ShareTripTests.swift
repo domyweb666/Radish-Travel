@@ -221,7 +221,7 @@ final class ShareTripTests: XCTestCase {
         for i in t.slots.indices { t.slots[i].items = [] }
         XCTAssertFalse(sharePlanText(plan(t)).contains("官網"), "一站都沒有就不講")
         t.slots[1].items = [shareStop("m1", "那家店"), shareStop("m9", "秘密旅館")]
-        XCTAssertTrue(sharePlanText(plan(t)).contains("這 1 站都還沒看過官網"))
+        XCTAssertTrue(sharePlanText(plan(t)).contains("這 1 站的資料都還沒查過官網"))
     }
 
     func test文字版_貼得回來() {

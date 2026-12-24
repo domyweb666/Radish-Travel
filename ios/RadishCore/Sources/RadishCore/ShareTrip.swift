@@ -367,11 +367,11 @@ private func shareTextTail(_ p: SharePlan) -> String {
     let yes: Int = seen.filter { (b: Bool) -> Bool in b }.count
     var out: String = "蘿蔔旅行排的。"
     if all > 0 && yes == 0 {
-        out += "這 \(all) 站都還沒看過官網，"
+        out += "這 \(all) 站的資料都還沒查過官網。"
     } else if all > 0 && yes == all {
-        out += "這 \(all) 站都看過官網，"
+        out += "這 \(all) 站的資料都查過官網。"
     } else if all > 0 {
-        out += "這 \(all) 站裡有 \(yes) 站看過官網，\(all - yes) 站沒有，"
+        out += "這 \(all) 站裡，\(yes) 站的資料查過官網，\(all - yes) 站還沒。"
     }
     return "（" + out + "看完跟我說哪天想改。）"
 }

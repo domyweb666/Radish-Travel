@@ -29,7 +29,7 @@ struct ShareTripSheet: View {
                     }
                     .accessibilityIdentifier("share-file")
                     ShareWayRow(
-                        "大字版，可以列印", note: busy ? "處理中…" : "給爸媽看的 A4 紙，每天換一張新的", disabled: busy
+                        "大字版，可以列印", note: busy ? "處理中…" : "給爸媽看的 A4，每一天從新的一頁開始", disabled: busy
                     ) {
                         sendBig(trip)
                     }

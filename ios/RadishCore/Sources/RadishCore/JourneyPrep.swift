@@ -105,10 +105,10 @@ private func cardStep(_ start: String, _ today: String, _ c: SeoulChecked) -> Pr
     if cardMode(start, c) == .retry {
         let day: String = open ? "現在" : stepDay(from, today)
         return PrepStep(
-            id: CARD_ID, title: "填電子入境卡", when: "\(day)再上網試一次，還不能填就填紙的", on: open ? today : from)
+            id: CARD_ID, title: "填電子入境卡", when: "\(day)再上網試一次，還不能填就填紙本", on: open ? today : from)
     }
     if open {
-        return PrepStep(id: CARD_ID, title: "填電子入境卡", when: "現在可以填，到之前填好", on: today)
+        return PrepStep(id: CARD_ID, title: "填電子入境卡", when: "現在可以填，到韓國之前填好", on: today)
     }
     return PrepStep(id: CARD_ID, title: "填電子入境卡", when: "\(stepDay(from, today))填就來得及", on: from)
 }
@@ -173,12 +173,12 @@ func cardDueLine(
     let end: String = cardPauseEnd(c) ?? ""
     switch cardMode(trip.start, c) {
     case .paper:
-        return "電子入境卡的官網說要修到 \(end)。在飛機上或到了之後，填紙的就好。"
+        return "電子入境卡的官網說維修到 \(end)。在飛機上或到了之後，填紙本就好。"
     case .retry:
         if checks[CARD_ID] == true { return nil }
-        return "電子入境卡 \(end)後再上網試一次。還不能填，就在飛機上或到了之後填紙的。"
+        return "電子入境卡 \(end)後再上網試一次。還不能填，就在飛機上或到了之後填紙本。"
     case .online:
-        return checks[CARD_ID] == true ? nil : "電子入境卡還沒打勾，到之前要上網填好。"
+        return checks[CARD_ID] == true ? nil : "電子入境卡還沒打勾，到韓國之前要上網填好。"
     }
 }
 
@@ -225,7 +225,7 @@ func arrivalReady(
     return out
 }
 
-/// 最後一天那張卡的行李那一行：「收行李時看一眼：轉接頭、常用藥。行動電源要手提，不能託運。」
+/// 最後一天那張卡的行李那一行：「收行李時看一眼：轉接頭、常用藥。行動電源要自己帶上飛機，不能放進交給航空公司的行李。」
 /// 只講打了勾（帶來了）的。不是最後一天、都沒勾是 nil
 func homeBagLine(
     _ trip: Trip, _ checks: [String: Bool], _ phase: Phase?, _ c: SeoulChecked = SeoulChecked.shared,
@@ -237,7 +237,7 @@ func homeBagLine(
         .map { (x: SuitcaseItem) -> String in x.name }
     var line: String = names.isEmpty ? "" : "收行李時看一眼：\(names.joined(separator: "、"))。"
     if packed.contains(where: { (x: SuitcaseItem) -> Bool in x.id == POWER_BANK_ID }) {
-        line += "行動電源要隨身帶，不能放大行李箱。"
+        line += "行動電源要自己帶上飛機，不能放進交給航空公司的行李。"
     }
     return line.isEmpty ? nil : line
 }

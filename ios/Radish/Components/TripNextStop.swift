@@ -1,7 +1,7 @@
 // 旅途中的「下一站」卡：只放在今日分頁（多米 2026-12-15 決定 2；這趟分頁改成清單那一列掛小標「下一站」）。
 // 2026-12-15 從 Screens/TripScreenParts.swift 搬過來。挑哪一站問 Now.swift 的 nextStopId：照現在幾點挑，時段已經過了的站不當下一站，
 // 收成卡下面一行「上午排的 1 站還沒標去過」，點了才展開。卡最上面多一列剛去過的那一站；
-// 今天開放、要先訂那兩行有上限（快關了或有最後入場才寫開放；還沒標訂好才寫要先訂），拔起來才留在第一屏。
+// 今天開放、要先訂那兩行有上限（快關了或有最後入場才寫開放；還沒標成訂好才寫要先訂），拔起來才留在第一屏。
 // 對應 mobile/src/screens/TripScreen.tsx 裡的 NextStop。
 import SwiftUI
 
@@ -84,7 +84,7 @@ struct TripNextStop: View {
                     nextStop(next, all)
                 } else if all.isEmpty && dayOnRoad(trip, day) {
                     DomyText("今天都在路上", .title2)
-                    DomyText("還沒到和離開以後，都不排東西。", .body, tone: .secondary)
+                    DomyText("到之前、離開之後，都不排東西。", .body, tone: .secondary)
                 } else if all.isEmpty {
                     // 一站都沒排，沒有東西可以拔，不能說都拔完了
                     DomyText("今天沒有排站", .title2)
@@ -252,7 +252,7 @@ struct TripNextStop: View {
         }
     }
 
-    /// 要先訂、還沒標訂好才畫：一句狀況（有網路票賣到哪天就接在後面），右邊小字鈕「標訂好」。
+    /// 要先訂、還沒標成訂好才畫：一句狀況（有網路票賣到哪天就接在後面），右邊小字鈕「標訂好」。
     /// 標訂好走 store.markBooked，提示條上能復原。標了之後同一個位置換成票券圖示和「訂好了」（2026-12-21）
     @ViewBuilder
     private func bookLine(_ it: Stop) -> some View {
@@ -289,7 +289,7 @@ struct TripNextStop: View {
     }
 
     private func bookText(_ it: Stop) -> String {
-        let head: String = "要先訂，還沒標訂好"
+        let head: String = "要先訂，還沒標成訂好"
         // 過了現場起賣的時間，那句要換
         let minute: Int? = store.phase.map { (p: Phase) -> Int in clockAt(chatClock(p, at ?? Date())) }
         let last: [String] = dayOpen(it.id, dayISO)?.last ?? []

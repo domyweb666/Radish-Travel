@@ -306,7 +306,7 @@ struct TripSettingsSheet: View {
     /// 改了到離時間、不重排的話會怎樣
     private func endsText(_ moved: [String]) -> String {
         if moved.isEmpty {
-            return "你改了到和離開的時間。存起來，只會改第一天和最後一天哪些時間在路上。排好的站都不會動。"
+            return "你改了到和離開的時間。只存起來，只會改第一天和最後一天哪些時間在路上。排好的站都不會動。"
         }
         return "你改了到和離開的時間。只存起來，第一天、最後一天有些時間會變成在路上，不能排站。排在那裡的\(quoted(moved))會放到下次再來，其他站不動。存完可以復原。"
     }

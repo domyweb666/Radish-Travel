@@ -78,7 +78,7 @@ final class JourneyPrepUITests: SceneUITestCase {
         openScene("ready-last")
         openTab("today")
         let line: String = see("today-home-bag").label
-        XCTAssertTrue(line.contains("行動電源要隨身帶"), line)
+        XCTAssertTrue(line.contains("行動電源要自己帶上飛機"), line)
         pause()
         shot("最後一天-今日")
     }

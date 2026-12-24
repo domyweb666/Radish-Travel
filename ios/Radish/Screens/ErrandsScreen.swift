@@ -43,7 +43,7 @@ struct ErrandsScreen: View {
         if embedded {
             inner
         } else {
-            Screen("代購") {
+            Screen("幫買") {
                 inner
             }
         }
@@ -92,7 +92,7 @@ struct ErrandsScreen: View {
             DomyText("加一樣", .headline)
                 .accessibilityAddTraits(.isHeader)
             ErrandFields(draft: $draft, names: names, tag: "errand", full: false, onSubmit: { add() })
-            DomyButton("加進代購", disabled: draftBlank(draft), fullWidth: true) {
+            DomyButton("加進幫買清單", disabled: draftBlank(draft), fullWidth: true) {
                 add()
             }
             .accessibilityIdentifier("errand-add")
@@ -131,7 +131,7 @@ struct ErrandsScreen: View {
             guard var trip = d.trip else { return nil }
             guard let added = addErrand(&trip, x.who, x.what, x.qty, x.note) else { return nil }
             d.trip = trip
-            return "「\(added.what)」加進代購了。"
+            return "「\(added.what)」加進幫買清單了。"
         }
         // 同一個人常常託好幾樣：誰託的留著，其他清掉
         draft = ErrandDraft(who: x.who, what: "", qty: 1, note: "")

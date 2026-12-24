@@ -165,7 +165,7 @@ final class JourneyPrepTests: XCTestCase {
         XCTAssertEqual(early.last?.when, "12/20（日）填就來得及")
         XCTAssertEqual(early.first?.id, "c3")
         let open: [PrepStep] = steps(t, [:], "2026-12-20")
-        XCTAssertEqual(open.first, PrepStep(id: "c1", title: "填電子入境卡", when: "現在可以填，到之前填好", on: "2026-12-20"))
+        XCTAssertEqual(open.first, PrepStep(id: "c1", title: "填電子入境卡", when: "現在可以填，到韓國之前填好", on: "2026-12-20"))
         XCTAssertEqual(steps(t, [:], "2026-12-21").first?.id, "c1")
     }
 
@@ -187,7 +187,7 @@ final class JourneyPrepTests: XCTestCase {
         XCTAssertNil(prepTodayStep(steps(t, rest, "2026-12-19"), "2026-12-19"), "還不能填，今天沒有要做的")
         let card: PrepStep = try XCTUnwrap(prepTodayStep(steps(t, rest, "2026-12-20"), "2026-12-20"))
         XCTAssertEqual(card.id, "c1")
-        XCTAssertEqual(prepTodayLine(t, card), "接下來：填電子入境卡，現在可以填，到之前填好。")
+        XCTAssertEqual(prepTodayLine(t, card), "接下來：填電子入境卡，現在可以填，到韓國之前填好。")
         // 還有別的：可以填之前挑沒有日期的第一件，可以填了入境卡排前面
         XCTAssertEqual(prepTodayStep(steps(t, [:], "2026-12-19"), "2026-12-19")?.id, "c3")
         XCTAssertEqual(prepTodayStep(steps(t, [:], "2026-12-20"), "2026-12-20")?.id, "c1")
@@ -196,7 +196,7 @@ final class JourneyPrepTests: XCTestCase {
     func test前一天才提入境卡_打勾了就不提() {
         let t: Trip = jTrip([])
         XCTAssertNil(cardDueLine(t, [:], "2026-12-20", calm), "這天是提醒在講")
-        XCTAssertEqual(cardDueLine(t, [:], "2026-12-21", calm), "電子入境卡還沒打勾，到之前要上網填好。")
+        XCTAssertEqual(cardDueLine(t, [:], "2026-12-21", calm), "電子入境卡還沒打勾，到韓國之前要上網填好。")
         XCTAssertNil(cardDueLine(t, ["c1": true], "2026-12-21", calm))
         XCTAssertNil(cardDueLine(t, [:], "2026-12-22", calm), "到了就不提")
     }
@@ -264,8 +264,8 @@ final class JourneyPrepTests: XCTestCase {
 
     func test最後一天的行李_只講帶來的() {
         let t: Trip = jTrip([])
-        XCTAssertEqual(homeBagLine(t, ready, phase(t, 3)), "收行李時看一眼：轉接頭、常用藥。行動電源要隨身帶，不能放大行李箱。")
-        XCTAssertEqual(homeBagLine(t, ["c9": true], phase(t, 3)), "行動電源要隨身帶，不能放大行李箱。")
+        XCTAssertEqual(homeBagLine(t, ready, phase(t, 3)), "收行李時看一眼：轉接頭、常用藥。行動電源要自己帶上飛機，不能放進交給航空公司的行李。")
+        XCTAssertEqual(homeBagLine(t, ["c9": true], phase(t, 3)), "行動電源要自己帶上飛機，不能放進交給航空公司的行李。")
         XCTAssertEqual(homeBagLine(t, ["c4": true], phase(t, 3)), "收行李時看一眼：轉接頭。")
         XCTAssertNil(homeBagLine(t, ["c4": false, "c1": true], phase(t, 3)))
     }

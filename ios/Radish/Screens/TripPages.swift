@@ -327,7 +327,7 @@ struct GuideScreen: View {
     }
 
     private let options: [(GuidePart, String)] = [
-        (GuidePart.check, "檢查這趟"), (GuidePart.notes, "須知"), (GuidePart.errands, "代購"), (GuidePart.cost, "花費"),
+        (GuidePart.check, "檢查這趟"), (GuidePart.notes, "須知"), (GuidePart.errands, "幫買"), (GuidePart.cost, "花費"),
     ]
 
     var body: some View {

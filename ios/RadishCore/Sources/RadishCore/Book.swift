@@ -237,7 +237,7 @@ func bookOnlineUntil(_ b: BookInfo, _ visit: String) -> String? {
     return addDays(visit, -n)
 }
 
-/// 網路停賣前後要講的那句：「網路賣到 12/7，當天 9:00 起現場賣（當地時間）」。沒有分的是 nil
+/// 網路停賣前後要講的那句：「網路賣到 12/7，去的那天 9:00 起在售票口賣（當地時間）」。沒有分的是 nil
 func bookOnlineText(_ b: BookInfo, _ visit: String, _ today: String) -> String? {
     guard let until = bookOnlineUntil(b, visit) else { return nil }
     var at: String? = nil
@@ -248,8 +248,8 @@ func bookOnlineText(_ b: BookInfo, _ visit: String, _ today: String) -> String? 
 private func bookOnlineLine(_ until: String, _ at: String?, _ visit: String, _ today: String) -> String {
     let line: String = "網路賣到 \(bookMonthDay(until, today))"
     guard let clock = at, today <= visit else { return line }
-    let when: String = today == visit ? "今天" : "當天"
-    return "\(line)，\(when) \(clock) 起在那邊賣（當地時間）"
+    let when: String = today == visit ? "今天" : "去的那天"
+    return "\(line)，\(when) \(clock) 起在售票口賣（當地時間）"
 }
 
 /// 開賣那一句。網路已經停賣的照資料講，不說已經開賣。吃的講訂位（bookWords）

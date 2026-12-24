@@ -166,10 +166,9 @@ func closedAtTripPart(_ start: String, _ day: Int, _ part: Part, _ id: String, _
     return parts(id, addDays(start, day - 1), part)
 }
 
-/// 不開要怎麼講：看的地方說沒開，吃的喝的說休息，其他說不開
+/// 不開要怎麼講：吃的喝的說休息，其他說不開
 func closedWord(_ c: Cat) -> String {
     switch c {
-    case .sight, .art: return "沒開"
     case .eat, .cafe: return "休息"
     default: return "不開"
     }
@@ -496,7 +495,7 @@ func restoreSeed(
     if let why = shut[toDay] {
         let placed: String = passed.isEmpty ? "「\(stop.n)」排回\(at)了" : "\(passed)「\(stop.n)」改排在\(at)"
         let others: Bool = openSlots(t, now).contains { (si: Int) -> Bool in t.slots[si].day != toDay }
-        return "\(placed)，但那天它\(word)（\(why)）" + (others ? "，能排的別天也都沒開" : "")
+        return "\(placed)，但那天它\(word)（\(why)）" + (others ? "，能排的別天也都不開" : "")
     }
     if let why = partShut[to] {
         let placed: String = passed.isEmpty ? "「\(stop.n)」排回\(at)了" : "\(passed)「\(stop.n)」改排在\(at)"

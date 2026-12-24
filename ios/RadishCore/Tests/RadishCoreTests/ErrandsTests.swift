@@ -332,7 +332,7 @@ final class ErrandsTests: XCTestCase {
         k.act(true) { (d: inout AppState) -> Void in
             said = dropPlan(&d)
         }
-        XCTAssertEqual(said, "這一版拿掉了，可以重新開一趟。代購清單的 2 樣也留著，會放進下一趟。")
+        XCTAssertEqual(said, "這一版拿掉了，可以重新開一趟。幫買清單的 2 樣也留著，會放進下一趟。")
         XCTAssertNil(k.s.trip)
         XCTAssertEqual(whats(k.s.errands), ["面膜", "泡麵"])
         startTrip(&k, "下一趟")
@@ -367,7 +367,7 @@ final class ErrandsTests: XCTestCase {
         }
         let said: String? = dropPlan(&k.s)
         XCTAssertEqual(
-            said, "這一版拿掉了，可以重新開一趟。順路清單的 1 個地方留著，會放進下一趟。代購清單的 1 樣也留著，會放進下一趟。")
+            said, "這一版拿掉了，可以重新開一趟。順路清單的 1 個地方留著，會放進下一趟。幫買清單的 1 樣也留著，會放進下一趟。")
     }
 
     /* ---------- 復原 ---------- */

@@ -25,12 +25,12 @@ let WALKS: [Walk] = [.less, .normal, .lots]
 
 /// 身體上要避開的
 let BODY_TEXT: [BodyLimit: String] = [
-    .stairs: "不爬長階梯和陡坡",
+    .stairs: "不爬長樓梯和陡坡",
     .heat: "怕熱",
     .cold: "怕冷",
 ]
 let BODY_NOTE: [BodyLimit: String] = [
-    .stairs: "坡多或階梯多的站不排。這是大概標的，只標了最明顯的幾個。",
+    .stairs: "標了「坡多或樓梯多」的站不排。只標了最明顯的幾個，沒標的也可能有坡。",
     .heat: "6 到 9 月出發，就少排一直在戶外的站。只看月份，不是天氣預報。",
     .cold: "12 到 2 月出發，就少排一直在戶外的站。只看月份，不是天氣預報。",
 ]
@@ -38,7 +38,7 @@ let BODIES: [BodyLimit] = [.stairs, .heat, .cold]
 
 /// 這趟臨時調整。note 寫的是這趟實際會改成什麼
 let TWEAK_TEXT: [Tweak: LabelText] = [
-    .elder: LabelText(name: "帶長輩", note: "少走路，不排坡多階梯多的站，不會排到最滿"),
+    .elder: LabelText(name: "帶長輩", note: "少走路，不排坡多樓梯多的站，不會排到最滿"),
     .easy: LabelText(name: "想輕鬆一點", note: "一天排得比平常少一點"),
     .save: LabelText(name: "想省一點", note: "晚餐不排精緻餐廳、少排名店。花費照便宜的旅館、一天吃喝 NT$ 1,000 來估"),
     .treat: LabelText(name: "有要慶祝的事", note: "中間挑一天，晚餐排精緻餐廳"),

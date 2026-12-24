@@ -217,12 +217,12 @@ struct PrepBefore: View {
         }
     }
 
-    /// 旅途中只寫「還沒標訂好 6 站」；出發前還有要辦的就不寫，下面列先辦哪幾件（stepList）；回來之後不寫
+    /// 旅途中只寫「還沒標成訂好 6 站」；出發前還有要辦的就不寫，下面列先辦哪幾件（stepList）；回來之後不寫
     private func summaryLeft(_ trip: Trip) -> String? {
         guard let phase = store.phase, phase != Phase.done else { return nil }
         let left: CheckLeft = checkLeft(trip, store.s.checks, today: tripToday)
         if traveling {
-            return left.stops > 0 ? "還沒標訂好 \(left.stops) 站" : "要訂的都好了"
+            return left.stops > 0 ? "還沒標成訂好 \(left.stops) 站" : "要訂的都好了"
         }
         let clear: Bool = left.stops == 0 && left.todo == 0 && left.pack == 0
         return clear ? "要訂的、要辦的都好了" : nil
@@ -338,7 +338,7 @@ struct PrepBefore: View {
     /// 過了那天的收成一行，展開才看得到那幾站。日子過了，不畫訂票頁那一段
     @ViewBuilder private func pastFold(_ past: [BookRow]) -> some View {
         DomySection {
-            PrepFoldRow("過了那天、沒標訂好的 \(past.count) 站", open: openPast, identifier: "book-past-fold") {
+            PrepFoldRow("過了那天、沒標成訂好的 \(past.count) 站", open: openPast, identifier: "book-past-fold") {
                 withAnimation(Motion.expand) {
                     openPast.toggle()
                 }
@@ -426,7 +426,7 @@ struct PrepBefore: View {
     /// 入境卡要填紙本的那段時間，換成官網的維護公告
     @ViewBuilder private func linkItem(_ r: CheckItem) -> some View {
         if pack, let link = datedURL(r.id, trip?.start), let host = bookHost(link) {
-            OutLinkRow(infoOnly(r) ? "看維護公告" : "打開官網", link: link, host: host, identifier: "check-link-\(r.id)")
+            OutLinkRow(infoOnly(r) ? "看維修公告" : "打開官網", link: link, host: host, identifier: "check-link-\(r.id)")
         }
     }
 
@@ -520,7 +520,7 @@ private struct BookCard: View {
         .buttonStyle(RowPressStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.stop.n)訂好了")
-        .accessibilityValue(marked ? "已標訂好" : "還沒標訂好")
+        .accessibilityValue(marked ? "已標成訂好" : "還沒標成訂好")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("book-mark-\(row.stop.id)")
     }

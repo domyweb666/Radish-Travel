@@ -219,7 +219,7 @@ final class ReplanDayTests: XCTestCase {
         XCTAssertEqual(said.kept, "")
         XCTAssertEqual(
             said.lost,
-            "「廣藏市場」原本那天沒有了，放進下次再來。「廣藏市場」不在原本那天了。「訂好了」的勾拿掉了，記得去改訂的日期。")
+            "「廣藏市場」原本那天沒有了，放進下次再來。「廣藏市場」不在原本那天了。「訂好了」的勾拿掉了，記得把訂的日期也改掉。")
         XCTAssertNil(findItem(next, "p9"))
         XCTAssertEqual(d.trip?.pool, ["望遠市場"], "順路清單只留得住名字，不放那裡")
         XCTAssertNil(d.checks[bookKey("p9")])
@@ -298,7 +298,7 @@ final class ReplanDayTests: XCTestCase {
         let name: String = try XCTUnwrap(findItem(t, "p10")).it.n
         XCTAssertEqual(findItem(next, "p10")?.s.day, 3)
         XCTAssertEqual(said.kept, "1 站留在原位，其他重新排過。")
-        XCTAssertEqual(said.lost, "「\(name)」不在原本那天了。「訂好了」的勾拿掉了，記得去改訂的日期。")
+        XCTAssertEqual(said.lost, "「\(name)」不在原本那天了。「訂好了」的勾拿掉了，記得把訂的日期也改掉。")
         XCTAssertEqual(d.checks, ["c1": true])
         _ = applyUndo(&d, undoSnap(before, swap: false))
         XCTAssertEqual(d.checks, before.checks)
@@ -316,7 +316,7 @@ final class ReplanDayTests: XCTestCase {
         // 只改到的時間：第 1 天下午變成在路上，那一站放到下次再來，別站的日期沒變
         var late: Trip = t
         XCTAssertTrue(reslotEnds(&late, &d.seeds, arrive: .pm, leave: t.leave).contains("廣藏市場"))
-        XCTAssertEqual(dropMovedBooks(&d, t, late), "「廣藏市場」不在原本那天了。「訂好了」的勾拿掉了，記得去改訂的日期。")
+        XCTAssertEqual(dropMovedBooks(&d, t, late), "「廣藏市場」不在原本那天了。「訂好了」的勾拿掉了，記得把訂的日期也改掉。")
         d.trip = late
         XCTAssertEqual(d.checks, [bookKey("p10"): true, "c1": true])
         _ = applyUndo(&d, undoSnap(before, swap: false))
@@ -326,7 +326,7 @@ final class ReplanDayTests: XCTestCase {
         var moved: Trip = t
         moved.start = addDays(t.start, 1)
         XCTAssertEqual(
-            dropMovedBooks(&d, t, moved), "「廣藏市場」、「明洞逛街」不在原本那天了。「訂好了」的勾拿掉了，記得去改訂的日期。")
+            dropMovedBooks(&d, t, moved), "「廣藏市場」、「明洞逛街」不在原本那天了。「訂好了」的勾拿掉了，記得把訂的日期也改掉。")
         d.trip = moved
         XCTAssertEqual(d.checks, ["c1": true])
         _ = applyUndo(&d, undoSnap(before, swap: false))

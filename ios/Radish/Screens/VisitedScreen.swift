@@ -501,7 +501,7 @@ struct VisitedScreen: View {
 
     private func emptyDay(_ v: VisitedTrip) -> String {
         if v.basketId == nil {
-            return "這一天還沒有按過「去過了」的站。有去過但沒按到的，在「這趟」點那一站可以補。"
+            return "這一天還沒有按過「去過了」的站。去過但忘了按的，在「這趟」點那一站可以補。"
         }
         return "這一天沒有記到去過的站。"
     }
@@ -527,7 +527,7 @@ struct VisitedScreen: View {
             if let url {
                 share = ShareItem(items: [url])
             } else {
-                store.say("網頁檔沒做成功，等一下再試一次。")
+                store.say("網頁檔沒做好，等一下再試一次。")
             }
         }
     }

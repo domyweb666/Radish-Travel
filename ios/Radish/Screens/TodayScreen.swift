@@ -194,7 +194,7 @@ struct TodayScreen: View {
         TodayPath(trip: trip, now: clock)
         if !todayBook.isEmpty {
             Card {
-                DomyText("今天要去、還沒標訂好的", .headline)
+                DomyText("今天要去、還沒標成訂好的", .headline)
                 ForEach(todayBook, id: \.id) { (it: Stop) in
                     DomyText(it.n, .body)
                 }
@@ -301,7 +301,7 @@ struct TodayScreen: View {
             return (text: "明天要注意：\(caution)", warn: true)
         }
         if needsBook(it) && store.s.checks[bookKey(it.id)] != true {
-            return (text: "要先訂，還沒標訂好", warn: true)
+            return (text: "要先訂，還沒標成訂好", warn: true)
         }
         if let open = dayOpen(it.id, addDays(trip.start, x.s.day - 1)) {
             return (text: "明天 \(open.hours)", warn: false)

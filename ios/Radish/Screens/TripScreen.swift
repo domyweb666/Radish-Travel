@@ -270,7 +270,7 @@ struct TripScreen: View {
         return unbookedOf(trip, store.s.checks, today: from).count
     }
 
-    /// 地圖上面的幾條：過了期限要再查的事、要先訂還沒標訂好的（各一列能點的，點了推進檢查這趟），再來是平常的我改過了
+    /// 地圖上面的幾條：過了期限要再查的事、要先訂還沒標成訂好的（各一列能點的，點了推進檢查這趟），再來是平常的我改過了
     @ViewBuilder
     private func banners(_ trip: Trip, _ phase: Phase) -> some View {
         let late: [String] = phase == Phase.done || !trip.hasPack ? [] : lateCheckLines(trip.start, store.s.checks)
@@ -283,7 +283,7 @@ struct TripScreen: View {
                     }
                 }
                 if unbooked > 0 {
-                    TripNoteRow("\(unbooked) 站要先訂，還沒標訂好") {
+                    TripNoteRow("\(unbooked) 站要先訂，還沒標成訂好") {
                         nav.push(.check)
                     }
                     .accessibilityIdentifier("trip-unbooked")

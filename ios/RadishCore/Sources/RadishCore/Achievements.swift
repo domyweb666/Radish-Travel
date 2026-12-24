@@ -53,7 +53,7 @@ func milestones(_ s: AppState) -> [Milestone] {
         Milestone(id: "photo-1", title: "第一張照片", detail: "在一站加一張照片", have: photos, goal: 1),
         Milestone(id: "photo-20", title: "20 張照片", detail: "照片加起來 20 張", have: photos, goal: 20),
         Milestone(id: "spend-1", title: "記第一筆花費", detail: "在花費裡記一筆", have: spent, goal: 1),
-        Milestone(id: "errand-5", title: "代購買到 5 樣", detail: "代購清單勾了 5 樣買到了", have: bought, goal: 5),
+        Milestone(id: "errand-5", title: "幫別人買到 5 樣", detail: "幫買清單勾了 5 樣買到了", have: bought, goal: 5),
         Milestone(id: "done-1", title: "去完第一趟", detail: "把去過的一趟收起來", have: s.baskets.count, goal: 1),
         Milestone(id: "done-3", title: "去完 3 趟", detail: "去過、收起來的有 3 趟", have: s.baskets.count, goal: 3),
     ]

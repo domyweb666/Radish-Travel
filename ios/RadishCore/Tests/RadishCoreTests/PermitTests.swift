@@ -52,7 +52,7 @@ final class PermitTests: XCTestCase {
         var rawSeeds: [Seed] = []
         let blind: (changes: [String], notes: [String]) = applyOps(&raw, &rawSeeds, ops)
         XCTAssertEqual(blind.changes.count, 1)
-        XCTAssertEqual(blind.notes.filter { (n: String) -> Bool in n.hasSuffix("要你確認才改") }.count, 2)
+        XCTAssertEqual(blind.notes.filter { (n: String) -> Bool in n.hasSuffix("你同意才改") }.count, 2)
         XCTAssertNotNil(findItem(raw, mine.it.id), "自己加的站還在")
         XCTAssertNil(raw.tweaks)
 

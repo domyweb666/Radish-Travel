@@ -572,7 +572,7 @@ private func wishChangeLine(_ t: Trip, _ chat: [ChatMsg], _ local: Bool) -> Stri
     let shown: [String] = Array(list.prefix(3))
     var out: String = who + "照你寫的" + wishQuote(t) + "改了：" + shown.joined(separator: "；")
     out += list.count > 3 ? "；一共 \(list.count) 項，全部在「問 AI 旅程」看得到。" : "。"
-    if wishReply(chat)?.askOps != nil { out += "還有要你點頭才改的，在「問 AI 旅程」。" }
+    if wishReply(chat)?.askOps != nil { out += "還有你同意才改的，在「問 AI 旅程」。" }
     return out
 }
 
@@ -597,7 +597,7 @@ func wishLine(_ t: Trip, _ chat: [ChatMsg], _ busy: Bool, canSend: Bool = true) 
     case .changed(let local):
         return wishChangeLine(t, chat, local)
     case .asking:
-        return "AI 看了你寫的\(q)，有些要你點頭。到「問 AI 旅程」按「就這樣改」才會改。"
+        return "AI 看了你寫的\(q)，有些你同意才改。到「問 AI 旅程」按「就這樣改」。"
     case .agreed:
         return "AI 看了你寫的\(q)，它想改的，你按了「就這樣改」。"
     case .answered(let local):
@@ -649,7 +649,7 @@ func dropPlan(_ d: inout AppState, kept: Bool = false) -> String? {
         text += "順路清單的 \(list.count) 個地方留著，會放進下一趟。"
     }
     if errands > 0 {
-        text += "代購清單的 \(errands) 樣也留著，會放進下一趟。"
+        text += "幫買清單的 \(errands) 樣也留著，會放進下一趟。"
     }
     return text
 }
@@ -939,9 +939,9 @@ private func shareChecked(_ trip: Trip) -> String {
         guard let f = factOf(x.it.id) else { continue }
         if f.status == FactStatus.official { seen += 1 }
     }
-    if seen == 0 { return "蘿蔔旅行排的。這 \(all.count) 站都還沒看過官網，" }
-    if seen == all.count { return "蘿蔔旅行排的。這 \(all.count) 站都看過官網，" }
-    return "蘿蔔旅行排的。這 \(all.count) 站裡有 \(seen) 站看過官網，\(all.count - seen) 站沒有，"
+    if seen == 0 { return "蘿蔔旅行排的。這 \(all.count) 站的資料都還沒查過官網。" }
+    if seen == all.count { return "蘿蔔旅行排的。這 \(all.count) 站的資料都查過官網。" }
+    return "蘿蔔旅行排的。這 \(all.count) 站裡，\(seen) 站的資料查過官網，\(all.count - seen) 站還沒。"
 }
 
 func shareText(_ trip: Trip) -> String {

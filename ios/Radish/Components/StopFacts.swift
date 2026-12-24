@@ -15,13 +15,12 @@ struct KindWords: Hashable {
     let last: String
 }
 
-/// 照這一站是哪一種：看的地方才講休館，吃的和咖啡不講票價、入場。跟 RadishCore 的 closedWord 同一套
+/// 照這一站是哪一種：吃的和咖啡講點餐，其他講進去
 func kindWords(_ c: Cat) -> KindWords {
-    let hall: Bool = c == .sight || c == .art
     let food: Bool = c == .eat || c == .cafe
     return KindWords(
-        off: "休息", shut: hall ? "沒開" : "不開",
-        price: food ? "價錢" : "門票", last: food ? "最晚點餐" : "最晚進去")
+        off: "休息", shut: "不開",
+        price: "價錢", last: food ? "最晚點餐" : "最晚進去")
 }
 
 /* ---------- 那天開不開 ---------- */
@@ -199,8 +198,8 @@ func tipsFooter(_ stops: [Stop], on: String) -> String? {
     }
     if total == 0 { return nil }
     if unsure > 0 { return "寫「還沒查過」的，去之前再查一下。" }
-    if second > 0 { return "有 \(second) 站的須知是別的網站寫的，去之前再查一下。" }
-    return "這幾站的須知都看過官網。"
+    if second > 0 { return "有 \(second) 站要注意的事是別的網站寫的，去之前再查一下。" }
+    return "這幾站要注意的事都看過官網。"
 }
 
 /* ---------- 一站頁：開放、怎麼訂、來源 ---------- */
@@ -283,7 +282,7 @@ private func saleRuleText(_ b: BookInfo) -> String? {
         return "去的那天往前 \(days) 天" + tail
     }
     if b.opensEvenMonth == true, let day = b.opensDay {
-        return "雙數月的 \(day) 號，開後面兩個月" + tail
+        return "2、4、6、8、10、12 月的 \(day) 號，開始訂後面兩個月" + tail
     }
     guard let months = b.opensMonths, let day = b.opensDay else { return nil }
     let when: String = months == 0 ? "去的那個月" : "去的那個月往前 \(months) 個月"

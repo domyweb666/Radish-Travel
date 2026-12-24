@@ -484,9 +484,9 @@ struct AddSheet: View {
             return "app 裡有資料・\(AREA[need: p.a])"
         case .found(let f):
             if f.kr.isEmpty { return "位置是 Apple 地圖給的，還沒查過對不對。\(pack ? "韓文地址" : "地址")沒查到" }
-            return "\(f.kr)（Apple 地圖給的，還沒查過）"
+            return "\(f.kr)（Apple 地圖給的，還沒查過對不對）"
         case .linked(let f):
-            let from: String = "位置是你貼的連結給的，還沒查過"
+            let from: String = "位置是你貼的連結給的，還沒查過對不對"
             return f.kr.isEmpty ? "\(from)。\(pack ? "韓文地址" : "地址")沒查到" : "\(f.kr)（\(from)）"
         case .name:
             return "只記名字，還不知道它在哪。地圖上不會有它，之後可以補"
@@ -501,7 +501,7 @@ struct AddSheet: View {
         }
         guard let use else { return nil }
         if let why = closedAtTripPart(trip.start, day, use, p.id, partClosedByFacts) {
-            return "第 \(day) 天\(PART[need: use])它沒開（\(why)）。可以換別的時間。"
+            return "第 \(day) 天\(PART[need: use])不能去：\(why)。可以換別的時間。"
         }
         return nil
     }

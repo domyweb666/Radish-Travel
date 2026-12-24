@@ -118,6 +118,7 @@ final class AskRedesignTests: XCTestCase {
     func test要確認的那句_不再寫操作說明() {
         XCTAssertFalse(NEED_CONFIRM.contains("下面那張卡"))
         XCTAssertFalse(NEED_CONFIRM.contains("就這樣改"))
+        XCTAssertEqual(NEED_CONFIRM_OLD, ["這個要你點頭：下面那張卡按「套用」才會改。", "要你點頭才改。"], "舊存檔裡的字，不能刪")
     }
 
     /* ---------- 說法卡（第 6 項；2026-12-15 照階段換、試得過才放） ---------- */
