@@ -89,7 +89,8 @@ jobs:
         working-directory: ios
         run: |
           if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen
+            # 從原始碼裝，要連 GitHub 抓好幾包，斷一下網就會整份作廢，所以最多試三次
+            for n in 1 2 3; do brew install xcodegen && break; sleep 20; done
           fi
           xcodegen generate
 
