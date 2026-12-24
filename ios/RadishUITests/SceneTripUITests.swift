@@ -145,7 +145,8 @@ final class SceneTripUITests: SceneUITestCase {
         XCTAssertTrue(byId("day-fix-p0").exists, "這天休館那一塊要有一顆能按的（照修法移、移到別的時段或看這一站）")
         XCTAssertTrue(byId("day-tab-2").label.contains("這天有站不開"), "有站不開的那天，分頁要標出來")
         tapId("stop-row-p0")
-        see("stop-show")
+        // 片 7：不是今天的站，給司機看搬到第二層了，認一站頁用標題下面那幾行
+        see("stop-title")
         pause()
         shot("這天休館-一站")
         see("stop-closed")

@@ -322,9 +322,16 @@ final class AnyCityUITests: SceneUITestCase {
         let row: XCUIElement = stopRows("淺草寺").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "第 2 天沒看到淺草寺")
         tapId(row.identifier)
+        see("stop-title")
+        // 淺草寺排在今天：找路在第一屏「今天這站」那一塊
         see("apple-route")
         XCTAssertFalse(byId("stop-naver").exists, "東京不用 Naver 找路")
         scan("一站頁", drags: 2)
+        // 片 7：第二層也有找路，一樣是 Apple 地圖，也不該有首爾才有的字
+        openStopDetail()
+        see("apple-route")
+        XCTAssertFalse(byId("stop-naver").exists, "東京不用 Naver 找路（第二層）")
+        scan("一站頁-第二層", drags: 1)
     }
 
     /* ---------- 兩趟 ---------- */
@@ -502,8 +509,12 @@ final class AnyCityUITests: SceneUITestCase {
         scan("\(title)-這趟", drags: 2)
         toTop()
         tapId(stopRows("淺草寺").firstMatch.identifier)
-        see("apple-route")
+        see("stop-title")
         scan("\(title)-一站頁", drags: 1)
+        // 片 7：還沒出發，不是今天的站，找路在第二層
+        openStopDetail()
+        see("apple-route")
+        scan("\(title)-一站頁-第二層")
         openPrep()
         scan("\(title)-準備")
         openGuide("須知")

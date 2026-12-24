@@ -176,7 +176,7 @@ final class FeelUITests: SceneUITestCase {
         pause()
         shot("今日的小路-往下")
         tapId("today-path-p10")
-        see("stop-show")
+        see("stop-title")
         pause()
         shot("今日的小路-點進那一站")
     }

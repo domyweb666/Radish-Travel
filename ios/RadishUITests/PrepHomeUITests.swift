@@ -233,7 +233,8 @@ final class PrepHomeUITests: SceneUITestCase {
 
         // 右邊：怎麼訂在那一站，進那一站，不會標成訂好了
         tapId("check-next-\(stepId)")
-        see("stop-show")
+        // 片 7：不是今天的站，給司機看搬到第二層了，認一站頁用標題下面那幾行
+        see("stop-title")
         pause()
         shot("要先訂的-點右邊進那一站")
         goBack()

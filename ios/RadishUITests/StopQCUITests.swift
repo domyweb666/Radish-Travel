@@ -30,6 +30,14 @@ final class StopQCUITests: SceneUITestCase {
             NSPredicate(format: "identifier BEGINSWITH %@", "stop-spend-del-"))
     }
 
+    /// 沒資料的格子不畫：現在這一頁不該出現這幾句，也不該有「為什麼排」
+    private func noFiller(_ page: String, file: StaticString = #filePath, line: UInt = #line) {
+        for gone in ["還沒有須知", "還沒有資料", "還沒記"] {
+            XCTAssertEqual(anyElements(containing: gone).count, 0, "\(page)不該再寫「\(gone)」", file: file, line: line)
+        }
+        XCTAssertEqual(anyElements(containing: "為什麼排").count, 0, "\(page)不該再有「為什麼排」", file: file, line: line)
+    }
+
     /* ---------- 測試 ---------- */
 
     func test01建議停留_沒有為什麼排() {
@@ -41,20 +49,18 @@ final class StopQCUITests: SceneUITestCase {
         XCTAssertTrue(stay.label.contains("約"), "建議停留沒有寫約多久：\(stay.label)")
         XCTAssertTrue(stay.label.contains("（估）"), "建議停留沒有寫（估）：\(stay.label)")
         XCTAssertFalse(stay.label.contains("粗估"), "估的一律寫（估），不用「粗估」小標籤：\(stay.label)")
-        // 沒資料的格子不畫：不該出現這幾句
-        for gone in ["還沒有須知", "還沒有資料", "還沒記"] {
-            XCTAssertEqual(anyElements(containing: gone).count, 0, "一站頁不該再寫「\(gone)」")
-        }
-        XCTAssertEqual(anyElements(containing: "為什麼排").count, 0, "一站頁不該再有「為什麼排」")
-        // 還沒去的站也有加照片的方塊
-        bring("stop-add-photo")
-        pause()
-        shot("一站-照片方塊")
-        // 明洞過來搭 3 號線：點開看哪站上、哪站下（2026-12-23）
+        noFiller("一站頁")
+        // 明洞過來搭 3 號線：點開看哪站上、哪站下（2026-12-23）。怎麼去那一列在第一屏的白卡裡
         bring("stop-leg").tap()
         see("stop-leg-step-0")
         pause()
         shot("一站-地鐵怎麼搭")
+        // 還沒去的站也有加照片的方塊，2026-12-24（片 7）起在第二層；須知、花的也在那裡，同樣不該有那幾句
+        openStopDetail()
+        noFiller("一站頁的第二層")
+        bring("stop-add-photo")
+        pause()
+        shot("一站-照片方塊")
     }
 
     func test03深色大字_怎麼搭() {
@@ -74,6 +80,8 @@ final class StopQCUITests: SceneUITestCase {
     func test02在這裡花的_韓元台幣_刪掉再復原() {
         openScene("checked")
         openPalace()
+        // 在這裡花的 2026-12-24（片 7）起在第二層。收起半頁之後也還在第二層
+        openStopDetail()
         // 還沒去的站收成一列，點了開半頁記（改版研究 5-3）
         let line: XCUIElement = bring("stop-spend-open")
         XCTAssertFalse(line.label.contains("還沒記"), "沒記的時候那一列不寫還沒記：\(line.label)")

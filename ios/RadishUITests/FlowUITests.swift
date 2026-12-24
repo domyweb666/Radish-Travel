@@ -123,15 +123,17 @@ final class FlowUITests: SceneUITestCase {
     func test02一站與跟AI講() {
         startTrip()
         clearStopRow().tap()
-        XCTAssertTrue(idQuery("stop-move").firstMatch.waitForExistence(timeout: 10), "沒有進到一站推進頁")
+        // 片 7：認一站頁用標題下面那幾行（stop-title）
+        XCTAssertTrue(idQuery("stop-title").firstMatch.waitForExistence(timeout: 10), "沒有進到一站推進頁")
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         shot("一站")
-        // 有核對資料的站第一頁放不下，但最多捲兩次就要整顆看得到、不被分頁列蓋住
+        // 「移到別天」（stop-move）現在在第一屏。今天的站上面多一塊「今天這站」，放不下時最多捲兩次就要整顆看得到、不被分頁列蓋住
         let move: XCUIElement = idQuery("stop-move").firstMatch
+        XCTAssertTrue(move.waitForExistence(timeout: 5), "一站頁沒有移到別天")
         for _ in 0..<2 where move.frame.maxY > coverTop() - 16 {
             scrollDown()
         }
-        XCTAssertLessThanOrEqual(move.frame.maxY, coverTop(), "捲了兩次，移到別的時段還沒整顆露出來")
+        XCTAssertLessThanOrEqual(move.frame.maxY, coverTop(), "捲了兩次，移到別天還沒整顆露出來")
         shot("一站-移到別的時段")
         move.tap()
         seeText("關閉")

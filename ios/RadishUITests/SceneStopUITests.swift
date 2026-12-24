@@ -4,6 +4,8 @@ import XCTest
 /// 2026-12-15 從 SceneUITests.swift 拆出來。找、捲、點在 SceneShared.swift。
 /// 下一站卡只放今日（多米 2026-12-15 決定 2）：從下一站卡點進一站（next-detail）的，都先 openTab("today")。
 /// P4 補兩條：今天的站第一屏就按得到拔起來（test60）、今天的站出狀況時修法是主鈕（test61）
+/// 2026-12-24（介面重新規劃片 7）：還沒去的站收成一屏，來源、給司機看（不是今天的站）、全年的開放、訂之前要知道的
+/// 搬到第二層，要先 openStopDetail()。新版面自己的測試在 SceneStopOnePageUITests
 final class SceneStopUITests: SceneUITestCase {
     /* ---------- 旅途中 ---------- */
 
@@ -70,9 +72,15 @@ final class SceneStopUITests: SceneUITestCase {
         openPalace()
         shot("核對過的一站")
         XCTAssertFalse(byId("stop-closed").exists, "有開的日子，不該寫休館")
-        see("stop-open")
+        // 第一屏的開放那一列現在是一列合成的元素，字在它自己的 label
+        let open: String = see("stop-open").label
+        XCTAssertTrue(open.contains("開放"), "開放那一列沒有寫開放：\(open)")
+        // 來源、給司機看在第二層（2026-12-24 片 7）
+        XCTAssertFalse(byId("stop-source").exists, "還沒去的站，來源不該還在第一屏")
+        openStopDetail()
+        see("stop-open-all")
         bring("stop-source")
-        shot("核對過的一站-開放")
+        shot("核對過的一站-第二層的來源")
         byId("stop-source").tap()
         pause()
         shot("核對過的一站-來源")
@@ -89,20 +97,24 @@ final class SceneStopUITests: SceneUITestCase {
         tapId("day-tab-2")
         pause()
         tapId("stop-row-p6")
+        see("stop-title")
         see("stop-book")
         pause()
-        // 還沒去的站：第一屏是建議停留和那天的開放、怎麼訂（改版研究 5-3）
+        // 還沒去的站：第一屏是要先訂的卡、那天的開放、建議停留、怎麼去（2026-12-24 片 7）
         shot("要先訂的一站-第一屏")
-        // 那天算得出開放的（11 到 1 月），整年規則收在「看全年」
-        if has("stop-open-year", 2) {
-            tapId("stop-open-year")
-            pause()
-            shot("要先訂的一站-看全年")
+        let title: String = see("stop-book-title").label
+        XCTAssertTrue(title.contains("要先訂"), "還沒標訂好，卡的標題要寫要先訂：\(title)")
+        XCTAssertTrue(has("stop-book-open", 2), "要先訂的卡上沒有打開訂票頁")
+        XCTAssertTrue(has("stop-book-time", 2), "要先訂的卡上沒有填時間那一顆")
+        // 看全年的展開鈕、訂之前要知道的那一列拿掉了，內容搬到第二層直接攤開
+        for id in ["stop-open-year", "stop-book-more"] {
+            XCTAssertFalse(byId(id).exists, "還沒去的站不該再有 \(id)")
         }
-        bring("stop-book-more")
+        openStopDetail()
+        bring("stop-open-all")
         pause()
-        shot("要先訂的一站-怎麼訂")
-        tapId("stop-book-more")
+        shot("要先訂的一站-看全年")
+        bring("stop-book-detail")
         pause()
         shot("要先訂的一站-訂之前要知道的")
     }
@@ -117,13 +129,16 @@ final class SceneStopUITests: SceneUITestCase {
         bring("day-closed-2")
         shot("深色大字-這天休館")
         tapId("stop-row-p0")
-        see("stop-show")
+        see("stop-title")
         pause()
         shot("深色大字-一站")
         for index in 1...3 {
             drag(0.55, 0.15)
             shot("深色大字-一站-往下捲\(index)")
         }
+        // 不是今天的站，給司機看在第二層
+        openStopDetail()
+        shot("深色大字-一站-第二層")
         tapId("stop-show")
         see("driver-close")
         pause()
@@ -135,13 +150,21 @@ final class SceneStopUITests: SceneUITestCase {
         tapId("day-tab-2")
         pause()
         tapId("stop-row-p6")
-        see("stop-move")
+        see("stop-title")
         pause()
-        // 起點要在講的那一列上面，不然捲不動
-        for index in 1...5 {
-            shot("後苑-\(index)")
+        shot("後苑-1")
+        // 2026-12-24（片 7）第一屏收成一屏：最下面那一列（進第二層）不用捲就整列看得到。
+        // 位置先記下來，等後面的圖都拍完才比：沒過也看得到第二層的圖
+        let more: XCUIElement = see("stop-detail")
+        let moreBottom: CGFloat = more.frame.maxY
+        let fits: Bool = placed(more.frame) && moreBottom <= bottomLimit(false)
+        // 往下捲的改拍第二層
+        openStopDetail()
+        for index in 1...4 {
+            shot("後苑-第二層-\(index)")
             drag(0.66, 0.2)
         }
+        XCTAssertTrue(fits, "要先訂的站，第一屏要不用捲就看到最下面那一列：下緣在 \(moreBottom)")
     }
 
     func test39要先訂但沒有核對資料() {
@@ -149,16 +172,26 @@ final class SceneStopUITests: SceneUITestCase {
         tapId("day-tab-2")
         pause()
         tapId("stop-row-uitest-nobook")
-        see("stop-move")
+        see("stop-title")
         pause()
         shot("沒有核對資料的要先訂")
         let lines: XCUIElementQuery = app.staticTexts.matching(
             NSPredicate(format: "label CONTAINS %@", "怎麼訂"))
         XCTAssertEqual(lines.count, 1, "怎麼訂應該只留一句")
-        for id in ["stop-open", "stop-book", "stop-source"] {
+        // 2026-12-24（片 7）：要先訂的站一定有那張卡。沒查到怎麼訂就只寫要自己查，沒有訂票頁可以開
+        see("stop-book")
+        let title: String = see("stop-book-title").label
+        XCTAssertTrue(title.contains("要先訂"), "卡的標題要寫要先訂：\(title)")
+        XCTAssertFalse(byId("stop-book-open").exists, "沒有核對資料，不該有打開訂票頁")
+        // 開放那一列也一定在：沒查到就講要自己查
+        let open: String = see("stop-open").label
+        XCTAssertTrue(open.contains("還沒查到"), "沒有核對資料，開放那一列要講還沒查到：\(open)")
+        // 來源、全年的開放、訂之前要知道的在第二層，沒有核對資料就都不出現
+        openStopDetail()
+        for id in ["stop-source", "stop-open-all", "stop-book-detail"] {
             XCTAssertFalse(byId(id).exists, "沒有核對資料，不該出現 \(id)")
         }
         bring("stop-show")
-        shot("沒有核對資料的要先訂-往下捲")
+        shot("沒有核對資料的要先訂-第二層")
     }
 }

@@ -8,19 +8,24 @@ final class SceneLockUITests: SceneUITestCase {
         tapId("day-tab-2")
         pause()
         tapId("stop-row-p10")
-        bring("stop-lock")
-        let toggle: XCUIElement = app.switches["stop-lock"].firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "一站頁沒看到「重排時不要動它」")
+        see("stop-title")
+        // 2026-12-24（介面重新規劃片 7）：鎖住的開關不在一站頁上了，在右上角「⋯」打開的改這一站半頁裡（stop-menu-lock）
+        XCTAssertFalse(byId("stop-lock").exists, "一站頁上不該再有鎖住的開關")
+        openStopMenu()
+        bring("stop-menu-lock", inSheet: true)
+        let toggle: XCUIElement = app.switches["stop-menu-lock"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "改這一站半頁沒看到「鎖住，重排時不動它」")
         XCTAssertEqual(toggle.value as? String, "0", "預設不鎖")
         // 點右邊的開關本身，點到字不一定會切
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         XCTAssertTrue(waitUntil(timeout: 5) { (toggle.value as? String) == "1" }, "點了要打開")
         pause()
         shot("重排時不要動它")
+        closeSheetAndWait()
         goBack()
 
         let row: XCUIElement = bring("stop-row-p10")
-        XCTAssertTrue(row.label.contains("不動"), "清單那一列沒有標不動：\(row.label)")
+        XCTAssertTrue(row.label.contains("鎖住"), "清單那一列沒有標鎖住：\(row.label)")
         shot("清單-不動的小標")
 
         openMore()
@@ -36,6 +41,6 @@ final class SceneLockUITests: SceneUITestCase {
         undoFromMore()
         see("stop-row-p28")
         see("stop-row-p29")
-        XCTAssertTrue(byId("stop-row-p10").label.contains("不動"), "復原只退重排那一步，鎖還在")
+        XCTAssertTrue(byId("stop-row-p10").label.contains("鎖住"), "復原只退重排那一步，鎖還在")
     }
 }

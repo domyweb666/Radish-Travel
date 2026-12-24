@@ -5,16 +5,17 @@ import XCTest
 /// test03、38、41 從下一站卡的「附近還有什麼」（next-nearby）進來，test04 從下一站卡點進一站；
 /// 下一站卡只放今日（多米 2026-12-15 決定 2），所以那幾條先 openTab("today")
 final class SceneMoveUITests: SceneUITestCase {
-    /// 一站頁的移到別的時段：整顆露出來才按
+    /// 一站頁的「移到別天」（stop-move，2026-12-24 片 7 起在第一屏，原本寫「移到別的時段」）：整顆露出來才按
     private func openMove() {
+        see("stop-title")
         see("stop-move")
-        // 字放大時講的那一列比較高，起點放高一點才捲得動
+        // 一般字級不用捲；字放大時第一屏放不下，起點放高一點才捲得動
         for _ in 0..<8 where byId("stop-move").frame.maxY > bottomLimit(false) {
             drag(0.55, 0.25)
         }
         let button: XCUIElement = bring("stop-move")
-        XCTAssertGreaterThanOrEqual(button.frame.minY, 64, "移到別的時段被上面蓋住")
-        XCTAssertLessThanOrEqual(button.frame.maxY, bottomLimit(false) + 8, "移到別的時段沒有整顆露出來")
+        XCTAssertGreaterThanOrEqual(button.frame.minY, 64, "移到別天被上面蓋住")
+        XCTAssertLessThanOrEqual(button.frame.maxY, bottomLimit(false) + 8, "移到別天沒有整顆露出來")
         button.tap()
         see("move-go")
         pause()

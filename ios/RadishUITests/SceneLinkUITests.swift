@@ -29,6 +29,9 @@ final class SceneLinkUITests: SceneUITestCase {
         let row: XCUIElement = app.descendants(matching: .any).matching(predicate).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "加進去之後，第 2 天的清單沒看到那一站")
         tapId(row.identifier)
+        // 片 7：你貼的連結在一站頁的第二層
+        see("stop-title")
+        openStopDetail()
         let link: XCUIElement = bring("stop-link")
         XCTAssertTrue(link.label.contains("你貼的連結"), "一站頁沒有寫是你貼的連結：\(link.label)")
         pause()

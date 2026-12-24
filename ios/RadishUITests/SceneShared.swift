@@ -229,13 +229,54 @@ extension SceneUITestCase {
         pause()
     }
 
-    /// 這趟分頁：點第 2 天，進景福宮那一站（stop-row-p0）的一站頁。不開 app，場景自己先開（checked）
+    /// 這趟分頁：點第 2 天，進景福宮那一站（stop-row-p0）的一站頁。不開 app，場景自己先開（checked）。
+    /// 2026-12-24（介面重新規劃片 7）起認「進到一站頁了」用 stop-title（標題下面那幾行，去沒去過都有）：
+    /// 原本認的給司機看（stop-show），還沒去、不是今天的站搬到第二層了
     func openPalace(file: StaticString = #filePath, line: UInt = #line) {
         tapId("day-tab-2", file: file, line: line)
         pause()
         tapId("stop-row-p0", file: file, line: line)
-        see("stop-show", file: file, line: line)
+        see("stop-title", file: file, line: line)
         pause()
+    }
+
+    /* ---------- 一站頁（2026-12-24 片 7：還沒去的站收成一屏，其餘在第二層；鎖住、這站不去在右上角） ---------- */
+
+    /// 一站頁第一屏最下面那一列（stop-detail「記一筆、照片、來源」）：點進第二層，等站名那一行（stop-detail-name）出來。
+    /// 還沒去的站才有這一列，在這趟裡的記一筆、照片、來源、你貼的連結、小提醒、其他地圖、全年的開放、訂之前要知道的都在第二層；
+    /// 不是今天的站，給司機看和找路也在第二層。去過的站、不在這趟裡的地方那些還在同一頁，不用叫這個。
+    /// 回第一屏用 goBack()
+    func openStopDetail(file: StaticString = #filePath, line: UInt = #line) {
+        tapId("stop-detail", file: file, line: line)
+        // 模擬器很慢的時候，點一下會被當成按住，頁面沒推進去：那一列還點得到就再點一次（跟 openGuide 同一個做法）
+        if !byId("stop-detail-name").waitForExistence(timeout: 6), let again = visibleElement(in: idQuery("stop-detail")) {
+            again.tap()
+        }
+        see("stop-detail-name", file: file, line: line)
+        pause(0.6)
+    }
+
+    /// 一站頁右上角的「⋯」（stop-menu-open）：開改這一站半頁，等半頁出來（stop-menu-when 那一行一定在）。
+    /// 裡面的東西用 tapId(…, inSheet: true)：stop-menu-swap、stop-menu-move、stop-menu-book、stop-menu-lock、stop-menu-drop。
+    /// 它在導覽列上、不跟著內容捲，不用 tapId：bring 會當成它被狀態列那一條蓋住，白捲一次。
+    /// 去過的站、已經回來的這趟沒有這顆
+    func openStopMenu(file: StaticString = #filePath, line: UInt = #line) {
+        let button: XCUIElement = see("stop-menu-open", file: file, line: line)
+        let ready: Bool = waitUntil(timeout: 8) { button.exists && self.placed(button.frame) && button.isHittable }
+        XCTAssertTrue(ready, "一站頁右上角的改這一站點不到", file: file, line: line)
+        button.tap()
+        see("stop-menu-when", file: file, line: line)
+        pause(0.6)
+    }
+
+    /// 按半頁右上角的「關閉」，等它收掉：畫面上沒有「關閉」了才算（同一時間只會有一張半頁）
+    func closeSheetAndWait(file: StaticString = #filePath, line: UInt = #line) {
+        tapButton("關閉", file: file, line: line)
+        let closed: Bool = waitUntil(timeout: 10) {
+            self.visibleElement(in: self.app.buttons.matching(self.named("關閉"))) == nil
+        }
+        XCTAssertTrue(closed, "按了關閉，半頁沒有收掉", file: file, line: line)
+        pause(0.6)
     }
 
     /* ---------- 準備分頁（2026-12-24 片 1：四段切換拿掉，一頁五列各推進一頁） ---------- */

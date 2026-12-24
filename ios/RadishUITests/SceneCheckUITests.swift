@@ -91,7 +91,8 @@ final class SceneCheckUITests: SceneUITestCase {
 
         // 點站名進那一站，不會標成訂好了
         tapId("book-stop-p6")
-        see("stop-show")
+        // 片 7：不是今天的站，給司機看搬到第二層了，認一站頁用標題下面那幾行
+        see("stop-title")
         pause()
         shot("旅途中-檢查這趟-點站名進那一站")
     }

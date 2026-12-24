@@ -1,0 +1,324 @@
+import XCTest
+
+/// 場景測試：一站頁收成一屏（2026-12-24 介面重新規劃片 7，Screens/StopScreen.swift、StopMoreScreen.swift）。
+/// 還沒去的站第一屏五塊：標題（stop-title）、要先訂的卡（stop-book）、三列（stop-open、stop-stay、stop-leg）、
+/// 兩顆並排（stop-swap、stop-move）、進第二層的那一列（stop-detail）。右上角「⋯」（stop-menu-open）開改這一站。
+/// 第二層：記一筆、照片、來源、給司機看和找路、其他地圖、全年的開放、訂之前要知道的。
+/// 找、捲、點在 SceneShared.swift（openStopDetail、openStopMenu、closeSheetAndWait）。
+/// 多半用場景 checked：第 2 天上午景福宮（p0，不用先訂）、下午昌德宮與後苑（p6，要先訂、有訂票頁）
+final class SceneStopOnePageUITests: SceneUITestCase {
+    /// 開場景 checked，進昌德宮與後苑（p6）的一站頁
+    private func openGarden(_ extra: [String] = []) {
+        openScene("checked", extra)
+        tapId("day-tab-2")
+        pause()
+        tapId("stop-row-p6")
+        see("stop-title")
+        pause()
+    }
+
+    /// 這幾個識別碼現在都要在（不管有沒有捲到畫面外）
+    private func mustHave(_ ids: [String], _ where_: String, file: StaticString = #filePath, line: UInt = #line) {
+        for id in ids {
+            XCTAssertTrue(has(id, 3), "\(where_)沒有 \(id)", file: file, line: line)
+        }
+    }
+
+    /// 這幾個識別碼現在都不該在
+    private func mustLack(_ ids: [String], _ where_: String, file: StaticString = #filePath, line: UInt = #line) {
+        for id in ids {
+            XCTAssertFalse(byId(id).exists, "\(where_)不該有 \(id)", file: file, line: line)
+        }
+    }
+
+    /// 這趟清單裡名字含 title 的那一列（代號開頭是 head）
+    private func rowNamed(_ head: String, _ title: String) -> XCUIElement {
+        let rule: NSPredicate = NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", head, title)
+        return app.descendants(matching: .any).matching(rule).firstMatch
+    }
+
+    /* ---------- 要先訂、還沒訂的站 ---------- */
+
+    /// 第一屏該有的都在、拿掉的都不在；右上角、換一個、移到別天三個入口各開一次
+    func test70要先訂的站_第一屏與三個入口() {
+        openGarden()
+        shot("一站-要先訂-第一屏")
+        let head: String = byId("stop-title").label
+        XCTAssertTrue(head.contains("第 2 天"), "標題下面沒有寫第幾天：\(head)")
+        let title: String = see("stop-book-title").label
+        XCTAssertTrue(title.contains("要先訂"), "還沒標訂好，卡的標題要寫要先訂：\(title)")
+        mustHave(
+            [
+                "stop-book", "stop-checked", "stop-book-open", "stop-book-time", "stop-open", "stop-stay", "stop-leg",
+                "stop-swap", "stop-move", "stop-detail", "stop-menu-open",
+            ], "要先訂的站第一屏")
+        // 鎖住、這站不去搬到右上角；找路、來源、花的、照片搬到第二層；還沒出發沒有拔起來
+        mustLack(
+            [
+                "stop-lock", "stop-remove", "stop-open-year", "stop-book-opened", "stop-book-more", "stop-show",
+                "stop-naver", "stop-source", "stop-spend-open", "stop-add-photo", "stop-pull",
+            ], "要先訂的站第一屏")
+        XCTAssertEqual(byId("stop-book-time").label, "訂好了，填時間")
+        XCTAssertTrue(byId("stop-move").label.contains("移到別天"), "移動那顆要寫移到別天：\(byId("stop-move").label)")
+        XCTAssertEqual(byId("stop-detail").label, "記一筆、照片、來源")
+
+        // 右上角「⋯」：改這一站
+        openStopMenu()
+        mustHave(
+            ["stop-menu-swap", "stop-menu-move", "stop-menu-book", "stop-menu-lock", "stop-menu-drop"], "改這一站半頁")
+        shot("一站-右上角開改這一站")
+        closeSheetAndWait()
+
+        // 換一個：有候選就列出來，沒有也要講為什麼沒有
+        tapId("stop-swap")
+        seeText("換成")
+        let alts: XCUIElementQuery = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "stop-swap-"))
+        let listed: Bool = alts.firstMatch.waitForExistence(timeout: 6)
+        XCTAssertTrue(listed || hasText("候選"), "換一個的半頁沒有候選，也沒有講為什麼沒有")
+        pause()
+        shot("一站-換一個")
+        closeSheetAndWait()
+
+        // 移到別天
+        tapId("stop-move")
+        see("move-go")
+        pause()
+        shot("一站-移到別天")
+        closeSheetAndWait()
+        see("stop-title")
+    }
+
+    /// 卡上的「訂好了，填時間」：先標訂好，再打時間；卡的標題換成「訂好了 18:30」。按復原時間退掉
+    func test71要先訂的站_訂好了填時間再復原() {
+        openGarden()
+        tapId("stop-book-time")
+        // 還沒標訂好：半頁先給「標成訂好了」，標了同一張接著填時間
+        tapId("book-time-mark", inSheet: true)
+        see("book-time-save")
+        let field: XCUIElement = app.textFields.matching(named("幾點")).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "訂的時間半頁沒有輸入框")
+        let keyboard: XCUIElement = app.keyboards.firstMatch
+        // 輸入框一出來就在打字；慢的機器沒有自己跳出來就點一下
+        if !keyboard.waitForExistence(timeout: 4) {
+            field.tap()
+        }
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 8), "訂的時間半頁，鍵盤沒有出來")
+        pause()
+        shot("一站-訂的時間")
+        // 按鍵盤的完成送出，跟按「存起來」是同一步（BookTimeSheet 的 onSubmit）。
+        // 不去點「存起來」：半頁只有半高，鍵盤出來時那一顆常被蓋住，捲的起點會落在鍵盤上
+        field.typeText("18:30\n")
+        let closed: Bool = waitUntil(timeout: 10) { !self.byId("book-time-save").exists }
+        XCTAssertTrue(closed, "打了時間按完成，訂的時間半頁沒有收掉")
+        let title: XCUIElement = see("stop-book-title")
+        let saved: Bool = waitUntil(timeout: 8) { title.label == "訂好了 18:30" }
+        XCTAssertTrue(saved, "存了時間，卡的標題沒有寫訂好了 18:30：\(title.label)")
+        XCTAssertEqual(byId("stop-book-time").label, "改時間")
+        pause()
+        shot("一站-訂好了")
+
+        // 提示條的復原：退掉的是記時間那一步，訂好了還在
+        see("notice-undo").tap()
+        let undone: Bool = waitUntil(timeout: 8) { self.byId("stop-book-title").label == "訂好了" }
+        XCTAssertTrue(undone, "按了復原，記的時間沒有退掉：\(byId("stop-book-title").label)")
+        XCTAssertEqual(byId("stop-book-time").label, "填時間")
+        pause()
+        shot("一站-訂好了-時間復原之後")
+    }
+
+    /// 第二層：記一筆、照片、來源、找路、全年的開放、訂之前要知道的都在；返回回到第一屏
+    func test72要先訂的站_第二層() {
+        openGarden()
+        openStopDetail()
+        shot("一站-第二層")
+        let name: String = byId("stop-detail-name").label
+        XCTAssertTrue(name.contains("昌德宮"), "第二層沒有寫是哪一站：\(name)")
+        let rule: NSPredicate = NSPredicate(
+            format: "identifier == %@ AND label == %@", "screen-title", "記一筆、照片、來源")
+        let titled: Bool = app.descendants(matching: .any).matching(rule).firstMatch.waitForExistence(timeout: 5)
+        XCTAssertTrue(titled, "第二層的大標題要跟第一屏那一列同一句")
+        mustHave(
+            [
+                "stop-spend-open", "stop-add-photo", "stop-source", "stop-show", "stop-naver", "stop-other-maps",
+                "stop-open-all", "stop-book-detail",
+            ], "要先訂的站第二層")
+        // 打開訂票頁只在第一屏那張卡上
+        mustLack(["stop-book-open", "stop-detail"], "要先訂的站第二層")
+        for index in 1...2 {
+            drag(0.66, 0.25)
+            pause(0.5)
+            shot("一站-第二層-往下捲\(index)")
+        }
+        goBack()
+        see("stop-title")
+        XCTAssertFalse(byId("stop-detail-name").exists, "按了返回，還停在第二層")
+    }
+
+    /// 右上角 → 這站不去 → 只是這次不想：半頁收掉、一站頁自己退回這趟，那一列不見；復原後回來。
+    /// 半頁是根層開的，拿掉站的同一刻一站頁退回上一頁（StopScreen 的 onChange），這條看兩個有沒有撞在一起
+    func test73這站不去從一站頁走再復原() {
+        openGarden()
+        openStopMenu()
+        tapId("stop-menu-drop", inSheet: true)
+        // 資料包的站可以選以後不排：先問只這次還是以後不排
+        see("stop-drop-once")
+        pause()
+        shot("一站-這站不去-問只這次還是以後")
+        tapId("stop-drop-once", inSheet: true)
+        let left: Bool = waitUntil(timeout: 10) { !self.byId("stop-title").exists }
+        XCTAssertTrue(left, "這站拿掉了，一站頁沒有退回上一頁")
+        see("day-tab-2")
+        let dropped: Bool = waitUntil(timeout: 10) { !self.byId("stop-row-p6").exists }
+        XCTAssertTrue(dropped, "這站不去之後，這天的清單還有它")
+        XCTAssertTrue(byId("stop-row-p0").exists, "別的站不該跟著不見")
+        pause()
+        shot("一站-這站不去之後回到這趟")
+        see("notice-undo").tap()
+        XCTAssertTrue(has("stop-row-p6", 8), "按了復原，那一站沒有回來")
+        pause()
+        shot("一站-這站不去-復原之後")
+    }
+
+    /* ---------- 其他幾種站 ---------- */
+
+    /// 不用先訂、沒有怎麼訂資料的站：沒有那張卡，核對到哪裡寫在標題下面；沒有卡的站不用捲就看到最下面
+    func test74一般的站() {
+        openScene("checked")
+        openPalace()
+        shot("一站-一般")
+        let more: XCUIElement = see("stop-detail")
+        let moreBottom: CGFloat = more.frame.maxY
+        let fits: Bool = placed(more.frame) && moreBottom <= bottomLimit(false)
+        mustLack(["stop-book", "stop-book-title", "stop-book-time", "stop-book-open"], "不用先訂的站")
+        mustHave(
+            ["stop-checked", "stop-open", "stop-stay", "stop-leg", "stop-swap", "stop-move", "stop-menu-open"],
+            "不用先訂的站第一屏")
+        XCTAssertEqual(more.label, "記一筆、照片、來源")
+        openStopMenu()
+        XCTAssertFalse(byId("stop-menu-book").exists, "不用先訂的站，改這一站不該有訂好了那一列")
+        mustHave(["stop-menu-swap", "stop-menu-move", "stop-menu-lock", "stop-menu-drop"], "改這一站半頁")
+        closeSheetAndWait()
+        XCTAssertTrue(fits, "不用先訂的站，第一屏要不用捲就看到最下面那一列：下緣在 \(moreBottom)")
+    }
+
+    /// 排在今天的站：「今天這站」那一塊在第一屏（交通、找路、拔起來），交通和拔起來都只出現一次；第二層也還有找路
+    func test75今天的站() {
+        openScene("trip")
+        openTab("today")
+        tapId("next-detail")
+        see("stop-title")
+        pause()
+        shot("一站-今天")
+        mustHave(["stop-pull", "stop-show", "stop-naver", "stop-move", "stop-detail", "stop-menu-open"], "今天的站第一屏")
+        XCTAssertEqual(idQuery("stop-leg").count, 1, "今天的站，交通只在「今天這站」那一塊寫一次")
+        XCTAssertEqual(idQuery("stop-pull").count, 1, "今天的站，拔起來只有一顆")
+        openStopDetail()
+        mustHave(["stop-spend-open", "stop-add-photo", "stop-show"], "今天的站第二層")
+        shot("一站-今天-第二層")
+    }
+
+    /// 自己加的、只記名字的站：沒有要先訂的卡、沒有來源，開放那一列講要自己查，有「查它在哪」
+    func test76自己加的站() {
+        openScene("stop-own")
+        tapId("day-tab-2")
+        pause()
+        let row: XCUIElement = rowNamed("stop-row-m", "測試用的小店")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "第 2 天沒看到自己加的那一站")
+        tapId(row.identifier)
+        see("stop-title")
+        pause()
+        shot("一站-自己加的")
+        mustLack(["stop-book", "stop-stay", "stop-leg", "stop-checked"], "自己加的站第一屏")
+        mustHave(["stop-open", "stop-locate", "stop-swap", "stop-move", "stop-detail", "stop-menu-open"], "自己加的站第一屏")
+        let open: String = byId("stop-open").label
+        XCTAssertTrue(open.contains("還沒查到"), "自己加的站，開放那一列要講還沒查到：\(open)")
+        XCTAssertEqual(byId("stop-detail").label, "記一筆、照片")
+        openStopDetail()
+        shot("一站-自己加的-第二層")
+        mustHave(["stop-spend-open", "stop-add-photo"], "自己加的站第二層")
+        // 沒有位置、沒有核對資料：找路、來源、全年的開放、訂之前要知道的都不出現
+        mustLack(["stop-source", "stop-show", "stop-naver", "stop-open-all", "stop-book-detail"], "自己加的站第二層")
+    }
+
+    /// 這天休館的站：不開那一句在標題下面（算得出修法時跟移過去的主鈕同一塊）
+    func test77這天休館的站() {
+        openScene("closed")
+        tapId("day-tab-2")
+        pause()
+        tapId("stop-row-p0")
+        see("stop-title")
+        see("stop-closed")
+        pause()
+        shot("一站-這天休館")
+        if has("stop-fix-block", 2) {
+            see("stop-fix")
+        }
+        mustHave(["stop-open", "stop-move", "stop-detail", "stop-menu-open"], "這天休館的站第一屏")
+    }
+
+    /// 去過的站版面照舊：沒有右上角、沒有進第二層的那一列，寫一句和「按錯了」都在同一頁
+    func test78去過的站() {
+        openScene("trip")
+        // 旅途中第 2 天打開會自己捲到今天，等它捲完再點第 1 天
+        pause(3)
+        tapId("day-tab-1")
+        pause()
+        let rows: XCUIElementQuery = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "stop-row-"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 15), "第 1 天的清單裡沒有站")
+        tapId(rows.firstMatch.identifier)
+        see("stop-title")
+        pause()
+        shot("一站-去過")
+        mustHave(["visit-say", "stop-unpull"], "去過的站")
+        mustLack(["stop-menu-open", "stop-detail", "stop-swap", "stop-move", "stop-pull"], "去過的站")
+        bring("stop-unpull")
+        shot("一站-去過-按錯了那一顆")
+    }
+
+    /// 東京（沒有整理好資料的城市）：沒有換一個，找路在第二層、用 Apple 地圖
+    func test79東京的站() {
+        openScene("tokyo", ["-uitest-places"])
+        tapId("day-tab-2")
+        pause()
+        let row: XCUIElement = rowNamed("stop-row-", "淺草寺")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "第 2 天沒看到淺草寺")
+        tapId(row.identifier)
+        see("stop-title")
+        pause()
+        shot("一站-東京")
+        mustLack(["stop-swap", "stop-book", "stop-naver", "apple-route"], "東京的站第一屏")
+        mustHave(["stop-open", "stop-move", "stop-detail", "stop-menu-open"], "東京的站第一屏")
+        XCTAssertEqual(byId("stop-detail").label, "記一筆、照片")
+        openStopMenu()
+        XCTAssertFalse(byId("stop-menu-swap").exists, "東京沒有別的可以換，改這一站不該有換一個")
+        mustHave(["stop-menu-move", "stop-menu-lock", "stop-menu-drop"], "東京的改這一站半頁")
+        closeSheetAndWait()
+        openStopDetail()
+        see("apple-route")
+        mustLack(["stop-naver", "stop-show", "stop-source"], "東京的站第二層")
+        shot("一站-東京-第二層")
+    }
+
+    /* ---------- 深色、大字 ---------- */
+
+    /// 大字不要求一屏放得下，只看字有沒有被切
+    func test80深色大字_要先訂的站() {
+        openGarden(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM", "-uitest-dark"])
+        shot("深色大字-一站-要先訂")
+        for index in 1...3 {
+            drag(0.55, 0.15)
+            shot("深色大字-一站-要先訂-往下捲\(index)")
+        }
+        openStopMenu()
+        shot("深色大字-改這一站")
+        closeSheetAndWait()
+        openStopDetail()
+        shot("深色大字-一站-要先訂-第二層")
+        for index in 1...2 {
+            drag(0.55, 0.15)
+            shot("深色大字-一站-要先訂-第二層-往下捲\(index)")
+        }
+    }
+}
