@@ -111,8 +111,9 @@ struct PrepNextList: View {
             } label: {
                 HStack(spacing: T.Space.s3) {
                     VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
-                        DomyText(x.title, .headline, tone: done ? .secondary : .primary)
-                        DomyText(x.when, .footnote, tone: .secondary)
+                        // 大字換行時站名、日期不從中間斷開（「明／洞劇場」「1/7／（四）」），念的在下面照原字
+                        DomyText(prepGlued(x.title), .headline, tone: done ? .secondary : .primary)
+                        DomyText(prepGlued(x.when), .footnote, tone: .secondary)
                     }
                     .fillLeading()
                     Chevron()

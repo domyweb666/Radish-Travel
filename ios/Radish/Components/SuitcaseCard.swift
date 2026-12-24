@@ -72,7 +72,8 @@ struct SuitcaseCard: View {
     private var title: String {
         if box.allDone { return recheck ? "清單上的都做完了" : "可以出發了" }
         if box.booksDone { return "要先訂的都訂好了" }
-        return "行李箱"
+        // 頁標題已經是「行李箱」，這裡不重複。這一行不拿掉：都訂好時會換字，拿掉再出現會把下面的清單往下推
+        return "放進箱子的"
     }
 
     var body: some View {

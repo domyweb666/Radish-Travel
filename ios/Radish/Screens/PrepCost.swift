@@ -92,15 +92,18 @@ struct PrepCost: View {
         let footer: String =
             costGap(trip).map { (gap: String) -> String in "\(gap)吃喝的預算在「平常的我」改。" }
             ?? "都是估的，不含購物。住宿和吃喝的預算在「平常的我」改。"
-        return DomySection(footer: footer) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
-                TextRow(r.name, note: prepNote(r.note)) {
-                    // 機票沒填不等於 0 元：右邊不寫金額，只留下面那句「還沒填」
-                    if r.name != "機票" || r.amount != 0 {
-                        DomyText(money(r.amount), .headline, numeric: true)
+        return VStack(alignment: .leading, spacing: T.Space.s2) {
+            DomySection {
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
+                    TextRow(r.name, note: prepNote(r.note)) {
+                        // 機票沒填不等於 0 元：右邊不寫金額，只留下面那句「還沒填」
+                        if r.name != "機票" || r.amount != 0 {
+                            DomyText(money(r.amount), .headline, numeric: true)
+                        }
                     }
                 }
             }
+            PrepFooter(text: footer)
         }
     }
 

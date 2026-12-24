@@ -282,8 +282,7 @@ struct PrepBefore: View {
                     }
                 }
                 if let foot = bookFooter(list) {
-                    DomyText(foot, .footnote, tone: .secondary)
-                        .padding(.horizontal, T.Space.s4)
+                    PrepFooter(text: foot)
                 }
             }
         }
@@ -395,8 +394,7 @@ struct PrepBefore: View {
     /// 只是說明、不用辦的一條：沒有圓圈
     private func infoItem(_ r: CheckItem) -> some View {
         let fact: Fact = prepFact(r, datedStart)
-        return TextRow(fact.text, note: prepRowNote(fact))
-            .accessibilityElement(children: .combine)
+        return prepTextRow(fact.text, note: prepRowNote(fact))
             .accessibilityIdentifier("check-\(r.id)")
     }
 }
@@ -505,7 +503,7 @@ private struct BookCard: View {
                     if let tag {
                         Tag(tag, tone: .accent)
                     }
-                    DomyText(note, .footnote, tone: .secondary)
+                    DomyText(prepGlued(note), .footnote, tone: .secondary)
                 }
                 .fillLeading()
                 Chevron()

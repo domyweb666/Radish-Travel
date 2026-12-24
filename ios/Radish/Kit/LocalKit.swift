@@ -423,7 +423,8 @@ struct CheckRow: View {
             HStack(alignment: .top, spacing: T.Space.s3) {
                 CheckCircle(checked: checked)
                 VStack(alignment: .leading, spacing: T.Space.s1) {
-                    DomyText(title, .body, tone: titleTone)
+                    // 大字換行時不從詞中間斷開（「公／告」「免／費」），念的在下面照原字
+                    DomyText(prepGlued(title), .body, tone: titleTone)
                     if let note {
                         DomyText(note, .footnote, tone: .secondary)
                     }

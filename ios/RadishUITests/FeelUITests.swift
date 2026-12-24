@@ -118,6 +118,8 @@ final class FeelUITests: SceneUITestCase {
         openScene("book")
         openGuide("行李箱")
         see("suitcase")
+        // 頁標題已經是「行李箱」，箱子上面那行不重複
+        XCTAssertEqual(see("suitcase-title").label, "放進箱子的")
         pause()
         shot("行李箱-空的")
         tapId("book-mark-p6")

@@ -49,6 +49,34 @@ func prepNote(_ text: String?) -> String? {
     return text
 }
 
+/// 這幾頁的長句裡，截圖看到從中間斷開的詞（「財／政部」「海／關」「確／認」）。長的排前面，先黏了短的就對不到長的
+private let PREP_WORDS: [String] = [
+    "財政部關務署", "電子入境卡", "入境卡", "官網", "行李箱", "訂票頁", "訂位頁", "行李", "海關", "確認", "公告", "維護",
+]
+
+/// 準備這幾頁的字：照 sentenceGlued 黏，再黏住日期的「1/7（四）」、金額的「NT$ 25,920」和 PREP_WORDS。
+/// 只給畫面用，念給 VoiceOver 的照原字
+func prepGlued(_ text: String) -> String {
+    var out: String = sentenceGlued(text)
+    for word in PREP_WORDS {
+        out = out.replacingOccurrences(of: word, with: nameGlued(word))
+    }
+    return out
+        .replacingOccurrences(of: "NT$ ", with: "NT$\u{00A0}")
+        .replacingOccurrences(
+            of: "([0-9])（([一二三四五六日])）", with: "$1\u{2060}（\u{2060}$2\u{2060}）", options: .regularExpression)
+}
+
+/// 這幾頁只有字的一列。畫面上的字黏過，念的照原字
+@MainActor
+func prepTextRow(_ text: String, note: String? = nil) -> some View {
+    var spoken: String = text
+    if let note { spoken += "，" + note }
+    return TextRow(prepGlued(text), note: note.map { (n: String) -> String in prepGlued(n) })
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+}
+
 /// 過了公告期限、要再查的事：一條一張，用資料的原句，有官方頁才給按鈕。沒有就不佔位置。
 /// 入境卡、K-ETA 是韓國的，沒有整理好資料的城市不講
 struct PrepLateBanners: View {
@@ -84,7 +112,7 @@ private struct PrepSources: View {
                 .subheadline, tone: .secondary)
             DomySection {
                 ForEach(Array(facts.enumerated()), id: \.offset) { _, f in
-                    TextRow(f.text, note: prepNote(prepFactFull(f)))
+                    prepTextRow(f.text, note: prepNote(prepFactFull(f)))
                 }
             }
         }
@@ -137,13 +165,28 @@ struct PrepSection<Content: View>: View {
                 .padding(.horizontal, T.Space.s1)
                 .accessibilityAddTraits(.isHeader)
             if let hint {
-                DomyText(hint, .footnote, tone: .secondary)
+                DomyText(prepGlued(hint), .footnote, tone: .secondary)
+                    .accessibilityLabel(hint)
                     .padding(.horizontal, T.Space.s1)
             }
-            DomySection(footer: footer) {
+            DomySection {
                 content
             }
+            if let footer {
+                PrepFooter(text: footer)
+            }
         }
+    }
+}
+
+/// 白卡下面那行小字，跟 DomySection 的 footer 同一個樣子，只是不從詞中間斷行
+struct PrepFooter: View {
+    let text: String
+
+    var body: some View {
+        DomyText(prepGlued(text), .footnote, tone: .secondary)
+            .accessibilityLabel(text)
+            .padding(.horizontal, T.Space.s4)
     }
 }
 
@@ -199,7 +242,7 @@ struct PrepFactList: View {
     var body: some View {
         PrepSection(title, hint: prepMixedHint(facts), footer: footer) {
             ForEach(Array(facts.enumerated()), id: \.offset) { _, r in
-                TextRow(r.text, note: prepRowNote(r))
+                prepTextRow(r.text, note: prepRowNote(r))
             }
         }
     }
@@ -240,7 +283,7 @@ struct PrepPickList: View {
 
     @ViewBuilder private var rows: some View {
         ForEach(Array(items.enumerated()), id: \.offset) { _, p in
-            TextRow(name(p), note: prepNote(p.note))
+            prepTextRow(name(p), note: prepNote(p.note))
         }
     }
 }

@@ -62,7 +62,7 @@ struct PrepThere: View {
                 label: call.label, number: call.number, note: sosNote(call.note, f),
                 identifier: "sos-\(call.number)")
         } else {
-            TextRow(f.text, note: prepRowNote(f))
+            prepTextRow(f.text, note: prepRowNote(f))
         }
     }
 
@@ -80,7 +80,7 @@ struct PrepThere: View {
         let rows: [TabooFact] = TABOO.filter { (r: TabooFact) -> Bool in r.level == lv }
         return DomySection("當地人的地雷：\(TABOO_LEVEL[need: lv])") {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
-                TextRow(r.text, note: prepNote(r.result))
+                prepTextRow(r.text, note: prepNote(r.result))
             }
         }
     }
@@ -95,7 +95,7 @@ struct PrepThere: View {
             }
             if openQueue {
                 ForEach(Array(QUEUE_FACTS.enumerated()), id: \.offset) { _, f in
-                    TextRow(f.text, note: prepRowNote(f))
+                    prepTextRow(f.text, note: prepRowNote(f))
                 }
             }
         }

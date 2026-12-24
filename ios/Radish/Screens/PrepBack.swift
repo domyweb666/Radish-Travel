@@ -19,6 +19,24 @@ struct PrepBack: View {
         return names.isEmpty ? head : head + "來源：\(names.joined(separator: "、"))。"
     }
 
+    /// 一疊退稅單：樣子跟一站頁的 StopInfoRow 一樣，這裡的句子長，多黏幾個詞（「海／關」「確／認」）
+    private func refundRow(_ r: RefundKind) -> some View {
+        let text: String = fullStop(r.text)
+        return VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
+            HStack(spacing: T.Space.s2) {
+                FieldLabel(r.name)
+                if r.status != FactStatus.official {
+                    Tag(bookStatusWord(r.status))
+                }
+            }
+            DomyText(prepGlued(text), .body)
+                .accessibilityLabel(text)
+        }
+        .padding(.vertical, T.Space.s3)
+        .fillLeading()
+        .accessibilityElement(children: .combine)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s6) {
             PrepSection(
@@ -26,15 +44,13 @@ struct PrepBack: View {
                 footer: "入境規定會改，回程前請看農業部動植物防疫檢疫署和財政部關務署的官方頁。"
             ) {
                 ForEach(Array(GIFT_RULES.enumerated()), id: \.offset) { _, r in
-                    TextRow(r)
+                    prepTextRow(r)
                 }
             }
             if !refund.isEmpty {
-                DomySection(refund.count == 3 ? "退稅單分三疊" : "退稅單先分好", footer: refundFooter) {
+                PrepSection(refund.count == 3 ? "退稅單分三疊" : "退稅單先分好", footer: refundFooter) {
                     ForEach(refund, id: \.name) { (r: RefundKind) in
-                        StopInfoRow(
-                            label: r.name, text: fullStop(r.text),
-                            tag: r.status == FactStatus.official ? nil : bookStatusWord(r.status))
+                        refundRow(r)
                     }
                 }
                 .accessibilityElement(children: .contain)

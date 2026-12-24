@@ -302,8 +302,8 @@ private struct PrepHomeRow: View {
                 }
                 VStack(alignment: .leading, spacing: T.Space.s1) {
                     DomyText(title, .body).fillLeading()
-                    // 金額和「（估）」黏成一段，「（估）」不會自己掉到下一行。念的照原字
-                    DomyText(nameGlued(value), .footnote, tone: .secondary, numeric: true).fillLeading()
+                    // 「NT$ 25,920（估）」黏成一段，不會斷在 NT$ 後面，「（估）」也不會自己掉到下一行。念的照原字
+                    DomyText(prepGlued(value), .footnote, tone: .secondary, numeric: true).fillLeading()
                 }
             }
         } else {
