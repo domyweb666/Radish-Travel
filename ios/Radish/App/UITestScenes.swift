@@ -138,6 +138,7 @@
             let packs: [(String) -> AppState?] = [
                 sceneBackup, sceneShare, sceneLink, sceneLock, scenePack, scenePaste, sceneHints, sceneCity,
                 sceneStart, sceneToday, sceneStop, sceneTry, sceneTrip,
+                sceneMenu,
             ]
             for make in packs {
                 if let out = make(name) { return out }

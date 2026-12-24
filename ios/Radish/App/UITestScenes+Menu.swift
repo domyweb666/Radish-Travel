@@ -1,0 +1,53 @@
+// UI 測試的場景：換一個的三張牌（介面重新規劃片 10）。名字對不上回 nil，UITestScenes.swift 會再問下一個檔。
+//   swap-few   十天後出發的首爾五天，第 2 天只有上午一站：水原華城（p49）。近郊的主要景點只有三個、隔壁沒有別帶，
+//              另外兩個（愛寶樂園 p50、南怡島 p51）都沒排，所以換一個剛好兩張
+//   swap-none  同一趟，三個近郊都排進去了（p49 第 2 天、p50 第 3 天、p51 第 4 天，都在上午）：p49 一張都沒得換。
+//              第 2 天下午明洞逛街（p10）當成換過三輪了，晚上石村湖散步（p29）當成換過兩輪、剩最後一輪
+#if DEBUG
+    import Foundation
+
+    extension UITestScenes {
+        static func sceneMenu(_ name: String) -> AppState? {
+            switch name {
+            case "swap-few": return swapFewScene()
+            case "swap-none": return swapNoneScene()
+            default: return nil
+            }
+        }
+
+        private static func swapFewScene() -> AppState {
+            var d: AppState = plan()
+            guard var trip = d.trip else { return d }
+            clear(&trip, [2])
+            // 排出來的行程可能已經有這兩站，拿掉才會是候選
+            let away: Set<String> = ["p50", "p51"]
+            for i in trip.slots.indices {
+                trip.slots[i].items.removeAll { (it: Stop) -> Bool in away.contains(it.id) }
+            }
+            put(&trip, "p49", 2, .am)
+            d.trip = trip
+            return d
+        }
+
+        private static func swapNoneScene() -> AppState {
+            var d: AppState = plan()
+            guard var trip = d.trip else { return d }
+            clear(&trip, [2, 3, 4])
+            put(&trip, "p49", 2, .am)
+            put(&trip, "p10", 2, .pm)
+            put(&trip, "p29", 2, .eve)
+            put(&trip, "p50", 3, .am)
+            put(&trip, "p51", 4, .am)
+            setSwaps(&trip, "p10", 3)
+            setSwaps(&trip, "p29", 2)
+            d.trip = trip
+            return d
+        }
+
+        /// 當成這一站已經換過幾輪
+        private static func setSwaps(_ trip: inout Trip, _ id: String, _ count: Int) {
+            guard let x = findItem(trip, id) else { return }
+            trip.slots[x.si].items[x.ii].swaps = count
+        }
+    }
+#endif

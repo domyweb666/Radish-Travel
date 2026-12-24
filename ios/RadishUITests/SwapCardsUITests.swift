@@ -1,0 +1,324 @@
+import XCTest
+
+/// 換一個的三張牌（2026-12-24 介面重新規劃片 10，Screens/StopScreenParts.swift 的 StopSwapPane、Components/PlaceCard.swift）。
+/// 從這趟的站列「⋯」進去。點牌只是換選中的，按「換成這張」（stop-swap-confirm）才換；
+/// 「都不要，再發三張」（stop-swap-more）照同一個順序往下發，發完照實講（stop-swap-end），不繞回前面。
+/// 場景 lock：第 2 天下午明洞逛街（p10），小站、隔壁帶多，候選有二十幾張。
+/// 場景 swap-few、swap-none 在 App/UITestScenes+Menu.swift
+final class SwapCardsUITests: SceneUITestCase {
+    /// 一張牌的識別碼。stop-swap- 開頭的還有按鈕和說明，數牌只認地點代號
+    private let cardRule: NSPredicate = NSPredicate(format: "identifier MATCHES %@", "stop-swap-p[0-9]+[a-z]?")
+    private let bigText: [String] = [
+        "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM",
+    ]
+
+    /* ---------- 走法 ---------- */
+
+    /// 這趟分頁：按那一列的「⋯」→ 換一個。半頁裡是牌還是一句話，由呼叫的測試自己等
+    private func openSwap(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
+        tapId("stop-more-\(id)", file: file, line: line)
+        see("stop-menu-when", file: file, line: line)
+        pause(0.6)
+        tapId("stop-menu-swap", inSheet: true, file: file, line: line)
+        waitGone("stop-menu-when", "按了換一個，改這一站的半頁還在", file: file, line: line)
+        pause()
+    }
+
+    /// 開場景、切到第 2 天、開明洞逛街的換一個，等牌發好
+    private func openCards(_ extra: [String] = [], file: StaticString = #filePath, line: UInt = #line) {
+        openScene("lock", extra)
+        showDay(2, file: file, line: line)
+        openSwap("p10", file: file, line: line)
+        see("stop-swap-confirm", file: file, line: line)
+    }
+
+    private func waitGone(_ id: String, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
+        let gone: Bool = waitUntil(timeout: 10) { !self.byId(id).exists }
+        XCTAssertTrue(gone, message, file: file, line: line)
+    }
+
+    /// 這一手牌的識別碼，照發的順序
+    private func hand() -> [String] {
+        var out: [String] = []
+        for card in app.descendants(matching: .any).matching(cardRule).allElementsBoundByIndex {
+            let id: String = card.identifier
+            if !out.contains(id) { out.append(id) }
+        }
+        return out
+    }
+
+    /// 牌上的地點名字：整張念「牌名，種類」
+    private func cardName(_ id: String) -> String {
+        return byId(id).label.components(separatedBy: "，").first ?? ""
+    }
+
+    /// 選中的只有 id 那一張，牌下面那張卡講的也是它
+    private func mustPick(_ id: String, _ all: [String], file: StaticString = #filePath, line: UInt = #line) {
+        let on: Bool = waitUntil(timeout: 5) { self.byId(id).isSelected }
+        XCTAssertTrue(on, "\(id) 沒有變成選中的", file: file, line: line)
+        for other in all where other != id {
+            XCTAssertFalse(byId(other).isSelected, "同時選中兩張：\(id)、\(other)", file: file, line: line)
+        }
+        let name: String = cardName(id)
+        XCTAssertFalse(name.isEmpty, "\(id) 沒有念牌名", file: file, line: line)
+        let info: XCUIElement = see("stop-swap-info", file: file, line: line)
+        let told: Bool = waitUntil(timeout: 5) { info.label.contains(name) }
+        XCTAssertTrue(told, "牌下面那張卡講的不是「\(name)」：\(info.label)", file: file, line: line)
+    }
+
+    /// 按「再發」，等牌換成下一手，回新的那一手
+    private func dealMore(_ before: [String], file: StaticString = #filePath, line: UInt = #line) -> [String] {
+        tapId("stop-swap-more", inSheet: true, file: file, line: line)
+        // 舊的牌淡出的時候兩手會同時在，等舊的都不見才數。不能邊等邊叫 hand()：數到一半牌不見了會記一條失敗
+        let changed: Bool = waitUntil(timeout: 8) {
+            before.allSatisfy { (id: String) -> Bool in !self.byId(id).exists }
+        }
+        XCTAssertTrue(changed, "按了再發，還看得到上一手的牌：\(before)", file: file, line: line)
+        pause()
+        let now: [String] = hand()
+        XCTAssertFalse(now.isEmpty, "按了再發，沒有牌", file: file, line: line)
+        return now
+    }
+
+    /* ---------- 選、換、復原 ---------- */
+
+    /// 三張牌先選中第一張；選第二張不會直接換；按「換成這張」才換；標題旁的復原退回來
+    func test01三張牌_選另一張_換成這張_復原() {
+        openCards()
+        let first: [String] = hand()
+        XCTAssertEqual(first.count, 3, "一手要有三張：\(first)")
+        guard first.count == 3 else { return }
+        let when: String = see("stop-swap-when").label
+        XCTAssertTrue(when.contains("第 2 天下午"), "沒有寫是哪一天哪個時段：\(when)")
+        // 並排：三張一樣高，左到右
+        let left: CGRect = byId(first[0]).frame
+        let right: CGRect = byId(first[2]).frame
+        XCTAssertLessThan(left.maxX, right.minX, "三張牌沒有並排")
+        mustPick(first[0], first)
+        shot("換一個-三張牌-選第一張")
+
+        tapId(first[1], inSheet: true)
+        mustPick(first[1], first)
+        pause()
+        shot("換一個-選第二張")
+        XCTAssertTrue(byId("stop-swap-confirm").exists, "點牌只是選，半頁不該收掉")
+        XCTAssertEqual(hand(), first, "點牌之後，這一手不該變")
+
+        let name: String = cardName(first[1])
+        let place: String = first[1].replacingOccurrences(of: "stop-swap-", with: "")
+        tapId("stop-swap-confirm", inSheet: true)
+        waitGone("stop-swap-confirm", "按了換成這張，半頁沒有收掉")
+        waitGone("stop-row-p10", "換掉之後，清單還有原本那一站")
+        let row: XCUIElement = see("stop-row-\(place)")
+        XCTAssertTrue(row.label.contains(name), "換上去的不是選中的那一張：\(row.label)")
+        seeText("換成「\(name)」了")
+        shot("換一個-換好了")
+
+        undoFromTitle()
+        see("stop-row-p10")
+        waitGone("stop-row-\(place)", "復原之後，換上去的那一站還在")
+        shot("換一個-復原之後")
+    }
+
+    /// 看了牌、選了別張，按關閉就是沒換
+    func test02看了牌不換_行程沒動() {
+        openCards()
+        let first: [String] = hand()
+        XCTAssertGreaterThan(first.count, 1, "這一手不到兩張：\(first)")
+        guard first.count > 1 else { return }
+        tapId(first[1], inSheet: true)
+        mustPick(first[1], first)
+        closeSheetAndWait()
+        XCTAssertTrue(byId("stop-row-p10").exists, "沒按換成這張，那一站不該不見")
+        XCTAssertFalse(byId("trip-undo").exists, "沒有改行程，不該有復原")
+    }
+
+    /* ---------- 再發、發完 ---------- */
+
+    /// 一直再發到沒有：每一手都沒出現過，最後照實講總共幾張，不繞回第一手；「從第一張再看一次」才回去
+    func test03再發到發完_照實講_從第一張再看() {
+        openCards()
+        let first: [String] = hand()
+        XCTAssertEqual(first.count, 3, "一手要有三張：\(first)")
+        shot("換一個-第1手")
+        var seen: [String] = first
+        var now: [String] = first
+        var round: Int = 1
+        var sawLong: Bool = false
+        while byId("stop-swap-more").exists && round < 40 {
+            XCTAssertFalse(byId("stop-swap-end").exists, "還能再發，不該寫沒有別的了")
+            now = dealMore(now)
+            round += 1
+            let again: [String] = now.filter { (id: String) -> Bool in seen.contains(id) }
+            XCTAssertTrue(again.isEmpty, "第 \(round) 手有前面發過的牌：\(again)")
+            XCTAssertLessThanOrEqual(now.count, 3, "第 \(round) 手超過三張：\(now)")
+            seen += now
+            if let top = now.first {
+                mustPick(top, now)
+            }
+            // 每一手都截：有畫場景圖的、只有種類圖示的牌都要看得到
+            shot("換一個-第\(round)手")
+            // 名字最長的那一張：牌面收成三行，選中之後下面那張卡要看得到全名。那天剛好沒發到就不看
+            if now.contains("stop-swap-p13c") {
+                sawLong = true
+                tapId("stop-swap-p13c", inSheet: true)
+                mustPick("stop-swap-p13c", now)
+                shot("換一個-牌名很長")
+            }
+        }
+        if !sawLong {
+            NSLog("%@", "[SwapCards] 這次沒有發到牌名最長的 p13c")
+        }
+        XCTAssertGreaterThan(round, 1, "明洞逛街的候選應該不只一手")
+        XCTAssertFalse(byId("stop-swap-more").exists, "發了四十手還有，可能繞回前面了")
+        let end: String = bring("stop-swap-end", inSheet: true).label
+        XCTAssertEqual(end, "\(seen.count) 張都發完了，沒有別的了。")
+        bring("stop-swap-again", inSheet: true)
+        shot("換一個-發完了")
+
+        tapId("stop-swap-again", inSheet: true)
+        waitGone("stop-swap-again", "按了從第一張再看一次，還停在最後一手")
+        pause()
+        XCTAssertEqual(hand(), first, "從第一張再看一次，不是一開始那一手")
+        mustPick(first[0], first)
+        XCTAssertTrue(byId("stop-swap-more").exists, "回到第一手，要能再發")
+        shot("換一個-從第一張再看一次")
+    }
+
+    /// 再發之後按換成這張，換上去的是現在這一手選中的，不是第一手的
+    func test04再發三張之後換() {
+        openCards()
+        let first: [String] = hand()
+        let second: [String] = dealMore(first)
+        guard let top = second.first else {
+            XCTFail("再發之後沒有牌")
+            return
+        }
+        mustPick(top, second)
+        let place: String = top.replacingOccurrences(of: "stop-swap-", with: "")
+        tapId("stop-swap-confirm", inSheet: true)
+        waitGone("stop-swap-confirm", "按了換成這張，半頁沒有收掉")
+        see("stop-row-\(place)")
+        waitGone("stop-row-p10", "換掉之後，清單還有原本那一站")
+        undoFromTitle()
+        see("stop-row-p10")
+    }
+
+    /* ---------- 牌不夠、沒有牌、換過三輪 ---------- */
+
+    /// 只有兩張：照實寫就這兩張，沒有再發，也沒有從頭再看（本來就都在眼前）
+    func test05不到三張() {
+        openScene("swap-few")
+        showDay(2)
+        openSwap("p49")
+        see("stop-swap-confirm")
+        let cards: [String] = hand()
+        XCTAssertEqual(Set(cards), Set(["stop-swap-p50", "stop-swap-p51"]), "近郊剩下的兩個都要發出來")
+        let end: String = see("stop-swap-end").label
+        XCTAssertEqual(end, "可以換的就這 2 張，沒有別的了。")
+        XCTAssertFalse(byId("stop-swap-more").exists, "沒有別的了，不該能再發")
+        XCTAssertFalse(byId("stop-swap-again").exists, "只有一手，不用從第一張再看")
+        // 不到三張靠左，牌不會變大：一張不超過半頁寬的四成
+        if let top = cards.first {
+            XCTAssertLessThan(byId(top).frame.width, app.frame.width * 0.4, "只有兩張時牌變大了")
+        }
+        shot("換一個-兩張")
+        closeSheetAndWait()
+    }
+
+    /// 一張都沒有：只講沒有，沒有牌、沒有按鈕
+    func test06一張都沒有() {
+        openScene("swap-none")
+        showDay(2)
+        openSwap("p49")
+        seeText("這一帶沒有可以換的")
+        XCTAssertTrue(hand().isEmpty, "沒有可以換的，不該有牌：\(hand())")
+        XCTAssertFalse(byId("stop-swap-confirm").exists, "沒有牌，不該有換成這張")
+        shot("換一個-一張都沒有")
+        closeSheetAndWait()
+    }
+
+    /// 換過三輪的不再發；剩最後一輪的先講，換完那一站就不能再換
+    func test07換過三輪_最後一輪先講() {
+        openScene("swap-none")
+        showDay(2)
+        openSwap("p10")
+        seeText("已經換過三輪了")
+        XCTAssertTrue(hand().isEmpty, "換過三輪，不該再發牌：\(hand())")
+        shot("換一個-換過三輪")
+        closeSheetAndWait()
+
+        openSwap("p29")
+        see("stop-swap-confirm")
+        let last: XCUIElement = anyElements(containing: "這是最後一輪").firstMatch
+        XCTAssertTrue(last.waitForExistence(timeout: 5), "剩最後一輪，按之前要先講")
+        guard let top = hand().first else {
+            XCTFail("石村湖散步的換一個沒有牌")
+            return
+        }
+        bring("stop-swap-confirm", inSheet: true)
+        shot("換一個-最後一輪")
+        let place: String = top.replacingOccurrences(of: "stop-swap-", with: "")
+        tapId("stop-swap-confirm", inSheet: true)
+        waitGone("stop-swap-confirm", "按了換成這張，半頁沒有收掉")
+        see("stop-row-\(place)")
+        openSwap(place)
+        seeText("已經換過三輪了")
+        closeSheetAndWait()
+        // 復原之後次數也跟著退：又是最後一輪，能換
+        undoFromTitle()
+        openSwap("p29")
+        see("stop-swap-confirm")
+        closeSheetAndWait()
+    }
+
+    /// 自己加的站沒有記在哪一帶：照實寫是從全首爾挑的，不寫成這一帶
+    func test08自己加的站_從全首爾挑() {
+        openScene("stop-own")
+        showDay(2)
+        let rule: NSPredicate = NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "stop-row-m", "測試用的小店")
+        let row: XCUIElement = app.descendants(matching: .any).matching(rule).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "第 2 天沒看到自己加的那一站")
+        openSwap(row.identifier.replacingOccurrences(of: "stop-row-", with: ""))
+        let when: String = see("stop-swap-when").label
+        XCTAssertTrue(when.contains("從全首爾挑"), "沒有寫是從全首爾挑的：\(when)")
+        XCTAssertFalse(hand().isEmpty, "全首爾的小站，不該一張都沒有")
+        shot("換一個-自己加的站")
+        closeSheetAndWait()
+    }
+
+    /* ---------- 深色、大字 ---------- */
+
+    func test09深色_三張牌() {
+        openCards(["-uitest-dark"])
+        mustPick(hand().first ?? "", hand())
+        shot("深色-換一個-三張牌")
+        closeSheetAndWait()
+    }
+
+    /// 輔助使用的大字：牌改成一張一列，「換成這張」捲得到、按得到
+    func test10深色大字_改成直排() {
+        openCards(bigText + ["-uitest-dark"])
+        shot("深色大字-換一個")
+        let cards: [String] = hand()
+        XCTAssertEqual(cards.count, 3, "一手要有三張：\(cards)")
+        guard cards.count == 3 else { return }
+        let a: CGRect = byId(cards[0]).frame
+        let b: CGRect = byId(cards[1]).frame
+        XCTAssertGreaterThanOrEqual(b.minY, a.maxY - 1, "大字時牌沒有一張一列")
+        XCTAssertEqual(a.minX, b.minX, accuracy: 1, "直排的牌左邊沒有對齊")
+        tapId(cards[2], inSheet: true)
+        mustPick(cards[2], cards)
+        shot("深色大字-換一個-選第三張")
+        let confirm: XCUIElement = bring("stop-swap-confirm", inSheet: true)
+        XCTAssertTrue(confirm.isHittable, "大字時捲不到換成這張")
+        shot("深色大字-換一個-換成這張")
+        let place: String = cards[2].replacingOccurrences(of: "stop-swap-", with: "")
+        confirm.tap()
+        waitGone("stop-swap-confirm", "按了換成這張，半頁沒有收掉")
+        see("stop-row-\(place)")
+        bring("stop-row-\(place)")
+        shot("深色大字-換一個-換好了")
+    }
+}
