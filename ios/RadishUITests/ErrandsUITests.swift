@@ -1,6 +1,6 @@
 import XCTest
 
-/// 代購：從旅程須知的「代購」進去，加一樣、點一下勾買到、按復原退回還沒買。
+/// 代購：從準備的「代購」那一列進去（2026-12-24 以前是旅程須知上面切換的一段），加一樣、點一下勾買到、按復原退回還沒買。
 /// 2026-12-15 起加一樣只問買什麼、誰託的，買什麼打完按鍵盤的完成就加進去（不用再按「加進代購」）。
 /// 用現有的場景 plan（出發前的一趟，沒有代購）開，不另外做場景。找、捲、點在 SceneShared.swift。
 final class ErrandsUITests: SceneUITestCase {
@@ -78,5 +78,13 @@ final class ErrandsUITests: SceneUITestCase {
         XCTAssertEqual(state(byId(rowId)), "買到了", "點了那一列沒有勾起來")
         XCTAssertTrue(see("errands-left").label.contains("都買到了"), "勾完最上面沒有寫都買到了")
         shot("代購-勾買到")
+
+        // 返回是準備最上層：代購那一列右邊只寫一共幾樣，不寫還差幾樣
+        goBack()
+        let row: String = see("prep-row-errands").label
+        XCTAssertTrue(row.contains("1 樣"), "準備的代購那一列沒有寫一共幾樣：\(row)")
+        XCTAssertFalse(row.contains("還差"), "準備最上層不寫還差幾樣：\(row)")
+        pause()
+        shot("代購-回到準備")
     }
 }

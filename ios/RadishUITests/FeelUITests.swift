@@ -226,8 +226,11 @@ final class FeelUITests: SceneUITestCase {
         tapId("harvest-done")
         gone("harvest-done")
         openTab("me")
+        // 2026-12-24 起那一列右邊寫「N 站」（原本是「N 個」）
+        let later: String = see("me-row-later").label
+        XCTAssertTrue(later.contains("站"), "下次再來那一列沒有寫幾站：\(later)")
         pause()
-        shot("我-下次再來有幾個")
+        shot("我-下次再來有幾站")
     }
 
     /// 關掉之後是開一趟那一頁；從去過的那一趟可以再看一次

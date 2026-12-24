@@ -1,11 +1,13 @@
 import XCTest
 
-/// 場景測試：旅程須知（花費打字、檢查這趟的要先訂和 K-ETA、須知按天、大字、旅途中標訂好了）。歸 P7。
+/// 場景測試：準備分頁推進去的幾頁（花費打字、檢查這趟的要先訂和 K-ETA、須知按天、大字、旅途中標訂好了）。歸 P7。
+/// 2026-12-24 介面重新規劃片 1：旅程須知改叫準備，四段切換拿掉，openGuide 改成點準備的那一列進去（SceneShared.swift）；
+/// 先辦這幾件搬到準備最上層。準備最上層自己的測試在 PrepHomeUITests。
 /// 2026-12-15 從 SceneUITests.swift 拆出來。找、捲、點在 SceneShared.swift。
 /// 同一天 P7 改版跟著改：最上面那張卡（check-summary）、入境卡的官方頁（check-link-c1）、匯率那一列（spend-rate-line）、
 /// 須知按天不再有天數分頁。K-ETA 免申請 2026-12-16 查到延長到 2027/12/31，場景 late（2027 年 1 月到）不再是「過期」
 final class SceneCheckUITests: SceneUITestCase {
-    /// 旅程須知分頁的檢查這趟，一頁一頁截
+    /// 準備的行李箱那一列點進去的檢查這趟，一頁一頁截
     private func checkShots(_ title: String, _ count: Int) {
         openGuide("檢查這趟")
         pause()
@@ -34,11 +36,13 @@ final class SceneCheckUITests: SceneUITestCase {
 
     func test29檢查這趟要先訂的() {
         openScene("book")
+        // 先辦哪幾件 2026-12-24 搬到準備最上層（2026-12-21 起不寫還剩幾件）
+        openPrep()
+        XCTAssertTrue(has("check-next"), "準備最上層沒有寫先辦哪幾件")
         openGuide("檢查這趟")
-        // 最上面一張卡：還有幾天出發、先辦哪幾件（2026-12-21 起不寫還剩幾件）；提醒是卡裡的開關
+        // 檢查這趟那張白卡：還有幾天出發；提醒是卡裡的開關
         let summary: XCUIElement = see("check-summary")
         XCTAssertTrue(summary.label.contains("出發"), "最上面那張卡沒有寫還有幾天出發：\(summary.label)")
-        XCTAssertTrue(has("check-next"), "最上面那張卡沒有寫先辦哪幾件")
         XCTAssertTrue(has("prep-remind"), "沒有「到時候提醒我」的開關")
         checkShots("檢查這趟-要先訂的", 5)
         // 電子入境卡下面接官方頁；官網停用、填紙本的那段時間是維護公告，同一個識別碼
@@ -116,10 +120,20 @@ final class SceneCheckUITests: SceneUITestCase {
         shot("檢查這趟-KETA-2027年出發")
     }
 
-    /// 過了公告期限的檢查項（K-ETA）：檢查這趟最上面一條、用資料原句；今日還沒出發時也先講這件。
+    /// 過了公告期限的檢查項（K-ETA）：準備最上層和檢查這趟最上面各一條、用資料原句；今日還沒出發時也先講這件。
     /// 場景 keta-late 是 2028-01-10 才到的一趟（整合時加的）
     func test64過了期限的KETA要再查() {
         openScene("keta-late")
+        // 準備最上層：最急，排在先辦這幾件前面
+        openPrep()
+        let top: XCUIElement = see("check-late-c2")
+        pause()
+        shot("過期-準備")
+        XCTAssertTrue(placed(top.frame), "準備最上層沒有畫出過期要再查那一條")
+        let next: XCUIElement = byId("check-next")
+        if next.exists && placed(next.frame) {
+            XCTAssertLessThan(top.frame.minY, next.frame.minY, "過期要再查的要排在先辦這幾件前面")
+        }
         openGuide("檢查這趟")
         let late: XCUIElement = see("check-late-c2")
         pause()
@@ -133,8 +147,10 @@ final class SceneCheckUITests: SceneUITestCase {
 
     func test31須知按天() {
         openScene("book")
+        // 準備的「當地須知」那一列；回程那一段搬出去自己一頁，這裡只剩在當地、按天
         openGuide("須知")
         pause()
+        XCTAssertFalse(app.buttons.matching(named("回程")).firstMatch.exists, "回程搬到自己一頁了，當地須知不該還有這一段")
         tapButton("按天")
         pause()
         shot("須知-按天")

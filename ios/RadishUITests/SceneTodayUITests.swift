@@ -91,10 +91,14 @@ final class SceneTodayUITests: SceneUITestCase {
         bring("today-remind-open")
         pause()
         shot("今日-提醒還沒開")
+        // 2026-12-24 起切到準備分頁、再推進檢查這趟（開關在那一頁）；返回是準備最上層
         tapId("today-remind-open")
         bring("prep-remind")
+        XCTAssertTrue(tabButton("guide").isSelected, "去打開提醒應該切到準備分頁")
         pause()
         shot("今日-去打開提醒之後")
+        goBack()
+        see("prep-row-bag")
     }
 
     /// 下午打開，上午那站沒拔：它不當下一站，收成一行；展開後按「去過了」有拔蘿蔔那一下

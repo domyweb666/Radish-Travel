@@ -174,13 +174,14 @@ extension RadishUITestCase {
         requireVisible(query, "含「\(part)」的按鈕", timeout: timeout, file: file, line: line).tap()
     }
 
-    /// 分頁列那一格的名字：today 今日、trip 這趟、guide 旅程須知、ask 問 AI 旅程、me 我。
-    /// 分頁列是系統 TabView（2026-12-09 起），系統分頁按鈕設不了 identifier，用名字找
+    /// 分頁列那一格的名字：today 今日、trip 這趟、guide 準備、ask 問 AI 旅程、me 我。
+    /// 分頁列是系統 TabView（2026-12-09 起），系統分頁按鈕設不了 identifier，用名字找。
+    /// 2026-12-24 介面重新規劃片 1：「旅程須知」改叫「準備」，代號 guide 沒換（Nav.swift 的 TabKey）
     func tabLabel(_ key: String) -> String {
         switch key {
         case "today": return "今日"
         case "trip": return "這趟"
-        case "guide": return "旅程須知"
+        case "guide": return "準備"
         case "ask": return "問 AI 旅程"
         case "me": return "我"
         default: return key
@@ -198,12 +199,8 @@ extension RadishUITestCase {
         requireVisible(row, "我的旅行那一列", timeout: 10, file: file, line: line).tap()
     }
 
-    /// 旅程須知分頁，切到某一段：檢查這趟、須知、代購、花費
-    func openGuide(_ part: String, file: StaticString = #filePath, line: UInt = #line) {
-        openTab("guide", file: file, line: line)
-        let seg = app.buttons.matching(named(part))
-        requireVisible(seg, "旅程須知的「\(part)」", timeout: 10, file: file, line: line).tap()
-    }
+    // openGuide（準備分頁點某一列進去）2026-12-24 搬到 SceneShared.swift：四段切換拿掉了，
+    // 改成捲到那一列再點，要用那邊的 bring、tapId。每個測試類別都繼承 SceneUITestCase，呼叫的地方不用改
 
     /// 系統分頁列上的那一格
     func tabButton(_ key: String) -> XCUIElement {

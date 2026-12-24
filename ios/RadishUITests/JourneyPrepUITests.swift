@@ -7,14 +7,17 @@ final class JourneyPrepUITests: SceneUITestCase {
         "-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
     ]
 
-    /// 檢查這趟最上面：先辦哪幾件，不寫做了幾成
+    /// 準備最上面：先辦哪幾件，不寫做了幾成（2026-12-24 從檢查這趟搬到準備最上層）。
+    /// 檢查這趟那張白卡只剩還有幾天、提醒的開關
     func test01出發前_先辦這幾件() {
         openScene("book")
-        openGuide("檢查這趟")
+        openPrep()
         bring("check-next")
-        XCTAssertFalse(byId("check-summary").label.contains("要辦"), "還在數剩幾件：\(byId("check-summary").label)")
         pause()
         shot("出發前-先辦這幾件")
+        openGuide("檢查這趟")
+        let summary: String = see("check-summary").label
+        XCTAssertFalse(summary.contains("要辦"), "還在數剩幾件：\(summary)")
         bring("check-c3")
         pause()
         shot("出發前-要辦的事")
@@ -28,8 +31,12 @@ final class JourneyPrepUITests: SceneUITestCase {
         XCTAssertTrue(line.contains("接下來"), "沒有講接下來辦哪一件：\(line)")
         pause()
         shot("出發前-今日")
+        // 接下來那一件列在準備最上層的先辦這幾件：這顆切到準備分頁，不推進檢查這趟
         tapId("today-open-check")
         see("check-next")
+        see("prep-row-bag")
+        pause()
+        shot("出發前-今日點進準備")
     }
 
     /// 明天就到。2027-01-06 前到的是官網停用、講填紙本，之後的講還沒打勾。哪天講哪句在 CardPauseTests
@@ -97,7 +104,7 @@ final class JourneyPrepUITests: SceneUITestCase {
 
     func test09深色大字_出發前() {
         openScene("book", bigDark)
-        openGuide("檢查這趟")
+        openPrep()
         bring("check-next")
         pause()
         shot("深色大字-先辦這幾件")
@@ -135,7 +142,7 @@ final class JourneyPrepUITests: SceneUITestCase {
         let last: Date = try XCTUnwrap(Calendar(identifier: .gregorian).date(from: parts))
         try XCTSkipIf(Date() >= last, "入境卡剛恢復的那幾天過了")
         openScene("card-retry", extra)
-        openGuide("檢查這趟")
+        openPrep()
         bring("check-next")
     }
 
@@ -143,6 +150,8 @@ final class JourneyPrepUITests: SceneUITestCase {
         try openCardRetry()
         pause()
         shot("入境卡剛恢復-先辦這幾件")
+        // 要辦的事整張清單在行李箱那一列點進去的檢查這趟
+        openGuide("檢查這趟")
         let row: XCUIElement = bring("check-c1")
         XCTAssertTrue(row.label.contains("再試線上填"), "入境卡那一列沒有講之後再試：\(row.label)")
         pause()
@@ -153,6 +162,7 @@ final class JourneyPrepUITests: SceneUITestCase {
         try openCardRetry(bigDark)
         pause()
         shot("深色大字-入境卡剛恢復-先辦這幾件")
+        openGuide("檢查這趟")
         bring("check-c1")
         pause()
         shot("深色大字-入境卡剛恢復-要辦的事")

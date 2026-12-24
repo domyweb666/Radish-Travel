@@ -3,7 +3,7 @@ import XCTest
 /// 一個畫面一條短測試：用場景（Radish/App/UITestScenes.swift）直接開到那個狀態，截圖就結束，互相不依賴。
 /// 主流程在 FlowUITests；這裡補它走不到的畫面。找元件一律用識別碼的 firstMatch，比用字找快。
 /// 2026-12-15 拆成八個檔（各包改自己的）：這趟 SceneTripUITests、下一站 SceneTodayUITests、改行程的半頁 SceneMoveUITests、
-/// 一站 SceneStopUITests、開一趟 SceneStartUITests、問 AI SceneAskUITests、旅程須知 SceneCheckUITests，
+/// 一站 SceneStopUITests、開一趟 SceneStartUITests、問 AI SceneAskUITests、準備推進去的幾頁 SceneCheckUITests（準備最上層在 PrepHomeUITests），
 /// 這個檔留外殼和「我」（歸 P8）；「我」2026-12-15 拆成短清單，金鑰在「AI 和資料」、連電腦在「開發測試用」、旅遊類型在「平常的我」。共用的找、捲、點在 SceneShared.swift，測試內容一字沒改；
 /// 原本兩條 test44，「去過的地方」那條改名 test45
 final class SceneUITests: SceneUITestCase {
@@ -79,9 +79,10 @@ final class SceneUITests: SceneUITestCase {
         shot("深色-今日")
     }
 
-    /* ---------- 2026-12-10 改版第二批：去過的地方、成就、旅遊類型 ---------- */
+    /* ---------- 2026-12-10 改版第二批：去過的地方、旅遊類型 ---------- */
 
-    func test45去過的地方成就和旅遊類型() {
+    /// 2026-12-24 介面重新規劃片 1：「成就」那一列先不放（畫面和資料都留著，只是「我」沒有入口），原本中間那一段拿掉
+    func test45去過的地方和旅遊類型() {
         openScene("trips")
         openTab("me")
         scrollToSee(idQuery("me-row-world"), "去過的地方那一列").tap()
@@ -89,11 +90,8 @@ final class SceneUITests: SceneUITestCase {
         pause()
         shot("去過的地方")
         goBack()
-        scrollToSee(idQuery("me-row-achievements"), "成就那一列").tap()
-        see("achievements-line")
-        pause()
-        shot("成就")
-        goBack()
+        see("me-row-usual")
+        XCTAssertFalse(byId("me-row-achievements").exists, "成就那一列先不放")
         tapId("me-row-usual")
         scrollToSee(idQuery("me-kind-family"), "旅遊類型的親子遊").tap()
         seeText("親子遊那一套")
@@ -121,12 +119,23 @@ final class SceneUITests: SceneUITestCase {
     func test46我的短清單和各頁() {
         openScene("trips")
         openTab("me")
-        see("me-row-trips")
-        see("me-row-usual")
-        see("me-row-data")
+        // 2026-12-24 起三組：我的旅行（現在這趟、開新的一趟）、平常的我那一組、備份那一組
+        var last: CGFloat = -1
+        for id in ["me-row-trips", "me-row-new-trip", "me-row-usual", "me-row-backup", "me-row-data"] {
+            let box: CGRect = see(id).frame
+            XCTAssertTrue(placed(box), "讀不到 \(id) 的位置")
+            XCTAssertGreaterThan(box.minY, last, "\(id) 排的位置不對")
+            last = box.minY
+        }
         see("me-version")
+        let trips: String = byId("me-row-trips").label
+        XCTAssertTrue(trips.contains("現在這趟"), "最上面那一列沒有寫現在這趟：\(trips)")
+        XCTAssertTrue(trips.contains("一共"), "還有別趟，要寫一共幾趟：\(trips)")
+        XCTAssertEqual(byId("me-row-new-trip").label, "開新的一趟")
         XCTAssertFalse(byId("me-row-claude").exists, "金鑰收進 AI 和資料，不該還在最上層")
         XCTAssertFalse(byId("me-row-stay").exists, "住宿偏好收進平常的我，不該還在最上層")
+        XCTAssertFalse(byId("me-row-achievements").exists, "成就那一列先不放")
+        XCTAssertFalse(byId("me-row-backup-save").exists, "存備份檔收進備份那一頁，不該在最上層")
         pause()
         shot("我")
         tapId("me-row-usual")
@@ -139,13 +148,67 @@ final class SceneUITests: SceneUITestCase {
         tapId("me-row-data")
         see("me-row-claude")
         XCTAssertFalse(byId("me-row-bridge").exists, "連電腦那一列收進開發測試用")
+        XCTAssertFalse(byId("me-row-backup-save").exists, "備份搬到自己一頁了，AI 和資料不該還有")
         pause()
         shot("AI和資料")
+        goBack()
+        // 備份自己一頁：備份檔兩列（換過才有第三列）、文字備份兩列
+        tapId("me-row-backup")
+        see("me-row-backup-save")
+        see("me-row-backup-open")
+        see("me-row-backup-copy")
+        see("me-row-import")
+        pause()
+        shot("備份")
         goBack()
         if has("me-row-later", 2) {
             tapId("me-row-later")
             pause()
             shot("下次再來")
         }
+    }
+
+    /* ---------- 2026-12-24 介面重新規劃片 1：「我」最上面直接開新的一趟 ---------- */
+
+    /// 按「開新的一趟」：現在這趟先放到其他排好的，切到這趟分頁就是開一趟；原本那趟在我的旅行找得到、點了就回來
+    func test48我_開新的一趟_原本那趟還在我的旅行() {
+        openScene("plan")
+        openTab("me")
+        let before: String = see("me-row-trips").label
+        XCTAssertTrue(before.contains("首爾 5 天"), "最上面那一列沒有寫這趟的名字：\(before)")
+        XCTAssertFalse(before.contains("一共"), "只有一趟，不該寫一共幾趟：\(before)")
+        pause()
+        shot("我-只有一趟")
+        tapId("me-row-new-trip")
+        let trip: XCUIElement = tabButton("trip")
+        XCTAssertTrue(waitUntil(timeout: 10) { trip.isSelected }, "按了開新的一趟，沒有切到這趟分頁")
+        see("start-bar")
+        XCTAssertFalse(byId("day-tab-1").exists, "按了開新的一趟，這趟分頁還是原本那趟")
+        pause()
+        shot("開新的一趟-開一趟")
+
+        // 「我」：沒有現在這趟了，那一列改寫排好的旅行、幾趟；按鈕改叫開一趟
+        openTab("me")
+        let after: String = see("me-row-trips").label
+        XCTAssertTrue(after.contains("排好的旅行"), after)
+        XCTAssertTrue(after.contains("1 趟"), "原本那趟要還算在裡面：\(after)")
+        XCTAssertEqual(byId("me-row-new-trip").label, "開一趟")
+        pause()
+        shot("我-沒有現在這趟")
+
+        // 我的旅行：原本那趟在其他排好的，點了就回來
+        tapId("me-row-trips")
+        XCTAssertFalse(has("trip-card-current", 2), "沒有現在這趟，不該有現在這趟那張")
+        let rule: NSPredicate = NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "trip-card-", "首爾 5 天")
+        let card: XCUIElement = app.descendants(matching: .any).matching(rule).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "其他排好的裡沒有原本那趟")
+        pause()
+        shot("我的旅行-原本那趟在其他排好的")
+        tapId(card.identifier)
+        see("day-tab-1", timeout: 20)
+        XCTAssertTrue(app.staticTexts.matching(named("首爾 5 天")).firstMatch.waitForExistence(timeout: 10), "沒有回到原本那趟")
+        pause()
+        shot("回到原本那趟")
     }
 }
