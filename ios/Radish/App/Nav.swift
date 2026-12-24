@@ -19,7 +19,7 @@ enum Push: Hashable {
     case notes
     /// 回程和退稅：行李怎麼裝、退稅單怎麼分、伴手禮。準備的那一列進來，最後一天的今日也從這裡進
     case back
-    /// 花費：準備的「花費」那一列進來，更多、一站頁記一筆的地方也進得來
+    /// 花費：準備的「花費」那一列進來，一站頁記一筆的地方也進得來
     case cost
     /// 代購：別人託這趟幫買的。準備的「代購」那一列進來
     case errands
@@ -29,6 +29,9 @@ enum Push: Hashable {
     case trips
     /// 一站（S06，線框 A5）：從這一天的清單、下一站卡、須知、檢查這趟、去過的那一趟進來
     case stop(id: String)
+    /// 一站頁的第二層（Screens/StopMoreScreen.swift）：記一筆、照片、來源、小提醒、其他地圖、全年的開放、訂之前要知道的。
+    /// 從一站頁第一屏最下面那一列進來
+    case stopMore(id: String)
     /// 去過的那一趟（S20，線框 A16）：現在這趟，或某一趟已經收起來的
     case visited(AlbumSource)
     /// 去過的地方（設計稿 QC-0013「去過 2」）：地圖一張卡，下面照國家、城市分。從「我」進來
@@ -45,6 +48,9 @@ enum Push: Hashable {
     case later
     /// 回報問題：「我的回報」清單，點一張進對話頁（SupportChatSetup.swift 的 SupportChatPage）。從「我」進來
     case support
+    /// 這趟的設定（Screens/TripSettingsScreen.swift）：日期、住的地方、幾個人、想怎麼玩，傳給旅伴看、貼上別處排好的行程、
+    /// 存一份備份檔，換一趟或開新的一趟，最下面是這趟不排了收起來。從這趟右上角那顆進來（原本的「更多」半頁退場）
+    case tripSettings
 }
 
 /// 跟 AI 講的那一列在看哪裡（輸入列左邊的小標）。這一天的最下面是 .day，一站的最下面是 .stop
@@ -182,6 +188,8 @@ struct PushPage: View {
                 TripsScreen(goTrip: { nav.show(.trip) })
             case .stop(let id):
                 StopScreen(id: id)
+            case .stopMore(let id):
+                StopMoreScreen(id: id)
             case .visited(let source):
                 VisitedScreen(source: source)
             case .world:
@@ -198,28 +206,20 @@ struct PushPage: View {
                 TripsLaterScreen()
             case .support:
                 SupportChatPage()
+            case .tripSettings:
+                TripSettingsScreen()
             }
         }
         .toolbarBackground(C.canvas, for: .navigationBar)
     }
 }
 
-/// 分頁右上角那排圓鈕：更多（只有這趟有）。平常的我從「我」分頁的那一列進去，右上角不再放。
-/// 沒有圓鈕時也留著這一排（空的、不佔高度），外框（Screen）靠它認出是分頁最上層：再點分頁會捲回頁頂
+/// 分頁右上角那一排，今日、準備、問 AI 旅程、我都沒有圓鈕（這趟的在 TripScreen.swift 的 TripTopActions）。
+/// 空的、不佔高度也要留著：外框（Screen）靠它認出是分頁最上層，再點分頁會捲回頁頂
 struct TopActions: View {
-    var more: (() -> Void)?
-
-    init(more: (() -> Void)? = nil) {
-        self.more = more
-    }
+    init() {}
 
     var body: some View {
-        if let more {
-            HStack(spacing: T.Space.s2) {
-                Spacer(minLength: 0)
-                DomyIconButton(icon: IconPaths.more, label: "更多", neutral: true, action: more)
-                    .accessibilityIdentifier("open-more")
-            }
-        }
+        EmptyView()
     }
 }

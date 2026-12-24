@@ -2,8 +2,11 @@
 // 今天這站（從上一站怎麼來、找路、拔起來）、建議停留／須知／預估花費（沒資料的列不畫）、過敏、去過之後的那一句、
 // （照片和在這裡花的在 StopScreenMine.swift）
 // （開放、怎麼訂、來源在 Components/StopFacts.swift）
-// 韓文名、想改這一站、別的找路方式，還有這一頁自己開的兩張半頁：換一個、不去這一站。
+// 韓文名、別的找路方式，還有換一個、不去這一站兩張半頁的內容（外框在 Sheets/StopMenuSheet.swift）。
 // 原本在 mobile/src/sheets/StopSheet.tsx（SwiftUI 版的 Sheets/StopSheetParts.swift），字照搬，版面照線框 A5。
+// 2026-12-24（介面重新規劃片 7，.uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 Stop）：還沒去的站第一屏收成五塊，
+// 多了三列的白卡（StopBriefCard）、兩顆並排（StopActionPair）、推進第二層的那一列（StopMoreRow）；
+// 「想改這一站」那一組拿掉，鎖住和這站不去在右上角「⋯」打開的改這一站。
 import SwiftUI
 import UIKit
 
@@ -22,7 +25,9 @@ struct StopCheckedLine: View {
     }
 }
 
-/// 大標題下面：第幾天、哪天、哪個時段、哪一帶、哪一種，和狀態小標籤
+/// 大標題下面：當地名稱、第幾天哪天哪個時段、哪一帶哪一種，和狀態小標籤。
+/// 2026-12-24（介面重新規劃片 7）：前面的種類小圖拿掉，多一行當地名稱；這幾行合成一個元素，
+/// 識別碼 stop-title，UI 測試拿它認「進到一站頁了」（大標題是外框畫的，識別碼是每頁共用的 screen-title）
 struct StopHeader: View {
     @Environment(AppStore.self) private var store
     let it: Stop
@@ -36,6 +41,14 @@ struct StopHeader: View {
     let caution: String?
     /// 下面有修法那一塊（FixBlock）：不開的那句寫在那裡，這裡不再講一次
     var fixed: Bool = false
+    /// 下面有要先訂那張卡（StopBookCard）：「要先訂」和核對到哪裡寫在卡上，這裡不再講一次
+    var booking: Bool = false
+
+    /// 當地名稱（韓文名）。沒有、或跟站名一樣就不寫
+    private var localName: String? {
+        if it.kr.isEmpty || it.kr == it.n { return nil }
+        return it.kr
+    }
 
     /// 哪天哪個時段一行，哪一帶、哪一種一行：擠在同一行會從地名中間斷開
     private var dayLine: String {
@@ -51,17 +64,18 @@ struct StopHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
-            HStack(alignment: .center, spacing: T.Space.s3) {
-                CatIcon(it)
-                VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
-                    DomyText(dayLine, .subheadline, tone: .secondary)
-                    if let placeLine {
-                        DomyText(placeLine, .subheadline, tone: .secondary)
-                    }
+            VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
+                if let localName {
+                    DomyText(localName, .subheadline, tone: .secondary)
                 }
-                .fillLeading()
-                .accessibilityElement(children: .combine)
+                DomyText(dayLine, .subheadline, tone: .secondary)
+                if let placeLine {
+                    DomyText(placeLine, .subheadline, tone: .secondary)
+                }
             }
+            .fillLeading()
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("stop-title")
             if !fixed {
                 if let warn {
                     WarnTag(warn)
@@ -76,11 +90,13 @@ struct StopHeader: View {
                     .accessibilityIdentifier("stop-caution")
             }
             tags
-            StopCheckedLine(it: it)
+            if !booking {
+                StopCheckedLine(it: it)
+            }
         }
     }
 
-    /// 那天去不了，原因寫在這裡，下面「開放」那組不再講一次
+    /// 那天去不了，原因寫在這裡，下面「開放」那一列不再講一次
     private var warn: String? {
         guard let shut else { return nil }
         if shut.gone { return shut.why }
@@ -91,7 +107,8 @@ struct StopHeader: View {
     @ViewBuilder
     private var tags: some View {
         let st: Settings = tripSettings(store.s.settings, trip.tweaks)
-        let book: Bool = needsBook(it)
+        // 下面那張卡的標題就是「要先訂」
+        let book: Bool = needsBook(it) && !booking
         let stairs: Bool = it.up == true && st.body.contains(.stairs)
         if book || it.ai == true || it.mine == true || it.status == .pulled || stairs {
             TagRow {
@@ -123,12 +140,14 @@ struct StopHeader: View {
 struct StopWayRow: View {
     let way: StopWay
     var tone: TextTone = .primary
+    /// 那一行的字級。「今天這站」裡是 subheadline；第一屏三列裡的「怎麼去」跟另外兩列一樣用 body
+    var variant: TextVariant = .subheadline
     @State private var open: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s1) {
             if way.steps.isEmpty {
-                DomyText(way.line, .subheadline, tone: tone)
+                DomyText(way.line, variant, tone: tone)
                     .accessibilityIdentifier(way.home ? "stop-back" : "stop-leg")
             } else {
                 head
@@ -153,7 +172,7 @@ struct StopWayRow: View {
             }
         } label: {
             HStack(spacing: T.Space.s3) {
-                DomyText(way.line, .subheadline, tone: tone)
+                DomyText(way.line, variant, tone: tone)
                     .fillLeading()
                 DomyText(open ? "收起" : "怎麼搭", .subheadline, tone: .strong, lines: 1)
                     .fixedSize()
@@ -212,6 +231,7 @@ struct StopWayRows: View {
     let trip: Trip
     let found: Found
     var tone: TextTone = .primary
+    var variant: TextVariant = .subheadline
 
     /// 讀 subwayReady：地鐵班表在背景讀好了要重畫
     private var ways: [StopWay] {
@@ -221,19 +241,8 @@ struct StopWayRows: View {
 
     var body: some View {
         ForEach(ways, id: \.home) { (way: StopWay) in
-            StopWayRow(way: way, tone: tone)
+            StopWayRow(way: way, tone: tone, variant: variant)
         }
-    }
-}
-
-/// 不是今天的站：找路兩顆上面那一行交通
-struct StopLegText: View {
-    let trip: Trip
-    let found: Found
-
-    var body: some View {
-        StopWayRows(trip: trip, found: found, tone: .secondary)
-            .padding(.horizontal, T.Space.s1)
     }
 }
 
@@ -246,7 +255,7 @@ struct StopInfoSection: View {
     let hasOpen: Bool
     /// 要先訂但沒查到怎麼訂
     let noBook: Bool
-    /// 建議停留放在這一組。還沒去的站放在最上面跟開放同一張（StopOpenCard），這裡不放
+    /// 建議停留放在這一組。還沒去的站放在第一屏跟開放同一張（StopBriefCard），這裡不放
     var withStay: Bool = true
 
     /// 建議停留多久，後面帶（估）。資料裡沒有停留時間，是照大站小站、種類估的（RadishCore/Stay.swift）。
@@ -441,7 +450,8 @@ struct StopVisitBlock: View {
 // MARK: - 韓文名、找路
 
 /// 有韓文名：韓文名大字，下面給司機看、用 Naver 找路。沒有韓文名（挑一間、自己加的）就講清楚為什麼沒有，也不出現給司機看。
-/// 去過的站、不在這趟裡的地方用這張；還沒去的站只放兩顆按鈕（StopRouteButtons），韓文名大字在給司機看
+/// 去過的站、不在這趟裡的地方用這張；還沒去的站當地名稱寫在標題下面，找路兩顆（StopRouteButtons）
+/// 排在今天的放「今天這站」、其他天的放第二層
 struct StopPlaceCard: View {
     @Environment(AppStore.self) private var store
     let it: Stop
@@ -597,23 +607,71 @@ struct StopOtherMaps: View {
     }
 }
 
-// MARK: - 想改這一站
+// MARK: - 還沒去的站：第一屏的三列、兩顆並排、推進第二層的那一列
 
-/// 還沒去：移到別的時段、換一個，（出發後、不是今天的站）拔起來。去過了：按錯了改回來。
-/// 拔起來（多米 2026-12-09 決定 2 甲）：排在今天的站是實心主鈕，放在最上面「今天這站」那一塊（StopTodayBlock），這裡不再畫；
-/// 其他天的站收進「想改這一站」，次要樣子。拔起來那一下（PullMoment）由一站頁開，這裡只叫 onPull
-struct StopEditBlock: View {
+/// 還沒去的站第一屏的白卡三列：開放（這站排的那天）、建議停留、怎麼去。沒資料的列不畫，一列都沒有就整張不畫。
+/// 開放那一列沒查到會講要自己查；整年的規則在第二層（StopMoreScreen）。
+/// 開放那一列沿用識別碼 stop-open，建議停留 stop-stay，怎麼去那一行 stop-leg（搭地鐵的點了看哪站上下）
+struct StopBriefCard: View {
+    @Environment(AppStore.self) private var store
+    let trip: Trip
+    let found: Found
+    /// 這一站那天去不了（休館、歇業）。去得了是 nil
+    let shut: StopShut?
+    /// 這站排的那天，YYYY-MM-DD
+    let visit: String
+    /// 放「怎麼去」那一列。排在今天的站，交通寫在上面「今天這站」那一塊，這裡不再放
+    var withWay: Bool = true
+
+    /// 這一站有位置、算得出怎麼去。讀 subwayReady：地鐵班表在背景讀好了要重畫
+    private var hasWay: Bool {
+        _ = store.subwayReady
+        return withWay && !stopWays(trip, store.s.settings, found).isEmpty
+    }
+
+    var body: some View {
+        let it: Stop = found.it
+        let open: StopOpenBrief? = stopOpenBrief(it, shut, visit)
+        let stay: String? = stopStayText(it)
+        let way: Bool = hasWay
+        if open != nil || stay != nil || way {
+            DomySection {
+                if let open {
+                    StopInfoRow(label: open.label, text: open.text, muted: open.muted)
+                        .accessibilityIdentifier("stop-open")
+                }
+                if let stay {
+                    StopInfoRow(label: "建議停留", text: stay)
+                        .accessibilityIdentifier("stop-stay")
+                }
+                if way {
+                    VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
+                        FieldLabel("怎麼去")
+                        StopWayRows(trip: trip, found: found, variant: .body)
+                    }
+                    .padding(.vertical, T.Space.s3)
+                    .fillLeading()
+                }
+            }
+        }
+    }
+}
+
+/// 還沒去的站第一屏的兩顆並排：換一個、移到別天。開的是跟改這一站半頁同一張（Sheets 的 .stopSwap、.move），都能復原。
+/// 沒資料的城市沒有別的可以換，只有移到別天。
+/// 出發之後、不是今天的站，下面多一顆「去過了，拔起來」：不照順序走、忘記按、回來才補，都從這裡
+/// （排在今天的站，拔起來是「今天這站」那一塊的實心主鈕）。拔起來那一下（PullMoment）由一站頁開，這裡只叫 onPull。
+/// 鎖住、這站不去在右上角「⋯」打開的改這一站
+struct StopActionPair: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
     let id: String
-    let it: Stop
     let trip: Trip
     /// 這站排在今天（旅途中）
     var today: Bool = false
-    let onSwap: () -> Void
     let onPull: () -> Void
 
-    /// 出發之後每一站都可以標成去過：不照順序走、忘記按、回來才補，都從這裡
+    /// 出發之後每一站都可以標成去過
     private var started: Bool {
         guard let phase = store.phase else { return false }
         switch phase {
@@ -624,51 +682,81 @@ struct StopEditBlock: View {
     }
 
     var body: some View {
-        if it.status == .kept {
-            VStack(alignment: .leading, spacing: T.Space.s2) {
-                FieldLabel("想改這一站")
-                    .padding(.horizontal, T.Space.s1)
-                if trip.hasPack {
-                    PairLayout(spacing: T.Space.s2) {
-                        moveButton
-                        DomyButton("換一個", variant: .secondary, size: .compact, fullWidth: true, action: onSwap)
-                            .accessibilityIdentifier("stop-swap")
+        VStack(alignment: .leading, spacing: T.Space.s2) {
+            if trip.hasPack {
+                PairLayout(spacing: T.Space.s3) {
+                    DomyButton("換一個", variant: .secondary, size: .compact, fullWidth: true) {
+                        sheets.open(.stopSwap(id: id))
                     }
-                } else {
-                    // 沒資料的城市沒有別的可以換
+                    .accessibilityIdentifier("stop-swap")
                     moveButton
                 }
-                // 不是今天的站：不照順序走、忘記按、回來才補，都從這裡
-                if started && !today {
-                    DomyButton(
-                        "去過了，拔起來", variant: .secondary, size: .compact, fullWidth: true, haptic: false,
-                        action: onPull
-                    )
-                    .accessibilityIdentifier("stop-pull")
-                }
-                StopLockRow(it: it)
+            } else {
+                moveButton
             }
-        } else {
-            DomyButton("按錯了，這站還沒去", variant: .plain, fullWidth: true) {
-                setStatus(.kept, "「\(it.n)」改回還沒去。寫的那一句和照片都還在。")
+            if started && !today {
+                DomyButton(
+                    "去過了，拔起來", variant: .secondary, size: .compact, fullWidth: true, haptic: false,
+                    action: onPull
+                )
+                .accessibilityIdentifier("stop-pull")
             }
-            .accessibilityIdentifier("stop-unpull")
         }
     }
 
     private var moveButton: some View {
-        DomyButton("移到別的時段", variant: .secondary, size: .compact, fullWidth: true) {
+        DomyButton(
+            "移到別天", variant: .secondary, size: .compact, fullWidth: true, label: "移到別天或別的時段"
+        ) {
             sheets.open(.move(id: id))
         }
         .accessibilityIdentifier("stop-move")
     }
+}
 
-    private func setStatus(_ status: StopStatus, _ msg: String) {
+/// 第一屏最下面那一列和第二層的大標題用同一句。沒有來源可以看的站（自己加的、AI 加的、沒資料的城市）不寫「來源」
+func stopMoreTitle(_ it: Stop) -> String {
+    let sourced: Bool = factOf(it.id).map { (f: PlaceFact) -> Bool in !f.src.isEmpty } ?? false
+    return sourced ? "記一筆、照片、來源" : "記一筆、照片"
+}
+
+/// 還沒去的站第一屏最下面那一列：推進第二層（Screens/StopMoreScreen.swift）
+struct StopMoreRow: View {
+    @Environment(Nav.self) private var nav
+    let it: Stop
+
+    var body: some View {
+        DomySection {
+            SettingsRow(stopMoreTitle(it)) {
+                nav.push(.stopMore(id: it.id))
+            }
+            .accessibilityIdentifier("stop-detail")
+        }
+    }
+}
+
+// MARK: - 去過的站：按錯了改回來
+
+/// 去過的站最下面那一顆：按錯了，改回還沒去。寫的那一句和照片都留著，能復原
+struct StopUnpullButton: View {
+    @Environment(AppStore.self) private var store
+    let id: String
+    let it: Stop
+
+    var body: some View {
+        DomyButton("按錯了，這站還沒去", variant: .plain, fullWidth: true) {
+            unpull()
+        }
+        .accessibilityIdentifier("stop-unpull")
+    }
+
+    private func unpull() {
         let stopId: String = id
+        let msg: String = "「\(it.n)」改回還沒去。寫的那一句和照片都還在。"
         store.act(undoable: true) { (d: inout AppState) -> String? in
             guard var trip = d.trip else { return nil }
             guard let x = findItem(trip, stopId) else { return nil }
-            trip.slots[x.si].items[x.ii].status = status
+            trip.slots[x.si].items[x.ii].status = .kept
             d.trip = trip
             return msg
         }

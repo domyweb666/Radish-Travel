@@ -1,22 +1,17 @@
 // 一站（S06，線框 .uiux/03-線框/線框/A5-Stop）：推進頁。
-// 2026-12-15（.uiux/07-實用與體驗-2026-12-15/ P4）：今天要按的放最上面，沒資料的格子不畫。
-// 還沒去的站：最上面那一行（下面一行講資料核對到哪裡）→ 出狀況的修法（FixBlock）→ 排在今天的放「今天這站」
-// （從上一站怎麼來、給司機看、用 Naver 找路、去過了拔起來）→ 建議停留和那天的開放、怎麼訂、須知、在這裡花的那一列、
-// （不是今天的）交通和找路 → 想改這一站、照片、來源、用別的地圖開。
-// 去過的站：最上面那一行下面就是寫一句和照片，再來花的、須知、韓文名和找路、開放、來源。
+// 2026-12-24（介面重新規劃片 7，.uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 Stop）：還沒去的站收成一屏，五塊：
+// 標題（名字、當地名稱、第幾天哪個時段哪一帶）→ 要先訂的卡（有才有；排在今天的站，這個位置先放「今天這站」：
+// 怎麼來、給司機看、找路、去過了拔起來）→ 三列（開放、建議停留、怎麼去）→ 兩顆並排（換一個、移到別天）
+// → 一列推進第二層（Screens/StopMoreScreen.swift：記一筆、照片、來源、你貼的連結、小提醒、其他地圖、全年的開放、訂之前要知道的）。
+// 出狀況的修法（FixBlock）留在標題下面。
+// 右上角「⋯」打開改這一站（Sheets/StopMenuSheet.swift，跟這趟站列右邊那顆同一張）：鎖住、這站不去都在那裡，這一頁自己不再放。
+// 換一個、移到別天、訂的時間也都開 Sheets 的半頁，這一頁自己開的只剩過敏告知卡，給司機看是全螢幕。
+// 去過的站照舊：最上面那一行下面就是寫一句和照片，再來花的、須知、韓文名和找路、開放、來源。
 // QC-0013：不再顯示「為什麼排」；照片（去沒去過都能加）和「在這裡花的」在 StopScreenMine.swift。
-// 右上角是這站不去。最下面原本掛跟 AI 講的那一列，QC-0013 拿掉了，要問 AI 到問 AI 分頁。
 // 原本是彈出卡 mobile/src/sheets/StopSheet.tsx（SwiftUI 版的 Sheets/StopSheet.swift），2026-11-23 改成推進頁。
 // 這趟裡找不到的話改查首爾資料包（附近還有什麼的「看那站」、剛拿掉又從舊的入口進來的），只給看。
-// 每一塊的畫面在 StopScreenParts.swift；換一個、不去這一站、過敏告知卡是這一頁自己開的半頁，給司機看是全螢幕。
+// 每一塊的畫面在 StopScreenParts.swift 和 Components/StopFacts.swift。
 import SwiftUI
-
-/// 這一頁自己開的半頁。移到別的時段走 Sheets 的 .move(id:)，不在這裡
-enum StopPane: String, Identifiable {
-    case swap, drop, allergy
-
-    var id: String { rawValue }
-}
 
 struct StopScreen: View {
     @Environment(AppStore.self) private var store
@@ -42,7 +37,7 @@ struct StopScreen: View {
                 StopGone()
             }
         }
-        // 剛被拿掉、換掉（在這頁按的、或用講的改掉的）：這一站不在這趟裡了，回上一頁。提示條上有復原
+        // 剛被拿掉、換掉（在改這一站半頁按的、或用講的改掉的）：這一站不在這趟裡了，回上一頁。提示條上有復原
         .onChange(of: found != nil) { (old: Bool, new: Bool) in
             if old && !new {
                 dismiss()
@@ -178,17 +173,17 @@ private struct StopPage: View {
     let trip: Trip
     let found: Found
 
-    @State private var pane: StopPane?
+    /// 過敏告知卡（半頁）。這一頁自己開的半頁只剩這一張
+    @State private var allergy: Bool = false
     @State private var driver: Bool = false
-    /// 半頁收起來之後才做的事（拿掉、換掉）。在半頁還開著的時候改行程，這一頁會在收半頁的同時被拿掉，兩個動畫會撞在一起
-    @State private var afterPane: (() -> Void)?
     /// 剛拔起來的那一站。有值的時候整個畫面是拔蘿蔔的那一下
     @State private var pulled: StopPulled? = nil
 
     private var it: Stop { found.it }
 
-    private var choices: [LearnChoice] {
-        learnChoices(it, store.s.settings)
+    /// 右上角放不放「⋯」。去過的站、已經回來的這趟，改這一站半頁裡沒有可以改的，就不放
+    private var canEdit: Bool {
+        return it.status == .kept && store.phase != Phase.done
     }
 
     var body: some View {
@@ -196,19 +191,22 @@ private struct StopPage: View {
             content
         }
         .toolbar {
-            // 去過了的站不能拿掉（要先按「按錯了，這站還沒去」）
-            if it.status == .kept {
+            if canEdit {
                 ToolbarItem(placement: .topBarTrailing) {
-                    removeButton
+                    menuButton
                 }
             }
         }
-        .sheet(item: $pane, onDismiss: runAfterPane) { (p: StopPane) in
-            paneView(p)
-                .environment(store)
-                .environment(sheets)
-                .environment(nav)
-                .tint(C.accent)
+        .sheet(isPresented: $allergy) {
+            SheetScaffold("過敏告知卡", onClose: { allergy = false }) {
+                AllergyCardView(list: tripSettings(store.s.settings, trip.tweaks).allergy)
+            }
+            // 半頁，上面還看得到這一站（線框 A13）。韓文五行要一次看完，比系統的半頁高一點
+            .presentationDetents([.fraction(0.75), .large])  // domy-ignore: 半頁高度照 A13
+            .environment(store)
+            .environment(sheets)
+            .environment(nav)
+            .tint(C.accent)
         }
         .fullScreenCover(isPresented: $driver) {
             DriverView(name: it.n, kr: it.kr, addr: factOf(it.id)?.addr, city: trip.cityNow)
@@ -257,7 +255,8 @@ private struct StopPage: View {
     private var content: some View {
         let plan: StopFix? = fix
         StopHeader(
-            it: it, trip: trip, slot: found.s, shut: shut, partShut: partShut, caution: caution, fixed: plan != nil
+            it: it, trip: trip, slot: found.s, shut: shut, partShut: partShut, caution: caution,
+            fixed: plan != nil, booking: stopHasBookCard(it, shut)
         )
         .padding(.top, -T.Space.s4)
         // 拔蘿蔔那一下掛在這一行上：這一行去沒去過都在，拔起來的同時下面換成去過的排法也不會跟著不見
@@ -271,6 +270,8 @@ private struct StopPage: View {
             pulledContent
         } else {
             keptContent(plan)
+                // 規格：標題那一塊到第一張卡隔 16。外框每塊隔 24，這裡縮回 8
+                .padding(.top, -T.Space.s2)
         }
     }
 
@@ -285,68 +286,51 @@ private struct StopPage: View {
         StopHintRows(it: it)
         StopLinkRow(it: it)
         StopAllergyEntry(it: it, trip: trip) {
-            pane = .allergy
+            allergy = true
         }
         StopPlaceCard(it: it) {
             driver = true
         }
-        edit
+        StopUnpullButton(id: id, it: it)
         StopFactBlocks(it: it, shut: shut, visit: visit)
         StopOtherMaps(it: it)
     }
 
-    /// 還沒去：出狀況的修法最先；排在今天的接著放「今天這站」（交通、找路、拔起來，第一屏就按得到），
-    /// 下面找路兩顆、過敏入口、實心拔起來就不再畫。再來建議停留和那天的開放、怎麼訂、須知、花的那一列；
-    /// 不是今天的站在這裡放交通和找路。移到別的時段、換一個、照片、來源放後面
-    @ViewBuilder
+    /// 還沒去：收成一屏，每塊隔 12（外框是每塊隔 24，所以自己包一欄）。
+    /// 出狀況的修法最先；排在今天的接著放「今天這站」（交通、找路、拔起來，第一屏就按得到）；
+    /// 再來要先訂的卡、三列、兩顆並排、推進第二層的那一列。
+    /// 須知、照片、花的、來源、其他地圖、不是今天的站的找路兩顆都在第二層
     private func keptContent(_ fix: StopFix?) -> some View {
         // 今天這塊只有旅途中的今天才有（today 看的就是旅途中第幾天）
         let todayBlock: Bool = today
-        if let fix {
-            fixBlock(fix)
-                // 標頭下面隔 20：外框每塊隔 24，這裡縮 4
-                .padding(.top, -T.Space.s1)
-        }
-        if todayBlock {
-            StopTodayBlock(
-                trip: trip, found: found, fixed: fix != nil,
-                onDriver: { driver = true },
-                onAllergy: { pane = .allergy },
-                onPull: { pull() }
-            )
-            .padding(.top, fix == nil ? -T.Space.s1 : 0)
-        }
-        StopOpenCard(it: it, shut: shut, visit: visit)
-        StopBookCard(it: it, shut: shut, visit: visit)
-        StopInfoSection(
-            it: it, hasOpen: opensKnown(factOf(it.id), it.c, shut), noBook: bookUnknown(it, shut),
-            withStay: false)
-        StopHintRows(it: it)
-        StopLinkRow(it: it)
-        // 沒資料的城市沒有告知卡，今天那塊沒有那顆，提醒照樣放這裡
-        if !todayBlock || !trip.hasPack {
-            StopAllergyEntry(it: it, trip: trip) {
-                pane = .allergy
+        return VStack(alignment: .leading, spacing: T.Space.s3) {
+            if let fix {
+                fixBlock(fix)
             }
-        }
-        StopSpendLine(id: id, it: it, trip: trip, day: found.s.day)
-        // 有位置、只是韓文地址沒查到的站（自己加、Apple 地圖查的）不算「不知道在哪」：找路照給（整合補的）
-        if it.kr.isEmpty && (it.lat == nil || it.lng == nil) {
-            StopNoPlace(it: it)
-        } else if !todayBlock {
-            VStack(alignment: .leading, spacing: T.Space.s3) {
-                StopLegText(trip: trip, found: found)
-                StopRouteButtons(it: it) {
-                    driver = true
+            if todayBlock {
+                StopTodayBlock(
+                    trip: trip, found: found, fixed: fix != nil,
+                    onDriver: { driver = true },
+                    onAllergy: { allergy = true },
+                    onPull: { pull() }
+                )
+                // 沒資料的城市沒有告知卡，今天那塊沒有那顆，當天要看的提醒照樣放這裡
+                if !trip.hasPack {
+                    StopAllergyEntry(it: it, trip: trip) {
+                        allergy = true
+                    }
                 }
             }
+            // 一頁只留一顆實心主鈕：上面有拔起來、修法的時候，打開訂票頁退成次要樣子
+            StopBookCard(it: it, shut: shut, visit: visit, primary: !todayBlock && fix == nil)
+            StopBriefCard(trip: trip, found: found, shut: shut, visit: visit, withWay: !todayBlock)
+            // 有位置、只是韓文地址沒查到的站（自己加、Apple 地圖查的）不算「不知道在哪」
+            if it.kr.isEmpty && (it.lat == nil || it.lng == nil) {
+                StopNoPlace(it: it)
+            }
+            StopActionPair(id: id, trip: trip, today: todayBlock, onPull: { pull() })
+            StopMoreRow(it: it)
         }
-        edit
-        StopPhotoBlock(id: id, it: it, tripId: trip.id)
-        if let f = factOf(it.id), !f.src.isEmpty {
-            StopSourceEntry(fact: f)
-        }
-        StopOtherMaps(it: it)
     }
 
     /// 出狀況時的修法（共用的 FixBlock）：不開的那句、為什麼這樣修可行、移過去那一顆主鈕、「手機算的」。
@@ -363,11 +347,19 @@ private struct StopPage: View {
             actionId: "stop-fix", icon: shut == nil ? "clock" : "calendar")
     }
 
-    private var edit: some View {
-        StopEditBlock(
-            id: id, it: it, trip: trip, today: today,
-            onSwap: { pane = .swap },
-            onPull: { pull() })
+    /// 右上角「⋯」：打開改這一站（換一個、移到別天或別的時段、訂好了、鎖住、這站不去）。
+    /// 導覽列會幫它畫一顆圓底，這裡只放三個點，點擊範圍留 44
+    private var menuButton: some View {
+        Button {
+            sheets.open(.stopMenu(id: id))
+        } label: {
+            LineIcon(IconPaths.more)
+                .frame(minWidth: T.Size.touch, minHeight: T.Size.touch)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("改這一站")
+        .accessibilityIdentifier("stop-menu-open")
     }
 
     /// 拔蘿蔔那一下自己淡入淡出，所以開和關都不要系統的滑入動畫
@@ -409,85 +401,6 @@ private struct StopPage: View {
             d.trip = trip
             if let err { return err }
             return "「\(name)」\(title)了。"
-        }
-    }
-
-    /// 右上角「這站不去」（跟下一站卡同一個名字，多米 2026-12-09 決定 7）。
-    /// 跟移到別的時段、換一個分開放（.uiux/03-線框/方向說明-暫定.md：A5 畫的時候定的）
-    private var removeButton: some View {
-        Button {
-            if choices.isEmpty {
-                // 自己加的、AI 加的站沒有東西可以記成「以後不排」，直接放到下次再來，提示條上有復原
-                drop(nil)
-            } else {
-                pane = .drop
-            }
-        } label: {
-            // 導覽列會幫它畫一顆膠囊底，左右留一點空，字才不會貼邊
-            DomyText("這站不去", .body, tone: .strong, lines: 1)
-                .padding(.horizontal, T.Space.s2)
-                .frame(minHeight: T.Size.touch)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("stop-remove")
-    }
-
-    @ViewBuilder
-    private func paneView(_ p: StopPane) -> some View {
-        switch p {
-        case .swap:
-            StopSwapPane(
-                it: it, trip: trip,
-                onPick: { (place: Place) -> Void in later { swap(place) } },
-                onClose: { pane = nil })
-        case .drop:
-            StopDropPane(
-                it: it, choices: choices,
-                onPick: { (choice: LearnChoice?) -> Void in later { drop(choice) } },
-                onClose: { pane = nil })
-        case .allergy:
-            SheetScaffold("過敏告知卡", onClose: { pane = nil }) {
-                AllergyCardView(list: tripSettings(store.s.settings, trip.tweaks).allergy)
-            }
-            // 半頁，上面還看得到這一站（線框 A13）。韓文五行要一次看完，比系統的半頁高一點
-            .presentationDetents([.fraction(0.75), .large])  // domy-ignore: 半頁高度照 A13
-        }
-    }
-
-    /// 先收半頁，收完再做
-    private func later(_ f: @escaping () -> Void) {
-        afterPane = f
-        pane = nil
-    }
-
-    private func runAfterPane() {
-        let f: (() -> Void)? = afterPane
-        afterPane = nil
-        f?()
-    }
-
-    /// 這站不去。choice 有給的話，順便記成「以後都不排」；兩件事算同一步，可以一起復原。
-    /// 跟下一站卡走同一步（RadishCore/StopFix.swift 的 dropStop）
-    private func drop(_ choice: LearnChoice?) {
-        Haptic.impact(.light)
-        let stopId: String = id
-        store.act(undoable: true) { (d: inout AppState) -> String? in
-            return dropStop(&d, stopId, choice)
-        }
-    }
-
-    /// 換成候選的那一個。換完這一站的代號會變，這一頁會自己回上一頁
-    private func swap(_ p: Place) {
-        let stopId: String = id
-        let name: String = it.n
-        store.act(undoable: true) { (d: inout AppState) -> String? in
-            guard var trip = d.trip else { return nil }
-            let old: Stop? = findItem(trip, stopId)?.it
-            let err: String? = replaceWith(&trip, stopId, p)
-            d.trip = trip
-            if err == nil, let old { returnSwapped(&d, old) }
-            return err ?? "「\(name)」換成「\(p.n)」了。"
         }
     }
 }
