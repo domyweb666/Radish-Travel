@@ -71,7 +71,7 @@ struct MoreSheet: View {
     private func lightStop(_ trip: Trip) -> Stop? {
         guard let phase = store.phase else { return nil }
         guard case .trip(let today) = phase else { return nil }
-        return lightenPick(trip, today)
+        return lightenPick(trip, today, store.s.checks)
     }
 
     private func daySection(_ trip: Trip) -> some View {

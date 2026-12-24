@@ -223,10 +223,13 @@ func moveFromText(_ f: MoveFrom) -> String {
 /* ---------- 今天排輕一點：拿哪一站 ---------- */
 
 /// 第 day 天排輕一點要先不去的那一站：還沒去的第一個主要景點（isBig，自己加的不算）。
-/// 那天還沒去的只剩自己加的，才拿自己加的第一站。鎖住的不拿。沒有就是 nil
-func lightenPick(_ t: Trip, _ day: Int) -> Stop? {
+/// 那天還沒去的只剩自己加的，才拿自己加的第一站。鎖住的不拿；標訂好的也不拿（checks 是 AppState.checks），
+/// 訂好的站畫面上寫的是「訂好了的會自動鎖住」，拿掉等於白訂。沒有就是 nil
+func lightenPick(_ t: Trip, _ day: Int, _ checks: [String: Bool]) -> Stop? {
     let kept: [Found] = dayStops(t, day).filter { (x: Found) -> Bool in x.it.status == .kept }
-    let free: [Found] = kept.filter { (x: Found) -> Bool in !stopLocked(x.it) }
+    let free: [Found] = kept.filter { (x: Found) -> Bool in
+        return !stopLocked(x.it) && !stopBooked(x.it, checks)
+    }
     let big: Found? = free.first { (x: Found) -> Bool in isBig(x.it) }
     if let hit = big { return hit.it }
     let onlyMine: Bool = !kept.isEmpty && kept.allSatisfy { (x: Found) -> Bool in x.it.mine == true }

@@ -38,7 +38,7 @@ func dayAdjust(_ s: AppState, _ phase: Phase?, _ day: Int) -> DayAdjust {
     if let now, day < now.day { return out }
     // 規則跟更多一樣：有已經過了的時段、有拔起來的站就不能對調
     let hasHalves: Bool = slotAt(trip, day, .am) != nil && slotAt(trip, day, .pm) != nil
-    out.light = lightenPick(trip, day)
+    out.light = lightenPick(trip, day, s.checks)
     out.rain = trip.hasPack
     out.swapHalf = hasHalves && !dayFrozen(trip, now, day)
     out.others = swapDayChoices(trip, day, now)
@@ -121,7 +121,7 @@ struct DaySheet: View {
                         .padding(.horizontal, T.Space.s1)
                         .accessibilityAddTraits(.isHeader)
                     DomySection {
-                        StopMenuRow(title: "整趟換一版", note: "沒鎖住的站都會換，排完可以復原") {
+                        StopMenuRow(title: "整趟換一版", note: "鎖住、訂好的站不會動，排完可以復原") {
                             // 半頁先收，這趟那一頁等它收完才換、才翻（TripScreen 的 shuffleAfterSheet）
                             sheets.askShuffle()
                         }

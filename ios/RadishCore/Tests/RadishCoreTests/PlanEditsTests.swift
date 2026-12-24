@@ -318,7 +318,7 @@ final class PlanEditsTests: XCTestCase {
         editPut(&t, 2, .am, editStop("v", "去過的宮", size: .L, pulled: true))
         editPut(&t, 2, .pm, editStop("s", "小地方"))
         editPut(&t, 2, .pm, editStop("big", "大景點", size: .L))
-        XCTAssertEqual(lightenPick(t, 2)?.id, "big")
+        XCTAssertEqual(lightenPick(t, 2, [:])?.id, "big")
     }
 
     func test排輕一點_只剩自己加的才拿自己加的_只有小地方就沒有() {
@@ -326,12 +326,32 @@ final class PlanEditsTests: XCTestCase {
         editPut(&mine, 2, .am, editStop("v", "去過的宮", size: .L, pulled: true))
         editPut(&mine, 2, .pm, editStop("m1", "自己加的店", size: .L, mine: true))
         editPut(&mine, 2, .eve, editStop("m2", "另一家", mine: true))
-        XCTAssertEqual(lightenPick(mine, 2)?.id, "m1")
+        XCTAssertEqual(lightenPick(mine, 2, [:])?.id, "m1")
 
         var mixed: Trip = editTrip()
         editPut(&mixed, 2, .am, editStop("s", "小地方"))
         editPut(&mixed, 2, .pm, editStop("m", "自己加的店", size: .L, mine: true))
-        XCTAssertNil(lightenPick(mixed, 2), "還有別的站時，不拿自己加的")
-        XCTAssertNil(lightenPick(editTrip(), 2), "那天沒排站")
+        XCTAssertNil(lightenPick(mixed, 2, [:]), "還有別的站時，不拿自己加的")
+        XCTAssertNil(lightenPick(editTrip(), 2, [:]), "那天沒排站")
+    }
+
+    func test排輕一點_標訂好的站不拿_沒標訂好照樣拿() {
+        // 代號不在資料包裡，要不要先訂看站自己的 b（Book.swift 的 needsBook）
+        var booked: Stop = editStop("bk", "訂好的秀", size: .L)
+        booked.b = true
+        var t: Trip = editTrip()
+        editPut(&t, 2, .am, booked)
+        editPut(&t, 2, .pm, editStop("big", "大景點", size: .L))
+        let checks: [String: Bool] = [bookKey("bk"): true]
+        XCTAssertEqual(lightenPick(t, 2, [:])?.id, "bk", "還沒標訂好，照樣是那天第一個主要景點")
+        XCTAssertEqual(lightenPick(t, 2, checks)?.id, "big", "標訂好的不拿，拿下一個主要景點")
+        // 不用先訂的站留著以前的勾，不算訂好（stopBooked）
+        XCTAssertEqual(lightenPick(t, 2, [bookKey("big"): true])?.id, "bk")
+
+        // 那天的主要景點只有訂好的那一站：沒有可以拿的，不會退而拿小地方
+        var only: Trip = editTrip()
+        editPut(&only, 2, .am, booked)
+        editPut(&only, 2, .pm, editStop("s", "小地方"))
+        XCTAssertNil(lightenPick(only, 2, checks))
     }
 }

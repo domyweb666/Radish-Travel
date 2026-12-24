@@ -422,15 +422,15 @@ final class ReplanDayTests: XCTestCase {
             Slot(day: 2, part: .am, rest: true, items: []),
         ]
         var t: Trip = Trip(start: "2027-04-13", days: 2, arrive: .am, leave: .eve, people: 2, slots: slots)
-        XCTAssertEqual(lightenPick(t, 1)?.id, "p0")
+        XCTAssertEqual(lightenPick(t, 1, [:])?.id, "p0")
         XCTAssertNotNil(stopFix(t, "p0", nil))
         t.slots[0].items[0].lock = true
-        XCTAssertEqual(lightenPick(t, 1)?.id, "p1")
+        XCTAssertEqual(lightenPick(t, 1, [:])?.id, "p1")
         XCTAssertNil(stopFix(t, "p0", nil))
         let ops: [Any] = localBrain("第 1 天輕鬆一點", t).ops
         XCTAssertEqual((ops.first as? [String: Any])?["id"] as? String, "p1")
         t.slots[0].items[1].lock = true
-        XCTAssertNil(lightenPick(t, 1))
+        XCTAssertNil(lightenPick(t, 1, [:]))
         XCTAssertTrue(localBrain("第 1 天輕鬆一點", t).ops.isEmpty)
     }
 
