@@ -103,6 +103,7 @@ final class TodayPageUITests: SceneUITestCase {
         tapId("today-trip")
         let tab: XCUIElement = tabButton("trip")
         XCTAssertTrue(waitUntil(timeout: 10) { tab.isSelected }, "按了這趟那一列，沒有切到這趟分頁")
+        see("all-day-1")
     }
 
     /// 下一件是還沒開賣的站、提醒沒開：不先講「開賣前會提醒你」，放一顆「到時候提醒我」

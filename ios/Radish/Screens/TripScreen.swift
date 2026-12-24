@@ -100,6 +100,13 @@ struct TripScreen: View {
             // 剛排好的停在整趟，第一眼是「排好了，幾天幾站」；換到別趟回到一次看一天（看哪一天由外殼的 DayWatch 重設）
             showAll = landsOnAll()
         }
+        .onChange(of: nav.wantsWholeTrip, initial: true) { (_: Bool, now: Bool) in
+            // 今日的「這趟」那一列：第一次打開這個分頁也要停在整趟，所以帶 initial
+            if now {
+                showAll = true
+                nav.wantsWholeTrip = false
+            }
+        }
         .onChange(of: nav.tripDay) { (_: Int?, now: Int?) in
             // 別的地方指定要看第幾天（例：問 AI 的「到這趟看這天」）：停在整趟也切過去
             if now != nil && showAll {

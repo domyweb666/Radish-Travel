@@ -71,6 +71,9 @@ final class Nav {
     /// 這趟分頁在看第幾天。放在這裡，切到別的分頁再切回來還是同一天。nil 是跟著今天或第 1 天。
     /// 換了一趟、跨了一天由外殼的 DayWatch（RadishApp.swift）重設
     var tripDay: Int?
+    /// 別的分頁要這趟停在「整趟」那一格（今日的「這趟」那一列）。這趟那一頁接到就切過去、收回 false。
+    /// 用布林不用計數：這趟分頁第一次打開才建出來，那時候也要看得到這件事
+    var wantsWholeTrip: Bool = false
     /// 已經在分頁最上層、又點了一次同一格分頁就加一：那個分頁的 Screen 捲回頁頂（R08）。
     /// 系統分頁列自己也會捲，這是保險；兩個一起捲停的位置一樣
     private(set) var topTap: Int = 0
@@ -117,6 +120,12 @@ final class Nav {
         if let page {
             push(page)
         }
+    }
+
+    /// 從別的分頁跳到這趟，停在整趟
+    func showWholeTrip() {
+        wantsWholeTrip = true
+        show(.trip)
     }
 
     private func stack(_ key: TabKey) -> [Push] {

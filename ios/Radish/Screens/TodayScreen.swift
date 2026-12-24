@@ -252,7 +252,7 @@ struct TodayScreen: View {
         return VStack(alignment: .leading, spacing: T.Space.s2) {
             smallHead("這趟")
             Button {
-                nav.show(.trip)
+                nav.showWholeTrip()
             } label: {
                 Card {
                     HStack(alignment: .center, spacing: T.Space.s3) {
