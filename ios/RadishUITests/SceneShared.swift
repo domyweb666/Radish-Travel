@@ -36,6 +36,12 @@ extension SceneUITestCase {
         return idQuery(id).firstMatch
     }
 
+    /// 那個識別碼現在在不在（不等）。多半不在的東西用這個問，不要用 byId(…).exists：
+    /// firstMatch 問不在的東西很慢，見 topEdge
+    func isThere(_ id: String) -> Bool {
+        return idQuery(id).count > 0
+    }
+
     /// 等那個識別碼出現（不管有沒有被捲到畫面外）
     @discardableResult
     func see(
@@ -69,9 +75,8 @@ extension SceneUITestCase {
             // 半頁裡的提示條也會蓋住下緣
             limit = min(limit, top - 8)
         }
-        let keyboard: XCUIElement = app.keyboards.firstMatch
-        if keyboard.exists && !keyboard.frame.isEmpty {
-            limit = min(limit, keyboard.frame.minY - 8)
+        if let top = keyboardTop() {
+            limit = min(limit, top - 8)
         }
         return limit
     }
@@ -87,7 +92,10 @@ extension SceneUITestCase {
     func toTop() {
         for _ in 0..<10 {
             let title: XCUIElement = byId("screen-title")
-            if title.exists && placed(title.frame) && title.frame.minY >= 44 && title.isHittable { return }
+            if title.exists {
+                let box: CGRect = title.frame
+                if placed(box) && box.minY >= 44 && title.isHittable { return }
+            }
             drag(0.25, 0.8)
         }
     }
@@ -99,6 +107,8 @@ extension SceneUITestCase {
         _ id: String, inSheet: Bool = false, file: StaticString = #filePath, line: UInt = #line
     ) -> XCUIElement {
         let element: XCUIElement = see(id, file: file, line: line)
+        // 超出螢幕下緣就一定要捲，不用再問被誰蓋住（bottomLimit 只會比這個更高）
+        let screenBottom: CGFloat = app.frame.maxY - 34
         var lost: Int = 0
         for _ in 0..<16 {
             let before: CGRect = element.frame
@@ -114,7 +124,7 @@ extension SceneUITestCase {
             // 狀態列底下那一條有遮底，藏在裡面的點不到
             if before.minY < 64 {
                 drag(0.3, 0.62)
-            } else if before.maxY > bottomLimit(inSheet) {
+            } else if before.maxY > screenBottom || before.maxY > bottomLimit(inSheet) {
                 drag(0.66, 0.3)
             } else {
                 break
@@ -127,8 +137,8 @@ extension SceneUITestCase {
     /// 識別碼可能掛在整格（小標加輸入框）上，先找真的輸入框
     func fieldById(_ id: String) -> XCUIElement {
         for query in [app.textFields, app.textViews] {
-            let hit: XCUIElement = query.matching(identifier: id).firstMatch
-            if hit.exists { return hit }
+            let hits: XCUIElementQuery = query.matching(identifier: id)
+            if hits.count > 0 { return hits.firstMatch }
         }
         return byId(id)
     }
@@ -137,8 +147,12 @@ extension SceneUITestCase {
     func bringField(_ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         // 講的那一列釘在最下面，不用捲
         let pinned: Bool = id.hasSuffix("-input")
-        see(id, file: file, line: line)
-        if !pinned { bring(id, file: file, line: line) }
+        // bring 自己會先 see，不用問兩遍
+        if pinned {
+            see(id, file: file, line: line)
+        } else {
+            bring(id, file: file, line: line)
+        }
         for _ in 0..<10 {
             let field: XCUIElement = fieldById(id)
             let box: CGRect = field.frame
@@ -159,8 +173,12 @@ extension SceneUITestCase {
 
     /// 等打的字全部進到框裡。慢的機器上 typeText 回來時，字可能還沒打完；字真的掉了會停在這裡，寫出框裡剩什麼
     func waitTyped(_ id: String, _ text: String, file: StaticString = #filePath, line: UInt = #line) {
-        let done: Bool = waitUntil(timeout: 60) { (self.fieldById(id).value as? String) == text }
-        let now: String = (fieldById(id).value as? String) ?? "讀不到"
+        var value: String?
+        let done: Bool = waitUntil(timeout: 60) {
+            value = self.fieldById(id).value as? String
+            return value == text
+        }
+        let now: String = value ?? "讀不到"
         XCTAssertTrue(done, "\(id) 打了「\(text)」，框裡是「\(now)」", file: file, line: line)
     }
 
@@ -176,8 +194,11 @@ extension SceneUITestCase {
         shot(title)
         XCTAssertFalse(tabBarAboveKeyboard(), "鍵盤出來了，分頁列還露在鍵盤上面")
         let box: CGRect = fieldById(id).frame
-        if placed(box) && placed(keyboard.frame) {
-            XCTAssertLessThanOrEqual(box.maxY, keyboard.frame.minY + 1, "\(id) 被鍵盤蓋到")
+        if placed(box) {
+            let keys: CGRect = keyboard.frame
+            if placed(keys) {
+                XCTAssertLessThanOrEqual(box.maxY, keys.minY + 1, "\(id) 被鍵盤蓋到")
+            }
         }
     }
 
@@ -249,7 +270,7 @@ extension SceneUITestCase {
     /// day-light、day-rain、day-swap-half、day-swap-day、day-replan、trip-shuffle，有哪幾列看那一天能做什麼。
     /// 已經回來、旅途中過去的天沒有 day-adjust-N
     func openDaySheet(_ day: Int, file: StaticString = #filePath, line: UInt = #line) {
-        if !byId("day-head-\(day)").exists {
+        if !isThere("day-head-\(day)") {
             showDay(day, file: file, line: line)
         }
         tapId("day-adjust-\(day)", file: file, line: line)
@@ -280,7 +301,7 @@ extension SceneUITestCase {
     /// 這趟分頁：按第 day 天清單下面的「在這天加一站」（day-add-N），等半頁的打字框（add-name）出來。
     /// 現在看的不是那一天就先切過去。打字框空著時下面有這趟的順路清單（pool-plan-<i>、pool-remove-<i>，有加過才有）
     func openAddSheet(_ day: Int, file: StaticString = #filePath, line: UInt = #line) {
-        if !byId("day-head-\(day)").exists {
+        if !isThere("day-head-\(day)") {
             showDay(day, file: file, line: line)
         }
         tapId("day-add-\(day)", file: file, line: line)
@@ -291,7 +312,7 @@ extension SceneUITestCase {
     /// 這趟分頁：按第 day 天標題右邊的「地圖」（day-map-N），等這天的路線半頁出來（route-total）。
     /// 原本是點嵌在頁面上的地圖，片 5 收成這一顆。現在看的不是那一天就先切過去
     func openDayMap(_ day: Int, file: StaticString = #filePath, line: UInt = #line) {
-        if !byId("day-head-\(day)").exists {
+        if !isThere("day-head-\(day)") {
             showDay(day, file: file, line: line)
         }
         tapId("day-map-\(day)", file: file, line: line)
@@ -302,7 +323,7 @@ extension SceneUITestCase {
     /// 切到問 AI 分頁，等輸入框出來。
     /// 跟 AI 講只在問 AI 分頁（QC-0013 #95）：這趟分頁和一站頁最下面都沒有講的那一列了，切過去之前先查一次
     func openAsk(file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertFalse(byId("talk-input").exists, "這趟分頁最下面不該再有講的那一列", file: file, line: line)
+        XCTAssertFalse(isThere("talk-input"), "這趟分頁最下面不該再有講的那一列", file: file, line: line)
         openTab("ask", file: file, line: line)
         see("chat-input", file: file, line: line)
         pause()
@@ -488,7 +509,7 @@ extension SceneUITestCase {
             }
         }
         // 釘在下面那一條還有「下一步」的（首爾）再走一步
-        if toLast && byId("start-next").exists {
+        if toLast && isThere("start-next") {
             startNext(to: 3, file: file, line: line)
         }
     }

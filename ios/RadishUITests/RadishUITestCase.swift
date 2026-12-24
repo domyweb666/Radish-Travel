@@ -193,7 +193,9 @@ extension RadishUITestCase {
         openTab("me", file: file, line: line)
         let row = app.descendants(matching: .any).matching(identifier: "me-row-trips")
         // 「我的旅行」在最上面；這個分頁之前捲下去過的話先捲回來
-        for _ in 0..<6 where visibleElement(in: row) == nil {
+        // 看到了就停。寫成 for … where 的話，看到之後還會把剩下的次數問完
+        for _ in 0..<6 {
+            if visibleElement(in: row) != nil { break }
             scrollUp()
         }
         requireVisible(row, "我的旅行那一列", timeout: 10, file: file, line: line).tap()
@@ -219,19 +221,37 @@ extension RadishUITestCase {
     /// 開一趟有一條釘在分頁列上方（start-bar：還沒填、幫我排），它也會蓋住內容：畫面上有它就回它的上緣。提示條一樣
     func tabBarTop() -> CGFloat? {
         guard let bar = systemTabBarTop() else { return nil }
-        let top: CGFloat = min(bar, noticeTop() ?? bar)
-        let pinned = app.descendants(matching: .any).matching(identifier: "start-bar").firstMatch
-        guard pinned.exists else { return top }
-        let frame = pinned.frame
-        guard !frame.isEmpty, frame.minY.isFinite else { return top }
-        return min(top, frame.minY)
+        // 兩個一起問，只抓一次畫面
+        return min(bar, topEdge(of: ["notice-bar", "start-bar"]) ?? bar)
     }
 
     /// 提示條的上緣，沒有提示條回 nil。被它蓋住的東西點下去會點到提示條
     func noticeTop() -> CGFloat? {
-        let notice = app.descendants(matching: .any).matching(identifier: "notice-bar").firstMatch
-        guard notice.exists else { return nil }
-        let frame = notice.frame
+        return topEdge(of: ["notice-bar"])
+    }
+
+    /// 這幾個識別碼裡最高的那個上緣，都不在回 nil。
+    /// 這些東西多半不在畫面上。用 firstMatch 問不在的東西，雲端機器平均要 2 到 6 秒，最久 32.9 秒（超過 30 秒直接判失敗）；
+    /// 整批抓平均不到 2 秒，所以這裡用 allElementsBoundByIndex（2026-12-24 照紀錄量的）
+    func topEdge(of identifiers: [String]) -> CGFloat? {
+        let rules: [NSPredicate] = identifiers.map { NSPredicate(format: "identifier == %@", $0) }
+        let rule = NSCompoundPredicate(orPredicateWithSubpredicates: rules)
+        let query: XCUIElementQuery = app.descendants(matching: .any).matching(rule)
+        var top: CGFloat?
+        for element in query.allElementsBoundByIndex {
+            // 抓完之後可能剛好收掉了，先確認還在才讀位置
+            guard element.exists else { continue }
+            let frame: CGRect = element.frame
+            guard !frame.isEmpty, frame.minY.isFinite else { continue }
+            top = min(top ?? frame.minY, frame.minY)
+        }
+        return top
+    }
+
+    /// 鍵盤的上緣，鍵盤沒開回 nil。整批抓的原因同 topEdge
+    func keyboardTop() -> CGFloat? {
+        guard let keyboard = app.keyboards.allElementsBoundByIndex.first, keyboard.exists else { return nil }
+        let frame: CGRect = keyboard.frame
         guard !frame.isEmpty, frame.minY.isFinite else { return nil }
         return frame.minY
     }
@@ -248,9 +268,8 @@ extension RadishUITestCase {
     /// 分頁列有沒有露在鍵盤上面。系統分頁列在鍵盤出來時被鍵盤蓋住（不會被推上來蓋住輸入框），露出來才算錯
     func tabBarAboveKeyboard() -> Bool {
         guard let top = systemTabBarTop() else { return false }
-        let keyboard = app.keyboards.firstMatch
-        guard keyboard.exists, !keyboard.frame.isEmpty else { return true }
-        return top < keyboard.frame.minY - 1
+        guard let keyboard = keyboardTop() else { return true }
+        return top < keyboard - 1
     }
 
     /// 點底部分頁列的那一格：today、trip、guide、ask、me。
@@ -312,10 +331,27 @@ extension RadishUITestCase {
         _ query: XCUIElementQuery, _ what: String, maxDrags: Int = 8,
         file: StaticString = #filePath, line: UInt = #line
     ) -> XCUIElement {
-        for _ in 0..<maxDrags where visibleElement(in: query) == nil {
+        // 看到了就停。原本寫成 for … where，看到之後還會把剩下的次數問完，一次白花 7 秒以上
+        var seenAt: CGRect?
+        for _ in 0..<maxDrags {
+            if let hit = visibleElement(in: query) {
+                seenAt = hit.frame
+                break
+            }
             scrollDown()
         }
-        return requireVisible(query, what, timeout: 5, file: file, line: line)
+        let element = requireVisible(query, what, timeout: 5, file: file, line: line)
+        // 原本多問的那幾次順便等到了動畫停。現在改成明確地等：位置跟上一次看的一樣才算停，最多等 3 秒
+        if var last = seenAt {
+            waitUntil(timeout: 3) {
+                guard element.exists else { return false }
+                let now: CGRect = element.frame
+                let isStill: Bool = now == last
+                last = now
+                return isStill
+            }
+        }
+        return element
     }
 
     /// 往下捲到看得到那顆按鈕再點。
