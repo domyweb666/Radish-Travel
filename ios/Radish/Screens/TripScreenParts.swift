@@ -930,8 +930,24 @@ func legGlued(_ text: String) -> String {
     // 只處理字尾就是這段的：不是字尾就照原字，免得把後面的字吃掉
     guard text.hasSuffix(tail), let r = text.range(of: tail, options: .backwards) else { return text }
     let joined: String = tail.dropFirst().map { (ch: Character) -> String in String(ch) }.joined(separator: "\u{2060}")
-    let head: String = String(text[..<r.lowerBound])
+    // 前面的「約」也黏著數字，不會自己留在上一行的尾巴
+    let head: String = String(text[..<r.lowerBound]).replacingOccurrences(of: "約 ", with: "約\u{00A0}")
     return head + "\u{00A0}" + joined
+}
+
+/// 站名黏成一段，換行時不會從名字中間斷開（例：「通／仁市場」）。名字裡本來的空格照樣能換行。
+/// 做法跟 legGlued 一樣塞看不見的 U+2060，只給畫面用，念給 VoiceOver 的照原字
+func nameGlued(_ name: String) -> String {
+    var out: String = ""
+    var before: Character? = nil
+    for ch in name {
+        if let b = before, b != " ", ch != " ", !(b.isASCII && ch.isASCII) {
+            out += "\u{2060}"
+        }
+        out.append(ch)
+        before = ch
+    }
+    return out
 }
 
 /// 路線那一塊前面的小圖：走路、地鐵、計程車、火車或巴士。認不出來的用一般的路線圖
@@ -1136,7 +1152,9 @@ struct TripAllDays: View {
     private func stopsLine(_ d: Int) -> (text: String, quiet: Bool) {
         let list: [String] = names(d)
         if !list.isEmpty {
-            return (text: list.joined(separator: " → "), quiet: false)
+            // 箭頭黏著前一站，換行都斷在箭頭後面
+            let line: String = list.map { (n: String) -> String in nameGlued(n) }.joined(separator: "\u{00A0}→ ")
+            return (text: line, quiet: false)
         }
         if dayOnRoad(trip, d) {
             return (text: d == today ? "今天都在路上" : "這天都在路上", quiet: true)

@@ -172,7 +172,8 @@ struct StopWayRow: View {
             }
         } label: {
             HStack(spacing: T.Space.s3) {
-                DomyText(way.line, variant, tone: tone)
+                // 「約 22 分（估）」黏成一段，「（估）」不會自己掉到下一行。念的照原字
+                DomyText(legGlued(way.line), variant, tone: tone)
                     .fillLeading()
                 DomyText(open ? "收起" : "怎麼搭", .subheadline, tone: .strong, lines: 1)
                     .fixedSize()

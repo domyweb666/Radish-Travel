@@ -63,7 +63,9 @@ struct StartBar<Content: View>: View {
             content
         }
         .padding(.horizontal, T.Size.screenMargin)
-        .padding(.vertical, T.Space.s2)
+        .padding(.top, T.Space.s2)
+        // 跟下面的分頁列是兩塊東西，隔 s3
+        .padding(.bottom, T.Space.s3)
         .frame(maxWidth: .infinity)
         .background(C.canvas)
         // 上緣淡出：捲到這一條底下的字不會一刀切

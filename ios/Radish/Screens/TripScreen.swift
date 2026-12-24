@@ -45,6 +45,8 @@ private struct TripTopActions: View {
         HStack(spacing: T.Space.s2) {
             if canUndo {
                 DomyIconButton(title: "復原", label: "復原上一步", neutral: true, action: onUndo)
+                    // 標題先拿寬度（ScreenHeader），不定住會被壓到只剩一顆圓的寬，字切成半個
+                    .fixedSize()
                     .accessibilityIdentifier("trip-undo")
                     .transition(.opacity)
             }
@@ -296,7 +298,8 @@ struct TripScreen: View {
                             .fillLeading()
                         headButtons(d, map: canMap, adjust: canAdjust)
                     }
-                    VStack(alignment: .leading, spacing: 0) {
+                    // 按鈕自己上面還有 s1 的空，加起來跟標題隔 8
+                    VStack(alignment: .leading, spacing: T.Space.s1) {
                         TripDayHead(trip: trip, day: d, today: today)
                         headButtons(d, map: canMap, adjust: canAdjust)
                     }

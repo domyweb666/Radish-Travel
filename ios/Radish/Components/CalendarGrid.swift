@@ -172,6 +172,8 @@ struct CalendarGrid: View {
             onPick(iso)
         } label: {
             DomyText(String(day), .body, tone: dayTone(iso, off, edge), lines: 1)
+                // 一格就這麼寬，輔助使用的大字兩位數放不下會變成「…」，放大到一般字級最大那一級為止
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .frame(width: T.Size.buttonCompact, height: T.Size.buttonCompact)
                 .background(edge ? C.accent : Color.clear, in: Capsule())
                 .frame(maxWidth: .infinity)
