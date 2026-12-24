@@ -38,7 +38,8 @@ final class FormQCUITests: SceneUITestCase {
 
     func test01月曆點兩下選出發和回來() {
         launch()
-        seeText("開一趟", timeout: 40)
+        // 2026-12-24 起開一趟拆三步，月曆在第一步；「開一趟」那個大標沒了，認第一步的圓點
+        seeStartStep(1, timeout: 40)
         XCTAssertFalse(idQuery("days-5").firstMatch.exists, "去幾天那排按鈕應該拿掉了")
         XCTAssertTrue(rangeText().contains("點出發那天"), rangeText())
 

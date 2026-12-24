@@ -44,7 +44,7 @@ final class AnyCityUITests: SceneUITestCase {
         XCTAssertTrue(closed, "選了城市，搜尋的半頁沒有收掉")
         let note: XCUIElement = see("city-note")
         XCTAssertTrue(note.label.contains("還沒有整理好的資料"), note.label)
-        XCTAssertTrue(see("city-other").label.contains("東京"), "那一顆要換成選到的城市")
+        XCTAssertTrue(see("city-other").label.contains("東京"), "去哪那一列要換成選到的城市")
     }
 
     /* ---------- 看站 ---------- */
@@ -107,11 +107,15 @@ final class AnyCityUITests: SceneUITestCase {
 
     func test01不碰城市直接開首爾() {
         openScene("start")
-        XCTAssertTrue(see("city-other").label.contains("其他城市"))
+        // 2026-12-24 起「去哪」是一整列（識別碼沿用 city-other），上面寫現在選的城市
+        let city: String = see("city-other").label
+        XCTAssertTrue(city.contains("首爾"), "沒動過，去哪那一列要寫首爾：\(city)")
         XCTAssertFalse(byId("city-note").exists, "首爾不該說沒有資料")
         pause()
         shot("開一趟-沒動過就是首爾")
+        // 首爾三步：fillStart 走到第三步，幫我排在那裡
         fillStart(from: 3, to: 7)
+        see("start-step-3")
         let go: XCUIElement = see("start-go")
         XCTAssertTrue(go.label.contains("幫我排"), go.label)
         XCTAssertTrue(go.isEnabled, "必填的都填了，幫我排還是不能按")
@@ -132,11 +136,14 @@ final class AnyCityUITests: SceneUITestCase {
     func test02選東京_空白三天_加一站_重排_復原() {
         openScene("start", places)
         pickTokyo(shots: true)
-        XCTAssertFalse(byId("base-C").exists, "東京不問住哪一帶")
-        XCTAssertFalse(byId("start-wish").exists, "東京不問想怎麼玩")
         pause()
         shot("開一趟-選好東京")
+        // 東京只有兩步：fillStart 停在第二步，那裡就是「開一趟」。住哪一帶在第二步、想怎麼玩在第三步，到了第二步才查得出有沒有
         fillStart(from: 3, to: 5, picks: ["arrive-am", "leave-pm", "people-2"])
+        see("start-step-2")
+        XCTAssertFalse(byId("base-C").exists, "東京不問住哪一帶")
+        XCTAssertFalse(byId("start-wish").exists, "東京不問想怎麼玩")
+        XCTAssertFalse(byId("start-next").exists, "東京的第二步就是最後一步，不該還有下一步")
         let go: XCUIElement = see("start-go")
         XCTAssertTrue(go.label.contains("開一趟"), go.label)
         XCTAssertTrue(go.isEnabled, "必填的都填了，開一趟還是不能按")
@@ -262,12 +269,22 @@ final class AnyCityUITests: SceneUITestCase {
         scan("自己加一站")
         closeSheet("add-name")
 
-        for part in ["檢查這趟", "須知", "代購", "花費"] {
+        // 2026-12-24 起旅程須知改叫準備：最上層一頁（先辦這幾件、五列），每一列各推進一頁
+        openPrep()
+        scan("準備", drags: 1)
+        // 東京只算得出吃喝（和機票），花費那一列照實寫只算了什麼、是估的
+        let cost: String = see("prep-row-cost").label
+        XCTAssertTrue(cost.contains("吃喝"), "花費那一列沒有寫只算了吃喝：\(cost)")
+        XCTAssertTrue(cost.contains("估"), "花費那一列沒有寫是估的：\(cost)")
+        // openGuide 每次都先回準備最上層，不用自己捲回去
+        for part in ["檢查這趟", "代購", "須知", "回程", "花費"] {
             openGuide(part)
-            scan("旅程須知-\(part)", drags: part == "代購" ? 0 : 2)
-            // 下一段的按鈕在最上面，捲回去才點得到
-            for _ in 0..<4 { drag(0.3, 0.8) }
+            scan("準備-\(part)", drags: part == "代購" || part == "回程" ? 0 : 2)
         }
+        // 回程和退稅是從韓國回來的，東京直說沒有，不放韓國的退稅單
+        openGuide("回程")
+        see("back-no-pack")
+        XCTAssertFalse(byId("back-refund").exists, "東京不該有韓國的退稅單")
         openGuide("須知")
         let blank: XCUIElement = anyElements(containing: "還沒有整理好的資料").firstMatch
         XCTAssertTrue(blank.waitForExistence(timeout: 10), "須知要直說這裡還沒有整理好的資料")
@@ -363,15 +380,27 @@ final class AnyCityUITests: SceneUITestCase {
 
     /* ---------- 開一趟換來換去 ---------- */
 
+    /// 2026-12-24 起開一趟拆三步：城市在第一步換，住處在第二步，第一趟才問的步調和吃在第三步（東京沒有第三步）。
+    /// 方法名照舊（截圖檔名跟著它），「四題」現在是步調和吃兩題
     func test09第一次打開選東京不問四題_換城市清掉住處() {
         launch(reset: true, places)
         seeTabBar(timeout: 40)
-        see("start-first")
+        seeStartStep(1, timeout: 20)
         pickTokyo(shots: false)
-        XCTAssertFalse(byId("start-first").exists, "東京不問第一次那四題")
-        // 住處可以不填：還沒填那一行不能提到住
+        // 還沒選日期就按下一步：只講日期。住處可以不填，那一行不能提到住
+        tapStartBar("start-next")
         let missing: XCUIElement = see("start-missing")
+        XCTAssertTrue(missing.label.contains("出發日"), missing.label)
         XCTAssertFalse(missing.label.contains("住"), missing.label)
+        tapDay(dayISO(3))
+        tapDay(dayISO(5))
+        startNext(to: 2)
+        // 東京只有兩步：第二步就是「開一趟」，不問住哪一帶，也沒有第一趟才問的步調和吃
+        see("start-go")
+        XCTAssertFalse(byId("start-next").exists, "東京的第二步就是最後一步")
+        XCTAssertFalse(byId("base-C").exists, "東京不問住哪一帶")
+        XCTAssertFalse(byId("pace-mid").exists, "東京不問第一趟的步調")
+        XCTAssertFalse(byId("lean-local").exists, "東京不問第一趟的吃")
 
         tapId("stay-pick")
         see("stay-name")
@@ -386,21 +415,82 @@ final class AnyCityUITests: SceneUITestCase {
         pause()
         shot("東京-填了住處")
 
-        tapId("city-seoul")
-        see("base-C")
-        see("start-first")
+        // 回第一步換回首爾：首爾在搜尋半頁最上面那一列（還沒打字才有）
+        startBack(to: 1)
+        tapId("city-other")
+        see("city-search")
+        tapId("city-seoul", inSheet: true)
+        let closed: Bool = waitUntil(timeout: 10) { !self.byId("city-search").exists }
+        XCTAssertTrue(closed, "點了首爾，搜尋的半頁沒有收掉")
+        XCTAssertTrue(see("city-other").label.contains("首爾"), "去哪那一列要換回首爾")
         XCTAssertFalse(byId("city-note").exists, "換回首爾，不該還說沒有資料")
-        XCTAssertFalse(byId("stay-remove").exists, "換了城市，住處要清掉")
+        XCTAssertTrue(see("trip-range").label.contains("共 3 天"), "換城市不該動到選好的日期")
         pause()
         shot("換回首爾")
+        // 首爾有三步：第二步問住哪一帶、住處清掉了，第三步是第一趟才問的步調和吃
+        startNext(to: 2)
+        see("base-C")
+        XCTAssertTrue(byId("start-next").exists, "首爾的第二步後面還有一步")
+        XCTAssertFalse(byId("stay-remove").exists, "換了城市，住處要清掉")
+        startNext(to: 3)
+        see("pace-mid")
+        see("lean-local")
+        // 再換回東京：只剩兩步，住處也不該回來
+        startBack(to: 2)
+        startBack(to: 1)
         pickTokyo(shots: false)
+        startNext(to: 2)
         XCTAssertTrue(byId("stay-pick").waitForExistence(timeout: 5))
         XCTAssertFalse(byId("stay-remove").exists, "再換回東京，住處也不該回來")
+        XCTAssertFalse(byId("start-next").exists, "換回東京，第二步又是最後一步")
+    }
+
+    /// 東京兩步走完（2026-12-24 片 6）：第二步先幫忙選好到離和人數，按鈕直接是「開一趟」，沒有「都不選，直接排」
+    func test10東京只有兩步() {
+        openScene("start", places)
+        seeStartStep(1)
+        pickTokyo(shots: false)
+        let note: String = see("start-note").label
+        XCTAssertTrue(note.contains("兩題"), "東京只問兩題：\(note)")
+        tapDay(dayISO(3))
+        tapDay(dayISO(5))
+        pause()
+        shot("東京-第一步")
+        startNext(to: 2)
+        let title: String = see("start-title").label
+        XCTAssertTrue(title.contains("住哪裡"), "東京沒有哪一帶可以選，大標要問住哪裡：\(title)")
+        for id in ["arrive-pm", "leave-pm", "people-2"] {
+            XCTAssertTrue(see(id).isSelected, "第二步應該先幫忙選 \(id)")
+        }
+        for id in ["arrive-guess", "leave-guess", "people-guess"] {
+            see(id)
+        }
+        see("stay-pick")
+        XCTAssertFalse(byId("base-none").exists, "東京不問住哪一帶")
+        let go: XCUIElement = see("start-go")
+        XCTAssertTrue(go.label.contains("開一趟"), go.label)
+        XCTAssertFalse(byId("start-next").exists, "東京的第二步就是最後一步")
+        XCTAssertFalse(byId("start-skip").exists, "東京沒有想怎麼玩那一步，沒有東西可以不選")
+        XCTAssertFalse(byId("start-step-3").exists, "東京沒有第三步")
+        pause()
+        shot("東京-第二步就是開一趟")
+        // 回上一步：日期還在
+        startBack(to: 1)
+        XCTAssertTrue(see("trip-range").label.contains("共 3 天"), "回到第一步，日期不見了")
+        startNext(to: 2)
+        // 不改先幫忙選的，直接開
+        tapStartBar("start-go")
+        see("day-tab-1", timeout: 20)
+        seeText("開好了，從加一站開始", timeout: 6)
+        see("day-tab-3")
+        XCTAssertFalse(byId("day-tab-4").exists, "只有三天")
+        XCTAssertFalse(byId("planned-card").exists, "沒有排東西，剛排好那張卡不該出現")
+        shot("東京-兩步開好了")
     }
 
     /* ---------- 深色、大字 ---------- */
 
-    /// 選城市、這趟、一站頁、須知各截一張
+    /// 選城市、這趟、一站頁、準備、須知各截一張
     private func tour(_ title: String, _ extra: [String]) {
         openScene("start", places + extra)
         pickTokyo(shots: true)
@@ -414,6 +504,8 @@ final class AnyCityUITests: SceneUITestCase {
         tapId(stopRows("淺草寺").firstMatch.identifier)
         see("apple-route")
         scan("\(title)-一站頁", drags: 1)
+        openPrep()
+        scan("\(title)-準備")
         openGuide("須知")
         scan("\(title)-須知")
     }

@@ -238,6 +238,49 @@ extension SceneUITestCase {
         pause()
     }
 
+    /* ---------- 準備分頁（2026-12-24 片 1：四段切換拿掉，一頁五列各推進一頁） ---------- */
+
+    /// 切到準備分頁的最上層。已經在裡面某一頁的話，再點一次分頁會退回最上層（Nav.select）
+    func openPrep(file: StaticString = #filePath, line: UInt = #line) {
+        openTab("guide", file: file, line: line)
+        // 當地須知那一列有沒有這趟都在
+        see("prep-row-notes", file: file, line: line)
+        pause(0.6)
+    }
+
+    /// 準備的哪一列、點進去那一頁的大標題。part 收舊的四段名字（檢查這趟、須知、代購、花費）和「回程」，
+    /// 也收列上寫的字、那一頁的標題、那一列的識別碼。對不上是 nil
+    func prepPage(_ part: String) -> (row: String, title: String)? {
+        switch part {
+        case "檢查這趟", "行李箱", "prep-row-bag": return (row: "prep-row-bag", title: "檢查這趟")
+        case "須知", "當地須知", "prep-row-notes": return (row: "prep-row-notes", title: "當地須知")
+        case "代購", "prep-row-errands": return (row: "prep-row-errands", title: "代購")
+        case "回程", "回程和退稅", "prep-row-back": return (row: "prep-row-back", title: "回程和退稅")
+        case "花費", "prep-row-cost": return (row: "prep-row-cost", title: "花費")
+        default: return nil
+        }
+    }
+
+    /// 準備分頁點某一列進去，等那一頁的大標題出來。原本是切旅程須知上面的四段，呼叫的寫法照舊（openGuide("檢查這趟")）。
+    /// 每次都先回準備最上層，連叫兩次不用自己返回。沒有這趟時只有當地須知、回程兩列
+    func openGuide(_ part: String, file: StaticString = #filePath, line: UInt = #line) {
+        guard let page = prepPage(part) else {
+            XCTFail("準備沒有「\(part)」這一列", file: file, line: line)
+            return
+        }
+        openPrep(file: file, line: line)
+        let rule: NSPredicate = NSPredicate(format: "identifier == %@ AND label == %@", "screen-title", page.title)
+        let titled: XCUIElement = app.descendants(matching: .any).matching(rule).firstMatch
+        tapId(page.row, file: file, line: line)
+        // 模擬器很慢的時候，點一下會被當成按住，頁面沒推進去：那一列還點得到就再點一次
+        if !titled.waitForExistence(timeout: 6), let again = visibleElement(in: idQuery(page.row)) {
+            again.tap()
+        }
+        let isIn: Bool = titled.waitForExistence(timeout: 10)
+        XCTAssertTrue(isIn, "點了準備的 \(page.row)，沒有進到「\(page.title)」那一頁", file: file, line: line)
+        pause(0.6)
+    }
+
     /// 等一下，看那個識別碼在不在。不在不算錯
     func has(_ id: String, _ seconds: TimeInterval = 4) -> Bool {
         return byId(id).waitForExistence(timeout: seconds)
@@ -303,15 +346,19 @@ extension SceneUITestCase {
         }
     }
 
-    /// 開一趟：點出發日（今天往後 from 天）、回來那天（往後 to 天），再照順序點 picks 那幾格。
+    /// 開一趟：第一步點出發日（今天往後 from 天）、回來那天（往後 to 天），按下一步；第二步照順序點 picks 那幾格。
+    /// 2026-12-24（介面重新規劃片 6）起開一趟拆成三步：toLast 是 true（預設）就再走到最後一步，停在看得到 start-go 的地方。
+    /// 首爾的最後一步是第三步（想怎麼玩），東京只有兩步，第二步就是最後一步。
+    /// toLast 傳 false 就停在第二步（要截第二步的圖、要在第二步查東西的用），之後自己叫 startNext(to: 3)。
     /// 不開 app、不截圖、不按幫我排：這三樣每條測試查的東西不一樣，留在各自的檔。
     /// 東京不問住哪一帶，picks 自己給（少 base-C）
     func fillStart(
         from: Int, to: Int, picks: [String] = ["arrive-am", "leave-pm", "base-C", "people-2"],
-        tap: ((String) -> Void)? = nil, file: StaticString = #filePath, line: UInt = #line
+        toLast: Bool = true, tap: ((String) -> Void)? = nil, file: StaticString = #filePath, line: UInt = #line
     ) {
         tapDay(dayISO(from), tap: tap, file: file, line: line)
         tapDay(dayISO(to), tap: tap, file: file, line: line)
+        startNext(to: 2, file: file, line: line)
         for id in picks {
             if let tap {
                 tap(id)
@@ -319,5 +366,42 @@ extension SceneUITestCase {
                 tapId(id, file: file, line: line)
             }
         }
+        // 釘在下面那一條不是「下一步」就是「幫我排／開一趟」：還有下一步的（首爾）再走一步
+        if toLast && byId("start-next").exists {
+            startNext(to: 3, file: file, line: line)
+        }
+    }
+
+    /* ---------- 開一趟的三步（2026-12-24 片 6，外框在 Screens/StartSteps.swift） ---------- */
+
+    /// 等開一趟走到第 step 步：最上面那排圓點的識別碼是 start-step-<第幾步>
+    @discardableResult
+    func seeStartStep(
+        _ step: Int, timeout: TimeInterval = 15, file: StaticString = #filePath, line: UInt = #line
+    ) -> XCUIElement {
+        return see("start-step-\(step)", timeout: timeout, file: file, line: line)
+    }
+
+    /// 點釘在下面那一條（start-bar）裡的東西：start-next、start-go、start-skip、start-missing。
+    /// 它不跟著內容捲，不用 tapId：bring 會當成它被那一條蓋住，白捲一次，內容就不在原本的位置了
+    func tapStartBar(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
+        let button: XCUIElement = see(id, file: file, line: line)
+        let ready: Bool = waitUntil(timeout: 8) { button.exists && self.placed(button.frame) && button.isHittable }
+        XCTAssertTrue(ready, "釘在下面那一條的 \(id) 點不到", file: file, line: line)
+        button.tap()
+    }
+
+    /// 按「下一步」，等走到第 step 步。換步時內容會捲回最上面
+    func startNext(to step: Int, file: StaticString = #filePath, line: UInt = #line) {
+        tapStartBar("start-next", file: file, line: line)
+        seeStartStep(step, file: file, line: line)
+        pause(0.6)
+    }
+
+    /// 按左上角的返回（start-back，第一步沒有），等回到第 step 步。它跟著內容捲，捲下去過要先捲回來，所以用 tapId
+    func startBack(to step: Int, file: StaticString = #filePath, line: UInt = #line) {
+        tapId("start-back", file: file, line: line)
+        seeStartStep(step, file: file, line: line)
+        pause(0.6)
     }
 }

@@ -49,13 +49,16 @@ final class FlowUITests: SceneUITestCase {
     private func startTrip() {
         // 沒有這趟時 app 自己停在「這趟」，就是開一趟的表單
         launch(reset: true, clock)
-        seeText("開一趟", timeout: 40)
+        // 2026-12-24 起開一趟拆三步，「開一趟」那個大標沒了：認第一步的圓點
+        seeStartStep(1, timeout: 40)
         shot("開一趟-空白")
         // 回來那天直接點月曆（QC-0013 #104）：今天出發、第 5 天回來。
-        // 點法照舊用 tapClear（只往下捲），下面那張截圖才會停在原本的位置
-        fillStart(from: 0, to: 4, tap: { (id: String) -> Void in self.tapClear(id) })
+        // 點法照舊用 tapClear（只往下捲），下面那張截圖才會停在原本的位置。
+        // 先停在第二步（到離、住哪、幾個人）截圖，再走到第三步。這裡不多截一張：檔名有流水號，多一張後面的全部會跟著改名
+        fillStart(from: 0, to: 4, toLast: false, tap: { (id: String) -> Void in self.tapClear(id) })
         shot("開一趟-填到幾個人")
-        // 「幫我排」釘在分頁列上方（start-bar），一直看得到，不用捲
+        startNext(to: 3)
+        // 「幫我排」在第三步，釘在分頁列上方（start-bar），不用捲
         let go: XCUIElement = requireVisible(idQuery("start-go"), "幫我排")
         XCTAssertTrue(go.isEnabled, "必填的都填了，幫我排還是不能按")
         go.tap()
@@ -163,22 +166,28 @@ final class FlowUITests: SceneUITestCase {
         startTrip()
         scrollUp()
 
-        // 2026-12-10 起檢查這趟、須知、代購、花費收在「旅程須知」分頁
+        // 2026-12-24 起「旅程須知」改叫「準備」：檢查這趟（行李箱那一列）、代購、當地須知、回程和退稅、花費是五列，各推進一頁
         openGuide("檢查這趟")
-        // 分段鈕的白底是淡入的，馬上截會拍到一半
+        // 推進的動畫跑完再截
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         shot("檢查這趟")
         scrollShots("檢查這趟", count: 2)
         scrollUp()
 
         openGuide("須知")
-        for part in ["在當地", "按天", "回程"] {
+        for part in ["在當地", "按天"] {
             tapButton(part)
+            // 分段鈕的白底是淡入的，馬上截會拍到一半
             RunLoop.current.run(until: Date().addingTimeInterval(1))
             shot("須知-\(part)")
             scrollShots("須知-\(part)", count: 1)
             scrollUp()
         }
+        // 回程從當地須知搬出去自己一頁（準備的「回程和退稅」那一列）。張數跟原本一樣，後面截圖的流水號不變
+        openGuide("回程")
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        shot("回程和退稅")
+        scrollShots("回程和退稅", count: 1)
         openTab("trip")
 
         // 右上角：更多（半頁）裡的花費推進一頁。更多在頁頂，先捲回去
