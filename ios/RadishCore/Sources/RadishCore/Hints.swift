@@ -40,7 +40,7 @@ func stopHints(_ d: AppState, _ it: Stop, fact: (String) -> PlaceFact? = factOf)
         out.append(StopHint(id: "lift", label: "少走一點", text: text))
     }
     if let text = f.queue, !text.isEmpty, kept {
-        out.append(StopHint(id: "queue", label: "現場怎麼排", text: text))
+        out.append(StopHint(id: "queue", label: "怎麼排隊", text: text))
     }
     return out
 }
@@ -62,7 +62,7 @@ private let NIGHT_UNTIL: Int = 3
 /// 算出來的末班已經過了，接在後面的那一句
 let NIGHT_GONE: String = "這班應該已經開走了，點開看深夜怎麼回去。"
 /// 平常晚上的那一句
-let NIGHT_TEXT: String = "地鐵末班多半在午夜前後，每站不同，回程先查 Naver。"
+let NIGHT_TEXT: String = "地鐵最後一班多半在午夜前後。每站不同，回去前先查 Naver。"
 /// 名字裡有這個字的是機場線、機場巴士，晚上到、晚上走的那天才講
 private let NIGHT_AIR: String = "機場"
 private let NIGHT_AIR_IN: String = "進市區"
@@ -152,7 +152,7 @@ func festivalLine(
             return f.shift != nil || !(f.closedOn ?? []).isEmpty
         }
         if !guessed { return tip.text }
-        return "這天是\(tip.name)。這幾站開不開是照公休規則推的，去之前再看公告，小店也先查。"
+        return "這天是\(tip.name)。這幾站開不開，是照平常的休息日算的。去之前再看公告，小店也先查。"
     }
     if festivalOn(addDays(iso, -1), c) == nil { return nil }
     let moved: Found? = kept.first { (x: Found) -> Bool in
@@ -160,7 +160,7 @@ func festivalLine(
         return !(f.closed ?? []).contains(dowOf(iso)) && closedWhy(f, iso, c) != nil
     }
     guard let x = moved else { return nil }
-    return "「\(x.it.n)」連假後這天補休，是照公休規則推的，去之前再看公告。"
+    return "「\(x.it.n)」連假後這天補休，是照平常的休息日算的。去之前再看公告。"
 }
 
 /* ---------- 現場取號 ---------- */
@@ -169,12 +169,12 @@ func festivalLine(
 /// KakaoTalk 會不會通知台灣門號沒查到，不寫
 let QUEUE_FACTS: [Fact] = [
     Fact(
-        text: "用 CatchTable 的店：下載 Global 版，用 Google、Apple 或 email 註冊就好，不用韓國門號。候位免訂金，號碼寄到 email。有些店只收現場平板登記，人要先到",
-        status: "看過官方頁", checked: "2026-12-23", source: "韓國觀光公社 2026-06、2024-09"),
+        text: "用 CatchTable 的店：下載 Global 版，用 Google、Apple 或 email 註冊就好，不用韓國手機號碼。排隊不用先付訂金，號碼寄到 email。有些店只能到店裡用平板登記，人要先到",
+        status: "看過官網", checked: "2026-12-23", source: "韓國觀光公社 2026-06、2024-09"),
     Fact(
-        text: "用 Tabling 的店：要韓國門號驗證，直接問店員",
+        text: "用 Tabling 的店：要有韓國手機號碼才能用，直接問店員",
         status: "二手核對", checked: "2026-12-23", source: "旅遊媒體，沒讀到官方說明"),
     Fact(
-        text: "店門口的機台有的沒有外文，先找 Language 鍵",
+        text: "店門口的機器有的沒有外文，先找 Language 鍵",
         status: "二手核對", checked: "2026-12-23", source: "旅遊媒體"),
 ]

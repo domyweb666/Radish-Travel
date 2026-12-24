@@ -100,7 +100,7 @@ private struct StopPreview: View {
         if later {
             return "現在不在這趟裡，放在「下次再來」。"
         }
-        return "現在不在這趟裡。這是首爾資料包裡的地點。"
+        return "現在不在這趟裡。這是整理好的首爾資料裡的地方。"
     }
 
     var body: some View {
@@ -122,7 +122,7 @@ private struct StopPreview: View {
             StopOtherMaps(it: it)
         }
         .sheet(isPresented: $allergy) {
-            SheetScaffold("過敏告知卡", onClose: { allergy = false }) {
+            SheetScaffold("過敏卡", onClose: { allergy = false }) {
                 AllergyCardView(list: tripSettings(store.s.settings, store.s.trip?.tweaks).allergy)
             }
             .presentationDetents([.fraction(0.75), .large])  // domy-ignore: 半頁高度照 A13
@@ -447,7 +447,7 @@ private struct StopPage: View {
                 onPick: { (choice: LearnChoice?) -> Void in later { drop(choice) } },
                 onClose: { pane = nil })
         case .allergy:
-            SheetScaffold("過敏告知卡", onClose: { pane = nil }) {
+            SheetScaffold("過敏卡", onClose: { pane = nil }) {
                 AllergyCardView(list: tripSettings(store.s.settings, trip.tweaks).allergy)
             }
             // 半頁，上面還看得到這一站（線框 A13）。韓文五行要一次看完，比系統的半頁高一點

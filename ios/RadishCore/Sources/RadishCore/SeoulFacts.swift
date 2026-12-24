@@ -238,7 +238,7 @@ func closedWhy(_ f: PlaceFact, _ iso: String, _ c: SeoulChecked = SeoulChecked.s
         var d: String = addDays(iso, -1)
         var back: Int = 0
         while back < 14 && c.holidays.contains(d) {
-            if weekly.contains(dowOf(d)) { return "固定休館日碰到國定假日，改休這天" }
+            if weekly.contains(dowOf(d)) { return "平常休息的那天是國定假日，改成這天休" }
             d = addDays(d, -1)
             back += 1
         }
@@ -269,7 +269,7 @@ func cautionWhy(_ f: PlaceFact, _ iso: String, _ c: SeoulChecked = SeoulChecked.
         return o.why
     }
     if c.holidays.contains(iso), nthHit(f, iso) != nil {
-        return "固定休的那天碰到國定假日，休不休官方沒寫，去之前查"
+        return "平常休息的那天是國定假日，有沒有開官方沒寫，去之前查"
     }
     return nil
 }
@@ -336,7 +336,7 @@ func partClosedWhy(
     }
     if let a = opensAt { return closedAt == nil ? "還沒開，\(clockText(a)) 才開" : "休息，\(clockText(a)) 再開" }
     if let b = closedAt { return "\(clockText(b)) 就關了" }
-    return "這個時段不開"
+    return "這個時間沒開"
 }
 
 func partClosedWhy(_ id: String, _ iso: String, _ part: Part) -> String? {
@@ -361,7 +361,7 @@ func closedText(_ f: PlaceFact) -> String? {
     let nth: [NthDay] = f.closedNth ?? []
     let festival: Bool = !(f.closedOn ?? []).isEmpty
     guard let weekly = f.closed else {
-        if nth.isEmpty { return festival ? "部分節日休" : nil }
+        if nth.isEmpty { return festival ? "有些節日休" : nil }
         return nthText(nth)
     }
     var parts: [String] = []
@@ -372,11 +372,11 @@ func closedText(_ f: PlaceFact) -> String? {
         parts.append("每週" + names.joined(separator: "、"))
     }
     if !nth.isEmpty { parts.append(nthText(nth)) }
-    if parts.isEmpty { return festival ? "平常沒有固定休，部分節日休" : "沒有固定休" }
+    if parts.isEmpty { return festival ? "平常沒有固定休，有些節日休" : "沒有固定休" }
     var text: String = parts.joined(separator: "，")
-    if f.shift == .next { text += "，碰到國定假日改休之後的平日" }
+    if f.shift == .next { text += "，碰到國定假日就改休後面的平日" }
     if f.shift == .open { text += "，碰到國定假日照開" }
-    if festival { text += "，部分節日也休" }
+    if festival { text += "，有些節日也休" }
     return text
 }
 
@@ -394,14 +394,20 @@ func nthText(_ nth: [NthDay]) -> String {
 
 /// 核對到哪裡，短的：「看過官方頁 2026/11/25」「二手資料 2026/11/25」「未核對」。帶年份，跨年才不會看錯
 func factLabel(_ f: PlaceFact?) -> String {
-    guard let x = f, x.status != FactStatus.none else { return "未核對" }
+    guard let x = f, x.status != FactStatus.none else { return "還沒查過" }
     let ymd: String = factYearDay(x.checked)
-    return x.status == FactStatus.official ? "看過官方頁 \(ymd)" : "二手資料 \(ymd)"
+    return x.status == FactStatus.official ? "看過官網 \(ymd)" : "別的網站寫的 \(ymd)"
 }
 
-/// 資料包寫的「二手核對」跟核對資料的「二手資料」是同一件事，顯示的時候用同一個說法
+/// 資料裡的核對狀態換成畫面上的說法。資料裡的值不動，程式會拿來比對
 func statusWord(_ status: String) -> String {
-    return status == "二手核對" ? "二手資料" : status
+    switch status {
+    case "二手核對": return "別的網站寫的"
+    case "看過官方頁": return "看過官網"
+    case "來源較舊": return "資料比較舊"
+    case "未核對": return "還沒查過"
+    default: return status
+    }
 }
 
 /// "2026-11-25" → "2026/11/25"。拆不出來就照原樣

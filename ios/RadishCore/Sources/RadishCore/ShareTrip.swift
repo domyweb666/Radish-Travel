@@ -206,7 +206,7 @@ private func shareP(_ cls: String, _ text: String) -> String {
 }
 
 private func shareMadeLine(_ p: SharePlan) -> String {
-    return p.made + " 存的，之後改了這份不會跟著變"
+    return p.made + " 存的。之後再改行程，這份不會跟著變"
 }
 
 /// 12/4（五）–12/8（二）。沒有出發日是空字串
@@ -225,7 +225,7 @@ private func shareMap(_ d: ShareDay, _ stay: ShareStay?) -> String {
     }
     let located: Int = stops.filter { (s: ShareStop) -> Bool in s.lat != nil && s.lng != nil }.count
     if located < 2 { return "" }
-    var note: String = "照位置畫的示意圖，線不是真的路。"
+    var note: String = "照位置畫的圖，線不是真的路。"
     if located < stops.count { note += "有 \(stops.count - located) 站沒有位置，圖上沒有。" }
     let home: Bool = stay?.lat != nil && stay?.lng != nil
     if home {
@@ -234,7 +234,7 @@ private func shareMap(_ d: ShareDay, _ stay: ShareStay?) -> String {
         note += "「住」是住的地方。"
     }
     var svg: String = sketchSvg(pins)
-    svg = svg.replacingOccurrences(of: "這趟走過的路線", with: "第 \(d.day) 天的路線示意圖")
+    svg = svg.replacingOccurrences(of: "這趟走過的路線", with: "第 \(d.day) 天大概的路線")
     if home {
         svg = svg.replacingOccurrences(of: ">\(pins.count)</text>", with: ">住</text>")
     }
@@ -339,7 +339,7 @@ func sharePlanHtml(_ p: SharePlan) -> String {
         out += "<p>寫（估）的時間，\(how)，出門前再查一次地圖。</p>"
     }
     if stops.contains(where: { (s: ShareStop) -> Bool in s.ai != nil }) {
-        out += "<p>寫「AI 加的」的站沒有核對過開放時間，去之前先查。</p>"
+        out += "<p>寫「AI 加的」的站還沒查過幾點開，去之前先查。</p>"
     }
     out += "<p>用蘿蔔旅行排的。</p></footer>\n</div>\n</body>\n</html>\n"
     // 使用者打的字都跳脫過引號，不會誤刪
@@ -367,11 +367,11 @@ private func shareTextTail(_ p: SharePlan) -> String {
     let yes: Int = seen.filter { (b: Bool) -> Bool in b }.count
     var out: String = "蘿蔔旅行排的。"
     if all > 0 && yes == 0 {
-        out += "這 \(all) 站都還沒看過官方頁，"
+        out += "這 \(all) 站都還沒看過官網，"
     } else if all > 0 && yes == all {
-        out += "這 \(all) 站都看過官方頁，"
+        out += "這 \(all) 站都看過官網，"
     } else if all > 0 {
-        out += "這 \(all) 站裡有 \(yes) 站看過官方頁，\(all - yes) 站沒有，"
+        out += "這 \(all) 站裡有 \(yes) 站看過官網，\(all - yes) 站沒有，"
     }
     return "（" + out + "看完跟我說哪天想改。）"
 }

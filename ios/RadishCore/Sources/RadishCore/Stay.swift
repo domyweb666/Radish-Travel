@@ -17,7 +17,7 @@ func suggestedStay(_ p: Place) -> String {
 private func stayGuess(_ s: StopSize, _ c: Cat, _ ic: IconKey?, _ a: AreaKey?) -> String {
     let base: String = iconStay(ic) ?? (s == .L ? bigStay(c) : smallStay(c))
     // 近郊（愛寶樂園、南怡島、水原華城那一帶）光來回就要好幾個小時
-    if a == AreaKey.J { return base + "，來回車程另外算" }
+    if a == AreaKey.J { return base + "，來回坐車另外算" }
     return base
 }
 

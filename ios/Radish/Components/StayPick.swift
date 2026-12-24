@@ -61,9 +61,9 @@ struct StayPickRow: View {
     }
 
     private var meta: String {
-        if value.staySpot != nil { return "會從這裡算每天的頭尾（估）" }
+        if value.staySpot != nil { return "每天頭尾的路從這裡算（估）" }
         if value.cleanStayName != nil { return stayNameNote(value.city, baseName) }
-        return "訂好住宿的話，打名稱或貼連結"
+        return "訂好住的地方，打名稱或貼連結"
     }
 
     /// 有東西可以拿掉
@@ -191,7 +191,7 @@ struct StayPickSheet: View {
         let spot: AddFound? = paste.spot(n)
         let hits: [AddPlaceHit] = lookup.hits
         let listed: Bool = found != nil || spot != nil || !hits.isEmpty
-        let check: String = pack ? "位置沒有核對過，選好之後看一下那一帶對不對。" : "位置沒有核對過，選好之後看一下地圖對不對。"
+        let check: String = pack ? "位置還沒查過。選好之後，看一下那一帶對不對。" : "位置還沒查過。選好之後，看一下地圖對不對。"
         DomySection(listed ? "是這裡嗎？" : nil, footer: listed ? check : nil) {
             if let found {
                 DomyListRow(meta: found.kr.isEmpty ? "Apple 地圖查到的" : found.kr, title: found.name) {
@@ -279,7 +279,7 @@ struct StayPickSheet: View {
             if let place {
                 pick(place)
             } else {
-                error = "查不到「\(hit.title)」在哪。換一筆，或先記名字。"
+                error = "查不到「\(hit.title)」在哪。換一個，或先記名字。"
             }
         }
     }

@@ -10,7 +10,7 @@ struct ReplanDayRow: View {
 
     var body: some View {
         if let trip = store.s.trip, store.phase != Phase.done, canReplanDay(trip, day, now) {
-            SettingsRow("重排這一天", value: "其他天不動") {
+            SettingsRow("這天重新排", value: "其他天不動") {
                 replan()
             }
             .accessibilityIdentifier("more-replan-day")

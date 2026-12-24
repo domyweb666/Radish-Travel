@@ -49,12 +49,12 @@ func milestones(_ s: AppState) -> [Milestone] {
         Milestone(id: "plan-1", title: "排好第一趟", detail: "排出一趟行程", have: plannedCount(s), goal: 1),
         Milestone(id: "pull-1", title: "去過第一站", detail: "旅途中去過一站，把它拔起來", have: pulled, goal: 1),
         Milestone(id: "pull-30", title: "去過 30 站", detail: "去過的站加起來 30 站", have: pulled, goal: 30),
-        Milestone(id: "say-10", title: "寫了 10 句", detail: "10 站寫了那一句", have: said, goal: 10),
+        Milestone(id: "say-10", title: "寫了 10 句", detail: "在 10 站各寫一句", have: said, goal: 10),
         Milestone(id: "photo-1", title: "第一張照片", detail: "在一站加一張照片", have: photos, goal: 1),
         Milestone(id: "photo-20", title: "20 張照片", detail: "照片加起來 20 張", have: photos, goal: 20),
         Milestone(id: "spend-1", title: "記第一筆花費", detail: "在花費裡記一筆", have: spent, goal: 1),
         Milestone(id: "errand-5", title: "代購買到 5 樣", detail: "代購清單勾了 5 樣買到了", have: bought, goal: 5),
-        Milestone(id: "done-1", title: "去完第一趟", detail: "有去過的站的一趟收起來了", have: s.baskets.count, goal: 1),
+        Milestone(id: "done-1", title: "去完第一趟", detail: "把去過的一趟收起來", have: s.baskets.count, goal: 1),
         Milestone(id: "done-3", title: "去完 3 趟", detail: "去過、收起來的有 3 趟", have: s.baskets.count, goal: 3),
     ]
     // 這一版做得到才放：app 裡的城市不到 3 個、國家只有一個，就不放那兩條（現在只有首爾）

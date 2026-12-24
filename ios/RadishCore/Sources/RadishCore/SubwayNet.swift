@@ -161,15 +161,15 @@ func subwayLastText(_ r: SubwayRoute, home: Bool = false) -> String? {
     case .saturday: kind = "週六班表"
     case .holiday: kind = "假日班表"
     }
-    let head: String = home ? "回去的末班" : "末班"
+    let head: String = home ? "回去的最後一班" : "最後一班"
     let gap: String = x.minute >= 1440 ? "" : " "  // 「凌晨 0:31」是中文開頭，前面不空格
     let main: String = "\(head)大概\(gap)\(subwayClock(x.minute)) 從\(x.from.name)開（\(kind)），出發前再查一次。"
     // 這兩句的來源跟 seoul-checked.json 的 night 一樣，是二手的
     if subwayFromAir(r) && !subwayToAir(r) {
-        return main + "機場線再晚的車只到數位媒體城，到不了弘大和首爾站（二手資料）。"
+        return main + "機場線再晚的車只到數位媒體城，到不了弘大和首爾站（別的網站寫的）。"
     }
     if subwayToAir(r) && !subwayFromAir(r) {
-        return main + "機場線再晚的車只到黔岩，到不了機場（二手資料）。"
+        return main + "機場線再晚的車只到黔岩，到不了機場（別的網站寫的）。"
     }
     return main
 }

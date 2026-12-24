@@ -167,9 +167,9 @@ func ownReplan(
 /* ---------- 說「重排」 ---------- */
 
 /// 沒有資料的城市，一站都沒有時說「重排」回的話
-let OWN_REGEN_EMPTY: String = "這趟還沒有站，沒有東西可以重排。這趟沒有動。"
+let OWN_REGEN_EMPTY: String = "這趟還沒有站，不能重新排。這趟沒有動。"
 /// 排完每一站都在原本的位置
-let OWN_REGEN_SAME: String = "重排出來跟現在一樣，這趟沒有動。"
+let OWN_REGEN_SAME: String = "重新排出來跟現在一樣，這趟沒有動。"
 /// 最多洗幾次牌
 private let OWN_REGEN_TRIES: Int = 6
 
@@ -228,7 +228,7 @@ func ownReplanDay(
         free.append(contentsOf: mine)
         bare.slots[si].items.removeAll { (it: Stop) -> Bool in ids.contains(it.id) }
     }
-    if free.isEmpty { return "第 \(day) 天沒有可以重排的站，沒有動。" }
+    if free.isEmpty { return "第 \(day) 天沒有站可以重新排，沒有動。" }
     var best: Trip? = nil
     var bestKm: Double = ownPath(old, st, day) - OWN_DAY_SAVE_KM
     for i in free.indices {
@@ -242,7 +242,7 @@ func ownReplanDay(
             bestKm = far
         }
     }
-    guard var done = best else { return "第 \(day) 天的順序已經算順，沒有動。" }
+    guard var done = best else { return "第 \(day) 天的順序已經很順，沒有動。" }
     for si in open {
         if done.slots[si].items.isEmpty {
             if !old.slots[si].items.isEmpty { done.slots[si].rest = false }
@@ -254,5 +254,5 @@ func ownReplanDay(
     var was: [String: Part] = [:]
     for x in dayStops(old, day) { was[x.it.id] = x.s.part }
     let still: Int = dayStops(done, day).filter { (x: Found) -> Bool in was[x.it.id] == x.s.part }.count
-    return still > 0 ? "第 \(day) 天重排好了，\(still) 站沒動" : "第 \(day) 天重排好了"
+    return still > 0 ? "第 \(day) 天重新排好了，\(still) 站沒動" : "第 \(day) 天重新排好了"
 }

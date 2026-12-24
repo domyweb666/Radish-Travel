@@ -121,12 +121,12 @@ func bookOnlineSay(
     } else if until > today {
         line = "網路票賣到 \(fmtDayFar(until, today: today))"
     } else {
-        line = "網路票已經停賣"
+        line = "網路票已經不賣"
     }
     guard today <= visit, let text = b.onsiteAt, let minutes = bookMinutes(text) else { return line }
     if visit == today, let clock = at, clock >= minutes {
         if last.contains(where: { (x: String) -> Bool in lastShowPassed(x, clock) }) { return line }
-        return "\(line)；現場票 \(bookClock(minutes)) 起賣，還有沒有要到現場問"
+        return "\(line)；那邊 \(bookClock(minutes)) 開始賣票，還有沒有要到那邊問"
     }
     let when: String
     if visit == today {
@@ -136,5 +136,5 @@ func bookOnlineSay(
     } else {
         when = "去的那天"
     }
-    return "\(line)；\(when)當地 \(bookClock(minutes)) 也有現場票"
+    return "\(line)；\(when)當地 \(bookClock(minutes)) 那邊也賣票"
 }

@@ -13,7 +13,7 @@ let ASK_TOPIC: [AskTopic: String] = [
     .plan: "改行程",
     .place: "去哪玩",
     .shop: "買東西",
-    .stay: "住宿",
+    .stay: "住哪裡",
     .money: "錢和花費",
     .other: "其他",
 ]

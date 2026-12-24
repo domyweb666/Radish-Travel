@@ -102,7 +102,7 @@ struct NotesScreen: View {
         if store.s.trip == nil {
             return [(NotesPart.there, "在當地"), (NotesPart.back, "回程")]
         }
-        return [(NotesPart.there, "在當地"), (NotesPart.day, "按天"), (NotesPart.back, "回程")]
+        return [(NotesPart.there, "在當地"), (NotesPart.day, "每天"), (NotesPart.back, "回程")]
     }
 
     var body: some View {
@@ -159,7 +159,7 @@ struct NotesScreen: View {
 
     /// 沒有這趟：須知照樣看得到，上面一顆「開一趟」切到這趟分頁（那裡就是開一趟的表單）
     private var startBanner: some View {
-        Banner("還沒有這趟。排好之後，這裡會多一段每天那幾站的須知。", actionTitle: "開一趟") {
+        Banner("還沒有這趟。排好之後，這裡會多出每天那幾站要注意的事。", actionTitle: "開一趟") {
             nav.show(.trip)
         }
         .accessibilityElement(children: .contain)
@@ -223,12 +223,12 @@ private struct NoteRow: View {
 
     private var tipText: String? {
         guard let tip, !tip.isEmpty else { return nil }
-        return tipUnchecked ? "\(tip)（未核對）" : tip
+        return tipUnchecked ? "\(tip)（還沒查過）" : tip
     }
 
     private var extraText: String? {
         guard let extra, !extra.isEmpty else { return nil }
-        return "\(extra)（未核對）"
+        return "\(extra)（還沒查過）"
     }
 
     private var spoken: String {

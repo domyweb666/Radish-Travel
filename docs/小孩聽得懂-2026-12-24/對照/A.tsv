@@ -1,0 +1,112 @@
+AskTopics.swift	住宿	住哪裡
+TripActions.swift	這趟已經有去過的站，整趟重排會把去過的紀錄洗掉，所以沒有重排。想改哪一天，到「問 AI 旅程」說哪一段。	這趟已經有去過的站。整趟重新排，去過的會不見，所以沒有動。想改哪一天，到「問 AI 旅程」說哪一段。
+TripActions.swift	照新的設定重排了。	照新的設定重新排了。
+TripActions.swift	這個條件排不出別的版本。	照你選的，排不出別的樣子了。
+TripActions.swift	換了 \(swapped) 站，條件一樣。	換了 \(swapped) 站，你選的沒變。
+TripActions.swift	移了 \(marks.count) 站，條件一樣。	移了 \(marks.count) 站，你選的沒變。
+TripActions.swift	你寫的\(q)還沒有送給 AI，行程沒有照它改。那句在「問 AI 旅程」的輸入框，隨時可以送。	你寫的\(q)還沒有送給 AI，行程沒有照它改。它在「問 AI 旅程」打字的地方，隨時可以送。
+TripActions.swift	你寫的\(q)，你從「問 AI 旅程」的輸入框拿掉了，沒有送給 AI，行程沒有照它改。	你寫的\(q)，你在「問 AI 旅程」刪掉了。它沒有送給 AI，行程沒有照它改。
+TripActions.swift	你寫的\(q)，你改過字才講，原本那句沒有送給 AI。講的那句在「問 AI 旅程」看得到。	你寫的\(q)，你改了字才送出，原本那句沒有送給 AI。改過的那句在「問 AI 旅程」看得到。
+TripActions.swift	AI 看了你寫的\(q)，有要你點頭才改的，在「問 AI 旅程」按「套用」才會改。	AI 看了你寫的\(q)，有些要你點頭。到「問 AI 旅程」按「就這樣改」才會改。
+TripActions.swift	AI 看了你寫的\(q)，它提的改動你按了「套用」。	AI 看了你寫的\(q)，它想改的，你按了「就這樣改」。
+TripActions.swift	蘿蔔旅行排的。這 \(all.count) 站都還沒看過官方頁，	蘿蔔旅行排的。這 \(all.count) 站都還沒看過官網，
+TripActions.swift	蘿蔔旅行排的。這 \(all.count) 站都看過官方頁，	蘿蔔旅行排的。這 \(all.count) 站都看過官網，
+TripActions.swift	蘿蔔旅行排的。這 \(all.count) 站裡有 \(seen) 站看過官方頁，\(all.count - seen) 站沒有，	蘿蔔旅行排的。這 \(all.count) 站裡有 \(seen) 站看過官網，\(all.count - seen) 站沒有，
+RouteSuggest.swift	要先同意送資料給 AI，到「問 AI 旅程」講一句要 AI 幫忙的，就會問你。	要先同意把資料送給 AI。到「問 AI 旅程」叫 AI 幫一個忙，就會問你。
+RouteSuggest.swift	送給 AI 的地方跟你同意過的不一樣，要再同意一次。到「問 AI 旅程」講一句要 AI 幫忙的，就會問你。	資料要送去的地方，跟你同意過的不一樣，要再同意一次。到「問 AI 旅程」叫 AI 幫一個忙，就會問你。
+RouteSuggest.swift	AI 看過了，這天的順序已經算順，沒有更省的改法。	AI 看過了，這天的順序已經很順，沒有更省時間的改法。
+RouteSuggest.swift	手機算過了，這天的順序已經算順，沒有能省 \(ROUTE_MIN_SAVE) 分鐘以上的改法。	手機算過了，這天的順序已經很順，沒有能省 \(ROUTE_MIN_SAVE) 分鐘以上的改法。
+RouteSuggest.swift	AI 提的改法套不上，這天先不動。	AI 想的改法用不上，這天先不動。
+RouteSuggest.swift	手機算的改法套不上，這天先不動。	手機算的改法用不上，這天先不動。
+RouteSuggest.swift	這天有站沒有位置，算不出改了會不會比較省，這天先不動。	這天有的站不知道在哪，算不出改了會不會比較快，這天先不動。
+RouteSuggest.swift	不要用 markdown、不要用表情符號。	不要用 markdown、不要用表情符號。用 10 歲小孩聽得懂的話，句子短，一句講一件事。
+ReplanDay.swift	重排時不會動「\(x.it.n)」。	重新排時不會動「\(x.it.n)」。
+ReplanDay.swift	重排時可以動「\(x.it.n)」了。	重新排時可以動「\(x.it.n)」了。
+ReplanDay.swift	\(replanNames(names))不在原本那天了，「訂好了」的勾拿掉了，訂位記得改。	\(replanNames(names))不在原本那天了。「訂好了」的勾拿掉了，記得去改訂的日期。
+ReplanDay.swift	到離時間改了，那個時段在路上	到和離開的時間改了，那時候在路上
+ReplanDay.swift	\(replanNames(onRoad))原本的時段在路上，放進下次再來。	\(replanNames(onRoad))原本的時間你在路上，放進下次再來。
+ReplanDay.swift	第 \(day) 天沒有還能排的時段，沒有動。	第 \(day) 天沒有時間可以排了，沒有動。
+ReplanDay.swift	第 \(day) 天重排好了，\(still) 站沒動	第 \(day) 天重新排好了，\(still) 站沒動
+ReplanDay.swift	第 \(day) 天重排好了	第 \(day) 天重新排好了
+PlanEdits.swift	到離時間改了，那個時段在路上	到和離開的時間改了，那時候在路上
+PlanEdits.swift	去過的站不能對調	去過的站不能交換
+PlanEdits.swift	第 \(d) 天有已經過了的時段或拔起來的站，不能整天對調	第 \(d) 天有的時間過了，或有拔起來的站，不能整天交換
+PlanEdits.swift	第 \(a) 天跟第 \(b) 天對調了。	第 \(a) 天跟第 \(b) 天交換了。
+PlanEdits.swift	\(left.joined(separator: "、"))的站留在原地，另一天那個時段在路上。	\(left.joined(separator: "、"))的站沒有換，因為另一天那時候在路上。
+PlanEdits.swift	從\(f.name)過去・距離不明，到時候查地圖	從\(f.name)過去・不知道多遠，到時候查地圖
+Remind.swift	電子入境卡再試一次線上填	電子入境卡再上網試填一次
+Remind.swift	還沒標訂好：\(left.joined(separator: "、"))。	還沒標成訂好：\(left.joined(separator: "、"))。
+Remind.swift	官方頁寫	官網寫
+Remind.swift	\(bookWhen(r, today))要去，還沒標訂好。	\(bookWhen(r, today))要去，還沒標成訂好。
+Remind.swift	\(from)今天是免費取消的最後一天，以訂的那邊為準。	\(from)今天是免費取消的最後一天。對不對，要看訂的那邊怎麼寫。
+OwnPlan.swift	這趟還沒有站，沒有東西可以重排。這趟沒有動。	這趟還沒有站，不能重新排。這趟沒有動。
+OwnPlan.swift	重排出來跟現在一樣，這趟沒有動。	重新排出來跟現在一樣，這趟沒有動。
+OwnPlan.swift	第 \(day) 天沒有可以重排的站，沒有動。	第 \(day) 天沒有站可以重新排，沒有動。
+OwnPlan.swift	第 \(day) 天的順序已經算順，沒有動。	第 \(day) 天的順序已經很順，沒有動。
+OwnPlan.swift	第 \(day) 天重排好了，\(still) 站沒動	第 \(day) 天重新排好了，\(still) 站沒動
+OwnPlan.swift	第 \(day) 天重排好了	第 \(day) 天重新排好了
+RainSwap.swift	附近沒有合適的室內點，沒有動	附近沒有適合的室內地方，沒有動
+Chat.swift	第 2 天上午下午對調	第 2 天上午下午交換
+Chat.swift	第 2 天跟第 3 天對調	第 2 天跟第 3 天交換
+Chat.swift	雨天備案是什麼	下雨天可以去哪
+Chat.swift	旅途中不整趟重排，去過的站會被洗掉。想改今天剩下的，直接說哪一段。	旅途中不整趟重新排，不然去過的站會不見。想改今天剩下的，直接說哪一段。
+Chat.swift	第 \(a) 天和第 \(b) 天整天對調了。	第 \(a) 天和第 \(b) 天整天交換了。
+Chat.swift	第 \(a) 天和第 \(b) 天對調了，在路上的時段沒有動。	第 \(a) 天和第 \(b) 天交換了，在路上的時間沒有動。
+Chat.swift	第 \(day) 天的\(PART[need: a])和\(PART[need: b])對調了。	第 \(day) 天的\(PART[need: a])和\(PART[need: b])交換了。
+Chat.swift	第 \(day) 天沒有還能拿掉的站，這趟沒有動。	第 \(day) 天沒有站可以拿掉了，這趟沒有動。
+Chat.swift	這趟沒有動。手機只會照現在的設定整趟重排，要的話只說「重排」兩個字。	這趟沒有動。手機只會照現在的設定整趟重新排。要的話，只說「重排」兩個字。
+Chat.swift	AI 加的・未核對	AI 加的・還沒查過
+Chat.swift	AI 提的，還沒核對過	AI 提的，還沒查過
+Chat.swift	第 \(chatText(o["day"])) 天\(PART[need: a])和\(PART[need: b])對調	第 \(chatText(o["day"])) 天\(PART[need: a])和\(PART[need: b])交換
+Chat.swift	第 \(chatNumText(dayRaw)) 天沒有兩個時段可以對調	第 \(chatNumText(dayRaw)) 天沒有兩段時間可以交換
+Chat.swift	第 \(chatText(o["a"])) 天和第 \(chatText(o["b"])) 天整天對調	第 \(chatText(o["a"])) 天和第 \(chatText(o["b"])) 天整天交換
+Chat.swift	這兩天沒有對得上的時段	這兩天沒有一樣的時間可以換
+Chat.swift	要加的地方不在候選裡	要加的地方不在整理好的資料裡
+Chat.swift	那個時段你在路上	那時候你在路上
+Chat.swift	「\(x.it.n)」在已經過了的時段，不動它	「\(x.it.n)」的時間已經過了，不動它
+Chat.swift	第 \(day) 天\(PART[need: part])已經過了或有拔起來的站，不能對調	第 \(day) 天\(PART[need: part])已經過了，或有拔起來的站，不能交換
+Chat.swift	第 \(day) 天有已經過了的時段或拔起來的站，不能整天對調	第 \(day) 天有的時間過了，或有拔起來的站，不能整天交換
+Chat.swift	這些會送到你連的那台電腦\(tail)，由電腦上的 Claude CLI 用那台電腦登入的 Claude 帳號拿去問 Claude，不經過蘿蔔旅行的伺服器。	這些會送到你連的那台電腦\(tail)。電腦上的 Claude CLI 會用那台電腦登入的 Claude 帳號，拿去問 Claude。不經過蘿蔔旅行的伺服器。
+Chat.swift	這些會直接送到 Anthropic 的 Claude，用你自己填的 API 金鑰，費用算在你的 Anthropic 帳號，不經過蘿蔔旅行的伺服器。	這些會直接送到 Anthropic 的 Claude，用你自己填的 API 金鑰。要花的錢算在你的 Anthropic 帳號。不經過蘿蔔旅行的伺服器。
+Chat.swift	後端網址不對	要送去的網址不對
+Chat.swift	這把金鑰的 Anthropic 帳號沒有額度了	這把金鑰的 Anthropic 帳號裡沒有錢了
+Chat.swift	電腦上的轉接程式重開過了，到「我」的開發測試用重掃一次 QR code	電腦上的程式重開過了，到「我」的開發測試用重掃一次 QR code
+Chat.swift	Anthropic 帳號沒有額度，儲值後再送。	Anthropic 帳號裡沒有錢了，存錢進去再送。
+Chat.swift	「\(it.n)」沒有寫要注意的。營業時間、票價去之前查一下。	「\(it.n)」沒有寫要注意的。幾點開、門票多少錢，去之前查一下。
+Chat.swift	「\(it.n)」：\(plain)。這是資料裡寫的，還沒核對過，去之前查一下。	「\(it.n)」：\(plain)。這是資料裡寫的，還沒查過對不對，去之前查一下。
+Chat.swift	還沒核對過的：\(plain)，去之前查一下。	還沒查過的：\(plain)，去之前查一下。
+Chat.swift	要先訂的 \(all.count) 站，你都在「檢查這趟」標訂好了。	要先訂的 \(all.count) 站，你都在「檢查這趟」標成訂好了。
+Chat.swift	還沒標訂好的有 \(left.count) 站：\(names.joined(separator: "、"))。訂好了到「檢查這趟」標訂好了。	還沒標成訂好的有 \(left.count) 站：\(names.joined(separator: "、"))。訂好了，就到「檢查這趟」標起來。
+Chat.swift	要不要先訂是資料裡寫的，還沒核對過。	要不要先訂是資料裡寫的，還沒查過對不對。
+Chat.swift	\(rest.joined(separator: "、"))要不要先訂是資料裡寫的，還沒核對過。	\(rest.joined(separator: "、"))要不要先訂是資料裡寫的，還沒查過對不對。
+Chat.swift	這一站核對過（\(label)）。	這一站查過（\(label)）。
+Chat.swift	這 \(left.count) 站都核對過（\(label)）。	這 \(left.count) 站都查過（\(label)）。
+Chat.swift	\(counts[label] ?? 0) 站核對過（\(label)）	\(counts[label] ?? 0) 站查過（\(label)）
+Chat.swift	資料還沒核對過，去之前還是查一下。	資料還沒查過對不對，去之前查一下。
+Chat.swift	每一站都核對過（官方頁或二手資料）。	每一站都查過（看官網，或看別的網站寫的）。
+Chat.swift	有 \(unsure) 站還沒核對過，去之前還是查一下。	有 \(unsure) 站還沒查過，去之前查一下。
+Chat.swift	\(talkBare(a.n))到\(talkBare(b.n))距離不明	\(talkBare(a.n))到\(talkBare(b.n))不知道多遠
+Chat.swift	現在不是旅途中。出發之後再問，手機會照那天排的告訴你下一站。	現在不在旅途中。出發後再問，手機會照那天排的，告訴你下一站。
+Chat.swift	今天接下來沒有排站了。前面的時段還有 \(late) 站沒標去過。	今天接下來沒有排站了。前面還有 \(late) 站沒標去過。
+Chat.swift	，在\(area)一帶	，在\(area)附近
+Chat.swift	第 \(day) 天那一帶，資料裡沒有還能排的小地方了。	第 \(day) 天那附近，資料裡沒有小地方可以再排了。
+Chat.swift	第 \(day) 天那一帶還沒排的：\(quoted.joined(separator: "、"))。這是照區域挑的，沒有照距離排	第 \(day) 天那附近還沒排的：\(quoted.joined(separator: "、"))。這是照在哪一區挑的，沒有照遠近排
+Chat.swift	，資料也還沒核對過。	，資料也還沒查過。
+Chat.swift	。\(rest.joined(separator: "、"))的資料還沒核對過。	。\(rest.joined(separator: "、"))的資料還沒查過。
+Chat.swift	\(label)的站沒有特別寫要注意的。營業時間、票價去之前查一下。	\(label)的站沒有特別寫要注意的。幾點開、門票多少錢，去之前查一下。
+Chat.swift	（還沒核對過）	（還沒查過）
+Chat.swift	還沒核對過的，去之前查一下。	還沒查過的，去之前查一下。
+Chat.swift	這些是資料裡寫的，還沒核對過，營業時間、票價去之前查一下。	這些是資料裡寫的，還沒查過對不對。幾點開、門票多少錢，去之前查一下。
+Chat.swift	（AI 提的，未核對）	（AI 提的，還沒查過）
+Chat.swift	先試算了一次：按了也改不到東西。	手機先試了一次：按了也不會改到東西。
+Chat.swift	按了只記下這個調整。旅途中不整趟重排，今天的站不會動。	按了只記下這個調整。旅途中不整趟重新排，今天的站不會動。
+Chat.swift	旅途中不整趟重排，今天的站沒動。	旅途中不整趟重新排，今天的站沒動。
+Chat.swift	也會換時段	也會換時間
+Chat.swift	也會換天或換時段	也會換天或換時間
+Chat.swift	第 \(k) 天上午下午對調	第 \(k) 天上午下午交換
+Chat.swift	第 \(a) 天跟第 \(b) 天對調	第 \(a) 天跟第 \(b) 天交換
+Chat.swift	第 \(day) 天上午下午對調	第 \(day) 天上午下午交換
+Chat.swift	手機到電腦這一段走 https，有加密	手機到電腦這一段有加密（https）
+Chat.swift	這一段走 https，有加密	這一段有加密（https）
+Chat.swift	費用算在你的 Anthropic 帳號	錢算在你的 Anthropic 帳號
+Chat.swift	不要用 markdown、不要用表情符號。	不要用 markdown、不要用表情符號。用 10 歲小孩聽得懂的話，句子短，一句講一件事。

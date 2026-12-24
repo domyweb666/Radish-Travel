@@ -48,7 +48,7 @@ enum BackupPhotoResult: Sendable {
 enum BackupIO {
     /// 檔案上限 1 GB，大約三千張照片。存的時候也擋，才不會存出一份換不回來的
     static let maxBytes: Int = 1024 * 1024 * 1024
-    static let failedSwap: String = "沒有換成功，手機的空間可能滿了。現在的行程沒有動到。"
+    static let failedSwap: String = "沒有換成功，手機可能沒空間了。現在的行程還在，沒有變。"
     private static let keptMark: String = ".before-import-"
 
     /* ---------- 存一份 ---------- */
@@ -85,7 +85,7 @@ enum BackupIO {
                 size += wrote
                 if size > maxBytes {
                     clearTemp("out")
-                    return .failed("照片太多，一個檔放不下，沒有存。")
+                    return .failed("照片太多，一個檔放不下，沒有存。手機裡的都還在。")
                 }
             }
             try out.write(contentsOf: BACKUP_TAIL)
@@ -93,13 +93,13 @@ enum BackupIO {
             let back: Data = try Data(contentsOf: file, options: .mappedIfSafe)
             guard case .ok(_, _, let photos) = readBackup(back), photos.count == count else {
                 clearTemp("out")
-                return .failed("備份檔沒有存成功，等一下再試一次。")
+                return .failed("備份檔沒存好，等一下再試一次。")
             }
             let trips: Int = backupCounts(s).trips
             return .ok(BackupMade(file: file, trips: trips, photos: count, lost: refs.count - count))
         } catch {
             clearTemp("out")
-            return .failed("備份檔沒有存成功，手機的空間可能滿了。")
+            return .failed("備份檔沒存好，手機可能沒空間了。清出一點空間再試。")
         }
     }
 
@@ -120,14 +120,14 @@ enum BackupIO {
             if scoped { url.stopAccessingSecurityScopedResource() }
         }
         // 先複製一份再讀：雲碟裡的檔讀到一半可能被換掉或收走
-        var problem: String? = "這個檔打不開，沒有動到手機裡的行程。"
+        var problem: String? = "這個檔打不開。手機裡的行程還在，沒有變。"
         var coordError: NSError?
         NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: [], error: &coordError) {
             (at: URL) -> Void in
             do {
                 let size: Int = try at.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                 if size > maxBytes {
-                    problem = "這個檔太大，讀不進來。"
+                    problem = "這個檔太大，打不開。行程沒有變。"
                     return
                 }
                 try FileManager.default.createDirectory(at: tempDir("in"), withIntermediateDirectories: true)
@@ -143,7 +143,7 @@ enum BackupIO {
         }
         guard let data = try? Data(contentsOf: copy, options: .mappedIfSafe) else {
             clearTemp("in")
-            return .failed("這個檔打不開，沒有動到手機裡的行程。")
+            return .failed("這個檔打不開。手機裡的行程還在，沒有變。")
         }
         switch readBackup(data) {
         case .ok(let state, let made, let photos):
@@ -153,13 +153,13 @@ enum BackupIO {
             return .ok(BackupPick(id: copy.lastPathComponent, state: state, made: made, file: copy, photos: list))
         case .newer:
             clearTemp("in")
-            return .failed("這份是比較新的版本存的，先更新 app 再換。")
+            return .failed("這份是比較新的 app 存的。先更新 app 再換。行程沒有變。")
         case .broken:
             clearTemp("in")
-            return .failed("這個備份檔壞了或沒有存完整，沒有動到手機裡的行程。")
+            return .failed("這個備份檔壞了，或沒有存完。手機裡的行程還在，沒有變。")
         case .bad:
             clearTemp("in")
-            return .failed("這個檔不是蘿蔔旅行的備份，沒有動到手機裡的行程。")
+            return .failed("這個檔不是蘿蔔旅行的備份。手機裡的行程還在，沒有變。")
         }
     }
 

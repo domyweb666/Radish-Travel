@@ -416,9 +416,9 @@ struct VisitedScreen: View {
     }
 
     private func shareNote(_ v: VisitedTrip) -> String {
-        let note: String = "會做成一個網頁檔：上面是這趟的地圖，下面是每一站的那一句和照片。朋友用瀏覽器就能開。"
+        let note: String = "會做成一個網頁檔。上面是這趟的地圖，下面是每一站你寫的那一句和照片。朋友用瀏覽器就能開。"
         let photos: Int = v.items.reduce(0) { (n: Int, it: BasketItem) -> Int in n + (it.photos?.count ?? 0) }
-        return photos > 0 ? note + "照片都包在檔案裡，照片多的話檔案會比較大。" : note
+        return photos > 0 ? note + "照片都放在檔案裡。照片越多，檔案越大。" : note
     }
 
     private func shareBlock(_ v: VisitedTrip) -> some View {

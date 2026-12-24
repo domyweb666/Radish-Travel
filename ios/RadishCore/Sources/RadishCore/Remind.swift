@@ -190,7 +190,7 @@ private func tripReminders(
                 on: on,
                 at: nil,
                 title: "\(tripTitle(trip))・\(fmtDayFar(trip.start, today: today))出發，有要先訂的站",
-                body: "還沒標訂好：\(left.joined(separator: "、"))。"
+                body: "還沒標成訂好：\(left.joined(separator: "、"))。"
             ))
     }
     return out
@@ -213,7 +213,7 @@ private func checkReminders(
     let card: String = datedText(CARD_ID, "", trip.start, c)
     let mode: CardMode = cardMode(trip.start, c)
     if checks[CARD_ID] != true && !card.isEmpty && mode != .paper {
-        let what: String = mode == .retry ? "電子入境卡再試一次線上填" : "電子入境卡可以填了"
+        let what: String = mode == .retry ? "電子入境卡再上網試填一次" : "電子入境卡可以填了"
         let r: Reminder = Reminder(
             id: "\(key)-check-\(CARD_ID)", on: cardFillDay(trip.start, c), at: nil,
             title: "\(head)，\(what)", body: card + "。" + siteTail(datedURL(CARD_ID, trip.start, c)))
@@ -264,13 +264,13 @@ private func openReminder(_ r: BookRow, _ key: String, _ today: String) -> Remin
 /// 最晚要決定的那天早上九點。期限照資料寫，不保證
 private func decideReminder(_ r: BookRow, _ key: String, _ today: String) -> Reminder? {
     guard let on = r.decideOn else { return nil }
-    let from: String = r.status == FactStatus.official ? "官方頁寫" : "查到的資料寫"
-    let when: String = "\(bookWhen(r, today))要去，還沒標訂好。"
+    let from: String = r.status == FactStatus.official ? "官網寫" : "查到的資料寫"
+    let when: String = "\(bookWhen(r, today))要去，還沒標成訂好。"
     return Reminder(
         id: "\(key)-decide-\(r.id)",
         on: on,
         at: nil,
         title: "\(r.stop.n)今天要決定",
-        body: "\(from)今天是免費取消的最後一天，以訂的那邊為準。" + when
+        body: "\(from)今天是免費取消的最後一天。對不對，要看訂的那邊怎麼寫。" + when
     )
 }

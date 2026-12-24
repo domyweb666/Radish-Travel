@@ -196,17 +196,17 @@ func placeBlock(_ t: Trip, _ p: Place) -> String? {
 /// 沒有資料的城市，檢查表只放到哪裡都一樣的幾條。代號跟首爾那份同一條，標題、圖示才配得到
 let CHECKLIST_ANY: [CheckItem] = [
     CheckItem(
-        id: "c3", group: .todo, text: "看一下護照到期日。要不要簽證、能待幾天，先查外交部領事事務局", status: "未核對",
+        id: "c3", group: .todo, text: "看護照哪天到期。要不要簽證、能待幾天，先查外交部領事事務局", status: "還沒查過",
         checked: "2026-12-23", source: "—"),
-    CheckItem(id: "c5", group: .todo, text: "買好 eSIM 或網卡", status: "未核對", checked: "2026-12-23", source: "—"),
-    CheckItem(id: "c6", group: .todo, text: "保好旅遊險", status: "未核對", checked: "2026-12-23", source: "—"),
+    CheckItem(id: "c5", group: .todo, text: "買好上網用的 eSIM 或網卡", status: "還沒查過", checked: "2026-12-23", source: "—"),
+    CheckItem(id: "c6", group: .todo, text: "買好旅遊險", status: "還沒查過", checked: "2026-12-23", source: "—"),
     CheckItem(
-        id: "c11", group: .todo, text: "訂房和機票的確認信存一份在手機裡，沒網路也打得開", status: "未核對",
+        id: "c11", group: .todo, text: "訂房和機票的確認信存一份在手機裡，沒網路也打得開", status: "還沒查過",
         checked: "2026-12-23", source: "—"),
     CheckItem(
-        id: "c4", group: .pack, text: "轉接頭：先查當地用哪一種插座", status: "未核對", checked: "2026-12-23", source: "—"),
+        id: "c4", group: .pack, text: "轉接頭：先查當地用哪一種插座", status: "還沒查過", checked: "2026-12-23", source: "—"),
     CheckItem(
-        id: "c12", group: .pack, text: "常用藥：感冒藥、腸胃藥、自己固定吃的藥。處方藥留著原包裝", status: "未核對",
+        id: "c12", group: .pack, text: "常用藥：感冒藥、腸胃藥、自己固定吃的藥。醫生開的藥留著原包裝", status: "還沒查過",
         checked: "2026-12-23", source: "—"),
 ]
 
@@ -223,7 +223,7 @@ func spendCurs(_ t: Trip) -> [SpendCur] {
 /// 花費預估少算了哪些，接在總數下面。沒有少算是 nil
 func costGap(_ t: Trip) -> String? {
     if t.hasPack { return nil }
-    return "\(NO_PACK_TEXT)，住宿、交通、門票沒有算進去。"
+    return "\(NO_PACK_TEXT)，住的地方、交通、門票沒有算進去。"
 }
 
 /* ---------- 下次再來 ---------- */

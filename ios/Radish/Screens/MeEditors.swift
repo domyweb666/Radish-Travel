@@ -68,7 +68,7 @@ enum MeOptions {
 
     static let stays: [MeOpt<StayKind>] = StayKind.allCases.map { (k: StayKind) -> MeOpt<StayKind> in
         let text: StayText = STAY[need: k]
-        return MeOpt<StayKind>(k, text.label, note: "一晚大約 \(money(text.perNight))（粗估）")
+        return MeOpt<StayKind>(k, text.label, note: "一晚大約 \(money(text.perNight))（估）")
     }
 
     static let budget: [MeOpt<Double>] = {
@@ -206,7 +206,7 @@ struct MeEditorSheet: View {
         case .walk:
             MePickSheet<Walk>(
                 "一天能走多少", options: MeOptions.walk, value: st.walk,
-                footer: "站和站之間要不要用走的，是照直線距離估的；逛一個景點裡面要走多少，這裡算不到。",
+                footer: "兩站之間要不要用走的，是照直線距離估的。在景點裡面要走多少，這裡算不到。",
                 onPick: { (v: Walk) in store.setSettings { (s: inout Settings) in s.walk = v } },
                 onClose: close)
         case .move:
@@ -228,8 +228,8 @@ struct MeEditorSheet: View {
                 onClose: close)
         case .stay:
             MePickSheet<StayKind>(
-                "住宿偏好", options: MeOptions.stays, value: st.stay,
-                footer: "手機自己排的行程不看這個。它拿來估住宿花費；接了 AI 的話，問住哪裡時也照這個推薦。一晚多少是粗估，沒核對。",
+                "想住哪種", options: MeOptions.stays, value: st.stay,
+                footer: "手機排行程時不看這個，只用來估住的地方多少錢。接了 AI，問它住哪裡，它也照這個推薦。一晚多少是大概估的，還沒查過。",
                 onPick: { (v: StayKind) in store.setSettings { (s: inout Settings) in s.stay = v } },
                 onClose: close)
         case .budget:
@@ -252,7 +252,7 @@ private struct MePurposesSheet: View {
     var body: some View {
         let picked: [Purpose] = store.s.settings.purposes
         SheetScaffold("旅行回來想怎樣", onClose: close) {
-            DomyText("可以選好幾個，選到的那幾類會排得比較多。都不選就是都可以。", .subheadline, tone: .secondary)
+            DomyText("可以選好幾個。選到的會排多一點。都不選就是都可以。", .subheadline, tone: .secondary)
             ChipRow {
                 ForEach(Purpose.allCases, id: \.self) { (k: Purpose) in
                     Chip(PURPOSE[need: k], selected: picked.contains(k)) {
@@ -279,7 +279,7 @@ private struct MeFoodSheet: View {
         let parts: [String] = kinds.map { (k: FoodKind) -> String in
             return "\(FOOD[need: k].name) \(fp[k] ?? 0)%"
         }
-        return "四種各自選多常吃，晚餐會照比例分。現在是：\(parts.joined(separator: "、"))。"
+        return "四種各選多常吃。越常吃的，晚餐排越多。現在是：\(parts.joined(separator: "、"))。"
     }
 
     private var levels: [(Int, String)] {
@@ -291,7 +291,7 @@ private struct MeFoodSheet: View {
     }
 
     var body: some View {
-        SheetScaffold("吃的偏好", onClose: close) {
+        SheetScaffold("喜歡吃的", onClose: close) {
             DomyText(nowText, .subheadline, tone: .secondary)
             ForEach(FoodKind.allCases, id: \.self) { (k: FoodKind) in
                 kindBlock(k)
@@ -328,7 +328,7 @@ private struct MeAvoidSheet: View {
     var body: some View {
         SheetScaffold("過敏和不吃的", onClose: close) {
             DomyText(
-                "分三層，越上面越嚴。這一版吃的站只排到「哪一帶、吃哪一種」，還沒有指定店家，所以我沒辦法照這些幫你挑店。用講的改行程時，AI 會照這三層來。",
+                "分三層，越上面越嚴。現在吃的站只寫「哪一帶、吃哪一種」，沒有選是哪家店，所以我沒辦法照這些幫你挑店。你用講的改行程時，AI 會照這三層來。",
                 .subheadline, tone: .secondary)
             allergyBlock
             if pack {
@@ -349,7 +349,7 @@ private struct MeAvoidSheet: View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
             DomyText("過敏，不能出錯", .headline)
             DomyText(
-                pack ? "有選的話，每個吃的站都會提醒你，還會給你一張韓文告知卡，點餐前拿給店員看。" : "有選的話，每個吃的站都會提醒你。",
+                pack ? "有選的話，每個吃的站都會提醒你。還會給你一張韓文的卡，點餐前拿給店員看。" : "有選的話，每個吃的站都會提醒你。",
                 .footnote, tone: .secondary)
             ChipRow {
                 ForEach(ALLERGENS, id: \.n) { (a: Allergen) in
@@ -381,7 +381,7 @@ private struct MeAvoidSheet: View {
 
     private var mehBlock: some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
-            DomyText("不愛，但同行的人想吃可以", .headline)
+            DomyText("不愛，一起去的人想吃可以", .headline)
             ChipRow {
                 ForEach(MEH, id: \.self) { (a: String) in
                     Chip(a, selected: st.meh.contains(a)) {
@@ -485,7 +485,7 @@ private struct MePlaySheet: View {
             tagChips
             wishField
             DomyText(
-                "「更細的」和「其他想做的」這一版先記著，還不會照它排。接上 AI 之後，排行程和用講的改都會看這兩項。",
+                "「更細的」和「其他想做的」先記著，現在還不會照它排。接上 AI 之後，排行程和用講的改，都會看這兩格。",
                 .footnote, tone: .secondary)
             MeDoneButton {
                 commitWish()
@@ -564,7 +564,7 @@ private struct MeImportSheet: View {
             DomyTextField(
                 "備份內容",
                 text: $backup,
-                helper: "把之前複製的備份整段貼進來。現在手機裡的資料會被換掉，換之前會先留一份。",
+                helper: "把之前複製的備份整段貼進來。手機裡現在的旅行和設定，會換成備份裡的。換之前會先留一份。",
                 error: importErr,
                 multiline: true
             )
@@ -584,15 +584,15 @@ private struct MeImportSheet: View {
         switch readBackup(Data(backup.utf8)) {
         case .ok(let found, _, let photos):
             if !photos.isEmpty {
-                importErr = "這份有照片，貼上的話照片會不見。請用「用備份檔換回來」選那個檔。"
+                importErr = "這份有照片，用貼的，照片會不見。請改按「用備份檔換回來」，選那個檔。"
                 return
             }
             state = found
         case .newer:
-            importErr = "這份是比較新的版本存的，先更新 app 再換。"
+            importErr = "這份是比較新的 app 存的。先更新 app 再換。"
             return
         case .broken, .bad:
-            importErr = "這段不是蘿蔔旅行的備份，或沒有複製完整。請回備忘錄把整段重新複製一次。"
+            importErr = "這段不是蘿蔔旅行的備份，或是沒複製完。回備忘錄，把整段再複製一次。"
             return
         }
         // 先把現在的留一份再換，「換回剛才那份」拿得回來
@@ -614,10 +614,10 @@ private struct MeResetSheet: View {
 
     var body: some View {
         SheetScaffold("全部清掉？", onClose: close) {
-            DomyText("所有的旅行、下次再來、設定、跟 AI 的對話、送給 AI 的同意都會清掉，回到一開始的樣子，救不回來。", .body)
-            DomyText("你填的 Claude API 金鑰、連電腦的 Claude CLI 也會從這支手機清掉，要用再填一次、再連一次。", .body)
-            DomyText("想留著行程和照片的話，先回上一頁按「存一份備份檔」。備份檔裡沒有金鑰和電腦連線。", .body)
-            DomyText("照片檔不會清，還留在手機裡，之後換回備份看得到。要連照片一起清，把 app 刪掉。", .footnote, tone: .secondary)
+            DomyText("旅行、下次再來、設定、跟 AI 說過的話、你同意送給 AI 的事，全部會刪掉。刪掉就救不回來。", .body)
+            DomyText("你填的 Claude API 金鑰、跟電腦的連線，也會從這支手機刪掉。要用，就再填一次、再連一次。", .body)
+            DomyText("想留著行程和照片，先回上一頁，按「存一份備份檔」。備份檔裡沒有金鑰，也沒有電腦連線。", .body)
+            DomyText("照片檔不會刪，還留在手機裡，之後換回備份看得到。要連照片一起刪，就把 app 刪掉。", .footnote, tone: .secondary)
             DomyButton("清掉", variant: .destructive, fullWidth: true) {
                 // 金鑰和電腦連線在鑰匙圈，不在存檔裡，刪 app 也可能還在，要另外清
                 store.setClaudeKey(nil)
@@ -648,9 +648,9 @@ private struct MeAiSheet: View {
 
     private var whereText: String {
         guard let dest = store.aiDest else {
-            return "現在沒接 AI，你講的話不會送出去。接了之後，要 AI 幫忙的句子會連同下面這些一起送。"
+            return "現在沒接 AI，你講的話不會送出去。接了之後，要 AI 幫忙的句子會送出去，下面這些也會一起送。"
         }
-        return "要 AI 幫忙的句子，會連同下面這些一起送出去。\(aiWhereText(dest))"
+        return "要 AI 幫忙的句子會送出去，下面這些也會一起送。\(aiWhereText(dest))"
     }
 
     /// 這個地方同意了沒
@@ -660,7 +660,7 @@ private struct MeAiSheet: View {
             SettingsRow("這個地方", value: store.aiAgreedHere ? "同意過了" : "還沒同意")
         }
         if !store.aiAgreedHere {
-            DomyText("第一次要送到這裡之前，會先跟你講清楚，同意了才送。", .footnote, tone: .secondary)
+            DomyText("第一次送到這裡之前，會先跟你講清楚。你同意了才送。", .footnote, tone: .secondary)
         }
     }
 
@@ -682,7 +682,7 @@ private struct MeAiSheet: View {
                 store.say("全部收回了。下次要送給 AI 之前，會再問你一次。")
             }
             .accessibilityIdentifier("me-ai-revoke")
-            DomyText("上面這些地方會一起收回。之後的句子不會再送出去；已經送過的，這裡收不回來。", .footnote, tone: .secondary)
+            DomyText("上面這些地方會一起收回。之後的句子不會再送出去。已經送出去的，這裡收不回來。", .footnote, tone: .secondary)
         }
     }
 
@@ -709,7 +709,7 @@ private struct MeAiSheet: View {
 /// 清掉金鑰、斷開電腦之後，要 AI 的句子會去哪裡。改完設定再算，照 store 現在的狀態講
 @MainActor
 private func aiNextText(_ store: AppStore) -> String {
-    guard let dest = store.aiDest else { return "之後只用手機答得出的和內建的幾種說法。" }
+    guard let dest = store.aiDest else { return "之後不問 AI，手機只聽得懂幾種說法。" }
     let ask: String = store.aiAgreedHere ? "" : "第一次送之前會先問你。"
     switch dest.kind {
     case .bridge:
@@ -733,8 +733,8 @@ private struct MeClaudeSheet: View {
 
     var body: some View {
         SheetScaffold("Claude API 金鑰", onClose: close) {
-            DomyText("填了之後，要 AI 幫忙的句子會用這把金鑰直接問 Anthropic 的 Claude（\(CLAUDE_MODEL)），不經過蘿蔔旅行。費用算在這把金鑰的 Anthropic 帳號，app 不另外收錢。", .body)
-            DomyText("金鑰只存在這支手機的鑰匙圈裡，不會進備份；換手機要重新填。金鑰到 console.anthropic.com 的 API Keys 建一把。", .footnote, tone: .secondary)
+            DomyText("金鑰是一串密碼。填了之後，要 AI 幫忙的句子會直接送給 Anthropic 的 Claude（\(CLAUDE_MODEL)），不經過蘿蔔旅行。錢算在這把金鑰的 Anthropic 帳號上，app 不另外收錢。", .body)
+            DomyText("金鑰只存在這支手機的鑰匙圈（放密碼的地方），不會進備份。換手機要重新填。還沒有金鑰，就到 console.anthropic.com 的 API Keys 建一把。", .footnote, tone: .secondary)
             if store.bridgeSet {
                 DomyText("現在連著電腦，要 AI 的句子會先送到那台電腦。跟電腦斷開之後，才會用這把金鑰。", .footnote, tone: .strong)
                     .accessibilityIdentifier("me-claude-bridge-first")
@@ -771,7 +771,7 @@ private struct MeClaudeSheet: View {
                 check()
             }
             .accessibilityIdentifier("me-claude-save")
-            DomyText("按了會送一句很短的話給 Claude 試試這把金鑰，大概用掉不到一塊台幣。", .footnote, tone: .secondary)
+            DomyText("按了會送一句很短的話給 Claude，試試這把金鑰。大概花不到一塊台幣。", .footnote, tone: .secondary)
             if store.claudeKeySet {
                 DomyButton("清掉金鑰", variant: .destructive, fullWidth: true) {
                     store.setClaudeKey(nil)
@@ -803,7 +803,7 @@ private struct MeClaudeSheet: View {
                 checking = false
                 switch e {
                 case .badKey:
-                    err = "Anthropic 不認得這把金鑰。確認有沒有整段貼完、是不是被停用了。"
+                    err = "Anthropic 不認得這把金鑰。看看有沒有整段貼完、是不是被停用了。"
                 case .noCredit:
                     // 金鑰是對的，只是沒額度：先存起來，儲值之後就能用
                     // 框裡的字留著：清掉的話下面這句會跟著被清掉
@@ -811,13 +811,13 @@ private struct MeClaudeSheet: View {
                         err = "這把金鑰是對的，可是沒有存進手機。等一下再按一次。"
                         return
                     }
-                    err = "金鑰存起來了，但這個 Anthropic 帳號現在沒有額度，到 console.anthropic.com 儲值之後才問得到。"
+                    err = "金鑰存起來了，但這個 Anthropic 帳號裡現在沒有錢。到 console.anthropic.com 加錢，才問得到。"
                 default:
                     err = "沒試成功：\(e.description)。等一下再按一次。"
                 }
             } catch {
                 checking = false
-                err = "連不上 Anthropic，看一下網路，等一下再按一次。"
+                err = "連不上 Anthropic。看一下網路，等一下再按一次。"
             }
         }
     }
@@ -838,8 +838,8 @@ private struct MeBridgeSheet: View {
 
     var body: some View {
         SheetScaffold("連電腦的 Claude CLI", onClose: close) {
-            DomyText("在電腦上跑 ios/tools/claude-bridge（npm start），螢幕會出現一個 QR code，用這裡掃。連上之後，要 AI 的句子會交給那台電腦的 Claude CLI 回答，用那台電腦登入的 Claude 帳號，不另外花 API 費用。", .body)
-            DomyText("手機跟電腦要連同一個 Wi-Fi，電腦要開著。第一次連的時候 iPhone 會問要不要讓蘿蔔旅行找區網裝置，要按允許。有連電腦的時候，會先用電腦，不用你填的 Claude API 金鑰。", .footnote, tone: .secondary)
+            DomyText("在電腦上跑 ios/tools/claude-bridge（npm start），螢幕會出現一個 QR code，用這裡掃。連上之後，要 AI 的句子會送到那台電腦，由 Claude CLI 回答。用的是那台電腦登入的 Claude 帳號，不另外花 API 的錢。", .body)
+            DomyText("手機跟電腦要連同一個 Wi-Fi，電腦要開著。第一次連，iPhone 會問要不要讓蘿蔔旅行找同一個網路裡的裝置，要按允許。有連電腦的時候，會先用電腦，不用你填的 Claude API 金鑰。", .footnote, tone: .secondary)
             if store.bridgeSet {
                 DomySection {
                     SettingsRow("現在連的", value: maskedBridge(BRIDGE_URL))
@@ -871,7 +871,7 @@ private struct MeBridgeSheet: View {
                             .strokeBorder(err != nil ? C.destructive : C.controlBorder, lineWidth: T.Size.hairline)
                     )
                     .onChange(of: draft) { _, _ in err = nil }
-                    .accessibilityLabel("電腦的轉接網址")
+                    .accessibilityLabel("電腦印的網址")
                     .accessibilityIdentifier("me-bridge-input")
                 if let err {
                     DomyText(err, .footnote, tone: .destructive)
@@ -882,7 +882,7 @@ private struct MeBridgeSheet: View {
             }
             .accessibilityIdentifier("me-bridge-connect")
             if store.bridgeSet {
-                DomyButton("中斷連線", variant: .destructive, fullWidth: true) {
+                DomyButton("斷開電腦", variant: .destructive, fullWidth: true) {
                     store.setBridge(nil)
                     close()
                     store.say("跟電腦斷開了。" + aiNextText(store))
@@ -908,7 +908,7 @@ private struct MeBridgeSheet: View {
     private func connect(_ raw: String) {
         let url: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard looksLikeBridge(url) else {
-            err = "這不是轉接程式的網址。要長得像 http://192.168.x.x:8787/ask?t=一串英數字。"
+            err = "這不是電腦印的網址。要長得像 http://192.168.x.x:8787/ask?t=一串英數字。"
             return
         }
         checking = true
@@ -924,17 +924,17 @@ private struct MeBridgeSheet: View {
                 }
                 draft = ""
                 close()
-                store.say("連上「\(name)」了。之後要 AI 的句子會交給那台電腦的 Claude CLI。")
+                store.say("連上「\(name)」了。之後要 AI 的句子會送到那台電腦的 Claude CLI。")
             } catch let e as AskError {
                 checking = false
                 if case .badKey = e {
-                    err = "密碼對不上。電腦上的轉接程式重開過的話，密碼會換，要重新掃一次。"
+                    err = "密碼對不上。電腦上的轉接程式重開過，密碼就會換，要重新掃一次。"
                 } else {
                     err = "連上了但回得怪怪的（\(e.description)）。看一下電腦上的轉接程式有沒有在跑。"
                 }
             } catch {
                 checking = false
-                err = "連不到電腦。確認手機跟電腦連同一個 Wi-Fi、轉接程式有在跑、iPhone 設定裡蘿蔔旅行的「區域網路」有打開。"
+                err = "連不到電腦。看看手機跟電腦有沒有連同一個 Wi-Fi、轉接程式有沒有在跑、iPhone 設定裡蘿蔔旅行的「區域網路」有沒有打開。"
             }
         }
     }

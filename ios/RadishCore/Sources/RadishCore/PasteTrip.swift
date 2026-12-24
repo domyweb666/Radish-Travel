@@ -1152,10 +1152,10 @@ func pasteOverLine(_ lines: [PasteLine], _ days: Int) -> String? {
         // 一天接一天多出來的才講「這份有幾天」；中間跳一個日期的多半是打錯
         let run: Bool = over.count == most - days
         let lead: String = run ? "這份有 \(most) 天，這趟只有 \(days) 天。" : "這趟只有 \(days) 天。"
-        out.append("\(lead)第 \(list) 天的先放順路有空再去。")
+        out.append("\(lead)第 \(list) 天的先放「順路有空再去」。")
     }
     if all.contains(where: { (n: Int) -> Bool in n < 1 }) {
-        out.append("有幾站的日期在這趟出發之前，先放順路有空再去。")
+        out.append("有幾站的日期在這趟出發之前，先放「順路有空再去」。")
     }
     if out.isEmpty { return nil }
     return out.joined(separator: "")
@@ -1251,7 +1251,7 @@ func pasteRun(_ d: inout AppState, _ picks: [PastePick], _ now: TripNow? = nil) 
                 out.append(PasteDone(line: pick.line, stop: s, spot: .dup("順路有空再去"), note: nil))
             } else {
                 later.append(title)
-                let note: String? = fits ? "第 \(s.day) 天沒有能排的時段" : nil
+                let note: String? = fits ? "第 \(s.day) 天沒有能排的時間" : nil
                 out.append(PasteDone(line: pick.line, stop: s, spot: .pool, note: note))
             }
             continue
@@ -1326,7 +1326,7 @@ func applyPaste(_ d: inout AppState, _ picks: [PastePick], _ now: TripNow? = nil
     }
     var bits: [String] = []
     if slots > 0 { bits.append("加了 \(slots) 站") }
-    if pool > 0 { bits.append("\(pool) 站放進順路有空再去") }
+    if pool > 0 { bits.append("\(pool) 站放進「順路有空再去」") }
     if bits.isEmpty { return "這幾站這趟都有了，沒有再加一次。" }
     if dups > 0 { bits.append("\(dups) 站本來就有，沒有重複加") }
     return bits.joined(separator: "，") + "。"

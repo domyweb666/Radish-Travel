@@ -1,0 +1,106 @@
+StopScreen.swift	現在不在這趟裡。這是首爾資料包裡的地點。	現在不在這趟裡。這是整理好的首爾資料裡的地方。
+StopScreen.swift	過敏告知卡	給店員看的卡
+StopScreenParts.swift	坡多或階梯多	坡多或樓梯多
+StopScreenParts.swift	過敏告知卡	給店員看的卡
+StopScreenParts.swift	打開過敏告知卡	打開給店員看的卡
+StopScreenParts.swift	怎麼訂還沒查到，去之前自己查一下。	還沒查到怎麼訂。去之前自己查一下。
+StopScreenParts.swift	怎麼訂、營業時間都還沒查到，去之前自己查一下。	還沒查到怎麼訂、幾點開。去之前自己查一下。
+StopScreenParts.swift	營業時間還沒查到，去之前自己查。	還沒查到幾點開。去之前自己查。
+StopScreenParts.swift	建議停留	待多久
+StopScreenParts.swift	須知	注意
+StopScreenParts.swift	另一句須知	還要注意
+StopScreenParts.swift	預估花費	大概要花
+StopScreenParts.swift	這一站我不知道店裡用了哪些食材，沒辦法幫你排除。點餐前把告知卡拿給店員看，自己確認。	我不知道這家店的菜裡放了什麼，沒辦法幫你避開。點餐前，把卡片拿給店員看，自己問清楚。
+StopScreenParts.swift	這一站我不知道店裡用了哪些食材，沒辦法幫你排除。點餐前自己跟店員確認。	我不知道這家店的菜裡放了什麼，沒辦法幫你避開。點餐前，自己問清楚店員。
+StopScreenParts.swift	剛剛換到別趟了，這一句沒有存：「\(say)」	剛剛換到別趟了，這一句沒存到：「\(say)」
+StopScreenParts.swift	這一站不在這趟裡了，這一句沒有存：「\(say)」	這一站不在這趟裡了，這一句沒存到：「\(say)」
+StopScreenParts.swift	這一站目前只排到「哪一帶、吃哪一種」，還沒有指定店家。	這一站只排好「在哪一帶、吃哪一種」，還沒選哪家店。
+StopScreenParts.swift	這一站只有韓文名稱，沒有門牌地址。	這一站只有韓文名，沒有地址。
+StopScreenParts.swift	移到別的時段	移到別的時間
+StopScreenParts.swift	這一站已經換過三輪了。前面那幾個都合你的條件，挑一個就好。想要完全不同的，回「這趟」自己加一站。	這一站已經換過三次了。前面那幾個都照你選的找，挑一個就好。想要很不一樣的，回「這趟」自己加一站。
+StopScreenParts.swift	\(head)有別的候選，但第 \(at.day) 天\(PART[need: at.part])都不開。	\(head)有別的地方，但第 \(at.day) 天\(PART[need: at.part])都不開。
+StopScreenParts.swift	\(head)沒有別的候選了。	\(head)沒有別的可以換了。
+StopScreenParts.swift	一站最多換三輪，這是最後一輪。	一站最多換三次，這是最後一次。
+StopScreenParts.swift	這一站沒有記在哪一帶，這 \(count) 個是從全首爾挑的，差不多大小。	不知道這一站在哪一帶。這 \(count) 個是從全首爾挑的，大小差不多。
+StopScreenMine.swift	照片只存在這支手機裡，不會上傳。	照片只存在這支手機裡，不會傳上網。
+StopScreenMine.swift	剛剛換到別趟了，照片沒有加上去。	剛剛換到別趟了，照片沒加上去。
+StopScreenMine.swift	這一站不在這趟裡了，照片沒有加上去。	這一站不在這趟裡了，照片沒加上去。
+TodayScreen.swift	最要緊	最重要
+TodayScreen.swift	記得退房，去機場的時間留寬一點。	記得退房。早一點出門去機場。
+TodayScreen.swift	提醒還沒開，在檢查這趟打開「到時候提醒我」。	提醒還沒開。到檢查這趟打開「到時候提醒我」。
+TodayScreen.swift	過節的時間會不一樣，搭之前用 Naver 再查一次。	過節的時候，時間會不一樣。搭之前用 Naver 再查一次。
+TripScreen.swift	有去過但沒按到的，點那一站可以補。	去過但忘了按的，點那一站可以補。
+TripScreen.swift	「平常的我」改過了。這趟有去過的站，不整趟重排；想改哪一天，到「問 AI 旅程」說。	「平常的我」改過了。這趟有去過的站，不會整趟重新排。想改哪一天，到「問 AI 旅程」說。
+TripScreen.swift	照新的設定重排	照新的重新排
+TripScreenParts.swift	移到別的時段	移到別的時間
+TripScreenParts.swift	距離不明，到時查地圖	不知道多遠，到時查地圖
+TripPages.swift	按天	每天
+TripPages.swift	還沒有這趟。排好之後，這裡會多一段每天那幾站的須知。	還沒有這趟。排好之後，這裡會多出每天那幾站要注意的事。
+TripPages.swift	\(tip)（未核對）	\(tip)（還沒查過）
+TripPages.swift	\(extra)（未核對）	\(extra)（還沒查過）
+PrepScreen.swift	未核對	還沒查過
+PrepScreen.swift	沒寫來源的是先整理的提醒，還沒核對。	沒寫來源的，是先整理的提醒，還沒查過。
+PrepScreen.swift	還沒核對過，沒有來源	還沒查過，沒有來源
+PrepScreen.swift	「看過官方頁」是直接讀過官方頁。「二手資料」是從旅遊媒體交叉對過，沒有直接讀官方頁。「來源較舊」是找到的資料比較舊，可能已經變了。「未核對」是還沒查。入境規定出發前請回官方頁再看一次。	「看過官網」是真的去讀過官網。「別的網站寫的」是拿幾個旅遊網站互相比過，沒有讀官網。「來源較舊」是找到的資料比較舊，可能已經變了。「還沒查過」是還沒去查。入境規定出發前請到官網再看一次。
+PrepCost.swift	出發前的粗估	出發前估的
+PrepCost.swift	每人粗估	每人大概花
+PrepCost.swift	（不含機票）	（沒算機票）
+PrepCost.swift	\(gap)吃喝的預算在「平常的我」改。	\(gap)吃喝想花多少，在「平常的我」改。
+PrepCost.swift	都是粗估，不含購物。住宿和吃喝的預算在「平常的我」改。	都是大概估的，沒算買東西的錢。住的和吃喝想花多少，在「平常的我」改。
+PrepCost.swift	自己填，會加進上面的粗估。	自己填，會加進上面估的錢。
+PrepCost.swift	估的，\(rateDayText()) 整理資料時的大概。換了錢再改成你的	估的，\(rateDayText()) 那時候大概是這樣。換了錢再改成你的
+PrepBefore.swift	打開官方頁	打開官網
+PrepBefore.swift	規定會改。出發前到韓國檢疫機關的官方頁再看一次。	規定會改。出發前，到韓國檢疫機關的官網再看一次。
+PrepBefore.swift	外國人訂不訂得到	外國人能不能訂
+PrepBefore.swift	，外國人訂不訂得到：	，外國人能不能訂：
+PrepThere.swift	我不知道每家店用了哪些食材，沒辦法幫你排除。點餐前拿給店員看，自己確認。	我不知道每家店的菜裡放了什麼，沒辦法幫你避開。點餐前，拿給店員看，自己問清楚。
+PrepThere.swift	現場要取號的店	到店要拿號碼的店
+PrepThere.swift	常見的菜 \(EATS.count + DISHES.count) 樣（先整理的，還沒核對）	常見的菜 \(EATS.count + DISHES.count) 樣（先整理的，還沒查過）
+PrepBack.swift	東西不要先拆、先用，買了 3 個月內離境才退得到。	東西先不要拆、不要用。買了 3 個月內離開韓國，才退得到。
+PrepBack.swift	先整理的提醒，還沒核對。	先整理的提醒，還沒查過。
+PrepBack.swift	入境規定會改，回程前請看農業部動植物防疫檢疫署和財政部關務署的官方頁。	入境規定會改。回程前，請看農業部動植物防疫檢疫署和財政部關務署的官網。
+PrepBack.swift	先整理的清單，還沒核對，價錢和在哪買自己查。	先整理的清單，還沒查過。價錢和在哪買，自己查。
+ErrandsScreen.swift	排好一趟之後，可以在這裡記別人託你買的東西。	排好一趟之後，可以在這裡記別人請你買的東西。
+ErrandsScreen.swift	備註（可以不填）	補充（可以不填）
+ErrandsScreen.swift	誰託的（可以不選）	幫誰買（可以不選）
+ErrandsScreen.swift	誰託的（可以不填）	幫誰買（可以不填）
+DayMap.swift	沒有拿到定位的允許。到 iPhone 的「設定 → 蘿蔔旅行 → 位置」打開，就能在地圖上看到自己。	手機還沒讓我知道你在哪。到 iPhone 的「設定 → 蘿蔔旅行 → 位置」打開，就能在地圖上看到自己。
+DoneCard.swift	這趟沒有按過「去過了」的站。有去過但沒按到的，點那一站可以補。	這趟還沒有站按過「去過了」。去過但忘了按的，點那一站可以補。
+DoneCard.swift	網頁檔沒做成功，等一下再試一次。	網頁檔沒做好，等一下再試一次。
+ReplanDayRow.swift	重排這一天	這天重新排
+StopLockRow.swift	重排時不要動它	重新排時不動它
+StopFacts.swift	公休	休息
+StopFacts.swift	票價	門票
+StopFacts.swift	最後點餐	最晚點餐
+StopFacts.swift	最後入場	最晚進去
+StopFacts.swift	移到別的時段	移到別的時間
+StopFacts.swift	第 \(one.s.day) 天「\(one.it.n)」的營業時間還沒核對，要自己查。	第 \(one.s.day) 天「\(one.it.n)」幾點開還沒查過，要自己查。
+StopFacts.swift	這趟有 \(list.count) 站的營業時間還沒核對，要自己查。	這趟有 \(list.count) 站幾點開還沒查過，要自己查。
+StopFacts.swift	標未核對的，去之前再查一下。	寫「還沒查過」的，去之前再查一下。
+StopFacts.swift	有 \(second) 站的須知是二手資料，去之前再查一下。	有 \(second) 站的須知是別的網站寫的，去之前再查一下。
+StopFacts.swift	這幾站的須知都看過官方頁。	這幾站的須知都看過官網。
+StopFacts.swift	開放時間	開門時間
+StopFacts.swift	最後時間	最晚時間
+StopFacts.swift	，免費取消的期限過了	，已經不能免費取消了
+StopFacts.swift	外國人訂不訂得到	外國人能不能訂
+StopFacts.swift	取消規則	怎麼取消
+StopFacts.swift	資料還沒核對	資料還沒查過
+StopFacts.swift	資料還沒核對，去之前自己查	資料還沒查過，去之前自己查
+StopFacts.swift	開放	開門
+StopFacts.swift	建議停留	待多久
+StopFacts.swift	收起全年的開放時間	收起全年的開門時間
+StopFacts.swift	看全年的開放時間	看全年的開門時間
+StopFacts.swift	\(label)。時間和票價會變，去之前再看一次。	\(label)。時間和價錢會變，去之前再看一次。
+StopFacts.swift	\(label)，不是官方頁寫的，去之前再查一下。	\(label)，不是官網寫的。去之前再查一下。
+StopFacts.swift	還沒核對，去之前自己查一下。	還沒查過，去之前自己查一下。
+StopFacts.swift	休館	休息
+StopFacts.swift	休館	沒開
+StopFacts.swift	末班	最後一班
+StopFacts.swift	售票	賣票
+TripCards.swift	回去改條件	回去重選
+TripNextStop.swift	看過官方頁	看過官網
+TripNextStop.swift	二手資料	別的網站寫的
+TripNextStop.swift	未核對	還沒查過
+TripNextStop.swift	抵達前、離開後的時段不排東西。	還沒到和離開以後，都不排東西。
+TripNextStop.swift	從\(from)過去的距離不明，到時候查地圖	不知道從\(from)過去多遠，到時候查地圖
+VisitNote.swift	照片只存在這支手機裡，不會上傳。	照片只存在這支手機裡，不會傳上網。

@@ -10,7 +10,7 @@ private let RAIN_INDOOR: Set<String> = [
 ]
 
 /// 找不到可以換的時候講的那一句
-let RAIN_NONE: String = "附近沒有合適的室內點，沒有動"
+let RAIN_NONE: String = "附近沒有適合的室內地方，沒有動"
 
 /// 一站換一站
 struct RainPick: Hashable, Sendable {

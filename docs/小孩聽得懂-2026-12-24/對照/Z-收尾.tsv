@@ -1,0 +1,11 @@
+Plan.swift closedWord	休館	沒開
+SeoulFacts.swift statusWord	看過官方頁	看過官網
+SeoulFacts.swift statusWord	來源較舊	資料比較舊
+SeoulFacts.swift statusWord	未核對	還沒查過
+ReplySheet.swift	已套用／沒套用（E 寫已同意／沒同意）	已經改了／沒有改
+StopScreen.swift	過敏告知卡（標題）	過敏卡
+StopScreenParts.swift	過敏告知卡（按鈕）	給店員看過敏卡
+StopScreenParts.swift	打開告知卡（F 寫打開給店員看的卡）	打開過敏卡
+MeEditors.swift、MeScreen.swift	住宿偏好	想住哪種
+MeScreen.swift	預算（小標）	想花多少錢
+Labels.swift	花費改用便宜住宿	花費照便宜的旅館

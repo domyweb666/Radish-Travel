@@ -16,7 +16,7 @@ func setStopLock(_ d: inout AppState, _ id: String, _ on: Bool) -> String? {
     guard var trip = d.trip, let x = findItem(trip, id) else { return nil }
     trip.slots[x.si].items[x.ii].lock = on ? true : nil
     d.trip = trip
-    return on ? "重排時不會動「\(x.it.n)」。" : "重排時可以動「\(x.it.n)」了。"
+    return on ? "重新排時不會動「\(x.it.n)」。" : "重新排時可以動「\(x.it.n)」了。"
 }
 
 /// 這幾個代號，加上資料包裡同名的地點（自己加的、AI 加的站代號不一樣，照名字認）
@@ -164,7 +164,7 @@ func dropMovedBooks(_ d: inout AppState, _ old: Trip, _ next: Trip) -> String {
         names.append(x.it.n)
     }
     if names.isEmpty { return "" }
-    return "\(replanNames(names))不在原本那天了，「訂好了」的勾拿掉了，訂位記得改。"
+    return "\(replanNames(names))不在原本那天了。「訂好了」的勾拿掉了，記得去改訂的日期。"
 }
 
 /// 把 replanTrip 排好的 next 換上去。old 裡該留著、但 next 放不下的站，連照片、那一句、位置、連結整站放進下次再來。
@@ -184,7 +184,7 @@ func settleReplan(_ d: inout AppState, _ old: Trip, _ next: Trip) -> ReplanSaid 
         }
         let gone: Bool = x.s.day > next.days
         let seed: Seed = Seed(
-            id: newId("s"), n: x.it.n, a: areaOf(x.it), why: gone ? "天數改了，沒有那天了" : "到離時間改了，那個時段在路上",
+            id: newId("s"), n: x.it.n, a: areaOf(x.it), why: gone ? "天數改了，沒有那天了" : "到和離開的時間改了，那時候在路上",
             stop: x.it, from: SeedFrom(day: x.s.day, part: x.s.part), city: old.cityNow.key
         )
         d.seeds.insert(seed, at: 0)
@@ -197,7 +197,7 @@ func settleReplan(_ d: inout AppState, _ old: Trip, _ next: Trip) -> ReplanSaid 
     var out: ReplanSaid = ReplanSaid()
     if kept > 0 { out.kept = "\(kept) 站留在原位，其他重新排過。" }
     if !noDay.isEmpty { out.lost += "\(replanNames(noDay))原本那天沒有了，放進下次再來。" }
-    if !onRoad.isEmpty { out.lost += "\(replanNames(onRoad))原本的時段在路上，放進下次再來。" }
+    if !onRoad.isEmpty { out.lost += "\(replanNames(onRoad))原本的時間你在路上，放進下次再來。" }
     out.lost += unbooked
     return out
 }
@@ -349,7 +349,7 @@ func replanDay(
 ) -> String? {
     guard let old = d.trip, day >= 1, day <= old.days else { return nil }
     let open: [Int] = replanOpen(old, day, now)
-    if open.isEmpty { return "第 \(day) 天沒有還能排的時段，沒有動。" }
+    if open.isEmpty { return "第 \(day) 天沒有時間可以排了，沒有動。" }
     var held: Set<String> = dayHeld(old, day, d.checks)
     for x in dayStops(old, day) where slotPast(now, day, x.s.part) { held.insert(x.it.id) }
     if !old.hasPack { return ownReplanDay(&d, old, day, open, held) }
@@ -409,5 +409,5 @@ func replanDay(
     var was: [String: Part] = [:]
     for x in dayStops(old, day) { was[x.it.id] = x.s.part }
     let still: Int = dayStops(done, day).filter { (x: Found) -> Bool in was[x.it.id] == x.s.part }.count
-    return still > 0 ? "第 \(day) 天重排好了，\(still) 站沒動" : "第 \(day) 天重排好了"
+    return still > 0 ? "第 \(day) 天重新排好了，\(still) 站沒動" : "第 \(day) 天重新排好了"
 }

@@ -83,7 +83,7 @@ struct MoreSheet: View {
         let others: [Int] = swapDayChoices(trip, day, at)
         return DomySection("第 \(day) 天") {
             if canSwap {
-                SettingsRow("上午和下午對調") {
+                SettingsRow("上午和下午交換") {
                     swapHalves()
                 }
                 .accessibilityIdentifier("more-swap")
@@ -95,7 +95,7 @@ struct MoreSheet: View {
                 .accessibilityIdentifier("more-light")
             }
             if !others.isEmpty {
-                PickerRow("整天跟別天對調", value: "選一天") {
+                PickerRow("整天跟別天交換", value: "選一天") {
                     ForEach(others, id: \.self) { (other: Int) in
                         Button("第 \(other) 天 \(tripDayLabel(trip, other))") {
                             swapDay(other)
@@ -124,7 +124,7 @@ struct MoreSheet: View {
                 sheets.open(.settings)
             }
             .accessibilityIdentifier("more-settings")
-            SettingsRow("傳給旅伴看") {
+            SettingsRow("傳給別人看") {
                 sheets.open(.shareTrip)
             }
             .accessibilityIdentifier("more-share")
@@ -231,14 +231,14 @@ struct MoreSheet: View {
         store.act(undoable: true) { (d: inout AppState) -> String? in
             guard var trip = d.trip else { return nil }
             if dayFrozen(trip, at, which) {
-                return "第 \(which) 天有已經過了的時段或拔起來的站，上午和下午不能對調"
+                return "第 \(which) 天有些時間過了，或有站拔起來了，上午和下午不能交換"
             }
             let before: Trip = trip
             let err: String? = swapParts(&trip, which, .am, .pm)
             d.trip = trip
             if let err { return err }
             // 換了時段，可能排到不開的時候
-            return "第 \(which) 天上午和下午對調了。" + closedTail(before, trip)
+            return "第 \(which) 天上午和下午交換了。" + closedTail(before, trip)
         }
         sheets.close()
     }

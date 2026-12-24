@@ -295,10 +295,10 @@ struct MeScreen: View {
 
     /// 住宿偏好不影響排哪幾站（PlanGenerate 不看 stay），灰字要跟點進去那張講的一樣
     private var usualSection: some View {
-        DomySection(TRIP_KIND[need: store.s.kind], footer: "設一次，每趟都沿用。住宿偏好不影響排哪幾站。") {
+        DomySection(TRIP_KIND[need: store.s.kind], footer: "設一次，每趟都照這個。「想住哪種」不會改變排哪幾站。") {
             row("旅行回來想怎樣", purposeText, .purposes)
             row("一天排多滿", MeOptions.label(MeOptions.pace, st.pace), .pace)
-            row("吃的偏好", foodText, .food)
+            row("喜歡吃的", foodText, .food)
             row("過敏和不吃的", eatText, .avoid)
             row("喜歡做什麼", likesText, .play)
             row("早上", MeOptions.label(MeOptions.wake, st.wake), .wake)
@@ -307,7 +307,7 @@ struct MeScreen: View {
             row("身體上要避開的", bodyText, .body)
             row("住哪一帶", MeOptions.label(MeOptions.base, st.base), .base)
             // QC-0013 #105：從預算那區搬上來，估花費和 AI 推薦旅館都照這個
-            row("住宿偏好", MeOptions.label(MeOptions.stays, st.stay), .stay)
+            row("想住哪種", MeOptions.label(MeOptions.stays, st.stay), .stay)
         }
     }
 
@@ -319,8 +319,8 @@ struct MeScreen: View {
     }
 
     private var budgetSection: some View {
-        // 住宿只在上面「住宿偏好」改一個地方；住一晚多少照那裡估
-        DomySection("預算", footer: "只拿來估花費。") {
+        // 住宿只在上面「想住哪種」改一個地方；住一晚多少照那裡估
+        DomySection("想花多少錢", footer: "只拿來估花費。") {
             row("一天吃喝", money(st.budget), .budget)
         }
     }
@@ -352,7 +352,7 @@ struct MeScreen: View {
     @ViewBuilder private var subwaySection: some View {
         let _: Bool = store.subwayReady
         if let net = SubwayGate.net {
-            DomySection("地鐵班表的出處", footer: "\(net.checked) 整理。走路、等車是手機估的。") {
+            DomySection("地鐵班表從哪來", footer: "\(net.checked) 整理。走路、等車是手機估的。") {
                 ForEach(net.sources, id: \.self) { (source: String) in
                     TextRow(source)
                 }

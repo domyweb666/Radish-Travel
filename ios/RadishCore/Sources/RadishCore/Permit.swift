@@ -132,7 +132,7 @@ private func permitWhere(_ day: Any?, _ part: Any?) -> String {
 /// 確認卡上的一行：要改什麼，為什麼要你點頭
 func opLine(_ t: Trip, _ o: [String: Any]) -> String {
     let op: String = (o["op"] as? String) ?? ""
-    let mine: String = opTouchesMine(t, o) ? "（動到你自己加的站）" : ""
+    let mine: String = opTouchesMine(t, o) ? "（改到你自己加的站）" : ""
     switch op {
     case "move":
         return "\(permitName(t, o["id"]))移到\(permitWhere(o["day"], o["part"]))\(mine)"
@@ -149,11 +149,11 @@ func opLine(_ t: Trip, _ o: [String: Any]) -> String {
     case "swapParts":
         var b: String = ""
         if let w = o["b"] as? String, let pp = Part(rawValue: w) { b = PART[need: pp] }
-        return "\(permitWhere(o["day"], o["a"]))和\(b)對調\(mine)"
+        return "\(permitWhere(o["day"], o["a"]))和\(b)交換\(mine)"
     case "swapDays":
         let a: String = permitDay(o["a"]).map { (n: Int) -> String in "\(n)" } ?? "?"
         let b: String = permitDay(o["b"]).map { (n: Int) -> String in "\(n)" } ?? "?"
-        return "第 \(a) 天和第 \(b) 天整天對調\(mine)"
+        return "第 \(a) 天和第 \(b) 天整天交換\(mine)"
     case "setTweak":
         let name: String = tweakOf(o["tweak"]).map { (k: Tweak) -> String in TWEAK_TEXT[need: k].name } ?? "這個調整"
         let on: Bool = permitOn(o["on"])
@@ -169,7 +169,7 @@ func tweakOf(_ v: Any?) -> Tweak? {
 }
 
 /// 沒有資料的城市沒有「想輕鬆一點」這類調整：app 不挑站，記下來重排也不會照它排
-let NO_TWEAK_TEXT: String = "這趟的站都是你自己加的，app 沒辦法照「輕鬆一點」「省一點」這種調整來排"
+let NO_TWEAK_TEXT: String = "這趟的站都是你自己加的，手機沒辦法幫你排得「輕鬆一點」「省一點」"
 
 /// 這一步在這趟一定做不成（沒有資料的城市的 setTweak），不用為它留復原
 func opHopeless(_ t: Trip, _ raw: Any) -> Bool {

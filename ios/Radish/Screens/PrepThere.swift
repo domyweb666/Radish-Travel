@@ -38,7 +38,7 @@ struct PrepThere: View {
         if !allergy.isEmpty {
             DomySection(
                 "你有過敏：\(allergy.joined(separator: "、"))",
-                footer: "我不知道每家店用了哪些食材，沒辦法幫你排除。點餐前拿給店員看，自己確認。"
+                footer: "我不知道每家店的菜裡放了什麼，沒辦法幫你避開。點餐前，拿給店員看，自己問清楚。"
             ) {
                 AllergyCardView(list: allergy)
             }
@@ -88,7 +88,7 @@ struct PrepThere: View {
     /// 現場要取號的店怎麼辦。平常收著，排隊的時候才用得到
     private var queueSection: some View {
         DomySection {
-            PrepFoldRow("現場要取號的店", open: openQueue, identifier: "there-queue-fold") {
+            PrepFoldRow("到店要拿號碼的店", open: openQueue, identifier: "there-queue-fold") {
                 withAnimation(Motion.expand) {
                     openQueue.toggle()
                 }
@@ -105,7 +105,7 @@ struct PrepThere: View {
     @ViewBuilder private var eatsSection: some View {
         DomySection {
             PrepFoldRow(
-                "常見的菜 \(EATS.count + DISHES.count) 樣（先整理的，還沒核對）", open: openEats,
+                "常見的菜 \(EATS.count + DISHES.count) 樣（先整理的，還沒查過）", open: openEats,
                 identifier: "there-eats-fold"
             ) {
                 withAnimation(Motion.expand) {

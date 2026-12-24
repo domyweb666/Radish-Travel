@@ -65,7 +65,7 @@ func reslotEnds(
         if visited { continue }
         for it in s.items {
             let seed: Seed = Seed(
-                id: newId("s"), n: it.n, a: areaOf(it), why: "到離時間改了，那個時段在路上", stop: it,
+                id: newId("s"), n: it.n, a: areaOf(it), why: "到和離開的時間改了，那時候在路上", stop: it,
                 from: SeedFrom(day: s.day, part: s.part), city: t.cityNow.key
             )
             seeds.insert(seed, at: 0)
@@ -85,7 +85,7 @@ func reslotEnds(
 func swapStops(_ t: inout Trip, _ idA: String, _ idB: String, _ now: TripNow? = nil) -> String? {
     guard let a = findItem(t, idA), let b = findItem(t, idB) else { return "找不到那一站" }
     if idA == idB { return nil }
-    if a.it.status == .pulled || b.it.status == .pulled { return "去過的站不能對調" }
+    if a.it.status == .pulled || b.it.status == .pulled { return "去過的站不能交換" }
     if let why = slotPastWhy(now, a.s.day, a.s.part) { return why }
     if let why = slotPastWhy(now, b.s.day, b.s.part) { return why }
     t.slots[a.si].items[a.ii] = b.it
@@ -132,7 +132,7 @@ func swapDayChoices(_ t: Trip, _ day: Int, _ now: TripNow? = nil) -> [Int] {
 /// 只有一邊有的時段（另一天那時候在路上）不會跟著換，那裡有站就講出來
 func swapWholeDays(_ t: inout Trip, _ a: Int, _ b: Int, _ now: TripNow? = nil) -> String {
     for d in [a, b] where dayFrozen(t, now, d) {
-        return "第 \(d) 天有已經過了的時段或拔起來的站，不能整天對調"
+        return "第 \(d) 天有的時間過了，或有拔起來的站，不能整天交換"
     }
     var left: [String] = []
     for d in [a, b] {
@@ -143,9 +143,9 @@ func swapWholeDays(_ t: inout Trip, _ a: Int, _ b: Int, _ now: TripNow? = nil) -
         }
     }
     if let err = swapDays(&t, a, b) { return err }
-    var done: String = "第 \(a) 天跟第 \(b) 天對調了。"
+    var done: String = "第 \(a) 天跟第 \(b) 天交換了。"
     if !left.isEmpty {
-        done += "\(left.joined(separator: "、"))的站留在原地，另一天那個時段在路上。"
+        done += "\(left.joined(separator: "、"))的站沒有換，因為另一天那時候在路上。"
     }
     return done
 }
@@ -215,7 +215,7 @@ func moveFrom(_ t: Trip, _ base: Settings, _ id: String, _ day: Int, _ part: Par
 
 /// 「從北村韓屋村過去・走路約 12 分鐘（估）」。算不出來就講距離不明
 func moveFromText(_ f: MoveFrom) -> String {
-    guard let l = f.leg else { return "從\(f.name)過去・距離不明，到時候查地圖" }
+    guard let l = f.leg else { return "從\(f.name)過去・不知道多遠，到時候查地圖" }
     if l.mode == "就在旁邊" { return "從\(f.name)過去・就在旁邊（估）" }
     return "從\(f.name)過去・\(l.mode)約 \(l.min) 分鐘（估）"
 }

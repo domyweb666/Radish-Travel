@@ -91,7 +91,7 @@ private struct CityPickSheet: View {
     private var line: String? {
         switch search.stage {
         case .idle, .listed: return nil
-        case .searching: return "查詢中…"
+        case .searching: return "正在查…"
         case .empty: return "找不到這個城市，換個寫法再試。"
         case .offline: return "現在沒有網路，連上再查城市。"
         case .failed: return "現在查不了，等一下再試。"

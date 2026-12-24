@@ -16,9 +16,9 @@ private struct PulledStop: Identifiable {
 /// 核對狀態短的說法，放在下一站卡那一行後面：「看過官方頁」「二手資料」「未核對」。日期在一站頁
 private func sourceWord(_ s: FactStatus) -> String {
     switch s {
-    case .official: return "看過官方頁"
-    case .second: return "二手資料"
-    case .none: return "未核對"
+    case .official: return "看過官網"
+    case .second: return "別的網站寫的"
+    case .none: return "還沒查過"
     }
 }
 
@@ -84,7 +84,7 @@ struct TripNextStop: View {
                     nextStop(next, all)
                 } else if all.isEmpty && dayOnRoad(trip, day) {
                     DomyText("今天都在路上", .title2)
-                    DomyText("抵達前、離開後的時段不排東西。", .body, tone: .secondary)
+                    DomyText("還沒到和離開以後，都不排東西。", .body, tone: .secondary)
                 } else if all.isEmpty {
                     // 一站都沒排，沒有東西可以拔，不能說都拔完了
                     DomyText("今天沒有排站", .title2)
@@ -459,7 +459,7 @@ struct TripNextStop: View {
         if at < legs.count, let l = legs[at] {
             return "從\(from)・\(legBrief(l))"
         }
-        return "從\(from)過去的距離不明，到時候查地圖"
+        return "不知道從\(from)過去多遠，到時候查地圖"
     }
 
     /// 下一站之後的那一站，點了進一站

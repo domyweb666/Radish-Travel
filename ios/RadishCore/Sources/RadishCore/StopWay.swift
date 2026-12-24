@@ -15,7 +15,7 @@ struct StopWay: Hashable, Sendable {
 /// 去機場、從機場來的那一段
 let AIRPORT_WAY_TIP: String = "機場這段可能少算 10 分鐘左右，趕飛機多抓一點時間。"
 /// 還沒選出發日，不知道是平日還是假日
-let GUESSED_DAY_TIP: String = "還沒選出發日，照平日班表算。"
+let GUESSED_DAY_TIP: String = "還沒選哪天出發，先照平日算。"
 
 private func stopWay(_ from: String, _ l: Leg, home: Bool, late: Bool) -> StopWay {
     let line: String = from + "・" + legBrief(l)
@@ -40,7 +40,7 @@ func stopWays(_ t: Trip, _ base: Settings, _ found: Found) -> [StopWay] {
     if at < legs.count, let l = legs[at] {
         out.append(stopWay("從" + from, l, home: false, late: found.s.part == .eve))
     } else {
-        out.append(StopWay(home: false, line: "從\(from)過去的距離不明，到時候查地圖", tips: [], steps: []))
+        out.append(StopWay(home: false, line: "從\(from)過去不知道多遠，到時候查地圖", tips: [], steps: []))
     }
     if at == all.count - 1, at + 1 < legs.count, let back = legs[at + 1], back.sub != nil {
         out.append(stopWay("回住的地方", back, home: true, late: true))

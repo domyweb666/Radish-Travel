@@ -1,0 +1,66 @@
+Screens/MeEditors.swift	一晚大約 \(money(text.perNight))（粗估）	一晚大約 \(money(text.perNight))（估）
+Screens/MeEditors.swift	站和站之間要不要用走的，是照直線距離估的；逛一個景點裡面要走多少，這裡算不到。	兩站之間要不要用走的，是照直線距離估的。在景點裡面要走多少，這裡算不到。
+Screens/MeEditors.swift	手機自己排的行程不看這個。它拿來估住宿花費；接了 AI 的話，問住哪裡時也照這個推薦。一晚多少是粗估，沒核對。	手機排行程時不看這個，只用來估住的地方多少錢。接了 AI，問它住哪裡，它也照這個推薦。一晚多少是大概估的，還沒查過。
+Screens/MeEditors.swift	可以選好幾個，選到的那幾類會排得比較多。都不選就是都可以。	可以選好幾個。選到的會排多一點。都不選就是都可以。
+Screens/MeEditors.swift	四種各自選多常吃，晚餐會照比例分。現在是：\(parts.joined(separator: "、"))。	四種各選多常吃。越常吃的，晚餐排越多。現在是：\(parts.joined(separator: "、"))。
+Screens/MeEditors.swift	吃的偏好	喜歡吃的
+Screens/MeEditors.swift	分三層，越上面越嚴。這一版吃的站只排到「哪一帶、吃哪一種」，還沒有指定店家，所以我沒辦法照這些幫你挑店。用講的改行程時，AI 會照這三層來。	分三層，越上面越嚴。現在吃的站只寫「哪一帶、吃哪一種」，沒有選是哪家店，所以我沒辦法照這些幫你挑店。你用講的改行程時，AI 會照這三層來。
+Screens/MeEditors.swift	有選的話，每個吃的站都會提醒你，還會給你一張韓文告知卡，點餐前拿給店員看。	有選的話，每個吃的站都會提醒你。還會給你一張韓文的卡，點餐前拿給店員看。
+Screens/MeEditors.swift	不愛，但同行的人想吃可以	不愛，一起去的人想吃可以
+Screens/MeEditors.swift	「更細的」和「其他想做的」這一版先記著，還不會照它排。接上 AI 之後，排行程和用講的改都會看這兩項。	「更細的」和「其他想做的」先記著，現在還不會照它排。接上 AI 之後，排行程和用講的改，都會看這兩格。
+Screens/MeEditors.swift	把之前複製的備份整段貼進來。現在手機裡的資料會被換掉，換之前會先留一份。	把之前複製的備份整段貼進來。手機裡現在的旅行和設定，會換成備份裡的。換之前會先留一份。
+Screens/MeEditors.swift	這份有照片，貼上的話照片會不見。請用「用備份檔換回來」選那個檔。	這份有照片，用貼的，照片會不見。請改按「用備份檔換回來」，選那個檔。
+Screens/MeEditors.swift	這份是比較新的版本存的，先更新 app 再換。	這份是比較新的 app 存的。先更新 app 再換。
+Screens/MeEditors.swift	這段不是蘿蔔旅行的備份，或沒有複製完整。請回備忘錄把整段重新複製一次。	這段不是蘿蔔旅行的備份，或是沒複製完。回備忘錄，把整段再複製一次。
+Screens/MeEditors.swift	所有的旅行、下次再來、設定、跟 AI 的對話、送給 AI 的同意都會清掉，回到一開始的樣子，救不回來。	旅行、下次再來、設定、跟 AI 說過的話、你同意送給 AI 的事，全部會刪掉。刪掉就救不回來。
+Screens/MeEditors.swift	你填的 Claude API 金鑰、連電腦的 Claude CLI 也會從這支手機清掉，要用再填一次、再連一次。	你填的 Claude API 金鑰、跟電腦的連線，也會從這支手機刪掉。要用，就再填一次、再連一次。
+Screens/MeEditors.swift	想留著行程和照片的話，先回上一頁按「存一份備份檔」。備份檔裡沒有金鑰和電腦連線。	想留著行程和照片，先回上一頁，按「存一份備份檔」。備份檔裡沒有金鑰，也沒有電腦連線。
+Screens/MeEditors.swift	照片檔不會清，還留在手機裡，之後換回備份看得到。要連照片一起清，把 app 刪掉。	照片檔不會刪，還留在手機裡，之後換回備份看得到。要連照片一起刪，就把 app 刪掉。
+Screens/MeEditors.swift	現在沒接 AI，你講的話不會送出去。接了之後，要 AI 幫忙的句子會連同下面這些一起送。	現在沒接 AI，你講的話不會送出去。接了之後，要 AI 幫忙的句子會送出去，下面這些也會一起送。
+Screens/MeEditors.swift	要 AI 幫忙的句子，會連同下面這些一起送出去。\(aiWhereText(dest))	要 AI 幫忙的句子會送出去，下面這些也會一起送。\(aiWhereText(dest))
+Screens/MeEditors.swift	第一次要送到這裡之前，會先跟你講清楚，同意了才送。	第一次送到這裡之前，會先跟你講清楚。你同意了才送。
+Screens/MeEditors.swift	上面這些地方會一起收回。之後的句子不會再送出去；已經送過的，這裡收不回來。	上面這些地方會一起收回。之後的句子不會再送出去。已經送出去的，這裡收不回來。
+Screens/MeEditors.swift	之後只用手機答得出的和內建的幾種說法。	之後不問 AI，手機只聽得懂幾種說法。
+Screens/MeEditors.swift	填了之後，要 AI 幫忙的句子會用這把金鑰直接問 Anthropic 的 Claude（\(CLAUDE_MODEL)），不經過蘿蔔旅行。費用算在這把金鑰的 Anthropic 帳號，app 不另外收錢。	金鑰是一串密碼。填了之後，要 AI 幫忙的句子會直接送給 Anthropic 的 Claude（\(CLAUDE_MODEL)），不經過蘿蔔旅行。錢算在這把金鑰的 Anthropic 帳號上，app 不另外收錢。
+Screens/MeEditors.swift	金鑰只存在這支手機的鑰匙圈裡，不會進備份；換手機要重新填。金鑰到 console.anthropic.com 的 API Keys 建一把。	金鑰只存在這支手機的鑰匙圈（放密碼的地方），不會進備份。換手機要重新填。還沒有金鑰，就到 console.anthropic.com 的 API Keys 建一把。
+Screens/MeEditors.swift	按了會送一句很短的話給 Claude 試試這把金鑰，大概用掉不到一塊台幣。	按了會送一句很短的話給 Claude，試試這把金鑰。大概花不到一塊台幣。
+Screens/MeEditors.swift	Anthropic 不認得這把金鑰。確認有沒有整段貼完、是不是被停用了。	Anthropic 不認得這把金鑰。看看有沒有整段貼完、是不是被停用了。
+Screens/MeEditors.swift	金鑰存起來了，但這個 Anthropic 帳號現在沒有額度，到 console.anthropic.com 儲值之後才問得到。	金鑰存起來了，但這個 Anthropic 帳號裡現在沒有錢。到 console.anthropic.com 加錢，才問得到。
+Screens/MeEditors.swift	連不上 Anthropic，看一下網路，等一下再按一次。	連不上 Anthropic。看一下網路，等一下再按一次。
+Screens/MeEditors.swift	在電腦上跑 ios/tools/claude-bridge（npm start），螢幕會出現一個 QR code，用這裡掃。連上之後，要 AI 的句子會交給那台電腦的 Claude CLI 回答，用那台電腦登入的 Claude 帳號，不另外花 API 費用。	在電腦上跑 ios/tools/claude-bridge（npm start），螢幕會出現一個 QR code，用這裡掃。連上之後，要 AI 的句子會送到那台電腦，由 Claude CLI 回答。用的是那台電腦登入的 Claude 帳號，不另外花 API 的錢。
+Screens/MeEditors.swift	手機跟電腦要連同一個 Wi-Fi，電腦要開著。第一次連的時候 iPhone 會問要不要讓蘿蔔旅行找區網裝置，要按允許。有連電腦的時候，會先用電腦，不用你填的 Claude API 金鑰。	手機跟電腦要連同一個 Wi-Fi，電腦要開著。第一次連，iPhone 會問要不要讓蘿蔔旅行找同一個網路裡的裝置，要按允許。有連電腦的時候，會先用電腦，不用你填的 Claude API 金鑰。
+Screens/MeEditors.swift	電腦的轉接網址	電腦印的網址
+Screens/MeEditors.swift	中斷連線	斷開電腦
+Screens/MeEditors.swift	這不是轉接程式的網址。要長得像 http://192.168.x.x:8787/ask?t=一串英數字。	這不是電腦印的網址。要長得像 http://192.168.x.x:8787/ask?t=一串英數字。
+Screens/MeEditors.swift	連上「\(name)」了。之後要 AI 的句子會交給那台電腦的 Claude CLI。	連上「\(name)」了。之後要 AI 的句子會送到那台電腦的 Claude CLI。
+Screens/MeEditors.swift	密碼對不上。電腦上的轉接程式重開過的話，密碼會換，要重新掃一次。	密碼對不上。電腦上的轉接程式重開過，密碼就會換，要重新掃一次。
+Screens/MeEditors.swift	連不到電腦。確認手機跟電腦連同一個 Wi-Fi、轉接程式有在跑、iPhone 設定裡蘿蔔旅行的「區域網路」有打開。	連不到電腦。看看手機跟電腦有沒有連同一個 Wi-Fi、轉接程式有沒有在跑、iPhone 設定裡蘿蔔旅行的「區域網路」有沒有打開。
+Screens/MeScreen.swift	設一次，每趟都沿用。住宿偏好不影響排哪幾站。	設一次，每趟都照這個。「住宿偏好」不會改變排哪幾站。
+Screens/MeScreen.swift	吃的偏好	喜歡吃的
+Screens/MeScreen.swift	地鐵班表的出處	地鐵班表從哪來
+Screens/VisitedScreen.swift	會做成一個網頁檔：上面是這趟的地圖，下面是每一站的那一句和照片。朋友用瀏覽器就能開。	會做成一個網頁檔。上面是這趟的地圖，下面是每一站你寫的那一句和照片。朋友用瀏覽器就能開。
+Screens/VisitedScreen.swift	照片都包在檔案裡，照片多的話檔案會比較大。	照片都放在檔案裡。照片越多，檔案越大。
+Screens/AchievementsScreen.swift	照你自己的步調來，沒有期限，也不會因為沒打開而少掉什麼。	慢慢來就好，沒有期限。沒打開 app，也不會少掉什麼。
+Screens/StartTrip.swift	市場和路邊小吃為主	多吃市場和路邊小吃
+Screens/StartTrip.swift	在地人常去的小館為主	多吃當地人常去的小店
+Screens/StartTrip.swift	吃的方面，比較偏哪一種	吃的，你比較喜歡哪一種
+Screens/StartTrip.swift	點了捲到還沒填的那一格	點了會跳到還沒填的那一格
+Screens/AskScreen.swift	AI 不知道當天的營業時間和票價。	AI 不知道當天幾點開、幾點關、票價多少。
+Screens/AskScreen.swift	想問別的，像雨天備案，要先接上 AI。	想問別的，像下雨怎麼改，要先接上 AI。
+Screens/AskScreen.swift	這句沒有收到回覆，這趟沒有動。	這句沒有收到回答，行程沒有動。
+Components/TripForm.swift	沒選就照現在的平常的我（\(now)）排。	沒選，就照現在的「平常的我」（\(now)）排。
+Components/TripForm.swift	「\(TRIP_KIND[need: k])」還沒設過，先照現在這一套排，之後在「我」的平常的我可以改。	「\(TRIP_KIND[need: k])」還沒設過，先照現在這一套排。之後到「我」的「平常的我」可以改。
+Components/TripForm.swift	只改這一趟，不會動到「平常的我」裡存好的偏好。	只改這一趟，不會動到「平常的我」。
+Components/TripForm.swift	名稱改了，之前查到的位置拿掉了。要從新的住處算，點下面的「查它在哪」再查一次。	名稱改了，之前查到的位置拿掉了。要從新的地方算，按下面的「查它在哪」再查一次。
+Components/TripForm.swift	會顯示在「我」的我的旅行，這一趟旁邊。照片存在這支手機裡，不會上傳。	會放在「我」的「我的旅行」，這一趟旁邊。照片存在這支手機裡，不會上傳。
+Components/StayPick.swift	會從這裡算每天的頭尾（估）	每天頭尾的路從這裡算（估）
+Components/StayPick.swift	訂好住宿的話，打名稱或貼連結	訂好住的地方，打名稱或貼連結
+Components/StayPick.swift	位置沒有核對過，選好之後看一下那一帶對不對。	位置還沒查過。選好之後，看一下那一帶對不對。
+Components/StayPick.swift	位置沒有核對過，選好之後看一下地圖對不對。	位置還沒查過。選好之後，看一下地圖對不對。
+Components/StayPick.swift	查不到「\(hit.title)」在哪。換一筆，或先記名字。	查不到「\(hit.title)」在哪。換一個，或先記名字。
+Components/CityPick.swift	查詢中…	正在查…
+Components/BackupRows.swift	備份檔沒有存成功，換個地方再存一次。	備份檔沒存好。換個地方再存一次。
+Components/BackupRows.swift	留著的那份讀不出來，沒有動到現在的行程。	留著的那份打不開。現在的行程沒有動到。
+Components/BackupRows.swift	換掉之前會先把現在的留一份，之後可以換回來。	換之前，會先把現在的留一份。之後可以換回來。
+Components/AllergyCardView.swift	未核對：這段韓文是照常見說法寫的，還沒請懂韓文的人看過。過敏嚴重的話，出發前請找懂韓文的人確認，或帶醫師開的說明。	還沒查過：這段韓文是照常見說法寫的，還沒請懂韓文的人看過。過敏嚴重的話，出發前請懂韓文的人看對不對，或帶醫生開的說明。
+Components/AllergyCardView.swift	韓文告知卡。中文意思：\(card.zh)	給店員看的韓文卡。中文意思：\(card.zh)

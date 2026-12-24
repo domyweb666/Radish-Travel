@@ -58,7 +58,7 @@ struct PrepCost: View {
     /// 出發後粗估收成一列，要看再展開
     private var estimateFold: some View {
         DomySection {
-            PrepFoldRow("出發前的粗估", open: openEstimate, identifier: "cost-estimate-fold") {
+            PrepFoldRow("出發前估的", open: openEstimate, identifier: "cost-estimate-fold") {
                 withAnimation(Motion.expand) {
                     openEstimate.toggle()
                 }
@@ -77,8 +77,8 @@ struct PrepCost: View {
     private func estimateCard(_ trip: Trip) -> some View {
         // 沒資料的城市住宿、交通、門票都沒算，標題就要講只算了什麼
         let scope: String =
-            trip.hasPack ? (trip.flight != 0 ? "" : "（不含機票）") : (trip.flight != 0 ? "（只算吃喝和機票）" : "（只算吃喝）")
-        let label: String = "每人粗估" + scope
+            trip.hasPack ? (trip.flight != 0 ? "" : "（沒算機票）") : (trip.flight != 0 ? "（只算吃喝和機票）" : "（只算吃喝）")
+        let label: String = "每人大概花" + scope
         return Card {
             DomyText(label, .footnote, tone: .secondary)
             DomyText(costRange(trip, store.s.settings), .title1, numeric: true)
@@ -90,8 +90,8 @@ struct PrepCost: View {
         let rows: [CostRow] = c.rows
         // 沒資料的城市只算得出吃喝和機票，少算了什麼要講
         let footer: String =
-            costGap(trip).map { (gap: String) -> String in "\(gap)吃喝的預算在「平常的我」改。" }
-            ?? "都是粗估，不含購物。住宿和吃喝的預算在「平常的我」改。"
+            costGap(trip).map { (gap: String) -> String in "\(gap)吃喝想花多少，在「平常的我」改。" }
+            ?? "都是大概估的，沒算買東西的錢。住的和吃喝想花多少，在「平常的我」改。"
         return DomySection(footer: footer) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
                 TextRow(r.name, note: prepNote(r.note)) {
@@ -104,7 +104,7 @@ struct PrepCost: View {
     private var flightField: some View {
         DomyTextField(
             "機票（每人，NT$）", text: $flight, placeholder: "例如 12000",
-            helper: "自己填，會加進上面的粗估。", keyboard: .numberPad
+            helper: "自己填，會加進上面估的錢。", keyboard: .numberPad
         )
         .accessibilityIdentifier("spend-flight")
         .onAppear { fillFlight() }
@@ -217,7 +217,7 @@ struct PrepSpent: View {
     @ViewBuilder private func rateSection(_ trip: Trip) -> some View {
         let use: (rate: Double, own: Bool) = rateInUse(trip.rate)
         let line: String = "1,000 韓元 ≈ NT$ \(plainNumber(use.rate))"
-        let from: String = use.own ? "你填的" : "估的，\(rateDayText()) 整理資料時的大概。換了錢再改成你的"
+        let from: String = use.own ? "你填的" : "估的，\(rateDayText()) 那時候大概是這樣。換了錢再改成你的"
         DomySection {
             HStack(spacing: T.Space.s3) {
                 VStack(alignment: .leading, spacing: T.Space.s1) {

@@ -9,11 +9,11 @@ import SwiftUI
 /// 送給 AI 的有哪些。第一次的說明、平常的我的「送給 AI 的資料」都用這份。
 /// 照 aiPrompt、routePrompt 真的送的寫（❓23）；送去哪裡的字在 Chat.swift 的 aiWhereText
 let AI_SENDS: [String] = [
-    "這趟的行程：在哪個城市、日期、每天排的站、拔過哪幾站、幾個人、住哪一帶、這趟的調整（例如帶長輩）；旅途中還有今天第幾天、現在幾點",
+    "這趟的行程：在哪個城市、日期、每天排的站、拔過哪幾站、幾個人、住哪一帶、這趟有什麼不一樣（例如帶長輩）。旅行的時候，還有今天第幾天、現在幾點",
     "你在看哪一天、哪一站",
-    "平常的我裡的習慣，包括過敏、不吃的、身體上要避開的、住宿偏好、預算、你自己打的那一格",
-    "前面幾句你跟 AI 說的話，最多 8 則",
-    "請 AI 看某一天的路線時：那天每一站的大概座標、每一段怎麼走",
+    "「平常的我」裡的習慣，包括過敏、不吃的、身體上要避開的、喜歡住哪種地方、想花多少錢、你自己打的那一格",
+    "你跟 AI 前面說過的話，最多 8 則",
+    "請 AI 看某一天的路線時：那天每一站大概在地圖上的哪裡、每一段怎麼走",
 ]
 let AI_NOT_SENT: String = "不會送：手機的定位、名字、聯絡方式、照片。"
 
@@ -99,8 +99,8 @@ private struct TalkChanges: View {
 
 /// 這一則現在怎樣，卡右上的小標（改版研究第 1 項）。要點頭才改、按了套用、說了就改好的；只是回答的沒有
 func talkTag(_ m: ChatMsg) -> String? {
-    if m.askOps != nil { return "要你點頭才改" }
-    if !(m.ask ?? []).isEmpty { return m.asked == true ? "已套用" : "沒套用" }
+    if m.askOps != nil { return "你同意才改" }
+    if !(m.ask ?? []).isEmpty { return m.asked == true ? "已經改了" : "沒有改" }
     if !(m.changes ?? []).isEmpty { return "改好了" }
     return nil
 }
@@ -132,7 +132,7 @@ private struct TalkAsk: View {
             if m.askOps != nil {
                 preview
                 HStack(spacing: T.Space.s2) {
-                    DomyButton("套用", size: .compact, haptic: true) { store.confirmAsk(index) }
+                    DomyButton("就這樣改", size: .compact, haptic: true) { store.confirmAsk(index) }
                         .accessibilityIdentifier("chat-ask-apply")
                     DomyButton("不要", variant: .secondary, size: .compact) { store.skipAsk(index) }
                         .accessibilityIdentifier("chat-ask-skip")
@@ -362,7 +362,7 @@ struct TalkConsent: View {
             DomyText("送出之前，先講清楚", .title2)
                 .accessibilityAddTraits(.isHeader)
             if ask.wish {
-                DomyText("行程已經照你選的排好了。按「先不要」行程一樣在，只是你寫的那句不會送。", .body)
+                DomyText("行程已經照你選的排好了。按「先不要」，行程還在，只是你寫的那句不會送出去。", .body)
                     .accessibilityIdentifier("chat-consent-wish")
             }
             if let line = why(ask) {
@@ -385,12 +385,12 @@ struct TalkConsent: View {
                     onDecline()
                 }
                 .accessibilityIdentifier("chat-consent-no")
-                DomyButton("同意並送出", fullWidth: true) {
+                DomyButton("同意，送出", fullWidth: true) {
                     store.talkConsent(ask.dest)
                 }
                 .accessibilityIdentifier("chat-consent")
             }
-            DomyText("同意過的地方不再問。要收回，到「我」的「AI 和資料」，點「送給 AI 的資料」。先不要的話，你講的都留著。", .footnote, tone: .secondary)
+            DomyText("同意過的地方不會再問。想收回，到「我」的「AI 和資料」，點「送給 AI 的資料」。按「先不要」，你講的都還在。", .footnote, tone: .secondary)
         }
     }
 
@@ -402,7 +402,7 @@ struct TalkConsent: View {
             }
         } label: {
             HStack(spacing: T.Space.s1) {
-                DomyText("看會送出的內容", .subheadline, tone: .strong, weight: .semibold)
+                DomyText("看會送出什麼", .subheadline, tone: .strong, weight: .semibold)
                 Image(systemName: open ? "chevron.up" : "chevron.down")
                     .font(T.TypeScale.footnote.font.weight(.semibold))
                     .foregroundStyle(C.strong)
@@ -539,14 +539,14 @@ struct ReplySheet: View {
     @ViewBuilder private func held(_ why: TalkHold) -> some View {
         switch why {
         case .offline:
-            DomyText("沒網路，這句還沒送出去，這趟沒有動。", .headline)
-            DomyText("打的字留在輸入框，連上網路再送。手機做得到的照樣改。", .body, tone: .secondary)
+            DomyText("沒網路，這句還沒送出去。行程沒有變。", .headline)
+            DomyText("你打的字還在，連上網路再送。手機自己會改的，還是可以改。", .body, tone: .secondary)
         case .quota:
             // ❓29：要不要賣、在哪賣，閘門 4 定。線框那格［ ］不放上來
-            DomyText("這趟的 AI 句數用完了。這句沒有送出去，這趟沒有動。", .headline)
-            DomyText("手機做得到的照樣改，打的字留著。", .body, tone: .secondary)
+            DomyText("這趟的 AI 句數用完了。這句沒有送出去，行程沒有變。", .headline)
+            DomyText("你打的字還在。手機自己會改的，還是可以改。", .body, tone: .secondary)
         case .noAI:
-            DomyText("現在沒接 AI，這句沒有送出去，這趟沒有動。", .headline)
+            DomyText("現在沒接 AI，這句沒有送出去。行程沒有變。", .headline)
         }
         closeButton("好")
     }
@@ -559,7 +559,7 @@ struct ReplySheet: View {
             TalkMine(text: wish)
         }
         DomyText("\(wishWhy(why))這趟是手機照你選的排的。", .body, tone: .secondary)
-        DomyText("那句在「問 AI 旅程」的輸入框，隨時可以送。", .body, tone: .secondary)
+        DomyText("那句放在「問 AI 旅程」打字的地方，隨時可以送。", .body, tone: .secondary)
         closeButton("好")
     }
 
@@ -570,7 +570,7 @@ struct ReplySheet: View {
         case .quota:
             return "這趟的 AI 句數用完了。"
         case .noAI:
-            return "現在沒接 AI。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。"
+            return "現在沒接 AI。到「我」的「AI 和資料」填 Claude API 金鑰，就能用 AI。"
         case .declined:
             return "你按了先不要，什麼都沒有送出去。"
         }
@@ -579,7 +579,7 @@ struct ReplySheet: View {
     /// 等回覆時寫的字。開一趟寫的那句，多講一句行程已經在了
     private func waitLine(_ m: ChatMsg) -> String {
         if !store.talkBusy { return "這句沒有回覆。" }
-        if m.wish == true { return "行程先由手機照你選的排好了。AI 正在看這句，回了會列出改了哪些。" }
+        if m.wish == true { return "手機先照你選的排好了。AI 正在看這句，看完會列出改了哪些。" }
         return "想一下…"
     }
 
@@ -625,9 +625,9 @@ struct ReplySheet: View {
     /// 沒收到回覆（線框 A21）：這趟沒有動，可以再送一次
     @ViewBuilder private func failed(_ me: Int, _ code: String) -> some View {
         Card {
-            DomyText("這句沒有收到回覆，這趟沒有動。", .headline)
+            DomyText("這句沒有收到回覆，行程沒有變。", .headline)
             if me < store.s.chat.count, store.s.chat[me].wish == true {
-                DomyText("行程在，是手機照你選的排的。", .body, tone: .secondary)
+                DomyText("行程還在，是手機照你選的排的。", .body, tone: .secondary)
             }
             if let line = store.talkAgainWhy {
                 DomyText(line, .body, tone: .secondary)

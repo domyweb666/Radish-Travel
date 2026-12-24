@@ -63,7 +63,7 @@ struct MoveSheet: View {
 
     /// 這一站剛被拿掉或換掉了（例：用講的改掉了）
     private var gone: some View {
-        SheetScaffold("移到別的時段", onClose: { sheets.close() }) {
+        SheetScaffold("移到別的時間", onClose: { sheets.close() }) {
             DomyText("這一站不在這趟裡了，可能剛被拿掉或換掉。", .body, tone: .secondary)
         }
     }
@@ -85,7 +85,7 @@ struct MoveSheet: View {
         let big: Bool = typeSize.isAccessibilitySize
         let fix: StopFix? = stopFix(trip, id, now)
         let hint: MoveTarget? = fix.map { (f: StopFix) -> MoveTarget in MoveTarget(day: f.day, part: f.part) }
-        return SheetScaffold(big ? "移到別的時段" : "把「\(found.it.n)」移到", scroll: false, onClose: { sheets.close() }) {
+        return SheetScaffold(big ? "移到別的時間" : "把「\(found.it.n)」移到", scroll: false, onClose: { sheets.close() }) {
             ScrollView {
                 MoveGrid(trip: trip, from: found, to: to, hint: hint, now: now) { (next: MoveTarget) -> Void in
                     Haptic.select()
@@ -114,12 +114,12 @@ struct MoveSheet: View {
         let mate: Stop? = swapMate(trip, found)
         // 字級放大時兩顆放不下，改成一顆一列
         return PairLayout(spacing: T.Space.s2) {
-            DomyButton(to == nil ? "先選一個時段" : "移過去", disabled: to == nil, fullWidth: true) {
+            DomyButton(to == nil ? "先選一個時間" : "移過去", disabled: to == nil, fullWidth: true) {
                 move(found.it)
             }
             .accessibilityIdentifier("move-go")
             if let mate {
-                DomyButton("跟\(mate.n)對調", variant: .secondary, fullWidth: true) {
+                DomyButton("跟\(mate.n)交換", variant: .secondary, fullWidth: true) {
                     swap(found.it, mate)
                 }
                 .accessibilityIdentifier("move-swap")
@@ -166,9 +166,9 @@ struct MoveSheet: View {
             let before: Trip = trip
             if let err = swapStops(&trip, stopId, mateId, at) { return err }
             d.trip = trip
-            var done: String = "「\(name)」跟「\(mateName)」對調了。"
+            var done: String = "「\(name)」跟「\(mateName)」交換了。"
             if let a = findItem(trip, stopId), let b = findItem(trip, mateId) {
-                done = "「\(name)」跟「\(mateName)」對調了：「\(name)」到第 \(a.s.day) 天\(PART[need: a.s.part])，"
+                done = "「\(name)」跟「\(mateName)」交換了：「\(name)」到第 \(a.s.day) 天\(PART[need: a.s.part])，"
                 done += "「\(mateName)」到第 \(b.s.day) 天\(PART[need: b.s.part])。"
             }
             // 換了天或時段，可能排到不開的時候

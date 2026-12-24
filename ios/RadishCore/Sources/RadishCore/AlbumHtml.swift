@@ -240,7 +240,7 @@ func albumHtml(_ a: Album) -> String {
     if located > 0 {
         var missing: String = ""
         if located < a.stops.count {
-            missing = "有 \(a.stops.count - located) 站沒有位置資料，不在地圖上。"
+            missing = "有 \(a.stops.count - located) 站不知道在哪，地圖上沒有。"
         }
         mapBlock = #"<div class="mapbox" id="mapbox"><div id="sketch">"# + sketchSvg(a.stops)
         mapBlock += #"</div><div id="map"></div></div><p class="mapnote">點地圖上的數字，會跳到那一站。"#

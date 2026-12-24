@@ -342,7 +342,7 @@ func backupSize(_ trips: Int, _ photos: Int) -> String {
 /// 換回來之前問的那一段
 func backupAsk(made: String?, trips: Int, photos: Int) -> String {
     let when: String = made.map { (day: String) -> String in "這份是 \(day) 存的，" } ?? "這份沒寫是哪天存的，"
-    return "\(when)有 \(backupSize(trips, photos))。換回來之後，現在手機裡的會被換掉。"
+    return "\(when)有 \(backupSize(trips, photos))。換回來後，手機裡現在的會被這份換掉。"
 }
 
 /// 換好之後講的。lost 是行程裡有、備份檔和手機裡都找不到的照片
@@ -352,6 +352,6 @@ func backupDone(lost: Int) -> String {
 
 /// 存好之後講的。lost 是行程裡有、手機裡找不到檔案的照片
 func backupSaved(trips: Int, photos: Int, lost: Int) -> String {
-    let note: String = lost == 0 ? "" : "有 \(lost) 張照片在手機裡找不到，沒有放進去。"
+    let note: String = lost == 0 ? "" : "有 \(lost) 張照片在手機裡找不到，沒放進備份檔。"
     return "備份檔存好了，\(backupSize(trips, photos))。\(note)"
 }

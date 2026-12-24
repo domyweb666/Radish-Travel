@@ -350,11 +350,11 @@ struct TripForm: View {
 
     private var kindHelper: String {
         let now: String = TRIP_KIND[need: store.s.kind]
-        guard let k = value.kind else { return "沒選就照現在的平常的我（\(now)）排。" }
+        guard let k = value.kind else { return "沒選，就照現在的「平常的我」（\(now)）排。" }
         if k == store.s.kind || store.s.kindSettings[k] != nil {
             return "照「\(TRIP_KIND[need: k])」那一套平常的我排。"
         }
-        return "「\(TRIP_KIND[need: k])」還沒設過，先照現在這一套排，之後在「我」的平常的我可以改。"
+        return "「\(TRIP_KIND[need: k])」還沒設過，先照現在這一套排。之後到「我」的「平常的我」可以改。"
     }
 
     private var rangeField: some View {
@@ -474,7 +474,7 @@ struct TripForm: View {
             }
             // 第一趟還沒有「平常的我」，不放這行
             if !(starting && first) {
-                DomyText("只改這一趟，不會動到「平常的我」裡存好的偏好。", .footnote, tone: .secondary)
+                DomyText("只改這一趟，不會動到「平常的我」。", .footnote, tone: .secondary)
             }
         }
     }
@@ -499,7 +499,7 @@ struct TripForm: View {
                 placeholder: value.hasPack ? "例如：明洞某某飯店" : "例如：某某飯店"
             )
             if value.staySpot == nil, let renamed = stayRenamed, renamed == value.stayName {
-                DomyText("名稱改了，之前查到的位置拿掉了。要從新的住處算，點下面的「查它在哪」再查一次。", .footnote, tone: .secondary)
+                DomyText("名稱改了，之前查到的位置拿掉了。要從新的地方算，按下面的「查它在哪」再查一次。", .footnote, tone: .secondary)
                     .accessibilityIdentifier("stay-renamed")
             }
             StayPickRow(value: $value, fallbackBase: fallbackBase, starting: false)
@@ -532,7 +532,7 @@ struct TripForm: View {
                     }
                 }
             }
-            DomyText("會顯示在「我」的我的旅行，這一趟旁邊。照片存在這支手機裡，不會上傳。", .footnote, tone: .secondary)
+            DomyText("會放在「我」的「我的旅行」，這一趟旁邊。照片存在這支手機裡，不會上傳。", .footnote, tone: .secondary)
         }
     }
 }

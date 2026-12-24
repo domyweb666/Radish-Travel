@@ -172,7 +172,7 @@ func tripVisited(_ t: Trip) -> Bool {
 }
 
 /// 有去過的站、說要整趟重排時回的話（旅途中的那一句在 Chat.swift 的 NO_REGEN_ON_TRIP）
-let NO_REGEN_VISITED: String = "這趟已經有去過的站，整趟重排會把去過的紀錄洗掉，所以沒有重排。想改哪一天，到「問 AI 旅程」說哪一段。"
+let NO_REGEN_VISITED: String = "這趟已經有去過的站。整趟重新排，去過的會不見，所以沒有動。想改哪一天，到「問 AI 旅程」說哪一段。"
 
 /// 照現在的設定整趟重排。有去過的站就不動，回講清楚的那一句
 func replanCurrent(_ d: inout AppState) -> String? {
@@ -185,7 +185,7 @@ func replanCurrent(_ d: inout AppState) -> String? {
     if !old.hasPack && sameSpots(old, next) { return ownRegenText(old) }
     let said: ReplanSaid = settleReplan(&d, old, next)
     d.settingsDirty = false
-    return "照新的設定重排了。" + said.kept + said.lost
+    return "照新的設定重新排了。" + said.kept + said.lost
 }
 
 /// 這趟自己那一種旅行的平常的我：這趟是哪一種就拿那一套；舊檔沒記哪一種、或那一套找不到，才是現在這一套
@@ -198,7 +198,7 @@ func tripOwnSettings(_ d: AppState) -> Settings {
 private let RESHUFFLE_TRIES: Int = 6
 
 /// 試了 RESHUFFLE_TRIES 次都跟現在這一版一樣時講的那一句
-let NO_OTHER_PLAN: String = "這個條件排不出別的版本。"
+let NO_OTHER_PLAN: String = "照你選的，排不出別的樣子了。"
 
 /// 剛排好那張卡的「換一版」：同樣的條件洗牌重排一版（replanTrip 的 shuffle）。可以復原。
 /// 條件照這趟自己的（tripOwnSettings）：在「我」換去看別種旅行的那一套，這趟也不會照那一套重排。
@@ -220,7 +220,7 @@ func reshuffleCurrent(_ d: inout AppState) -> String? {
         if marks.isEmpty { continue }
         let after: ReplanSaid = settleReplan(&d, old, next)
         let swapped: Int = marks.values.filter { (m: StopMark) -> Bool in m == .swapped }.count
-        let said: String = swapped > 0 ? "換了 \(swapped) 站，條件一樣。" : "移了 \(marks.count) 站，條件一樣。"
+        let said: String = swapped > 0 ? "換了 \(swapped) 站，你選的沒變。" : "移了 \(marks.count) 站，你選的沒變。"
         return said + after.lost
     }
     return NO_OTHER_PLAN
@@ -585,11 +585,11 @@ func wishLine(_ t: Trip, _ chat: [ChatMsg], _ busy: Bool, canSend: Bool = true) 
         return nil
     case .held:
         if !canSend { return "沒接 AI，你寫的\(q)先存著，行程沒有照它改。" }
-        return "你寫的\(q)還沒有送給 AI，行程沒有照它改。那句在「問 AI 旅程」的輸入框，隨時可以送。"
+        return "你寫的\(q)還沒有送給 AI，行程沒有照它改。它在「問 AI 旅程」打字的地方，隨時可以送。"
     case .removed:
-        return "你寫的\(q)，你從「問 AI 旅程」的輸入框拿掉了，沒有送給 AI，行程沒有照它改。"
+        return "你寫的\(q)，你在「問 AI 旅程」刪掉了。它沒有送給 AI，行程沒有照它改。"
     case .edited:
-        return "你寫的\(q)，你改過字才講，原本那句沒有送給 AI。講的那句在「問 AI 旅程」看得到。"
+        return "你寫的\(q)，你改了字才送出，原本那句沒有送給 AI。改過的那句在「問 AI 旅程」看得到。"
     case .waiting:
         return "你寫的\(q)正在問 AI，還沒有改。"
     case .noReply:
@@ -597,9 +597,9 @@ func wishLine(_ t: Trip, _ chat: [ChatMsg], _ busy: Bool, canSend: Bool = true) 
     case .changed(let local):
         return wishChangeLine(t, chat, local)
     case .asking:
-        return "AI 看了你寫的\(q)，有要你點頭才改的，在「問 AI 旅程」按「套用」才會改。"
+        return "AI 看了你寫的\(q)，有些要你點頭。到「問 AI 旅程」按「就這樣改」才會改。"
     case .agreed:
-        return "AI 看了你寫的\(q)，它提的改動你按了「套用」。"
+        return "AI 看了你寫的\(q)，它想改的，你按了「就這樣改」。"
     case .answered(let local):
         return local ? "你寫的\(q)是手機回的，沒有問 AI，行程沒有改。" : "AI 回了你寫的\(q)，行程沒有改。"
     case .gone:
@@ -939,9 +939,9 @@ private func shareChecked(_ trip: Trip) -> String {
         guard let f = factOf(x.it.id) else { continue }
         if f.status == FactStatus.official { seen += 1 }
     }
-    if seen == 0 { return "蘿蔔旅行排的。這 \(all.count) 站都還沒看過官方頁，" }
-    if seen == all.count { return "蘿蔔旅行排的。這 \(all.count) 站都看過官方頁，" }
-    return "蘿蔔旅行排的。這 \(all.count) 站裡有 \(seen) 站看過官方頁，\(all.count - seen) 站沒有，"
+    if seen == 0 { return "蘿蔔旅行排的。這 \(all.count) 站都還沒看過官網，" }
+    if seen == all.count { return "蘿蔔旅行排的。這 \(all.count) 站都看過官網，" }
+    return "蘿蔔旅行排的。這 \(all.count) 站裡有 \(seen) 站看過官網，\(all.count - seen) 站沒有，"
 }
 
 func shareText(_ trip: Trip) -> String {

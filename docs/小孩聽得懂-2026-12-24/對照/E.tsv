@@ -1,0 +1,140 @@
+ios/Radish/Sheets/AddSheet.swift	Apple 地圖查	Apple 地圖給
+ios/Radish/Sheets/AddSheet.swift	\(from)的位置沒有核對過，加進來之後看一下地圖對不對。	\(from)的位置，還沒查過對不對。加進來後看一下地圖。
+ios/Radish/Sheets/AddSheet.swift	用你貼的連結給的位置	用你貼的連結裡的位置
+ios/Radish/Sheets/AddSheet.swift	排回這趟會先放回原本的時段，放不了才找最空的時段。	排回這趟時，先放回原本的時間。放不了，就放最空的時間。
+ios/Radish/Sheets/AddSheet.swift	現在沒有這趟，還不能加。	現在沒有行程，先開一趟再加。
+ios/Radish/Sheets/AddSheet.swift	位置是 Apple 地圖查的，沒有核對過。\(pack ? "韓文地址" : "地址")沒查到	位置是 Apple 地圖給的，還沒查過對不對。\(pack ? "韓文地址" : "地址")沒查到
+ios/Radish/Sheets/AddSheet.swift	\(f.kr)（Apple 地圖查的，沒有核對過）	\(f.kr)（Apple 地圖給的，還沒查過）
+ios/Radish/Sheets/AddSheet.swift	位置是你貼的連結給的，沒有核對過	位置是你貼的連結給的，還沒查過
+ios/Radish/Sheets/AddSheet.swift	第 \(day) 天它\(closedWord(p.c))（\(why)）。照樣排得進去，排了之後可以移到別天。	第 \(day) 天它\(closedWord(p.c))（\(why)）。還是可以排，之後再移到別天。
+ios/Radish/Sheets/AddSheet.swift	第 \(day) 天\(PART[need: use])它不開（\(why)）。可以換一個時段。	第 \(day) 天\(PART[need: use])它沒開（\(why)）。可以換別的時間。
+ios/Radish/Sheets/AddSheet.swift	查不到「\(hit.title)」在哪。換一筆，或換個寫法再試。	查不到「\(hit.title)」在哪。選別的，或換個寫法再試。
+ios/Radish/Sheets/AddSheet.swift	你自己加的・位置是 app 資料包的	你自己加的・位置是 app 裡的資料
+ios/Radish/Sheets/MapSheet.swift	。有 \(unknown) 段距離不明，沒算進去	。有 \(unknown) 段不知道多遠，沒算進去
+ios/Radish/Sheets/MapSheet.swift	現在沒有這趟。	現在沒有行程。
+ios/Radish/Sheets/MapSheet.swift	時間是手機估的：地鐵照班表，其他照直線距離。出發前用 Naver 查。	時間是手機估的。地鐵照班表算，其他照直線距離算。出發前用 Naver 查。
+ios/Radish/Sheets/MapSheet.swift	時間是手機照直線距離估的，出發前再查一次地圖。	時間是手機照直線距離估的。出發前再查一次地圖。
+ios/Radish/Sheets/MapSheet.swift	請 AI 提一個改法	請 AI 想一個改法
+ios/Radish/Sheets/MapSheet.swift	AI 提的	AI 想的
+ios/Radish/Sheets/MapSheet.swift	只在這天裡換時段，站沒有增減。	只換這天的時間，站沒有多也沒有少。
+ios/Radish/Sheets/MapSheet.swift	行程剛剛變了，這個改法套不上，這天先不動。	行程剛剛變了，這個改法不能用了。這天沒有改。
+ios/Radish/Sheets/MoreSheet.swift	上午和下午對調	上午和下午交換
+ios/Radish/Sheets/MoreSheet.swift	整天跟別天對調	整天跟別天交換
+ios/Radish/Sheets/MoreSheet.swift	傳給旅伴看	傳給別人看
+ios/Radish/Sheets/MoreSheet.swift	第 \(which) 天有已經過了的時段或拔起來的站，上午和下午不能對調	第 \(which) 天有些時間過了，或有站拔起來了，上午和下午不能交換
+ios/Radish/Sheets/MoreSheet.swift	第 \(which) 天上午和下午對調了。	第 \(which) 天上午和下午交換了。
+ios/Radish/Sheets/MoveSheet.swift	移到別的時段	移到別的時間
+ios/Radish/Sheets/MoveSheet.swift	先選一個時段	先選一個時間
+ios/Radish/Sheets/MoveSheet.swift	跟\(mate.n)對調	跟\(mate.n)交換
+ios/Radish/Sheets/MoveSheet.swift	「\(name)」跟「\(mateName)」對調了。	「\(name)」跟「\(mateName)」交換了。
+ios/Radish/Sheets/MoveSheet.swift	「\(name)」跟「\(mateName)」對調了：「\(name)」到第 \(a.s.day) 天\(PART[need: a.s.part])，	「\(name)」跟「\(mateName)」交換了：「\(name)」到第 \(a.s.day) 天\(PART[need: a.s.part])，
+ios/Radish/Sheets/NearbySheet.swift	現在沒有這趟。	現在沒有行程。
+ios/Radish/Sheets/NearbySheet.swift	從\(o.name)算，這趟還沒排的，照距離排	這趟還沒排的，離\(o.name)近的在前面
+ios/Radish/Sheets/NearbySheet.swift	這天的站都拔完了，從最後拔起來的\(o.name)算，這趟還沒排的，照距離排	這天的站都拔完了。這趟還沒排的，離最後拔起來的\(o.name)近的在前面
+ios/Radish/Sheets/NearbySheet.swift	\(head)，從\(o.name)算，這趟還沒排的，照距離排	\(head)。這趟還沒排的，離\(o.name)近的在前面
+ios/Radish/Sheets/NearbySheet.swift	能排的時段它都不開	能排的時間它都沒開
+ios/Radish/Sheets/NearbySheet.swift	能排的時段都過了	能排的時間都過了
+ios/Radish/Sheets/NearbySheet.swift	跟 AI 講條件	叫 AI 幫忙找
+ios/Radish/Sheets/NearbySheet.swift	算不出附近	算不出哪裡近
+ios/Radish/Sheets/NearbySheet.swift	「\(o.name)」沒有位置資料，手機算不出離它多遠。可以跟 AI 講你在哪一帶。	手機不知道「\(o.name)」在哪，算不出離它多遠。可以跟 AI 說你在哪附近。
+ios/Radish/Sheets/NearbySheet.swift	附近沒有還沒排的地方	附近沒有別的可以排
+ios/Radish/Sheets/NearbySheet.swift	離這裡 \(Int(NEARBY_MAX_KM)) 公里內（估），資料包裡的地方都排進這趟了、這天不開，或是你說過不排的。	離這裡 \(Int(NEARBY_MAX_KM)) 公里內（估），app 裡有的地方都排進這趟了，或這天沒開，或你說過不排。
+ios/Radish/Sheets/NearbySheet.swift	須知：\(tip.text)（\(tipSourceLabel(asStop, on: visit))）	注意：\(tip.text)（\(tipSourceLabel(asStop, on: visit))）
+ios/Radish/Sheets/PasteTripSheet.swift	現在沒有這趟，還不能加。	現在沒有行程，先開一趟再加。
+ios/Radish/Sheets/PasteTripSheet.swift	會加進這趟，原本排的不動。站名和時刻會記下來，後面的說明不會，原文自己留一份。	會加進這趟，原本排的不會變。站名和幾點會記下來，後面的說明不會。原本的字請自己留一份。
+ios/Radish/Sheets/PasteTripSheet.swift	這段字裡沒讀到站	這些字裡找不到站
+ios/Radish/Sheets/PasteTripSheet.swift	已經在\(place)，不重複加	已經在\(place)，不會再加
+ios/Radish/Sheets/ReplySheet.swift	這趟的行程：在哪個城市、日期、每天排的站、拔過哪幾站、幾個人、住哪一帶、這趟的調整（例如帶長輩）；旅途中還有今天第幾天、現在幾點	這趟的行程：在哪個城市、日期、每天排的站、拔過哪幾站、幾個人、住哪一帶、這趟有什麼不一樣（例如帶長輩）。旅行的時候，還有今天第幾天、現在幾點
+ios/Radish/Sheets/ReplySheet.swift	平常的我裡的習慣，包括過敏、不吃的、身體上要避開的、住宿偏好、預算、你自己打的那一格	「平常的我」裡的習慣，包括過敏、不吃的、身體上要避開的、喜歡住哪種地方、想花多少錢、你自己打的那一格
+ios/Radish/Sheets/ReplySheet.swift	前面幾句你跟 AI 說的話，最多 8 則	你跟 AI 前面說過的話，最多 8 則
+ios/Radish/Sheets/ReplySheet.swift	請 AI 看某一天的路線時：那天每一站的大概座標、每一段怎麼走	請 AI 看某一天的路線時：那天每一站大概在地圖上的哪裡、每一段怎麼走
+ios/Radish/Sheets/ReplySheet.swift	要你點頭才改	你同意才改
+ios/Radish/Sheets/ReplySheet.swift	已套用	已同意
+ios/Radish/Sheets/ReplySheet.swift	沒套用	沒同意
+ios/Radish/Sheets/ReplySheet.swift	套用	就這樣改
+ios/Radish/Sheets/ReplySheet.swift	行程已經照你選的排好了。按「先不要」行程一樣在，只是你寫的那句不會送。	行程已經照你選的排好了。按「先不要」，行程還在，只是你寫的那句不會送出去。
+ios/Radish/Sheets/ReplySheet.swift	同意並送出	同意，送出
+ios/Radish/Sheets/ReplySheet.swift	同意過的地方不再問。要收回，到「我」的「AI 和資料」，點「送給 AI 的資料」。先不要的話，你講的都留著。	同意過的地方不會再問。想收回，到「我」的「AI 和資料」，點「送給 AI 的資料」。按「先不要」，你講的都還在。
+ios/Radish/Sheets/ReplySheet.swift	看會送出的內容	看會送出什麼
+ios/Radish/Sheets/ReplySheet.swift	沒網路，這句還沒送出去，這趟沒有動。	沒網路，這句還沒送出去。行程沒有變。
+ios/Radish/Sheets/ReplySheet.swift	打的字留在輸入框，連上網路再送。手機做得到的照樣改。	你打的字還在，連上網路再送。手機自己會改的，還是可以改。
+ios/Radish/Sheets/ReplySheet.swift	這趟的 AI 句數用完了。這句沒有送出去，這趟沒有動。	這趟的 AI 句數用完了。這句沒有送出去，行程沒有變。
+ios/Radish/Sheets/ReplySheet.swift	手機做得到的照樣改，打的字留著。	你打的字還在。手機自己會改的，還是可以改。
+ios/Radish/Sheets/ReplySheet.swift	現在沒接 AI，這句沒有送出去，這趟沒有動。	現在沒接 AI，這句沒有送出去。行程沒有變。
+ios/Radish/Sheets/ReplySheet.swift	那句在「問 AI 旅程」的輸入框，隨時可以送。	那句放在「問 AI 旅程」打字的地方，隨時可以送。
+ios/Radish/Sheets/ReplySheet.swift	現在沒接 AI。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。	現在沒接 AI。到「我」的「AI 和資料」填 Claude API 金鑰，就能用 AI。
+ios/Radish/Sheets/ReplySheet.swift	行程先由手機照你選的排好了。AI 正在看這句，回了會列出改了哪些。	手機先照你選的排好了。AI 正在看這句，看完會列出改了哪些。
+ios/Radish/Sheets/ReplySheet.swift	這句沒有收到回覆，這趟沒有動。	這句沒有收到回覆，行程沒有變。
+ios/Radish/Sheets/ReplySheet.swift	行程在，是手機照你選的排的。	行程還在，是手機照你選的排的。
+ios/Radish/Sheets/ShareTripSheet.swift	照片、那一句、花費、訂位、過敏都不會放進去。	照片、你寫的那一句、花費、訂位、過敏，都不會放進去。
+ios/Radish/Sheets/ShareTripSheet.swift	傳給旅伴看	傳給別人看
+ios/Radish/Sheets/ShareTripSheet.swift	一個檔，旅伴用手機或電腦打開就能看	一個檔，別人用手機或電腦打開就能看
+ios/Radish/Sheets/ShareTripSheet.swift	給爸媽看的 A4，每天從新的一頁開始	給爸媽看的 A4 紙，每天換一張新的
+ios/Radish/Sheets/ShareTripSheet.swift	現在沒有這趟，沒有東西可以傳。	現在沒有行程，沒有東西可以傳。
+ios/Radish/Sheets/ShareTripSheet.swift	行程檔沒做成功，等一下再試一次。	行程檔沒做好，等一下再試一次。
+ios/Radish/Sheets/ShareTripSheet.swift	大字版沒做成功，等一下再試一次。	大字版沒做好，等一下再試一次。
+ios/Radish/Sheets/TripSettingsSheet.swift	行程設定改好了，站都沒有動。	行程設定改好了，站都沒有變。
+ios/Radish/Sheets/TripSettingsSheet.swift	行程設定改了，整趟重排了。	行程設定改了，整趟重新排好了。
+ios/Radish/Sheets/TripSettingsSheet.swift	在路上的時段關掉了，\(quoted(moved))放到下次再來了。	有些時間會在路上，不能排站，\(quoted(moved))放到下次再來了。
+ios/Radish/Sheets/TripSettingsSheet.swift	存起來，整趟重排	存起來再重新排
+ios/Radish/Sheets/TripSettingsSheet.swift	存起來，照新住的地方和條件重排	存起來，照新改的重新排
+ios/Radish/Sheets/TripSettingsSheet.swift	存起來，照新住的地方重排	存起來，照新地方重新排
+ios/Radish/Sheets/TripSettingsSheet.swift	存起來，照新的條件重排	存起來，照新選的重新排
+ios/Radish/Sheets/TripSettingsSheet.swift	你改了住哪一帶和這趟有什麼不一樣。只存起來的話排好的站不動：每天的交通照新住的地方重算（估），站還是照原本的條件排的。	你改了住哪一帶，也改了這趟有什麼不一樣。只存起來，排好的站不會動，還是照你原本選的排。每天怎麼走，會照新住的地方再算（估）。
+ios/Radish/Sheets/TripSettingsSheet.swift	你改了住哪一帶。只存起來的話排好的站不動，每天的交通照新住的地方重算（估）。	你改了住哪一帶。只存起來，排好的站不會動。每天怎麼走，會照新住的地方再算（估）。
+ios/Radish/Sheets/TripSettingsSheet.swift	你改了這趟有什麼不一樣。只存起來的話排好的站不動，還是照原本的條件排的。	你改了這趟有什麼不一樣。只存起來，排好的站不會動，還是照你原本選的排。
+ios/Radish/Sheets/TripSettingsSheet.swift	這趟已經有去過的站，不能整趟重排，去過的紀錄會不見。	這趟已經有去過的站，不能整趟重新排，不然記下來的「去過」會不見。
+ios/Radish/Sheets/TripSettingsSheet.swift	要照新的重排也可以，\(keptWords(trip))會留著，其他重新排。存完都可以復原。	也可以照新的重新排。\(keptWords(trip))會留著，其他重新排。存完都可以復原。
+ios/Radish/Sheets/TripSettingsSheet.swift	這趟已經有去過的站。天數現在不能改，改了會整趟重排，去過的紀錄會不見。其他欄位可以改。	這趟已經有去過的站，現在不能改天數。改了會整趟重新排，記下來的「去過」會不見。其他格子可以改。
+ios/Radish/Sheets/TripSettingsSheet.swift	你改了天數。存了會整趟重排，\(keptWords(trip))會留著，放不下的放到下次再來。存完可以復原。	你改了天數。存了會整趟重新排。\(keptWords(trip))會留著，放不下的放到下次再來。存完可以復原。
+ios/Radish/Sheets/TripSettingsSheet.swift	你改了到離時間。只存起來的話，只動第一天和最後一天哪幾個時段在路上，排好的站都不動。	你改了到和離開的時間。存起來，只會改第一天和最後一天哪些時間在路上。排好的站都不會動。
+ios/Radish/Sheets/TripSettingsSheet.swift	你改了到離時間。只存起來的話，第一天、最後一天新變成在路上的時段會關掉，排在那裡的\(quoted(moved))會放到下次再來，其他站不動。存完可以復原。	你改了到和離開的時間。只存起來，第一天、最後一天有些時間會變成在路上，不能排站。排在那裡的\(quoted(moved))會放到下次再來，其他站不動。存完可以復原。
+ios/Radish/App/AppStore.swift	金鑰沒有存成功，等一下再試一次。	金鑰沒存好，等一下再試一次。
+ios/Radish/App/AppStore.swift	連線沒有存成功，等一下再試一次。	連線沒存好，等一下再試一次。
+ios/Radish/App/AppStore.swift	上次存的資料讀不出來，已經另外留一份沒有刪。現在先從空白開始。	上次存的打不開。我另外留了一份，沒有刪。現在先從空白開始。
+ios/Radish/App/AppStore.swift	這一步沒有存成功，手機的空間可能滿了。	這一步沒存好，手機可能沒空間了。清出一點空間再試。
+ios/Radish/App/AppStore.swift	剛剛沒網路，這句沒有再送出去，還在對話裡。連上網路再按一次。	剛剛沒網路，這句沒有送出去，還在對話裡。連上網路再按一次。
+ios/Radish/App/AppStore.swift	這趟的 AI 句數用完了，這句沒有再送出去，還在對話裡。	這趟的 AI 句數用完了。這句沒有送出去，還在對話裡。
+ios/Radish/App/AppStore.swift	現在沒接 AI，這句沒有再送出去，還在對話裡。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。	現在沒接 AI，這句沒有送出去，還在對話裡。到「我」的「AI 和資料」填 Claude API 金鑰，就能用 AI。
+ios/Radish/App/AppStore.swift	行程排好了。上一句還在等回覆，你寫的那句還沒有送給 AI。那句在「問 AI 旅程」的輸入框，隨時可以送。	行程排好了。上一句還在等回覆，你寫的那句還沒有送給 AI。那句放在「問 AI 旅程」打字的地方，隨時可以送。
+ios/Radish/App/AppStore.swift	上午下午對調	上午下午交換
+ios/Radish/App/AppStore.swift	現在沒接 AI，這句還沒有送出去，字留著。	現在沒接 AI，這句還沒有送出去。你打的字還在。
+ios/Radish/App/AppStore.swift	要接上 AI 才能看圖。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。	要接上 AI 才能看圖。到「我」的「AI 和資料」填 Claude API 金鑰，就能用 AI。
+ios/Radish/App/AppStore.swift	連電腦的 Claude CLI 看不到圖。填 Claude API 金鑰，或用蘿蔔旅行伺服器，才能問圖。	電腦的 Claude CLI 看不到圖。想問圖，要填 Claude API 金鑰，或用蘿蔔旅行的伺服器。
+ios/Radish/App/AppStore.swift	行程排好了。你寫的那句沒有送給 AI。那句在「問 AI 旅程」的輸入框，隨時可以送。	行程排好了。你寫的那句沒有送給 AI。那句放在「問 AI 旅程」打字的地方，隨時可以送。
+ios/Radish/App/AppStore.swift	整趟重排了	整趟重新排好了
+ios/Radish/App/AppStore.swift	整趟照現在的設定重排了	整趟照現在的設定重新排好了
+ios/Radish/App/AppStore.swift	「\(name)」的那句有回覆了，改動沒有套上去。	「\(name)」的那句有回覆了，但行程沒有改。
+ios/Radish/App/AppStore.swift	「\(name)」的那句有回覆了，切回去看得到。	「\(name)」的那句有回覆了，換回那趟就看得到。
+ios/Radish/App/AppStore.swift	之後改行程會照這個排。想整趟照這個重排，說「重排」。	之後改行程會照這個排。想整趟都照這個重新排，就說「重排」。
+ios/Radish/App/WhatsNew.swift	開一趟可以選首爾以外的城市。那裡還沒有整理好的資料，會從空白開始，站由你自己加。	開一趟可以選首爾以外的城市。那裡還沒有整理好的資料，所以從空白開始，你自己加站。
+ios/Radish/App/WhatsNew.swift	每段路照首爾地鐵班表算，寫得出搭哪條線、幾站、大概多久。點「怎麼搭」看在哪轉車。	每段路都照首爾地鐵的班表算。看得到搭哪條線、坐幾站、大概多久。點「怎麼搭」，看在哪裡轉車。
+ios/Radish/App/WhatsNew.swift	自己加一站可以直接貼 Google、Naver、Kakao、Apple 地圖的連結。	自己加一站時，可以貼 Google、Naver、Kakao、Apple 地圖的連結。
+ios/Radish/App/WhatsNew.swift	住的地方可以查位置，每天的頭尾就從那裡算。	可以查住的地方在哪。每天從那裡出發、回到那裡，路都會算進去。
+ios/Radish/App/WhatsNew.swift	「更多」可以貼上別處排好的行程，看過分得對不對再排進這趟。	「更多」可以貼上別處排好的行程。先看分得對不對，再排進這趟。
+ios/Radish/App/WhatsNew.swift	不想被換掉的站，打開「重排時不要動它」。也可以只重排一天。	不想被換掉的站，打開「重新排時不動它」。也可以只重新排一天。
+ios/Radish/App/WhatsNew.swift	「傳給旅伴看」可以傳整份行程檔，也可以做成大字版 PDF 印給爸媽看。住的地方預設不放。	「傳給別人看」可以傳整份行程，也可以做成大字版 PDF 印給爸媽看。住的地方不會放，要放再自己打開。
+ios/Radish/App/WhatsNew.swift	備份可以存成一個檔，照片也在裡面，換手機時選那個檔放回來。	備份可以存成一個檔，照片也在裡面。換手機時，選那個檔就能放回來。
+ios/Radish/App/WhatsNew.swift	一站頁多了幾號出口、有沒有電梯，晚上會提醒地鐵末班。下雨那天，更多裡可以換成室內的站。	點開一站，看得到幾號出口、有沒有電梯。晚上會提醒地鐵最後一班。下雨那天，「更多」裡可以換成室內的站。
+ios/Radish/App/WhatsNew.swift	按「換一版」會標出換了哪幾站。請 AI 改行程，改到的站也會標「剛改」。	按「換一版」，會標出換了哪幾站。請 AI 改行程，改過的站也會標「剛改」。
+ios/Radish/App/WhatsNew.swift	「檢查這趟」多了一個行李箱，訂好的、打勾的都會放進去。	「檢查這趟」多了一個行李箱。訂好的、打勾的都會放進去。
+ios/Radish/App/WhatsNew.swift	行李和要辦的事，每一趟各自打勾。打了勾的，用得到的那天今日會列出來。	行李和要辦的事，每一趟分開打勾。打了勾的，用得到的那天，「今日」會列出來。
+ios/Radish/App/WhatsNew.swift	旅途中，今日會把今天的站排成一條路，去過的一眼看得到。	旅行的時候，「今日」會把今天的站排成一條路，看得到去過哪幾站。
+ios/Radish/App/WhatsNew.swift	走完一趟收起來，可以看這趟的回顧。去過的地方，地圖上會有一顆蘿蔔。	走完一趟，收起來就能回頭看這趟去了哪裡。去過的地方，地圖上會有一顆蘿蔔。
+ios/Radish/App/WhatsNew.swift	「我」多了「支援對話」，有問題或想法可以直接寫給多米，也能附一張截圖。	「我」多了「支援對話」。有問題或想法，可以直接寫給多米，也能放一張截圖。
+ios/Radish/App/WhatsNew.swift	App Store 有新版本時會提醒你一次，到「我」可以關掉。	有新版本時會提醒你一次。不想看，到「我」可以關掉。
+ios/Radish/IO/BackupIO.swift	沒有換成功，手機的空間可能滿了。現在的行程沒有動到。	沒有換成功，手機可能沒空間了。現在的行程還在，沒有變。
+ios/Radish/IO/BackupIO.swift	照片太多，一個檔放不下，沒有存。	照片太多，一個檔放不下，沒有存。手機裡的都還在。
+ios/Radish/IO/BackupIO.swift	備份檔沒有存成功，等一下再試一次。	備份檔沒存好，等一下再試一次。
+ios/Radish/IO/BackupIO.swift	備份檔沒有存成功，手機的空間可能滿了。	備份檔沒存好，手機可能沒空間了。清出一點空間再試。
+ios/Radish/IO/BackupIO.swift	這個檔打不開，沒有動到手機裡的行程。	這個檔打不開。手機裡的行程還在，沒有變。
+ios/Radish/IO/BackupIO.swift	這個檔太大，讀不進來。	這個檔太大，打不開。行程沒有變。
+ios/Radish/IO/BackupIO.swift	這份是比較新的版本存的，先更新 app 再換。	這份是比較新的 app 存的。先更新 app 再換。行程沒有變。
+ios/Radish/IO/BackupIO.swift	這個備份檔壞了或沒有存完整，沒有動到手機裡的行程。	這個備份檔壞了，或沒有存完。手機裡的行程還在，沒有變。
+ios/Radish/IO/BackupIO.swift	這個檔不是蘿蔔旅行的備份，沒有動到手機裡的行程。	這個檔不是蘿蔔旅行的備份。手機裡的行程還在，沒有變。
+ios/Radish/Kit/DomyRows.swift	點兩下更改	點兩下可以改
+ios/Packages/UpdateNotice/Sources/UpdateNotice/UpdateNoticeConfig.swift	產品更新	更新提醒
+ios/Packages/UpdateNotice/Sources/UpdateNotice/UpdateNoticeConfig.swift	前往 App Store	去 App Store
+ios/project.yml	打開地圖按「我在哪」的時候，用來在地圖上標出你的位置。	你在地圖按「我在哪」時，用來在地圖上標出你在哪裡。
+ios/project.yml	掃電腦上的 QR code，連到你自己電腦的 Claude CLI。只在你按「掃 QR code」時用。	你按「掃 QR code」時才會用。掃電腦上的 QR code，連到你自己電腦裡的 Claude CLI。
+ios/project.yml	連到同一個 Wi-Fi 裡你自己的電腦，用那台電腦的 Claude CLI 回答。	連到你自己的電腦，讓電腦裡的 Claude CLI 回答你。手機和電腦要在同一個 Wi-Fi。

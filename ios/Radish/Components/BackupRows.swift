@@ -116,7 +116,7 @@ struct BackupRows: View {
             }
         case .failure(let error):
             if !cancelled(error) {
-                store.say("備份檔沒有存成功，換個地方再存一次。")
+                store.say("備份檔沒存好。換個地方再存一次。")
             }
         }
         made = nil
@@ -198,7 +198,7 @@ struct BackupRows: View {
     private func back() {
         guard busy == .none else { return }
         guard let old = BackupIO.readKept() else {
-            store.say("留著的那份讀不出來，沒有動到現在的行程。")
+            store.say("留著的那份打不開。現在的行程沒有動到。")
             return
         }
         busy = .back
@@ -219,7 +219,7 @@ private struct BackupConfirmSheet: View {
         SheetScaffold("換成這一份？", onClose: { leave() }) {
             DomyText(backupAsk(made: pick.made, trips: backupCounts(pick.state).trips, photos: pick.photos.count), .body)
                 .accessibilityIdentifier("backup-confirm-text")
-            DomyText("換掉之前會先把現在的留一份，之後可以換回來。", .footnote, tone: .secondary)
+            DomyText("換之前，會先把現在的留一份。之後可以換回來。", .footnote, tone: .secondary)
             DomyButton(busy ? "正在換…" : "換成這一份", disabled: busy, fullWidth: true) {
                 go()
             }

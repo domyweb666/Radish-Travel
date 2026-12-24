@@ -134,8 +134,8 @@ struct TripSettingsSheet: View {
                 let after: ReplanSaid = settleReplan(&d, trip, made)
                 d.settingsDirty = false
                 // 沒資料的城市：站都在原位就不說重排了
-                if !trip.hasPack && sameSpots(trip, made) { return "行程設定改好了，站都沒有動。" + after.lost }
-                return "行程設定改了，整趟重排了。" + after.kept + after.lost
+                if !trip.hasPack && sameSpots(trip, made) { return "行程設定改好了，站都沒有變。" + after.lost }
+                return "行程設定改了，整趟重新排好了。" + after.kept + after.lost
             }
             let before: Trip = trip
             let ends: Bool = arrive != trip.arrive || leave != trip.leave
@@ -155,7 +155,7 @@ struct TripSettingsSheet: View {
                 let moved: [String] = reslotEnds(&trip, &seeds, arrive: arrive, leave: leave, now: at)
                 d.seeds = seeds
                 if !moved.isEmpty {
-                    said += "在路上的時段關掉了，\(quoted(moved))放到下次再來了。"
+                    said += "有些時間會在路上，不能排站，\(quoted(moved))放到下次再來了。"
                 }
             }
             // 去的日期變了的，「訂好了」的勾不能照舊算數
@@ -204,7 +204,7 @@ struct TripSettingsSheet: View {
                 chooseButtons(form, trip, off: !missing.isEmpty, movedAny: !moved.isEmpty, visited: visited)
             } else {
                 DomyButton(
-                    regen && !blocked ? "存起來，整趟重排" : "存起來",
+                    regen && !blocked ? "存起來再重新排" : "存起來",
                     disabled: !missing.isEmpty || blocked,
                     fullWidth: true
                 ) {
@@ -252,8 +252,8 @@ struct TripSettingsSheet: View {
     private func regenTitle(_ form: TripFormValue, _ trip: Trip) -> String {
         let base: Bool = baseChanged(form, trip)
         let tweaks: Bool = tweaksChanged(form, trip)
-        if base && tweaks { return "存起來，照新住的地方和條件重排" }
-        return base ? "存起來，照新住的地方重排" : "存起來，照新的條件重排"
+        if base && tweaks { return "存起來，照新改的重新排" }
+        return base ? "存起來，照新地方重新排" : "存起來，照新選的重新排"
     }
 
     /// 整趟重排留著哪些站，跟 dayHeld（RadishCore/ReplanDay.swift）同一套
@@ -269,16 +269,16 @@ struct TripSettingsSheet: View {
         let tweaks: Bool = tweaksChanged(form, trip)
         var out: String = ""
         if base && tweaks {
-            out = "你改了住哪一帶和這趟有什麼不一樣。只存起來的話排好的站不動：每天的交通照新住的地方重算（估），站還是照原本的條件排的。"
+            out = "你改了住哪一帶，也改了這趟有什麼不一樣。只存起來，排好的站不會動，還是照你原本選的排。每天怎麼走，會照新住的地方再算（估）。"
         } else if base {
-            out = "你改了住哪一帶。只存起來的話排好的站不動，每天的交通照新住的地方重算（估）。"
+            out = "你改了住哪一帶。只存起來，排好的站不會動。每天怎麼走，會照新住的地方再算（估）。"
         } else {
-            out = "你改了這趟有什麼不一樣。只存起來的話排好的站不動，還是照原本的條件排的。"
+            out = "你改了這趟有什麼不一樣。只存起來，排好的站不會動，還是照你原本選的排。"
         }
         if visited {
-            return out + "這趟已經有去過的站，不能整趟重排，去過的紀錄會不見。"
+            return out + "這趟已經有去過的站，不能整趟重新排，不然記下來的「去過」會不見。"
         }
-        return out + "要照新的重排也可以，\(keptWords(trip))會留著，其他重新排。存完都可以復原。"
+        return out + "也可以照新的重新排。\(keptWords(trip))會留著，其他重新排。存完都可以復原。"
     }
 
     @ViewBuilder
@@ -286,10 +286,10 @@ struct TripSettingsSheet: View {
         let regen: Bool = daysChanged(form, trip)
         let visited: Bool = hasVisited(trip)
         if regen && visited {
-            Banner("這趟已經有去過的站。天數現在不能改，改了會整趟重排，去過的紀錄會不見。其他欄位可以改。")
+            Banner("這趟已經有去過的站，現在不能改天數。改了會整趟重新排，記下來的「去過」會不見。其他格子可以改。")
                 .accessibilityIdentifier("settings-blocked")
         } else if regen {
-            Banner("你改了天數。存了會整趟重排，\(keptWords(trip))會留著，放不下的放到下次再來。存完可以復原。")
+            Banner("你改了天數。存了會整趟重新排。\(keptWords(trip))會留著，放不下的放到下次再來。存完可以復原。")
                 .accessibilityIdentifier("settings-regen")
         } else {
             if endsChanged(form, trip) {
@@ -306,8 +306,8 @@ struct TripSettingsSheet: View {
     /// 改了到離時間、不重排的話會怎樣
     private func endsText(_ moved: [String]) -> String {
         if moved.isEmpty {
-            return "你改了到離時間。只存起來的話，只動第一天和最後一天哪幾個時段在路上，排好的站都不動。"
+            return "你改了到和離開的時間。存起來，只會改第一天和最後一天哪些時間在路上。排好的站都不會動。"
         }
-        return "你改了到離時間。只存起來的話，第一天、最後一天新變成在路上的時段會關掉，排在那裡的\(quoted(moved))會放到下次再來，其他站不動。存完可以復原。"
+        return "你改了到和離開的時間。只存起來，第一天、最後一天有些時間會變成在路上，不能排站。排在那裡的\(quoted(moved))會放到下次再來，其他站不動。存完可以復原。"
     }
 }

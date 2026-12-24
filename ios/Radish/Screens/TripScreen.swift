@@ -221,7 +221,7 @@ struct TripScreen: View {
                 }
             }
             if store.phase == Phase.done {
-                DomyText("有去過但沒按到的，點那一站可以補。", .footnote, tone: .secondary)
+                DomyText("去過但忘了按的，點那一站可以補。", .footnote, tone: .secondary)
             }
             if d < trip.days {
                 TripNextDayRow(trip: trip, day: d) {
@@ -297,7 +297,7 @@ struct TripScreen: View {
         if dirty && tripVisited(trip) {
             // 有去過的站不整趟重排，跟行程設定一樣擋
             Banner(
-                "「平常的我」改過了。這趟有去過的站，不整趟重排；想改哪一天，到「問 AI 旅程」說。",
+                "「平常的我」改過了。這趟有去過的站，不會整趟重新排。想改哪一天，到「問 AI 旅程」說。",
                 actionTitle: "知道了"
             ) {
                 store.mutate { (d: inout AppState) -> Void in
@@ -305,7 +305,7 @@ struct TripScreen: View {
                 }
             }
         } else if dirty {
-            Banner("「平常的我」改過了，這趟還是照舊的排。", actionTitle: "照新的設定重排") {
+            Banner("「平常的我」改過了，這趟還是照舊的排。", actionTitle: "照新的重新排") {
                 replan()
             }
         }

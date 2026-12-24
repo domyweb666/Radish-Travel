@@ -105,10 +105,10 @@ private func cardStep(_ start: String, _ today: String, _ c: SeoulChecked) -> Pr
     if cardMode(start, c) == .retry {
         let day: String = open ? "現在" : stepDay(from, today)
         return PrepStep(
-            id: CARD_ID, title: "填電子入境卡", when: "\(day)再試線上填，還不能填就填紙本", on: open ? today : from)
+            id: CARD_ID, title: "填電子入境卡", when: "\(day)再上網試一次，還不能填就填紙的", on: open ? today : from)
     }
     if open {
-        return PrepStep(id: CARD_ID, title: "填電子入境卡", when: "現在可以填，抵達前填好", on: today)
+        return PrepStep(id: CARD_ID, title: "填電子入境卡", when: "現在可以填，到之前填好", on: today)
     }
     return PrepStep(id: CARD_ID, title: "填電子入境卡", when: "\(stepDay(from, today))填就來得及", on: from)
 }
@@ -119,10 +119,10 @@ private func checkTitle(_ r: CheckItem) -> String {
     switch r.id {
     case "c1": return "填電子入境卡"
     case "c2": return "查 K-ETA 要不要辦"
-    case "c3": return "看一下護照到期日"
+    case "c3": return "看護照哪天到期"
     case "c4": return "帶轉接頭"
     case "c5": return "買好 eSIM 或網卡"
-    case "c6": return "保好旅遊險"
+    case "c6": return "買好旅遊險"
     case "c7": return "換一點韓元"
     case "c8": return "準備交通卡"
     case "c9": return "帶行動電源和暖暖包"
@@ -173,12 +173,12 @@ func cardDueLine(
     let end: String = cardPauseEnd(c) ?? ""
     switch cardMode(trip.start, c) {
     case .paper:
-        return "電子入境卡官網公告維護到 \(end)，在機上或抵達後填紙本就好。"
+        return "電子入境卡的官網說要修到 \(end)。在飛機上或到了之後，填紙的就好。"
     case .retry:
         if checks[CARD_ID] == true { return nil }
-        return "電子入境卡 \(end)後再試線上填，還不能填就在機上或抵達後填紙本。"
+        return "電子入境卡 \(end)後再上網試一次。還不能填，就在飛機上或到了之後填紙的。"
     case .online:
-        return checks[CARD_ID] == true ? nil : "電子入境卡還沒打勾，抵達前要線上填好。"
+        return checks[CARD_ID] == true ? nil : "電子入境卡還沒打勾，到之前要上網填好。"
     }
 }
 
@@ -196,7 +196,7 @@ struct ReadyItem: Identifiable, Equatable, Sendable {
 /// 抵達那天用得到的，照用到的先後
 private let ARRIVAL_USES: [(id: String, use: String)] = [
     (id: CARD_ID, use: "入境時要用"),
-    (id: "c5", use: "落地後上網用"),
+    (id: "c5", use: "下飛機上網用"),
     (id: "c7", use: "第一天付交通費"),
     (id: "c8", use: "搭公車、地鐵用"),
 ]
@@ -237,7 +237,7 @@ func homeBagLine(
         .map { (x: SuitcaseItem) -> String in x.name }
     var line: String = names.isEmpty ? "" : "收行李時看一眼：\(names.joined(separator: "、"))。"
     if packed.contains(where: { (x: SuitcaseItem) -> Bool in x.id == POWER_BANK_ID }) {
-        line += "行動電源要手提，不能託運。"
+        line += "行動電源要隨身帶，不能放大行李箱。"
     }
     return line.isEmpty ? nil : line
 }

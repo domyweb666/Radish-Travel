@@ -17,11 +17,11 @@ struct KindWords: Hashable {
 
 /// 照這一站是哪一種：看的地方才講休館，吃的和咖啡不講票價、入場。跟 RadishCore 的 closedWord 同一套
 func kindWords(_ c: Cat) -> KindWords {
-    let hall: Bool = closedWord(c) == "休館"
+    let hall: Bool = c == .sight || c == .art
     let food: Bool = c == .eat || c == .cafe
     return KindWords(
-        off: hall ? "休館" : "公休", shut: hall ? "休館" : "不開",
-        price: food ? "價錢" : "票價", last: food ? "最後點餐" : "最後入場")
+        off: "休息", shut: hall ? "沒開" : "不開",
+        price: food ? "價錢" : "門票", last: food ? "最晚點餐" : "最晚進去")
 }
 
 /* ---------- 那天開不開 ---------- */
@@ -139,7 +139,7 @@ struct DayShutBanner: View {
 
     private func actionTitle(_ x: DayShut, _ count: Int) -> String {
         if x.shut.gone { return count == 1 ? "看這一站" : "看\(x.it.n)" }
-        return count == 1 ? "移到別的時段" : "先移\(x.it.n)"
+        return count == 1 ? "移到別的時間" : "先移\(x.it.n)"
     }
 
     private func act(_ x: DayShut) {
@@ -181,8 +181,8 @@ func uncheckedStops(_ trip: Trip) -> [Found] {
 func uncheckedLine(_ trip: Trip) -> String? {
     let list: [Found] = uncheckedStops(trip)
     if list.isEmpty { return nil }
-    if list.count == 1, let one = list.first { return "第 \(one.s.day) 天「\(one.it.n)」的營業時間還沒核對，要自己查。" }
-    return "這趟有 \(list.count) 站的營業時間還沒核對，要自己查。"
+    if list.count == 1, let one = list.first { return "第 \(one.s.day) 天「\(one.it.n)」幾點開還沒查過，要自己查。" }
+    return "這趟有 \(list.count) 站幾點開還沒查過，要自己查。"
 }
 
 /// 按天的須知下面那行：這幾站的須知核對到哪裡。on 是那一天。都沒有須知就沒有這行。
@@ -198,9 +198,9 @@ func tipsFooter(_ stops: [Stop], on: String) -> String? {
         if tip.status == FactStatus.second { second += 1 }
     }
     if total == 0 { return nil }
-    if unsure > 0 { return "標未核對的，去之前再查一下。" }
-    if second > 0 { return "有 \(second) 站的須知是二手資料，去之前再查一下。" }
-    return "這幾站的須知都看過官方頁。"
+    if unsure > 0 { return "寫「還沒查過」的，去之前再查一下。" }
+    if second > 0 { return "有 \(second) 站的須知是別的網站寫的，去之前再查一下。" }
+    return "這幾站的須知都看過官網。"
 }
 
 /* ---------- 一站頁：開放、怎麼訂、來源 ---------- */
@@ -228,7 +228,7 @@ func openLines(_ f: PlaceFact?, _ c: Cat, _ shut: StopShut?) -> [FactLine] {
     guard let f else { return out }
     let words: KindWords = kindWords(c)
     addLine(&out, words.off, closedText(f))
-    addLine(&out, "開放時間", f.hours)
+    addLine(&out, "開門時間", f.hours)
     let last: String = f.last ?? ""
     addLine(&out, lastLabel(last, words), last)
     return out
@@ -236,12 +236,12 @@ func openLines(_ f: PlaceFact?, _ c: Cat, _ shut: StopShut?) -> [FactLine] {
 
 /// 最後時間那一列的小標，照寫的內容：講的不是幾點前要進去、幾點前要點餐，就不掛「最後入場」「最後點餐」
 private func lastLabel(_ text: String, _ words: KindWords) -> String {
-    if text.contains("末班") { return "末班" }
+    if text.contains("末班") { return "最後一班" }
     let marks: [String] = ["入場", "進場", "末場", "關門", "閉館", "閉園", "點餐", "點到"]
     for mark in marks {
         if text.contains(mark) { return words.last }
     }
-    return text.contains("賣") || text.contains("售票") ? "售票" : "最後時間"
+    return text.contains("賣") || text.contains("售票") ? "賣票" : "最晚時間"
 }
 
 /// 上面那組底下不用再補一句「營業時間自己查」：有「開放」那組的、歇業了的
@@ -294,7 +294,7 @@ private func saleRuleText(_ b: BookInfo) -> String? {
 private func decideText(_ b: BookInfo, _ visit: String?, _ today: String) -> String? {
     if let visit {
         guard let on = bookDecide(b, visit) else { return nil }
-        let tail: String = on >= today ? "，到這天還能免費取消" : "，免費取消的期限過了"
+        let tail: String = on >= today ? "，到這天還能免費取消" : "，已經不能免費取消了"
         return fmtDayFar(on, today: today) + tail
     }
     guard let days = b.decideDays, days >= 0 else { return nil }
@@ -326,10 +326,10 @@ func bookMoreLines(_ book: BookInfo?, _ visit: String?, _ today: String, foreign
     var out: [FactLine] = []
     guard let b = book else { return out }
     if foreigner {
-        addLine(&out, "外國人訂不訂得到", b.foreigner)
+        addLine(&out, "外國人能不能訂", b.foreigner)
     }
     addLine(&out, "最晚哪天決定", decideText(b, visit, today))
-    addLine(&out, "取消規則", b.cancel)
+    addLine(&out, "怎麼取消", b.cancel)
     return out
 }
 
@@ -369,7 +369,7 @@ func stopCheckedText(_ it: Stop) -> String? {
     if it.mine == true || it.ai == true { return nil }
     let been: Bool = it.status == .pulled
     guard let f = factOf(it.id), f.status != FactStatus.none else {
-        return been ? "資料還沒核對" : "資料還沒核對，去之前自己查"
+        return been ? "資料還沒查過" : "資料還沒查過，去之前自己查"
     }
     if f.status == FactStatus.official { return "資料" + factLabel(f) }
     return been ? factLabel(f) : factLabel(f) + "，去之前再查一下"
@@ -406,7 +406,7 @@ struct StopFactBlocks: View {
     var body: some View {
         if !lines.isEmpty {
             // 核對到哪裡在最上面講過一次了（StopCheckedLine），這裡不再寫「二手資料」
-            DomySection("開放") {
+            DomySection("開門") {
                 ForEach(lines) { (line: FactLine) in
                     StopInfoRow(label: line.label, text: line.text)
                 }
@@ -559,7 +559,7 @@ struct StopOpenCard: View {
         if stayText != nil || today != nil || !lines.isEmpty {
             DomySection {
                 if let stayText {
-                    StopInfoRow(label: "建議停留", text: stayText)
+                    StopInfoRow(label: "待多久", text: stayText)
                         .accessibilityIdentifier("stop-stay")
                 }
                 if let today {
@@ -607,7 +607,7 @@ struct StopOpenCard: View {
         }
         .buttonStyle(RowPressStyle())
         .padding(.horizontal, -T.Space.s4)
-        .accessibilityLabel(year ? "收起全年的開放時間" : "看全年的開放時間")
+        .accessibilityLabel(year ? "收起全年的開門時間" : "看全年的開門時間")
         .accessibilityIdentifier("stop-open-year")
         if year {
             ForEach(lines) { (line: FactLine) in
@@ -695,7 +695,7 @@ struct StopBookCard: View {
                 CallRow(label: "打電話訂", number: phone, identifier: "stop-book-call")
             }
             if let foreigner = b.foreigner, !foreigner.isEmpty {
-                StopInfoRow(label: "外國人訂不訂得到", text: foreigner)
+                StopInfoRow(label: "外國人能不能訂", text: foreigner)
             }
             if let url {
                 StopBookLink(title: "打開\(words.page)", url: url)
@@ -753,11 +753,11 @@ private struct StopSourcePane: View {
         let label: String = factLabel(fact)
         switch fact.status {
         case FactStatus.official:
-            return "\(label)。時間和票價會變，去之前再看一次。"
+            return "\(label)。時間和價錢會變，去之前再看一次。"
         case FactStatus.second:
-            return "\(label)，不是官方頁寫的，去之前再查一下。"
+            return "\(label)，不是官網寫的。去之前再查一下。"
         case FactStatus.none:
-            return "還沒核對，去之前自己查一下。"
+            return "還沒查過，去之前自己查一下。"
         }
     }
 

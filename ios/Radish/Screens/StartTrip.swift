@@ -19,8 +19,8 @@ private struct LeanInfo {
 }
 
 private let LEAN: [Lean: LeanInfo] = [
-    .street: LeanInfo(label: "市場和路邊小吃為主", food: [.street: 3, .local: 2, .famous: 0, .fine: 0]),
-    .local: LeanInfo(label: "在地人常去的小館為主", food: [.street: 1, .local: 3, .famous: 1, .fine: 0]),
+    .street: LeanInfo(label: "多吃市場和路邊小吃", food: [.street: 3, .local: 2, .famous: 0, .fine: 0]),
+    .local: LeanInfo(label: "多吃當地人常去的小店", food: [.street: 1, .local: 3, .famous: 1, .fine: 0]),
     .famous: LeanInfo(label: "排隊名店也想吃", food: [.street: 1, .local: 2, .famous: 3, .fine: 1]),
     .mix: LeanInfo(label: "都來一點", food: [.street: 2, .local: 2, .famous: 2, .fine: 1]),
 ]
@@ -439,7 +439,7 @@ struct StartTrip: View {
     }
 
     private var leanGroup: some View {
-        PrefGroup("吃的方面，比較偏哪一種") {
+        PrefGroup("吃的，你比較喜歡哪一種") {
             ChipRow {
                 ForEach(LEANS, id: \.self) { (k: Lean) in
                     Chip(LEAN[need: k].label, selected: shownLean == k, onSurface: true) {
@@ -484,7 +484,7 @@ struct StartTrip: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle())
-                .accessibilityHint("點了捲到還沒填的那一格")
+                .accessibilityHint("點了會跳到還沒填的那一格")
                 .accessibilityIdentifier("start-missing")
             }
             DomyButton(pack ? "幫我排" : "開一趟", disabled: !lack.isEmpty, fullWidth: true) {

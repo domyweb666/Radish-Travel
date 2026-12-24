@@ -142,7 +142,7 @@ struct PlannedCard: View {
     }
 
     private var dropButton: some View {
-        DomyButton("回去改條件", variant: .plain, size: .compact) {
+        DomyButton("回去重選", variant: .plain, size: .compact) {
             drop()
         }
         .accessibilityIdentifier("planned-drop")

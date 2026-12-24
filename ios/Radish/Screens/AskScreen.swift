@@ -254,7 +254,7 @@ struct AskScreen: View {
 
     /// 最上面一行小字，只在對話是空的時候出現。接了 AI 只講它不知道什麼；還沒接就講下面是手機聽得懂的
     private func intro(_ hasCards: Bool) -> some View {
-        let remote: String = "AI 不知道當天的營業時間和票價。"
+        let remote: String = "AI 不知道當天幾點開、幾點關、票價多少。"
         let local: String = hasCards ? "沒接 AI，手機聽得懂這幾句。" : "沒接 AI，手機只聽得懂幾種說法。"
         return TalkNote(text: store.aiOn ? remote : local)
     }
@@ -262,7 +262,7 @@ struct AskScreen: View {
     /// 沒接 AI 時最下面那張淡橘卡：想問別的要先接 AI，按鈕直接開金鑰頁
     private var keyCard: some View {
         Card(tone: .tint) {
-            DomyText("想問別的，像雨天備案，要先接上 AI。", .subheadline)
+            DomyText("想問別的，像下雨怎麼改，要先接上 AI。", .subheadline)
             DomyButton("填 Claude API 金鑰", variant: .secondary, size: .compact) {
                 editing = .claude
             }
@@ -293,7 +293,7 @@ struct AskScreen: View {
         if let code = m.failed {
             let fail: TalkFail = talkFailOf(code)
             VStack(alignment: .trailing, spacing: T.Space.s1) {
-                DomyText("這句沒有收到回覆，這趟沒有動。", .footnote, tone: .secondary, align: .trailing)
+                DomyText("這句沒有收到回答，行程沒有動。", .footnote, tone: .secondary, align: .trailing)
                 if let why = talkFailWhy(fail, bridge: store.aiDest?.kind == AIKind.bridge) {
                     DomyText(why, .footnote, tone: .secondary, align: .trailing)
                         .accessibilityIdentifier("chat-fail-why-\(index)")

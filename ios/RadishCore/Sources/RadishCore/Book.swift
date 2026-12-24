@@ -226,9 +226,9 @@ struct BookWords: Hashable, Sendable {
 
 func bookWords(_ c: Cat) -> BookWords {
     if c == .eat || c == .cafe {
-        return BookWords(open: "開放訂位", opened: "已經可以訂位", page: "訂位頁", time: "開放訂位時間")
+        return BookWords(open: "開始訂位", opened: "可以訂位了", page: "訂位頁", time: "哪天能訂")
     }
-    return BookWords(open: "開賣", opened: "已經開賣", page: "訂票頁", time: "開賣時間")
+    return BookWords(open: "開始賣票", opened: "開始賣了", page: "訂票頁", time: "哪天賣票")
 }
 
 /// 網路賣到哪一天。沒有分網路和現場的是 nil
@@ -249,7 +249,7 @@ private func bookOnlineLine(_ until: String, _ at: String?, _ visit: String, _ t
     let line: String = "網路賣到 \(bookMonthDay(until, today))"
     guard let clock = at, today <= visit else { return line }
     let when: String = today == visit ? "今天" : "當天"
-    return "\(line)，\(when) \(clock) 起現場賣（當地時間）"
+    return "\(line)，\(when) \(clock) 起在那邊賣（當地時間）"
 }
 
 /// 開賣那一句。網路已經停賣的照資料講，不說已經開賣。吃的講訂位（bookWords）
@@ -274,7 +274,7 @@ func bookOpenText(_ r: BookRow, _ today: String) -> String {
 /// 免費取消那一句。不知道就是 nil
 func bookDecideText(_ r: BookRow, _ today: String) -> String? {
     guard let on = r.decideOn else { return nil }
-    return on >= today ? "免費取消到 \(bookMonthDay(on, today))" : "免費取消的期限過了"
+    return on >= today ? "免費取消到 \(bookMonthDay(on, today))" : "不能免費取消了"
 }
 
 /// 要先訂的那一列的說明，最多兩行。標訂好了、去過了就不用再寫開賣（下面也沒有訂票頁那一列）
@@ -294,7 +294,7 @@ func bookFooter(_ rows: [BookRow]) -> String? {
         known.contains { (r: BookRow) -> Bool in bookWords(r.stop.c).page == p }
     }
     let page: String = pages.isEmpty ? "訂票頁" : pages.joined(separator: "、")
-    return "規則會變，訂之前以\(page)為準。"
+    return "規則會變，\(page)寫的才準。"
 }
 
 /// 訂票頁的網站名。不是網址就是 nil
@@ -349,9 +349,9 @@ func bookCardNote(_ r: BookRow, _ today: String) -> String {
 /// 核對狀態的說法：看過官方頁、二手資料、未核對
 func bookStatusWord(_ s: FactStatus) -> String {
     switch s {
-    case FactStatus.official: return "看過官方頁"
-    case FactStatus.second: return "二手資料"
-    case FactStatus.none: return "未核對"
+    case FactStatus.official: return "看過官網"
+    case FactStatus.second: return "別的網站寫的"
+    case FactStatus.none: return "還沒查過"
     }
 }
 
@@ -411,7 +411,7 @@ func toggleBooked(_ d: inout AppState, _ stopId: String, _ name: String) -> Stri
     let key: String = bookKey(stopId)
     let was: Bool = d.checks[key] == true
     d.checks[key] = !was
-    return was ? "\(name)改回還沒標訂好。" : "\(name)標成訂好了，不再提醒。"
+    return was ? "\(name)改回還沒訂好。" : "\(name)標成訂好了，不再提醒。"
 }
 
 /// 排序用的（第幾組, 日期, 那天第幾分鐘）
@@ -503,7 +503,7 @@ func recheckText(
     for line in closed { text += line + "。" }
     if !left.isEmpty {
         let names: [String] = left.map { (x: Stop) -> String in x.n }
-        text += "這 \(left.count) 站有訂位、休館日或班次，再查一次：\(names.joined(separator: "、"))。"
+        text += "這 \(left.count) 站的訂位、休息日或班次，再查一次：\(names.joined(separator: "、"))。"
     }
     return text
 }
@@ -542,7 +542,7 @@ func closedTail(_ before: Trip, _ after: Trip, closed: ClosedCheck = closedByFac
         let hit: Bool = notes.contains { (s: String) -> Bool in s.hasPrefix(head) && s.contains(name) }
         if hit && !names.contains(x.it.n) { names.append(x.it.n) }
     }
-    return "有 \(names.count) 站的開放時間要注意，點開那一站看：\(names.joined(separator: "、"))。"
+    return "有 \(names.count) 站的開門時間要注意，點開那一站看：\(names.joined(separator: "、"))。"
 }
 
 /* ---------- 跟著日期走的字 ---------- */

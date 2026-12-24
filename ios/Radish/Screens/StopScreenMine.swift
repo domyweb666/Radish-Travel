@@ -68,7 +68,7 @@ struct StopPhotoBlock: View {
         Card {
             FieldLabel(photos.isEmpty ? "照片" : "照片（\(photos.count) 張）")
             strip(photos)
-            DomyText("照片只存在這支手機裡，不會上傳。", .footnote, tone: .secondary)
+            DomyText("照片只存在這支手機裡，不會傳上網。", .footnote, tone: .secondary)
         }
         .sheet(item: $viewing) { (v: StopPhotoPick) in
             viewer(v)
@@ -147,12 +147,12 @@ struct StopPhotoBlock: View {
     private func addPhoto(_ ref: String) {
         if patch.moved {
             PhotoStore.removeLater(ref)
-            store.say("剛剛換到別趟了，照片沒有加上去。")
+            store.say("剛剛換到別趟了，照片沒加上去。")
             return
         }
         guard let stop = patch.now else {
             PhotoStore.removeLater(ref)
-            store.say("這一站不在這趟裡了，照片沒有加上去。")
+            store.say("這一站不在這趟裡了，照片沒加上去。")
             return
         }
         if (stop.photos ?? []).count >= PhotoStore.max {

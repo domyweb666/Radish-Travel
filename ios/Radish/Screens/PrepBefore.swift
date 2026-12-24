@@ -160,7 +160,7 @@ struct PrepBefore: View {
         if let link = x.url, bookHost(link) != nil {
             action = { openWeb(link) }
         }
-        return Banner(x.text, actionTitle: action == nil ? nil : "打開官方頁", action: action)
+        return Banner(x.text, actionTitle: action == nil ? nil : "打開官網", action: action)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("check-late-\(x.id)")
     }
@@ -369,7 +369,7 @@ struct PrepBefore: View {
             checklist("要辦的事", .todo)
             checklist("行李要帶的", .pack)
             if pack {
-                PrepFactList(title: "不能帶進韓國的", facts: NO_BRING, footer: "規定會改。出發前到韓國檢疫機關的官方頁再看一次。")
+                PrepFactList(title: "不能帶進韓國的", facts: NO_BRING, footer: "規定會改。出發前，到韓國檢疫機關的官網再看一次。")
             }
             PrepSourcesButton(title: "出發前這一段的來源", facts: allFacts)
         }
@@ -426,7 +426,7 @@ struct PrepBefore: View {
     /// 入境卡要填紙本的那段時間，換成官網的維護公告
     @ViewBuilder private func linkItem(_ r: CheckItem) -> some View {
         if pack, let link = datedURL(r.id, trip?.start), let host = bookHost(link) {
-            OutLinkRow(infoOnly(r) ? "看維護公告" : "打開官方頁", link: link, host: host, identifier: "check-link-\(r.id)")
+            OutLinkRow(infoOnly(r) ? "看維護公告" : "打開官網", link: link, host: host, identifier: "check-link-\(r.id)")
         }
     }
 
@@ -592,7 +592,7 @@ private struct BookCard: View {
                 }
                 if let text = prepNote(row.foreigner) {
                     Hairline()
-                    infoRow("外國人訂不訂得到", text)
+                    infoRow("外國人能不能訂", text)
                 }
             }
         }
@@ -618,7 +618,7 @@ private struct BookCard: View {
     private func linkSpoken(_ page: String, _ host: String) -> String {
         let head: String = "\(row.stop.n)，打開\(page)，\(host)"
         guard let text = prepNote(row.foreigner) else { return head }
-        return head + "，外國人訂不訂得到：" + text
+        return head + "，外國人能不能訂：" + text
     }
 
     /// 只是資訊：沒有記號

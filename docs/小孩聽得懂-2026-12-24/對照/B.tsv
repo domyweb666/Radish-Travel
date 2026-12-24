@@ -1,0 +1,95 @@
+Achievements.swift	10 站寫了那一句	在 10 站各寫一句
+Achievements.swift	有去過的站的一趟收起來了	把去過的一趟收起來
+AlbumHtml.swift	有 \(a.stops.count - located) 站沒有位置資料，不在地圖上。	有 \(a.stops.count - located) 站不知道在哪，地圖上沒有。
+BackupFile.swift	\(when)有 \(backupSize(trips, photos))。換回來之後，現在手機裡的會被換掉。	\(when)有 \(backupSize(trips, photos))。換回來後，手機裡現在的會被這份換掉。
+BackupFile.swift	有 \(lost) 張照片在手機裡找不到，沒有放進去。	有 \(lost) 張照片在手機裡找不到，沒放進備份檔。
+Book.swift	開放訂位	開始訂位
+Book.swift	已經可以訂位	可以訂位了
+Book.swift	開放訂位時間	哪天能訂
+Book.swift	開賣	開始賣票
+Book.swift	已經開賣	開始賣了
+Book.swift	開賣時間	哪天賣票
+Book.swift	\(line)，\(when) \(clock) 起現場賣（當地時間）	\(line)，\(when) \(clock) 起在那邊賣（當地時間）
+Book.swift	免費取消的期限過了	不能免費取消了
+Book.swift	規則會變，訂之前以\(page)為準。	規則會變，\(page)寫的才準。
+Book.swift	看過官方頁	看過官網
+Book.swift	二手資料	別的網站寫的
+Book.swift	未核對	還沒查過
+Book.swift	\(name)改回還沒標訂好。	\(name)改回還沒訂好。
+Book.swift	這 \(left.count) 站有訂位、休館日或班次，再查一次：\(names.joined(separator: "、"))。	這 \(left.count) 站的訂位、休息日或班次，再查一次：\(names.joined(separator: "、"))。
+Book.swift	有 \(names.count) 站的開放時間要注意，點開那一站看：\(names.joined(separator: "、"))。	有 \(names.count) 站的開門時間要注意，點開那一站看：\(names.joined(separator: "、"))。
+City.swift	看一下護照到期日。要不要簽證、能待幾天，先查外交部領事事務局	看護照哪天到期。要不要簽證、能待幾天，先查外交部領事事務局
+City.swift	未核對	還沒查過
+City.swift	買好 eSIM 或網卡	買好上網用的 eSIM 或網卡
+City.swift	保好旅遊險	買好旅遊險
+City.swift	常用藥：感冒藥、腸胃藥、自己固定吃的藥。處方藥留著原包裝	常用藥：感冒藥、腸胃藥、自己固定吃的藥。醫生開的藥留著原包裝
+City.swift	\(NO_PACK_TEXT)，住宿、交通、門票沒有算進去。	\(NO_PACK_TEXT)，住的地方、交通、門票沒有算進去。
+DayOpen.swift	網路票已經停賣	網路票已經不賣
+DayOpen.swift	\(line)；現場票 \(bookClock(minutes)) 起賣，還有沒有要到現場問	\(line)；那邊 \(bookClock(minutes)) 開始賣票，還有沒有要到那邊問
+DayOpen.swift	\(line)；\(when)當地 \(bookClock(minutes)) 也有現場票	\(line)；\(when)當地 \(bookClock(minutes)) 那邊也賣票
+Hints.swift	現場怎麼排	怎麼排隊
+Hints.swift	地鐵末班多半在午夜前後，每站不同，回程先查 Naver。	地鐵最後一班多半在午夜前後。每站不同，回去前先查 Naver。
+Hints.swift	這天是\(tip.name)。這幾站開不開是照公休規則推的，去之前再看公告，小店也先查。	這天是\(tip.name)。這幾站開不開，是照平常的休息日算的。去之前再看公告，小店也先查。
+Hints.swift	「\(x.it.n)」連假後這天補休，是照公休規則推的，去之前再看公告。	「\(x.it.n)」連假後這天補休，是照平常的休息日算的。去之前再看公告。
+Hints.swift	用 CatchTable 的店：下載 Global 版，用 Google、Apple 或 email 註冊就好，不用韓國門號。候位免訂金，號碼寄到 email。有些店只收現場平板登記，人要先到	用 CatchTable 的店：下載 Global 版，用 Google、Apple 或 email 註冊就好，不用韓國手機號碼。排隊不用先付訂金，號碼寄到 email。有些店只能到店裡用平板登記，人要先到
+Hints.swift	看過官方頁	看過官網
+Hints.swift	用 Tabling 的店：要韓國門號驗證，直接問店員	用 Tabling 的店：要有韓國手機號碼才能用，直接問店員
+Hints.swift	店門口的機台有的沒有外文，先找 Language 鍵	店門口的機器有的沒有外文，先找 Language 鍵
+JourneyPrep.swift	\(day)再試線上填，還不能填就填紙本	\(day)再上網試一次，還不能填就填紙的
+JourneyPrep.swift	現在可以填，抵達前填好	現在可以填，到之前填好
+JourneyPrep.swift	看一下護照到期日	看護照哪天到期
+JourneyPrep.swift	保好旅遊險	買好旅遊險
+JourneyPrep.swift	電子入境卡官網公告維護到 \(end)，在機上或抵達後填紙本就好。	電子入境卡的官網說要修到 \(end)。在飛機上或到了之後，填紙的就好。
+JourneyPrep.swift	電子入境卡 \(end)後再試線上填，還不能填就在機上或抵達後填紙本。	電子入境卡 \(end)後再上網試一次。還不能填，就在飛機上或到了之後填紙的。
+JourneyPrep.swift	電子入境卡還沒打勾，抵達前要線上填好。	電子入境卡還沒打勾，到之前要上網填好。
+JourneyPrep.swift	落地後上網用	下飛機上網用
+JourneyPrep.swift	行動電源要手提，不能託運。	行動電源要隨身帶，不能放大行李箱。
+Labels.swift	站和站之間超過 500 公尺就搭車，半天只排一站，優先排輕鬆的	站和站之間超過 500 公尺就搭車，半天只排一站，先排輕鬆的
+Labels.swift	標了坡多或階梯多的站不排。這個標記是粗略標的，只標了幾個最明顯的。	坡多或階梯多的站不排。這是大概標的，只標了最明顯的幾個。
+Labels.swift	6 到 9 月出發的話，少排整段在戶外的站。只看月份，不是天氣預報。	6 到 9 月出發，就少排一直在戶外的站。只看月份，不是天氣預報。
+Labels.swift	12 到 2 月出發的話，少排整段在戶外的站。只看月份，不是天氣預報。	12 到 2 月出發，就少排一直在戶外的站。只看月份，不是天氣預報。
+Labels.swift	一天排得比平常鬆一級	一天排得比平常少一點
+Labels.swift	晚餐不排精緻餐廳、少排名店；花費改用便宜住宿、一天吃喝 NT$ 1,000 來估	晚餐不排精緻餐廳、少排名店。花費照便宜的住處、一天吃喝 NT$ 1,000 來估
+Labels.swift	一天兩個主要景點，空檔再加小地方	一天兩個主要景點，有空再加小地方
+PasteTrip.swift	\(lead)第 \(list) 天的先放順路有空再去。	\(lead)第 \(list) 天的先放「順路有空再去」。
+PasteTrip.swift	有幾站的日期在這趟出發之前，先放順路有空再去。	有幾站的日期在這趟出發之前，先放「順路有空再去」。
+PasteTrip.swift	第 \(s.day) 天沒有能排的時段	第 \(s.day) 天沒有能排的時間
+PasteTrip.swift	\(pool) 站放進順路有空再去	\(pool) 站放進「順路有空再去」
+Permit.swift	（動到你自己加的站）	（改到你自己加的站）
+Permit.swift	\(permitWhere(o["day"], o["a"]))和\(b)對調\(mine)	\(permitWhere(o["day"], o["a"]))和\(b)交換\(mine)
+Permit.swift	第 \(a) 天和第 \(b) 天整天對調\(mine)	第 \(a) 天和第 \(b) 天整天交換\(mine)
+Permit.swift	這趟的站都是你自己加的，app 沒辦法照「輕鬆一點」「省一點」這種調整來排	這趟的站都是你自己加的，手機沒辦法幫你排得「輕鬆一點」「省一點」
+PlaceLink.swift	把住宿名稱或地址打進來。	打上住的地方的名字或地址。
+PlaceLink.swift	把住宿名稱或韓文地址打進來。	打上住的地方的名字或韓文地址。
+PlaceLink.swift	這個連結只有位置，沒有名字。打上住宿名稱，就用連結的位置。	這個連結只有位置，沒有名字。打上住的地方的名字，就用連結的位置。
+Plan.swift	公休	休息
+Plan.swift	第 \(day) 天沒有兩個時段可以對調	第 \(day) 天沒有兩段時間可以交換
+Plan.swift	這兩天沒有對得上的時段	這兩天沒有可以交換的時間
+Plan.swift	這趟能排的時段都過了，「\(stop.n)」先留在下次再來	這趟能排的時間都過了，「\(stop.n)」先留在下次再來
+Plan.swift	這趟每個時段都在路上，排不進去	這趟的時間都在路上，排不進去
+Plan.swift	，能排的別天也都休	，能排的別天也都沒開
+Plan.swift	第 \(d) 天沒有能排的時段了，	第 \(d) 天沒有能排的時間了，
+Plan.swift	這趟能排的時段都過了，「\(name)」先放到下次再來	這趟能排的時間都過了，「\(name)」先放到下次再來
+Plan.swift	你自己加的・位置是 Apple 地圖查的	你自己加的・位置是 Apple 地圖給的
+Plan.swift	「\(it.n)」的位置補上了，地圖上看得到，前後的交通也算得出來（估）	「\(it.n)」的位置補上了。地圖上看得到，前後怎麼去也算得出來（估）
+Plan.swift	這一段距離不明，到時候查地圖	不知道這一段多遠，到時候查地圖
+Plan.swift	門票與體驗	門票和體驗
+Plan.swift	這趟要付費的站加總	這趟要付錢的站加起來
+Plan.swift	市內移動＋機場來回	市區坐車＋機場來回
+Plan.swift	行前	準備
+PlanGenerate.swift	晚餐吃\(FOOD[need: f].name)，這一晚沒有別類的店可以排	晚餐吃\(FOOD[need: f].name)，這一晚沒有別種店可以排
+PlanGenerate.swift	節奏選「趕」，晚上多排一站	你選「排滿」，晚上多排一站
+PlanGenerate.swift	\(pref(p))；近郊來回要一整個白天，排在行程中段	\(pref(p))；比較遠，來回要一整個白天，排在中間幾天
+ShareTrip.swift	 存的，之後改了這份不會跟著變	 存的。之後再改行程，這份不會跟著變
+ShareTrip.swift	照位置畫的示意圖，線不是真的路。	照位置畫的圖，線不是真的路。
+ShareTrip.swift	第 \(d.day) 天的路線示意圖	第 \(d.day) 天大概的路線
+ShareTrip.swift	<p>寫「AI 加的」的站沒有核對過開放時間，去之前先查。</p>	<p>寫「AI 加的」的站還沒查過幾點開，去之前先查。</p>
+ShareTrip.swift	這 \(all) 站都還沒看過官方頁，	這 \(all) 站都還沒看過官網，
+ShareTrip.swift	這 \(all) 站都看過官方頁，	這 \(all) 站都看過官網，
+ShareTrip.swift	這 \(all) 站裡有 \(yes) 站看過官方頁，\(all - yes) 站沒有，	這 \(all) 站裡有 \(yes) 站看過官網，\(all - yes) 站沒有，
+Stars.swift	觀光熱門 \(starMarks(star))（估）	很多人去 \(starMarks(star))（估）
+Stars.swift	觀光熱門，估計 \(n) 顆星	很多人去，估計 \(n) 顆星
+Stars.swift	星星是估的：第一次來首爾的外國遊客多想去，三顆是幾乎都會去。	星星是估的：第一次來首爾的外國人多想去。三顆是幾乎都會去。
+Stay.swift	，來回車程另外算	，來回坐車另外算
+StopWay.swift	還沒選出發日，照平日班表算。	還沒選哪天出發，先照平日算。
+StopWay.swift	從\(from)過去的距離不明，到時候查地圖	從\(from)過去不知道多遠，到時候查地圖

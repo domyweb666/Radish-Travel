@@ -22,7 +22,7 @@ struct NearbySheet: View {
             if let trip = store.s.trip {
                 content(trip)
             } else {
-                DomyText("現在沒有這趟。", .body, tone: .secondary)
+                DomyText("現在沒有行程。", .body, tone: .secondary)
             }
         }
         .presentationDetents([.medium, .large])
@@ -70,12 +70,12 @@ struct NearbySheet: View {
     private func originLine(_ trip: Trip, _ o: NearbyOrigin) -> String {
         switch o.from {
         case .next:
-            return "從\(o.name)算，這趟還沒排的，照距離排"
+            return "這趟還沒排的，離\(o.name)近的在前面"
         case .pulled:
-            return "這天的站都拔完了，從最後拔起來的\(o.name)算，這趟還沒排的，照距離排"
+            return "這天的站都拔完了。這趟還沒排的，離最後拔起來的\(o.name)近的在前面"
         case .home:
             let head: String = dayOnRoad(trip, day) ? "這天都在路上" : "這天還沒排站"
-            return "\(head)，從\(o.name)算，這趟還沒排的，照距離排"
+            return "\(head)。這趟還沒排的，離\(o.name)近的在前面"
         }
     }
 
@@ -107,8 +107,8 @@ struct NearbySheet: View {
     /// 「排進今天下午」；不是今天就寫第幾天；整天在路上、能排的時段都過了、能排的時段它都不開，就不能按
     private func addTitle(_ trip: Trip, _ part: Part?, _ left: Bool) -> String {
         guard let part else {
-            if left { return "能排的時段它都不開" }
-            return dayOnRoad(trip, day) ? "這天都在路上" : "能排的時段都過了"
+            if left { return "能排的時間它都沒開" }
+            return dayOnRoad(trip, day) ? "這天都在路上" : "能排的時間都過了"
         }
         return "排進\(dayWord)\(PART[need: part])"
     }
@@ -127,7 +127,7 @@ struct NearbySheet: View {
     }
 
     private var askButton: some View {
-        DomyButton("跟 AI 講條件", variant: .plain, fullWidth: true) {
+        DomyButton("叫 AI 幫忙找", variant: .plain, fullWidth: true) {
             goAsk()
         }
         .accessibilityIdentifier("nearby-ask")
@@ -136,9 +136,9 @@ struct NearbySheet: View {
     /// 起點不明：自己加的、AI 加的站沒有位置，手機算不出離它多遠
     private func unknownState(_ o: NearbyOrigin) -> some View {
         DomyEmptyState(
-            icon: IconPaths.sprout, title: "算不出附近",
-            message: "「\(o.name)」沒有位置資料，手機算不出離它多遠。可以跟 AI 講你在哪一帶。",
-            actionTitle: "跟 AI 講條件"
+            icon: IconPaths.sprout, title: "算不出哪裡近",
+            message: "手機不知道「\(o.name)」在哪，算不出離它多遠。可以跟 AI 說你在哪附近。",
+            actionTitle: "叫 AI 幫忙找"
         ) {
             goAsk()
         }
@@ -149,9 +149,9 @@ struct NearbySheet: View {
     /// 空：附近都排過了，或這趟不排的
     private var emptyState: some View {
         DomyEmptyState(
-            icon: IconPaths.sprout, title: "附近沒有還沒排的地方",
-            message: "離這裡 \(Int(NEARBY_MAX_KM)) 公里內（估），資料包裡的地方都排進這趟了、這天不開，或是你說過不排的。",
-            actionTitle: "跟 AI 講條件"
+            icon: IconPaths.sprout, title: "附近沒有別的可以排",
+            message: "離這裡 \(Int(NEARBY_MAX_KM)) 公里內（估），app 裡有的地方都排進這趟了，或這天沒開，或你說過不排。",
+            actionTitle: "叫 AI 幫忙找"
         ) {
             goAsk()
         }
@@ -221,7 +221,7 @@ private struct NearbyCard: View {
                 }
                 DomyText(nearbyWayText(way), .footnote)
                 if let tip = tipOf(asStop, on: visit) {
-                    DomyText("須知：\(tip.text)（\(tipSourceLabel(asStop, on: visit))）", .footnote, tone: .secondary)
+                    DomyText("注意：\(tip.text)（\(tipSourceLabel(asStop, on: visit))）", .footnote, tone: .secondary)
                 }
             }
             buttons

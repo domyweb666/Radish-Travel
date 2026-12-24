@@ -15,15 +15,15 @@ struct PrepBack: View {
         for r in refund {
             if let s = r.source, !s.isEmpty, !names.contains(s) { names.append(s) }
         }
-        let head: String = "東西不要先拆、先用，買了 3 個月內離境才退得到。"
+        let head: String = "東西先不要拆、不要用。買了 3 個月內離開韓國，才退得到。"
         return names.isEmpty ? head : head + "來源：\(names.joined(separator: "、"))。"
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s6) {
             PrepSection(
-                "裝行李箱之前", hint: "先整理的提醒，還沒核對。",
-                footer: "入境規定會改，回程前請看農業部動植物防疫檢疫署和財政部關務署的官方頁。"
+                "裝行李箱之前", hint: "先整理的提醒，還沒查過。",
+                footer: "入境規定會改。回程前，請看農業部動植物防疫檢疫署和財政部關務署的官網。"
             ) {
                 ForEach(Array(GIFT_RULES.enumerated()), id: \.offset) { _, r in
                     TextRow(r)
@@ -40,7 +40,7 @@ struct PrepBack: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("back-refund")
             }
-            PrepPickList(title: "伴手禮", items: GIFTS, hint: "先整理的清單，還沒核對，價錢和在哪買自己查。")
+            PrepPickList(title: "伴手禮", items: GIFTS, hint: "先整理的清單，還沒查過。價錢和在哪買，自己查。")
         }
     }
 }

@@ -48,7 +48,7 @@ private func routeTotal(_ legs: [Leg?], pack: Bool) -> String {
     if !pack && unknown == legs.count { return "路上多遠還不知道，到時查地圖" }
     var out: String = "\(legs.count) 段・路上大約 \(total) 分鐘（估）"
     if unknown > 0 {
-        out += "。有 \(unknown) 段距離不明，沒算進去"
+        out += "。有 \(unknown) 段不知道多遠，沒算進去"
     }
     return out
 }
@@ -114,7 +114,7 @@ struct MapSheet: View {
                 content(trip)
             }
         } else {
-            DomyText("現在沒有這趟。", .body, tone: .secondary)
+            DomyText("現在沒有行程。", .body, tone: .secondary)
         }
     }
 
@@ -193,8 +193,8 @@ struct MapSheet: View {
     private func legSection(_ rows: [RouteLeg], _ pack: Bool) -> some View {
         let footer: String =
             pack
-            ? "時間是手機估的：地鐵照班表，其他照直線距離。出發前用 Naver 查。"
-            : "時間是手機照直線距離估的，出發前再查一次地圖。"
+            ? "時間是手機估的。地鐵照班表算，其他照直線距離算。出發前用 Naver 查。"
+            : "時間是手機照直線距離估的。出發前再查一次地圖。"
         return DomySection(footer: footer) {
             ForEach(rows) { (row: RouteLeg) in
                 TextRow(row.title, note: row.note)
@@ -215,7 +215,7 @@ struct MapSheet: View {
 
     private var askButton: some View {
         // 字照按下去會發生的事寫：送得出去才說請 AI，不然是手機自己找
-        let idle: String = sendTo != nil ? "請 AI 提一個改法" : "找順一點的排法"
+        let idle: String = sendTo != nil ? "請 AI 想一個改法" : "找順一點的排法"
         return DomyButton(asking ? "AI 在想…" : idle, variant: .secondary, disabled: asking, fullWidth: true) {
             ask()
         }
@@ -227,7 +227,7 @@ struct MapSheet: View {
     private func suggestFace(_ p: RoutePlan) -> some View {
         VStack(alignment: .leading, spacing: T.Space.s4) {
             Card(tone: .tint) {
-                Tag(p.by == .ai ? "AI 提的" : "手機算的，沒有問 AI", tone: p.by == .ai ? .accent : .neutral)
+                Tag(p.by == .ai ? "AI 想的" : "手機算的，沒有問 AI", tone: p.by == .ai ? .accent : .neutral)
                 DomyText("這次會改", .headline)
                 if !p.reply.isEmpty {
                     DomyText(p.reply, .subheadline, tone: .secondary)
@@ -236,7 +236,7 @@ struct MapSheet: View {
                     DomyText(why, .caption, tone: .secondary)
                 }
             }
-            DomySection(footer: "只在這天裡換時段，站沒有增減。") {
+            DomySection(footer: "只換這天的時間，站沒有多也沒有少。") {
                 ForEach(p.moves, id: \.self) { (m: RouteMove) in
                     TextRow(routeMoveLine(m))
                 }
@@ -362,7 +362,7 @@ struct MapSheet: View {
             Haptic.notify(.error)
             back()
             withAnimation(Motion.change) {
-                note = RouteNote(text: "行程剛剛變了，這個改法套不上，這天先不動。", detail: nil)
+                note = RouteNote(text: "行程剛剛變了，這個改法不能用了。這天沒有改。", detail: nil)
             }
             return
         }

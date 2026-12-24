@@ -56,10 +56,10 @@ enum RouteVerdict {
 let ROUTE_ASK_FAILED: String = "這次沒問到，這天先不動。"
 
 /// 沒同意過送資料給 AI 時寫的那一句。同意流程在問 AI 分頁，這裡不做
-let ROUTE_NEED_CONSENT: String = "要先同意送資料給 AI，到「問 AI 旅程」講一句要 AI 幫忙的，就會問你。"
+let ROUTE_NEED_CONSENT: String = "要先同意把資料送給 AI。到「問 AI 旅程」叫 AI 幫一個忙，就會問你。"
 
 /// 同意過別的地方、現在會送去的這個地方還沒同意時寫的那一句
-let ROUTE_NEW_DEST: String = "送給 AI 的地方跟你同意過的不一樣，要再同意一次。到「問 AI 旅程」講一句要 AI 幫忙的，就會問你。"
+let ROUTE_NEW_DEST: String = "資料要送去的地方，跟你同意過的不一樣，要再同意一次。到「問 AI 旅程」叫 AI 幫一個忙，就會問你。"
 
 /// 沒有拿出改法時寫的那一句
 func routeVerdictText(_ v: RouteVerdict, _ by: RouteBy) -> String {
@@ -67,13 +67,13 @@ func routeVerdictText(_ v: RouteVerdict, _ by: RouteBy) -> String {
     case .plan:
         return ""
     case .smooth:
-        if by == .ai { return "AI 看過了，這天的順序已經算順，沒有更省的改法。" }
-        return "手機算過了，這天的順序已經算順，沒有能省 \(ROUTE_MIN_SAVE) 分鐘以上的改法。"
+        if by == .ai { return "AI 看過了，這天的順序已經很順，沒有更省時間的改法。" }
+        return "手機算過了，這天的順序已經很順，沒有能省 \(ROUTE_MIN_SAVE) 分鐘以上的改法。"
     case .broken:
-        if by == .ai { return "AI 提的改法套不上，這天先不動。" }
-        return "手機算的改法套不上，這天先不動。"
+        if by == .ai { return "AI 想的改法用不上，這天先不動。" }
+        return "手機算的改法用不上，這天先不動。"
     case .unknown:
-        return "這天有站沒有位置，算不出改了會不會比較省，這天先不動。"
+        return "這天有的站不知道在哪，算不出改了會不會比較快，這天先不動。"
     }
 }
 
@@ -320,7 +320,7 @@ func routePrompt(_ trip: Trip, _ base: Settings, _ day: Int, _ clock: ChatClock?
     let nowText: String = nowLine(t, clock)
 
     let head: String = """
-你是旅遊行程 app「蘿蔔旅行」裡的助手，幫一位台灣使用者看他\(t.cityNow.name)行程裡某一天的路線順不順。用繁體中文、口語、簡短回答（兩句內），不要用 markdown、不要用表情符號。
+你是旅遊行程 app「蘿蔔旅行」裡的助手，幫一位台灣使用者看他\(t.cityNow.name)行程裡某一天的路線順不順。用繁體中文、口語、簡短回答（兩句內），不要用 markdown、不要用表情符號。用 10 歲小孩聽得懂的話，句子短，一句講一件事。
 
 這次只做一件事：在第 \(day) 天裡調換時段，讓這天路上花的時間少一點。規則：
 - 只准動第 \(day) 天。只能用兩種動作：把這天的一站移到這天別的時段（move，day 一定是 \(day)），或把這天兩個時段整個對調（swapParts，day 一定是 \(day)）。

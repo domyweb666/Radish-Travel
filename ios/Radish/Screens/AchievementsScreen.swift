@@ -23,7 +23,7 @@ struct AchievementsScreen: View {
                 }
             }
             if !left.isEmpty {
-                DomySection("還沒", footer: "照你自己的步調來，沒有期限，也不會因為沒打開而少掉什麼。") {
+                DomySection("還沒", footer: "慢慢來就好，沒有期限。沒打開 app，也不會少掉什麼。") {
                     ForEach(left) { (m: Milestone) in
                         row(m)
                     }

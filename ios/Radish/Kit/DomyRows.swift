@@ -188,7 +188,7 @@ struct PickerRow<MenuItems: View>: View {
                 .contentShape(Rectangle())
             }
             .accessibilityLabel("\(label)：\(value)")
-            .accessibilityHint("點兩下更改")
+            .accessibilityHint("點兩下可以改")
         }
         .padding(.vertical, T.Space.s2)
         .frame(minHeight: T.Size.row)

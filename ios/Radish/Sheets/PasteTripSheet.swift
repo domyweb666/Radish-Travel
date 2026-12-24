@@ -30,7 +30,7 @@ struct PasteTripSheet: View {
                     input
                 }
             } else {
-                DomyText("現在沒有這趟，還不能加。", .body, tone: .secondary)
+                DomyText("現在沒有行程，先開一趟再加。", .body, tone: .secondary)
             }
         }
         // 半頁開著的時候復原、換了一趟：第幾天對不上了，回第一步重看，貼的字留著
@@ -184,7 +184,7 @@ struct PasteTripSheet: View {
         unsureSection(read)
         offSection(read)
         VStack(alignment: .leading, spacing: T.Space.s3) {
-            DomyText("會加進這趟，原本排的不動。站名和時刻會記下來，後面的說明不會，原文自己留一份。", .footnote, tone: .secondary)
+            DomyText("會加進這趟，原本排的不會變。站名和幾點會記下來，後面的說明不會。原本的字請自己留一份。", .footnote, tone: .secondary)
             DomyButton(goTitle(open, done), disabled: open > 0 || !pasteAdds(done), fullWidth: true) {
                 put()
             }
@@ -229,13 +229,13 @@ struct PasteTripSheet: View {
 
     private func goTitle(_ open: Int, _ done: [PasteDone]) -> String {
         if open > 0 { return "還有 \(open) 行沒決定" }
-        if done.isEmpty && picks.isEmpty { return "這段字裡沒讀到站" }
+        if done.isEmpty && picks.isEmpty { return "這些字裡找不到站" }
         return pasteAdds(done) ? "排進這趟" : "沒有新的站可以排"
     }
 
     /// 上面一行：哪個時段、有沒有資料；或已經有了
     private func meta(_ x: PasteDone) -> String {
-        if case .dup(let place) = x.spot { return "已經在\(place)，不重複加" }
+        if case .dup(let place) = x.spot { return "已經在\(place)，不會再加" }
         var from: String = "只記名字，之後可以查它在哪"
         if x.stop.place != nil { from = "有資料" }
         if x.stop.place == nil && x.stop.lat != nil { from = "位置是連結給的" }

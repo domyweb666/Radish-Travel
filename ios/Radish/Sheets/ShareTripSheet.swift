@@ -12,7 +12,7 @@ struct ShareTripSheet: View {
     /// 正在排 PDF
     @State private var busy: Bool = false
 
-    private let privacy: String = "照片、那一句、花費、訂位、過敏都不會放進去。"
+    private let privacy: String = "照片、你寫的那一句、花費、訂位、過敏，都不會放進去。"
 
     /// 住處也排成一站時，開關沒開會寫成什麼先講
     private func stayFooter(_ stayStop: Bool) -> String {
@@ -21,15 +21,15 @@ struct ShareTripSheet: View {
     }
 
     var body: some View {
-        SheetScaffold("傳給旅伴看", onClose: { sheets.close() }) {
+        SheetScaffold("傳給別人看", onClose: { sheets.close() }) {
             if let trip = store.s.trip {
                 DomySection {
-                    ShareWayRow("整份行程", note: "一個檔，旅伴用手機或電腦打開就能看", disabled: busy) {
+                    ShareWayRow("整份行程", note: "一個檔，別人用手機或電腦打開就能看", disabled: busy) {
                         sendFile(trip)
                     }
                     .accessibilityIdentifier("share-file")
                     ShareWayRow(
-                        "大字版，可以列印", note: busy ? "處理中…" : "給爸媽看的 A4，每天從新的一頁開始", disabled: busy
+                        "大字版，可以列印", note: busy ? "處理中…" : "給爸媽看的 A4 紙，每天換一張新的", disabled: busy
                     ) {
                         sendBig(trip)
                     }
@@ -51,7 +51,7 @@ struct ShareTripSheet: View {
                         .padding(.horizontal, T.Space.s4)
                 }
             } else {
-                DomyText("現在沒有這趟，沒有東西可以傳。", .body, tone: .secondary)
+                DomyText("現在沒有行程，沒有東西可以傳。", .body, tone: .secondary)
             }
         }
         .sheet(item: $share) { (item: ShareItem) in
@@ -67,7 +67,7 @@ struct ShareTripSheet: View {
         let html: String = sharePlanHtml(plan(trip))
         let name: String = shareFileName(tripTitle(trip)) + "-行程.html"
         guard let url = PhotoStore.writeTemp(name, html) else {
-            store.say("行程檔沒做成功，等一下再試一次。")
+            store.say("行程檔沒做好，等一下再試一次。")
             return
         }
         share = ShareItem(items: [url])
@@ -89,7 +89,7 @@ struct ShareTripSheet: View {
             if let url {
                 share = ShareItem(items: [url])
             } else {
-                store.say("大字版沒做成功，等一下再試一次。")
+                store.say("大字版沒做好，等一下再試一次。")
             }
         }
     }

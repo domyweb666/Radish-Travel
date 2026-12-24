@@ -135,10 +135,10 @@ private struct StopRowMenu: ViewModifier {
         if let onMove, let onSkip {
             content
                 .contextMenu {
-                    Button("移到別的時段", action: onMove)
+                    Button("移到別的時間", action: onMove)
                     Button("這站不去", action: onSkip)
                 }
-                .accessibilityAction(named: Text("移到別的時段"), onMove)
+                .accessibilityAction(named: Text("移到別的時間"), onMove)
                 .accessibilityAction(named: Text("這站不去"), onSkip)
         } else {
             content
@@ -522,7 +522,7 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan 
     // 站與站之間那一段：怎麼去、大概多久。第一站前面那段是從住的地方出發
     func legRow(_ i: Int, _ lead: String) -> TripDayRow {
         let l: Leg? = i < legs.count ? legs[i] : nil
-        var text: String = "距離不明，到時查地圖"
+        var text: String = "不知道多遠，到時查地圖"
         if let l {
             text = legBrief(l, " ")
         }
@@ -1071,7 +1071,7 @@ struct DayFixBanner: View {
         }
         return FixBlock(
             title: title(x), source: checked,
-            actionTitle: "移到別的時段", action: { sheets.open(.move(id: id)) }, primary: false,
+            actionTitle: "移到別的時間", action: { sheets.open(.move(id: id)) }, primary: false,
             actionId: "day-fix-\(id)", icon: icon)
     }
 

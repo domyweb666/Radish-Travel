@@ -130,7 +130,7 @@ final class AppStore {
             CLAUDE_KEY = ""
         } else {
             guard SecretStore.save(.claudeKey, clean) else {
-                show("金鑰沒有存成功，等一下再試一次。", false)
+                show("金鑰沒存好，等一下再試一次。", false)
                 return false
             }
             CLAUDE_KEY = clean
@@ -149,7 +149,7 @@ final class AppStore {
             BRIDGE_URL = ""
         } else {
             guard SecretStore.save(.bridge, clean) else {
-                show("連線沒有存成功，等一下再試一次。", false)
+                show("連線沒存好，等一下再試一次。", false)
                 return false
             }
             BRIDGE_URL = clean
@@ -205,7 +205,7 @@ final class AppStore {
                 let keep = fileURL.deletingLastPathComponent()
                     .appendingPathComponent("radish-travel-v1.unreadable-\(stamp).json")
                 try? manager.moveItem(at: fileURL, to: keep)
-                show("上次存的資料讀不出來，已經另外留一份沒有刪。現在先從空白開始。", false)
+                show("上次存的打不開。我另外留了一份，沒有刪。現在先從空白開始。", false)
             }
         }
         ready = true
@@ -275,7 +275,7 @@ final class AppStore {
     /// 沒寫成功：還是沒存的，下次再寫
     private func saveFailed() {
         dirty = true
-        show("這一步沒有存成功，手機的空間可能滿了。", false)
+        show("這一步沒存好，手機可能沒空間了。清出一點空間再試。", false)
     }
 
     /// 行程、打勾、提醒開關有變，或過了哪一站的開賣時間，就把排好的通知整批換新。
@@ -640,11 +640,11 @@ extension AppStore {
         guard case .held(let why, again: let again) = talkStage, again else { return nil }
         switch why {
         case .offline:
-            return "剛剛沒網路，這句沒有再送出去，還在對話裡。連上網路再按一次。"
+            return "剛剛沒網路，這句沒有送出去，還在對話裡。連上網路再按一次。"
         case .quota:
-            return "這趟的 AI 句數用完了，這句沒有再送出去，還在對話裡。"
+            return "這趟的 AI 句數用完了。這句沒有送出去，還在對話裡。"
         case .noAI:
-            return "現在沒接 AI，這句沒有再送出去，還在對話裡。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。"
+            return "現在沒接 AI，這句沒有送出去，還在對話裡。到「我」的「AI 和資料」填 Claude API 金鑰，就能用 AI。"
         }
     }
 
@@ -706,7 +706,7 @@ extension AppStore {
         let target: TalkTarget = .day(1)
         if talkBusy {
             keepDraft(wish, target)
-            show("行程排好了。上一句還在等回覆，你寫的那句還沒有送給 AI。那句在「問 AI 旅程」的輸入框，隨時可以送。", false)
+            show("行程排好了。上一句還在等回覆，你寫的那句還沒有送給 AI。那句放在「問 AI 旅程」打字的地方，隨時可以送。", false)
             return false
         }
         if wishNoAI(wish, target) {
@@ -767,7 +767,7 @@ extension AppStore {
                 return ["接下來去哪", "附近還有什麼", n < days ? "明天要注意什麼" : "今天要注意什麼"]
             }
             // 線框 A1
-            return remote ? ["這天太滿", "上午下午對調", "多排一間咖啡廳"] : ["這天太滿", "上午下午對調", "這趟想輕鬆一點"]
+            return remote ? ["這天太滿", "上午下午交換", "多排一間咖啡廳"] : ["這天太滿", "上午下午交換", "這趟想輕鬆一點"]
         }
     }
 
@@ -854,7 +854,7 @@ extension AppStore {
         if whole && wishNoAI(msg, target) {
             keepDraft(msg, target)
             talkStage = .idle
-            show("現在沒接 AI，這句還沒有送出去，字留著。", false)
+            show("現在沒接 AI，這句還沒有送出去。你打的字還在。", false)
             return false
         }
         let dest: AIDest? = aiDest
@@ -884,11 +884,11 @@ extension AppStore {
     /// 其他照一般要 AI 的句子：沒網路、句數用完先擋，沒同意先問
     private func talkWithImages(_ msg: String, _ target: TalkTarget) -> Bool {
         guard let dest = aiDest else {
-            show("要接上 AI 才能看圖。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。", false)
+            show("要接上 AI 才能看圖。到「我」的「AI 和資料」填 Claude API 金鑰，就能用 AI。", false)
             return false
         }
         if dest.kind == .bridge {
-            show("連電腦的 Claude CLI 看不到圖。填 Claude API 金鑰，或用蘿蔔旅行伺服器，才能問圖。", false)
+            show("電腦的 Claude CLI 看不到圖。想問圖，要填 Claude API 金鑰，或用蘿蔔旅行的伺服器。", false)
             return false
         }
         if let hold = talkHold {
@@ -978,7 +978,7 @@ extension AppStore {
             // 開一趟寫的那句，往下滑掉說明：半頁沒了，用提示條講
             if case .wishHeld = talkStage {
                 talkStage = .idle
-                show("行程排好了。你寫的那句沒有送給 AI。那句在「問 AI 旅程」的輸入框，隨時可以送。", false)
+                show("行程排好了。你寫的那句沒有送給 AI。那句放在「問 AI 旅程」打字的地方，隨時可以送。", false)
             }
         case .held, .wishHeld:
             talkStage = .idle
@@ -1179,7 +1179,7 @@ extension AppStore {
                         trip, draftOf(trip), d.settings, true, visited: visitedOf(d.baskets), checks: d.checks)
                 let after: ReplanSaid = settleReplan(&d, before, trip)
                 d.settingsDirty = false
-                changes.append(own ? "整趟重排了" : "整趟照現在的設定重排了")
+                changes.append(own ? "整趟重新排好了" : "整趟照現在的設定重新排好了")
                 if !after.lost.isEmpty { changes.append(after.lost) }
             }
             var seeds: [Seed] = d.seeds
@@ -1246,7 +1246,7 @@ extension AppStore {
         let hadChanges: Bool = out.regen == true || !out.ops.isEmpty
         act { (d: inout AppState) -> String? in
             guard let name = leaveReply(&d, tripId, me, msg, reply, hadChanges) else { return nil }
-            return hadChanges ? "「\(name)」的那句有回覆了，改動沒有套上去。" : "「\(name)」的那句有回覆了，切回去看得到。"
+            return hadChanges ? "「\(name)」的那句有回覆了，但行程沒有改。" : "「\(name)」的那句有回覆了，換回那趟就看得到。"
         }
     }
 
@@ -1303,7 +1303,7 @@ extension AppStore {
             }
             // 旅途中不整趟重排，就不提重排。沒資料的城市沒有這種調整
             if tweaked && trip.hasPack && now == nil && !tripVisited(trip) {
-                d.chat.append(ChatMsg(r: .sys, t: "之後改行程會照這個排。想整趟照這個重排，說「重排」。"))
+                d.chat.append(ChatMsg(r: .sys, t: "之後改行程會照這個排。想整趟都照這個重新排，就說「重排」。"))
             }
             return nil
         }

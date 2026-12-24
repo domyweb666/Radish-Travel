@@ -7,12 +7,12 @@ import SwiftUI
 
 /// 列上只放短的：二手資料 2026/11/14，或是未核對。日期帶年份，跟一站頁的 factLabel 同一種寫法
 func prepFactShort(_ f: Fact) -> String {
-    if f.checked.isEmpty { return "未核對" }
+    if f.checked.isEmpty { return "還沒查過" }
     return "\(statusWord(f.status)) \(factYearDay(f.checked))"
 }
 
 /// 還沒核對的那幾條共用的一句，放在段落標題下面第一行
-let PREP_UNCHECKED_HINT: String = "沒寫來源的是先整理的提醒，還沒核對。"
+let PREP_UNCHECKED_HINT: String = "沒寫來源的，是先整理的提醒，還沒查過。"
 
 /// 列上的小字：核對過的寫「二手資料 2026/11/14」，還沒核對的不寫（那一段標題下面統一講）
 func prepRowNote(_ f: Fact) -> String? {
@@ -27,7 +27,7 @@ func prepMixedHint(_ facts: [Fact]) -> String? {
 }
 
 func prepFactFull(_ f: Fact) -> String {
-    if f.checked.isEmpty { return "還沒核對過，沒有來源" }
+    if f.checked.isEmpty { return "還沒查過，沒有來源" }
     return "\(prepFactShort(f))・來源：\(f.source)"
 }
 
@@ -56,7 +56,7 @@ private struct PrepSources: View {
     var body: some View {
         SheetScaffold(title, onClose: onClose) {
             DomyText(
-                "「看過官方頁」是直接讀過官方頁。「二手資料」是從旅遊媒體交叉對過，沒有直接讀官方頁。「來源較舊」是找到的資料比較舊，可能已經變了。「未核對」是還沒查。入境規定出發前請回官方頁再看一次。",
+                "「看過官網」是真的去讀過官網。「別的網站寫的」是拿幾個旅遊網站互相比過，沒有讀官網。「資料比較舊」是找到的資料比較舊，可能已經變了。「還沒查過」是還沒去查。入境規定出發前請到官網再看一次。",
                 .subheadline, tone: .secondary)
             DomySection {
                 ForEach(Array(facts.enumerated()), id: \.offset) { _, f in

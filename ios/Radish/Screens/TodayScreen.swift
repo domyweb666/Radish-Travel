@@ -145,7 +145,7 @@ struct TodayScreen: View {
     /// 「最要緊」自己一行，下面才是那幾句（句子裡常常已經有冒號）
     private func urgent(_ lines: [String]) -> some View {
         VStack(alignment: .leading, spacing: T.Space.s1) {
-            DomyText("最要緊", .subheadline, tone: .secondary)
+            DomyText("最重要", .subheadline, tone: .secondary)
             ForEach(lines.indices, id: \.self) { (i: Int) in
                 DomyText(lines[i], .body)
             }
@@ -175,7 +175,7 @@ struct TodayScreen: View {
         if last {
             Card(tone: .tint) {
                 DomyText("今天回家", .title2)
-                DomyText("記得退房，去機場的時間留寬一點。", .body)
+                DomyText("記得退房。早一點出門去機場。", .body)
                 if let bag = homeBagLine(trip, store.s.checks, Phase.trip(day: day)) {
                     DomyText(bag, .body)
                         .accessibilityIdentifier("today-home-bag")
@@ -362,7 +362,7 @@ struct TodayScreen: View {
         }
         return VStack(alignment: .leading, spacing: T.Space.s2) {
             DomyText(
-                hasSwitch ? "提醒還沒開，在檢查這趟打開「到時候提醒我」。" : "提醒還沒開。", .footnote, tone: .secondary
+                hasSwitch ? "提醒還沒開。到檢查這趟打開「到時候提醒我」。" : "提醒還沒開。", .footnote, tone: .secondary
             )
             .accessibilityIdentifier("today-remind-off")
             if hasSwitch {
@@ -386,7 +386,7 @@ private struct NightSheet: View {
         for x in lines {
             if let s = x.source, !s.isEmpty, !names.contains(s) { names.append(s) }
         }
-        let head: String = "過節的時間會不一樣，搭之前用 Naver 再查一次。"
+        let head: String = "過節的時候，時間會不一樣。搭之前用 Naver 再查一次。"
         return names.isEmpty ? head : head + "來源：\(names.joined(separator: "、"))。"
     }
 

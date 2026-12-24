@@ -29,7 +29,7 @@ struct AllergyCardView: View {
                 }
                 .accessibilityIdentifier("allergy-copy")
                 DomyText(
-                    "未核對：這段韓文是照常見說法寫的，還沒請懂韓文的人看過。過敏嚴重的話，出發前請找懂韓文的人確認，或帶醫師開的說明。",
+                    "還沒查過：這段韓文是照常見說法寫的，還沒請懂韓文的人看過。過敏嚴重的話，出發前請懂韓文的人看對不對，或帶醫生開的說明。",
                     .footnote, tone: .secondary)
             }
         }
@@ -39,7 +39,7 @@ struct AllergyCardView: View {
         VStack(alignment: .leading, spacing: T.Space.s1) {
             FieldLabel("給店員看（韓文）")
             DomyText(card.kr, .title2)
-                .accessibilityLabel("韓文告知卡。中文意思：\(card.zh)")
+                .accessibilityLabel("給店員看的韓文卡。中文意思：\(card.zh)")
         }
         .padding(.vertical, T.Space.s3)
         .padding(.horizontal, T.Space.s4 - T.Space.s1 / 2)

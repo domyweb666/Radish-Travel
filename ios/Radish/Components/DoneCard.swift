@@ -42,7 +42,7 @@ struct DoneCard: View {
 
     private func countLine(_ pulled: Int) -> String {
         if pulled > 0 { return "這趟去了 \(pulled) 站。" }
-        return "這趟沒有按過「去過了」的站。有去過但沒按到的，點那一站可以補。"
+        return "這趟還沒有站按過「去過了」。去過但忘了按的，點那一站可以補。"
     }
 
     private var actions: some View {
@@ -93,7 +93,7 @@ struct DoneCard: View {
             if let url {
                 share = ShareItem(items: [url])
             } else {
-                store.say("網頁檔沒做成功，等一下再試一次。")
+                store.say("網頁檔沒做好，等一下再試一次。")
             }
         }
     }

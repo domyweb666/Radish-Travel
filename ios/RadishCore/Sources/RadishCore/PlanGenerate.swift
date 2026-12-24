@@ -292,7 +292,7 @@ private func generateBody(
     /// 排到同一組的另一間
     func sameGroupWhy(_ p: Place) -> String {
         guard let f = p.f else { return pref(p) }
-        return "晚餐吃\(FOOD[need: f].name)，這一晚沒有別類的店可以排"
+        return "晚餐吃\(FOOD[need: f].name)，這一晚沒有別種店可以排"
     }
     func eatsNow(_ p: Place) -> Bool {
         guard let f = p.f else { return false }
@@ -383,7 +383,7 @@ private func generateBody(
                     let notEatNotEasy: (Place) -> Bool = { (p: Place) -> Bool in
                         return p.c != .eat && p.l != true
                     }
-                    let fastWhy: (Place) -> String = { (_: Place) -> String in "節奏選「趕」，晚上多排一站" }
+                    let fastWhy: (Place) -> String = { (_: Place) -> String in "你選「排滿」，晚上多排一站" }
                     let extra: Stop? = take(city, StopSize.S, notEatNotEasy, fastWhy)
                     if let x = extra { items.append(x) }
                 }
@@ -404,7 +404,7 @@ private func generateBody(
             } else if a == AreaKey.J {
                 if part == .am {
                     let farWhy: (Place) -> String = { (p: Place) -> String in
-                        return "\(pref(p))；近郊來回要一整個白天，排在行程中段"
+                        return "\(pref(p))；比較遠，來回要一整個白天，排在中間幾天"
                     }
                     let far: Stop? = firstPick([{ () -> Stop? in take([AreaKey.J], StopSize.L, nil, farWhy) }])
                     if let x = far { items.append(x) }

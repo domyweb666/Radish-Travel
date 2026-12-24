@@ -46,7 +46,7 @@ struct BrainOut {
     var regen: Bool?
 }
 
-let LOCAL_HINTS: [String] = ["這趟想輕鬆一點", "第 2 天上午下午對調", "第 2 天跟第 3 天對調", "第 3 天輕鬆一點", "重排"]
+let LOCAL_HINTS: [String] = ["這趟想輕鬆一點", "第 2 天上午下午交換", "第 2 天跟第 3 天交換", "第 3 天輕鬆一點", "重排"]
 
 /// 本機指令認得的「這趟」調整：說到這幾個字就是那一種
 private let TWEAK_WORDS: [(word: String, tweak: Tweak)] = [
@@ -57,10 +57,10 @@ private let TWEAK_WORDS: [(word: String, tweak: Tweak)] = [
 let NEED_CONFIRM: String = "要你點頭才改。"
 /// 舊存檔裡要確認的那一則回的字（2026-12 以前），畫面上一樣不顯示
 let NEED_CONFIRM_OLD: String = "這個要你點頭：下面那張卡按「套用」才會改。"
-let AI_HINTS: [String] = ["第 2 天上午下午對調", "第 3 天輕鬆一點", "多排一點咖啡廳", "有一天想整天逛街", "雨天備案是什麼"]
+let AI_HINTS: [String] = ["第 2 天上午下午交換", "第 3 天輕鬆一點", "多排一點咖啡廳", "有一天想整天逛街", "下雨天可以去哪"]
 
 /// 旅途中說要整趟重排時回的話
-let NO_REGEN_ON_TRIP: String = "旅途中不整趟重排，去過的站會被洗掉。想改今天剩下的，直接說哪一段。"
+let NO_REGEN_ON_TRIP: String = "旅途中不整趟重新排，不然去過的站會不見。想改今天剩下的，直接說哪一段。"
 
 private let PART_WORD: [String: Part] = ["上午": .am, "下午": .pm, "晚上": .eve]
 
@@ -343,8 +343,8 @@ func localBrain(_ raw: String, _ t: Trip, _ now: TripNow? = nil) -> BrainOut {
         let a: Int = chatInt(d1)
         let b: Int = chatInt(d2)
         if let no = localNoDay(t, [a, b]) { return no }
-        var done: String = "第 \(a) 天和第 \(b) 天整天對調了。"
-        if !localWholeSwap(t, a, b) { done = "第 \(a) 天和第 \(b) 天對調了，在路上的時段沒有動。" }
+        var done: String = "第 \(a) 天和第 \(b) 天整天交換了。"
+        if !localWholeSwap(t, a, b) { done = "第 \(a) 天和第 \(b) 天交換了，在路上的時間沒有動。" }
         return localStep(t, Op.swapDays(a: a, b: b), now, done)
     }
     if let m = chatMatch("第\\s*([0-9]+)\\s*天.*(對調|交換|互換)", msg), let d1 = chatGroup(m, 1) {
@@ -355,7 +355,7 @@ func localBrain(_ raw: String, _ t: Trip, _ now: TripNow? = nil) -> BrainOut {
         let a: Part = said.count >= 2 ? said[0] : Part.am
         let b: Part = said.count >= 2 ? said[1] : Part.pm
         let op: Op = Op.swapParts(day: day, a: a, b: b)
-        return localStep(t, op, now, "第 \(day) 天的\(PART[need: a])和\(PART[need: b])對調了。")
+        return localStep(t, op, now, "第 \(day) 天的\(PART[need: a])和\(PART[need: b])交換了。")
     }
     if let m = chatMatch("把?(.+?)(?:移|搬|挪|改|放)到?第\\s*([0-9]+)\\s*天\\s*(上午|下午|晚上)?", msg),
         let name = chatGroup(m, 1), let d2 = chatGroup(m, 2)
@@ -381,7 +381,7 @@ func localBrain(_ raw: String, _ t: Trip, _ now: TripNow? = nil) -> BrainOut {
         // 鎖住的不拿，但還是算那天的一站
         let stops: [Found] = left.filter { (s: Found) -> Bool in !stopLocked(s.it) }
         if stops.isEmpty {
-            return BrainOut(reply: "第 \(day) 天沒有還能拿掉的站，這趟沒有動。", ops: [])
+            return BrainOut(reply: "第 \(day) 天沒有站可以拿掉了，這趟沒有動。", ops: [])
         }
         // 主要景點優先；沒有就挑不是吃的、不是咖啡、也不是自己加的。只剩 1 站、或只剩吃的和自己加的，就不拿
         let big: Found? = stops.first { (s: Found) -> Bool in isBig(s.it) }
@@ -396,7 +396,7 @@ func localBrain(_ raw: String, _ t: Trip, _ now: TripNow? = nil) -> BrainOut {
     // 講到重排，但沒有單純叫整趟重排：不要重排、只重排一天、重排時還要多排什麼
     if msg.contains("重排") || msg.contains("重新排") {
         if now != nil { return BrainOut(reply: NO_REGEN_ON_TRIP, ops: []) }
-        return BrainOut(reply: "這趟沒有動。手機只會照現在的設定整趟重排，要的話只說「重排」兩個字。", ops: [])
+        return BrainOut(reply: "這趟沒有動。手機只會照現在的設定整趟重新排。要的話，只說「重排」兩個字。", ops: [])
     }
     if !t.hasPack && msg.contains("附近") { return BrainOut(reply: LOCAL_NO_NEARBY, ops: []) }
     return BrainOut(reply: LOCAL_LOST, ops: [])
@@ -564,7 +564,7 @@ func stripSeen(_ ops: [Any]) -> [Any] {
 /// AI 加的站要掛的小標。不是 AI 加的回 nil
 func aiTag(_ it: Stop) -> String? {
     if it.ai != true { return nil }
-    return it.seen == true ? "AI 加的・位置查得到" : "AI 加的・未核對"
+    return it.seen == true ? "AI 加的・位置查得到" : "AI 加的・還沒查過"
 }
 
 /// 名字跟首爾資料包的某一站一模一樣。只用來擋，不是拿來挑地點
@@ -608,7 +608,7 @@ private func chatMkPlace(_ t: Trip, _ o: Any?) -> Stop? {
         tip: tip.isEmpty ? nil : tip,  // TS 存的是空字串；Swift 這邊空的一律 nil（跟 a 一樣）
         status: .kept,
         swaps: 0,
-        why: found ? "AI 提的，位置在 Apple 地圖查得到" : "AI 提的，還沒核對過",
+        why: found ? "AI 提的，位置在 Apple 地圖查得到" : "AI 提的，還沒查過",
         ai: true,
         seen: found ? true : nil
     )
@@ -654,19 +654,19 @@ private func chatApplyOne(_ t: inout Trip, _ seeds: inout [Seed], _ o: [String: 
         if let day = chatWhole(dayRaw), let a = chatPart(o["a"]), let b = chatPart(o["b"]) {
             err = swapParts(&t, day, a, b)
             if err == nil {
-                changes.append("第 \(chatText(o["day"])) 天\(PART[need: a])和\(PART[need: b])對調")
+                changes.append("第 \(chatText(o["day"])) 天\(PART[need: a])和\(PART[need: b])交換")
             }
         } else {
-            err = "第 \(chatNumText(dayRaw)) 天沒有兩個時段可以對調"
+            err = "第 \(chatNumText(dayRaw)) 天沒有兩段時間可以交換"
         }
     } else if op == "swapDays" {
         if let a = chatWhole(chatNum(o["a"])), let b = chatWhole(chatNum(o["b"])) {
             err = swapDays(&t, a, b)
             if err == nil {
-                changes.append("第 \(chatText(o["a"])) 天和第 \(chatText(o["b"])) 天整天對調")
+                changes.append("第 \(chatText(o["a"])) 天和第 \(chatText(o["b"])) 天整天交換")
             }
         } else {
-            err = "這兩天沒有對得上的時段"
+            err = "這兩天沒有一樣的時間可以換"
         }
     } else if op == "remove" {
         var it: Stop? = nil
@@ -693,7 +693,7 @@ private func chatApplyOne(_ t: inout Trip, _ seeds: inout [Seed], _ o: [String: 
                 if part != .eve { t.slots[si].rest = false }
                 changes.append("加了「\(p.n)」在\(chatWhere(day, part))")
             } else {
-                err = t.hasPack ? "要加的地方不在候選裡" : "要加的地方不在\(t.cityNow.name)附近，沒有加"
+                err = t.hasPack ? "要加的地方不在整理好的資料裡" : "要加的地方不在\(t.cityNow.name)附近，沒有加"
                 // 只給了代號：不是太遠，是對不到
                 if !t.hasPack && src is String { err = "找不到要加的那個地方，沒有加" }
             }
@@ -725,7 +725,7 @@ private func chatApplyOne(_ t: inout Trip, _ seeds: inout [Seed], _ o: [String: 
             t.slots[si].rest = on
             changes.append("\(chatWhere(day, part))\(on ? "改成留白" : "取消留白")")
         } else {
-            err = "那個時段你在路上"
+            err = "那時候你在路上"
         }
     }
     return err
@@ -755,7 +755,7 @@ private func chatSlotPulled(_ t: Trip, _ day: Int, _ part: Part) -> Bool {
 private func chatStopFrozen(_ t: Trip, _ id: Any?, _ now: TripNow?) -> String? {
     guard let id = id as? String, let x = findItem(t, id) else { return nil }
     if x.it.status == .pulled { return "「\(x.it.n)」已經拔起來了，不動它" }
-    if slotPast(now, x.s.day, x.s.part) { return "「\(x.it.n)」在已經過了的時段，不動它" }
+    if slotPast(now, x.s.day, x.s.part) { return "「\(x.it.n)」的時間已經過了，不動它" }
     if stopLocked(x.it) { return chatLockedWhy(x.it) }
     return nil
 }
@@ -783,7 +783,7 @@ private func chatFrozen(_ t: Trip, _ o: [String: Any], _ now: TripNow?) -> Strin
         for raw in [o["a"], o["b"]] {
             guard let part = chatPart(raw) else { continue }
             if slotPast(now, day, part) || chatSlotPulled(t, day, part) {
-                return "第 \(day) 天\(PART[need: part])已經過了或有拔起來的站，不能對調"
+                return "第 \(day) 天\(PART[need: part])已經過了，或有拔起來的站，不能交換"
             }
             if let why = chatSlotLocked(t, day, part) { return why }
         }
@@ -793,7 +793,7 @@ private func chatFrozen(_ t: Trip, _ o: [String: Any], _ now: TripNow?) -> Strin
         for raw in [o["a"], o["b"]] {
             guard let day = chatWhole(chatNum(raw)) else { continue }
             if dayFrozen(t, now, day) {
-                return "第 \(day) 天有已經過了的時段或拔起來的站，不能整天對調"
+                return "第 \(day) 天有的時間過了，或有拔起來的站，不能整天交換"
             }
             for part in PARTS {
                 if let why = chatSlotLocked(t, day, part) { return why }
@@ -994,12 +994,12 @@ func aiWhereText(_ dest: AIDest) -> String {
     let tail: String = host.isEmpty ? "" : "（\(host)）"
     switch dest.kind {
     case .bridge:
-        var out: String = "這些會送到你連的那台電腦\(tail)，由電腦上的 Claude CLI 用那台電腦登入的 Claude 帳號拿去問 Claude，不經過蘿蔔旅行的伺服器。"
+        var out: String = "這些會送到你連的那台電腦\(tail)。電腦上的 Claude CLI 會用那台電腦登入的 Claude 帳號，拿去問 Claude。不經過蘿蔔旅行的伺服器。"
         out += "手機跟電腦要在同一個 Wi-Fi"
         out += dest.origin.hasPrefix("https://") ? "。" : "，手機到電腦這一段沒有加密。"
         return out
     case .key:
-        return "這些會直接送到 Anthropic 的 Claude，用你自己填的 API 金鑰，費用算在你的 Anthropic 帳號，不經過蘿蔔旅行的伺服器。"
+        return "這些會直接送到 Anthropic 的 Claude，用你自己填的 API 金鑰。要花的錢算在你的 Anthropic 帳號。不經過蘿蔔旅行的伺服器。"
     case .server:
         return "這些會先送到蘿蔔旅行的伺服器\(tail)，再交給 Anthropic 的 Claude。"
     }
@@ -1190,13 +1190,13 @@ func aiPrompt(
         - 這趟在\(city)（\(t.cityNow.country)）。這個城市 app 沒有核對過的資料，也沒有候選清單。要加新的地方，就自己提一個真實存在、在\(city)附近的地點，給中文名、當地名稱、類別、大小、大概經緯度。不確定有沒有這個地方就不要加。
         - 休館、票價、班次都沒有核對過，reply 和 tip 都不要講成確定的事，請他去之前自己查。你加的站 app 會標「AI 加的」，不要說核對過了。
         """
-    let allergyRule: String = pack ? "提醒他點餐前出示過敏告知卡、自己確認" : "提醒他點餐前先跟店家確認"
+    let allergyRule: String = pack ? "提醒他點餐前出示過敏卡、自己確認" : "提醒他點餐前先跟店家確認"
     let stayRule: String = pack ? "照習慣裡的「住宿偏好」和住的那一帶推薦" : "照習慣裡的「住宿偏好」推薦\(city)"
 
     let tweakRule: String = pack ? "、或用 setTweak 改這趟的調整" : ""
 
     let head: String = """
-你是旅遊行程 app「蘿蔔旅行」裡的助手，幫一位台灣使用者調整他的\(city)行程。用繁體中文、口語、簡短回答（三句內），不要用 markdown、不要用表情符號。
+你是旅遊行程 app「蘿蔔旅行」裡的助手，幫一位台灣使用者調整他的\(city)行程。用繁體中文、口語、簡短回答（三句內），不要用 markdown、不要用表情符號。用 10 歲小孩聽得懂的話，句子短，一句講一件事。
 
 規則：
 - 一天最多 2 個主要景點（s 是 L 的站）。使用者堅持要超過時照做，但在 reply 裡提醒會累。
@@ -1209,7 +1209,7 @@ func aiPrompt(
 - 「絕對不吃」的不要排；「不愛吃」的盡量避開，真的排了要在 reply 裡先講。
 - 使用者說過「以後都不排」的站或類別，不要加回來。
 - 使用者問住哪、要你推薦旅館時，\(stayRule)真實存在的旅館；價錢只說大概，請他訂之前自己查。推薦旅館不用動行程，ops 給空陣列。
-- 動到標「自己加的」站\(tweakRule)，app 會跳一張卡讓他按「套用」才改。這種時候 reply 說要他確認，不要說已經改好。
+- 動到標「自己加的」站\(tweakRule)，app 會跳一張卡讓他按「就這樣改」才改。這種時候 reply 說要他確認，不要說已經改好。
 """
 
     var rules: String = ""
@@ -1301,7 +1301,7 @@ enum AskError: Error, Equatable, CustomStringConvertible {
     var description: String {
         switch self {
         case .badURL:
-            return "後端網址不對"
+            return "要送去的網址不對"
         case .http(let status):
             return "HTTP \(status)"
         case .badReply:
@@ -1311,13 +1311,13 @@ enum AskError: Error, Equatable, CustomStringConvertible {
         case .badKey(let status):
             return "Claude API 金鑰不能用（HTTP \(status)），到「我」的「AI 和資料」重新填"
         case .noCredit:
-            return "這把金鑰的 Anthropic 帳號沒有額度了"
+            return "這把金鑰的 Anthropic 帳號裡沒有錢了"
         case .busy(let status):
             return "Claude 現在太忙（HTTP \(status)），等一下再送一次"
         case .refused:
             return "Claude 不回答這一句"
         case .bridgeAuth:
-            return "電腦上的轉接程式重開過了，到「我」的開發測試用重掃一次 QR code"
+            return "電腦上的程式重開過了，到「我」的開發測試用重掃一次 QR code"
         case .destChanged:
             return "送去的地方剛剛換了，所以沒有送出去"
         }
@@ -1371,7 +1371,7 @@ func talkFailWhy(_ f: TalkFail, bridge: Bool = false) -> String? {
     case .badKey:
         return "金鑰不能用了。"
     case .noCredit:
-        return "Anthropic 帳號沒有額度，儲值後再送。"
+        return "Anthropic 帳號裡沒有錢了，存錢進去再送。"
     case .busy:
         // 上面那行已經講「這句沒有收到回覆」，這裡不再講一次「沒回」（CI 截圖 Scene-10）
         return "AI 那邊出狀況，等一下再送。"
@@ -1789,13 +1789,13 @@ private func phoneStopTip(_ t: Trip, _ x: Found) -> String {
     let bits: TalkBits = talkBits(t, x)
     let plain: String = bits.plain.joined(separator: "；")
     if bits.known.isEmpty {
-        if bits.plain.isEmpty { return "「\(it.n)」沒有寫要注意的。營業時間、票價去之前查一下。" }
-        return "「\(it.n)」：\(plain)。這是資料裡寫的，還沒核對過，去之前查一下。"
+        if bits.plain.isEmpty { return "「\(it.n)」沒有寫要注意的。幾點開、門票多少錢，去之前查一下。" }
+        return "「\(it.n)」：\(plain)。這是資料裡寫的，還沒查過對不對，去之前查一下。"
     }
     let known: String = bits.known.joined(separator: "；")
     let head: String = "「\(it.n)」：\(known)（\(factLabel(factOf(it.id)))）。"
     if bits.plain.isEmpty { return head }
-    return head + "還沒核對過的：\(plain)，去之前查一下。"
+    return head + "還沒查過的：\(plain)，去之前查一下。"
 }
 
 private func phoneBooking(_ t: Trip, _ checks: [String: Bool], _ today: String?) -> String {
@@ -1808,14 +1808,14 @@ private func phoneBooking(_ t: Trip, _ checks: [String: Bool], _ today: String?)
     }
     if all.isEmpty { return "今天起沒有要先訂的站了。" }
     let left: [Stop] = unbookedOf(t, checks, today: today)
-    if left.isEmpty { return "要先訂的 \(all.count) 站，你都在「檢查這趟」標訂好了。" }
+    if left.isEmpty { return "要先訂的 \(all.count) 站，你都在「檢查這趟」標成訂好了。" }
     let unsure: [Stop] = left.filter { (it: Stop) -> Bool in !talkBookChecked(it.id) }
     let names: [String] = left.map { (it: Stop) -> String in "「\(it.n)」" }
-    var out: String = "還沒標訂好的有 \(left.count) 站：\(names.joined(separator: "、"))。訂好了到「檢查這趟」標訂好了。"
-    if unsure.count == left.count { return out + "要不要先訂是資料裡寫的，還沒核對過。" }
+    var out: String = "還沒標成訂好的有 \(left.count) 站：\(names.joined(separator: "、"))。訂好了，就到「檢查這趟」標起來。"
+    if unsure.count == left.count { return out + "要不要先訂是資料裡寫的，還沒查過對不對。" }
     if !unsure.isEmpty {
         let rest: [String] = unsure.map { (it: Stop) -> String in "「\(it.n)」" }
-        out += "\(rest.joined(separator: "、"))要不要先訂是資料裡寫的，還沒核對過。"
+        out += "\(rest.joined(separator: "、"))要不要先訂是資料裡寫的，還沒查過對不對。"
     }
     // 核對到哪裡不一站寫一次：同一種合成一句，只寫有幾站
     var labels: [String] = []
@@ -1826,9 +1826,9 @@ private func phoneBooking(_ t: Trip, _ checks: [String: Bool], _ today: String?)
         counts[label] = (counts[label] ?? 0) + 1
     }
     if unsure.isEmpty, labels.count == 1, let label = labels.first {
-        return out + (left.count == 1 ? "這一站核對過（\(label)）。" : "這 \(left.count) 站都核對過（\(label)）。")
+        return out + (left.count == 1 ? "這一站查過（\(label)）。" : "這 \(left.count) 站都查過（\(label)）。")
     }
-    let groups: [String] = labels.map { (label: String) -> String in "\(counts[label] ?? 0) 站核對過（\(label)）" }
+    let groups: [String] = labels.map { (label: String) -> String in "\(counts[label] ?? 0) 站查過（\(label)）" }
     return out + groups.joined(separator: "，") + "。"
 }
 
@@ -1842,9 +1842,9 @@ private func phoneNoBooking(_ t: Trip) -> String {
     }
     let unsure: Int = kept.filter { (x: Found) -> Bool in !talkChecked(x.it.id) }.count
     let head: String = "這趟沒有寫要先訂的站。"
-    if unsure == kept.count { return head + "資料還沒核對過，去之前還是查一下。" }
-    if unsure == 0 { return head + "每一站都核對過（官方頁或二手資料）。" }
-    return head + "有 \(unsure) 站還沒核對過，去之前還是查一下。"
+    if unsure == kept.count { return head + "資料還沒查過對不對，去之前查一下。" }
+    if unsure == 0 { return head + "每一站都查過（看官網，或看別的網站寫的）。" }
+    return head + "有 \(unsure) 站還沒查過，去之前查一下。"
 }
 
 private func phoneCount(_ t: Trip, _ base: Settings, _ day: Int, _ left: Bool, _ now: TripNow?) -> String {
@@ -1864,7 +1864,7 @@ private func phoneCount(_ t: Trip, _ base: Settings, _ day: Int, _ left: Bool, _
         if let l = tripLeg(t, st, day, stops[i].s.part, GeoPt(a), GeoPt(b)) {
             legs.append("\(talkBare(a.n))到\(talkBare(b.n))，\(l.mode) \(l.min) 分鐘（估）")
         } else {
-            legs.append("\(talkBare(a.n))到\(talkBare(b.n))距離不明")
+            legs.append("\(talkBare(a.n))到\(talkBare(b.n))不知道多遠")
         }
     }
     let head: String = "第 \(day) 天\(left ? "還剩" : "有") \(stops.count) 站。"
@@ -1873,7 +1873,7 @@ private func phoneCount(_ t: Trip, _ base: Settings, _ day: Int, _ left: Bool, _
 }
 
 private func phoneNext(_ t: Trip, _ base: Settings, _ now: TripNow?) -> String {
-    guard let n = now else { return "現在不是旅途中。出發之後再問，手機會照那天排的告訴你下一站。" }
+    guard let n = now else { return "現在不在旅途中。出發後再問，手機會照那天排的，告訴你下一站。" }
     let stops: [Found] = dayStops(t, n.day)
     // 一站都沒排（留白、全部不去），沒有東西可以拔，不能說都拔完了
     if stops.isEmpty { return "今天沒有排站。" }
@@ -1881,14 +1881,14 @@ private func phoneNext(_ t: Trip, _ base: Settings, _ now: TripNow?) -> String {
     guard let id = nextStopId(t, n), let i = stops.firstIndex(where: { (x: Found) -> Bool in x.it.id == id }) else {
         let late: Int = stops.filter { (x: Found) -> Bool in x.it.status == .kept }.count
         if late == 0 { return "今天排的都拔完了。" }
-        return "今天接下來沒有排站了。前面的時段還有 \(late) 站沒標去過。"
+        return "今天接下來沒有排站了。前面還有 \(late) 站沒標去過。"
     }
     let x: Found = stops[i]
     // 例：下午去仁寺洞街，在仁寺洞、益善洞一帶。自己加的、AI 加的不知道在哪一帶，就不寫
     var out: String = "\(PART[need: x.s.part])去\(talkBare(x.it.n))"
     if x.it.a != nil {
         let area: String = talkBare(areaOf(x.it)).replacingOccurrences(of: "・", with: "、")
-        out += "，在\(area)一帶"
+        out += "，在\(area)附近"
     }
     out += "。"
     if i > 0 {
@@ -1904,18 +1904,18 @@ private func phoneNext(_ t: Trip, _ base: Settings, _ now: TripNow?) -> String {
 private func phoneNearby(_ t: Trip, _ base: Settings, _ day: Int) -> String {
     if day < 1 || day > t.days { return "這趟只有 \(t.days) 天。" }
     let names: [String] = nearbyPool(t, day, tripSettings(base, t.tweaks))
-    if names.isEmpty { return "第 \(day) 天那一帶，資料裡沒有還能排的小地方了。" }
+    if names.isEmpty { return "第 \(day) 天那附近，資料裡沒有小地方可以再排了。" }
     let quoted: [String] = names.map { (n: String) -> String in "「\(n)」" }
     let unsure: [String] = names.filter { (n: String) -> Bool in
         let p: Place? = placesOf(t).first { (q: Place) -> Bool in q.n == n }
         guard let hit = p else { return true }
         return !talkChecked(hit.id)
     }
-    let head: String = "第 \(day) 天那一帶還沒排的：\(quoted.joined(separator: "、"))。這是照區域挑的，沒有照距離排"
+    let head: String = "第 \(day) 天那附近還沒排的：\(quoted.joined(separator: "、"))。這是照在哪一區挑的，沒有照遠近排"
     if unsure.isEmpty { return head + "。" }
-    if unsure.count == names.count { return head + "，資料也還沒核對過。" }
+    if unsure.count == names.count { return head + "，資料也還沒查過。" }
     let rest: [String] = unsure.map { (n: String) -> String in "「\(n)」" }
-    return head + "。\(rest.joined(separator: "、"))的資料還沒核對過。"
+    return head + "。\(rest.joined(separator: "、"))的資料還沒查過。"
 }
 
 /// 一站一行：「第 1 天・12/30（三）要注意的：」，下面「廣藏市場：人多，先問價錢再點（還沒核對過）」。
@@ -1931,7 +1931,7 @@ private func phoneNotes(_ t: Trip, _ day: Int) -> String {
     let anyKnown: Bool = rows.contains { (r: (name: String, bits: TalkBits)) -> Bool in !r.bits.known.isEmpty }
     let anyPlain: Bool = rows.contains { (r: (name: String, bits: TalkBits)) -> Bool in !r.bits.plain.isEmpty }
     if !anyKnown && !anyPlain {
-        return "\(label)的站沒有特別寫要注意的。營業時間、票價去之前查一下。"
+        return "\(label)的站沒有特別寫要注意的。幾點開、門票多少錢，去之前查一下。"
     }
     var lines: [String] = ["\(label)要注意的："]
     for (i, r) in rows.enumerated() {
@@ -1940,15 +1940,15 @@ private func phoneNotes(_ t: Trip, _ day: Int) -> String {
             parts.append("\(r.bits.known.joined(separator: "，"))（\(factLabel(factOf(stops[i].it.id)))）")
         }
         if !r.bits.plain.isEmpty {
-            parts.append(r.bits.plain.joined(separator: "，") + (anyKnown ? "（還沒核對過）" : ""))
+            parts.append(r.bits.plain.joined(separator: "，") + (anyKnown ? "（還沒查過）" : ""))
         }
         if !parts.isEmpty { lines.append(r.name + parts.joined(separator: "；")) }
     }
     if anyPlain {
         lines.append(
             anyKnown
-                ? "還沒核對過的，去之前查一下。"
-                : "這些是資料裡寫的，還沒核對過，營業時間、票價去之前查一下。")
+                ? "還沒查過的，去之前查一下。"
+                : "這些是資料裡寫的，還沒查過對不對。幾點開、門票多少錢，去之前查一下。")
     }
     return lines.joined(separator: "\n")
 }
@@ -1997,7 +1997,7 @@ func dayDeltas(_ before: Trip, _ after: Trip, _ base: Settings) -> [String] {
 /* ---------- 改了哪幾站：前後兩份行程比一比（改版研究 2026-11-28 第 1 項、多米 2026-12-09 決定 9） ---------- */
 
 /// AI 自己提的地點，寫在卡上那一行後面
-let AI_UNCHECKED_MARK: String = "（AI 提的，未核對）"
+let AI_UNCHECKED_MARK: String = "（AI 提的，還沒查過）"
 let AI_SEEN_MARK: String = "（AI 提的，位置查得到）"
 
 /// 一站的改動。from 是改之前在哪（新加的是 nil），to 是改之後在哪（拿掉的是 nil）
@@ -2135,17 +2135,17 @@ func askPreview(_ t: Trip, _ seeds: [Seed], _ ops: [Any], _ now: TripNow?) -> As
 /// 試算的結果沒有站會動時，卡上照實寫的那一句。有站會動回 nil（卡上列出那幾站）
 func askPreviewNote(_ p: AskPreview, onTrip: Bool) -> String? {
     if !p.diff.isEmpty { return nil }
-    if p.failed { return "先試算了一次：按了也改不到東西。" }
+    if p.failed { return "手機先試了一次：按了也不會改到東西。" }
     if p.tweak {
         return onTrip
-            ? "按了只記下這個調整。旅途中不整趟重排，今天的站不會動。"
+            ? "按了只記下這個調整。旅途中不整趟重新排，今天的站不會動。"
             : "按了只記下這個調整，站不會動。之後說「重排」才會照這個整趟排。"
     }
     return "按了站不會動。"
 }
 
 /// 按了套用、只記下調整、站沒動時卡上寫的
-let TWEAK_KEPT_ON_TRIP: String = "旅途中不整趟重排，今天的站沒動。"
+let TWEAK_KEPT_ON_TRIP: String = "旅途中不整趟重新排，今天的站沒動。"
 let TWEAK_KEPT: String = "只記下這個調整，站沒動。"
 /// 旅途中「今天排輕一點」送出的那句：本機指令拿掉今天還沒去的一站
 let LIGHTEN_TODAY: String = "今天輕鬆一點"
@@ -2191,7 +2191,7 @@ private func sayRest(_ rest: [StopChange]) -> String {
     if moved.count < rest.count { return head + "也會動" }
     let cross: Int = moved.filter { (c: StopChange) -> Bool in c.fromDay != c.toDay }.count
     if cross == moved.count { return head + "也會換天" }
-    return head + (cross == 0 ? "也會換時段" : "也會換天或換時段")
+    return head + (cross == 0 ? "也會換時間" : "也會換天或換時間")
 }
 
 /// 會改行程的一張：照本機指令先試一次，做不成的（聽不懂、套不上、改了跟現在一樣）不給
@@ -2243,7 +2243,7 @@ func localSayCards(_ d: AppState, _ phase: Phase?, _ now: TripNow?, day: Int) ->
         out.append(SayCard(say: "第 \(k) 天要注意什麼", does: SAY_ONLY_ANSWER))
     }
     out.append(SAY_BOOKING)
-    if let c = sayEdit("第 \(k) 天上午下午對調", t, seeds, nil, "上午的站換到下午，下午的換到上午") {
+    if let c = sayEdit("第 \(k) 天上午下午交換", t, seeds, nil, "上午的站換到下午，下午的換到上午") {
         out.append(c)
     }
     if t.days >= 2 {
@@ -2251,7 +2251,7 @@ func localSayCards(_ d: AppState, _ phase: Phase?, _ now: TripNow?, day: Int) ->
         let a: Int = min(k, other)
         let b: Int = max(k, other)
         let fallback: String = "第 \(a) 天的站換到第 \(b) 天，第 \(b) 天的換過來"
-        if let c = sayEdit("第 \(a) 天跟第 \(b) 天對調", t, seeds, nil, fallback) {
+        if let c = sayEdit("第 \(a) 天跟第 \(b) 天交換", t, seeds, nil, fallback) {
             out.append(c)
         }
     }
@@ -2263,7 +2263,7 @@ func localSayCards(_ d: AppState, _ phase: Phase?, _ now: TripNow?, day: Int) ->
 func aiSayCards(_ t: Trip, _ now: TripNow?, day: Int) -> [SayCard] {
     let asks: String = "問 AI，改完列出動了哪幾站"
     var out: [SayCard] = []
-    let swap: String = "第 \(day) 天上午下午對調"
+    let swap: String = "第 \(day) 天上午下午交換"
     if sayEdit(swap, t, [], now, asks) != nil {
         out.append(SayCard(say: swap, does: asks))
     } else if !dayStops(t, day).isEmpty {
@@ -2302,7 +2302,7 @@ func aiWhereRows(_ dest: AIDest) -> [AIWhereRow] {
     case .bridge:
         let lock: AIWhereRow =
             aiSecure(dest)
-            ? AIWhereRow(icon: .locked, title: "手機到電腦這一段走 https，有加密", note: "手機跟電腦要在同一個 Wi-Fi")
+            ? AIWhereRow(icon: .locked, title: "手機到電腦這一段有加密（https）", note: "手機跟電腦要在同一個 Wi-Fi")
             : AIWhereRow(icon: .unlocked, title: "手機到電腦這一段沒有加密", note: "手機跟電腦要在同一個 Wi-Fi", warn: true)
         return [
             AIWhereRow(
@@ -2314,17 +2314,17 @@ func aiWhereRows(_ dest: AIDest) -> [AIWhereRow] {
     case .key:
         let lock: AIWhereRow =
             aiSecure(dest)
-            ? AIWhereRow(icon: .locked, title: "這一段走 https，有加密", note: nil)
+            ? AIWhereRow(icon: .locked, title: "這一段有加密（https）", note: nil)
             : AIWhereRow(icon: .unlocked, title: "這一段沒有加密", note: nil, warn: true)
         return [
             AIWhereRow(icon: .cloud, title: "直接送到 Anthropic 的 Claude", note: "不經過蘿蔔旅行的伺服器"),
-            AIWhereRow(icon: .key, title: "費用算在你的 Anthropic 帳號", note: "用你自己填的 API 金鑰"),
+            AIWhereRow(icon: .key, title: "錢算在你的 Anthropic 帳號", note: "用你自己填的 API 金鑰"),
             lock,
         ]
     case .server:
         let lock: AIWhereRow =
             aiSecure(dest)
-            ? AIWhereRow(icon: .locked, title: "這一段走 https，有加密", note: nil)
+            ? AIWhereRow(icon: .locked, title: "這一段有加密（https）", note: nil)
             : AIWhereRow(icon: .unlocked, title: "這一段沒有加密", note: nil, warn: true)
         return [
             AIWhereRow(icon: .server, title: "先送到蘿蔔旅行的伺服器\(tail)", note: "再交給 Anthropic 的 Claude"),

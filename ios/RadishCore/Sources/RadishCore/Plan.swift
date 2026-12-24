@@ -166,11 +166,11 @@ func closedAtTripPart(_ start: String, _ day: Int, _ part: Part, _ id: String, _
     return parts(id, addDays(start, day - 1), part)
 }
 
-/// 不開要怎麼講：看的地方說休館，吃的喝的說公休，其他說不開
+/// 不開要怎麼講：看的地方說沒開，吃的喝的說休息，其他說不開
 func closedWord(_ c: Cat) -> String {
     switch c {
-    case .sight, .art: return "休館"
-    case .eat, .cafe: return "公休"
+    case .sight, .art: return "沒開"
+    case .eat, .cafe: return "休息"
     default: return "不開"
     }
 }
@@ -391,7 +391,7 @@ private func swapSlots(_ t: inout Trip, _ a: Int, _ b: Int) {
 func swapParts(_ t: inout Trip, _ day: Int, _ a: Part, _ b: Part) -> String? {
     let ia: Int? = slotAt(t, day, a)
     let ib: Int? = slotAt(t, day, b)
-    guard let A = ia, let B = ib else { return "第 \(day) 天沒有兩個時段可以對調" }
+    guard let A = ia, let B = ib else { return "第 \(day) 天沒有兩段時間可以交換" }
     swapSlots(&t, A, B)
     return nil
 }
@@ -406,7 +406,7 @@ func swapDays(_ t: inout Trip, _ a: Int, _ b: Int) -> String? {
             moved += 1
         }
     }
-    return moved > 0 ? nil : "這兩天沒有對得上的時段"
+    return moved > 0 ? nil : "這兩天沒有可以交換的時間"
 }
 
 /// 拿掉一站，放進「下次再來」。整站留著，之後可以排回這趟
@@ -483,8 +483,8 @@ func restoreSeed(
     if toIndex == nil { toIndex = emptiestSlot(t, now, shutDays) }
     if toIndex == nil { toIndex = shutHome ?? emptiestSlot(t, now) }
     guard let to = toIndex else {
-        if hasAnySlot(t) { return "這趟能排的時段都過了，「\(stop.n)」先留在下次再來" }
-        return "這趟每個時段都在路上，排不進去"
+        if hasAnySlot(t) { return "這趟能排的時間都過了，「\(stop.n)」先留在下次再來" }
+        return "這趟的時間都在路上，排不進去"
     }
     stop.status = .kept
     t.slots[to].items.append(stop)
@@ -496,7 +496,7 @@ func restoreSeed(
     if let why = shut[toDay] {
         let placed: String = passed.isEmpty ? "「\(stop.n)」排回\(at)了" : "\(passed)「\(stop.n)」改排在\(at)"
         let others: Bool = openSlots(t, now).contains { (si: Int) -> Bool in t.slots[si].day != toDay }
-        return "\(placed)，但那天它\(word)（\(why)）" + (others ? "，能排的別天也都休" : "")
+        return "\(placed)，但那天它\(word)（\(why)）" + (others ? "，能排的別天也都沒開" : "")
     }
     if let why = partShut[to] {
         let placed: String = passed.isEmpty ? "「\(stop.n)」排回\(at)了" : "\(passed)「\(stop.n)」改排在\(at)"
@@ -595,7 +595,7 @@ private func ownSlot(_ t: Trip, _ day: Int?, _ part: Part?, _ now: TripNow?) -> 
     }
     if let d = day {
         if let si = emptiestOnDay(t, d, now) { return (slot: si, miss: miss) }
-        miss = "第 \(d) 天沒有能排的時段了，"
+        miss = "第 \(d) 天沒有能排的時間了，"
     }
     return (slot: emptiestSlot(t, now), miss: miss)
 }
@@ -609,7 +609,7 @@ private func ownPut(
     guard let to = spot.slot else {
         let seed: Seed = Seed(id: newId("s"), n: name, a: areaOf(it), why: "這趟排不進去", stop: it, from: nil, city: t.cityNow.key)
         seeds.insert(seed, at: 0)
-        if hasAnySlot(t) { return "這趟能排的時段都過了，「\(name)」先放到下次再來" }
+        if hasAnySlot(t) { return "這趟能排的時間都過了，「\(name)」先放到下次再來" }
         return "這趟排不進去，「\(name)」先放到下次再來"
     }
     t.slots[to].items.append(it)
@@ -636,7 +636,7 @@ func addOwn(
 }
 
 /// 自己加的站，位置是 Apple 地圖查的：為什麼排這一站要照實寫
-let OWN_PLACED_WHY: String = "你自己加的・位置是 Apple 地圖查的"
+let OWN_PLACED_WHY: String = "你自己加的・位置是 Apple 地圖給的"
 /// 自己加的站算哪一帶：直線這麼近（公里）以內、最近的資料包地點那一帶。再遠就不硬歸
 let OWN_AREA_KM: Double = 2
 
@@ -718,7 +718,7 @@ func locateStop(
     if it.a == nil && t.hasPack { it.a = nearestArea(lat, lng) }
     if let why = why, it.mine == true { it.why = why }
     t.slots[x.si].items[x.ii] = it
-    return "「\(it.n)」的位置補上了，地圖上看得到，前後的交通也算得出來（估）"
+    return "「\(it.n)」的位置補上了。地圖上看得到，前後怎麼去也算得出來（估）"
 }
 
 /// 自己加一站選了有位置的地方、但這趟先不排：整站放進下次再來，位置留著，之後排回這趟還在。
@@ -1147,7 +1147,7 @@ private func dayLegsBy(_ net: SubwayNet?, _ t: Trip, _ base: Settings, _ day: In
 }
 
 func legText(_ l: Leg?) -> String {
-    guard let x = l else { return "這一段距離不明，到時候查地圖" }
+    guard let x = l else { return "不知道這一段多遠，到時候查地圖" }
     if let r = x.sub { return subwayText(r) }
     let far: String = String(format: "%.1f", x.km)
     // 就在旁邊、近到會印成 0.0 的，不寫公里
@@ -1201,9 +1201,9 @@ func cost(_ t: Trip, _ base: Settings) -> (rows: [CostRow], total: Double, peopl
     let rows: [CostRow] = [
         CostRow(name: "住宿", amount: stay, note: stayNote),
         CostRow(name: "吃喝", amount: food, note: foodNote),
-        CostRow(name: "門票與體驗", amount: ticket, note: "這趟要付費的站加總"),
-        CostRow(name: "交通", amount: move, note: "市內移動＋機場來回"),
-        CostRow(name: "行前", amount: 700, note: "網卡、旅遊險"),
+        CostRow(name: "門票和體驗", amount: ticket, note: "這趟要付錢的站加起來"),
+        CostRow(name: "交通", amount: move, note: "市區坐車＋機場來回"),
+        CostRow(name: "準備", amount: 700, note: "網卡、旅遊險"),
         CostRow(name: "機票", amount: t.flight, note: t.flight != 0 ? "你自己填的" : "還沒填"),
     ]
     var total: Double = 0

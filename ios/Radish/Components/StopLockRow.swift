@@ -10,7 +10,7 @@ struct StopLockRow: View {
 
     var body: some View {
         if store.phase != Phase.done {
-            ToggleRow("重排時不要動它", isOn: locked)
+            ToggleRow("重新排時不動它", isOn: locked)
                 .padding(.horizontal, T.Space.s1)
                 .accessibilityIdentifier("stop-lock")
         }

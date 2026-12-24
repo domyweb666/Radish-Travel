@@ -293,8 +293,8 @@ struct AddSheet: View {
     /// 候選下面那句：位置哪裡來的，都沒有核對過
     private func mapNote(apple: Bool, link: Bool) -> String? {
         if !apple && !link { return nil }
-        let from: String = apple && link ? "Apple 地圖和連結" : (apple ? "Apple 地圖查" : "連結給")
-        return "\(from)的位置沒有核對過，加進來之後看一下地圖對不對。"
+        let from: String = apple && link ? "Apple 地圖和連結" : (apple ? "Apple 地圖給" : "連結給")
+        return "\(from)的位置，還沒查過對不對。加進來後看一下地圖。"
     }
 
     /// 拿連結裡的店名問 Apple 地圖查到的
@@ -308,7 +308,7 @@ struct AddSheet: View {
 
     /// 連結自己帶的位置，名字用打字框的
     private func spotRow(_ place: AddFound) -> some View {
-        DomyListRow(meta: "用你貼的連結給的位置", title: place.name) {
+        DomyListRow(meta: "用你貼的連結裡的位置", title: place.name) {
             error = nil
             pick = .linked(place)
         }
@@ -378,7 +378,7 @@ struct AddSheet: View {
     private var laterSection: some View {
         let seeds: [Seed] = seedsHere
         if !seeds.isEmpty {
-            DomySection("從下次再來挑", footer: "排回這趟會先放回原本的時段，放不了才找最空的時段。") {
+            DomySection("從下次再來挑", footer: "排回這趟時，先放回原本的時間。放不了，就放最空的時間。") {
                 ForEach(Array(seeds.enumerated()), id: \.element.id) { index, seed in
                     seedRow(index, seed)
                 }
@@ -433,7 +433,7 @@ struct AddSheet: View {
         } else if let trip = store.s.trip {
             placing(trip, sel)
         } else {
-            DomyText("現在沒有這趟，還不能加。", .body, tone: .secondary)
+            DomyText("現在沒有行程，先開一趟再加。", .body, tone: .secondary)
         }
     }
 
@@ -483,10 +483,10 @@ struct AddSheet: View {
         case .known(let p):
             return "app 裡有資料・\(AREA[need: p.a])"
         case .found(let f):
-            if f.kr.isEmpty { return "位置是 Apple 地圖查的，沒有核對過。\(pack ? "韓文地址" : "地址")沒查到" }
-            return "\(f.kr)（Apple 地圖查的，沒有核對過）"
+            if f.kr.isEmpty { return "位置是 Apple 地圖給的，還沒查過對不對。\(pack ? "韓文地址" : "地址")沒查到" }
+            return "\(f.kr)（Apple 地圖給的，還沒查過）"
         case .linked(let f):
-            let from: String = "位置是你貼的連結給的，沒有核對過"
+            let from: String = "位置是你貼的連結給的，還沒查過"
             return f.kr.isEmpty ? "\(from)。\(pack ? "韓文地址" : "地址")沒查到" : "\(f.kr)（\(from)）"
         case .name:
             return "只記名字，還不知道它在哪。地圖上不會有它，之後可以補"
@@ -497,11 +497,11 @@ struct AddSheet: View {
     private func shutLine(_ trip: Trip, _ sel: AddPick, _ day: Int, _ use: Part?) -> String? {
         guard case .known(let p) = sel else { return nil }
         if let why = closedOnTripDay(trip.start, day, p.id, closedByFacts) {
-            return "第 \(day) 天它\(closedWord(p.c))（\(why)）。照樣排得進去，排了之後可以移到別天。"
+            return "第 \(day) 天它\(closedWord(p.c))（\(why)）。還是可以排，之後再移到別天。"
         }
         guard let use else { return nil }
         if let why = closedAtTripPart(trip.start, day, use, p.id, partClosedByFacts) {
-            return "第 \(day) 天\(PART[need: use])它不開（\(why)）。可以換一個時段。"
+            return "第 \(day) 天\(PART[need: use])它沒開（\(why)）。可以換別的時間。"
         }
         return nil
     }
@@ -605,7 +605,7 @@ struct AddSheet: View {
         if let trip = store.s.trip {
             error = "現在換成「\(tripTitle(trip))」這趟了，按下去會加進這一趟。"
         } else {
-            error = "現在沒有這趟，還不能加。"
+            error = "現在沒有行程，先開一趟再加。"
         }
     }
 
@@ -635,7 +635,7 @@ struct AddSheet: View {
                 pick = .name(String(hit.title.prefix(AddSheet.maxPlaceName)))
                 error = "查不到「\(hit.title)」在哪，先記名字，之後可以補。"
             } else {
-                error = "查不到「\(hit.title)」在哪。換一筆，或換個寫法再試。"
+                error = "查不到「\(hit.title)」在哪。選別的，或換個寫法再試。"
             }
         }
     }
@@ -738,7 +738,7 @@ struct AddSheet: View {
             kr = p.kr
             lat = p.lat
             lng = p.lng
-            why = "你自己加的・位置是 app 資料包的"
+            why = "你自己加的・位置是 app 裡的資料"
         case .found(let f):
             kr = f.kr
             lat = f.lat

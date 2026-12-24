@@ -53,7 +53,7 @@ struct ErrandsScreen: View {
         if let trip = store.s.trip {
             content(trip)
         } else {
-            NoTrip(message: "排好一趟之後，可以在這裡記別人託你買的東西。")
+            NoTrip(message: "排好一趟之後，可以在這裡記別人請你買的東西。")
         }
     }
 
@@ -267,7 +267,7 @@ private struct ErrandFields: View {
                     DomyText("幾個：\(draft.qty)", numeric: true)
                 }
                 .accessibilityIdentifier("\(tag)-qty")
-                DomyTextField("備註（可以不填）", text: $draft.note, placeholder: "例如：顏色、尺寸、在哪買")
+                DomyTextField("補充（可以不填）", text: $draft.note, placeholder: "例如：顏色、尺寸、在哪買")
                     .accessibilityIdentifier("\(tag)-note")
                     .onChange(of: draft.note) { (_: String, text: String) in
                         if let cut = cutOver(text, ERRAND_NOTE_MAX) { draft.note = cut }
@@ -292,7 +292,7 @@ private struct ErrandFields: View {
     private var whoField: some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
             if !names.isEmpty {
-                DomyText("誰託的（可以不選）", .subheadline, weight: .semibold)
+                DomyText("幫誰買（可以不選）", .subheadline, weight: .semibold)
                 ChipRow {
                     ForEach(names, id: \.self) { (name: String) in
                         Chip(name, selected: !other && whoTyped == name, onSurface: true) {
@@ -308,7 +308,7 @@ private struct ErrandFields: View {
             }
             if typing {
                 DomyTextField(
-                    names.isEmpty ? "誰託的（可以不填）" : "其他人的名字", text: $draft.who, placeholder: "例如：媽媽"
+                    names.isEmpty ? "幫誰買（可以不填）" : "其他人的名字", text: $draft.who, placeholder: "例如：媽媽"
                 )
                 .accessibilityIdentifier("\(tag)-who")
                 .onChange(of: draft.who) { (_: String, text: String) in
