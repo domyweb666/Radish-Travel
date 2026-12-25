@@ -213,7 +213,9 @@ struct PullMoment: View {
     private var words: some View {
         VStack(spacing: T.Space.s2) {
             DomyText(nameGlued(name), .title2, align: .center)
-            DomyText(line, .largeTitle, align: .center)
+            // 「多一顆蘿蔔」不從中間斷。念的是外面整塊的原字
+            DomyText(sentenceGlued(line), .largeTitle, align: .center)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             DomyText("點一下關掉", .footnote, tone: .secondary, align: .center)
                 .padding(.top, T.Space.s3)
         }

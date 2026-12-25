@@ -27,6 +27,7 @@ struct TalkBar: View {
     var onSent: () -> Void
 
     @Environment(AppStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var focused: Bool
 
     init(
@@ -176,6 +177,8 @@ struct TalkBar: View {
         ) { (busy: Bool) in
             Image(systemName: busy ? "hourglass" : "photo.badge.plus")
                 .font(T.TypeScale.body.font)
+                // 圓鈕大小固定，圖示不跟著字級放大，不然會凸出圓框（右邊的送出也是固定大小）
+                .dynamicTypeSize(...DynamicTypeSize.large)
                 .foregroundStyle(C.textPrimary)
                 .frame(width: T.Size.field, height: T.Size.field)
                 .background(C.surfaceMuted, in: Circle())
@@ -191,7 +194,9 @@ struct TalkBar: View {
                 attachButton
             }
             HStack(spacing: T.Space.s2) {
-                tag
+                if !tight {
+                    tag
+                }
                 TextField("", text: text, prompt: Text(promptText).foregroundStyle(C.textSecondary))
                     .font(T.TypeScale.body.font)
                     .foregroundStyle(C.textPrimary)
@@ -202,7 +207,8 @@ struct TalkBar: View {
                     .accessibilityLabel(store.aiOn ? "跟 AI 講\(label)" : "\(label)想改哪裡，打一句")
                     .accessibilityIdentifier("\(ids)-input")
             }
-            .padding(.leading, T.Space.s1 + T.Space.s1 / 2)
+            // 沒放小標時，左邊的空由輸入框自己留
+            .padding(.leading, tight ? T.Space.s4 : T.Space.s1 + T.Space.s1 / 2)
             .padding(.trailing, T.Space.s3)
             .frame(maxWidth: .infinity, minHeight: T.Size.field)
             .background(C.surface, in: Capsule())
@@ -217,8 +223,15 @@ struct TalkBar: View {
         }
     }
 
+    /// 字放大後小標和提示字擠在同一格放不下，系統會把提示字縮得比小標還小：不放小標（畫面最上面「這句問」就寫著第幾天），
+    /// 提示字也換短的
+    private var tight: Bool {
+        return typeSize > .xLarge
+    }
+
     /// 輸入框裡的提示字。沒接 AI 時不叫人跟 AI 講
     private var promptText: String {
+        if tight { return store.aiOn ? "跟 AI 講" : "打一句" }
         return store.aiOn ? "想改、想問，跟 AI 講" : "想改哪裡，打一句"
     }
 

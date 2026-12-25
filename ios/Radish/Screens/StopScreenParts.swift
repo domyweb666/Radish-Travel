@@ -660,7 +660,10 @@ struct StopBriefCard: View {
                 if way {
                     VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
                         FieldLabel("怎麼去")
-                        StopWayRows(trip: trip, found: found, variant: .body)
+                        // 過來一條、回住的地方一條：隔得比行距開，才看得出是兩條。跟「今天這站」那一塊一樣隔 12
+                        VStack(alignment: .leading, spacing: T.Space.s3) {
+                            StopWayRows(trip: trip, found: found, variant: .body)
+                        }
                     }
                     .padding(.vertical, T.Space.s3)
                     .fillLeading()

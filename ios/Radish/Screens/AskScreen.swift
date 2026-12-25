@@ -27,6 +27,7 @@ struct AskScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
     @Environment(Sheets.self) private var sheets
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// 「填 Claude API 金鑰」「換金鑰」打開的金鑰頁、「重掃一次」打開的連電腦頁（跟「我」裡那兩列同一張）
     @State private var editing: MeEditing?
     @State private var backup: String = ""
@@ -149,11 +150,19 @@ struct AskScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    /// 輔助大字時換天和按鈕上下排：並排的話日期斷成「1/4／（一）」、按鈕只剩「到這趟…」（2026-12-25）
+    private var lookingRow: AnyLayout {
+        if typeSize.isAccessibilitySize {
+            return AnyLayout(VStackLayout(alignment: .leading, spacing: T.Space.s2))
+        }
+        return AnyLayout(HStackLayout(spacing: T.Space.s2))
+    }
+
     /// 這句問：第 N 天・日期（點了換天）、到這趟看這天
     private func looking(_ trip: Trip) -> some View {
         let day: Int = askDay(trip)
         let days: [Int] = trip.days >= 1 ? Array(1...trip.days) : []
-        return HStack(spacing: T.Space.s2) {
+        return lookingRow {
             Menu {
                 ForEach(days, id: \.self) { (d: Int) in
                     Button("第 \(d) 天・\(tripDayLabel(trip, d))") {
@@ -169,7 +178,8 @@ struct AskScreen: View {
                         DomyText("這句問：\(when)", .subheadline, weight: .semibold, lines: 1)
                         VStack(alignment: .leading, spacing: 0) {
                             DomyText("這句問：", .subheadline, weight: .semibold, lines: 1)
-                            DomyText(when, .subheadline, weight: .semibold, lines: 2)
+                            // 再大一級一行放不下時，斷在「・」後面
+                            DomyText(prepGlued(when), .subheadline, weight: .semibold, lines: 2)
                         }
                     }
                     Image(systemName: "chevron.down")
@@ -182,7 +192,10 @@ struct AskScreen: View {
             }
             .accessibilityLabel("這句問第 \(day) 天，點了換天")
             .accessibilityIdentifier("ask-day")
-            Spacer(minLength: 0)
+            // 上下排時不放：會把整列往下撐開
+            if !typeSize.isAccessibilitySize {
+                Spacer(minLength: 0)
+            }
             DomyButton("到這趟看這天", variant: .secondary, size: .compact) {
                 nav.tripDay = day
                 nav.show(.trip)

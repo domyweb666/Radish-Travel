@@ -1152,12 +1152,16 @@ private func shortHead(_ chars: [Character], _ space: Int) -> Bool {
     return (1...2).contains(head) && tail.count <= 5 && !first.isASCII && first.isLetter
 }
 
-/// 常出現在長句裡、拆開會讀錯的詞（截圖看到「你自／己記的」「整趟排／好」「標成訂／好了」）。長的排前面，先黏了短的就對不到長的
-private let GLUED_WORDS: [String] = ["還沒標訂好的", "標成訂好了", "自己記的", "平常的我", "自己", "排好"]
+/// 常出現在長句裡、拆開會讀錯的詞（截圖看到「你自／己記的」「整趟排／好」「標成訂／好了」「多一／顆蘿蔔」）。
+/// 長的排前面，先黏了短的就對不到長的
+private let GLUED_WORDS: [String] = [
+    "還沒標訂好的", "標成訂好了", "後苑英文末場", "多一顆蘿蔔", "沒有加密", "自己記的", "平常的我", "伺服器", "自己", "排好",
+]
 
 /// 一整句話用的（須知、開放、怎麼訂）：照標點和空格切成小段，五個字以內的各自黏住，不會斷成「中／文場」。
 /// 更長的那幾段不黏：黏了一行放不下，還是會從中間斷。數字和後面的單位也黏著（「15 分鐘」），
-/// 「共 1 趟」的「共」跟著後面的數字，「（估）」跟著前面的數字走，不會自己掉到下一行。只給畫面用，念給 VoiceOver 的照原字
+/// 「共 1 趟」的「共」、「第 2 天」的「第」跟著後面的數字，「宮殿 16:30」這種一小段開頭的詞跟著後面的幾點，
+/// 「（估）」跟著前面的數字走，不會自己掉到下一行。只給畫面用，念給 VoiceOver 的照原字
 /// 長的那幾段裡，GLUED_WORDS 列的詞也不拆開
 func sentenceGlued(_ text: String) -> String {
     let marks: String = " \n　，。、；：！？・（）「」()/／→"
@@ -1178,7 +1182,11 @@ func sentenceGlued(_ text: String) -> String {
     }
     return out
         .replacingOccurrences(of: "([0-9]) (?=\\p{Han})", with: "$1\u{00A0}", options: .regularExpression)
-        .replacingOccurrences(of: "共 (?=[0-9])", with: "共\u{00A0}", options: .regularExpression)
+        .replacingOccurrences(of: "(共|第) (?=[0-9])", with: "$1\u{00A0}", options: .regularExpression)
+        // 只認一小段開頭六個字以內的詞，中間可能已經塞了 U+2060
+        .replacingOccurrences(
+            of: "(^|[・；\n])((?:\\p{Han}\u{2060}?){1,6}) (?=[0-9]{1,2}:[0-9]{2})", with: "$1$2\u{00A0}",
+            options: .regularExpression)
         .replacingOccurrences(of: "（估）", with: "\u{2060}（\u{2060}估\u{2060}）")
 }
 
@@ -1361,7 +1369,7 @@ struct TripAllDays: View {
             ForEach(days, id: \.self) { (d: Int) in
                 if d > 1 {
                     Hairline()
-                        .padding(.leading, T.Space.s4)
+                        .padding(.horizontal, T.Space.s4)
                 }
                 row(d)
             }

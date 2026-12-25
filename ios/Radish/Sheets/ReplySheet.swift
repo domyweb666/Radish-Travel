@@ -294,6 +294,13 @@ struct TalkAnswer: View {
 private struct TalkWhereRow: View {
     let row: AIWhereRow
     let id: String
+    /// 圖示那一格跟著字級放大：定死的話，大字時圖示會凸到內距外、貼到右邊的字（做法同 MenuRowIcon）
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = T.Space.s6
+
+    init(row: AIWhereRow, id: String) {
+        self.row = row
+        self.id = id
+    }
 
     private var symbol: String {
         switch row.icon {
@@ -313,12 +320,16 @@ private struct TalkWhereRow: View {
             Image(systemName: symbol)
                 .font(T.TypeScale.body.font)
                 .foregroundStyle(row.warn ? C.destructive : C.textPrimary)
-                .frame(width: T.Space.s6)
+                .frame(width: iconWidth)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: T.Space.s1) {
-                DomyText(row.title, .subheadline, tone: row.warn ? .destructive : .primary, weight: .semibold)
+                DomyText(
+                    sentenceGlued(row.title), .subheadline, tone: row.warn ? .destructive : .primary, weight: .semibold
+                )
+                .accessibilityLabel(row.title)
                 if let note = row.note {
-                    DomyText(note, .footnote, tone: .secondary)
+                    DomyText(sentenceGlued(note), .footnote, tone: .secondary)
+                        .accessibilityLabel(note)
                 }
             }
             .fillLeading()
@@ -359,7 +370,8 @@ struct TalkConsent: View {
     private func form(_ ask: TalkPending) -> some View {
         let rows: [AIWhereRow] = aiWhereRows(ask.dest)
         return VStack(alignment: .leading, spacing: T.Space.s3) {
-            DomyText("送出之前，先講清楚", .title2)
+            DomyText(sentenceGlued("送出之前，先講清楚"), .title2)
+                .accessibilityLabel("送出之前，先講清楚")
                 .accessibilityAddTraits(.isHeader)
             if ask.wish {
                 DomyText("這趟已經照你選的排好了。按「先不要」這趟一樣在，只是你寫的那句不會送。", .body)
@@ -441,8 +453,9 @@ struct SayCardRow: View {
         Button(action: action) {
             HStack(alignment: .center, spacing: T.Space.s3) {
                 VStack(alignment: .leading, spacing: T.Space.s1) {
-                    DomyText(card.say, .body, tone: enabled ? .primary : .disabled, weight: .semibold)
-                    DomyText(card.does, .footnote, tone: enabled ? .secondary : .disabled)
+                    // 「第 2 天晚上」不從中間斷。念的是整張卡的原字
+                    DomyText(sentenceGlued(card.say), .body, tone: enabled ? .primary : .disabled, weight: .semibold)
+                    DomyText(sentenceGlued(card.does), .footnote, tone: enabled ? .secondary : .disabled)
                 }
                 .fillLeading()
                 LineIcon(IconPaths.send, color: enabled ? C.onAccent : C.textDisabled)
