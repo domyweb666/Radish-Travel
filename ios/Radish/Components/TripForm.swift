@@ -45,6 +45,10 @@ struct TripFormValue: Equatable {
     var arriveGuess: Bool = false
     /// 最後一天幾點走是開一趟先幫忙選的（下午）
     var leaveGuess: Bool = false
+    /// 這趟跟誰去，可以選好幾個（RadishCore 的 TRIP_WHO）。只有叫得到 AI 的開一趟會問，沒選是空的
+    var who: [TripWho] = []
+    /// 選了帶小孩才問：小孩幾歲
+    var kidAge: String = ""
 }
 
 /// 表單的幾段。開一趟一步放一段，行程設定全部接成一頁；只想開其中一段，就只給那一段

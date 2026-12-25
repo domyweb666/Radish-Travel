@@ -138,6 +138,9 @@ func putHeld(_ old: Trip, _ next: inout Trip, _ held: Set<String>) {
     }
 }
 
+/// AI 重排時沒排進去、收進下次再來的站，上面寫的原因
+let REPLAN_AI_SEED_WHY: String = "AI 重排時沒有排進去"
+
 /// 整趟重排之後，提示條要接著講的
 struct ReplanSaid: Equatable, Sendable {
     /// 幾站留在原位。沒有是空字串
@@ -169,26 +172,38 @@ func dropMovedBooks(_ d: inout AppState, _ old: Trip, _ next: Trip) -> String {
 
 /// 把 replanTrip 排好的 next 換上去。old 裡該留著、但 next 放不下的站，連照片、那一句、位置、連結整站放進下次再來。
 /// 訂好的勾照 dropMovedBooks。
-/// 整趟重排都要走這裡，不要自己寫 d.trip = next。呼叫端用 act(undoable: true) 包起來，勾也退得回去（applyUndo）
-func settleReplan(_ d: inout AppState, _ old: Trip, _ next: Trip) -> ReplanSaid {
+/// 整趟重排都要走這裡，不要自己寫 d.trip = next。呼叫端用 act(undoable: true) 包起來，勾也退得回去（applyUndo）。
+/// byAI 是 AI 重排（buildWholeTrip 排的那一版）：到離時間沒變，收進下次再來的原因是 AI 這次沒排它，字要換；
+/// AI 自己加的站被換掉不收（那不是他挑的，收了下次再來會塞滿）
+func settleReplan(_ d: inout AppState, _ old: Trip, _ next: Trip, byAI: Bool = false) -> ReplanSaid {
     let held: Set<String> = tripHeld(old, d.checks)
     // 沒有資料的城市每一站都是他自己的，放不下的都要收進下次再來
     let own: Bool = !old.hasPack
     var kept: Int = 0
     var noDay: [String] = []
     var onRoad: [String] = []
+    var skipped: [String] = []
     for x in allItems(old) where own || held.contains(x.it.id) {
         if findItem(next, x.it.id) != nil {
             if held.contains(x.it.id) { kept += 1 }
             continue
         }
+        if byAI && x.it.ai == true && !held.contains(x.it.id) { continue }
         let gone: Bool = x.s.day > next.days
+        var why: String = gone ? "天數改了，沒有那天了" : "到離時間改了，那個時段在路上"
+        if byAI && !gone { why = REPLAN_AI_SEED_WHY }
         let seed: Seed = Seed(
-            id: newId("s"), n: x.it.n, a: areaOf(x.it), why: gone ? "天數改了，沒有那天了" : "到離時間改了，那個時段在路上",
+            id: newId("s"), n: x.it.n, a: areaOf(x.it), why: why,
             stop: x.it, from: SeedFrom(day: x.s.day, part: x.s.part), city: old.cityNow.key
         )
         d.seeds.insert(seed, at: 0)
-        if gone { noDay.append(x.it.n) } else { onRoad.append(x.it.n) }
+        if gone {
+            noDay.append(x.it.n)
+        } else if byAI {
+            skipped.append(x.it.n)
+        } else {
+            onRoad.append(x.it.n)
+        }
     }
 
     let unbooked: String = dropMovedBooks(&d, old, next)
@@ -198,6 +213,7 @@ func settleReplan(_ d: inout AppState, _ old: Trip, _ next: Trip) -> ReplanSaid 
     if kept > 0 { out.kept = "\(kept) 站留在原位，其他重新排過。" }
     if !noDay.isEmpty { out.lost += "\(replanNames(noDay))原本那天沒有了，放進下次再來。" }
     if !onRoad.isEmpty { out.lost += "\(replanNames(onRoad))原本的時段在路上，放進下次再來。" }
+    if !skipped.isEmpty { out.lost += "\(replanNames(skipped))AI 這次沒排，放進下次再來。" }
     out.lost += unbooked
     return out
 }

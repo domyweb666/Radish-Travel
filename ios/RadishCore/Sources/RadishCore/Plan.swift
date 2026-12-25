@@ -1328,6 +1328,7 @@ private func queueWord(_ k: QueueKind) -> String {
 }
 
 /// 喜好摘要，給 AI 看。2026-12-25 補了四樣：一餐上限、幾點出門、習慣怎麼移動、排隊能等多久。
+/// 一餐上限、排隊能等多久在 iPhone 版還沒有地方改，等於預設值就是沒選過，不送（免得 AI 當成他說的）。
 /// pack 是 false（沒有整理好資料的城市）就不講住明洞那一帶，那是首爾的
 func settingsSummary(_ st: Settings, pack: Bool = true) -> String {
     let fp: [FoodKind: Int] = foodPct(st)
@@ -1374,14 +1375,15 @@ func settingsSummary(_ st: Settings, pack: Bool = true) -> String {
     let area: String = pack ? "住\(HOTEL[need: st.base].n)一帶，" : ""
     var out: String = "\(area)住宿偏好：\(STAY[need: st.stay].label)"
     out += "；吃的是\(food)，一天吃喝 \(money(st.budget))"
-    // 0 是不限，不講
-    if st.mealMax > 0 { out += "，一餐最多 \(money(st.mealMax))" }
+    let usual: Settings = defaultSettings()
+    // 0 是不限，不講；跟預設值一樣是沒選過，也不講
+    if st.mealMax > 0 && st.mealMax != usual.mealMax { out += "，一餐最多 \(money(st.mealMax))" }
     if !eat.isEmpty { out += "，" + eat }
     out += "；喜歡\(likeText)"
     out += "；節奏\(pace)"
     out += "；" + wakeWord(st.wake)
     out += "；" + moveWord(st.move, pack: pack)
-    out += "；" + queueWord(st.queue)
+    if st.queue != usual.queue { out += "；" + queueWord(st.queue) }
     if !body.isEmpty { out += "；體力：" + body }
     out += want
     if !never.isEmpty { out += "；以後都" + never }

@@ -21,7 +21,7 @@ private let WHOLE_WHY_MAX: Int = 60
 private let WHOLE_GO_MAX: Int = 80
 
 /// 排好之後要給使用者看的註記
-struct WholeNotes: Equatable, Sendable {
+struct WholeNotes: Codable, Hashable, Sendable {
     var reply: String = ""  // AI 講的話
     var warn: [String] = []  // 這趟要先知道的事（AI 照日期想的，沒核對）
     var left: [String] = []  // AI 說排不進去的、為什麼
@@ -339,6 +339,8 @@ func buildWholeTrip(
     next.planTweaks = old.tweaks ?? []
     // 照那句改過的站被整趟換掉了，不帶
     next.wishChanges = nil
+    // 註記跟著這一版存：關掉 app 再開、復原都還對得上
+    next.planNotes = notes
     return .ok(next, notes)
 }
 

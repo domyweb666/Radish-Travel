@@ -1582,6 +1582,101 @@ func askRemote(_ prompt: String, _ endpoint: String = AI_ENDPOINT, images: [Stri
     return try brainFromServer(got.body)
 }
 
+/* ---------- 排整趟：要一整段字回來，不是 {reply, ops}（.vibe/排整趟規格.md 第 8、10 節） ---------- */
+
+/// 排整趟、重排用的模型。聊天用的 CLAUDE_MODEL 不動
+let WHOLE_MODEL: String = "claude-sonnet-5-6"
+/// 排整趟的輸出上限（實測最多用到 7,500）
+let WHOLE_MAX_TOKENS: Int = 12000
+/// 等這麼久沒回就算沒排成（秒）。不自動重試
+let WHOLE_TIMEOUT: Double = 120
+
+/// 跟 postJSON 一樣，只是等多久自己給
+private func postJSONTimed(
+    _ url: URL, _ headers: [String: String], _ payload: [String: Any], _ timeout: Double
+) async throws -> (body: Data, status: Int?) {
+    var req: URLRequest = URLRequest(url: url)
+    req.httpMethod = "POST"
+    req.timeoutInterval = timeout
+    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    for (k, v) in headers {
+        req.setValue(v, forHTTPHeaderField: k)
+    }
+    req.httpBody = try JSONSerialization.data(withJSONObject: payload, options: [])
+    let request: URLRequest = req
+    return try await withCheckedThrowingContinuation {
+        (cont: CheckedContinuation<(body: Data, status: Int?), Error>) -> Void in
+        let task: URLSessionDataTask = URLSession.shared.dataTask(with: request) {
+            (data: Data?, res: URLResponse?, error: Error?) -> Void in
+            if let error = error {
+                cont.resume(throwing: error)
+                return
+            }
+            let status: Int? = (res as? HTTPURLResponse)?.statusCode
+            cont.resume(returning: (body: data ?? Data(), status: status))
+        }
+        task.resume()
+    }
+}
+
+/// Claude（Messages API）回的那一包裡的字。被擋下、回到一半被切斷、沒有文字，都算沒回好
+func wholeTextFromClaude(_ body: Data) throws -> String {
+    guard let data = try? JSONSerialization.jsonObject(with: body, options: []),
+        let obj = data as? [String: Any]
+    else { throw AskError.badReply }
+    let stop: String = (obj["stop_reason"] as? String) ?? ""
+    if stop == "refusal" { throw AskError.refused }
+    if stop == "max_tokens" { throw AskError.cutOff }
+    let blocks: [[String: Any]] = (obj["content"] as? [[String: Any]]) ?? []
+    var text: String = ""
+    for b in blocks where (b["type"] as? String) == "text" {
+        text += (b["text"] as? String) ?? ""
+    }
+    if text.isEmpty { throw AskError.badReply }
+    return text
+}
+
+/// 後端、電腦上的轉接程式回的那一包裡的字：{text: "…"}；直接回 JSON 物件的就整包當成字（readWholePlan 自己會找大括號）
+func wholeTextFromServer(_ body: Data) throws -> String {
+    guard let data = try? JSONSerialization.jsonObject(with: body, options: [.allowFragments]),
+        let obj = data as? [String: Any]
+    else { throw AskError.badReply }
+    if (obj["stop_reason"] as? String) == "max_tokens" { throw AskError.cutOff }
+    if let text = obj["text"] as? String { return text }
+    return String(decoding: body, as: UTF8.self)
+}
+
+/// 排整趟、重排：送提示詞，拿回 AI 寫的那一整段字（還沒讀、還沒檢查，交給 readWholePlan）。
+/// 走哪條路跟 askAI 一樣看 aiRoute；dest 是使用者同意過的地方，不一樣就不送。
+/// 模型和輸出上限只有自己填金鑰那條路帶得過去；電腦的 CLI、後端現在只收 prompt，照它們自己的設定
+func askAIText(_ prompt: String, _ dest: AIDest) async throws -> String {
+    let key: String = CLAUDE_KEY
+    guard let route = aiRoute(), aiDestOf(route) == dest else { throw AskError.destChanged }
+    switch route.kind {
+    case .key:
+        guard let url = URL(string: CLAUDE_URL) else { throw AskError.badURL }
+        let payload: [String: Any] = [
+            "model": WHOLE_MODEL,
+            "max_tokens": WHOLE_MAX_TOKENS,
+            "messages": [["role": "user", "content": prompt]],
+        ]
+        let got: (body: Data, status: Int?) = try await postJSONTimed(
+            url, claudeHeaders(key, fallback: false), payload, WHOLE_TIMEOUT)
+        let status: Int = got.status ?? 0
+        if !(status >= 200 && status < 300) { throw claudeError(status, got.body) }
+        return try wholeTextFromClaude(got.body)
+    case .bridge, .server:
+        guard let url = URL(string: route.url) else { throw AskError.badURL }
+        let body: [String: Any] = ["prompt": prompt]
+        let got: (body: Data, status: Int?) = try await postJSONTimed(url, [:], body, WHOLE_TIMEOUT)
+        if let status = got.status, !(status >= 200 && status < 300) {
+            if status == 401 && route.kind == AIKind.bridge { throw AskError.bridgeAuth }
+            throw AskError.http(status)
+        }
+        return try wholeTextFromServer(got.body)
+    }
+}
+
 private func chatOpHasAiPlace(_ o: Op) -> Bool {
     switch o {
     case .add(_, _, _, let place):

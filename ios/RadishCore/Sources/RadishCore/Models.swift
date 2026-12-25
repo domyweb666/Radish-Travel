@@ -235,6 +235,7 @@ struct Trip: Codable, Hashable, Sendable {
     // 2026-12-25 加的（排整趟），舊檔沒有
     var who: [TripWho]?  // 這趟跟誰去，可以好幾個（TripKind.swift 的 TRIP_WHO）。沒選是 nil。跟 kind（照哪一套平常的我排）是兩回事
     var kidAge: String?  // 選了帶小孩才有：小孩幾歲，使用者自己打的短短一句（KID_AGE_MAX）
+    var planNotes: WholeNotes?  // AI 排整趟那一版的註記：要先知道的事、排不進去的、手機調過什麼。手機規則重排就沒有了
 }
 
 /// 代購清單的一列：誰託的、買什麼、幾個、買了沒。不算進花費（定稿不做記帳）

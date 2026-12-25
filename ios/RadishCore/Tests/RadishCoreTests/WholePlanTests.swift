@@ -479,8 +479,8 @@ final class WholePlanTests: XCTestCase {
         XCTAssertTrue(text.contains("\"lat\":33.6,\"lng\":130.4"), text)
         // 沒有資料的城市沒有「哪一帶」可以送
         XCTAssertFalse(text.contains("- 住"))
-        // 補的四樣跟著喜好摘要一起送
-        XCTAssertTrue(text.contains("一餐最多 NT$ 1,500"))
+        // 補的幾樣跟著喜好摘要一起送；一餐上限是預設值（沒選過）不送
+        XCTAssertFalse(text.contains("一餐最多"))
         XCTAssertTrue(text.contains("移動習慣搭大眾運輸"))
     }
 
@@ -652,8 +652,12 @@ final class WholePlanTests: XCTestCase {
     func test喜好摘要補上一餐上限_幾點出門_怎麼移動_排隊() {
         var st: Settings = defaultSettings()
         let plain: String = settingsSummary(st)
-        XCTAssertTrue(plain.contains("一天吃喝 NT$ 1,500，一餐最多 NT$ 1,500；"), plain)
-        XCTAssertTrue(plain.contains("；出門不特別早也不特別晚；移動習慣搭地鐵公車；可以排一下隊，太久就換一家"), plain)
+        // 一餐上限、排隊能等多久等於預設值：iPhone 版沒有地方改，當成沒選過，不送
+        XCTAssertFalse(plain.contains("一餐最多"), plain)
+        XCTAssertFalse(plain.contains("排一下隊"), plain)
+        XCTAssertTrue(plain.contains("；出門不特別早也不特別晚；移動習慣搭地鐵公車"), plain)
+        st.mealMax = 800
+        XCTAssertTrue(settingsSummary(st).contains("一天吃喝 NT$ 1,500，一餐最多 NT$ 800；"), settingsSummary(st))
         st.mealMax = 0
         st.wake = .late
         st.move = .taxi
@@ -668,6 +672,6 @@ final class WholePlanTests: XCTestCase {
         XCTAssertTrue(third.contains("；習慣早起出門；移動習慣搭大眾運輸；排隊久一點沒關係"), third)
         // 聊天的提示詞用同一份，接起來還是一句話
         let prompt: String = aiPrompt("第 2 天想輕鬆一點", seoulTrip(), defaultSettings(), [])
-        XCTAssertTrue(prompt.contains("可以排一下隊，太久就換一家。這趟 2 人"), prompt)
+        XCTAssertTrue(prompt.contains("移動習慣搭地鐵公車。這趟 2 人"), prompt)
     }
 }

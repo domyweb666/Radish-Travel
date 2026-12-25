@@ -184,8 +184,11 @@ struct RootView: View {
                 .updateNotices()
                 DayWatch()
                 NoticeVoice()
+                // 請 AI 排整趟：等同意、等待、沒排成的那一張蓋滿整頁，連分頁列一起（Components/WholePlanViews.swift）
+                WholeCover()
             }
         }
+        .animation(Motion.transition, value: store.wholeCovering)
         // 鍵盤出來、收起來：講的那一列和提示條看 KeyboardStage 貼著鍵盤
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { (note: Notification) in
             KeyboardStage.shared.willShow(note)
@@ -199,6 +202,8 @@ struct RootView: View {
         }
         .sheet(item: $sheets.req) { req in
             SheetRouter(req: req)
+                // 半頁開著的時候（在半頁裡講了「幫我排」）也要蓋得到
+                .overlay { WholeCover() }
                 .environment(store)
                 .environment(sheets)
                 .environment(nav)

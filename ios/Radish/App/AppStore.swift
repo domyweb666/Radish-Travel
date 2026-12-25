@@ -70,7 +70,16 @@ final class AppStore {
     private(set) var bridgeSet: Bool = !BRIDGE_URL.isEmpty
     /// 要 AI 的句子現在會送去哪裡，沒接 AI 是 nil。判斷在 Chat.swift 的 aiRoute，這裡留一份讓畫面知道要重畫
     private(set) var aiDest: AIDest? = aiDestNow()
+    /// 請 AI 排整趟、重排現在怎樣：沒事、等同意、等 AI、沒排成（AppStore+WholePlan.swift）。只有那個檔改它
+    var wholeStage: WholeStage = .idle
+    /// AI 排好之後每一站查地圖查到哪。只在查的那段時間和查完之後有，不存檔；復原、換趟、重排就清掉
+    var vetRun: VetRun?
 
+    /// 正在等 AI 排的那一次、正在查地圖的那一輪。按先不排、復原、換趟時取消
+    @ObservationIgnored var wholeTask: Task<Void, Never>?
+    @ObservationIgnored var vetTask: Task<Void, Never>?
+    /// 第幾次叫 AI 排。取消之後才回來的那一次對不上，就不套
+    @ObservationIgnored var wholeSeq: Int = 0
     @ObservationIgnored private var undoStack: [UndoSnap] = []
     /// 沒送出去、但那一列正在打別的：先放這裡，那一列空了再放回去
     @ObservationIgnored private var keptTalk: [TalkTarget: [String]] = [:]
@@ -422,6 +431,8 @@ final class AppStore {
 
     func undo() {
         guard let snap = undoStack.popLast() else { return }
+        // 查地圖查到一半：退回去的那一版不是在查的那一版，這一輪不要了
+        vetStop()
         canUndo = !undoStack.isEmpty
         undoTop = undoStack.last?.mark
         var next = s
@@ -452,6 +463,8 @@ final class AppStore {
     private func leaveTrip(_ next: String?) {
         let old: String? = s.trip?.id
         if old == next { return }
+        // 換了一趟：等 AI 排的、查地圖的都是原本那一趟的，不要了
+        wholeDrop()
         // 有了別的一趟：開一趟填到一半的不留，存檔那一份由 dropStartCards 清
         if next != nil { startDraft = StartDraft() }
         if case .consent(let text, let ask) = talkStage {
@@ -485,6 +498,8 @@ final class AppStore {
 
     /// 還沒送的那句。自己拿掉的、改過字講的（wishStatus 不會是 held）不放；已經回來的那趟不用再放
     private func heldWish(_ t: Trip, _ chat: [ChatMsg], _ debugDay: Int?) -> String? {
+        // AI 排整趟的那一趟，那句直接寫進提示詞了，不用再放回輸入框；還沒有站的是等著按「幫我排」的
+        if t.planNotes != nil || allItems(t).isEmpty { return nil }
         guard let wish = t.wish, wishStatus(t, chat, false) == WishStatus.held else { return nil }
         if phaseOf(t.start, t.days, today, debugDay) == Phase.done { return nil }
         return oneLine(wish)
@@ -547,6 +562,7 @@ final class AppStore {
         // 還在等的那句不等了：回來的時候不套、也不動之後的狀態
         talkSeq += 1
         talkStage = .idle
+        wholeDrop()
         drafts = [:]
         keptTalk = [:]
         wishLine = nil
@@ -854,6 +870,11 @@ extension AppStore {
         // 附了圖：手機自己答不了，一定要送給看得到圖的 AI
         if !(talkImages[target] ?? []).isEmpty {
             return talkWithImages(msg, target)
+        }
+        // 「幫我排」「重排，這次不要那麼趕」：叫得到 AI 就等同按那顆按鈕，整趟交給 AI 排（AppStore+WholePlan.swift）。
+        // 叫不到 AI 照舊往下走（手機規則重排）
+        if aiOn, phase != Phase.done, let ask = talkWantsPlan(msg) {
+            return wholeFromTalk(msg, ask, target)
         }
         if let answer = talkPhone(msg, target: target) {
             talkStage = .idle

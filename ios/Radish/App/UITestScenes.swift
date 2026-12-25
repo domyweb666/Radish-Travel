@@ -29,6 +29,8 @@
             if let dest = value("-uitest-dest", args) {
                 setDest(dest)
                 UITestAIProtocol.mode = value("-uitest-ai", args) ?? "fail"
+                // 有帶的話，攔下來的請求一律當成排整趟來回（UITestScenes+Whole.swift）
+                UITestAIProtocol.plan = value("-uitest-plan", args)
                 _ = URLProtocol.registerClass(UITestAIProtocol.self)
             }
             guard let name = value("-uitest-scene", args), var out = state(name) else { return }
@@ -140,7 +142,7 @@
             let packs: [(String) -> AppState?] = [
                 sceneBackup, sceneShare, sceneLink, sceneLock, scenePack, scenePaste, sceneHints, sceneCity,
                 sceneStart, sceneToday, sceneStop, sceneTry, sceneTrip,
-                sceneMenu, sceneCards,
+                sceneMenu, sceneCards, sceneWhole,
             ]
             for make in packs {
                 if let out = make(name) { return out }
@@ -502,6 +504,8 @@
     /// 攔下要送給 AI 的請求，照 -uitest-ai 回假的。只攔 -uitest-dest 那三個地方，別的網路（地圖）不動
     final class UITestAIProtocol: URLProtocol {
         static var mode: String = "fail"
+        /// 排整趟怎麼回：ok、bad、empty、slow。nil 是沒帶 -uitest-plan，照上面的 mode 回聊天那一種
+        static var plan: String?
         private static let hosts: [String] = ["127.0.0.1", "api.anthropic.com", "ai.example.invalid"]
 
         override class func canInit(with request: URLRequest) -> Bool {
@@ -514,6 +518,10 @@
         }
 
         override func startLoading() {
+            if let plan = UITestAIProtocol.plan {
+                startPlan(plan)
+                return
+            }
             // slow：一直不回，畫面停在「想一下…」
             if UITestAIProtocol.mode == "slow" { return }
             let ok: Bool = UITestAIProtocol.mode == "ok"
@@ -533,6 +541,32 @@
         }
 
         override func stopLoading() {}
+
+        /// 排整趟的假回話。slow 一直不回（停在等待畫面）；bad 回一段不是 JSON 的字；empty 回一站都沒有的；其他回排好的那一份。
+        /// 包法照 Chat.swift 的 wholeTextFromClaude、wholeTextFromServer
+        private func startPlan(_ how: String) {
+            if how == "slow" { return }
+            guard let url = request.url,
+                let response = HTTPURLResponse(
+                    url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                    headerFields: ["Content-Type": "application/json"])
+            else {
+                client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+                return
+            }
+            var text: String = UITestScenes.wholeReply
+            if how == "bad" { text = "抱歉，這次排不出來。" }
+            if how == "empty" { text = UITestScenes.wholeEmptyReply }
+            var body: Data = UITestAIProtocol.json(["text": text])
+            if url.host == "api.anthropic.com" {
+                let block: [String: Any] = ["type": "text", "text": text]
+                let content: [[String: Any]] = [block]
+                body = UITestAIProtocol.json(["stop_reason": "end_turn", "content": content])
+            }
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: body)
+            client?.urlProtocolDidFinishLoading(self)
+        }
 
         /// 第 2 天上午下午對調，晚上多一個 AI 自己提的地方。格式照 Chat.swift 的 brainFromServer、brainFromClaude
         private static func reply(_ url: URL) -> Data {

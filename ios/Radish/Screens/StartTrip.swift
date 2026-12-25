@@ -12,6 +12,9 @@
 // 片 12（2026-12-24）起第三步是選牌（Screens/CardPickStep.swift，規則在 RadishCore/CardDeal.swift）：五輪，發三張留一張，
 // 隨時可以「不選了，直接排」，已經留的照樣排進去。左上角的返回先退回上一輪，退到第一輪再按才回第二步（2026-12-25）。跟誰去、步調、吃那三組膠囊的版本留著（styleStep），用 startCardsOn 切。
 // 選到一半的另外存一份進存檔（AppState.startCards），app 被關掉再開也接得上（resumeCards）。
+// 2026-12-25（.vibe/排整趟規格.md 第 2、3 節）：叫得到 AI 的時候（store.wholeOn）第三步換成「這趟的事」：跟誰去（可複選）、
+// 這趟特別想要的，所有城市都問；按「幫我排」先開一趟空的，再請 AI 排整趟（AppStore+WholePlan.swift）。
+// 叫不到 AI 整個照舊：首爾走選牌和手機規則排，別的城市開空白的。選牌那幾段一行都沒動。
 // 對應 mobile/src/screens/StartTrip.tsx。
 import SwiftUI
 import UIKit
@@ -99,13 +102,19 @@ private struct PrefGroup<Content: View>: View {
 private struct WishField: View {
     @Binding var text: String
     let helper: String
+    /// 標題和框裡的提示字。請 AI 排整趟的那一版問的是「這趟特別想要的」
+    let label: String
+    let hint: String
     @FocusState private var focused: Bool
 
-    private let label: String = "還有想去的、不想去的（可以不填）"
-
-    init(text: Binding<String>, helper: String) {
+    init(
+        text: Binding<String>, helper: String, label: String = "還有想去的、不想去的（可以不填）",
+        hint: String = "例如：想去弘大和聖水逛街，晚上吃烤肉"
+    ) {
         self._text = text
         self.helper = helper
+        self.label = label
+        self.hint = hint
     }
 
     var body: some View {
@@ -131,8 +140,8 @@ private struct WishField: View {
 
     private var input: some View {
         let shape = RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous)
-        let hint: Text = Text("例如：想去弘大和聖水逛街，晚上吃烤肉").foregroundStyle(C.textSecondary)
-        return TextField("", text: $text, prompt: hint, axis: .vertical)
+        let prompt: Text = Text(hint).foregroundStyle(C.textSecondary)
+        return TextField("", text: $text, prompt: prompt, axis: .vertical)
             .lineLimit(3...5)  // domy-ignore: 線框這一格三行，多的在框裡捲
             .font(T.TypeScale.body.font)
             .foregroundStyle(C.textPrimary)
@@ -205,9 +214,15 @@ struct StartTrip: View {
 
     /* ---------- 第幾步 ---------- */
 
-    /// 沒資料的城市不問想怎麼玩，只有兩步
+    /// 叫得到 AI：按「幫我排」是請 AI 排整趟，第三步問跟誰去和這趟特別想要的，哪個城市都一樣。
+    /// 叫不到的整個照舊
+    private var whole: Bool {
+        return store.wholeOn
+    }
+
+    /// 沒資料的城市不問想怎麼玩，只有兩步。請 AI 排整趟的每個城市都有第三步
     private var stepCount: Int {
-        return pack ? 3 : 2
+        return (pack || whole) ? 3 : 2
     }
 
     /// 現在在第幾步。草稿裡記的超過這個城市的步數（第三步之後換成沒資料的城市）就停在最後一步
@@ -228,7 +243,9 @@ struct StartTrip: View {
         switch now {
         case 1: return "要去哪、哪幾天？"
         case 2: return pack ? "幾點到、住哪一帶？" : "幾點到、住哪裡？"
-        default: return cardsOn ? cardTitle(store.startDraft.cards) : "想怎麼玩？"
+        default:
+            if whole { return "跟誰去、特別想要什麼？" }
+            return cardsOn ? cardTitle(store.startDraft.cards) : "想怎麼玩？"
         }
     }
 
@@ -236,10 +253,11 @@ struct StartTrip: View {
     private func note(_ now: Int) -> String {
         switch now {
         case 1:
-            return pack ? "回答三題，幫你把整趟排好。排完隨時能改。" : "回答兩題就開好。開好隨時能改。"
+            return (pack || whole) ? "回答三題，幫你把整趟排好。排完隨時能改。" : "回答兩題就開好。開好隨時能改。"
         case 2:
             return "不確定的先不用改，之後在「\(SETTINGS_NAME)」補。"
         default:
+            if whole { return "兩樣都可以跳過。跳過就照「平常的我」排。" }
             if cardsOn { return cardNote(store.startDraft.cards) }
             return first ? "可以都不選，先照一般的排法，排完再改。" : "可以都不選，照「平常的我」排，排完再改。"
         }
@@ -427,7 +445,7 @@ struct StartTrip: View {
 
     /// 有資料的城市才有第三步，也才有牌
     private var cardsOn: Bool {
-        return pack && startCardsOn
+        return pack && startCardsOn && !whole
     }
 
     /// 前兩步填的，影響牌落在哪一格的那幾樣。還沒填完是 nil
@@ -573,6 +591,10 @@ struct StartTrip: View {
             rejectPast(start)
             return
         }
+        if whole {
+            goWhole(start: start, days: days, arrive: arrive, leave: leave, people: picked)
+            return
+        }
         Haptic.notify(.success)
         // 沒資料的城市沒問偏好，不能當成答過了
         let hasPack: Bool = pack
@@ -673,6 +695,99 @@ struct StartTrip: View {
         }
     }
 
+    /// 請 AI 排整趟：先開一趟空的（到離時間該在路上的時段已經關好），跟誰去、想要的都記在這趟上，再交給 AI。
+    /// 排好是另一步可以復原的動作，按復原回到這趟空的樣子；沒網路、沒排成時這趟就是空的，自己加站照樣能用
+    private func goWhole(start: String, days: Int, arrive: Part, leave: Part, people: Int) {
+        Haptic.select()
+        let filled: TripFormValue = form
+        let hasPack: Bool = pack
+        let who: (who: [TripWho]?, kidAge: String?) = cleanWho(filled.who, kidAge: filled.kidAge)
+        let wish: String? = cleanWish(String(filled.wish.prefix(TRIP_WISH_MAX)))
+        let from: String? = store.startDraft.from
+        let visits: [String: String] = store.startDraft.fromVisits
+        store.act(animated: false) { (d: inout AppState) -> String? in
+            var draft: TripDraft = TripDraft(
+                tweaks: hasPack ? filled.cleanTweaks : nil, base: filled.base,
+                stayName: filled.cleanStayName, name: filled.cleanName, cover: filled.cover,
+                start: start, days: days, arrive: arrive, leave: leave, people: people,
+                kind: d.kind, staySpot: filled.cleanStaySpot
+            )
+            draft.setCity(filled.city)
+            draft.who = who.who
+            draft.kidAge = who.kidAge
+            draft.wish = wish
+            var trip: Trip = blankTrip(draft)
+            trip.planTweaks = draft.tweaks ?? []
+            // 這一版沒問照哪一套平常的我，不講成使用者選的
+            trip.kindUnsaid = true
+            giveChecks(&d, to: trip, from: from, visits: visits)
+            d.startCards = nil
+            d.trip = trip
+            d.chat = []
+            d.settingsDirty = false
+            d.debugDay = nil
+            return nil
+        }
+        store.startDraft = StartDraft()
+        nagged = false
+        store.wholeStart()
+    }
+
+    /// 跟誰去點一顆：選了再點是取消
+    private func toggleWho(_ k: TripWho) {
+        Haptic.select()
+        var list: [TripWho] = store.startDraft.form.who
+        if let i = list.firstIndex(of: k) {
+            list.remove(at: i)
+        } else {
+            list.append(k)
+        }
+        store.startDraft.form.who = list
+    }
+
+    private var kidAgeText: Binding<String> {
+        return Binding<String>(
+            get: { store.startDraft.form.kidAge },
+            set: { (text: String) in store.startDraft.form.kidAge = String(text.prefix(KID_AGE_MAX)) }
+        )
+    }
+
+    /// 這趟特別想要的：上限 200 個字（TRIP_WISH_MAX）
+    private var wholeWishText: Binding<String> {
+        return Binding<String>(
+            get: { store.startDraft.form.wish },
+            set: { (text: String) in store.startDraft.form.wish = String(text.prefix(TRIP_WISH_MAX)) }
+        )
+    }
+
+    private var wholeWishHelper: String {
+        if form.wish.count >= TRIP_WISH_MAX { return "最多 \(TRIP_WISH_MAX) 個字，後面打的不會留。" }
+        return "同行的人不吃什麼也寫這裡。會直接交給 AI 照著排。"
+    }
+
+    /// 第三步（請 AI 排整趟的那一版）：跟誰去可以選好幾個，選了帶小孩多一格幾歲；再一格這趟特別想要的。兩樣都可以跳過
+    private var wholeStep: some View {
+        VStack(alignment: .leading, spacing: T.Space.s5) {
+            PrefGroup("跟誰去（可以不選，可以選好幾個）") {
+                ChipRow {
+                    ForEach(TRIP_WHOS, id: \.self) { (k: TripWho) in
+                        Chip(TRIP_WHO[need: k], selected: form.who.contains(k)) {
+                            toggleWho(k)
+                        }
+                        .accessibilityIdentifier("who-\(k.rawValue)")
+                    }
+                }
+            }
+            if form.who.contains(TripWho.kids) {
+                DomyTextField("小孩幾歲", text: kidAgeText, placeholder: "例如：5 歲和 8 歲", showDone: true)
+                    .accessibilityIdentifier("who-kid-age")
+            }
+            WishField(
+                text: wholeWishText, helper: wholeWishHelper, label: "這趟特別想要的（可以不填）",
+                hint: "想去的、有人不吃的、要注意的，想到什麼打什麼")
+        }
+    }
+
     var body: some View {
         let now: Int = step
         StartStepShell(
@@ -717,7 +832,9 @@ struct StartTrip: View {
         case 2:
             formParts(TRIP_FORM_BASICS)
         default:
-            if cardsOn {
+            if whole {
+                wholeStep
+            } else if cardsOn {
                 cardsStep
             } else {
                 styleStep
@@ -859,12 +976,12 @@ struct StartTrip: View {
         if onCards(now), let deal = store.startDraft.cards, !deal.done {
             cardBar(deal)
         } else if now >= stepCount {
-            DomyButton(pack ? "幫我排" : "開一趟", fullWidth: true) {
+            DomyButton((pack || whole) ? "幫我排" : "開一趟", fullWidth: true) {
                 go()
             }
             .accessibilityIdentifier("start-go")
-            // 沒資料的城市沒有想怎麼玩那一步，沒有東西可以不選；牌選完了也沒有
-            if pack && !cardsOn {
+            // 沒資料的城市沒有想怎麼玩那一步，沒有東西可以不選；牌選完了也沒有；請 AI 排的那一版兩樣本來就都可以跳過
+            if pack && !cardsOn && !whole {
                 DomyButton("都不選，直接排", variant: .plain, fullWidth: true) {
                     go(skip: true)
                 }

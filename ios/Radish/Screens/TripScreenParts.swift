@@ -454,6 +454,8 @@ struct TripStopRow: View {
     /// 手指按在列上（還沒放開）。Button 才有的按下灰底，這裡自己畫。
     /// 放在最前面：最後一個參數要留給 action，呼叫的地方才能用尾隨的大括號
     @State private var pressed: Bool = false
+    /// AI 排整趟之後地圖查到哪（vetRun）：還在查的站小標寫「查地圖中」
+    @Environment(AppStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
     /// 右邊「⋯」多大，跟著字級放大（做法同下一站卡右上角那顆）
     @ScaledMetric(relativeTo: .title3) private var moreSize: CGFloat = IconPaths.tabSize
@@ -626,8 +628,11 @@ struct TripStopRow: View {
         if held {
             out.append("鎖住")
         }
-        if let word = aiTag(it) {
+        if let word = vetStopTag(it, store.vetRun) {
             out.append(word)
+        }
+        if let lost = vetStopNote(it) {
+            out.append(lost)
         }
         if !it.why.isEmpty {
             out.append(it.why)
@@ -655,7 +660,7 @@ struct TripStopRow: View {
         let pulled: Bool = it.status == .pulled
         // 標訂好了的寫「訂好了」，就不再寫「要先訂」
         let booking: Bool = needsBook(it) && !booked
-        let aiWord: String? = aiTag(it)
+        let aiWord: String? = vetStopTag(it, store.vetRun)
         let closed: Bool = shut?.gone == false
         return VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
             // 哪一帶黏成一段，大字換行時不從名字中間斷
@@ -664,6 +669,10 @@ struct TripStopRow: View {
                 .strikethrough(pulled)
             // 理由行拿掉（2026-12-10 多米：「文字敘述太多」）。理由還在一站頁，VoiceOver 也照念
             warns
+            // AI 加的、地圖上查不到的：站留著，照實講要自己查
+            if let lost = vetStopNote(it) {
+                WarnTag(lost)
+            }
             if isNext || mark != nil || closed || booking || booked || held || aiWord != nil {
                 TagRow {
                     if isNext {

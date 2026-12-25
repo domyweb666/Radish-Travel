@@ -130,6 +130,8 @@ struct TripScreen: View {
     /// 沒資料的城市從空白開始，沒有那張卡，照舊看第 1 天
     private func landsOnAll() -> Bool {
         guard let trip = store.s.trip, trip.hasPack, case .plan? = store.phase else { return false }
+        // AI 排的那一版最上面有自己的幾塊，從第 1 天看起；還沒有站的也沒有剛排好那張卡
+        if trip.planNotes != nil || allItems(trip).isEmpty { return false }
         return PlannedSeen.fresh(trip)
     }
 
@@ -169,6 +171,7 @@ struct TripScreen: View {
                 DoneCard(trip: trip)
             }
             banners(trip, phase)
+            wholeBlock(trip, phase)
             VStack(alignment: .leading, spacing: 0) {
                 // 捲動的目標是這一條空白：捲到頂時天數切換上面留 s4，不會被狀態列下緣的淡出蓋到。
                 // 要是真的一塊。代號掛在加了 padding 的天數切換上，scrollTo 不算那段 padding，天數會貼著狀態列（2026-12-25 CI 量到）
@@ -232,7 +235,8 @@ struct TripScreen: View {
             // 剛排好那張卡只放在整趟這一格（規格 TripAll）。卡和下面一天一列的白卡是同一組，隔 s3。
             // 沒資料的城市從空白開始，沒有剛排好的那一版；卡自己會看是不是出發前、這一版動過沒
             VStack(alignment: .leading, spacing: T.Space.s3) {
-                if trip.hasPack {
+                // AI 排的那一版最上面有自己的幾塊（WholeNotesBlock），不放這張；還沒有站的也不放
+                if trip.hasPack && trip.planNotes == nil && !allItems(trip).isEmpty {
                     PlannedCard(trip: trip)
                 }
                 TripAllDays(trip: trip, today: today) { (d: Int) in
@@ -458,7 +462,7 @@ struct TripScreen: View {
         var from: String? = nil
         switch phase {
         case .plan:
-            if trip.hasPack && PlannedSeen.fresh(trip) { return 0 }
+            if trip.hasPack && trip.planNotes == nil && PlannedSeen.fresh(trip) { return 0 }
         case .trip(let d):
             from = addDays(trip.start, d - 1)
         case .done:
@@ -514,9 +518,26 @@ struct TripScreen: View {
         }
     }
 
-    /// 有去過的站就不重排，只講原因，不多一步復原
+    /// 請 AI 排整趟的那幾塊，放在天數切換上面（Components/WholePlanViews.swift）：
+    /// 這趟還是空的、叫得到 AI 是「幫我排」那張；AI 排好的是「這趟要先知道的事」「排不進去的」和地圖查到哪。
+    /// 叫不到 AI、手機排的這趟兩樣都不會出現
+    @ViewBuilder
+    private func wholeBlock(_ trip: Trip, _ phase: Phase) -> some View {
+        if store.wholeCanStart {
+            WholeStartCard()
+        } else if phase != Phase.done {
+            WholeNotesBlock(trip: trip)
+        }
+    }
+
+    /// 有去過的站就不重排，只講原因，不多一步復原。
+    /// 叫得到 AI 的時候改成請 AI 重排：鎖住的、去過的、訂好的它不動（AppStore+WholePlan.swift）
     private func replan() {
         guard let trip = store.s.trip else { return }
+        if store.wholeOn {
+            store.wholeStart()
+            return
+        }
         if tripVisited(trip) {
             store.say(NO_REGEN_VISITED)
             return
