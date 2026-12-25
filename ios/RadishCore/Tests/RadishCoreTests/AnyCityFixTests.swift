@@ -121,6 +121,10 @@ final class AnyCityFixTests: XCTestCase {
         XCTAssertEqual(r.notes, [NO_TWEAK_TEXT])
         XCTAssertNil(t.tweaks)
         XCTAssertFalse(aiPrompt("想輕鬆一點", t, defaultSettings(), []).contains("setTweak"))
+        // 沒有資料的城市不叫人說「重排」，請 AI 直接加站
+        let own: String = aiPrompt("幫我排", t, defaultSettings(), [])
+        XCTAssertFalse(own.contains("你沒有整趟重排的動作"))
+        XCTAssertTrue(own.contains("直接用 add 把站加進去"))
 
         let s: Trip = seoul()
         XCTAssertFalse(opHopeless(s, op))
