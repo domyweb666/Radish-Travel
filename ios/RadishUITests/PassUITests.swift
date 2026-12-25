@@ -239,6 +239,10 @@ final class PassUITests: SceneUITestCase {
         XCTAssertTrue(priced, "沒有跟測試商店拿到價格，主要按鈕是：\(mainTitle())")
         pause()
         shot("真的買-拿到價格")
+        // GitHub 的模擬器常常沒接上測試商店，拿到的是 Apple 真商品的價格（$3.99）。再按下去會跳登入，買不成，跳過
+        if !mainTitle().contains("120") {
+            throw XCTSkip("沒接上測試商店，價格是 Apple 真商品的：\(mainTitle())。真的買一次要用真機驗")
+        }
         tapPinned("pass-main")
         let done: XCUIElement = see("pass-done", timeout: 40)
         XCTAssertTrue(done.label.contains("100"), "買好了沒寫這趟還能問幾句：\(done.label)")
@@ -265,6 +269,7 @@ final class PassUITests: SceneUITestCase {
         tapPinned("pass-main")
         let stopped: Bool = waitUntil(timeout: 30) { self.mainTitle() == "再試一次" }
         XCTAssertTrue(stopped, "後端壞掉沒有停下來，主要按鈕是：\(mainTitle())")
+        // 沒接上測試商店的時候，走到付款會停在「付款中…」和登入框，上面那一條就會紅
         XCTAssertTrue(session.allTransactions().isEmpty, "後端壞掉還是付了款")
         pause()
         shot("後端連不上-沒扣款")
