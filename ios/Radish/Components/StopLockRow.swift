@@ -36,7 +36,8 @@ struct StopLockRow: View {
                     }
                 }
             }
-            .tint(C.switchOn)
+            // 停用的開關系統會調淡，黑底淡成灰的，看起來像關著；換成產品色，淡了還是看得出是開的
+            .tint(booked ? C.strong : C.switchOn)
             .disabled(booked)
             .padding(.vertical, T.Space.s2)
             .frame(minHeight: T.Size.row)

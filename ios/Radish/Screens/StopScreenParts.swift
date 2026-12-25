@@ -141,15 +141,6 @@ struct StopHeader: View {
 
 // MARK: - 今天這站
 
-/// 怎麼去那一行：照 legGlued 黏，再把「3 號線 3 站」黏成一段，大字時「3 站，」不會自己落單一行。
-/// 只黏幾號線：「水仁盆唐線 7 站」整段太長，黏了一行放不下，反而從線名中間斷
-private func wayGlued(_ text: String) -> String {
-    return legGlued(text)
-        .replacingOccurrences(of: "號\u{2060}線快車 ", with: "號\u{2060}線\u{2060}快\u{2060}車 ")
-        .replacingOccurrences(
-            of: "(號\u{2060}線|快\u{2060}車) (?=[0-9]+\u{00A0}站)", with: "$1\u{00A0}", options: .regularExpression)
-}
-
 /// 從上一站（第一站是從住的地方）過來怎麼去、大概多久：「從仁寺洞街・3 號線 2 站，約 20 分（估）」，跟下一站卡同一句。
 /// 手機算的，一律帶（估）。搭地鐵的整行能按，點開看哪站上、哪站轉、哪站下；下面收著也看得到末班（晚上、回住處才有）。
 /// 規則在 RadishCore/StopWay.swift
@@ -787,6 +778,45 @@ struct StopUnpullButton: View {
 
 // MARK: - 換一個（半頁）
 
+/// 發牌時的排法，StopSwapPane 和 StopSwapElsePane（Sheets/StopMenuSheet.swift）共用：牌和說明在上面，放不下就捲；
+/// 按鈕和「換了可以復原」接在下面、不跟著捲，牌名再長、字再大都看得到最下面那一行。放得下時按鈕緊接在說明下面，跟一般的排法一樣。
+/// 外面的 SheetScaffold 要給 scroll: false
+struct SwapHandLayout<Cards: View, Actions: View>: View {
+    @ViewBuilder var cards: Cards
+    @ViewBuilder var actions: Actions
+    /// 上面那一塊全部攤開多高。捲動區最多這麼高，不會把按鈕推到半頁最底
+    @State private var cardsH: CGFloat = 0
+
+    init(@ViewBuilder cards: () -> Cards, @ViewBuilder actions: () -> Actions) {
+        self.cards = cards()
+        self.actions = actions()
+    }
+
+    var body: some View {
+        VStack(spacing: T.Space.s4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: T.Space.s4) {
+                    cards
+                }
+                .padding(.horizontal, T.Size.screenMargin)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.height } action: { (h: CGFloat) in
+                    cardsH = h
+                }
+            }
+            // 放不下時捲軸閃一下，看得出可以捲
+            .scrollIndicatorsFlash(onAppear: true)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: cardsH > 0 ? cardsH : nil)
+            // 捲動區拉到半頁左右的邊，選中那張牌的陰影才不會被切掉
+            .padding(.horizontal, -T.Size.screenMargin)
+            VStack(spacing: T.Space.s1) {
+                actions
+            }
+        }
+    }
+}
+
 /// 換一個：三張牌（介面重新規劃片 10，畫面規格的 CardSwap）。一次發三張，先選中第一張；點別張只是換選中的，
 /// 按「換成這張」才真的換（onPick，外面走 store.act(undoable: true)）。「都不要，再發三張」照同一個順序往下發。
 /// 牌的順序就是引擎給的順序（RadishCore 的 alternativesAll），這裡不重排、不加權重；
@@ -812,10 +842,10 @@ struct StopSwapPane: View {
         self.onClose = onClose
     }
 
-    /// 三張牌、下面那張卡、兩顆按鈕要不用捲就看完。輔助使用的大字一開就是整張高
+    /// 三張牌（牌名三行）、下面那張卡、兩顆按鈕要不用捲就看完。輔助使用的大字一開就是整張高
     private var detents: Set<PresentationDetent> {
         if typeSize.isAccessibilitySize { return [.large] }
-        return [.fraction(0.74), .large]  // domy-ignore: 規格的半頁約 560 高，加總後佔 852 高的螢幕七成多
+        return [.fraction(0.84), .large]  // domy-ignore: 規格約 560 高，牌名三行、說明四行加總約 660 高
     }
 
     var body: some View {
@@ -824,23 +854,24 @@ struct StopSwapPane: View {
         let skip: Int = dealt < all.count ? dealt : 0
         let hand: [Place] = alternatives(trip, store.s.settings, it, skip: skip)
         let chosen: Place? = hand.first(where: { (p: Place) -> Bool in p.id == picked }) ?? hand.first
-        SheetScaffold("換掉\(it.n)", onClose: onClose) {
+        SheetScaffold("換掉\(it.n)", scroll: it.swaps >= 3 || chosen == nil, onClose: onClose) {
             if it.swaps >= 3 {
                 Card {
                     DomyText("這一站已經換過三輪了。前面那幾個都合你的條件，挑一個就好。想要完全不同的，回「這趟」自己加一站。")
                 }
                 .accessibilityIdentifier("stop-swap-limit")
             } else if let chosen {
-                DomyText(whenGlued, .subheadline, tone: .secondary)
-                    .accessibilityLabel(whenLine)
-                    // 接在標題下面。不能往上縮：這是捲動區第一塊，負的留白會被捲動區的上緣切掉
-                    .accessibilityIdentifier("stop-swap-when")
-                PlaceCardHand(hand, selected: chosen.id, idPrefix: "stop-swap") { (p: Place) -> Void in
-                    Haptic.select()
-                    picked = p.id
-                }
-                infoCard(chosen)
-                VStack(spacing: T.Space.s1) {
+                SwapHandLayout {
+                    DomyText(whenGlued, .subheadline, tone: .secondary)
+                        .accessibilityLabel(whenLine)
+                        // 接在標題下面。不能往上縮：這是捲動區第一塊，負的留白會被捲動區的上緣切掉
+                        .accessibilityIdentifier("stop-swap-when")
+                    PlaceCardHand(hand, selected: chosen.id, idPrefix: "stop-swap") { (p: Place) -> Void in
+                        Haptic.select()
+                        picked = p.id
+                    }
+                    infoCard(chosen)
+                } actions: {
                     DomyButton("換成這張", fullWidth: true) {
                         onPick(chosen)
                     }

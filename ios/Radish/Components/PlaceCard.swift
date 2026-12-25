@@ -5,8 +5,35 @@
 // 首爾每一站都有場景圖（Components/SceneArt.swift）；別的城市的地點沒有圖，放種類圖示，不拿別張圖頂。
 import SwiftUI
 
+/// 牌名裡一行放不下的長段，照詞分開（「|」是可以換行的地方）。並排的牌一行只有五六個字，
+/// 不分的話會斷成「聖／水烤豬排骨」「設計廣／場」（2026-12-25 截圖看到）。沒列到的照 sentenceGlued
+private let CARD_NAME_WORDS: [String] = [
+    "國立|現代|美術館", "國立|中央|博物館", "昌德宮|與後苑", "益善洞|韓屋巷", "亂打秀|之類的|公演", "明洞的|名店|韓定食",
+    "延南洞|咖啡街", "手作體驗|工坊", "弘大的|排隊|炸雞店", "聖水洞|咖啡廳", "聖水的|烤肉店", "蠶室的|在地小館",
+    "狎鷗亭|羅德奧", "米其林|指南|收錄的|餐廳", "江南的|名店|烤肉", "娛樂公司|周邊|巡禮", "汝矣島|漢江公園",
+    "東大門|設計廣場", "乙支路|啤酒巷", "漢南洞的|精緻|餐廳", "梨泰院|的酒吧", "布帳|馬車街", "新堂洞|炒年糕街",
+    "首爾|中央市場", "土俗村|蔘雞湯", "真味屋|雪濃湯", "韓國之家|韓定食", "聖水|烤豬排骨", "松理團路|烤豬肉",
+    "濟州|黑牛烤肉", "烤韓牛|大腸", "米其林|兩星",
+]
+
+/// 牌名：照 sentenceGlued 黏，CARD_NAME_WORDS 列的長段改成只在詞和詞中間換行。只給畫面用，整張牌念的是原字
+private func cardNameGlued(_ name: String) -> String {
+    var out: String = sentenceGlued(name)
+    for entry in CARD_NAME_WORDS {
+        let words: [String] = entry.components(separatedBy: "|")
+        let whole: String = words.joined()
+        let split: String = words.map { (w: String) -> String in nameGlued(w) }.joined()
+        // 五個字以內的 sentenceGlued 已經整段黏住了，黏過的也要換掉
+        out = out
+            .replacingOccurrences(of: whole, with: split)
+            .replacingOccurrences(of: nameGlued(whole), with: split)
+    }
+    return out
+}
+
 struct PlaceCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     let place: Place
     /// 選中：外框加往上浮
     var selected: Bool
@@ -80,8 +107,9 @@ struct PlaceCard: View {
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 art
-                // 牌名最多三行，放不下的尾巴收掉：全名由用牌的畫面在別處寫（換一個是牌下面那張卡）
-                words(nameLines: 3)
+                // 牌名最多三行，放不下的尾巴收掉：全名由用牌的畫面在別處寫（換一個是牌下面那張卡）。
+                // 字調大之後一行只剩四個字左右，照詞換行會多幾行，放寬到五行才不會把詞截掉
+                words(nameLines: typeSize > .large ? 5 : 3)  // domy-ignore: 行數，不是尺寸
                     .padding(.vertical, T.Space.s1 + T.Space.s1 / 2)
                     .padding(.horizontal, T.Space.s2)
             }
@@ -90,8 +118,8 @@ struct PlaceCard: View {
 
     private func words(nameLines: Int?) -> some View {
         return VStack(alignment: .leading, spacing: 0) {
-            // 一行只放得下五六個字：短的一段各自黏住，不會斷成「明／洞劇場」。整張牌另外念，這裡不影響
-            DomyText(sentenceGlued(place.n), .subheadline, weight: .semibold, lines: nameLines)
+            // 一行只放得下五六個字：短的一段各自黏住，不會斷成「明／洞劇場」；長的照詞換行。整張牌另外念，這裡不影響
+            DomyText(cardNameGlued(place.n), .subheadline, weight: .semibold, lines: nameLines)
             DomyText(kind, .caption, tone: .secondary, lines: nameLines == nil ? nil : 2)
         }
     }

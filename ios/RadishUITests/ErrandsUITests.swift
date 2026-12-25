@@ -79,10 +79,11 @@ final class ErrandsUITests: SceneUITestCase {
         XCTAssertTrue(see("errands-left").label.contains("都買到了"), "勾完最上面沒有寫都買到了")
         shot("代購-勾買到")
 
-        // 返回是準備最上層：代購那一列右邊只寫一共幾樣，不寫還差幾樣
+        // 返回是準備最上層：全買到了，代購那一列右邊寫都買到了，不留「1 樣」，也不寫還差幾樣
         goBack()
         let row: String = see("prep-row-errands").label
-        XCTAssertTrue(row.contains("1 樣"), "準備的代購那一列沒有寫一共幾樣：\(row)")
+        XCTAssertTrue(row.contains("都買到了"), "都買到了，準備的代購那一列沒有寫：\(row)")
+        XCTAssertFalse(row.contains("1 樣"), "都買到了，準備的代購那一列還寫 1 樣：\(row)")
         XCTAssertFalse(row.contains("還差"), "準備最上層不寫還差幾樣：\(row)")
         pause()
         shot("代購-回到準備")

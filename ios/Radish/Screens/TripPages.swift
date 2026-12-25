@@ -439,10 +439,11 @@ struct GuideScreen: View {
         return count > 0 ? "放進 \(count) 件" : nil
     }
 
-    /// 「3 樣」：清單上一共幾樣，不寫還差幾樣。沒有東西就不寫
+    /// 「3 樣」：清單上一共幾樣，不寫還差幾樣。全買到了寫「都買到了」，跟代購那一頁最上面同一句。沒有東西就不寫
     private func errandsValue(_ trip: Trip) -> String? {
-        let count: Int = (trip.errands ?? []).count
-        return count > 0 ? "\(count) 樣" : nil
+        let list: [Errand] = trip.errands ?? []
+        if list.isEmpty { return nil }
+        return errandsLeft(list) == 0 ? "都買到了" : "\(list.count) 樣"
     }
 
     /// 「每人約 NT$ 32,000（估）」。沒有整理好資料的城市只算得出吃喝和機票，照實寫只算了什麼

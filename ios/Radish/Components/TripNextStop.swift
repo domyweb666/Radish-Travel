@@ -196,7 +196,7 @@ struct TripNextStop: View {
         tipLine(it)
         let leg: String = legText(next, all)
         // 大字時「2 站」「（估）」不會自己掉到下一行。念的照原字
-        DomyText(legGlued(leg), .subheadline, tone: .secondary)
+        DomyText(wayGlued(leg), .subheadline, tone: .secondary)
             .accessibilityLabel(leg)
         if !it.kr.isEmpty {
             // 給司機看在左、找路在右，跟一站頁同一個順序（多米 2026-12-09 決定 7）。字級放大時兩顆放不下，改成一顆一列
@@ -251,6 +251,14 @@ struct TripNextStop: View {
         }
     }
 
+    /// 一句話加右邊的核對狀態。輔助大字時狀態換到下一行，不跟那句話搶寬度（2026-12-25）
+    private var sourceRow: AnyLayout {
+        if typeSize.isAccessibilitySize {
+            return AnyLayout(VStackLayout(alignment: .leading, spacing: T.Space.s1))
+        }
+        return AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: T.Space.s2))
+    }
+
     /// 今天開放那一行，帶核對狀態。只在 2 小時內要關、或今天有最後入場時間才畫（todayOpenLine，Now.swift）；
     /// 今天不開、算不出開到幾點、沒有核對資料都不畫
     @ViewBuilder
@@ -258,7 +266,7 @@ struct TripNextStop: View {
         if let fact = factOf(it.id), let phase = store.phase,
             let line = todayOpenLine(fact, dayISO, chatClock(phase, at ?? Date()))
         {
-            HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
+            sourceRow {
                 // 輔助大小時不限行數，不然最後入場那半句會被截掉（2026-12-23）
                 DomyText(sentenceGlued(line), .subheadline, lines: typeSize.isAccessibilitySize ? nil : 3)
                     .fillLeading()
@@ -328,7 +336,7 @@ struct TripNextStop: View {
     @ViewBuilder
     private func tipLine(_ it: Stop) -> some View {
         if let tip = tipOf(it, on: dayISO) {
-            HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
+            sourceRow {
                 DomyText(sentenceGlued(tip.text), .subheadline, lines: typeSize.isAccessibilitySize ? nil : 3)
                     .fillLeading()
                     .accessibilityLabel(tip.text)

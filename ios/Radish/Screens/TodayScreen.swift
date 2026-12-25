@@ -75,9 +75,18 @@ struct TodayScreen: View {
 
     /// 標題下面那一行：今天幾號、現在幾點
     private func topLine(_ text: String, id: String) -> some View {
-        DomyText(text, .subheadline, tone: .secondary)
+        DomyText(topGlued(text), .subheadline, tone: .secondary)
+            .accessibilityLabel(text)
             .padding(.top, -T.Space.s4)
             .accessibilityIdentifier(id)
+    }
+
+    /// 大字換行時「還有 11 天出發」「早上 9:43」「1/6（三）」各自整段往下，不從中間斷。只給畫面用
+    private func topGlued(_ text: String) -> String {
+        let heads: [String] = ["還有", "凌晨", "早上", "中午", "下午", "晚上"]
+        return heads.reduce(prepGlued(text)) { (line: String, head: String) -> String in
+            return line.replacingOccurrences(of: nameGlued(head) + " ", with: nameGlued(head) + "\u{00A0}")
+        }
     }
 
     /// 例：晚上 8:05。小時走 nowHour（UI 測試可以固定），分鐘照手機

@@ -1063,7 +1063,7 @@ struct TripLegRow: View {
                     .font(T.TypeScale.footnote.font)
                     .foregroundStyle(C.textSecondary)
                     .accessibilityHidden(true)
-                DomyText(legGlued(text), .footnote, tone: .secondary)
+                DomyText(wayGlued(text), .footnote, tone: .secondary)
             }
             .padding(.horizontal, T.Space.s3)
             .padding(.vertical, T.Space.s1)
@@ -1085,6 +1085,15 @@ func legGlued(_ text: String) -> String {
     guard text.hasSuffix(tail), let r = text.range(of: tail, options: .backwards) else { return legHeadGlued(text) }
     let joined: String = tail.dropFirst().map { (ch: Character) -> String in String(ch) }.joined(separator: "\u{2060}")
     return legHeadGlued(String(text[..<r.lowerBound])) + "\u{00A0}" + joined
+}
+
+/// 怎麼去那一行：照 legGlued 黏，再把「3 號線 3 站」黏成一段，大字時「3 站，」不會自己落單一行。
+/// 只黏幾號線：「水仁盆唐線 7 站」整段太長，黏了一行放不下，反而從線名中間斷
+func wayGlued(_ text: String) -> String {
+    return legGlued(text)
+        .replacingOccurrences(of: "號\u{2060}線快車 ", with: "號\u{2060}線\u{2060}快\u{2060}車 ")
+        .replacingOccurrences(
+            of: "(號\u{2060}線|快\u{2060}車) (?=[0-9]+\u{00A0}站)", with: "$1\u{00A0}", options: .regularExpression)
 }
 
 /// 「約」黏著數字，不會自己留在上一行的尾巴；「3 號線」「2 站」「2 次」「2.4 公里」各黏成一段，大字換行時不會斷成「2／站」；

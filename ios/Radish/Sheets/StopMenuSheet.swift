@@ -308,7 +308,7 @@ private struct StopSwapElsePane: View {
 
     private var detents: Set<PresentationDetent> {
         if typeSize.isAccessibilitySize { return [.large] }
-        return [.fraction(0.74), .large]  // domy-ignore: 跟 StopSwapPane 一樣高，發牌之後半頁不會跳
+        return [.fraction(0.84), .large]  // domy-ignore: 跟 StopSwapPane 一樣高，發牌之後半頁不會跳
     }
 
     var body: some View {
@@ -317,16 +317,17 @@ private struct StopSwapElsePane: View {
         let skip: Int = dealt < all.count ? dealt : 0
         let hand: [Place] = Array(all.dropFirst(skip).prefix(SWAP_HAND))
         let chosen: Place? = hand.first(where: { (p: Place) -> Bool in p.id == picked }) ?? hand.first
-        SheetScaffold("換掉\(it.n)", onClose: onClose) {
+        SheetScaffold("換掉\(it.n)", scroll: !opened || chosen == nil, onClose: onClose) {
             if opened, let chosen {
-                DomyText(whenLine, .subheadline, tone: .secondary)
-                    .accessibilityIdentifier("stop-swap-when")
-                PlaceCardHand(hand, selected: chosen.id, idPrefix: "stop-swap") { (p: Place) -> Void in
-                    Haptic.select()
-                    picked = p.id
-                }
-                infoCard(chosen)
-                VStack(spacing: T.Space.s1) {
+                SwapHandLayout {
+                    DomyText(whenLine, .subheadline, tone: .secondary)
+                        .accessibilityIdentifier("stop-swap-when")
+                    PlaceCardHand(hand, selected: chosen.id, idPrefix: "stop-swap") { (p: Place) -> Void in
+                        Haptic.select()
+                        picked = p.id
+                    }
+                    infoCard(chosen)
+                } actions: {
                     DomyButton("換成這張", fullWidth: true) {
                         onPick(chosen)
                     }
