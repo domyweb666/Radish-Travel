@@ -90,7 +90,7 @@ private func vetPart(_ key: String, _ script: VetScript) -> String {
     return script == .latin ? out.folding(options: .diacriticInsensitive, locale: nil) : out
 }
 
-private func vetLoose(_ s: String) -> Bool {
+func vetLoose(_ s: String) -> Bool {
     if VET_LOOSE.contains(s) { return true }
     guard s.count <= VET_AREA_MAX, let last = s.last else { return false }
     return VET_AREA_END.contains(last)
@@ -120,20 +120,35 @@ private func vetHolds(_ mine: String, _ there: String, _ script: VetScript) -> B
 }
 
 /// 地圖上的名字跟 AI 講的像不像同一家。
-/// 中文名多半是 AI 自己翻的，中文對不上不代表是別家，算說不準；韓文、英文對不上才算別家
+/// 中文名多半是 AI 自己翻的，中文對不上不代表是別家，算說不準；韓文、英文對不上才算別家。
+/// 有假名的是日文，整個名字一起比（PlaceVetJa.swift）。兩邊寫的分店不一樣，最多只到說不準
 func vetMatch(_ ask: VetAsk, _ found: String) -> VetMatch {
     let hit: String = vetKey(found)
     if hit.isEmpty { return .unsure }
     let names: [String] = [vetKey(ask.n), vetKey(ask.kr)].filter { (s: String) -> Bool in !s.isEmpty }
     if names.contains(hit) { return .same }
+    let clash: Bool = vetBranchClash(ask, found)
     var differ: Bool = false
+    let ja: Bool = vetHasKana(found) || vetHasKana(ask.n) || vetHasKana(ask.kr)
+    if ja {
+        let raws: [(text: String, local: Bool)] = [(text: ask.kr, local: true), (text: ask.n, local: false)]
+        for raw in raws where !vetKey(raw.text).isEmpty {
+            switch vetJaMatch(raw.text, found) {
+            case .same: return clash ? .unsure : .same
+            case .unsure: break
+            case .apart: if vetJaCanDiffer(raw.text, local: raw.local, found) { differ = true }
+            }
+        }
+    }
     for script in VetScript.allCases {
+        // 日文名裡的漢字單獨抽出來是碎的（「さか枝うどん」只剩「枝」），上面已經整個比過
+        if ja && script == .han { continue }
         let there: String = vetPart(hit, script)
         if there.isEmpty { continue }
         for name in names {
             let mine: String = vetPart(name, script)
             if mine.isEmpty { continue }
-            if vetHolds(mine, there, script) { return .same }
+            if vetHolds(mine, there, script) { return clash ? .unsure : .same }
             if script != .han && !vetLoose(mine) { differ = true }
         }
     }
