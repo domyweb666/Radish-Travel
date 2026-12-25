@@ -9,10 +9,10 @@
 > 2026-12-25 傍晚。多米定：蘿蔔旅行是通用型，任何城市都用 AI 排整趟，首爾那包資料只是加分。規格在 `.vibe/排整趟規格.md`。
 
 - **做完的**：規格第 15 節的第 1～4 段。提示詞／解析／七項檢查（`WholePlan.swift`、`WholePlanCheck.swift`）、整趟對地圖與日文店名（`PlaceVetTrip.swift`、`PlaceVetJa.swift`、`IO/PlaceVet.swift` 的 `vetTrip`）、開一趟多「跟誰去」「這趟特別想要的」、幫我排、等待、同意頁、排好的幾塊、重排改叫 AI（`AppStore+WholePlan.swift`、`WholePlanViews.swift`、`WholeAsk.swift`、`WholeGo.swift`）。最新 b6dcf6f。
-- **測試**：Linux 規則測試全過。**Bitrise 編譯過了**（53f45ec，app 與 UI 測試都編，第一次就過）。畫面測試 `WholePlanUITests`（18 條）**還沒跑過**：GitHub macOS 在排隊（run 51770627288、51770630597），跑完用 `bash .claude/tmp/shots/ghget.sh <run id>` 抓截圖，派子代理看，把新字和截圖一起給多米逐句看。
+- **測試**：Linux 規則測試全過。畫面測試 `WholePlanUITests` 第一輪（run 51770627288，b6dcf6f）18 條過 17 條，紅的是 `test01`：選上的「帶小孩」再點一次，XCUITest 說點不到（截圖上整顆看得到）。835a0f7 把那一步改成照位置點、同意頁大字要捲到最下面那顆、補 `test19` 聊天說幫我排，順手修大字時兩塊標題貼邊；第二輪 run 51783795258（連 SceneStart、SceneAsk 一起）2026-12-25 21:59 開跑，還沒有結果。46 張截圖逐張看過，新字和截圖整理在 `.vibe/排整趟-新字與截圖.md`（圖在 `.vibe/排整趟截圖/`）。字由我們自己定，不用等多米逐句回，文件裡「我的建議」還沒改進程式。**Bitrise 額度用完了**，trigger 會回 not enough credits，這次沒先單獨編譯。
 - **只看編譯用 Bitrise**：app slug `597aff9a-17e8-4b1e-a799-b9ba9bd57383`，workflow `compile`，給 branch 就好，一分鐘內有結果。設定存在 Bitrise 上，不在 repo。
 - **叫得到 AI 才走新流程**（自填金鑰或連電腦的 CLI）；叫不到整個照舊，選牌的程式沒刪。
-- **等多米**：約 35 句新字要逐句看（等截圖出來一起給）；非首爾要不要送模糊的住宿位置；選牌拿掉、四套設定併一套；籃子與分享（第 6、7 段）；後端 `/v1/plan` 上線與每月上限（先問）。
+- **等多米**：非首爾要不要送模糊的住宿位置；選牌拿掉、四套設定併一套；籃子與分享（第 6、7 段）；後端 `/v1/plan` 上線與每月上限（先問）。
 - **沒做**：一站頁「怎麼去」等處還是手機算的，跟清單上 AI 估的可能不同；改天數的重排還是手機規則；排整趟沒擋額度（等後端）。
 - 博多與四個城市的實測紀錄、模擬腳本在 `.claude/tmp/hakata-test/`（沒提交）。本機 Docker 開不起來，別試。
 
