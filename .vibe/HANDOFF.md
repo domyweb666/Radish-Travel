@@ -1,32 +1,35 @@
-# Handoff：場景圖接進畫面、補到約 956 張（含台灣），整輪測試還在雲端跑
+# Handoff：場景圖接進畫面、補到 956 張（含台灣），最後一輪測試在雲端跑
 
-> 2026-12-25 早上。分支 `work/ui-rework-1224`，直接在 E:\蘿蔔旅行 做，不開第二個資料夾。
+> 2026-12-25。分支 `work/ui-rework-1224`（全部已提交、已推，程式最新 c0d6b17），直接在 E:\蘿蔔旅行 做，不開第二個資料夾。
 > 上一份在 `.vibe/handoff/archive/2026-12-25-場景圖選圖前.md`。
 > commit 帶 `[skip ci]`，提交指定檔名。**主對話要省上下文**：讀改程式、看截圖交給子代理。
 
 ## ⏭️ 下一步從哪繼續
 
-1. 看 `git status`：場景圖/、`Resources/scene*.json`、`RadishCoreTests/` 有沒提交的改動，就是「合併首爾專屬圖、補三張台灣」那包（見下）。確認 `python export_app.py`、`python build.py --check`（在 `.uiux/13-介面重新規劃-2026-12-23/場景圖/`）都過，再提交、推上去。
-2. 收整輪測試：`cd .claude/tmp/round && PYTHONIOENCODING=utf8 python wait.py 99`（背景跑），代號清單在 `runs.json`，結束的在 `done.json`。每份結果 `bash .claude/tmp/shots/ghget.sh <run id>`。紅的先分清楚是機器斷線、逾時，還是真的紅。
-3. 截圖派子代理看，特別看：一站頁「⋯」的右緣、提示條底色、天數多時露半格、大字斷行、選牌退一輪、深色的開關、牌上的場景圖、回來後的行李箱列。
-4. 這輪測的是 3daf191。之後改了圖資料、比對字、`StopPicture.swift` 的細線，所以最後要用最新提交補跑：規則引擎測試（Linux）加 ScenePicture、SceneStop、CardPick、SwapCards、TryCard、AnyCity、SceneShare。派法照 `.claude/tmp/round/dispatch.py`（改 BATCHES）。
-5. 全綠後 **先問多米** 要不要出 TestFlight 0.13.0。改 `ios/project.yml` 版本、`ios.yml` 的 `TESTFLIGHT_NOTES`（現在還是 0.12.0 的內容）。
+1. 收最後一輪：`cd .claude/tmp/round && PYTHONIOENCODING=utf8 python wait.py 99`（背景跑）。代號在 `runs.json`（P1～P12），結束的在 `done.json`。每份結果 `bash .claude/tmp/shots/ghget.sh <run id>`，截圖在 `.claude/tmp/shots/<run id>/shots/`。沒有 artifact 的是機器斷線，重派那幾組就好。
+2. 截圖派子代理看，只看這些新改的：換一個半頁（長牌名、大字，最下面「換了可以復原」要看得到）、鎖住又停用的開關（現在用產品色，跟「產品色只給要按的那顆」有衝突，看順不順眼）、問 AI 深色大字、一站頁去程回程兩條、首爾新圖在牌上的樣子、天數多時露半格、選牌退一輪、回來後的行李箱列。
+3. 只修真的擋出版或明顯壞的，別再開新一輪小修。
+4. 全綠後 **先問多米** 要不要出 TestFlight 0.13.0。改 `ios/project.yml` 版本、`ios.yml` 的 `TESTFLIGHT_NOTES`（現在還是 0.12.0 的內容）。
 
-## 🧪 整輪測試（程式 3daf191）
+## 🧪 測試
 
-| 份 | 內容 | run |
+| 內容 | 程式 | 結果 |
 |---|---|---|
-| A | ScenePicture SceneStop StopQC | 51679429380，18 條全綠，場景圖截圖看過 |
-| B～M | 其餘 33 組 | 見 `.claude/tmp/round/runs.json`，還在跑或排隊 |
+| Feel/FirstOpen/SceneLock、TodayPage/AddStop/Errands/FormQC、TripSettings/Flow/UpdateNotice、JourneyPrep/PrepHome、SwapCards/StopMenu | 3daf191 | 全綠 |
+| SceneStopOnePage/StopQC/PrepHome、ScenePicture/SceneStop、SceneAsk/SceneToday/SceneHints | 694b987 | 全綠 |
+| P1（SwapCards StopMenu） | 559ac60 | 在跑 |
+| P2～P12（其餘全部） | c0d6b17 | 排隊 |
+
+規則引擎測試（Linux）在 86c8b75 全過（含 956 張圖的配圖題）。三批截圖都看過，沒有擋出版的，找到的 21 個小問題已修（694b987、559ac60、c0d6b17）。
 
 ## ✅ 這次完成的
 
 - 場景圖照 B 放進每天的清單（44）和一站頁（96），自己的照片優先，配不到放圓圖示（3daf191）。加一條細線，淺色頁面看得到圖的下緣（f093903）。
 - 「鐘路」統一成「鍾路」（4cb534b）。鐘閣站不動。
 - C 槽暫存刪了 65.6GB，剩 69GB。16GB 沒刪：裡面有沒推的程式或被別的專案交接檔點名。
-- 場景圖 736 → 930 張（96581ed）：台灣約 55 張、日本沒畫過的 30、歐洲 31、美加紐澳中國等 29、熱門城市街區 37、台灣小吃與一般教堂等 12。每批都蓋名字猜過、修過。
-- 站名比對字大補。用全新的 126 個站名量，有圖的 76%（`.claude/tmp/round/fresh.py`）；`cover.py` 那 407 題有 9 成以上，但那份補字的人看過，偏高。
-- 首爾 23 站的專屬圖畫好（昌德宮、各市場、各商圈等），正在合併。
+- 場景圖 736 → 956 張（96581ed、86c8b75）：台灣約 55 張、日本沒畫過的 30、歐洲 31、美加紐澳中國等 29、熱門城市街區 37、台灣小吃與一般教堂等 12。每批都蓋名字猜過、修過。
+- 站名比對字大補。用全新的 126 個站名量，有圖的 83%（`.claude/tmp/round/fresh.py`）；`cover.py` 那 407 題有 9 成以上，但那份補字的人看過，偏高。
+- 首爾 23 站換成專屬圖（昌德宮、各市場、各商圈等），76 站現在用 47 張圖。
 
 ## 📌 多米這次定的
 
@@ -37,6 +40,8 @@
 
 - 要先訂的站一屏放不下，測試放寬：訂票、填時間、開放在第一屏，最下面那列捲得到就好。
 - 今日的小路、整趟一覽沒放圖。
+- 下一輪再說的小事：「達摩串炸」配到烤雞串；只寫「陽明山」配到擎天崗水牛；奉恩寺沒圖；最大兩級字「宮殿 16:30 前要進去」仍會斷。
+- 問 AI 輸入框在大字時提示字縮成「跟 AI 講」。
 - 「時代廣場」在紐約附近以外都配百貨；清澄白河配咖啡、下北澤配古著。
 
 ## 🚧 刻意沒做
