@@ -9,7 +9,7 @@ final class SceneArtTests: XCTestCase {
     private let book: SceneBook = SceneBook.bundled
 
     func test每張圖都解得開() throws {
-        XCTAssertGreaterThanOrEqual(book.ids.count, 736, "scene-art.json 沒有跟著打包，或少了圖")
+        XCTAssertGreaterThanOrEqual(book.ids.count, 930, "scene-art.json 沒有跟著打包，或少了圖")
         XCTAssertEqual(Set<String>(book.ids).count, book.ids.count, "有重複的代號")
         for id in book.ids {
             do {

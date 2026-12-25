@@ -1,4 +1,4 @@
-// 照站名挑場景圖。題目在同資料夾的 scene-cases.json：57 個城市的地標各查中文和當地文字，加上手寫的站名和容易配錯的。
+// 照站名挑場景圖。題目在同資料夾的 scene-cases.json：97 個城市的地標各查中文和當地文字，加上手寫的站名和容易配錯的。
 // 那份是 場景圖/export_app.py 產生的，手寫的題目改 場景圖/pick_cases.py。Python 那邊先跑過同一份，這裡確認 Swift 配得一樣。
 import Foundation
 import XCTest
@@ -45,13 +45,13 @@ final class ScenePickTests: XCTestCase {
 
     func test地標用中文和當地文字都配得到() throws {
         let list: [Row] = try rows("landmark")
-        XCTAssertGreaterThan(list.count, 700)
+        XCTAssertGreaterThan(list.count, 1100)
         check(list)
     }
 
     func test手寫的站名和容易配錯的() throws {
         let list: [Row] = try rows("hand")
-        XCTAssertGreaterThan(list.count, 120)
+        XCTAssertGreaterThan(list.count, 600)
         check(list)
     }
 
@@ -59,7 +59,7 @@ final class ScenePickTests: XCTestCase {
     func test比對字兩邊整理得一樣() throws {
         let picker: ScenePicker = try XCTUnwrap(ScenePicker.bundled, "scene-words.json 沒有跟著打包")
         let words: SceneWords = picker.words
-        XCTAssertEqual(words.cities.count, 57)
+        XCTAssertEqual(words.cities.count, 97)
         var all: [String] = words.mask + words.aside + words.asideEnd
         for m in words.marks {
             all += (m.all ?? []) + (m.near ?? []) + (m.only ?? [])

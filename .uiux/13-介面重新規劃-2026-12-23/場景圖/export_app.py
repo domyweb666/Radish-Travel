@@ -267,7 +267,7 @@ def words_json(scenes, words, alias):
 # ---------- 測試題 ----------
 
 def cases(data, book):
-    """420 個地標各查中文和當地文字，加上 pick_cases.py 手寫的"""
+    """清單上的地標各查中文和當地文字，加上 pick_cases.py 手寫的"""
     art = {m["id"]: m["s"] for m in data["marks"]}
     out = []
     for i, c in enumerate(book):
