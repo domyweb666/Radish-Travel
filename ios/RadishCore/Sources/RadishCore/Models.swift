@@ -140,6 +140,7 @@ struct Stop: Codable, Identifiable, Hashable, Sendable {
     // 2026-12-25 加的（排整趟，WholePlanCheck.swift），舊檔沒有
     var go: String?  // AI 排整趟時寫的「從上一站怎麼來」，估的。前一站換了就清掉，不留過期的
     var aiTip: String?  // AI 排整趟時對資料包地點寫的那句須知，沒核對過。資料包自己的須知還是在 tip
+    var goFrom: String?  // go 是從哪一站過來寫的：前一站的代號，那天第一站是 WHOLE_GO_HOME。之後前一站換了，go 就不顯示（WholeGo.swift）
 }
 
 /// 這趟住的地方，查到位置的。沒查到位置的只有 stayName

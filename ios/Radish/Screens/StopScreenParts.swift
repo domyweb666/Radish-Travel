@@ -96,6 +96,11 @@ struct StopHeader: View {
                 WarnTag("這天要注意：\(caution)")
                     .accessibilityIdentifier("stop-caution")
             }
+            // AI 加的、地圖上查不到的：跟清單那一列（TripStopRow）講同一句
+            if let lost = vetStopNote(it) {
+                WarnTag(lost)
+                    .accessibilityIdentifier("stop-vet-lost")
+            }
             tags
             if !booking {
                 StopCheckedLine(it: it)
@@ -122,8 +127,10 @@ struct StopHeader: View {
                 if book {
                     Tag("要先訂", tone: .accent)
                 }
-                if let word = aiTag(it) {
+                // 還在查地圖的寫「查地圖中」，跟清單那一列同一個小標（PlaceVetTrip.swift）
+                if let word = vetStopTag(it, store.vetRun) {
                     Tag(word, tone: .warn)
+                        .accessibilityIdentifier("stop-ai-tag")
                 }
                 if it.mine == true {
                     Tag("自己加的")

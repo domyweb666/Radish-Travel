@@ -4,6 +4,7 @@
 //   WholeNotesBlock  排好之後行程最上面：地圖查到哪的那一行、「這趟要先知道的事」「排不進去的」兩塊（可以收起來）、手機調過什麼
 // 等待畫面不放假的進度步驟：只有轉圈和真的秒數。
 import SwiftUI
+import UIKit
 
 /// 同意頁上講會送出什麼。跟 RadishCore 的 wholePlanPrompt 實際組的東西要對得上
 private let WHOLE_CONSENT_WHAT: String =
@@ -19,11 +20,21 @@ struct WholeCover: View {
         if store.wholeCovering {
             ZStack {
                 C.canvas.ignoresSafeArea()
-                page
-                    .padding(.horizontal, T.Size.screenMargin)
-                    .frame(maxWidth: .infinity)
+                // 一頁放得下就置中；字放到很大放不下的時候（同意頁最長）改成可以捲，下面的按鈕才按得到
+                ViewThatFits(in: .vertical) {
+                    page
+                    ScrollView {
+                        page
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, T.Space.s5)
+                    }
+                }
+                .padding(.horizontal, T.Size.screenMargin)
+                .frame(maxWidth: .infinity)
             }
             .transition(.opacity)
+            // 自己是一個容器：識別碼掛在這一層，裡面每一塊的識別碼照舊
+            .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal)
             .accessibilityIdentifier("whole-cover")
         }
@@ -142,6 +153,12 @@ struct WholeStartCard: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("whole-start-card")
+        // 沒網路那一句是按了才冒出來的字，用聽的也要知道
+        .onChange(of: store.wholeOffline) { (_: Bool, now: Bool) in
+            if now {
+                UIAccessibility.post(notification: .announcement, argument: WHOLE_OFFLINE_TEXT)
+            }
+        }
     }
 }
 
@@ -166,8 +183,8 @@ private struct WholeFold<Content: View>: View {
     var body: some View {
         Card {
             Button {
-                Haptic.select()
-                withAnimation(Motion.change) {
+                // 展開收合會推動下面整片行程：用不彈的那一個，也不震（Kit/Motion.swift 那張表）
+                withAnimation(Motion.expand) {
                     open.toggle()
                 }
             } label: {
@@ -186,10 +203,9 @@ private struct WholeFold<Content: View>: View {
             .buttonStyle(PressStyle())
             // 卡自己上下已經留 s4，這一列的點擊高度不用再把卡撐高
             .padding(.vertical, -T.Space.s2)
-            .accessibilityElement(children: .ignore)
+            // 名字和狀態直接掛在按鈕上：另外包一層的話，讀屏點兩下靠的是替它點中間，不是按鈕自己的動作
             .accessibilityLabel("\(title)，\(count) 條")
             .accessibilityValue(open ? "打開著" : "收起來了")
-            .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("\(key)-head")
             if open {
                 VStack(alignment: .leading, spacing: T.Space.s2) {

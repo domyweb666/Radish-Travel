@@ -764,9 +764,17 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan 
     let legCount: Int = stops.isEmpty ? 0 : stops.count + 1
     // 別的城市還不知道住哪，頭尾兩段不列也不算，免得每天都有兩行距離不明
     let knowsHome: Bool = homeSpot(settings, trip) != nil
+    // AI 排整趟時寫的「從上一站怎麼來」：前一站還是它寫的時候那一站才用（RadishCore/WholeGo.swift），不然照手機算的
+    func goAt(_ i: Int) -> String? {
+        guard i >= 0, i < stops.count else { return nil }
+        return stopGoNow(stops[i].it, prev: i > 0 ? stops[i - 1].it.id : nil)
+    }
     for i in 0..<legCount {
         if !knowsHome && (i == 0 || i == legCount - 1) { continue }
-        if i < legs.count, let l = legs[i] {
+        // 那一列寫的是 AI 估的幾分鐘，下面加總也用同一個數字；讀不出幾分鐘才用手機算的
+        if let go = goAt(i), let minutes = goMinutes(go) {
+            total += minutes
+        } else if i < legs.count, let l = legs[i] {
             total += l.min
         } else {
             unknown += 1
@@ -774,6 +782,9 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan 
     }
     // 站與站之間那一段：怎麼去、大概多久。第一站前面那段是從住的地方出發
     func legRow(_ i: Int, _ lead: String) -> TripDayRow {
+        if let go = goAt(i) {
+            return TripDayRow.leg(at: i, mode: goMode(go), text: goLegText(go, lead: lead))
+        }
         let l: Leg? = i < legs.count ? legs[i] : nil
         var text: String = "距離不明，到時查地圖"
         if let l {

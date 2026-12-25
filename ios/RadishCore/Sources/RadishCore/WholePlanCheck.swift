@@ -305,9 +305,11 @@ func buildWholeTrip(
 
     if fresh.isEmpty { return .fail(.empty) }
 
-    /* 「從上一站怎麼來」：前一站不是 AI 寫的時候那一站了，就清掉，不留過期的 */
+    /* 「從上一站怎麼來」：前一站不是 AI 寫的時候那一站了，就清掉，不留過期的。
+       留下來的記住是從哪一站過來寫的（goFrom）：之後使用者搬了站、拿掉前一站，畫面就不再顯示（WholeGo.swift） */
     for day in stride(from: 1, through: old.days, by: 1) {
         var before: String? = nil
+        var prevId: String? = nil
         for part in PARTS {
             let i: Int = wholeIndex(day, part)
             for ii in grid[i].indices {
@@ -315,10 +317,13 @@ func buildWholeTrip(
                 // 沒有記號的是原樣留著的時段裡的站，不碰
                 guard let tok = tokOf[id] else {
                     before = "x" + id
+                    prevId = id
                     continue
                 }
                 if grid[i][ii].go != nil && prevTok[id] != before { grid[i][ii].go = nil }
+                grid[i][ii].goFrom = grid[i][ii].go == nil ? nil : (prevId ?? WHOLE_GO_HOME)
                 before = tok
+                prevId = id
             }
         }
     }
