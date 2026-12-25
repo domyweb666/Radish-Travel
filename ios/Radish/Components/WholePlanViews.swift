@@ -171,6 +171,7 @@ private struct WholeFold<Content: View>: View {
     let key: String
     @Binding var open: Bool
     @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
 
     init(_ title: String, count: Int, key: String, open: Binding<Bool>, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -201,8 +202,9 @@ private struct WholeFold<Content: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
-            // 卡自己上下已經留 s4，這一列的點擊高度不用再把卡撐高
-            .padding(.vertical, -T.Space.s2)
+            // 卡自己上下已經留 s4，這一列的點擊高度不用再把卡撐高。
+            // 輔助大字時標題會折成兩行、比點擊高度還高，再往內收就貼到卡的上緣和下面的字，所以不收
+            .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -T.Space.s2)
             // 名字和狀態直接掛在按鈕上：另外包一層的話，讀屏點兩下靠的是替它點中間，不是按鈕自己的動作
             .accessibilityLabel("\(title)，\(count) 條")
             .accessibilityValue(open ? "打開著" : "收起來了")

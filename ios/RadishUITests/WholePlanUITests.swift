@@ -129,8 +129,13 @@ final class WholePlanUITests: SceneUITestCase {
         bring("start-wish")
         pause()
         shot("開一趟第三步-這趟特別想要的")
-        // 再點一次是取消，幾歲那一格跟著收掉
-        tapId("who-kids")
+        // 再點一次是取消，幾歲那一格跟著收掉。
+        // 選上的那一顆，XCUITest 算不出點哪裡（isHittable 是 false，畫面上明明整顆看得到，run 51770627288），
+        // 所以照它的位置真的點下去：手指點得掉，幾歲那一格才會收
+        let kids: XCUIElement = see("who-kids")
+        let box: CGRect = kids.frame
+        XCTAssertTrue(placed(box) && box.minY >= 64 && box.maxY <= bottomLimit(false), "帶小孩那一顆不在畫面裡：\(box)")
+        kids.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let gone: Bool = waitUntil(timeout: 5) { !self.isThere("who-kid-age") }
         XCTAssertTrue(gone, "取消帶小孩，幾歲那一格還在")
     }
@@ -423,10 +428,44 @@ final class WholePlanUITests: SceneUITestCase {
         see("whole-consent-title")
         pause()
         shot("深色大字-同意頁")
+        // 捲到最下面那顆「先不要」整顆在畫面裡，上面的「同意並送出」也要整顆看得到、按得到
+        let no: XCUIElement = see("whole-consent-no")
+        let floor: CGFloat = app.frame.maxY - 34
+        for _ in 0..<8 {
+            if placed(no.frame) && no.frame.maxY <= floor && no.isHittable { break }
+            drag(0.66, 0.3)
+            pause(0.4)
+        }
+        XCTAssertTrue(placed(no.frame) && no.frame.maxY <= floor && no.isHittable, "大字時先不要捲不到：\(no.frame)")
         let yes: XCUIElement = see("whole-consent-yes")
-        reachCover(yes)
-        XCTAssertTrue(placed(yes.frame) && yes.isHittable, "大字時同意並送出捲不到")
+        XCTAssertTrue(
+            placed(yes.frame) && yes.frame.minY >= 64 && yes.frame.maxY <= floor && yes.isHittable,
+            "大字時同意並送出沒有整顆在畫面裡：\(yes.frame)")
         pause()
         shot("深色大字-同意頁-按鈕")
+    }
+
+    /* ---------- 聊天裡說「幫我排」 ---------- */
+
+    /// 問 AI 分頁打「幫我排」等同按那顆：對話裡記一行、排好換上去、留一步可以復原
+    func test19聊天說幫我排_等同按那顆() {
+        openScene("whole-blank", ai + plan("ok") + ["-uitest-notice-keep"])
+        openAsk()
+        let field: XCUIElement = bringField("chat-input")
+        field.tap()
+        // 換行就是送出，鍵盤跟著收（分頁列才點得到）
+        field.typeText("幫我排\n")
+        coverGone("聊天說了幫我排，排好了")
+        let said: Bool = waitUntil(timeout: 15) { self.anyElements(containing: "整趟交給 AI 排").count > 0 }
+        XCTAssertTrue(said, "對話裡沒有記「整趟交給 AI 排」那一行")
+        pause()
+        shot("聊天說幫我排-對話裡那一行")
+        openTab("trip")
+        see("whole-notes", timeout: 30)
+        see("trip-undo")
+        XCTAssertFalse(isThere("whole-start-card"), "排好了，不該還是空的這趟")
+        toTop()
+        pause()
+        shot("聊天說幫我排-回這趟看排好的")
     }
 }
