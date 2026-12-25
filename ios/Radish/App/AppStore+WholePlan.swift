@@ -3,8 +3,11 @@
 // 流程：wholeStart → 沒網路就講、沒同意過先問 → 送出去等（等待畫面）→ readWholePlan → buildWholeTrip
 //   → 排好：一個可以復原的 act 換上去，再背景一站一站查地圖（vetTrip），查完一站改一站，不進復原紀錄
 //   → 鎖住的站被動到：再叫一次，第二次還是就算沒排成
-//   → 沒排成：行程不動，畫面講「這次沒排成，沒有扣次數。再試一次」，不自動重試
-// 規則（提示詞、解析、檢查、對地圖）都在 RadishCore，這裡只管什麼時候叫、結果放哪。
+//   → 沒排成：行程不動，畫面講「這次沒排成。再試一次」，不自動重試
+// 走蘿蔔旅行後端的人送 /v1/plan（整理好的欄位，提示詞在後端組），次數由後端管：
+//   後端說沒有次數了（plan_quota）→ 行程不動、不留沒排成那一頁，打開付費頁（openPass）。
+//   自己填金鑰、連電腦的照舊送提示詞，不管次數。
+// 規則（提示詞、欄位、解析、檢查、對地圖）都在 RadishCore，這裡只管什麼時候叫、結果放哪。
 import Foundation
 import SwiftUI
 
@@ -30,9 +33,28 @@ enum WholeStage: Equatable {
 extension AppStore {
     /// 這支手機現在叫不叫得到 AI 排整趟。叫不到的時候開一趟、重排整個照舊
     var wholeOn: Bool {
-        guard let dest = aiDest else { return false }
-        // 後端的排整趟還沒接（Server.swift 的 serverWholeOn）：只走後端的人先照舊，不放一顆按了一定沒排成的按鈕
-        return dest.kind != AIKind.server || serverWholeOn()
+        return aiDest != nil
+    }
+
+    /// 這一趟還能不算次數排整趟幾次（0 或 1），後端上次講的，存在手機裡、沒網路也看得到。
+    /// nil：不是走後端的（自己填金鑰、連電腦，不限次數），或這一趟還沒問過後端
+    var wholePlanLeft: Int? {
+        if !passOn { return nil }
+        return passPlanLeft(PassStore.shared.book, s.trip?.id)
+    }
+
+    /// 這一趟還能重排幾次，沒有通行證是 0。nil 跟上面一樣
+    var wholeRedoLeft: Int? {
+        if !passOn { return nil }
+        return passRedoLeft(PassStore.shared.book, s.trip?.id)
+    }
+
+    /// 走後端、而且手機已經知道這一趟排整趟和重排都沒有次數了：不用送，直接開付費頁。
+    /// 上一次送出去還不知道結果的（斷線、app 被關掉）不擋：再送同一個代號後端不會多算
+    private func wholeOutOfQuota(_ dest: AIDest) -> Bool {
+        guard dest.kind == AIKind.server, let id = s.trip?.id else { return false }
+        if serverPlanKeptLive(wholeKeptLoad(), tripId: id, at: Date().timeIntervalSince1970) { return false }
+        return passPlanBlocked(PassStore.shared.book, id)
     }
 
     /// 等待、等同意、沒排成（不含沒網路那一句）的整頁要不要蓋上來
@@ -70,6 +92,10 @@ extension AppStore {
         if !NetWatch.shared.online {
             wholeStage = .failed(.offline, note: note)
             Haptic.notify(.error)
+            return
+        }
+        if wholeOutOfQuota(dest) {
+            openPass(for: s.trip?.id)
             return
         }
         if !aiAllowed(s, dest) {
@@ -133,6 +159,11 @@ extension AppStore {
             Haptic.notify(.error)
             return false
         }
+        // 已經知道沒有次數了：不記「整趟交給 AI 排」那一行，字留在那一列，直接開付費頁
+        if let dest = aiDest, wholeOutOfQuota(dest) {
+            openPass(for: s.trip?.id)
+            return false
+        }
         mutate { (d: inout AppState) -> Void in
             d.chat.append(ChatMsg(r: .me, t: msg, day: day))
             d.chat.append(ChatMsg(r: .sys, t: WHOLE_TALK_SAID))
@@ -141,7 +172,8 @@ extension AppStore {
         return true
     }
 
-    /// 真的送出去。提示詞和收到之後的檢查用同一份「不能動的站」、同一個「現在」
+    /// 真的送出去。送的內容和收到之後的檢查用同一份「不能動的站」、同一個「現在」。
+    /// 走後端的送 /v1/plan；自己填金鑰、連電腦的照舊送提示詞
     private func wholeRun(_ dest: AIDest, _ note: String) {
         guard let old = s.trip else { return }
         // 上一輪地圖還在查：它會改到站的位置，排到一半行程不能變
@@ -149,35 +181,105 @@ extension AppStore {
         let base: Settings = s.settings
         let redo: Bool = !allItems(old).isEmpty
         let held: Set<String> = tripHeld(old, s.checks)
-        let now: TripNow? = talkNowPublic
+        let clock: ChatClock? = phase.map { (p: Phase) -> ChatClock in chatClock(p) }
+        let now: TripNow? = tripNow(clock)
         let on: String = today
-        let prompt: String = wholePlanPrompt(old, base, basket: [], held: held, note: note, redo: redo, now: now)
+        let viaServer: Bool = dest.kind == AIKind.server
+        var prompt: String = ""
+        var plan: ServerPlanAsk? = nil
+        if viaServer {
+            plan = wholeServerAsk(old, base, held: held, note: note, redo: redo, clock: clock)
+        } else {
+            prompt = wholePlanPrompt(old, base, basket: [], held: held, note: note, redo: redo, now: now)
+        }
+        let text: String = prompt
+        let first: ServerPlanAsk? = plan
         wholeSeq += 1
         let seq: Int = wholeSeq
         wholeStage = .waiting(since: Date(), redo: redo, onTrip: now != nil)
         wholeTask = Task { @MainActor [weak self] in
             var built: WholeBuilt? = nil
+            var blocked: ServerPlanQuota? = nil
+            var ask: ServerPlanAsk? = first
+            var renewed: Bool = false
             var tries: Int = 0
-            // 鎖住、去過的站被動到（.redo）再叫一次；第二次還是就算沒排成。其他的錯不重試
+            // 鎖住、去過的站被動到（.redo）再叫一次；第二次還是就算沒排成。其他的錯不重試。
+            // 走後端時兩次用同一個代號、同一包，後端不會多算一次
             while tries < 2 {
                 tries += 1
-                var text: String? = nil
+                var out: WholePlanOut? = nil
+                var left: ServerLeft? = nil
+                var stale: Bool = false
                 do {
-                    text = try await askAIText(prompt, dest)
+                    if viaServer {
+                        // 後端排不了這趟（沒有代號）：sending 是 nil，out 留著 nil，下面當成沒排成
+                        if let sending = ask {
+                            let got: ServerPlanGot = try await askServerPlan(sending, dest)
+                            out = got.plan
+                            left = got.left
+                        }
+                    } else {
+                        let raw: String = try await askAIText(text, dest)
+                        out = readWholePlan(raw)
+                    }
+                } catch let quota as ServerPlanQuota {
+                    blocked = quota
+                } catch AskError.stale {
+                    stale = true
                 } catch {
-                    text = nil
+                    out = nil
                 }
                 guard let self, !Task.isCancelled, self.wholeSeq == seq else { return }
-                guard let got = text, let out = readWholePlan(got) else { break }
-                let result: WholeBuilt = buildWholeTrip(out, old, base, held: held, now: now, on: on)
+                if stale, !renewed, var again = ask {
+                    // 後端說這個代號回滿了，或內容對不上：換一個新的再送一次（會再算一次），只換一次
+                    renewed = true
+                    again.requestId = newRequestId()
+                    ask = again
+                    wholeKeptSave(serverPlanKeep(nil, again, at: Date().timeIntervalSince1970))
+                    tries -= 1
+                    continue
+                }
+                // 後端排好了就算了一次：就算下面檢查沒過，剩幾次也照它講的記
+                if let left { self.passNoted(old.id, left) }
+                if blocked != nil { break }
+                guard let got = out else { break }
+                let result: WholeBuilt = buildWholeTrip(got, old, base, held: held, now: now, on: on)
                 if case .redo = result, tries < 2 { continue }
                 built = result
                 break
             }
             guard let self, self.wholeSeq == seq else { return }
             self.wholeTask = nil
+            if let quota = blocked {
+                self.wholeBlocked(old.id, quota)
+                return
+            }
             self.wholeFinish(built, old: old, redo: redo, note: note)
         }
+    }
+
+    /// 要送後端的那一次。上一次送出去還不知道結果、行程也沒動，就用同一個代號（後端不會多算）；不然用新的。
+    /// 送之前先記下來：app 中途被關掉，下次再按還對得上
+    private func wholeServerAsk(
+        _ old: Trip, _ base: Settings, held: Set<String>, note: String, redo: Bool, clock: ChatClock?
+    ) -> ServerPlanAsk? {
+        let made: ServerPlanAsk? = serverPlanAsk(
+            old, base, basket: [], held: held, note: note, redo: redo, clock: clock, requestId: newRequestId())
+        guard var ask = made else { return nil }
+        let kept: ServerPlanKept = serverPlanKeep(wholeKeptLoad(), ask, at: Date().timeIntervalSince1970)
+        ask.requestId = kept.requestId
+        wholeKeptSave(kept)
+        return ask
+    }
+
+    /// 後端說排整趟、重排沒有次數了：行程不動、不留沒排成那一頁，記下剩幾次，打開付費頁
+    private func wholeBlocked(_ tripId: String?, _ quota: ServerPlanQuota) {
+        wholeKeptSave(nil)
+        if let id = tripId {
+            PassStore.shared.note(id, passPlanAsLeft(PassStore.shared.book, id, quota.left))
+        }
+        wholeStage = .idle
+        openPass(for: tripId)
     }
 
     /// AI 那份讀完、檢查完：排好就用一個可以復原的動作換上去（按復原回到排之前，新開的一趟就是回到空的），
@@ -194,6 +296,8 @@ extension AppStore {
             Haptic.notify(.error)
             return
         }
+        // 這一次有結果了，代號不用再記
+        wholeKeptSave(nil)
         act(undoable: true) { (d: inout AppState) -> String? in
             // 留著的站放不下的、訂好的勾都照整趟重排那一套收（ReplanDay.swift）
             let said: ReplanSaid = settleReplan(&d, old, next, byAI: true)
@@ -253,6 +357,24 @@ extension AppStore {
             d.trip = trip
         }
     }
+}
+
+/* ---------- 送出去、還不知道結果的那一次（Server.swift 的 ServerPlanKept），存在手機裡 ---------- */
+
+private let WHOLE_KEPT_KEY: String = "org.domyweb.radish.plan-kept"
+
+private func wholeKeptLoad() -> ServerPlanKept? {
+    guard let data = UserDefaults.standard.data(forKey: WHOLE_KEPT_KEY) else { return nil }
+    return try? JSONDecoder().decode(ServerPlanKept.self, from: data)
+}
+
+/// nil 是清掉
+private func wholeKeptSave(_ kept: ServerPlanKept?) {
+    guard let kept = kept, let data = try? JSONEncoder().encode(kept) else {
+        UserDefaults.standard.removeObject(forKey: WHOLE_KEPT_KEY)
+        return
+    }
+    UserDefaults.standard.set(data, forKey: WHOLE_KEPT_KEY)
 }
 
 /// 聊天裡說了「幫我排」之後，對話裡記的那一行

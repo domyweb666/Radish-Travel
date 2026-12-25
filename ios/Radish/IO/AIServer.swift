@@ -71,7 +71,7 @@ actor AIServer {
             let body: Data = try serverBody(fields, ts: ts, account: account)
             let signed: (key: String, assertion: String) = try await sign(body)
             last = try await post(
-                url, body, timeout: 120,
+                url, body, timeout: serverTimeout(path),
                 headers: ["x-radish-key": signed.key, "x-radish-assertion": signed.assertion])
             if last.status >= 200 && last.status < 300 { return last }
             let code: (error: String, reason: String, now: Int?) = serverCode(last.body)

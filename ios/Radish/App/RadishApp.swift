@@ -220,11 +220,15 @@ struct RootView: View {
             SheetRouter(req: req)
                 // 半頁開著的時候（在半頁裡講了「幫我排」）也要蓋得到
                 .overlay { WholeCover() }
+                // 半頁開著的時候付費頁從這一張裡面升（Sheets/PassSheet.swift）
+                .passSheet()
                 .environment(store)
                 .environment(sheets)
                 .environment(nav)
                 .tint(C.accent)
         }
+        // 付費頁（這趟通行證）：store.openPass() 開的。有別的半頁開著就交給上面那一個升
+        .passSheet(on: sheets.req == nil)
     }
 
     /// 分頁列選的那一格。點的就是現在這格也會叫到 set：推進到裡面的頁面時回最上層（Nav.select）；

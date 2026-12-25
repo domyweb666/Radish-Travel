@@ -87,6 +87,11 @@ targets:
     platform: iOS
     sources:
       - path: RadishUITests
+        excludes:
+          - "Pass.storekit"
+      # 這趟通行證的假商品：PassUITests 用 SKTestSession(configurationFileNamed: "Pass") 讀，要放進測試包的資源
+      - path: RadishUITests/Pass.storekit
+        buildPhase: resources
     dependencies:
       - target: Radish
     settings:

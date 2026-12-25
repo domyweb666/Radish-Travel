@@ -119,6 +119,35 @@ final class PassStore {
         if !buyingNow { stage = .idle }
     }
 
+    #if DEBUG
+        /* ---------- UI 測試用的假狀態（啟動參數 -uitest-pass，AppStore+Pass.swift 的 passFake） ---------- */
+
+        /// true：買、補綁、指定都是假的，不碰 StoreKit、不連後端
+        @ObservationIgnored private(set) var faked: Bool = false
+        /// 假的價格字串。Apple 的 Product 做不出假的，AppStore.passPrice 先看這個
+        @ObservationIgnored private(set) var fakePrice: String?
+
+        /// 付費頁要截的那個狀態直接放好
+        func fake(stage: PassStage, owed: Int, unclaimed: Int, price: String?) {
+            faked = true
+            fakePrice = price
+            self.owed = owed
+            self.unclaimed = unclaimed
+            self.stage = stage
+        }
+
+        /// 假的買好了：這一趟多一張、多 AI_PASS_SAYS 句，沒結掉的都當成結掉了
+        func fakeBound(_ tripId: String) {
+            let trial: Int = passTrial(book)
+            let had: Int = book.trips[tripId]?.left ?? trial
+            let passes: Int = (book.trips[tripId]?.passes ?? 0) + 1
+            note(tripId, ServerLeft(left: had + AI_PASS_SAYS, trialLeft: trial, passes: passes))
+            owed = 0
+            unclaimed = 0
+            stage = .bound(tripId: tripId)
+        }
+    #endif
+
     /* ---------- 開 app、回前景 ---------- */
 
     /// 開 app 叫一次：開始聽 Apple 之後才送來的交易（家長同意了、別台裝置買的、退款），再補綁還沒綁成的

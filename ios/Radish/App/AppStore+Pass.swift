@@ -2,7 +2,25 @@
 // 沒有畫面。真的做事的在 IO/PassStore.swift（StoreKit、綁定）和 IO/AIServer.swift（簽章），規則在 RadishCore/Server.swift。
 // 這裡的屬性都是唯讀的，讀的是 PassStore.shared（@Observable），畫面讀了會跟著重畫。
 // 只有走蘿蔔旅行後端的人才有句數和通行證；自己填金鑰、連自己電腦的不限句數，這些屬性多半是 nil 或 0。
+// 付費頁（Sheets/PassSheet.swift）怎麼開：store.openPass()。開給哪一趟記在 PassGate，外殼和半頁看到了就升起來。
 import Foundation
+import Observation
+
+/// 付費頁要開給哪一趟
+struct PassReq: Identifiable, Equatable {
+    let tripId: String
+    var id: String { tripId }
+}
+
+/// 付費頁現在開不開。跟 Sheets 分開記：別的半頁開著的時候（例：調整這天裡按重排）付費頁要疊在它上面，不是把它換掉
+@MainActor
+@Observable
+final class PassGate {
+    static let shared: PassGate = PassGate()
+    var req: PassReq?
+
+    private init() {}
+}
 
 extension AppStore {
     /* ---------- 唯讀：這趟的狀態 ---------- */
@@ -37,6 +55,9 @@ extension AppStore {
 
     /// 通行證的價格，照使用者的地區和幣別（例：NT$120）。還沒跟 Apple 拿到是 nil，先叫 loadPass()
     var passPrice: String? {
+        #if DEBUG
+            if PassStore.shared.faked { return PassStore.shared.fakePrice }
+        #endif
         return PassStore.shared.product?.displayPrice
     }
 
@@ -55,17 +76,45 @@ extension AppStore {
         return PassStore.shared.unclaimed
     }
 
+    /* ---------- 付費頁 ---------- */
+
+    /// 打開付費頁，沒給代號就是現在這趟。不是走蘿蔔旅行後端的（自己填金鑰、連電腦、沒接 AI）用不到通行證，不開。
+    /// 排整趟「免費那次用過了」「重排用完了」、問 AI 句數用完、這趟的設定那一列都叫這個
+    func openPass(for tripId: String? = nil) {
+        guard passOn, let id = tripId ?? s.trip?.id else { return }
+        PassGate.shared.req = PassReq(tripId: id)
+    }
+
+    /// 收掉付費頁
+    func closePass() {
+        PassGate.shared.req = nil
+    }
+
     /* ---------- 動作 ---------- */
 
     /// 跟 Apple 拿商品和價格。付費頁出現的時候叫；拿過就不會再拿
     func loadPass() {
-        Task { await PassStore.shared.loadProduct() }
+        Task { await loadPassWait() }
+    }
+
+    /// 同上，等到拿完才回來：付費頁要分得出「還在讀價格」和「讀不到」
+    func loadPassWait() async {
+        #if DEBUG
+            if PassStore.shared.faked { return }
+        #endif
+        await PassStore.shared.loadProduct()
     }
 
     /// 替一趟買一張通行證，沒給代號就是現在這趟。結果看 passStage。
     /// 買之前不用先同意把行程送給 AI：綁定只送這趟的代號和交易，不送行程
     func buyPass(for tripId: String? = nil) {
         guard let id = tripId ?? s.trip?.id else { return }
+        #if DEBUG
+            if PassStore.shared.faked {
+                PassStore.shared.fakeBound(id)
+                return
+            }
+        #endif
         Task { await PassStore.shared.buy(for: id) }
     }
 
@@ -77,11 +126,23 @@ extension AppStore {
 
     /// 付了還沒綁成的再綁一次（開 app、回前景也會自己做）
     func retryPass() {
+        #if DEBUG
+            if PassStore.shared.faked {
+                if let id = s.trip?.id { PassStore.shared.fakeBound(id) }
+                return
+            }
+        #endif
         PassStore.shared.wake()
     }
 
     /// 不知道要綁哪一趟的那一筆，綁到這一趟。綁了不能換
     func claimPass(for tripId: String) {
+        #if DEBUG
+            if PassStore.shared.faked {
+                PassStore.shared.fakeBound(tripId)
+                return
+            }
+        #endif
         Task { await PassStore.shared.claim(for: tripId) }
     }
 
@@ -96,11 +157,46 @@ extension AppStore {
     func passStart() {
         #if DEBUG
             // UI 測試不碰 StoreKit、不連後端
-            if ProcessInfo.processInfo.arguments.contains("-uitest") { return }
+            if ProcessInfo.processInfo.arguments.contains("-uitest") {
+                passFake(ProcessInfo.processInfo.arguments)
+                return
+            }
         #endif
         PassStore.shared.start()
         passSync()
     }
+
+    #if DEBUG
+        /// UI 測試帶 -uitest-pass <名字>：付費頁直接停在那個狀態，之後按購買、再綁一次、用在這趟都是假的（PassStore.fakeBound）。
+        /// 沒帶就照真的走（PassUITests 真的買那一條用 SKTestSession）。價格是假的字，只有測試看得到
+        private func passFake(_ args: [String]) {
+            guard let i = args.firstIndex(of: "-uitest-pass"), i + 1 < args.count else { return }
+            let id: String = s.trip?.id ?? ""
+            var stage: PassStage = .idle
+            var owed: Int = 0
+            var unclaimed: Int = 0
+            var price: String? = "NT$120"
+            switch args[i + 1] {
+            case "noprice": price = nil
+            case "loading": stage = .loading
+            case "buying": stage = .buying(tripId: id)
+            case "pending": stage = .pending(tripId: id)
+            case "binding": stage = .binding(tripId: id)
+            case "bound": stage = .bound(tripId: id)
+            case "offline": stage = .failed(.offline, tripId: id)
+            case "rejected": stage = .failed(.rejected, tripId: id)
+            case "locked": stage = .failed(.notAllowed, tripId: id)
+            case "owed":
+                stage = .failed(.offline, tripId: id)
+                owed = 1
+            case "unclaimed":
+                owed = 1
+                unclaimed = 1
+            default: break
+            }
+            PassStore.shared.fake(stage: stage, owed: owed, unclaimed: unclaimed, price: price)
+        }
+    #endif
 
     /// 回前景叫
     func passWake() {

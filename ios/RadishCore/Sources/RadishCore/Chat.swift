@@ -1319,7 +1319,7 @@ enum AskError: Error, Equatable, CustomStringConvertible {
     case attest
     /// 後端：手機時間跟實際差太多
     case clock
-    /// 後端答不了這件事（別的城市、排整趟還沒接），沒有送
+    /// 後端答不了這件事（別的城市的聊天和路線），沒有送
     case notServed
 
     var description: String {
@@ -1686,7 +1686,8 @@ func wholeTextFromServer(_ body: Data) throws -> String {
 
 /// 排整趟、重排：送提示詞，拿回 AI 寫的那一整段字（還沒讀、還沒檢查，交給 readWholePlan）。
 /// 走哪條路跟 askAI 一樣看 aiRoute；dest 是使用者同意過的地方，不一樣就不送。
-/// 模型和輸出上限只有自己填金鑰那條路帶得過去；電腦的 CLI、後端現在只收 prompt，照它們自己的設定
+/// 模型和輸出上限只有自己填金鑰那條路帶得過去；電腦的 CLI 只收 prompt，照它自己的設定。
+/// 後端不收提示詞，排整趟走 /v1/plan（Server.swift 的 askServerPlan），不走這裡
 func askAIText(_ prompt: String, _ dest: AIDest) async throws -> String {
     let key: String = CLAUDE_KEY
     guard let route = aiRoute(), aiDestOf(route) == dest else { throw AskError.destChanged }
@@ -1703,14 +1704,15 @@ func askAIText(_ prompt: String, _ dest: AIDest) async throws -> String {
         let status: Int = got.status ?? 0
         if !(status >= 200 && status < 300) { throw claudeError(status, got.body) }
         return try wholeTextFromClaude(got.body)
-    case .bridge, .server:
-        // 後端的排整趟還沒接，真的後端不收提示詞：不送（Server.swift 的 serverWholeOn）
-        if route.kind == AIKind.server && !serverWholeOn() { throw AskError.notServed }
+    case .server:
+        // 後端不收提示詞：不送。呼叫端要改叫 askServerPlan
+        throw AskError.notServed
+    case .bridge:
         guard let url = URL(string: route.url) else { throw AskError.badURL }
         let body: [String: Any] = ["prompt": prompt]
         let got: (body: Data, status: Int?) = try await postJSONTimed(url, [:], body, WHOLE_TIMEOUT)
         if let status = got.status, !(status >= 200 && status < 300) {
-            if status == 401 && route.kind == AIKind.bridge { throw AskError.bridgeAuth }
+            if status == 401 { throw AskError.bridgeAuth }
             throw AskError.http(status)
         }
         return try wholeTextFromServer(got.body)

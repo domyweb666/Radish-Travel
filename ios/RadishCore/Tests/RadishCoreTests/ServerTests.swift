@@ -303,7 +303,6 @@ final class ServerTests: XCTestCase {
             sent += 1
             return (body: Data("{\"ok\":false,\"error\":\"quota\",\"left\":0}".utf8), status: 402)
         }
-        XCTAssertFalse(serverWholeOn(), "後端的排整趟還沒接")
         let dest: AIDest? = aiDestNow()
         do {
             _ = try await askAI("提示詞", try XCTUnwrap(dest))
@@ -456,5 +455,411 @@ final class ServerTests: XCTestCase {
         XCTAssertTrue(passFailCanRetry(.busy))
         XCTAssertFalse(passFailCanRetry(.otherPhone))
         XCTAssertFalse(passFailCanRetry(.refunded))
+    }
+
+    /* ---------- 排整趟、重排（/v1/plan） ---------- */
+
+    private func slotsOf(_ input: [String: Any]) throws -> [[String: Any]] {
+        return try XCTUnwrap(input["slots"] as? [[String: Any]])
+    }
+
+    private func stopIn(_ input: [String: Any], _ id: String) throws -> [String: Any]? {
+        for s in try slotsOf(input) {
+            for it in try XCTUnwrap(s["items"] as? [[String: Any]]) where (it["id"] as? String) == id {
+                return it
+            }
+        }
+        return nil
+    }
+
+    func test排整趟的欄位_照後端的契約() throws {
+        var d: AppState = state()
+        var trip: Trip = try XCTUnwrap(d.trip)
+        trip.who = [TripWho.kids, TripWho.partner]
+        trip.kidAge = "5 歲"
+        trip.wish = "媽媽不吃牛"
+        trip.tweaks = [Tweak.easy]
+        // 三站：一站鎖住、一站去過、一站只是要留著（訂好的）
+        let all: [Found] = allItems(trip)
+        XCTAssertTrue(all.count >= 3)
+        let lockId: String = all[0].it.id
+        let pulledId: String = all[1].it.id
+        let keepId: String = all[2].it.id
+        for si in trip.slots.indices {
+            for ii in trip.slots[si].items.indices {
+                if trip.slots[si].items[ii].id == lockId { trip.slots[si].items[ii].lock = true }
+                if trip.slots[si].items[ii].id == pulledId { trip.slots[si].items[ii].status = .pulled }
+            }
+        }
+        d.trip = trip
+        let held: Set<String> = [lockId, pulledId, keepId]
+        let clock: ChatClock = ChatClock(phase: .trip(day: 2), hour: 14, minute: 5)
+        let input: [String: Any] = serverPlanInput(
+            trip, d.settings, basket: ["望遠市場", " ", "望遠市場"], held: held, note: "這次不要那麼趕", redo: true,
+            clock: clock)
+
+        let city: [String: Any] = try XCTUnwrap(input["city"] as? [String: Any])
+        XCTAssertEqual(city["name"] as? String, "首爾")
+        XCTAssertEqual(city["country"] as? String, "韓國")
+        XCTAssertNotNil(city["lat"] as? Double)
+        XCTAssertNotNil(city["lng"] as? Double)
+        XCTAssertEqual(input["start"] as? String, "2026-12-04")
+        XCTAssertEqual(input["days"] as? Int, 5)
+        XCTAssertEqual(input["people"] as? Int, 2)
+        XCTAssertFalse((try XCTUnwrap(input["base"] as? String)).isEmpty, "首爾送住哪一帶")
+        XCTAssertEqual(input["who"] as? [String], ["partner", "kids"], "照畫面的順序")
+        XCTAssertEqual(input["kid_age"] as? String, "5 歲")
+        XCTAssertEqual(input["tweaks"] as? [String], ["easy"])
+        XCTAssertEqual(input["slow"] as? Bool, true, "這趟選了輕鬆，一段最多 2 站")
+        XCTAssertFalse((try XCTUnwrap(input["habit"] as? String)).isEmpty)
+        XCTAssertEqual(input["wish"] as? String, "媽媽不吃牛")
+        XCTAssertEqual(input["basket"] as? [String], ["望遠市場"], "空的、重複的不送")
+        XCTAssertEqual(input["note"] as? String, "這次不要那麼趕")
+        XCTAssertEqual(input["redo"] as? Bool, true)
+        let now: [String: Any] = try XCTUnwrap(input["now"] as? [String: Any])
+        XCTAssertEqual(now["phase"] as? String, "trip")
+        XCTAssertEqual(now["day"] as? Int, 2)
+        XCTAssertEqual(now["hour"] as? Int, 14)
+        XCTAssertNil(input["prompt"], "後端不收提示詞")
+
+        // 每天每段一格，同一格只送一次
+        let slots: [[String: Any]] = try slotsOf(input)
+        XCTAssertEqual(slots.count, 5 * PARTS.count)
+        var keys: Set<String> = []
+        for s in slots {
+            let day: Int = try XCTUnwrap(s["day"] as? Int)
+            let part: String = try XCTUnwrap(s["part"] as? String)
+            XCTAssertTrue(day >= 1 && day <= 5)
+            XCTAssertNotNil(Part(rawValue: part))
+            XCTAssertTrue(keys.insert("\(day)\(part)").inserted)
+            for it in try XCTUnwrap(s["items"] as? [[String: Any]]) {
+                XCTAssertTrue(serverIdOK(try XCTUnwrap(it["id"] as? String)))
+                XCTAssertNotNil(StopSize(rawValue: try XCTUnwrap(it["s"] as? String)))
+                XCTAssertNotNil(Cat(rawValue: try XCTUnwrap(it["c"] as? String)))
+            }
+        }
+        // 到的那天下午才到：第 1 天上午在路上
+        let first: [String: Any] = try XCTUnwrap(
+            slots.first { (s: [String: Any]) -> Bool in (s["day"] as? Int) == 1 && (s["part"] as? String) == "am" })
+        XCTAssertEqual(first["off"] as? Bool, true)
+
+        // 不能動的三種各自標
+        let locked: [String: Any] = try XCTUnwrap(try stopIn(input, lockId))
+        XCTAssertEqual(locked["locked"] as? Bool, true)
+        XCTAssertNil(locked["keep"])
+        let pulled: [String: Any] = try XCTUnwrap(try stopIn(input, pulledId))
+        XCTAssertEqual(pulled["pulled"] as? Bool, true)
+        XCTAssertNil(pulled["keep"])
+        let kept: [String: Any] = try XCTUnwrap(try stopIn(input, keepId))
+        XCTAssertEqual(kept["keep"] as? Bool, true)
+        XCTAssertNil(kept["locked"])
+        XCTAssertNil(kept["pulled"])
+        if all.count > 3 {
+            let free: [String: Any] = try XCTUnwrap(try stopIn(input, all[3].it.id))
+            XCTAssertNil(free["keep"])
+            XCTAssertNil(free["locked"])
+            XCTAssertNil(free["pulled"])
+        }
+
+        // 候選：要留著的不給，其他格式照契約
+        let cands: [[String: Any]] = try XCTUnwrap(input["candidates"] as? [[String: Any]])
+        XCTAssertFalse(cands.isEmpty)
+        XCTAssertTrue(cands.count <= SERVER_PLAN_CAND_MAX)
+        for c in cands {
+            let id: String = try XCTUnwrap(c["id"] as? String)
+            XCTAssertFalse(held.contains(id), "要留著的不當候選")
+            XCTAssertFalse((try XCTUnwrap(c["n"] as? String)).isEmpty)
+            XCTAssertFalse((try XCTUnwrap(c["area"] as? String)).isEmpty)
+            XCTAssertNil(c["star"], "排整趟的候選沒有這一欄")
+            if let closed = c["closed"] as? String { XCTAssertFalse(closed.hasPrefix(",")) }
+            if let official = c["official"] { XCTAssertEqual(official as? Bool, true, "沒讀過官方頁的不送這一欄") }
+        }
+        XCTAssertNoThrow(try JSONSerialization.data(withJSONObject: input, options: []))
+    }
+
+    func test排整趟_沒講的欄位不送() throws {
+        let d: AppState = state()
+        let trip: Trip = try XCTUnwrap(d.trip)
+        let input: [String: Any] = serverPlanInput(trip, d.settings)
+        for key in ["who", "kid_age", "tweaks", "slow", "wish", "basket", "note", "redo", "now"] {
+            XCTAssertNil(input[key], key)
+        }
+        // 還沒出發不送 now：後端只看旅途中的
+        let plan: ChatClock = ChatClock(phase: .plan(daysToGo: 3), hour: 9, minute: 0)
+        XCTAssertNil(serverPlanInput(trip, d.settings, clock: plan)["now"])
+        var none: Trip = trip
+        none.people = 0
+        XCTAssertEqual(serverPlanInput(none, d.settings)["people"] as? Int, 1, "0 個人送 1")
+    }
+
+    func test排整趟_住哪一家不送() throws {
+        let d: AppState = state()
+        var trip: Trip = try XCTUnwrap(d.trip)
+        trip.stayName = "蘿蔔星辰飯店"
+        trip.wish = "離蘿蔔星辰飯店近一點"
+        let si: Int = try XCTUnwrap(trip.slots.firstIndex { (s: Slot) -> Bool in s.off != true })
+        trip.slots[si].items.append(Stop(id: "m1hotel", n: "蘿蔔星辰飯店", kr: "", s: .S, c: .shop, mine: true))
+        let input: [String: Any] = serverPlanInput(
+            trip, d.settings, basket: ["蘿蔔星辰飯店旁邊的麵店"], note: "從蘿蔔星辰飯店出發")
+        let text: String = String(
+            decoding: try JSONSerialization.data(withJSONObject: input, options: []), as: UTF8.self)
+        XCTAssertFalse(text.contains("蘿蔔星辰"), "住宿的名字不能出去")
+        let it: [String: Any] = try XCTUnwrap(try stopIn(input, "m1hotel"))
+        XCTAssertEqual(it["n"] as? String, STAY_WORD)
+        XCTAssertEqual(it["stay"] as? Bool, true)
+    }
+
+    func test排整趟_別的城市照送_不看只會首爾的那個開關() throws {
+        var draft: TripDraft = TripDraft(start: "2027-01-02", days: 3, arrive: .am, leave: .pm, people: 2)
+        draft.setCity(try XCTUnwrap(newCity("福岡", cc: "JP", country: "日本", lat: 33.5902, lng: 130.4017)))
+        var trip: Trip = blankTrip(draft)
+        trip.id = "k1fukuoka"
+        XCTAssertFalse(trip.hasPack)
+        XCTAssertEqual(serverServes(trip), SERVER_ANY_CITY, "聊天和路線還要看開關")
+        XCTAssertTrue(serverPlans(trip), "排整趟哪個城市都收")
+        let ask: ServerPlanAsk = try XCTUnwrap(serverPlanAsk(trip, defaultSettings(), requestId: "r1"))
+        let input: [String: Any] = try dict(ask.input)
+        let city: [String: Any] = try XCTUnwrap(input["city"] as? [String: Any])
+        XCTAssertEqual(city["name"] as? String, "福岡")
+        XCTAssertEqual(city["country"] as? String, "日本")
+        XCTAssertEqual(try XCTUnwrap(city["lat"] as? Double), 33.5902, accuracy: 0.0001)
+        XCTAssertNil(input["candidates"], "沒有資料包的城市不送候選")
+        XCTAssertNil(input["base"], "別的城市沒有分哪一帶")
+        XCTAssertEqual(try slotsOf(input).count, 3 * PARTS.count)
+        var noId: Trip = trip
+        noId.id = nil
+        XCTAssertNil(serverPlanAsk(noId, defaultSettings(), requestId: "r1"), "沒有代號後端記不了次數")
+        var long: Trip = trip
+        long.days = TRIP_DAYS_MAX + 1
+        XCTAssertFalse(serverPlans(long))
+    }
+
+    func test排整趟送出去的那一包_沒有提示詞和task() throws {
+        let d: AppState = state()
+        let trip: Trip = try XCTUnwrap(d.trip)
+        let rid: String = newRequestId()
+        let a: ServerPlanAsk = try XCTUnwrap(serverPlanAsk(trip, d.settings, requestId: rid))
+        let b: ServerPlanAsk = try XCTUnwrap(serverPlanAsk(trip, d.settings, requestId: rid))
+        XCTAssertEqual(a, b, "行程沒動，組出來要一模一樣，後端才認得是同一次")
+        let fields: [String: Any] = try dict(try serverPlanFields(a))
+        XCTAssertEqual(Set(fields.keys), ["request_id", "trip_id", "input"])
+        XCTAssertEqual(fields["request_id"] as? String, rid)
+        XCTAssertEqual(fields["trip_id"] as? String, trip.id)
+        XCTAssertNotNil(fields["input"] as? [String: Any])
+        XCTAssertEqual(serverTimeout("/v1/plan"), SERVER_PLAN_TIMEOUT)
+        XCTAssertEqual(serverTimeout("/v1/ask"), SERVER_TIMEOUT)
+        XCTAssertTrue(SERVER_PLAN_TIMEOUT > 120, "後端自己等 AI 最多 120 秒，手機要等得比它久")
+    }
+
+    func test同一次排整趟的代號_沒收到結果再按一次用同一個() throws {
+        let d: AppState = state()
+        let trip: Trip = try XCTUnwrap(d.trip)
+        let first: ServerPlanAsk = try XCTUnwrap(serverPlanAsk(trip, d.settings, requestId: "r-first"))
+        let kept: ServerPlanKept = serverPlanKeep(nil, first, at: 1000)
+        XCTAssertEqual(kept.requestId, "r-first")
+        XCTAssertTrue(serverPlanKeptLive(kept, tripId: first.tripId, at: 2000))
+        XCTAssertFalse(serverPlanKeptLive(kept, tripId: "other", at: 2000))
+        XCTAssertFalse(serverPlanKeptLive(nil, tripId: first.tripId, at: 2000))
+
+        // 再按一次：行程沒動，只有「現在」不一樣，還是同一個
+        let clock: ChatClock = ChatClock(phase: .trip(day: 1), hour: 20, minute: 0)
+        let again: ServerPlanAsk = try XCTUnwrap(
+            serverPlanAsk(trip, d.settings, clock: clock, requestId: "r-second"))
+        XCTAssertNotEqual(again.input, first.input)
+        XCTAssertEqual(serverPlanMark(again.input), serverPlanMark(first.input), "now 不算")
+        XCTAssertEqual(serverPlanKeep(kept, again, at: 2000), kept)
+
+        // 附的那一句不一樣、過了後端記得的時間、換了一趟：都用新的
+        let other: ServerPlanAsk = try XCTUnwrap(
+            serverPlanAsk(trip, d.settings, note: "多排咖啡廳", requestId: "r-third"))
+        XCTAssertEqual(serverPlanKeep(kept, other, at: 2000).requestId, "r-third")
+        XCTAssertEqual(serverPlanKeep(kept, again, at: 1000 + SERVER_PLAN_KEEP_SECS + 1).requestId, "r-second")
+        var moved: ServerPlanAsk = again
+        moved.tripId = "k2"
+        XCTAssertEqual(serverPlanKeep(kept, moved, at: 2000).requestId, "r-second")
+
+        let data: Data = try JSONEncoder().encode(kept)
+        XCTAssertEqual(try JSONDecoder().decode(ServerPlanKept.self, from: data), kept)
+    }
+
+    func test排好回來的那一包_plan是物件_直接讀() throws {
+        let text: String = """
+            {"ok":true,"plan":{"reply":"排好了","warn":["帶外套"],
+             "days":[{"day":1,"am":{"off":true},
+               "pm":{"stops":[{"id":"p0","n":"景福宮","local":"경복궁","c":"sight","s":"L","lat":37.58,"lng":126.98,"go":"地鐵 20 分鐘（估）","tip":"上午人少","why":"第一次來"}]},
+               "eve":[{"n":"明洞餃子","c":"eat","s":"S"}]}],
+             "left":["N 首爾塔：排不下"]},
+             "plan_left":0,"redo_left":10,"passes":1,"left":118,"trial_left":18}
+            """
+        let body: Data = json(text)
+        let out: WholePlanOut = try XCTUnwrap(serverPlanOut(body))
+        XCTAssertEqual(out.reply, "排好了")
+        XCTAssertEqual(out.warn, ["帶外套"])
+        XCTAssertEqual(out.left, ["N 首爾塔：排不下"])
+        XCTAssertEqual(out.stopCount, 2)
+        XCTAssertEqual(out.days.first?.parts[Part.am]?.off, true)
+        XCTAssertEqual(out.days.first?.parts[Part.pm]?.stops.first?.id, "p0")
+        XCTAssertEqual(out.noSpot, ["明洞餃子"], "沒給位置的站留著，名字記下來")
+        // 跟從字裡讀的是同一套規則
+        let planText: String = String(
+            decoding: try JSONSerialization.data(withJSONObject: try XCTUnwrap(try dict(body)["plan"]), options: []),
+            as: UTF8.self)
+        XCTAssertEqual(readWholePlan(planText), out)
+
+        XCTAssertEqual(serverPlanLeft(body), ServerPlanLeft(planLeft: 0, redoLeft: 10))
+        XCTAssertEqual(
+            serverLeft(body),
+            ServerLeft(left: 118, trialLeft: 18, passes: 1, plan: ServerPlanLeft(planLeft: 0, redoLeft: 10)))
+        XCTAssertNil(serverPlanOut(json("{\"ok\":true,\"reply\":\"好\",\"ops\":[]}")), "沒有 plan")
+        XCTAssertNil(serverPlanOut(json("{\"ok\":true,\"plan\":\"不是物件\"}")))
+        XCTAssertNil(serverPlanOut(json("壞掉")))
+        XCTAssertNil(serverPlanLeft(json("{\"ok\":true,\"left\":3,\"trial_left\":3}")), "問一句那條路不講次數")
+        XCTAssertNil(serverLeft(json("{\"ok\":true,\"left\":3,\"trial_left\":3}"))?.plan)
+    }
+
+    func test沒有次數了_三種原因_跟句數用完分開() {
+        func quota(_ reason: String) -> ServerPlanQuota? {
+            let text: String =
+                "{\"ok\":false,\"error\":\"plan_quota\",\"reason\":\"\(reason)\",\"plan_left\":0,\"redo_left\":0,\"message\":\"…\"}"
+            return serverPlanQuota(json(text))
+        }
+        let none: ServerPlanLeft = ServerPlanLeft(planLeft: 0, redoLeft: 0)
+        XCTAssertEqual(quota("free_used"), ServerPlanQuota(why: .freeUsed, left: none))
+        XCTAssertEqual(quota("redo_needs_pass"), ServerPlanQuota(why: .redoNeedsPass, left: none))
+        XCTAssertEqual(quota("redo_used"), ServerPlanQuota(why: .redoUsed, left: none))
+        XCTAssertEqual(quota("新的原因")?.why, PlanQuotaWhy.unknown)
+        XCTAssertEqual(
+            serverPlanQuota(json("{\"ok\":false,\"error\":\"plan_quota\"}")),
+            ServerPlanQuota(why: .unknown, left: none), "沒帶次數就當成都沒有")
+        XCTAssertNil(serverPlanQuota(json("{\"ok\":false,\"error\":\"quota\",\"left\":0}")), "句數用完是另一回事")
+        XCTAssertNil(serverPlanQuota(json("{\"ok\":false,\"error\":\"busy\"}")))
+        XCTAssertNil(serverPlanQuota(json("")))
+        // 手機不認得 plan_quota 的地方（問一句那條路）照狀態碼，不會變成句數用完
+        let body: Data = json("{\"ok\":false,\"error\":\"plan_quota\",\"reason\":\"free_used\"}")
+        XCTAssertEqual(serverError(402, body), AskError.http(402))
+    }
+
+    func test請後端排整趟_走v1plan_各種回法() async throws {
+        AI_ENDPOINT = "https://radish-ai.domyweb.org"
+        let dest: AIDest = try XCTUnwrap(aiDestNow())
+        let ask: ServerPlanAsk = ServerPlanAsk(tripId: "k1", requestId: newRequestId(), input: json("{\"days\":3}"))
+        var path: String = ""
+        var sent: [String: Any] = [:]
+        var reply: (body: Data, status: Int) = (body: Data(), status: 200)
+        AI_SERVER_SEND = { (p: String, fields: Data) async throws -> (body: Data, status: Int) in
+            path = p
+            sent = ((try? JSONSerialization.jsonObject(with: fields, options: [])) as? [String: Any]) ?? [:]
+            return reply
+        }
+
+        let good: String =
+            "{\"ok\":true,\"plan\":{\"reply\":\"好\",\"warn\":[],\"days\":[{\"day\":1,\"pm\":{\"stops\":[{\"n\":\"景福宮\"}]}}],\"left\":[]},\"plan_left\":0,\"redo_left\":0,\"passes\":0,\"left\":20,\"trial_left\":20}"
+        reply = (body: json(good), status: 200)
+        let got: ServerPlanGot = try await askServerPlan(ask, dest)
+        XCTAssertEqual(path, "/v1/plan")
+        XCTAssertEqual(sent["request_id"] as? String, ask.requestId)
+        XCTAssertEqual(sent["trip_id"] as? String, "k1")
+        XCTAssertNil(sent["prompt"])
+        XCTAssertEqual(got.plan.stopCount, 1)
+        XCTAssertEqual(got.left?.plan, ServerPlanLeft(planLeft: 0, redoLeft: 0))
+        XCTAssertEqual(got.left?.left, 20)
+
+        func fail(_ status: Int, _ text: String) async -> Error? {
+            reply = (body: json(text), status: status)
+            do {
+                _ = try await askServerPlan(ask, dest)
+                return nil
+            } catch {
+                return error
+            }
+        }
+        let blocked: Error? = await fail(
+            402, "{\"ok\":false,\"error\":\"plan_quota\",\"reason\":\"redo_needs_pass\",\"plan_left\":0,\"redo_left\":0}")
+        XCTAssertEqual((blocked as? ServerPlanQuota)?.why, PlanQuotaWhy.redoNeedsPass)
+        let done: Error? = await fail(409, "{\"ok\":false,\"error\":\"already_done\"}")
+        XCTAssertEqual(done as? AskError, AskError.stale)
+        let changed: Error? = await fail(409, "{\"ok\":false,\"error\":\"request_mismatch\"}")
+        XCTAssertEqual(changed as? AskError, AskError.stale)
+        let bad: Error? = await fail(502, "{\"ok\":false,\"error\":\"bad_output\"}")
+        XCTAssertEqual(bad as? AskError, AskError.badReply)
+        let long: Error? = await fail(413, "{\"ok\":false,\"error\":\"too_long\"}")
+        XCTAssertEqual(long as? AskError, AskError.http(413))
+        let budget: Error? = await fail(503, "{\"ok\":false,\"error\":\"budget\"}")
+        XCTAssertEqual(budget as? AskError, AskError.busy(503))
+        let empty: Error? = await fail(200, "{\"ok\":true}")
+        XCTAssertEqual(empty as? AskError, AskError.badReply, "回 200 但沒有 plan")
+
+        // 自己填了金鑰：不走後端，這條路不送
+        CLAUDE_KEY = "sk-ant-test"
+        path = ""
+        let moved: Error? = await fail(200, good)
+        XCTAssertEqual(moved as? AskError, AskError.destChanged)
+        XCTAssertEqual(path, "", "沒有送出去")
+    }
+
+    func test排整趟的次數_記在這一趟_沒網路也看得到() throws {
+        var book: PassBook = PassBook()
+        XCTAssertNil(passPlanLeft(book, "k1"), "還沒問過後端")
+        XCTAssertNil(passRedoLeft(book, "k1"))
+        XCTAssertFalse(passPlanBlocked(book, "k1"), "不知道就照送，由後端決定")
+        XCTAssertFalse(passPlanBlocked(book, nil))
+
+        // 免費排了一次：這趟不能再排、也不能重排
+        let none: ServerPlanLeft = ServerPlanLeft(planLeft: 0, redoLeft: 0)
+        passNote(&book, "k1", ServerLeft(left: 20, trialLeft: 20, passes: 0, plan: none), at: 1)
+        XCTAssertEqual(passPlanLeft(book, "k1"), 0)
+        XCTAssertEqual(passRedoLeft(book, "k1"), 0)
+        XCTAssertTrue(passPlanBlocked(book, "k1"))
+        XCTAssertFalse(passPlanBlocked(book, "k2"), "別趟還沒問過")
+
+        // 問了一句（那條路不講次數）：次數留著
+        passNote(&book, "k1", ServerLeft(left: 19, trialLeft: 19, passes: nil), at: 2)
+        XCTAssertEqual(passPlanLeft(book, "k1"), 0)
+        XCTAssertTrue(passPlanBlocked(book, "k1"))
+        XCTAssertEqual(passPlanLeft(book, "k2"), nil)
+
+        // 買了通行證，綁定回的帶新的次數
+        let ten: ServerPlanLeft = ServerPlanLeft(planLeft: 0, redoLeft: 10)
+        passNote(&book, "k1", ServerLeft(left: 119, trialLeft: 19, passes: 1, plan: ten), at: 3)
+        XCTAssertEqual(passRedoLeft(book, "k1"), 10)
+        XCTAssertFalse(passPlanBlocked(book, "k1"))
+
+        // 存起來讀回來還在；舊存檔沒有這兩欄也讀得回來
+        book.account = "acct-1"
+        let data: Data = try JSONEncoder().encode(book)
+        XCTAssertEqual(passBookRead(data, account: "acct-1"), book)
+        let oldText: String =
+            "{\"account\":\"acct-1\",\"trial\":5,\"trips\":{\"k1\":{\"passes\":1,\"left\":105,\"trialLeft\":5,\"at\":9}}}"
+        let old: PassBook = passBookRead(json(oldText), account: "acct-1")
+        XCTAssertEqual(passLeft(old, "k1"), 105)
+        XCTAssertNil(passPlanLeft(old, "k1"))
+        XCTAssertFalse(passPlanBlocked(old, "k1"))
+    }
+
+    func test後端只講了次數_句數和張數照手機記的() {
+        var book: PassBook = PassBook()
+        passNote(&book, "k1", ServerLeft(left: 107, trialLeft: 7, passes: 1), at: 1)
+        let none: ServerPlanLeft = ServerPlanLeft(planLeft: 0, redoLeft: 0)
+        passNote(&book, "k1", passPlanAsLeft(book, "k1", none), at: 2)
+        XCTAssertEqual(passLeft(book, "k1"), 107)
+        XCTAssertEqual(passTrial(book), 7)
+        XCTAssertEqual(passCount(book, "k1"), 1)
+        XCTAssertTrue(passPlanBlocked(book, "k1"))
+        // 這一趟還沒問過後端就被擋（免費那次在別趟用掉了）
+        passNote(&book, "k2", passPlanAsLeft(book, "k2", none), at: 3)
+        XCTAssertEqual(passLeft(book, "k2"), 7, "剩的試用照舊")
+        XCTAssertEqual(passCount(book, "k2"), 0)
+        XCTAssertTrue(passPlanBlocked(book, "k2"))
+        XCTAssertEqual(passLeft(book, "k1"), 107, "別趟不動")
+    }
+
+    func test張數變多而沒講次數_上次記的不算() {
+        var book: PassBook = PassBook()
+        let none: ServerPlanLeft = ServerPlanLeft(planLeft: 0, redoLeft: 0)
+        passNote(&book, "k1", ServerLeft(left: 20, trialLeft: 20, passes: 0, plan: none), at: 1)
+        XCTAssertTrue(passPlanBlocked(book, "k1"))
+        passNote(&book, "k1", ServerLeft(left: 120, trialLeft: 20, passes: 1), at: 2)
+        XCTAssertNil(passPlanLeft(book, "k1"), "多了一張通行證，重排幾次要重新問")
+        XCTAssertFalse(passPlanBlocked(book, "k1"))
     }
 }

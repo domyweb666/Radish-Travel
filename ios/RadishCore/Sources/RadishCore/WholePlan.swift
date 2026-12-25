@@ -20,7 +20,7 @@ let WHOLE_LEFT_MAX: Int = 20
 let WHOLE_NOTE_MAX: Int = 200
 /// 籃子（想去但還沒排）最多送幾個、每個最多幾個字
 let WHOLE_BASKET_MAX: Int = 20
-private let WHOLE_BASKET_NAME_MAX: Int = 60
+let WHOLE_BASKET_NAME_MAX: Int = 60
 /// AI 寫的每一句最多留幾個字，免得一句話塞滿畫面
 private let WHOLE_LINE_MAX: Int = 200
 private let WHOLE_REPLY_MAX: Int = 600
@@ -392,6 +392,11 @@ func readWholePlan(_ text: String) -> WholePlanOut? {
     guard let parsed = try? JSONSerialization.jsonObject(with: Data(json.utf8), options: []),
         let dict = parsed as? [String: Any]
     else { return nil }
+    return wholePlanFrom(dict)
+}
+
+/// 已經是 JSON 物件的那一份（後端 /v1/plan 回的 plan 就是物件，不用再從字裡找）。欄位缺的處理跟 readWholePlan 一樣
+func wholePlanFrom(_ dict: [String: Any]) -> WholePlanOut {
     var noSpot: [String] = []
     var days: [WholeDay] = []
     let rawDays: [Any] = (dict["days"] as? [Any]) ?? []

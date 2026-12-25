@@ -6,6 +6,7 @@
 //   -uitest-ai ok|fail|slow           假的 AI 怎麼回。沒帶當成 fail。有帶 -uitest-dest 就一定攔下來，不會真的打網路
 //   -uitest-agreed                    那個地方當成同意過了
 //   -uitest-offline                   假裝沒網路（在 IO/Network.swift）
+//   -uitest-pass <名字>               付費頁停在那個狀態，買和補綁都是假的（AppStore+Pass.swift 的 passFake）
 //   -uitest-notice-long               提示條停 30 秒，平常是 8 秒（AppStore.swift 的 noticeStay）。測試底座的 launch 預設會帶
 //   -uitest-notice-keep               提示條停 120 秒，蓋過上面那個。收起來之後要先查完畫面才按「復原」的測試帶
 //   -uitest-no-cards                  開一趟第三步走膠囊那一版（Screens/CardPickStep.swift 的 startCardsOn）。沒帶就跟正式版一樣是選牌
@@ -149,7 +150,7 @@
             let packs: [(String) -> AppState?] = [
                 sceneBackup, sceneShare, sceneLink, sceneLock, scenePack, scenePaste, sceneHints, sceneCity,
                 sceneStart, sceneToday, sceneStop, sceneTry, sceneTrip,
-                sceneMenu, sceneCards, sceneWhole,
+                sceneMenu, sceneCards, sceneWhole, scenePass,
             ]
             for make in packs {
                 if let out = make(name) { return out }
@@ -518,7 +519,7 @@
     /// 攔下要送給 AI 的請求，照 -uitest-ai 回假的。只攔 -uitest-dest 那三個地方，別的網路（地圖）不動
     final class UITestAIProtocol: URLProtocol {
         static var mode: String = "fail"
-        /// 排整趟怎麼回：ok、bad、empty、slow。nil 是沒帶 -uitest-plan，照上面的 mode 回聊天那一種
+        /// 排整趟怎麼回：ok、bad、empty、slow，走後端的另外有 quota（沒有次數了）。nil 是沒帶 -uitest-plan，照上面的 mode 回聊天那一種
         static var plan: String?
         private static let hosts: [String] = ["127.0.0.1", "api.anthropic.com", "ai.example.invalid"]
 
@@ -532,7 +533,8 @@
         }
 
         override func startLoading() {
-            if let plan = UITestAIProtocol.plan {
+            // 通行證那兩條路（/v1/pass/…）不是排整趟，照下面的回
+            if let plan = UITestAIProtocol.plan, request.url?.path.hasPrefix("/v1/pass/") != true {
                 startPlan(plan)
                 return
             }
@@ -560,6 +562,11 @@
         /// 包法照 Chat.swift 的 wholeTextFromClaude、wholeTextFromServer
         private func startPlan(_ how: String) {
             if how == "slow" { return }
+            // 走後端的（-uitest-dest endpoint）排整趟送 /v1/plan：照後端真的回的樣子包
+            if request.url?.path == "/v1/plan" {
+                startServerPlan(how)
+                return
+            }
             guard let url = request.url,
                 let response = HTTPURLResponse(
                     url: url, statusCode: 200, httpVersion: "HTTP/1.1",
@@ -582,10 +589,48 @@
             client?.urlProtocolDidFinishLoading(self)
         }
 
+        /// 假後端的 /v1/plan（RadishCore/Server.swift 的 serverPlanOut、serverPlanQuota 讀的樣子）。
+        /// quota 回 402 plan_quota（免費那次用過了，付費頁的測試用）；bad 回 502 bad_output；empty 回一站都沒有的；其他回排好的那一份。
+        /// 排好的不帶 plan_left、redo_left：手機當成後端沒講次數，同一趟接著重排不會被擋
+        private func startServerPlan(_ how: String) {
+            var status: Int = 200
+            var obj: [String: Any] = ["ok": true]
+            if how == "quota" {
+                status = 402
+                obj = [
+                    "ok": false, "error": "plan_quota", "reason": "free_used", "plan_left": 0, "redo_left": 0,
+                    "message": "免費的排整趟用過了。",
+                ]
+            } else if how == "bad" {
+                status = 502
+                obj = ["ok": false, "error": "bad_output", "message": "AI 這次沒回好，再送一次試試。"]
+            } else {
+                let text: String = how == "empty" ? UITestScenes.wholeEmptyReply : UITestScenes.wholeReply
+                let parsed: Any? = try? JSONSerialization.jsonObject(with: Data(text.utf8), options: [])
+                let empty: [String: Any] = [:]
+                obj["plan"] = parsed ?? empty
+            }
+            guard let url = request.url,
+                let response = HTTPURLResponse(
+                    url: url, statusCode: status, httpVersion: "HTTP/1.1",
+                    headerFields: ["Content-Type": "application/json"])
+            else {
+                client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+                return
+            }
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: UITestAIProtocol.json(obj))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+
         /// 第 2 天上午下午對調，晚上多一個 AI 自己提的地方。格式照 Chat.swift 的 brainFromServer、brainFromClaude
         private static func reply(_ url: URL) -> Data {
             if url.path.hasSuffix("/ping") {
                 return json(["name": "測試用的電腦"])
+            }
+            // 綁通行證、查這趟的狀態：當成綁好了，這趟有一張、還能問 AI_PASS_SAYS 句（PassUITests 真的買那一條）
+            if url.path.hasPrefix("/v1/pass/") {
+                return json(["ok": true, "left": AI_PASS_SAYS, "trial_left": 0, "passes": 1])
             }
             let place: [String: Any] = [
                 "n": "首爾路 7017", "kr": "서울로 7017", "c": "nature", "s": "S", "tip": "去之前查一下開放時間",

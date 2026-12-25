@@ -24,9 +24,21 @@ let SERVER_HIST_MAX: Int = 1500
 let SERVER_HABIT_MAX: Int = 3000
 let SERVER_CAND_MAX: Int = 200
 let SERVER_IMAGES_MAX: Int = 6
+/// 排整趟（/v1/plan）：候選最多幾個、這趟想要的和重排附的那一句最多幾個字（UTF-16）、籃子裡一個名字最多幾個字、一個時段最多幾站
+let SERVER_PLAN_CAND_MAX: Int = 300
+let SERVER_PLAN_TEXT_MAX: Int = 400
+let SERVER_PLAN_BASKET_MAX: Int = 120
+let SERVER_PLAN_ITEMS_MAX: Int = 40
+/// 一般的請求等多久（秒）
+let SERVER_TIMEOUT: Double = 120
+/// 排整趟等多久：後端自己等 AI 最多 120 秒（PLAN_TIMEOUT_MS），手機多等一點，免得後端剛回、手機先放棄
+let SERVER_PLAN_TIMEOUT: Double = 150
+/// 後端記一個 request_id 多久（REQUEST_KEEP，24 小時）。手機少算一小時，免得剛好過期又被算一次
+let SERVER_PLAN_KEEP_SECS: Double = 23 * 3600
 
-/// 後端的提示詞現在只會排首爾，欄位裡也沒有城市。改成 true 之前，沒有資料包的城市不送後端
-/// （送了它會當成首爾的行程回答）。後端收 trip.city 之後改這一個字就好
+/// 後端聊天和路線（/v1/ask）的提示詞現在只會排首爾，欄位裡也沒有城市。改成 true 之前，沒有資料包的城市不送 /v1/ask
+/// （送了它會當成首爾的行程回答）。後端收 trip.city 之後改這一個字就好。
+/// 排整趟（/v1/plan）本來就收城市，不看這個開關（serverPlans）
 let SERVER_ANY_CITY: Bool = false
 
 /* ---------- app 啟動時放進來的 ---------- */
@@ -38,11 +50,6 @@ var AI_SERVER_OK: Bool = true
 /// 送去後端要補時間、手機代號，再用 App Attest 簽整包，只有 app 做得到，由 app 啟動時放進來（IO/AIServer.swift）。
 /// 收路徑（/v1/ask）和還沒補 ts、account 的欄位（JSON）。沒放就照普通的 POST 送（UI 測試的假後端、Linux 上的測試）
 var AI_SERVER_SEND: ((String, Data) async throws -> (body: Data, status: Int))?
-
-/// 後端的排整趟（/v1/plan）還沒接。只有假的後端（沒放簽章的）照舊收提示詞
-func serverWholeOn() -> Bool {
-    return AI_SERVER_SEND == nil
-}
 
 /* ---------- 送什麼 ---------- */
 
@@ -76,7 +83,7 @@ func serverIdOK(_ id: String) -> Bool {
     }
 }
 
-/// 這趟後端答不答得了：有代號、天數在它收的範圍裡，而且是它會的城市
+/// 這趟後端的聊天和路線（/v1/ask）答不答得了：有代號、天數在它收的範圍裡，而且是它會的城市
 func serverServes(_ t: Trip) -> Bool {
     guard let id = t.id, serverIdOK(id) else { return false }
     if t.days < 1 || t.days > TRIP_DAYS_MAX { return false }
@@ -314,6 +321,207 @@ func serverBody(_ fields: Data, ts: Int, account: String) throws -> Data {
     return try JSONSerialization.data(withJSONObject: o, options: [.sortedKeys])
 }
 
+/* ---------- 排整趟、重排（/v1/plan）送什麼 ---------- */
+
+/// 要送去 /v1/plan 的那一次。input 是整理好的欄位（JSON，鍵排好）。
+/// requestId 按一次一個：鎖住的站被動到要再叫一次、沒收到回覆再按一次，都用同一個，後端才不會多算一次
+struct ServerPlanAsk: Equatable, Sendable {
+    var tripId: String
+    var requestId: String
+    var input: Data
+}
+
+/// 這趟後端排不排得了整趟：有代號、天數在它收的範圍裡。哪個城市都收，不看 SERVER_ANY_CITY
+func serverPlans(_ t: Trip) -> Bool {
+    guard let id = t.id, serverIdOK(id) else { return false }
+    return t.days >= 1 && t.days <= TRIP_DAYS_MAX
+}
+
+/// 排整趟的一站。held 是這一站要留著；去過、鎖住的各自標，其他要留著的（訂好的、有照片的）標 keep
+private func serverPlanStop(_ it: Stop, held: Bool, stay: Bool) -> [String: Any] {
+    var o: [String: Any] = ["id": it.id, "n": serverName(it.n), "s": it.s.rawValue, "c": it.c.rawValue]
+    if let a = it.a { o["area"] = AREA[need: a] }
+    if it.mine == true { o["mine"] = true }
+    let pulled: Bool = it.status == .pulled
+    let locked: Bool = stopLocked(it)
+    if pulled { o["pulled"] = true }
+    if locked { o["locked"] = true }
+    if held && !pulled && !locked { o["keep"] = true }
+    if stay { o["stay"] = true }
+    return o
+}
+
+/// 有資料包的城市附的候選，跟 wholePlanPrompt 的清單挑的是同一批：
+/// 歇業搬走的、使用者說過以後都不排的、開一趟選牌時沒留的、要留著的（skip）不給
+private func serverPlanCandidates(_ t: Trip, _ st: Settings, _ skip: Set<String>) -> [[String: Any]] {
+    if !t.hasPack { return [] }
+    let unpicked: Set<String> = Set<String>(t.unpicked ?? [])
+    var out: [[String: Any]] = []
+    for p in placesOf(t) {
+        if out.count >= SERVER_PLAN_CAND_MAX { break }
+        if skip.contains(p.id) || unpicked.contains(p.id) || banned(p, st) || !serverIdOK(p.id) { continue }
+        let fact: PlaceFact? = factOf(p.id)
+        if fact?.gone != nil { continue }
+        var o: [String: Any] = [
+            "id": p.id, "n": serverName(p.n), "s": p.s.rawValue, "c": p.c.rawValue, "area": AREA[need: p.a],
+        ]
+        if !p.kr.isEmpty { o["local"] = serverCut(p.kr, SERVER_NAME_MAX) }
+        let shut: String = serverClosed(t, p.id)
+        if !shut.isEmpty { o["closed"] = shut }
+        if p.b == true { o["book"] = true }
+        // 只有讀過官方頁的才講讀過；沒送的後端寫「沒核對」
+        if fact?.status == FactStatus.official { o["official"] = true }
+        out.append(o)
+    }
+    return out
+}
+
+/// /v1/plan 的 input。跟 wholePlanPrompt 用同一份資料、同一批參數：
+/// 住處換成「住的地方」、住哪只送哪一帶（有資料包的城市才有）、held 沒給就是鎖住的和去過的。
+/// clock 是按下去那一刻；旅途中才送 now（已經過了的時段後端不排）
+func serverPlanInput(
+    _ trip: Trip, _ base: Settings, basket: [String] = [], held: Set<String>? = nil, note: String = "",
+    redo: Bool = false, clock: ChatClock? = nil
+) -> [String: Any] {
+    let t: Trip = tripHidingStay(trip, base)
+    let st: Settings = tripSettings(base, t.tweaks)
+    let pack: Bool = t.hasPack
+    let city: CityInfo = t.cityNow
+    let keep: Set<String> = held ?? wholeHeld(t)
+    var stays: Set<String> = []
+    for x in allItems(trip) where stopIsStay(trip, x.it) { stays.insert(x.it.id) }
+
+    let cityName: String = serverCut(city.name.trimmingCharacters(in: .whitespacesAndNewlines), 60)
+    var cityObj: [String: Any] = [
+        "name": cityName.isEmpty ? "沒有名字" : cityName,
+        "lat": max(-90, min(90, city.lat)), "lng": max(-180, min(180, city.lng)),
+    ]
+    let country: String = serverCut(city.country.trimmingCharacters(in: .whitespacesAndNewlines), 60)
+    if !country.isEmpty { cityObj["country"] = country }
+
+    var slots: [[String: Any]] = []
+    for s in wholeFrame(t) {
+        let items: [[String: Any]] = s.items.prefix(SERVER_PLAN_ITEMS_MAX).map { (it: Stop) -> [String: Any] in
+            return serverPlanStop(it, held: keep.contains(it.id), stay: stays.contains(it.id))
+        }
+        var o: [String: Any] = ["day": s.day, "part": s.part.rawValue, "items": items]
+        if s.off == true { o["off"] = true }
+        if s.rest { o["rest"] = true }
+        slots.append(o)
+    }
+
+    var told: Settings = st
+    // 「以後都不排」的首爾地點，跟別的城市沒有關係，不送
+    if !pack { told.learned.removeAll { (l: Learned) -> Bool in l.kind == .place } }
+
+    var input: [String: Any] = [
+        "city": cityObj,
+        "start": t.start,
+        "days": t.days,
+        "people": max(1, min(99, t.people)),
+        "habit": serverCut(settingsSummary(told, pack: false), SERVER_HABIT_MAX),
+        "slots": slots,
+    ]
+    // 住哪只送「哪一帶」。首爾有分哪一帶；別的城市現在只有店名和座標，兩樣都不送
+    if pack {
+        let area: String = serverCut(hotelPt(st, t).n, 40)
+        if !area.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { input["base"] = area }
+    }
+    let who: [TripWho] = TRIP_WHOS.filter { (k: TripWho) -> Bool in (t.who ?? []).contains(k) }
+    if !who.isEmpty {
+        input["who"] = who.map { (k: TripWho) -> String in k.rawValue }
+        let age: String = serverCut(oneLine(t.kidAge ?? ""), 40)
+        if who.contains(TripWho.kids) && !age.isEmpty { input["kid_age"] = age }
+    }
+    // 沒選跟誰去的舊行程才會用到，照樣帶著
+    if let k = saidKind(t) { input["kind"] = k.rawValue }
+    let tweaks: [Tweak] = Tweak.allCases.filter { (x: Tweak) -> Bool in (t.tweaks ?? []).contains(x) }
+    if !tweaks.isEmpty { input["tweaks"] = tweaks.map { (x: Tweak) -> String in x.rawValue } }
+    if wholePartMax(st) == WHOLE_PART_MAX_SLOW { input["slow"] = true }
+
+    let wish: String = serverCut(
+        textHidingStay(wholeClip(oneLine(t.wish ?? ""), TRIP_WISH_MAX), trip), SERVER_PLAN_TEXT_MAX)
+    if !wish.isEmpty { input["wish"] = wish }
+    var wanted: [String] = []
+    for raw in basket {
+        let name: String = serverCut(
+            textHidingStay(wholeClip(oneLine(raw), WHOLE_BASKET_NAME_MAX), trip), SERVER_PLAN_BASKET_MAX)
+        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
+        if !wanted.contains(name) && wanted.count < WHOLE_BASKET_MAX { wanted.append(name) }
+    }
+    if !wanted.isEmpty { input["basket"] = wanted }
+    let said: String = serverCut(
+        textHidingStay(wholeClip(oneLine(note), WHOLE_NOTE_MAX), trip), SERVER_PLAN_TEXT_MAX)
+    if !said.isEmpty { input["note"] = said }
+    if redo { input["redo"] = true }
+    if let c = clock, case .trip = c.phase, let now = serverNow(c) { input["now"] = now }
+
+    let cands: [[String: Any]] = serverPlanCandidates(t, st, keep)
+    if !cands.isEmpty { input["candidates"] = cands }
+    return input
+}
+
+/// 排整趟、重排要送後端的樣子。後端排不了這趟（沒有代號、天數超過）是 nil
+func serverPlanAsk(
+    _ trip: Trip, _ base: Settings, basket: [String] = [], held: Set<String>? = nil, note: String = "",
+    redo: Bool = false, clock: ChatClock? = nil, requestId: String
+) -> ServerPlanAsk? {
+    guard let id = trip.id, serverPlans(trip) else { return nil }
+    let input: [String: Any] = serverPlanInput(
+        trip, base, basket: basket, held: held, note: note, redo: redo, clock: clock)
+    guard let data = serverPack(input) else { return nil }
+    return ServerPlanAsk(tripId: id, requestId: requestId, input: data)
+}
+
+/// /v1/plan 的欄位，還沒補 ts、account。後端不收提示詞
+func serverPlanFields(_ ask: ServerPlanAsk) throws -> Data {
+    guard let input = try? JSONSerialization.jsonObject(with: ask.input, options: []) else { throw AskError.badReply }
+    let o: [String: Any] = ["request_id": ask.requestId, "trip_id": ask.tripId, "input": input]
+    return try JSONSerialization.data(withJSONObject: o, options: [.sortedKeys])
+}
+
+/* ---------- 排整趟的 request_id：沒收到結果的那一次先記著 ---------- */
+
+/// 送出去、還不知道結果的那一次排整趟。斷線、app 被關掉時後端可能已經排好、也算了次數，手機卻沒收到；
+/// 行程沒動再按一次就用同一個 requestId，後端不會多算。排好了、後端說沒有次數了就清掉
+struct ServerPlanKept: Codable, Equatable, Sendable {
+    var tripId: String
+    var requestId: String
+    /// 送的內容的記號（去掉 now）。後端也是除了 now 都要一樣才認同一個 request_id
+    var mark: String
+    /// 第一次送的時間（1970 起算的秒數）
+    var at: Double
+}
+
+/// 送的內容的記號：去掉 now（再送一次時本來就會變），其他排好鍵之後算一個數字。只用來比是不是同一包，不是加密
+func serverPlanMark(_ input: Data) -> String {
+    var bytes: Data = input
+    if let parsed = try? JSONSerialization.jsonObject(with: input, options: []), var o = parsed as? [String: Any] {
+        o["now"] = nil
+        if let flat = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]) { bytes = flat }
+    }
+    // FNV-1a 64 位元
+    var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+    for b in bytes {
+        hash ^= UInt64(b)
+        hash = hash &* 0x0000_0100_0000_01b3
+    }
+    return String(hash, radix: 16) + "-\(bytes.count)"
+}
+
+/// 記著的那一次還算不算數：同一趟、還在後端記得的時間裡
+func serverPlanKeptLive(_ kept: ServerPlanKept?, tripId: String, at: Double) -> Bool {
+    guard let k = kept, k.tripId == tripId else { return false }
+    return at >= k.at && at - k.at < SERVER_PLAN_KEEP_SECS
+}
+
+/// 這一次要記的樣子。記著的那一次是同一趟、同一包、還沒過期，就沿用它的 requestId 和時間；不然用 ask 自己的
+func serverPlanKeep(_ old: ServerPlanKept?, _ ask: ServerPlanAsk, at: Double) -> ServerPlanKept {
+    let mark: String = serverPlanMark(ask.input)
+    if let k = old, serverPlanKeptLive(k, tripId: ask.tripId, at: at), k.mark == mark { return k }
+    return ServerPlanKept(tripId: ask.tripId, requestId: ask.requestId, mark: mark, at: at)
+}
+
 /// 後端某一條路的網址。endpoint 只看 scheme 和主機，後面的路徑不管
 func serverURL(_ path: String, _ endpoint: String = AI_ENDPOINT) -> URL? {
     guard let base = URL(string: endpoint) else { return nil }
@@ -322,11 +530,19 @@ func serverURL(_ path: String, _ endpoint: String = AI_ENDPOINT) -> URL? {
 
 /* ---------- 回的怎麼讀 ---------- */
 
-/// 後端講的剩幾句。left 是這一趟還能問幾句（含試用），trialLeft 是裡面屬於試用的；passes 只有通行證那兩條路會講
+/// 後端講的排整趟次數：planLeft 是這一趟還能不算次數排整趟幾次（0 或 1），redoLeft 是這一趟還能重排幾次（沒有通行證是 0）
+struct ServerPlanLeft: Equatable, Sendable {
+    var planLeft: Int
+    var redoLeft: Int
+}
+
+/// 後端講的剩幾句。left 是這一趟還能問幾句（含試用），trialLeft 是裡面屬於試用的；passes 只有通行證那兩條路和排整趟會講；
+/// plan 是排整趟的次數，問一句那條路不講
 struct ServerLeft: Equatable, Sendable {
     var left: Int
     var trialLeft: Int
     var passes: Int?
+    var plan: ServerPlanLeft? = nil
 }
 
 private func serverObj(_ body: Data) -> [String: Any]? {
@@ -337,7 +553,55 @@ private func serverObj(_ body: Data) -> [String: Any]? {
 func serverLeft(_ body: Data) -> ServerLeft? {
     guard let o = serverObj(body), let left = o["left"] as? Int else { return nil }
     let trial: Int = (o["trial_left"] as? Int) ?? 0
-    return ServerLeft(left: max(0, left), trialLeft: max(0, min(left, trial)), passes: o["passes"] as? Int)
+    return ServerLeft(
+        left: max(0, left), trialLeft: max(0, min(left, trial)), passes: o["passes"] as? Int,
+        plan: serverPlanLeft(body))
+}
+
+/// 那一包裡的排整趟次數（plan_left、redo_left），成功的和 plan_quota 那一包都有。兩個都有才算，沒講是 nil
+func serverPlanLeft(_ body: Data) -> ServerPlanLeft? {
+    guard let o = serverObj(body), let plan = o["plan_left"] as? Int, let redo = o["redo_left"] as? Int
+    else { return nil }
+    return ServerPlanLeft(planLeft: max(0, plan), redoLeft: max(0, redo))
+}
+
+/// /v1/plan 成功那一包裡排好的那一份。plan 是 JSON 物件，直接讀（規則跟 readWholePlan 一樣）；沒有 plan 是 nil
+func serverPlanOut(_ body: Data) -> WholePlanOut? {
+    guard let o = serverObj(body), let plan = o["plan"] as? [String: Any] else { return nil }
+    return wholePlanFrom(plan)
+}
+
+/// 後端說排整趟、重排沒有次數了，是哪一種
+enum PlanQuotaWhy: String, Equatable, Sendable {
+    /// 免費那一次用過了（別趟用掉的）
+    case freeUsed = "free_used"
+    /// 這趟排過了，沒有通行證不能重排
+    case redoNeedsPass = "redo_needs_pass"
+    /// 這趟通行證的重排用完了
+    case redoUsed = "redo_used"
+    /// 後端講了手機不認得的原因
+    case unknown
+}
+
+/// /v1/plan 回 402 plan_quota。跟句數用完（AskError.quota）分開，免得句數用完的畫面跳出來
+struct ServerPlanQuota: Error, Equatable, Sendable {
+    var why: PlanQuotaWhy
+    var left: ServerPlanLeft
+}
+
+/// 錯誤那一包是不是 plan_quota。不是回 nil，照 serverError 歸
+func serverPlanQuota(_ body: Data) -> ServerPlanQuota? {
+    let got: (error: String, reason: String, now: Int?) = serverCode(body)
+    if got.error != "plan_quota" { return nil }
+    return ServerPlanQuota(
+        why: PlanQuotaWhy(rawValue: got.reason) ?? PlanQuotaWhy.unknown,
+        left: serverPlanLeft(body) ?? ServerPlanLeft(planLeft: 0, redoLeft: 0))
+}
+
+/// 排好回來的那一份，和後端順便講的剩幾句、剩幾次（假的後端不講，是 nil）
+struct ServerPlanGot: Equatable, Sendable {
+    var plan: WholePlanOut
+    var left: ServerLeft?
 }
 
 /// 錯誤那一包的代號和細項（{ ok: false, error, reason?, now? }）
@@ -374,10 +638,10 @@ func serverError(_ status: Int, _ body: Data) -> AskError {
 /* ---------- 送 ---------- */
 
 /// POST 一包位元組。用 completion handler 包一層：Linux 的 URLSession 不一定有 async 版的 data(for:)
-private func serverPost(_ url: URL, _ body: Data) async throws -> (body: Data, status: Int) {
+private func serverPost(_ url: URL, _ body: Data, _ timeout: Double) async throws -> (body: Data, status: Int) {
     var req: URLRequest = URLRequest(url: url)
     req.httpMethod = "POST"
-    req.timeoutInterval = 120
+    req.timeoutInterval = timeout
     req.setValue("application/json", forHTTPHeaderField: "Content-Type")
     req.httpBody = body
     let request: URLRequest = req
@@ -396,11 +660,16 @@ private func serverPost(_ url: URL, _ body: Data) async throws -> (body: Data, s
     }
 }
 
+/// 這一條路等多久（秒）。排整趟比較久
+func serverTimeout(_ path: String) -> Double {
+    return path == "/v1/plan" ? SERVER_PLAN_TIMEOUT : SERVER_TIMEOUT
+}
+
 /// 送去後端的某一條路。app 放了簽章的就走它；沒放（UI 測試的假後端、Linux 上的測試）照普通的 POST
 func serverSend(_ path: String, _ fields: Data) async throws -> (body: Data, status: Int) {
     if let send = AI_SERVER_SEND { return try await send(path, fields) }
     guard let url = serverURL(path) else { throw AskError.badURL }
-    return try await serverPost(url, fields)
+    return try await serverPost(url, fields, serverTimeout(path))
 }
 
 /// 問後端一句。回的 left 是後端講的剩幾句
@@ -411,6 +680,23 @@ func askServer(_ ask: ServerAsk, images: [String] = []) async throws -> BrainOut
     var out: BrainOut = try brainFromServer(got.body)
     out.left = serverLeft(got.body)
     return out
+}
+
+/// 請後端排整趟、重排。dest 是使用者同意過的地方：現在不是走後端、或換了地方就不送。
+/// 沒有次數了丟 ServerPlanQuota；代號用過、內容對不上丟 AskError.stale（換一個新的 requestId 再送，會再算一次）；
+/// 其他的錯照 serverError。回來的還沒檢查，交給 buildWholeTrip
+func askServerPlan(_ ask: ServerPlanAsk, _ dest: AIDest) async throws -> ServerPlanGot {
+    guard let route = aiRoute(), route.kind == AIKind.server, aiDestOf(route) == dest else {
+        throw AskError.destChanged
+    }
+    let fields: Data = try serverPlanFields(ask)
+    let got: (body: Data, status: Int) = try await serverSend("/v1/plan", fields)
+    if !(got.status >= 200 && got.status < 300) {
+        if let quota = serverPlanQuota(got.body) { throw quota }
+        throw serverError(got.status, got.body)
+    }
+    guard let plan = serverPlanOut(got.body) else { throw AskError.badReply }
+    return ServerPlanGot(plan: plan, left: serverLeft(got.body))
 }
 
 /* ---------- 句數和通行證的狀態（存在手機裡，沒網路也看得到上次的） ---------- */
@@ -425,6 +711,10 @@ struct PassInfo: Codable, Equatable, Sendable {
     var trialLeft: Int
     /// 後端什麼時候講的（1970 起算的秒數）
     var at: Double
+    /// 這一趟還能不算次數排整趟幾次（0 或 1）。後端還沒講過是 nil（舊存檔也是）
+    var planLeft: Int? = nil
+    /// 這一趟還能重排幾次，沒有通行證是 0。後端還沒講過是 nil
+    var redoLeft: Int? = nil
 }
 
 /// 這支手機知道的全部。account 是鑰匙圈裡那個代號：這一份會跟著備份到新手機，代號不會，對不上就當沒問過
@@ -461,7 +751,42 @@ func passNote(_ book: inout PassBook, _ tripId: String, _ got: ServerLeft, at: D
         info.left = own + trial
         book.trips[id] = info
     }
-    book.trips[tripId] = PassInfo(passes: max(0, passes), left: left, trialLeft: trial, at: at)
+    let old: PassInfo? = book.trips[tripId]
+    var info: PassInfo = PassInfo(passes: max(0, passes), left: left, trialLeft: trial, at: at)
+    if let plan = got.plan {
+        info.planLeft = max(0, plan.planLeft)
+        info.redoLeft = max(0, plan.redoLeft)
+    } else if info.passes <= (old?.passes ?? 0) {
+        // 這次沒講次數（問一句那條路）：留著上次的。張數變多了的話上次的不準，當成還沒問過
+        info.planLeft = old?.planLeft
+        info.redoLeft = old?.redoLeft
+    }
+    book.trips[tripId] = info
+}
+
+/// 後端只講了排整趟的次數（plan_quota 那一包沒有句數）：句數、張數照手機上次記的，湊成 passNote 吃的樣子
+func passPlanAsLeft(_ book: PassBook, _ tripId: String, _ plan: ServerPlanLeft) -> ServerLeft {
+    return ServerLeft(
+        left: passLeft(book, tripId), trialLeft: passTrial(book), passes: passCount(book, tripId), plan: plan)
+}
+
+/// 這一趟還能不算次數排整趟幾次（0 或 1）。這一趟還沒問過後端是 nil
+func passPlanLeft(_ book: PassBook, _ tripId: String?) -> Int? {
+    guard let id = tripId, let info = book.trips[id] else { return nil }
+    return info.planLeft
+}
+
+/// 這一趟還能重排幾次。這一趟還沒問過後端是 nil
+func passRedoLeft(_ book: PassBook, _ tripId: String?) -> Int? {
+    guard let id = tripId, let info = book.trips[id] else { return nil }
+    return info.redoLeft
+}
+
+/// 不用送就知道後端會擋：這一趟後端講過次數，排整趟和重排都是 0（這趟排過了，後端一律算重排）。
+/// 還沒問過、還有任何一種，都照送，由後端決定
+func passPlanBlocked(_ book: PassBook, _ tripId: String?) -> Bool {
+    guard let plan = passPlanLeft(book, tripId), let redo = passRedoLeft(book, tripId) else { return false }
+    return plan <= 0 && redo <= 0
 }
 
 /// 後端說這一趟沒有句數了：試用和這趟的通行證都用完。買過幾張照舊記著

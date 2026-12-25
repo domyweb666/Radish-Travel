@@ -11,8 +11,8 @@ let WHOLE_REACH_KM: Double = 150
 /// AI 沒寫為什麼排這一站時放的那一句（跟聊天加的站同一句）
 let WHOLE_AI_WHY: String = "AI 提的，還沒核對過"
 
-/// 沒排成時畫面上講的那一句（規格第 8 節）
-let WHOLE_FAIL_TEXT: String = "這次沒排成，沒有扣次數。再試一次"
+/// 沒排成時畫面上講的那一句（規格第 8 節）。原本中間有「沒有扣次數」：新手沒聽過有次數，2026-12-25 拿掉
+let WHOLE_FAIL_TEXT: String = "這次沒排成。再試一次"
 
 private let WHOLE_NAME_MAX: Int = 40
 private let WHOLE_LOCAL_MAX: Int = 60

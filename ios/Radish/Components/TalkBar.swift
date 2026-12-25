@@ -78,6 +78,14 @@ struct TalkBar: View {
                 DomyText(line, .footnote, tone: .secondary)
                     .accessibilityIdentifier("\(ids)-hold")
             }
+            // 句數用完、而且是走蘿蔔旅行後端的：可以買這趟通行證。他自己按才開付費頁（Sheets/PassSheet.swift）
+            if hold == TalkHold.quota && store.passOn {
+                DomyButton("買這趟通行證", variant: .secondary, size: .compact) {
+                    focused = false
+                    store.openPass()
+                }
+                .accessibilityIdentifier("\(ids)-pass")
+            }
             if !hintList.isEmpty {
                 hintRow
             }

@@ -18,6 +18,7 @@ struct TripSettingsScreen: View {
         Screen("這趟的設定") {
             if let trip = store.s.trip {
                 formRows(trip)
+                passRows
                 poolRows(trip)
                 shareRows
                 DomySection {
@@ -92,6 +93,29 @@ struct TripSettingsScreen: View {
         let names: [String] = TWEAKS.filter { (k: Tweak) -> Bool in picked.contains(k) }
             .map { (k: Tweak) -> String in TWEAK_TEXT[need: k].name }
         return names.isEmpty ? "跟平常一樣" : names.joined(separator: "、")
+    }
+
+    /* ---------- 這趟通行證 ---------- */
+
+    /// 只有走蘿蔔旅行後端的人才有這一列（自己填金鑰、連電腦、沒接 AI 的不算句數，用不到）。
+    /// 右邊寫有沒有、還剩幾句，點了開付費頁（Sheets/PassSheet.swift）
+    @ViewBuilder
+    private var passRows: some View {
+        if store.passOn {
+            DomySection {
+                SettingsRow("這趟通行證", value: passValue) {
+                    store.openPass()
+                }
+                .accessibilityIdentifier("set-pass")
+            }
+        }
+    }
+
+    private var passValue: String {
+        let left: Int = store.talkLeft ?? 0
+        let has: String = store.tripHasPass ? "有" : "還沒買"
+        if left <= 0 { return "\(has)，AI 句數用完了" }
+        return "\(has)，還能問 AI \(left) 句"
     }
 
     /* ---------- 回來後的順路清單 ---------- */

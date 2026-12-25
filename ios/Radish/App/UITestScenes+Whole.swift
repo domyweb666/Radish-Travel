@@ -3,6 +3,7 @@
 //   whole-done    同一趟，已經照下面那份假的回話排好：最上面是「這趟要先知道的事」「排不進去的」
 // 啟動參數 -uitest-plan ok|bad|empty|slow：有帶的話，攔下來的 AI 請求一律當成排整趟來回（UITestScenes.swift 的 UITestAIProtocol）。
 //   ok 回下面那一份；bad 回一段不是 JSON 的字；empty 回一站都沒有的；slow 一直不回（停在等待畫面）
+//   quota（只有 -uitest-dest endpoint 有用）：假後端的 /v1/plan 回 402 plan_quota，行程不動、付費頁升起來
 #if DEBUG
     import Foundation
 

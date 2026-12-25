@@ -15,6 +15,8 @@ private let ASK_END: String = "ask-end"
 private let ASK_CONSENT: String = "ask-consent"
 /// 講過話之後，對話最後面最多放幾張還沒講過的說法卡
 private let ASK_MORE_CARDS: Int = 2
+/// 剩幾句以內改由講的那一列提醒（跟 TalkBar 的 holdLine 同一個數字）
+private let ASK_LEFT_QUIET: Int = 5
 
 /// 放出來的一張說法卡。index 是在整份清單裡第幾張，無障礙代號用它（chat-hint-N），不會因為收掉講過的就換號
 private struct ShownCard: Identifiable {
@@ -99,6 +101,13 @@ struct AskScreen: View {
         say(card.say, target)
     }
 
+    /// 這趟還能問 AI 幾句，一行小字，只是讓他知道，不催。只有走蘿蔔旅行後端的才算句數，其他人不出現。
+    /// 剩 5 句以內和用完了由講的那一列自己講（TalkBar 的 holdLine），這裡不重複
+    private var leftLine: String? {
+        guard store.passOn, let left = store.talkLeft, left > ASK_LEFT_QUIET else { return nil }
+        return "這趟還能問 AI \(left) 句。"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s3) {
             VStack(alignment: .leading, spacing: T.Space.s1) {
@@ -110,6 +119,10 @@ struct AskScreen: View {
                     DomyText(top, .footnote, tone: .secondary, lines: 2)
                         .accessibilityLabel(top + "照你問的字猜的分類。")
                         .accessibilityIdentifier("ask-top")
+                }
+                if let line = leftLine {
+                    DomyText(line, .footnote, tone: .secondary)
+                        .accessibilityIdentifier("ask-left")
                 }
             }
             .padding(.horizontal, T.Size.screenMargin)
