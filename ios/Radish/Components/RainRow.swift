@@ -6,8 +6,8 @@
 // 規則在 RadishCore/RainSwap.swift。
 import SwiftUI
 
-/// 調整這天裡按了下雨那一列，那天沒有戶外的站時講的那一句。文案是先寫的，等多米看
-private let RAIN_NO_OUTDOOR: String = "這天沒有戶外的站，不用換。"
+/// 調整這天裡按了下雨那一列，那天沒有戶外的站時講的那一句。多米 2026-12-25 定：只講 app 做了什麼，不判斷那站淋不淋雨（宮殿不算戶外）
+private let RAIN_NO_OUTDOOR: String = "這天沒有我會幫你換的站，行程沒動。"
 /// 那天有戶外的站，但都換不動（rainStops 不拿的那幾種）。不能講成沒有戶外的站
 private let RAIN_ALL_HELD: String = "這天戶外的站都換不動（鎖住、訂好、自己加的或已經過了），沒有動。"
 

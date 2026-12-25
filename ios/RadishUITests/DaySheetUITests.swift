@@ -200,7 +200,7 @@ final class DaySheetUITests: SceneUITestCase {
         openDaySheet(2)
         XCTAssertFalse(byId("day-rain").label.contains("會換掉"), "沒得換，不該寫會換掉幾站")
         tapId("day-rain", inSheet: true)
-        seeSaid("這天沒有戶外的站，不用換")
+        seeSaid("這天沒有我會幫你換的站，行程沒動")
         XCTAssertFalse(isThere("rain-go"), "沒得換，不該開確認那一張")
         XCTAssertTrue(byId("day-sheet-when").exists, "沒得換，半頁要留著")
         XCTAssertFalse(isThere("notice-undo"), "什麼都沒動，提示條不該有復原")
