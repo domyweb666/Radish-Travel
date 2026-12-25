@@ -25,6 +25,19 @@ struct RadishApp: App {
         if let endpoint = Bundle.main.object(forInfoDictionaryKey: "RadishAIEndpoint") as? String {
             AI_ENDPOINT = endpoint
         }
+        // 後端只認 App Attest 簽過的請求。這支手機沒有（模擬器、少數機型）就當成沒接後端，照舊走本機指令
+        AI_SERVER_OK = AIServer.supported
+        AI_SERVER_SEND = { (path: String, fields: Data) async throws -> (body: Data, status: Int) in
+            return try await AIServer.shared.send(path, fields)
+        }
+        #if DEBUG
+            // UI 測試不連真的後端：沒帶 -uitest-dest 的當成沒接 AI，帶了的由 UITestScenes 換成假的
+            if args.contains("-uitest") {
+                AI_ENDPOINT = ""
+                UserDefaults.standard.removeObject(forKey: PassDisk.bookKey)
+                UserDefaults.standard.removeObject(forKey: PassDisk.intentsKey)
+            }
+        #endif
         // 平常的我裡填的 Claude API 金鑰（存在鑰匙圈）。UI 測試從空白開始，不讀
         CLAUDE_KEY = args.contains("-uitest-reset") ? "" : SecretStore.load(.claudeKey)
         BRIDGE_URL = args.contains("-uitest-reset") ? "" : SecretStore.load(.bridge)
@@ -62,6 +75,8 @@ struct RadishApp: App {
                         store.warmSubway()
                         PhotoStore.sweepRemoved(store.s, file: AppStore.defaultURL())
                         PackUpdate.shared.start()
+                        // 買了還沒綁成的通行證補綁，順便問這趟的狀態（AppStore+Pass.swift）
+                        store.passStart()
                         // 還沒有這趟：今日是空的，直接打開在「這趟」，那裡就是開一趟。有這趟照舊打開在今日
                         if store.s.trip == nil {
                             nav.tab = .trip
@@ -75,6 +90,7 @@ struct RadishApp: App {
                         store.refreshToday()
                         // 上次沒寫成功的，回來再寫一次。都寫好了就不做事
                         store.flush()
+                        store.passWake()
                         // 回到前景：問一次支援對話有沒有新回覆（還沒送過訊息就不連網）
                         Task {
                             await SupportChatSetup.refreshUnread()

@@ -30,7 +30,9 @@ enum WholeStage: Equatable {
 extension AppStore {
     /// 這支手機現在叫不叫得到 AI 排整趟。叫不到的時候開一趟、重排整個照舊
     var wholeOn: Bool {
-        return aiOn
+        guard let dest = aiDest else { return false }
+        // 後端的排整趟還沒接（Server.swift 的 serverWholeOn）：只走後端的人先照舊，不放一顆按了一定沒排成的按鈕
+        return dest.kind != AIKind.server || serverWholeOn()
     }
 
     /// 等待、等同意、沒排成（不含沒網路那一句）的整頁要不要蓋上來

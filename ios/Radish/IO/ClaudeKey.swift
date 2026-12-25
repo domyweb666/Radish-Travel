@@ -9,6 +9,10 @@ enum SecretSlot: String {
     case claudeKey = "org.domyweb.radish.claude-api-key"
     /// 連電腦 Claude CLI 的網址（含密碼）
     case bridge = "org.domyweb.radish.claude-bridge"
+    /// 後端算句數、綁通行證用的代號，隨機 UUID（IO/AIServer.swift）。清除全部資料時不清，不然試用會重新算、買的通行證會對不上
+    case aiAccount = "org.domyweb.radish.ai-account"
+    /// 在後端註冊過的那把 App Attest 金鑰的代號。金鑰本身在手機的安全晶片裡，這裡只是代號
+    case attestKey = "org.domyweb.radish.attest-key"
 }
 
 enum SecretStore {

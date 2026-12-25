@@ -44,7 +44,7 @@ targets:
         PRODUCT_MODULE_NAME: RadishTravel
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        RADISH_AI_ENDPOINT: ""
+        RADISH_AI_ENDPOINT: "https://radish-ai.domyweb.org"
       configs:
         # 送 TestFlight 用的 Release：手動簽章，描述檔由 CI 每次向 Apple 申請（ios/ci/appstore_profile.mjs）。
         # 描述檔名字要跟 .github/workflows/ios.yml 的 PROFILE_NAME 一字不差。
@@ -74,6 +74,13 @@ targets:
           NSAllowsLocalNetworking: true
         # 「用講的改行程」的 AI 後端網址。空的就只用本機指令
         RadishAIEndpoint: $(RADISH_AI_ENDPOINT)
+    # App Attest：後端（radish-ai）只認簽過的請求。TestFlight 和 App Store 一律是 production；
+    # 寫 production 是讓 Xcode 直接裝到手機的版本也用正式環境，後端的 ATTEST_ENVS 才不用加 development。
+    # 開發者後台這個 App ID 要先勾 App Attest，CI 申請的描述檔才會帶這一項
+    entitlements:
+      path: Radish.entitlements
+      properties:
+        com.apple.developer.devicecheck.appattest-environment: production
 
   RadishUITests:
     type: bundle.ui-testing
@@ -96,6 +103,9 @@ schemes:
         RadishUITests: [test]
     run:
       config: Debug
+      # 在 Xcode 按執行時用本機的假商品（這趟通行證），不連 App Store。xcodebuild test 不吃這一項，
+      # UI 測試要買東西得在測試裡用 StoreKitTest 的 SKTestSession(configurationFileNamed: "Pass")
+      storeKitConfiguration: RadishUITests/Pass.storekit
     test:
       config: Debug
       targets:

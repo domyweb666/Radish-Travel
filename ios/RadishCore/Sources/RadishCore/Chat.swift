@@ -44,6 +44,8 @@ struct BrainOut {
     var reply: String
     var ops: [Any]
     var regen: Bool?
+    /// 後端講的剩幾句（Server.swift）。不是走後端的沒有
+    var left: ServerLeft?
 }
 
 let LOCAL_HINTS: [String] = ["這趟想輕鬆一點", "第 2 天上午下午對調", "第 2 天跟第 3 天對調", "第 3 天輕鬆一點", "重排"]
@@ -901,7 +903,8 @@ struct AIRoute {
 func aiRoute() -> AIRoute? {
     if !BRIDGE_URL.isEmpty { return AIRoute(kind: .bridge, url: BRIDGE_URL) }
     if !CLAUDE_KEY.isEmpty { return AIRoute(kind: .key, url: CLAUDE_URL) }
-    if !AI_ENDPOINT.isEmpty { return AIRoute(kind: .server, url: AI_ENDPOINT) }
+    // 這支手機後端認不得（沒有 App Attest）就當成沒接後端，照舊走本機指令
+    if !AI_ENDPOINT.isEmpty && AI_SERVER_OK { return AIRoute(kind: .server, url: AI_ENDPOINT) }
     return nil
 }
 
@@ -1096,8 +1099,9 @@ func carryAILog(_ next: inout AppState, _ old: AppState) {
 }
 
 /// 走哪條路看 aiRoute。dest 是使用者同意過的那個地方：跟現在會送去的不一樣就不送。
-/// images 是附的圖（JPEG 的 base64）。連電腦的 CLI 沒有看圖的工具，送之前 app 就擋下來，這裡不送圖
-func askAI(_ prompt: String, _ dest: AIDest, images: [String] = []) async throws -> BrainOut {
+/// images 是附的圖（JPEG 的 base64）。連電腦的 CLI 沒有看圖的工具，送之前 app 就擋下來，這裡不送圖。
+/// server 是走後端時送的那一包（Server.swift）：後端不收提示詞，收整理好的欄位
+func askAI(_ prompt: String, _ dest: AIDest, images: [String] = [], server: ServerAsk? = nil) async throws -> BrainOut {
     // 路和金鑰先抓下來，後面都用這一份，等回覆時改設定也不會換地方
     let key: String = CLAUDE_KEY
     guard let route = aiRoute(), aiDestOf(route) == dest else { throw AskError.destChanged }
@@ -1111,6 +1115,9 @@ func askAI(_ prompt: String, _ dest: AIDest, images: [String] = []) async throws
     case .key:
         return try await askClaude(prompt, key, images: images)
     case .server:
+        if let ask = server { return try await askServer(ask, images: images) }
+        // 真的後端只收整理好的欄位；沒有那一包（這趟它答不了）就不送。假的後端（沒放簽章的）照舊收提示詞
+        if AI_SERVER_SEND != nil { throw AskError.notServed }
         return try await askRemote(prompt, route.url, images: images)
     }
 }
@@ -1304,6 +1311,16 @@ enum AskError: Error, Equatable, CustomStringConvertible {
     case bridgeAuth
     /// 送之前發現會送去的地方跟同意的不一樣，沒有送
     case destChanged
+    /// 後端：這一趟沒有句數了
+    case quota
+    /// 後端：這一句的代號用過了或內容對不上，要換一個新的代號再送（會再算一句）
+    case stale
+    /// 後端認不出這支手機（App Attest 沒過）
+    case attest
+    /// 後端：手機時間跟實際差太多
+    case clock
+    /// 後端答不了這件事（別的城市、排整趟還沒接），沒有送
+    case notServed
 
     var description: String {
         switch self {
@@ -1327,6 +1344,16 @@ enum AskError: Error, Equatable, CustomStringConvertible {
             return "電腦上的轉接程式重開過了，到「我」的開發測試用重掃一次 QR code"
         case .destChanged:
             return "送去的地方剛剛換了，所以沒有送出去"
+        case .quota:
+            return "這趟的 AI 句數用完了"
+        case .stale:
+            return "這一句要換一個代號再送"
+        case .attest:
+            return "這支手機驗證沒過"
+        case .clock:
+            return "手機時間不準"
+        case .notServed:
+            return "伺服器還不會做這件事，所以沒有送出去"
         }
     }
 }
@@ -1344,6 +1371,8 @@ enum TalkFail: String, Equatable, Sendable {
     case bridgeAuth
     /// 沒連上（網路斷了、連不到那台電腦）
     case net
+    /// 這趟的 AI 句數用完了（後端講的）
+    case quota
     case other
 }
 
@@ -1366,7 +1395,12 @@ func talkFailCode(_ e: AskError) -> TalkFail {
         return .bridgeAuth
     case .http(let status):
         return status == 429 || status >= 500 ? TalkFail.busy : TalkFail.other
-    case .badURL, .badReply, .cutOff, .refused, .destChanged:
+    case .quota:
+        return .quota
+    case .attest:
+        // 重新驗一次多半就過
+        return .busy
+    case .badURL, .badReply, .cutOff, .refused, .destChanged, .stale, .clock, .notServed:
         return .other
     }
 }
@@ -1386,6 +1420,9 @@ func talkFailWhy(_ f: TalkFail, bridge: Bool = false) -> String? {
         return "電腦重開過，要重掃一次。"
     case .net:
         return bridge ? "連不到你的電腦，要跟電腦在同一個 Wi-Fi。" : "網路斷了，連上再送。"
+    case .quota:
+        // 跟按再送一次時講的是同一句（AppStore 的 talkAgainWhy）
+        return "這趟的 AI 句數用完了。"
     case .other:
         return nil
     }
@@ -1394,7 +1431,8 @@ func talkFailWhy(_ f: TalkFail, bridge: Bool = false) -> String? {
 /// 「再送一次」只在再送有機會成的時候放：太忙、沒連上、不知道原因。金鑰、額度、電腦重開要先處理
 func talkFailCanRetry(_ f: TalkFail) -> Bool {
     switch f {
-    case .busy, .net, .other:
+    case .busy, .net, .quota, .other:
+        // 句數用完的留著「再送一次」：買了通行證之後按得出去，還沒買會講句數用完了
         return true
     case .badKey, .noCredit, .bridgeAuth:
         return false
@@ -1666,6 +1704,8 @@ func askAIText(_ prompt: String, _ dest: AIDest) async throws -> String {
         if !(status >= 200 && status < 300) { throw claudeError(status, got.body) }
         return try wholeTextFromClaude(got.body)
     case .bridge, .server:
+        // 後端的排整趟還沒接，真的後端不收提示詞：不送（Server.swift 的 serverWholeOn）
+        if route.kind == AIKind.server && !serverWholeOn() { throw AskError.notServed }
         guard let url = URL(string: route.url) else { throw AskError.badURL }
         let body: [String: Any] = ["prompt": prompt]
         let got: (body: Data, status: Int?) = try await postJSONTimed(url, [:], body, WHOLE_TIMEOUT)

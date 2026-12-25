@@ -120,7 +120,9 @@ final class AppStore {
     var talkLeft: Int? {
         guard let trip = s.trip else { return nil }
         _ = aiDest
-        return aiLeft(trip, firstTrip: s.baskets.isEmpty && s.shelf.isEmpty, metered: aiMetered())
+        // 算數的是後端：這裡是它上次講的（IO/PassStore.swift），還沒問過就是剩的試用
+        if !aiMetered() { return nil }
+        return PassStore.shared.left(trip.id)
     }
 
     /// AI 有回一句：那一趟的句數加一，沒給代號就是現在這趟。不留復原，復原行程也不退句數。
@@ -873,7 +875,7 @@ extension AppStore {
         }
         // 「幫我排」「重排，這次不要那麼趕」：叫得到 AI 就等同按那顆按鈕，整趟交給 AI 排（AppStore+WholePlan.swift）。
         // 叫不到 AI 照舊往下走（手機規則重排）
-        if aiOn, phase != Phase.done, let ask = talkWantsPlan(msg) {
+        if wholeOn, phase != Phase.done, let ask = talkWantsPlan(msg) {
             return wholeFromTalk(msg, ask, target)
         }
         if let answer = talkPhone(msg, target: target) {
@@ -1119,9 +1121,15 @@ extension AppStore {
         var imgs: [String] = talkImages[target] ?? []
         if let i = retry, i < s.chat.count { imgs = s.chat[i].imgs ?? [] }
         talkImages[target] = nil
+        // 這一句送後端用的代號：新的一句做一個，再送一次用當初那個，後端才不會算兩句
+        var madeRid: String = newRequestId()
+        if let i = retry, i < s.chat.count, let old = s.chat[i].rid { madeRid = old }
+        let firstRid: String = madeRid
+        let look: ServerLook = whole ? ServerLook.whole : (stop.map { (id: String) -> ServerLook in .stop(id) } ?? .day(day))
         var mine: ChatMsg = ChatMsg(r: .me, t: msg, day: day, stop: stop)
         mine.wish = whole ? true : nil
         mine.imgs = imgs.isEmpty ? nil : imgs
+        mine.rid = firstRid
         let sentImgs: [String] = imgs
         let saying: ChatMsg = mine
         let edited: Bool = retry == nil && wishEdited(msg, target, whole)
@@ -1137,6 +1145,7 @@ extension AppStore {
             }
             if let i = retry, i < d.chat.count {
                 d.chat[i].failed = nil
+                d.chat[i].rid = firstRid
             } else {
                 d.chat.append(saying)
             }
@@ -1149,13 +1158,28 @@ extension AppStore {
                     let pics: [String] = sentImgs.compactMap { (ref: String) -> String? in PhotoStore.base64(ref) }
                     let asked: String = pics.isEmpty ? msg : "\(msg)\n（我附了 \(pics.count) 張圖，在這則訊息前面，請一起看。）"
                     let prompt: String = aiPrompt(asked, trip, settings, history, clock, focus, visited: visited)
-                    let raw: BrainOut = try await askAI(prompt, dest, images: pics)
+                    let raw: BrainOut
+                    do {
+                        let ask: ServerAsk? = serverChatAsk(
+                            msg, trip, settings, history, clock, look, visited: visited, requestId: firstRid)
+                        raw = try await askAI(prompt, dest, images: pics, server: ask)
+                    } catch AskError.stale {
+                        // 後端說這個代號用過了，或他中間改過行程、內容對不上：換一個新的記回那一句，自動再送一次（會再算一句）
+                        let again: String = newRequestId()
+                        self.talkRid(tripId: tripId, me: me, said: msg, again)
+                        let ask: ServerAsk? = serverChatAsk(
+                            msg, trip, settings, history, clock, look, visited: visited, requestId: again)
+                        raw = try await askAI(prompt, dest, images: pics, server: ask)
+                    }
+                    self.passNoted(trip.id, raw.left)
                     self.countAISentence(trip.id)
                     // AI 提的地點先查證。查的時候他可能又送了一句，所以下面那個檢查要留在這之後
                     let out: BrainOut = await vetPlaces(raw, city: trip.cityNow)
                     if self.talkSeq != seq { return }
                     self.talkFinish(out, local: false, tripId: tripId, me: me, said: msg, day: day, stop: stop, clock: clock)
                 } catch {
+                    // 後端說這一趟沒有句數了：記下來，之後先擋，不用每句都送去問
+                    if let e = error as? AskError, e == AskError.quota { self.passUsedUp(trip.id) }
                     // 沒回好、讀不懂：這趟不動，不退回本機指令（線框 A21）
                     if self.talkSeq != seq { return }
                     self.talkFail(tripId: tripId, me: me, said: msg, error)
@@ -1292,6 +1316,19 @@ extension AppStore {
         act { (d: inout AppState) -> String? in
             guard let name = leaveReply(&d, tripId, me, msg, reply, hadChanges) else { return nil }
             return hadChanges ? "「\(name)」的那句有回覆了，改動沒有套上去。" : "「\(name)」的那句有回覆了，切回去看得到。"
+        }
+    }
+
+    /// 那一句換了送後端用的代號，記回去（等回覆的時候換到別趟也記得到）
+    private func talkRid(tripId: String?, me: Int, said msg: String, _ rid: String) {
+        mutate { (d: inout AppState) -> Void in
+            if d.trip?.id == tripId {
+                guard isSaid(d.chat, me, msg) else { return }
+                d.chat[me].rid = rid
+            } else if let tripId, let i = d.shelf.firstIndex(where: { (x: Shelved) -> Bool in x.trip.id == tripId }) {
+                guard isSaid(d.shelf[i].chat, me, msg) else { return }
+                d.shelf[i].chat[me].rid = rid
+            }
         }
     }
 

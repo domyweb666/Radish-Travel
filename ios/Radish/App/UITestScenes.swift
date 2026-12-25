@@ -23,6 +23,9 @@
             return ProcessInfo.processInfo.arguments.contains("-uitest-dark")
         }
 
+        /// 假裝這支手機在後端的代號（IO/AIServer.swift 的 account）。測試時不碰鑰匙圈。沒帶 -uitest-dest 是 nil
+        static var aiAccount: String?
+
         /// RadishApp.init 叫，要在 AppStore 建起來之前：存檔、送去哪裡都先放好
         static func prepare(_ args: [String]) {
             pinHour(args)
@@ -63,6 +66,10 @@
             BRIDGE_URL = ""
             CLAUDE_KEY = ""
             AI_ENDPOINT = ""
+            // 模擬器沒有 App Attest：假的後端照普通的送，不簽章
+            AI_SERVER_OK = true
+            AI_SERVER_SEND = nil
+            aiAccount = "00000000-0000-4000-8000-000000000001"
             switch kind {
             case "bridge":
                 BRIDGE_URL = "http://127.0.0.1:9/ask?t=uitest"
@@ -256,9 +263,13 @@
         /// 這趟的 AI 句數用完了（要配 -uitest-dest endpoint，只有走後端的算句數）
         private static func quota() -> AppState {
             var d: AppState = plan()
-            if var trip = d.trip {
-                trip.aiUsed = AI_FIRST_TRIP_LIMIT
-                d.trip = trip
+            // 句數是後端算的：先補上這趟的代號，再把「後端說這趟沒有句數了」寫進 PassStore 會讀的那一格
+            syncAIUsed(&d)
+            if let id = d.trip?.id {
+                var book: PassBook = PassBook()
+                book.account = aiAccount ?? ""
+                passEmpty(&book, id, at: Date().timeIntervalSince1970)
+                PassDisk.saveBook(book)
             }
             return d
         }

@@ -1,0 +1,35 @@
+{
+  "identifier" : "5E1C7A42",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "120",
+      "familyShareable" : false,
+      "internalID" : "6760120001",
+      "localizations" : [
+        {
+          "description" : "這一趟多 100 句問 AI，請 AI 排整趟不算次數",
+          "displayName" : "這趟通行證",
+          "locale" : "zh_TW"
+        }
+      ],
+      "productID" : "org.domyweb.radish.trippass",
+      "referenceName" : "這趟通行證",
+      "type" : "Consumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "zh_TW",
+    "_storefront" : "TWN"
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

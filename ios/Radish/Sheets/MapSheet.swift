@@ -312,8 +312,8 @@ struct MapSheet: View {
         asking = true
         Task { @MainActor in
             do {
-                let out: BrainOut = try await askAI(prompt, dest)
-                app.countAISentence(trip.id)
+                // 走後端的話送整理好的欄位、記下剩幾句（AppStore+Pass.swift）
+                let out: BrainOut = try await app.askRoute(prompt, trip, settings, d, at, dest)
                 asking = false
                 // 等的時候這趟可能變了（例：別的地方改了），照現在的行程試套
                 guard let current = app.s.trip else { return }

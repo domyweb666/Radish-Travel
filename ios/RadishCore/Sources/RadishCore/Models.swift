@@ -411,6 +411,7 @@ struct ChatMsg: Codable, Hashable, Sendable {
     var undone: Bool?  // 這一輪按過「復原這次」了
     var wish: Bool?  // true：我說的這句就是開一趟時寫的「想怎麼玩」，講的是整趟
     var imgs: [String]?  // 我說的這句附的圖（截圖、照片）的檔名。2026-12-10 加的，舊檔沒有
+    var rid: String?  // 我說的這句送後端用的代號（UUID）。「再送一次」用同一個，後端才不會算兩句。2026-12-25 加的，舊檔沒有
 }
 
 /// 排好了、先放在一邊的一趟。行程、對話、打的勾（要先訂的、檢查表）都跟著它
