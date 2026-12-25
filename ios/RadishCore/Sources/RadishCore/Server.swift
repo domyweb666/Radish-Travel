@@ -216,8 +216,8 @@ func serverChatInput(
     if let tweaks = t.tweaks, !tweaks.isEmpty {
         tripObj["tweaks"] = tweaks.map { (x: Tweak) -> String in x.rawValue }
     }
-    // 後端現在不看這一欄（只會首爾）。先帶著，它收了之後 SERVER_ANY_CITY 改成 true 就能用
-    if !pack { tripObj["city"] = ["name": t.cityNow.name, "country": t.cityNow.country] }
+    // 線上的後端還不看這一欄（只會首爾）。新版部署之後 SERVER_ANY_CITY 改成 true 就能用
+    if !pack { tripObj["city"] = serverCity(t.cityNow) }
 
     var input: [String: Any] = [
         "message": serverCut(textHidingStay(msg, trip), SERVER_MSG_MAX),
@@ -243,6 +243,18 @@ func serverChatInput(
     return input
 }
 
+/// 城市那一欄：聊天、路線、排整趟三種都送一樣的
+func serverCity(_ city: CityInfo) -> [String: Any] {
+    let name: String = serverCut(city.name.trimmingCharacters(in: .whitespacesAndNewlines), 60)
+    var o: [String: Any] = [
+        "name": name.isEmpty ? "沒有名字" : name,
+        "lat": max(-90, min(90, city.lat)), "lng": max(-180, min(180, city.lng)),
+    ]
+    let country: String = serverCut(city.country.trimmingCharacters(in: .whitespacesAndNewlines), 60)
+    if !country.isEmpty { o["country"] = country }
+    return o
+}
+
 /// /v1/ask 的 route 那一種 input：只有這一天，從住的那一帶算。住哪一家不送（跟 routePrompt 一樣）
 func serverRouteInput(_ trip: Trip, _ base: Settings, _ day: Int, _ clock: ChatClock? = nil) -> [String: Any] {
     let t: Trip = tripHidingStay(trip, base)
@@ -265,6 +277,8 @@ func serverRouteInput(_ trip: Trip, _ base: Settings, _ day: Int, _ clock: ChatC
         "day": day, "start": t.start, "base": serverCut(hotelPt(st, t).n, 40),
         "slots": serverSlots(t, [], only: day, chat: false), "legs": legs,
     ]
+    // 沒送城市後端會當成首爾
+    if !t.hasPack { input["city"] = serverCity(t.cityNow) }
     if let now = serverNow(clock) { input["now"] = now }
     return input
 }
@@ -391,14 +405,6 @@ func serverPlanInput(
     var stays: Set<String> = []
     for x in allItems(trip) where stopIsStay(trip, x.it) { stays.insert(x.it.id) }
 
-    let cityName: String = serverCut(city.name.trimmingCharacters(in: .whitespacesAndNewlines), 60)
-    var cityObj: [String: Any] = [
-        "name": cityName.isEmpty ? "沒有名字" : cityName,
-        "lat": max(-90, min(90, city.lat)), "lng": max(-180, min(180, city.lng)),
-    ]
-    let country: String = serverCut(city.country.trimmingCharacters(in: .whitespacesAndNewlines), 60)
-    if !country.isEmpty { cityObj["country"] = country }
-
     var slots: [[String: Any]] = []
     for s in wholeFrame(t) {
         let items: [[String: Any]] = s.items.prefix(SERVER_PLAN_ITEMS_MAX).map { (it: Stop) -> [String: Any] in
@@ -415,7 +421,7 @@ func serverPlanInput(
     if !pack { told.learned.removeAll { (l: Learned) -> Bool in l.kind == .place } }
 
     var input: [String: Any] = [
-        "city": cityObj,
+        "city": serverCity(city),
         "start": t.start,
         "days": t.days,
         "people": max(1, min(99, t.people)),
