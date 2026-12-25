@@ -9,7 +9,7 @@ final class SceneArtTests: XCTestCase {
     private let book: SceneBook = SceneBook.bundled
 
     func test每張圖都解得開() throws {
-        XCTAssertGreaterThanOrEqual(book.ids.count, 930, "scene-art.json 沒有跟著打包，或少了圖")
+        XCTAssertGreaterThanOrEqual(book.ids.count, 956, "scene-art.json 沒有跟著打包，或少了圖")
         XCTAssertEqual(Set<String>(book.ids).count, book.ids.count, "有重複的代號")
         for id in book.ids {
             do {
@@ -33,6 +33,21 @@ final class SceneArtTests: XCTestCase {
             }
             XCTAssertNotNil(sceneDrawing(scene), "「\(p.n)」（\(p.id)）用的 \(scene) 還沒畫")
         }
+    }
+
+    /// 有專屬圖的地點用自己那張，不跟別站共用；晚上的牌照舊，只是圖換成自己的
+    func test首爾有專屬圖的站用自己那張() {
+        let own: [String: String] = [
+            "p2": "s_bukchon", "p6": "s_changdeok", "p9": "s_gwangjang", "p36": "s_yeouido", "p41": "s_dongdaemun",
+            "p44": "s_nmk", "p50": "s_everland",
+        ]
+        for (id, scene) in own {
+            XCTAssertEqual(sceneOf(id), scene)
+        }
+        for (scene, ids) in CardScenes.bundled.scenes where scene.hasPrefix("s_") {
+            XCTAssertEqual(ids.count, 1, "\(scene) 是單一地點的圖")
+        }
+        XCTAssertTrue(CARD_EVENING.isSuperset(of: ["p9", "p29", "p36", "p41"]))
     }
 
     func test解出來的形狀跟文字一樣() throws {

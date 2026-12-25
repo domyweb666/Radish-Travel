@@ -21,6 +21,7 @@ RES = ROOT / "ios/RadishCore/Sources/RadishCore/Resources"
 ART, WORDS_OUT = RES / "scene-art.json", RES / "scene-words.json"
 CASES_OUT = ROOT / "ios/RadishCore/Tests/RadishCoreTests/scene-cases.json"
 LIMIT = 1_500_000
+LANDMARK = r"l\d\d_\d\d|s_\w+"  # 真的地點的圖，字從 城市與地標.json 接；其他是種類圖
 
 
 def load():
@@ -203,11 +204,13 @@ def words_json(scenes, words, alias):
                 assert m["id"] in R.NO_ART, f"{m['id']} {m['zh']} 沒有圖"
                 continue
             row = {}
-            for w in words.get(own, []):
+            # 首爾單一地點的專屬圖（s_）：字寫在圖那邊，清單的 existing 指過去。字很普通（中央博物館），只有首爾附近才算
+            mine = words.get(own, []) if not art.startswith("s_") else words[art]
+            for w in mine:
                 # 括號裡是給人看的說明（「日本橋（會安）」），拿掉以後就是普通的名字，只有當地才算
                 bare = re.sub("[（(].*", "", w).strip()
                 got = with_plain([bare or w])
-                rule = "near" if bare != w or got[0] in near_only else "all"
+                rule = "near" if bare != w or got[0] in near_only or art.startswith("s_") else "all"
                 row.setdefault(rule, []).extend(got)
             # 清單上的中文、當地文字、英文整串都認得，只在當地算；括號裡的別名不放（常常是城市名）
             for name in (m["zh"], m["local"], m["en"]):
@@ -221,8 +224,8 @@ def words_json(scenes, words, alias):
             row["near"] = [w for w in row.get("near", []) if w not in only]
             row["all"] = [w for w in row.get("all", []) if w not in only]
             marks.append({"s": art, "id": m["id"], "c": i, **tidy(row)})
-            used.add(own)
-    missing = [k for k in words if re.fullmatch(r"l\d\d_\d\d", k) and k not in used]
+            used |= {own, art}
+    missing = [k for k in words if re.fullmatch(LANDMARK, k) and k not in used]
     assert not missing, f"這些地標圖沒有對到清單：{missing}"
     # 同一個字配到兩張不同的地標圖：哪個城市都算的不成立，退成只有當地算
     owner = {}
@@ -239,7 +242,7 @@ def words_json(scenes, words, alias):
     drop, whole = {R.key(w) for w in split(R.KIND_DROP)}, {R.key(w) for w in split(R.KIND_WHOLE)}
     kinds = []
     for k in scenes:
-        if re.fullmatch(r"l\d\d_\d\d", k):
+        if re.fullmatch(LANDMARK, k):
             continue
         row = {}
         for w in with_plain(words.get(k, [])):

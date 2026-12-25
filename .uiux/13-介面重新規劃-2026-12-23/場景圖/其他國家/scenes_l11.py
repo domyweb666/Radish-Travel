@@ -187,6 +187,33 @@ scene("l64_04", "L11", "一格一格圍成扇形的火車庫，鐵軌都接到�
       shape("M43 72H57L62 97H38Z", "brown"), line("M46.5 73L43 96M53.5 73L57 96", 2.4, "cream"),
       line("M45 78H55M44 84H56M43 90H57", 1.8, "cream"))
 
+def leaf_wall(s):
+    """路思義教堂的一片牆：從地面往上收的弧面，貼菱形磚。s 是 -1 左、1 右"""
+    def at(u, t):  # u 由裡到外 0..1，t 由下到上 0..1
+        inner, outer = 7.5 - 5.7 * t, 40 * (1 - t) ** 1.25 + 5
+        return f"{n(50 + s * (inner + (outer - inner) * u))} {n(90 - 83 * t)}"
+    steps = [i / 14 for i in range(15)]
+    face = "M" + "L".join([at(0, t) for t in steps] + [at(1, t) for t in reversed(steps)]) + "Z"
+    grid = ""
+    for k in range(-4, 9):  # 兩個方向的斜線，在牆面自己的格子裡走，不碰到邊
+        for way in (1, -1):
+            pts = [(.06 + .86 * i / 12, (k + way * i / 3) / 7) for i in range(13)]
+            pts = [at(u, t) for u, t in pts if .02 <= t <= .93]
+            if len(pts) > 1:
+                grid += "M" + "L".join(pts)
+    return [shape(face, "yellow" if s > 0 else "orange"), line(grid, 1.6, "brick" if s < 0 else "orange")]
+
+
+about("l64_06", "東海大學路思義教堂", "路思義教堂", "路思义教堂", "路思義", "東海大學教堂", "東海教堂", "Luce Memorial Chapel", "Luce Chapel", "루체 채플")
+scene("l64_06", "L11", "像帳篷一樣往上收的教堂，兩片弧形牆貼滿黃色菱形磚",
+      bg("sky"),
+      oval(4, 72, 16, 20, "green"), oval(97, 70, 15, 22, "green"),
+      rect(0, 84, 100, 16, "leaf"),
+      shape("M41 90L47 8H53L59 90Z", "night"), line("M50 14V72M46.5 34H53.5M45 53H55M44 72H56", 1.4, "cream"),
+      rect(44, 75, 12, 15, "brown"), line("M50 75V90", 1.4, "yellow"),
+      *leaf_wall(-1), *leaf_wall(1),
+      shape("M42 90H58L72 102H28Z", "cream"))
+
 # ---------- 南投（日月潭・清境・溪頭） ----------
 
 def sheep(x, y, s):
@@ -357,6 +384,23 @@ scene("l67_05", "L11", "紅樹林在水面上搭成一條綠色隧道，膠筏�
       shape("M32 76H68L74 89H26Z", "orange"), line("M42 77L38 88M50 77V88M58 77L62 88", 2, "brown"),
       line("M26 90H74", 4.4, "brown"),
       line("M32 76V68M68 76V68M32 68H68", 2.4, "brick"))
+
+about("l67_06", "七股鹽山", "七股鹽山", "七股盐山", "台南鹽山", "七股鹽場", "Cigu Salt Mountain", "Qigu Salt Mountain", "치구 소금산")
+scene("l67_06", "L11", "一座雪白的鹽山，中間一條階梯走到山頂，腳邊是鹽田",
+      bg("orange"),
+      oval(17, 24, 9, 9, "yellow"),
+      shape("M-4 74Q6 66 14 52Q28 24 42 14Q52 8 62 16Q76 28 88 54Q94 66 104 74V80H-4Z", "cream"),
+      shape("M62 16Q76 28 88 54Q94 66 104 74V80H76Q82 58 72 40Q64 28 62 16Z", "sky"),
+      line("M18 66L25 57M32 70L37 62M30 40L36 33M88 68L93 73M80 48L84 56", 2.6, "sky"),
+      # 階梯和繩索欄杆
+      shape("M48 14H54L60 78H42Z", "brown"),
+      *[line(f"M{n(48.4 - 5 * t)} {n(17 + 58 * t)}H{n(53.6 + 5 * t)}", 1.4 + 1.4 * t, "yellow") for t in (0, .1, .2, .31, .43, .56, .7, .85, 1)],
+      line("M45.6 14Q43 46 38 77M56.4 14Q59 46 64 77", 1.6, "brick"),
+      line("M45.6 16V9M43.2 36V28M41 56V47M37.6 78V67M56.4 16V9M58.8 36V28M61 56V47M64.4 78V67", 2.6, "brick"),
+      # 鹽田和一堆一堆的鹽
+      rect(0, 77, 100, 23, "night"), line("M-2 78H102M30 78L18 102M70 78L82 102", 2.6, "brown"),
+      *[shape(f"M{x - 11} {y}Q{x - 4} {y - 13} {x} {y - 13}Q{x + 4} {y - 13} {x + 11} {y}Z", "cream") for x, y in ((9, 94), (50, 96), (92, 94))],
+      line("M30 88H36M64 86H70M30 96H34M68 96H73", 1.8, "sky"))
 
 # ---------- 高雄 ----------
 
@@ -622,6 +666,6 @@ def check():
 
 if __name__ == "__main__":
     check()
-    shoot(page(False), HERE / "預覽-l11-淺色.png", 1200, 1900)
-    shoot(page(True), HERE / "預覽-l11-深色.png", 1200, 1900)
+    shoot(page(False), HERE / "預覽-l11-淺色.png", 1200, 1930)
+    shoot(page(True), HERE / "預覽-l11-深色.png", 1200, 1930)
     print(len(SCENES), "張")

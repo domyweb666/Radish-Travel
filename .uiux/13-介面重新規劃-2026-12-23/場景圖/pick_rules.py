@@ -144,7 +144,7 @@ Pacific Park/Disneyland Park/Disneyland Resort/環球影城/惡魔島/漁人碼�
 雞教堂/公雞教堂/Chicken Church/林園廣場/林圓廣場/林苑廣場/靈福寺/碎瓷寺/碎玻璃寺/聖嬰大教堂/聖嬰聖殿/處女島/Virgin Island/墨寶/冰山泳池/Icebergs Pool/三姐妹岩/三姊妹岩/藍山國家公園/Three Sisters/Blue Mountains/Echo Point/回聲角/月神樂園/月神公園/Luna Park
 藍色清真寺/Blue Mosque/聖索菲亞/大市集/大巴扎/大巴札/Grand Bazaar/地下水宮/地下水宮殿/棕櫚島/未來博物館/Museum of the Future/沙漠衝沙/杜拜衝沙/衝沙/沙漠獵遊/沙漠巡航/Desert Safari/Dune Bashing/聖心堂/Sacré-Cœur/Sacré-Coeur/Versailles/聖保羅大教堂/聖保羅座堂/St Paul's Cathedral/Saint Paul's Cathedral
 萬神殿/Pantheon/黃金巷/Golden Lane/天文鐘/跳舞的房子/跳舞房子/Dancing House/女王宮/Tomb Raider Temple/熱帶植物園/希拉波利斯
-自由廣場/紅樓劇場/地熱谷/七星潭/九曲洞/燕子口步道/崇德步道/匯德步道/綠島燈塔/Green Island Lighthouse/花瓶岩/花瓶石/Vase Rock/東門城/迎曦門/扇形車庫/扇形機関庫/Roundhouse/觀山牧區/溪頭/大學池/武嶺/石門山步道/神木車站/林百貨/四草/四草濕地
+自由廣場/紅樓劇場/陽明山/地熱谷/七星潭/九曲洞/燕子口步道/崇德步道/匯德步道/綠島燈塔/Green Island Lighthouse/花瓶岩/花瓶石/Vase Rock/東門城/迎曦門/扇形車庫/扇形機関庫/Roundhouse/觀山牧區/溪頭/大學池/武嶺/石門山步道/神木車站/林百貨/四草/四草濕地
 龍虎塔/蓮池潭/佛光山/佛館/佛陀紀念館/Buddha Museum/Fo Guang Shan/Pier-2/美濃/愛河/愛之船/Love River/Love Pier/龍磐
 白絲瀑布/白糸の滝/Shiraito Falls/Shiraito Waterfall/Shiraito no Taki/松山城/石川門/菱櫓/鼓門/沈下橋/沉下橋/Chinkabashi/千里濱/千里浜/善光寺/Zenkoji/Zenko-ji/雪猴公園/Snow Monkey Park/随神門/櫻島/Sakurajima/Sakura-jima/磯庭園/陽明門/Yomeimon/湯畑/Yubatake/かずら橋/Kazurabashi/伊根/傘松公園
 哥德區/哥特區/Gothic Quarter/美景宮/麗城宮/觀景宮/聖史蒂芬大教堂/聖史蒂芬主教座堂/史蒂芬大教堂/St. Stephen's Cathedral/St Stephen's Cathedral/Stephansplatz/領主廣場/米開朗基羅廣場/蒙特羅索/聖馬可廣場/聖馬可大教堂/聖馬可教堂/聖馬可大殿/聖馬可鐘樓/St. Mark's Square/St Mark's Square
@@ -159,11 +159,15 @@ Shinkyō/Shinkyo Bridge/Iso Garden/Belvedere Palace/巨木群棧道/Toki no Kane
 # 加 + 的哪個城市都算（別的地方沒有同名的）；沒加的只有那個城市附近算
 MORE = {
     "01-03": "=淺草", "01-04": "=澀谷/=Shibuya/+澀谷路口", "01-06": "+東京駅舎", "01-08": "迪士尼/ディズニー/Disney/Disneyland/+迪士尼海洋/+ディズニーシー", "01-10": "=台場",
-    "03-03": "=新世界", "03-04": "大阪影城/日本影城/超級任天堂世界/Super Nintendo World/環球影城/Universal Studios/ユニバーサル/+USJ", "04-01": "=海雲臺/=해운대/海雲臺沙灘", "04-02": "甘川/감천",
-    "05-01": "+景福宮/+경복궁/+Gyeongbokgung", "05-02": "+首爾塔/+南山塔/+남산타워/+N서울타워/+Seoul Tower", "05-03": "+北村韓屋/+북촌한옥마을/+Bukchon",
+    "03-02": "固力果看板/固力果招牌/固力果廣告/固力果跑者/固力果跑跑人/=固力果/格力高看板/格力高廣告牌/グリコサイン/グリコ看板/Glico Sign/Glico Man/Glico Running Man", "03-03": "=新世界", "03-04": "大阪影城/日本影城/超級任天堂世界/Super Nintendo World/環球影城/Universal Studios/ユニバーサル/+USJ", "04-01": "=海雲臺/=해운대/海雲臺沙灘", "04-02": "甘川/감천",
+    "05-01": "+景福宮/+경복궁/+Gyeongbokgung", "05-02": "+首爾塔/+南山塔/+남산타워/+N서울타워/+Seoul Tower", "05-03": "北村韓屋",
     "05-04": "+樂天世界塔/+롯데월드타워/+Lotte World Tower/+Seoul Sky", "05-05": "+東大門設計廣場/+동대문디자인플라자/+Dongdaemun Design Plaza/DDP",
-    "05-06": "+漢江公園/+한강공원/+Hangang Park", "05-07": "+廣藏市場/+廣場市場/+광장시장/+Gwangjang Market", "05-08": "+星空圖書館/+별마당/+Starfield Library",
+    "05-07": "廣場市場", "05-08": "+星空圖書館/+별마당/+Starfield Library",
     "05-09": "+崇禮門/+숭례문/+Sungnyemun/=南大門", "05-10": "=明洞/=명동/=Myeongdong/=Myeong-dong",
+    # 街區只有整個站名是它才算：「聖水洞 Dior」是店，不是那間老工廠
+    "05-12": "=益善洞/=익선동/=Ikseon-dong/=Ikseondong/益善洞韓屋/益善洞散步", "05-16": "=弘大/=홍대/=Hongdae", "05-17": "=聖水洞/=성수동/=Seongsu-dong/=Seongsudong/=聖水/聖水洞散步",
+    # 國立現代美術館還有果川、德壽宮、清州館，長得不一樣，名字後面接別館的不算
+    "05-20": "中央博物館/=국중박", "05-22": "=國立現代美術館/=국립현대미술관/=MMCA/國立現代美術館首爾",
     "06-02": "鄭王寺/Wat Arun", "06-05": "美功鐵道市場/美功市場", "07-02": "太平山/=山頂/The Peak", "07-04": "迪士尼/Disneyland", "07-08": "昂坪",
     "10-03": "金閣/鹿苑寺", "10-04": "=嵐山/嵐山竹林/竹林の小径", "10-06": "二年坂/三年坂/二三年坂", "11-01": "=外灘", "11-07": "迪士尼/Disneyland",
     "18-03": "=會安/會安古城/會安老街", "18-04": "日本橋/日本廊橋", "18-05": "粉紅教堂", "18-07": "美溪/My Khe", "20-01": "=河口湖/富士山/Mount Fuji",
@@ -176,9 +180,9 @@ MORE = {
     "06-11": "唐人街/中國城/Chinatown/耀華力路", "07-12": "Ladies Market/=通菜街", "11-09": "=南京路/=南京東路/南京路步行街", "15-11": "=牛車水/=Chinatown/牛車水唐人街",
     "38-10": "=DUMBO", "38-11": "蘇活區/=蘇活", "40-09": "+三谷碧洞/陸龍灣/Ninh Binh",
     "58-02": "=101/101 觀景台/101 大樓/=Taipei 101", "58-03": "象山/象山步道", "58-06": "故宮/故宮博物院", "58-07": "大稻埕", "58-08": "=華山/=Huashan/華山文創園區/華山酒廠/華山大草原", "58-09": "=北投/=新北投",
-    "58-10": "=漁人碼頭/=情人橋/=淡水", "58-12": "平溪/=十分", "58-15": "貓空/Maokong", "59-01": "正濱", "60-01": "+太魯閣/+Taroko/燕子口/砂卡礑/白楊步道/長春祠", "61-01": "=池上/池上大坡池", "61-03": "=多良",
-    "61-05": "=綠島/=Green Island", "62-02": "=跨海大橋", "61-04": "鹿野高台/鹿野熱氣球", "62-03": "風獅爺", "64-02": "=歌劇院/國家歌劇院", "64-05": "=逢甲/逢甲商圈", "65-01": "向山遊客中心/日潭/月潭/水社", "66-01": "阿里山林業鐵路",
-    "67-02": "熱蘭遮", "68-05": "佛陀紀念館", "68-06": "駁二特區", "69-01": "=墾丁燈塔",
+    "58-10": "=漁人碼頭/=情人橋/=淡水", "58-12": "平溪/=十分", "58-15": "貓空/Maokong", "58-16": "=Yangmingshan", "58-17": "=Bitan", "59-01": "正濱", "60-01": "+太魯閣/+Taroko/燕子口/砂卡礑/白楊步道/長春祠", "61-01": "=池上/池上大坡池", "61-03": "=多良",
+    "61-05": "=綠島/=Green Island", "62-02": "=跨海大橋", "61-04": "鹿野高台/鹿野熱氣球", "62-03": "風獅爺", "64-02": "=歌劇院/國家歌劇院", "64-05": "=逢甲/逢甲商圈", "67-06": "=鹽山", "65-01": "向山遊客中心/日潭/月潭/水社", "66-01": "阿里山林業鐵路",
+    "67-02": "熱蘭遮", "68-05": "佛陀紀念館", "68-06": "駁二特區/棧貳庫/棧二庫/KW2", "69-01": "=墾丁燈塔",
     "70-01": "+兼六園", "70-03": "=金澤站", "71-03": "野猿公苑/猴子泡湯", "71-05": "戶隱",
     # 埋在熱砂裡的那張，別的城市有砂浴也能用
     "72-04": "=屋久島", "09-05": "=門司港", "11-05": "=武康路", "11-06": "=新天地", "40-05": "=文廟", "72-03": "+砂浴/+沙浴/+砂風呂/+砂湯/+熱砂浴/+Sand Bath", "73-02": "睡魔", "74-01": "=東照宮", "74-02": "華嚴瀑布", "74-03": "=草津", "74-04": "神橋", "76-02": "=出雲", "76-04": "舟屋",
@@ -192,7 +196,7 @@ MORE = {
 # 種類圖不收的字：太短會切到別的詞、別的城市有同名的地標，或英文太普通
 KIND_DROP = """
 故宮/午門/西湖/蘇堤/West Lake/國油/讚岐/矢場/沙海/古橋/大董/신사/타코/반미/운해/판다/음반/หาด/B&B/Non La/creek/sunset/sundown/gobi/Lone Pine/Inari/Notre-Dame Cathedral
-象山步道/Camp Nou/Ponte Vecchio/哈爾施塔特/哈修塔特/Hallstatt/里亞托橋/Ponte di Rialto/Rialto Bridge/加拿大國家電視塔/CN Tower/奧克蘭天空塔/Auckland Sky Tower/人面獅身/Sphinx/西嶽華山
+達摩/daruma/だるま/ダルマ/象山步道/Camp Nou/Ponte Vecchio/哈爾施塔特/哈修塔特/Hallstatt/里亞托橋/Ponte di Rialto/Rialto Bridge/加拿大國家電視塔/CN Tower/奧克蘭天空塔/Auckland Sky Tower/人面獅身/Sphinx/西嶽華山
 """
 # 種類圖要整個站名就是它才算的字
 KIND_WHOLE = "花屋/和室/石庭/斜塔/東寺/桂林/宜家/성문/펜션/루지/Sakura/Coconut/Guilin/Petra/Boots"
@@ -250,9 +254,9 @@ ANY = {
     "a_unagi": "宇奈とと/宇奈とゝ/Unatoto/竹葉亭/野田岩/蓬萊軒/蓬莱軒/うな重/うな丼/鰻丼/鰻屋/장어/ひつまぶし",
     "a_tonkatsu": "かつくら/Katsukura/まい泉/邁泉/銀座梅林/さぼてん 新宿/新宿さぼてん/炸牛排/牛かつ/牛カツ/Gyukatsu/京都勝牛/カツ丼/勝丼/吉豚屋/돈까스/돈카츠/吉列豬扒/炸豬扒",
     "a_tempura": "銀座天一/つな八/天吉屋/金子半之助/てんぷら/天丼てんや/天麩羅/텐동",
-    "a_yakitori": "鳥貴族/Torikizoku/串かつ/串揚げ/やきとり/烤雞肉串/田中串炸",
+    "a_yakitori": "鳥貴族/Torikizoku/串かつ/串揚げ/やきとり/烤雞肉串/田中串炸/達摩串炸/串炸達摩/新世界達摩/串かつだるま/串カツだるま/だるま串かつ",
     "izakaya": "磯丸水産/磯丸水產/權八/権八/Gonpachi/塚田農場/土間土間/大眾酒場/立吞/立ち飲み/炉端焼/爐端燒/ろばた/Robatayaki/日式酒場",
-    "grill": """叙々苑/敘々苑/牛角燒肉/牛繁/ジンギスカン/成吉思汗烤肉/成吉思汗烤羊肉/ホルモン/やきにく/老乾杯/碳佐麻里/烤豬肉/烤腸/烤大腸/곱창/막창/고기집/고깃집/金豬食堂/금돼지식당/夢炭/몽탄/烤肋排/Smokehouse/
+    "grill": """叙々苑/敘々苑/牛角燒肉/牛繁/ジンギスカン/成吉思汗烤肉/成吉思汗烤羊肉/成吉思汗達摩/達摩成吉思汗/成吉思汗だるま/だるま成吉思汗/ジンギスカンだるま/札幌達摩/札幌だるま/すすきのだるま/達摩烤肉/達摩烤羊肉/達摩羊肉/ホルモン/やきにく/老乾杯/碳佐麻里/烤豬肉/烤腸/烤大腸/곱창/막창/고기집/고깃집/金豬食堂/금돼지식당/夢炭/몽탄/烤肋排/Smokehouse/
 姜虎東白丁/강호동백정""",
     "hotpot": "肉多多/石二鍋/無老鍋/青花驕/鍋物/串串香/呷哺呷哺/小肥羊/湊湊/마라탕/MK Restaurant/MK Restaurants/MK Gold/MK Suki/=MK/重慶老火鍋",
     "a_shabu": "涮乃葉/Mo-Mo-Paradise/Mo Mo Paradise/橘色涮涮屋/涮涮屋/但馬屋/木曾路/涮羊肉/涮肉/東來順/聚寶源",
@@ -338,10 +342,11 @@ EAT = {
 }
 
 PLACE = {
+    "a_daruma": "達摩/daruma/だるま/ダルマ",  # 吃的站寫達摩是店名（札幌的烤羊肉、大阪的串炸），不是不倒翁
     # 買的
     "mall": f"""大丸/Daimaru/Takashimaya/Isetan/Mitsukoshi/松坂屋/Matsuzakaya/SOGO/そごう/太平洋崇光/崇光百貨/パルコ/巴而可/LUMINE/ルミネ/NEWoMan/ニュウマン/KITTE/GRAND FRONT/グランフロント/LUCUA/ルクア/LINKS UMEDA/銀座 SIX/GINZA SIX/G SIX/
 東京中城/Tokyo Midtown/東京ミッドタウン/六本木之丘/六本木新城/六本木ヒルズ/Roppongi Hills/麻布台之丘/麻布台ヒルズ/Azabudai Hills/表參道之丘/表參道 Hills/表参道ヒルズ/Omotesando Hills/東急廣場/東急プラザ/Tokyu Plaza/澀谷109/Shibuya 109/澀谷 Hikarie/渋谷ヒカリエ/
-丸井今井/新宿丸井/有樂町丸井/=丸井/OIOI/岩田屋/松屋銀座/銀座松屋/松屋淺草/Matsuya Ginza/阪急うめだ/JR 博多城/JR博多シティ/AMU PLAZA/アミュプラザ/MARK IS/Solaria Plaza/ソラリアプラザ/DiverCity/ダイバーシティ東京/AQUA CITY/アクアシティ/晴空街道/Solamachi/ソラマチ/
+丸井今井/新宿丸井/有樂町丸井/=丸井/OIOI/岩田屋/松屋銀座/銀座松屋/松屋淺草/Matsuya Ginza/阪急うめだ/JR 博多城/JR博多シティ/AMU PLAZA/アミュプラザ/MARK IS/Solaria Plaza/ソラリアプラザ/DiverCity/ダイバーシティ東京/AQUA CITY/アクアシティ/池袋太陽城/太陽城池袋/池袋陽光城/サンシャインシティ/Sunshine City/晴空街道/Solamachi/ソラマチ/
 ラフォーレ原宿/Laforet Harajuku/Laforet 原宿/永旺/AEON/イオンモール/Namba Parks/なんばパークス/難波公園商場/
 outlets/アウトレット/奧特萊斯/暢貨/아울렛/เอาท์เล็ท/臨空城/購物廣場/購物城/購物村/名品城/ショッピングプラザ/ショッピングセンター/쇼핑몰/쇼핑센터/mall/department stores/
 La Vallée Village/Bicester Village/比斯特/The Mall Firenze/Woodbury Common/Le Bon Marché/樂蓬馬歇/Galeries Lafayette/老佛爺/Printemps Haussmann/Harrods/哈洛德/Selfridges/塞爾福里奇/Macy's/梅西百貨/Bloomingdale's/Saks Fifth Avenue/Rinascente/
@@ -350,7 +355,7 @@ La Vallée Village/Bicester Village/比斯特/The Mall Firenze/Woodbury Common/L
 ION Orchard/VivoCity/怡豐城/Bugis Junction/Funan/Mandarin Gallery/新達城/Suntec City/Mustafa Centre/慕達發/The Shoppes/
 Terminal 21/Central Embassy/Central Festival/CentralFestival/Central Ladprao/Central Chidlom/Central Pattaya/Central Plaza/CentralPlaza/EmQuartier/=Emporium/The Emporium/EmSphere/MBK/Siam Center/Siam Discovery/Gaysorn/=Platinum/水門 Platinum/Jungceylon/江西冷/
 Vincom/Saigon Centre/Diamond Plaza/Tràng Tiền Plaza/Pavilion KL/Pavilion Kuala Lumpur/Pavilion Bukit Bintang/柏威年/Suria KLCC/Sunway Pyramid/Mid Valley/Berjaya Times Square/成功時代廣場/Mall of Asia/
-Centum City/센텀시티/新世界 Centum/더현대/The Hyundai/COEX/코엑스/Starfield/스타필드/두타몰/Doota/갤러리아/IFC 商場/
+樂天世界購物中心/樂天世界商場/樂天世界百貨/Lotte World Mall/롯데월드몰/Centum City/센텀시티/新世界 Centum/더현대/The Hyundai/COEX/코엑스/Starfield/스타필드/두타몰/Doota/갤러리아/IFC 商場/
 萬象城/大悅城/恆隆廣場/港匯恆隆/IAPM/太古里/太古匯/Taikoo Li/=SKP/北京 SKP/{by_area("PARCO")}""",
     "shop": f"""3COINS/3 COINS/スリーコインズ/大創/DAISO/ダイソー/다이소/=Seria/=セリア/百元商店/十元商店/百円ショップ/100円ショップ/Standard Products/MINISO/名創優品/Flying Tiger/フライングタイガー/台隆手創館/手創館/東急 HANDS/東急ハンズ/Tokyu Hands/無印/
 唐吉訶德/唐吉軻德/激安殿堂/驚安殿堂/驚安的殿堂/ドン・キホーテ/Don Don Donki/DONKI/MEGA Don Quijote/寶雅/小北百貨/生活百貨/優衣庫/ユニクロ/유니클로/ZARA/=H&M/=GAP/ジーユー/Primark/SPAO/스파오/MUSINSA/무신사/思夢樂/Shimamura/しまむら/ワークマン/WORKMAN/A Bathing Ape/BAPE/Louis Vuitton/
@@ -369,6 +374,7 @@ MaxValu/マックスバリュ/ロピア/LOPIA/サンエー/Gourmet Market/Tops M
     "h_toy": """寶可夢中心/宝可梦中心/Pokémon Center/ポケモンセンター/포켓몬센터/任天堂/Nintendo TOKYO/Nintendo OSAKA/Nintendo KYOTO/Nintendo Store/ニンテンドー/JUMP SHOP/ジャンプショップ/三麗鷗專賣店/三麗鷗商店/Sanrio Store/橡子共和國/どんぐり共和国/Donguri Republic/吉卜力商店/KIDDY LAND/キデイランド/博品館/
 LEGO Store/樂高專賣店/樂高商店/樂高旗艦店/Hamleys/FAO Schwarz/迪士尼商店/迪士尼專賣店/ディズニーストア/Disney Store/LINE FRIENDS/Kakao Friends/카카오프렌즈/公仔店/模型專賣/海賊王草帽商店/麥わらストア""",
     "a_gacha": "轉蛋/ガチャガチャ/ガシャポン/가챠/C-pla", "a_claw": "Taito Station/タイトーステーション/GiGO/ゲームセンター/電玩中心/遊戲中心/인형뽑기",
+    "i_electronics": "日本橋電器街/日本橋電電城/日本橋電電街/電電城/電電街/電器街/電気街/でんでんタウン/Den Den Town/Denden Town",
     "h_stationery": "伊東屋/Itoya/世界堂/鳩居堂/Traveler's Factory/トラベラーズファクトリー/金玉堂/ARTBOX/아트박스",
     "h_furniture": "NITORI/宜得利/Francfranc/フランフラン/特力和樂/=HOLA/家飾店",
     "h_sneaker": "ABC-MART/ABCマート/에이비씨마트/Onitsuka Tiger/鬼塚虎/オニツカタイガー/New Balance/Foot Locker/JD Sports/Nike Store/=Nike/Nike 原宿/Nike 旗艦店/Niketown/adidas/Converse/=atmos/波鞋街/鞋店",
@@ -386,7 +392,7 @@ LEGO Store/樂高專賣店/樂高商店/樂高旗艦店/Hamleys/FAO Schwarz/迪�
     "museum": """紀念館/記念館/資料館/文學館/文学館/展覽館/展示館/陳列館/藝廊/畫廊/gallery/museums/musée/museo/museu/museen/kunsthalle/kunsthaus/pinacoteca/pinakothek/Galleria Borghese/Galleria degli/Galleria Nazionale/ギャラリー/갤러리/기념관/전시관/หอศิลป์/藝術館/美術センター/
 當代藝術館/teamLab/チームラボ/MoMA/Guggenheim/古根漢/Tate Modern/Tate Britain/泰特現代/龐畢度/Pompidou/奧賽/Musée d'Orsay/烏菲茲/Uffizi/Fondation Louis Vuitton/路易威登基金會/故居/人權館""",
     "g_science": "科技館/科學技術館/科学技術館/科學工藝博物館/科工館/科學未來館/科学未来館/日本未來館/Miraikan/科學中心",
-    "aquarium": "海生館/海洋生物博物館/海洋生物館/Aqua Park/アクアパーク/マリンワールド/Marine World/シーワールド/SeaWorld/Sea World/海響館/átoa/アトア/oceanarium/aquariums/水族公園",
+    "aquarium": "池袋太陽城水族館/太陽城水族館/陽光水族館/サンシャイン水族館/Sunshine Aquarium/樂天世界水族館/Lotte World Aquarium/롯데월드 아쿠아리움/海生館/海洋生物博物館/海洋生物館/Aqua Park/アクアパーク/マリンワールド/Marine World/シーワールド/SeaWorld/Sea World/海響館/átoa/アトア/oceanarium/aquariums/水族公園",
     "zoo": "サファリパーク/사파리/zoologischer garten/tierpark/zoológico/野生動物公園/動物王國", "e_sheep": "羊群牧場/양떼목장/綿羊牧場",
     "g_greenhouse": "花卉溫室/botanical gardens/botanic gardens/植物公園",
     "coaster": """長島溫泉樂園/長島樂園/ナガシマスパーランド/Nagashima Spa Land/讀賣樂園/よみうりランド/Yomiuriland/枚方公園/ひらかたパーク/LEGOLAND/樂高樂園/レゴランド/레고랜드/六福村/劍湖山世界/麗寶樂園/遊樂世界/遊樂場/兒童新樂園/Dream World/Dreamworld/
@@ -419,7 +425,7 @@ lake/lakes/lago di/lago de/lac d'/lac de/lac Léman/호수/湖邊散步""",
     "h_canyon": "層雲峽/層雲峡/昇仙峽/昇仙峡/三段峽/天龍峽/惠那峽", "h_stream": "猊鼻溪/嚴美溪/抱返溪谷/溪邊",
     "h_cliff": "岬/好望角/Cape of Good Hope/懸崖步道/sea cliffs", "h_forest": "森林遊樂區/forests", "waterfall": "falls/waterfalls/大瀑布", "beach": "海邊/해변/playa/plage/beaches/海濱沙灘/ชายหาด",
     "g_snorkel": "青之洞窟/青の洞窟/藍洞/Blue Cave", "c_raft": "陸龍灣/陸龍湾/Tam Coc/Tràng An/長安生態/寧平遊船/三谷碧洞",
-    "river": "清溪川/청계천/Cheonggyecheon", "harbour": "尖沙咀海濱/尖沙咀星光大道/Avenue of Stars/幻彩詠香江/Symphony of Lights/中環碼頭",
+    "river": "盤浦漢江公園/반포한강공원/蠶院漢江公園/잠원한강공원/纛島漢江公園/뚝섬한강공원/望遠漢江公園/망원한강공원/蘭芝漢江公園/난지한강공원/二村漢江公園/이촌한강공원/蠶室漢江公園/잠실한강공원/清溪川/청계천/Cheonggyecheon", "harbour": "尖沙咀海濱/尖沙咀星光大道/Avenue of Stars/幻彩詠香江/Symphony of Lights/中環碼頭",
     "boat": "遊覽船/遊覧船/觀光船/観光船/海賊船/川下り/屋形船/乘船遊覽/遊船票/boat trip/boat cruise/sailing/yacht/帆船體驗", "h_ferry": "高速船/水上巴士/water bus/海上巴士/乘船處/乗船場/搭船/客輪/jetty/ferries",
     "snow": "かやぶきの里/茅葺之里/茅草屋之里/美山合掌", "h_campus": "大學/고려대/연세대", "h_graffiti": "壁畫村/彩繪街/street murals", "h_library": "libraries",
     # 坐的

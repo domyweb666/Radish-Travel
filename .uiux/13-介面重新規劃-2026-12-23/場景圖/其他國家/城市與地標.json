@@ -1296,13 +1296,13 @@
      "zh": "北村韓屋村",
      "local": "북촌한옥마을",
      "en": "Bukchon Hanok Village",
-     "feature": "上坡小巷兩旁一排灰瓦屋頂",
+     "feature": "坡道兩邊一層一層的瓦屋頂，遠處看得到山上的塔",
      "status": "have",
      "status_label": "已有同一個地標的圖",
      "existing": {
-      "key": "hanok",
-      "where": "場景圖代號 hanok",
-      "name": "一排瓦屋頂"
+      "key": "s_bukchon",
+      "where": "場景圖代號 s_bukchon",
+      "name": "坡道兩邊一層一層的瓦屋頂，遠處看得到山上的塔"
      },
      "feature_check": "這次沒重看照片，沿用已有或排定的圖",
      "note": null,
@@ -1356,13 +1356,13 @@
      "zh": "漢江公園",
      "local": "한강공원",
      "en": "Hangang Park",
-     "feature": "寬河、大橋和河邊草地",
+     "feature": "江邊草地搭著帳篷，對面是金色的高樓",
      "status": "have",
      "status_label": "已有同一個地標的圖",
      "existing": {
-      "key": "river",
-      "where": "場景圖代號 river",
-      "name": "河上的大橋"
+      "key": "s_yeouido",
+      "where": "場景圖代號 s_yeouido",
+      "name": "江邊草地搭著帳篷，對面是金色的高樓"
      },
      "feature_check": "這次沒重看照片，沿用已有或排定的圖",
      "note": null,
@@ -1376,13 +1376,13 @@
      "zh": "廣藏市場",
      "local": "광장시장",
      "en": "Gwangjang Market",
-     "feature": "有頂棚的小吃市場",
+     "feature": "大鐵盤上煎得金黃的綠豆煎餅，旁邊一把鍋鏟",
      "status": "have",
      "status_label": "已有同一個地標的圖",
      "existing": {
-      "key": "market",
-      "where": "場景圖代號 market",
-      "name": "橘色棚子下的小吃"
+      "key": "s_gwangjang",
+      "where": "場景圖代號 s_gwangjang",
+      "name": "大鐵盤上煎得金黃的綠豆煎餅，旁邊一把鍋鏟"
      },
      "feature_check": "這次沒重看照片，沿用已有或排定的圖",
      "note": null,
@@ -1436,19 +1436,399 @@
      "zh": "明洞",
      "local": "명동",
      "en": "Myeong-dong",
-     "feature": "晚上亮滿招牌的購物街",
+     "feature": "兩邊掛滿招牌的購物街，街底是山上的觀景塔",
      "status": "have",
      "status_label": "已有同一個地標的圖",
      "existing": {
-      "key": "neon",
-      "where": "場景圖代號 neon",
-      "name": "晚上亮著招牌的街"
+      "key": "s_myeongdong",
+      "where": "場景圖代號 s_myeongdong",
+      "name": "兩邊掛滿招牌的購物街，街底是山上的觀景塔"
      },
      "feature_check": "這次沒重看照片，沿用已有或排定的圖",
      "note": null,
      "note_check": null,
      "note_source": null,
      "source": "https://en.wikipedia.org/wiki/Myeong-dong",
+     "photo_sources": []
+    },
+    {
+     "id": "05-11",
+     "zh": "昌德宮",
+     "local": "창덕궁",
+     "en": "Changdeokgung",
+     "feature": "池邊的小亭子，兩根石柱踩在水裡，倒影在池面上",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_changdeok",
+      "where": "場景圖代號 s_changdeok",
+      "name": "池邊的小亭子，兩根石柱踩在水裡，倒影在池面上"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-12",
+     "zh": "益善洞韓屋巷",
+     "local": "익선동 한옥거리",
+     "en": "Ikseon-dong Hanok Street",
+     "feature": "矮矮的瓦屋小店，藍綠色牆上兩扇圓窗，門口擺著盆栽",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_ikseon",
+      "where": "場景圖代號 s_ikseon",
+      "name": "矮矮的瓦屋小店，藍綠色牆上兩扇圓窗，門口擺著盆栽"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-13",
+     "zh": "通仁市場",
+     "local": "통인시장",
+     "en": "Tongin Market",
+     "feature": "黑色便當盒裝滿小菜，旁邊三枚方孔銅錢",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_tongin",
+      "where": "場景圖代號 s_tongin",
+      "name": "黑色便當盒裝滿小菜，旁邊三枚方孔銅錢"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-14",
+     "zh": "南大門市場",
+     "local": "남대문시장",
+     "en": "Namdaemun Market",
+     "feature": "兩排棚子的市場街，街底是石頭底座的城門樓",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_namdaemun",
+      "where": "場景圖代號 s_namdaemun",
+      "name": "兩排棚子的市場街，街底是石頭底座的城門樓"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-15",
+     "zh": "望遠市場",
+     "local": "망원시장",
+     "en": "Mangwon Market",
+     "feature": "市場拱頂下，一杯插著竹籤的醬燒炸雞塊",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_mangwon",
+      "where": "場景圖代號 s_mangwon",
+      "name": "市場拱頂下，一杯插著竹籤的醬燒炸雞塊"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-16",
+     "zh": "弘大商圈",
+     "local": "홍대거리",
+     "en": "Hongdae Street",
+     "feature": "街頭表演的麥克風、木吉他和音箱",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_hongdae",
+      "where": "場景圖代號 s_hongdae",
+      "name": "街頭表演的麥克風、木吉他和音箱"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-17",
+     "zh": "聖水洞",
+     "local": "성수동",
+     "en": "Seongsu-dong",
+     "feature": "鋸齒屋頂的紅磚舊工廠，鐵格大窗裡亮著店裡的燈",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_seongsu",
+      "where": "場景圖代號 s_seongsu",
+      "name": "鋸齒屋頂的紅磚舊工廠，鐵格大窗裡亮著店裡的燈"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-18",
+     "zh": "The Hyundai Seoul",
+     "local": "더현대 서울",
+     "en": "The Hyundai Seoul",
+     "feature": "玻璃天頂和紅色鋼架下，白色樓層圍著室內瀑布與綠樹",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_hyundai",
+      "where": "場景圖代號 s_hyundai",
+      "name": "玻璃天頂和紅色鋼架下，白色樓層圍著室內瀑布與綠樹"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-19",
+     "zh": "東大門商場",
+     "local": "동대문 패션타운",
+     "en": "Dongdaemun Fashion Town",
+     "feature": "晚上亮著的商場大樓前，一整排掛著的衣服",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_dongdaemun",
+      "where": "場景圖代號 s_dongdaemun",
+      "name": "晚上亮著的商場大樓前，一整排掛著的衣服"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-20",
+     "zh": "國立中央博物館",
+     "local": "국립중앙박물관",
+     "en": "National Museum of Korea",
+     "feature": "橫長的石造大樓，中間挖空的大門洞框住山和塔",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_nmk",
+      "where": "場景圖代號 s_nmk",
+      "name": "橫長的石造大樓，中間挖空的大門洞框住山和塔"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-21",
+     "zh": "戰爭紀念館",
+     "local": "전쟁기념관",
+     "en": "War Memorial of Korea",
+     "feature": "一排旗桿和長廊的紀念館，草地上停著一架老飛機",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_warmemorial",
+      "where": "場景圖代號 s_warmemorial",
+      "name": "一排旗桿和長廊的紀念館，草地上停著一架老飛機"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-22",
+     "zh": "國立現代美術館 首爾館",
+     "local": "국립현대미술관 서울",
+     "en": "MMCA Seoul",
+     "feature": "紅磚老樓接著淺色方盒子展館，旁邊露出瓦屋頂",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_mmca",
+      "where": "場景圖代號 s_mmca",
+      "name": "紅磚老樓接著淺色方盒子展館，旁邊露出瓦屋頂"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-23",
+     "zh": "首爾林",
+     "local": "서울숲",
+     "en": "Seoul Forest",
+     "feature": "高高的樹林裡，一隻背上有白點的梅花鹿",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_seoulforest",
+      "where": "場景圖代號 s_seoulforest",
+      "name": "高高的樹林裡，一隻背上有白點的梅花鹿"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-24",
+     "zh": "石村湖",
+     "local": "석촌호수",
+     "en": "Seokchon Lake",
+     "feature": "開滿櫻花的湖邊，對岸一座又尖又高的塔",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_seokchon",
+      "where": "場景圖代號 s_seokchon",
+      "name": "開滿櫻花的湖邊，對岸一座又尖又高的塔"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-25",
+     "zh": "清溪川",
+     "local": "청계천",
+     "en": "Cheonggyecheon",
+     "feature": "大樓之間的溪流，一排石塊跳過水面",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_cheonggye",
+      "where": "場景圖代號 s_cheonggye",
+      "name": "大樓之間的溪流，一排石塊跳過水面"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-26",
+     "zh": "南怡島",
+     "local": "남이섬",
+     "en": "Nami Island",
+     "feature": "兩排筆直的水杉夾著一條長長的路",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_nami",
+      "where": "場景圖代號 s_nami",
+      "name": "兩排筆直的水杉夾著一條長長的路"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-27",
+     "zh": "漢江遊船",
+     "local": "한강유람선",
+     "en": "Han River Cruise",
+     "feature": "傍晚江面上的雙層遊覽船，後面是大橋",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_cruise",
+      "where": "場景圖代號 s_cruise",
+      "name": "傍晚江面上的雙層遊覽船，後面是大橋"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-28",
+     "zh": "樂天世界",
+     "local": "롯데월드",
+     "en": "Lotte World",
+     "feature": "湖中小島上的藍頂城堡，天上飄著熱氣球",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_lotteworld",
+      "where": "場景圖代號 s_lotteworld",
+      "name": "湖中小島上的藍頂城堡，天上飄著熱氣球"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "05-29",
+     "zh": "愛寶樂園",
+     "local": "에버랜드",
+     "en": "Everland",
+     "feature": "綠色山坡上的木造雲霄飛車，前面一排鬱金香",
+     "status": "have",
+     "status_label": "這一輪畫好了",
+     "existing": {
+      "key": "s_everland",
+      "where": "場景圖代號 s_everland",
+      "name": "綠色山坡上的木造雲霄飛車，前面一排鬱金香"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
      "photo_sources": []
     }
    ]
@@ -9571,6 +9951,42 @@
      "note_source": null,
      "source": null,
      "photo_sources": []
+    },
+    {
+     "id": "58-16",
+     "zh": "陽明山擎天崗",
+     "local": "擎天崗草原",
+     "en": "Yangmingshan Qingtiangang",
+     "feature": "高山草原上一頭長著彎角的水牛，後面是火山",
+     "status": "new",
+     "status_label": "這一輪畫好了",
+     "existing": null,
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": "https://travel.yam.com/article/127974",
+     "photo_sources": []
+    },
+    {
+     "id": "58-17",
+     "zh": "碧潭",
+     "local": "碧潭吊橋",
+     "en": "Bitan Suspension Bridge",
+     "feature": "掛在山谷上的木板吊橋",
+     "status": "have",
+     "status_label": "用現有的圖",
+     "existing": {
+      "key": "h_ropebridge",
+      "where": "場景圖代號 h_ropebridge",
+      "name": "掛在山谷上的木板吊橋"
+     },
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
     }
    ]
   },
@@ -9625,6 +10041,26 @@
      "status": "new",
      "status_label": "這一輪畫好了",
      "existing": null,
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "59-04",
+     "zh": "太平山",
+     "local": "太平山國家森林遊樂區",
+     "en": "Taipingshan National Forest Recreation Area",
+     "feature": "森林",
+     "status": "have",
+     "status_label": "用現有的圖",
+     "existing": {
+      "key": "h_forest",
+      "where": "場景圖代號 h_forest",
+      "name": "森林"
+     },
      "feature_check": null,
      "note": null,
      "note_check": null,
@@ -10055,6 +10491,22 @@
      "note_source": null,
      "source": null,
      "photo_sources": []
+    },
+    {
+     "id": "64-06",
+     "zh": "東海大學路思義教堂",
+     "local": "路思義教堂",
+     "en": "Luce Memorial Chapel",
+     "feature": "像帳篷一樣往上收的教堂，兩片弧形牆貼滿黃色菱形磚",
+     "status": "new",
+     "status_label": "這一輪畫好了",
+     "existing": null,
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": "https://en.wikipedia.org/wiki/Luce_Memorial_Chapel",
+     "photo_sources": []
     }
    ]
   },
@@ -10286,6 +10738,22 @@
      "note_check": null,
      "note_source": null,
      "source": null,
+     "photo_sources": []
+    },
+    {
+     "id": "67-06",
+     "zh": "七股鹽山",
+     "local": "七股鹽山",
+     "en": "Cigu Salt Mountain",
+     "feature": "一座雪白的鹽山，中間一條階梯走到山頂，腳邊是鹽田",
+     "status": "new",
+     "status_label": "這一輪畫好了",
+     "existing": null,
+     "feature_check": null,
+     "note": null,
+     "note_check": null,
+     "note_source": null,
+     "source": "https://travel.yam.com/article/137696",
      "photo_sources": []
     }
    ]

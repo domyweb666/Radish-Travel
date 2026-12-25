@@ -55,7 +55,7 @@ NAMES = [
     ("國際通逛街", None, OKINAWA, "l02_06"), ("租車 OTS", None, OKINAWA, "h_car"), ("小樽運河", None, HOKKAIDO, "canal"), ("富良野薰衣草", None, HOKKAIDO, "a_lavender"),
     ("湯咖哩 GARAKU", "eat", HOKKAIDO, "a_curry"), ("兼六園", None, KANAZAWA, "l70_01"), ("金澤21世紀美術館", None, KANAZAWA, "museum"), ("合掌村", None, NAGOYA, "snow"),
     ("海雲臺", None, BUSAN, "seaside"), ("甘川文化村", None, BUSAN, "hillhouse"), ("豬肉湯飯", "eat", BUSAN, "soup"), ("景福宮", None, SEOUL, "palace"),
-    ("廣藏市場 綠豆煎餅", "eat", SEOUL, "market"), ("올리브영", None, SEOUL, "h_drug"), ("太平山頂", None, HONGKONG, "c_peak"), ("蘭芳園", "eat", HONGKONG, "c_hktea"),
+    ("廣藏市場 綠豆煎餅", "eat", SEOUL, "s_gwangjang"), ("올리브영", None, SEOUL, "h_drug"), ("太平山頂", None, HONGKONG, "c_peak"), ("蘭芳園", "eat", HONGKONG, "c_hktea"),
     ("維多利亞港", None, HONGKONG, "harbour"), ("水門市場", None, BANGKOK, "market"), ("Wat Arun", None, BANGKOK, "prang"), ("Jodd Fairs", None, BANGKOK, "nightmarket"),
     ("泰式按摩", None, BANGKOK, "massage"), ("巴拿山佛手橋", None, DANANG, "handbridge"), ("美溪沙灘", None, DANANG, "beach"), ("魚尾獅", None, SINGAPORE, "b_merlion"),
     ("艾菲爾鐵塔", None, PARIS, "d_eiffel"), ("Louvre Museum", None, PARIS, "d_louvre"), ("聖母院", None, PARIS, "l53_04"), ("外灘", None, SHANGHAI, "l11_01"),
@@ -76,7 +76,7 @@ CHAINS = [
     *each("h_drug", "shop", TOKYO, "松本清 新宿三丁目店/SUGI 藥局/ツルハドラッグ/COCOKARA FINE"), *each("h_drug", None, PARIS, "Citypharma/Pharmacie Monge"), *each("h_drug", "shop", TAIPEI, "康是美/屈臣氏"),
     *each("mall", "shop", OSAKA, "大丸梅田店/高島屋/LUCUA 1100/阪急うめだ本店/臨空城 Premium Outlets"), *each("mall", "shop", TOKYO, "LUMINE EST/澀谷 PARCO/PARCO 澀谷/GINZA SIX/KITTE 丸之內/表參道 Hills"),
     *each("mall", "shop", BANGKOK, "Terminal 21/EmQuartier/MBK Center"), *each("mall", "shop", HONGKONG, "時代廣場/K11 Art Mall/又一城"), *each("mall", "shop", KAOHSIUNG, "漢神巨蛋/夢時代/新光三越 左營店"),
-    *each("mall", "shop", SEOUL, "더현대 서울/Starfield Hanam"), *each("books", "shop", TAIPEI, "誠品生活松菸/紀伊國屋書店 微風店"),
+    *each("s_hyundai", "shop", SEOUL, "더현대 서울"), *each("mall", "shop", SEOUL, "Starfield Hanam/더현대 판교"), *each("books", "shop", TAIPEI, "誠品生活松菸/紀伊國屋書店 微風店"),
     *each("h_super", "shop", TOKYO, "成城石井/KALDI COFFEE FARM/Costco 幕張"), *each("h_super", "shop", BANGKOK, "Big C 拉差丹利店/Tops Market"), *each("h_super", "shop", TAIPEI, "家樂福桂林店/全聯福利中心"),
     *each("shop", "shop", TOKYO, "3COINS 原宿本店/澀谷 LOFT/LOFT 池袋/東急 HANDS/HANDS 新宿店/GU 銀座店/GU/大創/無印良品 銀座/MEGA 唐吉訶德 澀谷本店/ドン・キホーテ 新宿"),
     *each("h_stationery", "shop", TOKYO, "銀座伊東屋/世界堂 新宿本店"), *each("h_toy", "shop", TOKYO, "寶可夢中心 池袋/Pokémon Center Shibuya/任天堂旗艦店/JUMP SHOP/迪士尼商店"),
@@ -173,4 +173,38 @@ ROUND_TWO = [
     ("水晶教堂", None, TAINAN, None), ("聖家堂", None, BARCELONA, "d_sagrada"),
 ]
 
-CASES = TRAPS + NAMES + CHAINS + EATS + SIGHTS + NEW_TRAPS + ROUND_TWO
+YILAN, JEJU = ("宜蘭", "TW", 24.75, 121.75), ("濟州", "KR", 33.50, 126.53)
+
+SEOUL_OWN = [
+    # 首爾單一地點的專屬圖：在首爾配得到
+    *each("s_changdeok", None, SEOUL, "昌德宮/昌德宮後苑/창덕궁/Changdeokgung Palace"), *each("s_bukchon", None, SEOUL, "北村韓屋村/北村韓屋/Bukchon"), *each("s_ikseon", None, SEOUL, "益善洞/益善洞韓屋街"),
+    *each("s_tongin", None, SEOUL, "通仁市場"), *each("s_gwangjang", None, SEOUL, "廣藏市場/廣藏市場生拌牛肉/광장시장"), *each("s_namdaemun", None, SEOUL, "南大門市場"), ("南大門", None, SEOUL, "fort"), *each("s_mangwon", None, SEOUL, "望遠市場/망원시장"),
+    *each("s_myeongdong", None, SEOUL, "明洞/明洞逛街"), ("明洞聖堂", None, SEOUL, "cathedral"), *each("s_hongdae", None, SEOUL, "弘大/弘大商圈"), *each("s_seongsu", None, SEOUL, "聖水洞/성수동/聖水洞逛街"),
+    *each("s_dongdaemun", None, SEOUL, "東大門商場/東大門批發"), ("東大門設計廣場", None, SEOUL, "ddp"), *each("s_nmk", None, SEOUL, "國立中央博物館/中央博物館/국립중앙박물관"), *each("s_warmemorial", None, SEOUL, "戰爭紀念館"),
+    *each("s_mmca", None, SEOUL, "國立現代美術館/國立現代美術館 首爾館/MMCA Seoul"), *each("s_seoulforest", None, SEOUL, "首爾林/서울숲"), *each("s_seokchon", None, SEOUL, "石村湖"), *each("s_cheonggye", None, SEOUL, "清溪川"),
+    *each("s_nami", None, SEOUL, "南怡島/Nami Island"), *each("s_yeouido", None, SEOUL, "汝矣島漢江公園/漢江公園/63大樓"), *each("s_cruise", None, SEOUL, "漢江遊船"), *each("s_everland", None, SEOUL, "愛寶樂園"),
+    ("樂天世界", None, SEOUL, "s_lotteworld"), ("樂天世界塔", None, SEOUL, "sky"), ("樂天世界購物中心", "shop", SEOUL, "mall"), ("樂天世界水族館", None, SEOUL, "aquarium"),
+    # 長得不一樣的別館、別段河岸、街區裡的店，不拿那張頂
+    ("國立現代美術館 果川館", None, SEOUL, "museum"), ("盤浦漢江公園", None, SEOUL, "river"), ("聖水洞 Dior", None, SEOUL, None), ("聖水洞 藍瓶咖啡", "cafe", SEOUL, "cafe"), ("明洞餃子", "eat", SEOUL, "f_dumpling"), ("奉恩寺", None, SEOUL, None),
+    # 別的城市照種類配，不配首爾那張
+    ("中央博物館", None, TAIPEI, "museum"), ("國立中央博物館", None, BUSAN, "museum"), ("戰爭紀念館", None, TOKYO, "museum"), ("昌德宮", None, BUSAN, "palace"), ("樂天世界", None, BUSAN, "coaster"), ("清溪川", None, BUSAN, "river"),
+    ("中央公園", None, SEOUL, "park"), ("石村湖", None, TAIPEI, None), ("首爾林", None, JEJU, None), ("明洞", None, TAIPEI, None), ("綠豆煎餅", "eat", TAIPEI, None), ("現代美術館", None, SEOUL, "museum"),
+]
+
+FIXES = [
+    # 台灣新畫的三張
+    *each("l58_16", None, TAIPEI, "陽明山/擎天崗/陽明山國家公園/Yangmingshan"), ("陽明山", None, SHANGHAI, None), ("陽明山溫泉飯店", None, TAIPEI, "h_hotel"),
+    *each("l67_06", None, TAINAN, "七股鹽山/台南鹽山"), ("七股潟湖", None, TAINAN, None),
+    *each("l64_06", None, TAICHUNG, "東海大學路思義教堂/路思義教堂/東海教堂/Luce Chapel"), ("東海大學", None, TAICHUNG, "h_campus"), ("玉山神學院教堂", None, TAICHUNG, "i_church"),
+    # 達摩是店名還是不倒翁
+    *each("grill", None, HOKKAIDO, "成吉思汗達摩/札幌達摩 本店/ジンギスカン だるま"), ("成吉思汗達摩", "eat", HOKKAIDO, "grill"), *each("a_yakitori", None, OSAKA, "達摩串炸/串炸達摩/串かつだるま"), ("達摩 道頓堀店", "eat", OSAKA, None),
+    ("達摩", "eat", OSAKA, None), ("高崎達摩", None, TOKYO, "a_daruma"), ("達摩不倒翁彩繪", None, TOKYO, "a_daruma"), ("博多達摩", "eat", FUKUOKA, "ramen"),
+    # 同名的別的地方
+    ("萬神殿", None, PARIS, None), ("碧潭", None, TAIPEI, "h_ropebridge"), ("碧潭風景區", None, TAIPEI, "h_ropebridge"), ("碧潭", None, SHANGHAI, None),
+    ("太平山", None, YILAN, "h_forest"), ("太平山", None, TAIPEI, "h_forest"), ("太平山", None, HONGKONG, "c_peak"), ("太平山", None, SINGAPORE, None), ("太平老街", None, CHIAYI, "street"),
+    ("固力果看板", None, OSAKA, "l03_02"), ("格力高看板", None, OSAKA, "l03_02"), ("固力果看板", None, TOKYO, None),
+    ("池袋太陽城", None, TOKYO, "mall"), ("サンシャインシティ", None, TOKYO, "mall"), ("池袋太陽城水族館", None, TOKYO, "aquarium"), ("太陽城", None, TOKYO, None), ("陽光城", None, SHANGHAI, None),
+    ("棧貳庫", None, KAOHSIUNG, "l68_06"), ("棧貳庫", None, OSAKA, None), ("日本橋電器街", None, OSAKA, "i_electronics"), ("でんでんタウン", None, OSAKA, "i_electronics"), ("秋葉原電器街", None, TOKYO, "i_electronics"), ("日本橋", None, OSAKA, None),
+]
+
+CASES = TRAPS + NAMES + CHAINS + EATS + SIGHTS + NEW_TRAPS + ROUND_TWO + SEOUL_OWN + FIXES

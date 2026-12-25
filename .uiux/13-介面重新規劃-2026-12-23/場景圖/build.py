@@ -2,7 +2,7 @@
 # 跑法：python build.py（要有 Chrome）；只要預覽加 --preview；只對 app 的資料跟來源一不一樣加 --check
 import json, re, subprocess, sys
 from pathlib import Path
-from scenes import INK, SCENES
+from scenes import INK, LABELS, SCENES
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -47,7 +47,10 @@ def names():
                 walk(v)
     walk(json.loads((CORE / "seoul.json").read_text("utf8")))
     walk(json.loads((CORE / "seoul-checked.json").read_text("utf8"))["add"])
-    assert set(table) == set(SCENES), set(table) ^ set(SCENES)
+    from export_app import load
+    assert not set(table) - set(load()[1]), set(table) - set(load()[1])  # s_ 開頭的在 其他國家/scenes_l17.py
+    have = [i for ids in table.values() for i in ids]
+    assert len(have) == len(set(have)) and set(have) <= set(found), "有地點寫在兩張圖底下，或不在資料包裡"
     return table, found
 
 
@@ -55,11 +58,11 @@ def page(dark):
     table, found = names()
     cells = ""
     for key in SCENES:
-        ids = table[key]
+        ids = table.get(key, [])  # 有專屬圖以後，有幾張首爾沒有站在用，留給別的城市
         who = "、".join(found[i] for i in ids)
         # 真的牌：iPhone 393 寬、左右各 20、間距 8，一張 112；內距 4，圖 104。大字的橫牌圖是 64
         cells += (f'<div class="cell"><div class="card"><div class="art">{svg(key)}</div>'
-                  f'<b>{found[ids[0]]}</b><i>{key}</i></div>'
+                  f'<b>{found[ids[0]] if ids else LABELS[key]}</b><i>{key}</i></div>'
                   f'<div class="side"><div class="t64">{svg(key)}</div><div class="t44">{svg(key)}</div></div>'
                   f'<p>{len(ids)} 站：{who}</p></div>')
     paper, card, ink, sub = ("#000", "#1C1C1E", "#F2F2F2", "#A0A0A6") if dark else ("#F7F4EE", "#fff", "#1D1D1F", "#66666D")
@@ -94,14 +97,14 @@ def preview():
 # ---------- 對 app ----------
 
 def check():
-    """首爾 30 張的對照表齊不齊，再看 app 裡的資料檔是不是最新的（座標、顏色、比對字）"""
+    """首爾 76 站的對照表齊不齊，再看 app 裡的資料檔是不是最新的（座標、顏色、比對字）"""
     names()
     main = (ROOT / "ios/Radish/Components/SceneArt.swift").read_text("utf8")
     inks = {n: "#" + a for n, a, b in re.findall(
         r"case \.(\w+): return Color\(domyLight: 0x(\w{6}), domyDark: 0x(\w{6})\)", main) if a == b}
     assert inks == INK, "SceneArt.swift 的顏色跟 scenes.py 不一樣"
     subprocess.run([sys.executable, str(HERE / "export_app.py"), "--check"], check=True)
-    print(f"[check] {len(SCENES)} 張首爾的圖和 app 的資料一致")
+    print(f"[check] 首爾 {sum(map(len, names()[0].values()))} 站用 {len(names()[0])} 張圖，跟 app 的資料一致")
 
 
 if __name__ == "__main__":

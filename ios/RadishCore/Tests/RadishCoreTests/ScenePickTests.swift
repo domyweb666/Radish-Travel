@@ -45,13 +45,13 @@ final class ScenePickTests: XCTestCase {
 
     func test地標用中文和當地文字都配得到() throws {
         let list: [Row] = try rows("landmark")
-        XCTAssertGreaterThan(list.count, 1100)
+        XCTAssertGreaterThan(list.count, 1200)
         check(list)
     }
 
     func test手寫的站名和容易配錯的() throws {
         let list: [Row] = try rows("hand")
-        XCTAssertGreaterThan(list.count, 600)
+        XCTAssertGreaterThan(list.count, 730)
         check(list)
     }
 
