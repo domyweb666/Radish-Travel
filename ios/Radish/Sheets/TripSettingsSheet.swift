@@ -31,7 +31,7 @@ struct TripSettingsSheet: View {
 
     /// 半頁的標題：只開一段就寫那一段是什麼
     private var title: String {
-        if only(.dates) { return "日期" }
+        if only(.dates) { return "日期和天數" }
         if only(.ends) { return "幾點到、幾點走" }
         if only(.stay) { return "住的地方" }
         if only(.people) { return "幾個人" }

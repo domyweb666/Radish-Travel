@@ -186,9 +186,6 @@ struct StopPhotoBlock: View {
 
 /// 還沒去的站：收成一列「在這裡花的　＋記一筆」（記了下面寫合計，沒記不寫「還沒記」），點了開半頁記（改版研究 5-3、R13）
 struct StopSpendLine: View {
-    @Environment(AppStore.self) private var store
-    @Environment(Sheets.self) private var sheets
-    @Environment(Nav.self) private var nav
     let id: String
     let it: Stop
     let trip: Trip
@@ -196,8 +193,6 @@ struct StopSpendLine: View {
     let day: Int
 
     @State private var open: Bool = false
-    /// 在半頁裡按了「換算和整趟花費」：半頁收起來之後才推進花費頁
-    @State private var toCost: Bool = false
 
     var body: some View {
         let list: [Spend] = stopSpends(trip, id)
@@ -228,7 +223,27 @@ struct StopSpendLine: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("stop-spend-open")
         }
-        .sheet(isPresented: $open, onDismiss: afterSheet) {
+        .modifier(StopSpendSheet(open: $open, id: id, it: it, trip: trip, day: day))
+    }
+}
+
+/// 記這一站花的那一張。第二層「在這裡花的」那一列、今天的站「今天這站」那張卡上的記一筆，開的都是這一張
+struct StopSpendSheet: ViewModifier {
+    @Environment(AppStore.self) private var store
+    @Environment(Sheets.self) private var sheets
+    @Environment(Nav.self) private var nav
+    @Binding var open: Bool
+    let id: String
+    let it: Stop
+    let trip: Trip
+    /// 這一站排在第幾天
+    let day: Int
+
+    /// 在半頁裡按了「換算和整趟花費」：半頁收起來之後才推進花費頁
+    @State private var toCost: Bool = false
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $open, onDismiss: afterSheet) {
             SheetScaffold("在「\(it.n)」花的", onClose: { open = false }) {
                 StopSpendBlock(
                     id: id, it: it, trip: store.s.trip ?? trip, day: day, heading: nil,

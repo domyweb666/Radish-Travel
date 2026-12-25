@@ -160,7 +160,7 @@ struct StopMenuSheet: View {
                         }
                         .accessibilityIdentifier("stop-menu-swap")
                     }
-                    StopMenuRow(icon: "calendar", title: "移到別天或別的時段") {
+                    StopMenuRow(icon: "calendar", title: "移到別天、換順序") {
                         sheets.open(.move(id: id))
                     }
                     .accessibilityIdentifier("stop-menu-move")
@@ -474,19 +474,42 @@ struct StopDropSheet: View {
 
 // MARK: - 訂的時間
 
-/// 訂好的站記自己訂的時間（半頁）。只有標訂好了的站能填，選填，自己打的。
-/// 只拿來顯示（這趟的列、改這一站），不拿去排順序，也不算趕不趕得上。用 sheets.open(.bookTime(id:)) 打開
+/// 訂好的站記自己訂的時間。只有標訂好了的站能填，選填，自己選的。
+/// 只拿來顯示（這趟的列、改這一站），不拿去排順序，也不算趕不趕得上。用 sheets.open(.bookTime(id:)) 打開。
+/// 2026-12-25：原本要自己打「18:30」，打錯會回看不懂；改成系統的時間滾輪，選不出錯的時間。
+/// 存的字還是 parseBookAt 認好的那一種（「18:30」「9:05」），舊資料照讀
 struct BookTimeSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
-    @State private var text: String = ""
-    @State private var error: String? = nil
-    /// 原本記的時間放進輸入框了沒。只放一次，之後打的字不蓋掉
+    /// 滾輪停在哪。只看幾點幾分，日期是固定的一天
+    @State private var picked: Date = BookTimeSheet.wheelDate(BookTimeSheet.noonMinutes)
+    /// 原本記的時間放進滾輪了沒。只放一次，之後轉的不蓋掉
     @State private var loaded: Bool = false
     private let id: String
 
+    /// 沒記過時間的站，滾輪先停在中午
+    private static let noonMinutes: Int = 12 * 60
+
     init(id: String) {
         self.id = id
+    }
+
+    /// 那天第幾分鐘 → 滾輪用的時間。日期固定在沒有日光節約的一天，每個幾點幾分都存在
+    private static func wheelDate(_ minutes: Int) -> Date {
+        var bits: DateComponents = DateComponents()
+        bits.year = 2001
+        bits.month = 1
+        bits.day = 1
+        bits.hour = minutes / 60
+        bits.minute = minutes % 60
+        return Calendar.current.date(from: bits) ?? Date()
+    }
+
+    /// 滾輪停的時間 → 存的字（「18:30」）。走 parseBookAt，跟以前自己打的存成同一種
+    private static func wheelClock(_ date: Date) -> String? {
+        let bits: DateComponents = Calendar.current.dateComponents([.hour, .minute], from: date)
+        guard let hour = bits.hour, let minute = bits.minute else { return nil }
+        return parseBookAt(bookClock(hour * 60 + minute))
     }
 
     var body: some View {
@@ -500,26 +523,32 @@ struct BookTimeSheet: View {
         .onAppear {
             load()
         }
-        .presentationDetents([.medium, .large])
+        // 滾輪加下面三顆按鈕，半高放不下；在滾輪上捲又會變成轉滾輪，所以直接開整頁
+        .presentationDetents([.large])
     }
 
     private func load() {
         if loaded { return }
         loaded = true
         guard let trip = store.s.trip, let it = findItem(trip, id)?.it else { return }
-        text = bookedAt(it, store.s.checks) ?? ""
+        guard let at = bookedAt(it, store.s.checks), let minutes = bookMinutes(at) else { return }
+        picked = BookTimeSheet.wheelDate(minutes)
     }
 
     @ViewBuilder
     private func page(_ it: Stop) -> some View {
         if stopBooked(it, store.s.checks) {
             SheetScaffold("訂的時間", onClose: { sheets.close() }) {
-                let ask: String = "「\(it.n)」訂的是幾點？這是你自己記的，只拿來顯示，不會照它排順序。"
+                let ask: String = "「\(it.n)」訂的是幾點？這是你自己記的時間，不會改動行程順序。"
                 DomyText(sentenceGlued(ask), .body, tone: .secondary)
                     .accessibilityLabel(ask)
-                DomyTextField(
-                    "幾點", text: $text, placeholder: "例：18:30", helper: "24 小時制。可以不填。", error: error,
-                    keyboard: .numbersAndPunctuation, autoFocus: true, onSubmit: { save(it) })
+                // en_GB 只是要 24 小時制的兩個輪（幾點、幾分），輪上只有數字，不會出現英文
+                DatePicker("幾點", selection: $picked, displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    .environment(\.locale, Locale(identifier: "en_GB"))
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .accessibilityIdentifier("book-time-wheel")
                 DomyButton("存起來", fullWidth: true) {
                     save(it)
                 }
@@ -550,19 +579,13 @@ struct BookTimeSheet: View {
         }
     }
 
-    /// 存起來。空的當成不記；看不懂的講怎麼打，不關
+    /// 存起來：記下滾輪停的時間。不想記就按右上角關掉，記過的用下面「不記時間」拿掉
     private func save(_ it: Stop) {
-        let typed: String = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if typed.isEmpty {
-            if it.bookAt == nil {
-                sheets.close()
-            } else {
-                clear(it)
-            }
-            return
-        }
-        guard let at = parseBookAt(typed) else {
-            error = "看不懂這個時間。打成 18:30 這樣，用 24 小時制。"
+        // 滾輪給的一定是 0 到 23 點、0 到 59 分，這裡不會是 nil；真的拿不到就不存、不關
+        guard let at = BookTimeSheet.wheelClock(picked) else { return }
+        // 時間沒變就不多記一步復原
+        if bookedAt(it, store.s.checks) == at {
+            sheets.close()
             return
         }
         let stopId: String = id

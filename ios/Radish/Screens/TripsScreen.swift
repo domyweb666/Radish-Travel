@@ -1,5 +1,6 @@
 // 我的旅行（從「我」推進來；原本是「旅行」分頁 S19，線框 .uiux/03-線框/線框/A15-Trips.dc.html）。
 // 只放還在排的：現在這趟、其他排好的（有才出現）、開新的一趟；可以同時排好幾趟，點一下就切過去。
+// 2026-12-25：其他排好的每一列右邊多一顆「收起來」，不用先切過去再進這趟的設定。
 // 2026-12-15：分段拿掉。去過的趟只在「我」的去過的地方（WorldScreen）；「下次再來」自己一頁（TripsLaterScreen，Push.later）。
 // 去過的地方找不到的趟（一站去過的都沒有的舊資料）才留在這一頁最下面，不讓它不見。
 // 去過的那一趟是推進頁（VisitedScreen），從這裡的「看這趟去過的站」進去。
@@ -28,12 +29,19 @@ private struct TripsGroup<Content: View>: View {
     }
 }
 
-/// 一趟一列：有封面照就放在左邊，右邊是箭頭
+/// 一趟一列：有封面照就放在左邊，右邊是箭頭。
+/// 給了 onArchive（其他排好的、還沒收起來的）右邊改放一顆有字的小鈕「收起來」，不畫箭頭；點列本身照舊是切到那一趟。
+/// 按鈕裡不能再包按鈕，所以列和那一顆並排，各有各的識別碼
 private struct TripRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
     let title: String
     let meta: String
     let cover: String?
     let testId: String
+    /// 「收起來」那一顆的識別碼。放在 action 前面：最後一個參數要留給 action，呼叫的地方才能用尾隨的大括號
+    var archiveId: String = ""
+    /// 按「收起來」做的事。沒給就沒有那一顆
+    var onArchive: (() -> Void)? = nil
     let action: () -> Void
 
     private var row: some View {
@@ -46,7 +54,9 @@ private struct TripRow: View {
                 DomyText(meta, .footnote, tone: .secondary)
             }
             .fillLeading()
-            Chevron()
+            if onArchive == nil {
+                Chevron()
+            }
         }
         .padding(.vertical, T.Space.s3)
         .frame(minHeight: T.Size.row)
@@ -54,14 +64,45 @@ private struct TripRow: View {
         .contentShape(Rectangle())
     }
 
-    var body: some View {
+    private var main: some View {
         Button(action: action) { row }
             .buttonStyle(RowPressStyle())
-            .padding(.horizontal, -T.Space.s4)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(title)，\(meta)")
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier(testId)
+    }
+
+    /// 有字的小鈕，點擊範圍高 44。VoiceOver 念「收起來」加哪一趟，連著幾列才分得出來
+    private func archiveButton(_ onArchive: @escaping () -> Void) -> some View {
+        DomyButton("收起來", variant: .secondary, size: .compact, label: "收起來：\(title)", action: onArchive)
+            .fixedSize(horizontal: true, vertical: false)
+            .accessibilityIdentifier(archiveId)
+    }
+
+    var body: some View {
+        Group {
+            if let onArchive {
+                // 輔助使用的大字：並排的話名字和日期會被擠成直的一條，那一顆改放到下面
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 0) {
+                        main
+                        archiveButton(onArchive)
+                            .padding(.horizontal, T.Space.s4)
+                            .padding(.bottom, T.Space.s2)
+                    }
+                } else {
+                    HStack(spacing: 0) {
+                        main
+                        archiveButton(onArchive)
+                            .padding(.trailing, T.Space.s4)
+                    }
+                }
+            } else {
+                main
+            }
+        }
+        .padding(.horizontal, -T.Space.s4)
     }
 }
 
@@ -164,17 +205,32 @@ struct TripsScreen: View {
         }
     }
 
-    /// 有其他排好的才畫。點一下切到那一趟，現在這趟原樣留著（可以復原）
+    /// 把其他排好的某一趟收起來，不用先切過去。跟這趟的設定最下面那一列同一套（RadishCore/TripActions.swift 的 archiveShelved）：
+    /// 有去過的站收進去過的地方，一站都沒去過留在這裡、寫「收起來了」。可以復原，提示條講收到哪
+    private func archive(_ id: String) {
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            return archiveShelved(&d, id)
+        }
+    }
+
+    /// 有其他排好的才畫。點一下切到那一趟，現在這趟原樣留著（可以復原）。
+    /// 還沒收起來的右邊有「收起來」：原本只有切過去、進這趟的設定才收得掉（2026-12-25 新手走查）
     private var shelfSection: some View {
         TripsGroup("其他排好的") {
             ForEach(store.s.shelf, id: \.id) { (x: Shelved) in
+                let shelfId: String = x.id
+                let closed: Bool = x.shut == true
+                // 已經收起來的不用再收一次，那一顆不放
+                let onArchive: (() -> Void)? = closed ? nil : { archive(shelfId) }
                 TripRow(
                     title: tripTitle(x.trip),
                     // 收起來的不去了，不寫還有幾天
                     meta: "\(range(x.trip.start, x.trip.days))・"
-                        + (x.shut == true ? "收起來了" : when(x.trip, x.debugDay)),
+                        + (closed ? "收起來了" : when(x.trip, x.debugDay)),
                     cover: x.trip.cover,
-                    testId: "trip-card-\(x.id)"
+                    testId: "trip-card-\(x.id)",
+                    archiveId: "trip-archive-\(x.id)",
+                    onArchive: onArchive
                 ) {
                     let id: String = x.id
                     store.act(undoable: true) { (d: inout AppState) -> String? in

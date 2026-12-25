@@ -1,7 +1,8 @@
 // 一站（S06，線框 .uiux/03-線框/線框/A5-Stop）：推進頁。
 // 2026-12-24（介面重新規劃片 7，.uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 Stop）：還沒去的站收成一屏，五塊：
 // 標題（名字、當地名稱、第幾天哪個時段哪一帶）→ 要先訂的卡（有才有；排在今天的站，這個位置先放「今天這站」：
-// 怎麼來、給司機看、找路、去過了拔起來）→ 三列（開放、建議停留、怎麼去）→ 兩顆並排（換一個、移到別天）
+// 怎麼來、給司機看、找路、去過了拔起來、記一筆）→ 三列（開放、建議停留、怎麼去）→ 不是今天的站，給司機看和找路接在這裡
+// （2026-12-25 新手走查：原本收在第二層，臨時想先去的人找不到）→ 兩顆並排（換一個、移到別天）
 // → 一列推進第二層（Screens/StopMoreScreen.swift：記一筆、照片、來源、你貼的連結、小提醒、其他地圖、全年的開放、訂之前要知道的）。
 // 出狀況的修法（FixBlock）留在標題下面。
 // 右上角「⋯」打開改這一站（Sheets/StopMenuSheet.swift，跟這趟站列右邊那顆同一張）：鎖住、這站不去都在那裡，這一頁自己不再放。
@@ -327,8 +328,8 @@ private struct StopPage: View {
 
     /// 還沒去：收成一屏，每塊隔 12（外框是每塊隔 24，所以自己包一欄）。
     /// 出狀況的修法最先；排在今天的接著放「今天這站」（交通、找路、拔起來，第一屏就按得到）；
-    /// 再來要先訂的卡、三列、兩顆並排、推進第二層的那一列。
-    /// 須知、照片、花的、來源、其他地圖、不是今天的站的找路兩顆都在第二層
+    /// 再來要先訂的卡、三列、找路兩顆（不是今天的站）、兩顆並排、推進第二層的那一列。
+    /// 須知、照片、花的、來源、其他地圖都在第二層
     private func keptContent(_ fix: StopFix?) -> some View {
         // 今天這塊只有旅途中的今天才有（today 看的就是旅途中第幾天）
         let todayBlock: Bool = today
@@ -353,6 +354,11 @@ private struct StopPage: View {
             // 一頁只留一顆實心主鈕：上面有拔起來、修法的時候，打開訂票頁退成次要樣子
             StopBookCard(it: it, shut: shut, visit: visit, primary: !todayBlock && fix == nil)
             StopBriefCard(trip: trip, found: found, shut: shut, visit: visit, withWay: !todayBlock)
+            // 不是今天的站也會臨時想先去：給司機看、找路接在「怎麼去」下面，不用進第二層找。
+            // 排在今天的站這兩顆在上面「今天這站」那一塊，這裡不再放一次
+            if !todayBlock && (!it.kr.isEmpty || (it.lat != nil && it.lng != nil)) {
+                StopRouteButtons(it: it, onDriver: { driver = true })
+            }
             // 有位置、只是韓文地址沒查到的站（自己加、Apple 地圖查的）不算「不知道在哪」
             if it.kr.isEmpty && (it.lat == nil || it.lng == nil) {
                 StopNoPlace(it: it)

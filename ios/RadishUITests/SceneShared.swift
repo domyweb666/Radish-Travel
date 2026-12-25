@@ -335,7 +335,7 @@ extension SceneUITestCase {
 
     /// 這趟分頁：點第 2 天，進景福宮那一站（stop-row-p0）的一站頁。不開 app，場景自己先開（checked）。
     /// 2026-12-24（介面重新規劃片 7）起認「進到一站頁了」用 stop-title（標題下面那幾行，去沒去過都有）：
-    /// 原本認的給司機看（stop-show），還沒去、不是今天的站搬到第二層了
+    /// 原本認的給司機看（stop-show）去過的站不在同一個位置，認標題最穩
     func openPalace(file: StaticString = #filePath, line: UInt = #line) {
         tapId("day-tab-2", file: file, line: line)
         pause()
@@ -348,7 +348,7 @@ extension SceneUITestCase {
 
     /// 一站頁第一屏最下面那一列（stop-detail「記一筆、照片、來源」）：點進第二層，等站名那一行（stop-detail-name）出來。
     /// 還沒去的站才有這一列，在這趟裡的記一筆、照片、來源、你貼的連結、小提醒、其他地圖、全年的開放、訂之前要知道的都在第二層；
-    /// 不是今天的站，給司機看和找路也在第二層。去過的站、不在這趟裡的地方那些還在同一頁，不用叫這個。
+    /// 給司機看和找路 2026-12-25 起都在第一屏，第二層沒有。去過的站、不在這趟裡的地方那些還在同一頁，不用叫這個。
     /// 回第一屏用 goBack()
     func openStopDetail(file: StaticString = #filePath, line: UInt = #line) {
         tapId("stop-detail", file: file, line: line)

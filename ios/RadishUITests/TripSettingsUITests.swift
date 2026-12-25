@@ -78,7 +78,7 @@ final class TripSettingsUITests: SceneUITestCase {
         let rows: [(id: String, title: String, inside: [String], outside: [String])] = [
             (id: "set-row-look", title: "名字和封面", inside: [], outside: ["trip-range", "people-2", "tweak-easy"]),
             (
-                id: "set-row-dates", title: "日期", inside: ["trip-range", "settings-ends-where"],
+                id: "set-row-dates", title: "日期和天數", inside: ["trip-range", "settings-ends-where"],
                 outside: ["arrive-am", "people-2", "tweak-easy"]
             ),
             (

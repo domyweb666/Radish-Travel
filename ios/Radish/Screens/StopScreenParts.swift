@@ -209,7 +209,7 @@ struct StopWayRow: View {
     }
 }
 
-/// 排在今天、還沒拔的站，最上面那一行下面先放這一塊：一行交通、給司機看、用 Naver 找路、去過了拔起來；
+/// 排在今天、還沒拔的站，最上面那一行下面先放這一塊：一行交通、給司機看、用 Naver 找路、去過了拔起來、記一筆；
 /// 吃的站有設過敏多一顆過敏告知卡。從下一站卡點進來，第一屏就按得到。
 /// 上面有修法那一塊（今天不開、這個時段不開）時，拔起來退成次要樣子，跟下一站卡同一條規則（多米 2026-12-09 決定 1）
 struct StopTodayBlock: View {
@@ -221,6 +221,9 @@ struct StopTodayBlock: View {
     let onDriver: () -> Void
     let onAllergy: () -> Void
     let onPull: () -> Void
+
+    /// 記一筆那一張開著
+    @State private var spend: Bool = false
 
     var body: some View {
         let it: Stop = found.it
@@ -240,7 +243,14 @@ struct StopTodayBlock: View {
                 "去過了，拔起來", variant: fixed ? .secondary : .primary, fullWidth: true, haptic: false, action: onPull
             )
             .accessibilityIdentifier("stop-pull")
+            // 人在這一站的時候最常記花的，不用進第二層找（2026-12-25 新手走查）。開的是第二層那一列同一張，能復原。
+            // 排在拔起來下面：拔起來照舊不用捲就按得到
+            DomyButton("記一筆", variant: .secondary, size: .compact, fullWidth: true) {
+                spend = true
+            }
+            .accessibilityIdentifier("stop-today-spend")
         }
+        .modifier(StopSpendSheet(open: $spend, id: it.id, it: it, trip: trip, day: found.s.day))
     }
 }
 
@@ -471,7 +481,7 @@ struct StopVisitBlock: View {
 
 /// 有韓文名：韓文名大字，下面給司機看、用 Naver 找路。沒有韓文名（挑一間、自己加的）就講清楚為什麼沒有，也不出現給司機看。
 /// 去過的站、不在這趟裡的地方用這張；還沒去的站當地名稱寫在標題下面，找路兩顆（StopRouteButtons）
-/// 排在今天的放「今天這站」、其他天的放第二層
+/// 排在今天的放「今天這站」、其他天的接在第一屏「怎麼去」下面
 struct StopPlaceCard: View {
     @Environment(AppStore.self) private var store
     let it: Stop
@@ -729,7 +739,7 @@ struct StopActionPair: View {
 
     private var moveButton: some View {
         DomyButton(
-            "移到別天", variant: .secondary, size: .compact, fullWidth: true, label: "移到別天或別的時段"
+            "移到別天", variant: .secondary, size: .compact, fullWidth: true, label: "移到別天、換順序"
         ) {
             sheets.open(.move(id: id))
         }

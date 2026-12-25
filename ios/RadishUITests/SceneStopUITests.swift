@@ -4,8 +4,9 @@ import XCTest
 /// 2026-12-15 從 SceneUITests.swift 拆出來。找、捲、點在 SceneShared.swift。
 /// 下一站卡只放今日（多米 2026-12-15 決定 2）：從下一站卡點進一站（next-detail）的，都先 openTab("today")。
 /// P4 補兩條：今天的站第一屏就按得到拔起來（test60）、今天的站出狀況時修法是主鈕（test61）
-/// 2026-12-24（介面重新規劃片 7）：還沒去的站收成一屏，來源、給司機看（不是今天的站）、全年的開放、訂之前要知道的
-/// 搬到第二層，要先 openStopDetail()。新版面自己的測試在 SceneStopOnePageUITests
+/// 2026-12-24（介面重新規劃片 7）：還沒去的站收成一屏，來源、全年的開放、訂之前要知道的
+/// 搬到第二層，要先 openStopDetail()。新版面自己的測試在 SceneStopOnePageUITests。
+/// 2026-12-25：給司機看、找路不分是不是今天都在第一屏
 final class SceneStopUITests: SceneUITestCase {
     /* ---------- 旅途中 ---------- */
 
@@ -75,7 +76,7 @@ final class SceneStopUITests: SceneUITestCase {
         // 第一屏的開放那一列現在是一列合成的元素，字在它自己的 label
         let open: String = see("stop-open").label
         XCTAssertTrue(open.contains("開放"), "開放那一列沒有寫開放：\(open)")
-        // 來源、給司機看在第二層（2026-12-24 片 7）
+        // 來源在第二層（2026-12-24 片 7）；給司機看 2026-12-25 起在第一屏
         XCTAssertFalse(isThere("stop-source"), "還沒去的站，來源不該還在第一屏")
         openStopDetail()
         see("stop-open-all")
@@ -86,6 +87,8 @@ final class SceneStopUITests: SceneUITestCase {
         shot("核對過的一站-來源")
         tapButton("關閉")
         pause()
+        goBack()
+        see("stop-title")
         tapId("stop-show")
         see("driver-close")
         pause()
@@ -136,9 +139,11 @@ final class SceneStopUITests: SceneUITestCase {
             drag(0.55, 0.15)
             shot("深色大字-一站-往下捲\(index)")
         }
-        // 不是今天的站，給司機看在第二層
         openStopDetail()
         shot("深色大字-一站-第二層")
+        // 不是今天的站，給司機看也在第一屏（2026-12-25）
+        goBack()
+        see("stop-title")
         tapId("stop-show")
         see("driver-close")
         pause()
@@ -201,12 +206,14 @@ final class SceneStopUITests: SceneUITestCase {
         let open: String = see("stop-open").label
         XCTAssertTrue(open.contains("還沒查到"), "沒有核對資料，開放那一列要講還沒查到：\(open)")
         XCTAssertFalse(open.contains("自己查"), "卡上講過要自己查，開放那一列不再講一次：\(open)")
+        // 給司機看在第一屏（2026-12-25）
+        bring("stop-show")
+        shot("沒有核對資料的要先訂-給司機看那一顆")
         // 來源、全年的開放、訂之前要知道的在第二層，沒有核對資料就都不出現
         openStopDetail()
         for id in ["stop-source", "stop-open-all", "stop-book-detail"] {
             XCTAssertFalse(isThere(id), "沒有核對資料，不該出現 \(id)")
         }
-        bring("stop-show")
         shot("沒有核對資料的要先訂-第二層")
     }
 }

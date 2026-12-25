@@ -151,6 +151,37 @@ func archiveTrip(_ d: inout AppState) -> String? {
     return "這趟收進「我」的去過的地方了，去過的 \(items.count) 站、花費、沒去的站都在裡面。"
 }
 
+/// 把「其他排好的」裡的一趟收起來，不用先切過去（我的旅行那一頁每列的「收起來」）。跟 archiveTrip 同一套：
+/// 有去過的站：收進「去過的旅行」，花費、匯率、沒去的站、對話一起留著。
+/// 一站都沒去過：留在其他排好的，標成收起來了，不再提醒訂位；點它打開就又算在排。
+/// 找不到那一趟、已經收起來的回 nil，什麼都不動。現在這趟不受影響
+@discardableResult
+func archiveShelved(_ d: inout AppState, _ id: String) -> String? {
+    let found: Int? = d.shelf.firstIndex { (x: Shelved) -> Bool in x.id == id }
+    guard let i = found else { return nil }
+    let x: Shelved = d.shelf[i]
+    let name: String = tripTitle(x.trip)
+    let items: [BasketItem] = visitedOf(x.trip)
+    if items.isEmpty {
+        if x.shut == true { return nil }
+        d.shelf[i].shut = true
+        return "「\(name)」收起來了，在「我」的我的旅行裡。"
+    }
+    var basket: Basket = Basket(
+        id: newId("b"),
+        title: "\(name)・\(fmtDay(x.trip.start))出發",
+        cover: x.trip.cover,
+        items: items,
+        start: x.trip.start,
+        days: x.trip.days
+    )
+    basket.trip = keptTrip(x.trip)
+    basket.chat = x.chat.isEmpty ? nil : x.chat
+    d.baskets.insert(basket, at: 0)
+    d.shelf.remove(at: i)
+    return "「\(name)」收進「我」的去過的地方了，去過的 \(items.count) 站、花費、沒去的站都在裡面。"
+}
+
 /// 收進去過的旅行的那一趟裡，當時沒去的站，照行程順序。舊檔沒有留就是空的
 func basketLeft(_ b: Basket) -> [Found] {
     guard let trip = b.trip else { return [] }
@@ -788,12 +819,18 @@ struct UndoSnap: Sendable {
     var nextWas: NextTimeWas? = nil
 }
 
-/// 這一步有沒有換掉現在這趟，或動到其他排好的。兩份都要先補好代號（syncAIUsed）
+/// 這一步有沒有換掉現在這趟，或動到其他排好的。兩份都要先補好代號（syncAIUsed）。
+/// 其他排好的某一趟標成收起來了（archiveShelved）也算：代號沒變，但復原要照換趟那一條把其他排好的整份還原，那個記號才退得掉
 func tripSwapped(_ before: AppState, _ after: AppState) -> Bool {
     if before.trip?.id != after.trip?.id { return true }
-    let a: [String] = before.shelf.map { (x: Shelved) -> String in x.id }
-    let b: [String] = after.shelf.map { (x: Shelved) -> String in x.id }
+    let a: [String] = before.shelf.map { (x: Shelved) -> String in shelfKey(x) }
+    let b: [String] = after.shelf.map { (x: Shelved) -> String in shelfKey(x) }
     return a != b
+}
+
+/// tripSwapped 比其他排好的用的：代號，加上有沒有標成收起來了
+private func shelfKey(_ x: Shelved) -> String {
+    return x.shut == true ? x.id + "|shut" : x.id
 }
 
 func undoSnap(_ prev: AppState, swap: Bool, mark: String? = nil) -> UndoSnap {

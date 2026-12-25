@@ -336,9 +336,9 @@ final class AnyCityUITests: SceneUITestCase {
         see("apple-route")
         XCTAssertFalse(isThere("stop-naver"), "東京不用 Naver 找路")
         scan("一站頁", drags: 2)
-        // 片 7：第二層也有找路，一樣是 Apple 地圖，也不該有首爾才有的字
+        // 第二層不再放找路（2026-12-25 起都在第一屏），也不該有首爾才有的字
         openStopDetail()
-        see("apple-route")
+        XCTAssertFalse(isThere("apple-route"), "找路在第一屏，第二層不再放一次")
         XCTAssertFalse(isThere("stop-naver"), "東京不用 Naver 找路（第二層）")
         scan("一站頁-第二層", drags: 1)
     }
@@ -520,10 +520,10 @@ final class AnyCityUITests: SceneUITestCase {
         toTop()
         tapId(stopRows("淺草寺").firstMatch.identifier)
         see("stop-title")
-        scan("\(title)-一站頁", drags: 1)
-        // 片 7：還沒出發，不是今天的站，找路在第二層
-        openStopDetail()
+        // 還沒出發，不是今天的站，找路也在第一屏（2026-12-25）
         see("apple-route")
+        scan("\(title)-一站頁", drags: 1)
+        openStopDetail()
         scan("\(title)-一站頁-第二層")
         openPrep()
         scan("\(title)-準備")

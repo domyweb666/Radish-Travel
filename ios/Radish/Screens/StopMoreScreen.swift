@@ -1,7 +1,7 @@
 // 一站頁的第二層（介面重新規劃片 7，.uiux/13-介面重新規劃-2026-12-23/實作分工.md）：推進頁。
 // 從一站頁第一屏最下面那一列「記一筆、照片、來源」進來：nav.push(.stopMore(id:))。
 // 第一屏收成一屏之後，還沒去的站不是當下要按的東西都搬到這裡：在這裡花的（記一筆）、照片、來源、你貼的連結、
-// 小提醒（須知、預估花費、出口電梯排隊、過敏）、其他地圖（給司機看、找路、用別的地圖開）、全年的開放時間、訂之前要知道的。
+// 小提醒（須知、預估花費、出口電梯排隊、過敏）、其他地圖（用別的地圖開；給司機看、找路 2026-12-25 搬回第一屏）、全年的開放時間、訂之前要知道的。
 // 每一塊都是原本一站頁上的同一個元件，動作照舊走 store.act(undoable: true)；沒資料的塊不畫。
 import SwiftUI
 
@@ -43,7 +43,6 @@ private struct StopMorePage: View {
     let found: Found
 
     @State private var allergy: Bool = false
-    @State private var driver: Bool = false
 
     private var it: Stop { found.it }
 
@@ -55,11 +54,6 @@ private struct StopMorePage: View {
     /// 去這一站的那天，YYYY-MM-DD
     private var visit: String {
         addDays(trip.start, found.s.day - 1)
-    }
-
-    /// 有韓文名或有位置，找路才用得上。都沒有的站，「查它在哪」在第一屏
-    private var hasPlace: Bool {
-        return !it.kr.isEmpty || (it.lat != nil && it.lng != nil)
     }
 
     var body: some View {
@@ -81,14 +75,8 @@ private struct StopMorePage: View {
             StopAllergyEntry(it: it, trip: trip) {
                 allergy = true
             }
-            if hasPlace {
-                VStack(alignment: .leading, spacing: T.Space.s3) {
-                    StopRouteButtons(it: it) {
-                        driver = true
-                    }
-                    StopOtherMaps(it: it)
-                }
-            }
+            // 給司機看、找路兩顆 2026-12-25 起都在第一屏（今天的站在「今天這站」、其他天的在「怎麼去」下面），這裡只留別的地圖
+            StopOtherMaps(it: it)
             StopYearSection(it: it, shut: shut)
             StopBookDetail(it: it, shut: shut, visit: visit)
         }
@@ -101,9 +89,6 @@ private struct StopMorePage: View {
             .environment(sheets)
             .environment(nav)
             .tint(C.accent)
-        }
-        .fullScreenCover(isPresented: $driver) {
-            DriverView(name: it.n, kr: it.kr, addr: factOf(it.id)?.addr, city: trip.cityNow)
         }
     }
 }

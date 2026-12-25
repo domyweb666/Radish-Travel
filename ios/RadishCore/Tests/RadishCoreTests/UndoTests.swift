@@ -359,6 +359,65 @@ final class UndoTests: XCTestCase {
         XCTAssertEqual(names(remindState(k.s)), ["A", "B"])
     }
 
+    /// 我的旅行那一頁直接收其他排好的某一趟：一站都沒去過就留在原地、不再提醒；現在這趟不動；復原退得掉那個記號
+    func test收其他排好的_一站都沒去過_留在原地不再提醒_復原回來() throws {
+        var k: Desk = desk()
+        let a: Trip = try XCTUnwrap(k.s.trip)
+        let id: String = try XCTUnwrap(k.s.shelf.first?.id)
+        var said: String?
+        k.act(true) { (d: inout AppState) -> Void in
+            said = archiveShelved(&d, id)
+        }
+        XCTAssertEqual(said, "「B」收起來了，在「我」的我的旅行裡。")
+        XCTAssertEqual(k.s.trip, a, "現在這趟不該動")
+        XCTAssertEqual(k.s.chat, [ChatMsg(r: .me, t: "A 的話")])
+        XCTAssertEqual(k.s.baskets, [])
+        XCTAssertEqual(k.s.shelf.count, 1)
+        XCTAssertEqual(k.s.shelf.first?.id, id)
+        XCTAssertEqual(k.s.shelf.first?.shut, true)
+        XCTAssertEqual(names(remindState(k.s)), ["A"])
+        // 已經收起來的再收一次：什麼都不動
+        XCTAssertNil(archiveShelved(&k.s, id))
+        XCTAssertNil(archiveShelved(&k.s, "沒有這趟"))
+
+        k.undo()
+        XCTAssertEqual(k.s.trip, a)
+        XCTAssertEqual(k.s.chat, [ChatMsg(r: .me, t: "A 的話")])
+        XCTAssertEqual(k.s.checks["b_a1"], true)
+        XCTAssertEqual(k.s.shelf.count, 1)
+        XCTAssertNil(k.s.shelf.first?.shut)
+        XCTAssertEqual(k.s.shelf.first?.chat, [ChatMsg(r: .me, t: "B 的話")])
+        XCTAssertEqual(names(remindState(k.s)), ["A", "B"])
+    }
+
+    /// 其他排好的那一趟有去過的站：收進去過的旅行，對話跟著；復原回到其他排好的
+    func test收其他排好的_有去過的_收進去過的旅行_復原回來() throws {
+        var k: Desk = desk()
+        let a: Trip = try XCTUnwrap(k.s.trip)
+        let id: String = try XCTUnwrap(k.s.shelf.first?.id)
+        try pull(&k.s.shelf[0].trip, "湯很清")
+        let b: Trip = k.s.shelf[0].trip
+        var said: String?
+        k.act(true) { (d: inout AppState) -> Void in
+            said = archiveShelved(&d, id)
+        }
+        XCTAssertEqual(said, "「B」收進「我」的去過的地方了，去過的 1 站、花費、沒去的站都在裡面。")
+        XCTAssertEqual(k.s.trip, a, "現在這趟不該動")
+        XCTAssertEqual(k.s.shelf, [])
+        let basket: Basket = try XCTUnwrap(k.s.baskets.first)
+        XCTAssertEqual(basket.items.count, 1)
+        XCTAssertEqual(basket.items.first?.say, "湯很清")
+        XCTAssertEqual(basket.chat, [ChatMsg(r: .me, t: "B 的話")])
+        XCTAssertEqual(basketLeft(basket).count, allItems(b).count - 1)
+
+        k.undo()
+        XCTAssertEqual(k.s.trip, a)
+        XCTAssertEqual(k.s.baskets, [])
+        XCTAssertEqual(k.s.shelf.count, 1)
+        XCTAssertEqual(k.s.shelf.first?.trip, b)
+        XCTAssertEqual(k.s.shelf.first?.chat, [ChatMsg(r: .me, t: "B 的話")])
+    }
+
     func test收起來_有去過的_花費_匯率_機票_沒去的站_對話都留著_存檔讀得回來() throws {
         var k: Desk = desk()
         var a: Trip = try XCTUnwrap(k.s.trip)

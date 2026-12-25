@@ -78,21 +78,18 @@ final class StopMenuUITests: SceneUITestCase {
         pause()
     }
 
-    /// 訂的時間半頁：把框裡的字換成 text，按鍵盤的完成送出（跟「存起來」同一步，鍵盤出來時那一顆常被蓋住）
-    private func submitTime(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
-        let field: XCUIElement = app.textFields.matching(named("幾點")).firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 8), "訂的時間半頁沒有輸入框", file: file, line: line)
-        // 第一次開會自己叫鍵盤；按過完成之後鍵盤收了，要再點一次框
-        let keyboard: XCUIElement = app.keyboards.firstMatch
-        if !keyboard.waitForExistence(timeout: 4) {
-            field.tap()
-        }
-        XCTAssertTrue(keyboard.waitForExistence(timeout: 8), "訂的時間半頁，鍵盤沒有出來", file: file, line: line)
+    /// 訂的時間那一頁的兩個輪：第一個幾點、第二個幾分（24 小時制，沒有上午下午那一輪）
+    private func timeWheel(_ at: Int, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let wheel: XCUIElement = app.pickerWheels.element(boundBy: at)
+        XCTAssertTrue(wheel.waitForExistence(timeout: 8), "訂的時間沒有第 \(at + 1) 個輪", file: file, line: line)
+        return wheel
+    }
+
+    /// 訂的時間那一頁：把滾輪轉到 hour 點 minute 分（都照輪上寫的字給，例 "18"、"30"）
+    private func spinTime(_ hour: String, _ minute: String, file: StaticString = #filePath, line: UInt = #line) {
+        timeWheel(0, file: file, line: line).adjust(toPickerWheelValue: hour)
+        timeWheel(1, file: file, line: line).adjust(toPickerWheelValue: minute)
         pause()
-        // 空的時候 value 可能是提示字，多刪幾下沒關係
-        let old: Int = (field.value as? String)?.count ?? 0
-        let erase: String = String(repeating: XCUIKeyboardKey.delete.rawValue, count: old)
-        field.typeText(erase + text + "\n")
     }
 
     /* ---------- 四件事各走一次 ---------- */
@@ -199,8 +196,8 @@ final class StopMenuUITests: SceneUITestCase {
 
     /* ---------- 要先訂的站 ---------- */
 
-    /// 標訂好了、記時間：看不懂的時間講怎麼打、不關；存了列上寫「訂好了 18:30」。復原一次退一步
-    func test06訂好了記時間_打錯再改() {
+    /// 標訂好了、記時間：用滾輪選，存了列上寫「訂好了 18:30」；再開，滾輪停在記的那個時間。復原一次退一步
+    func test06訂好了記時間_滾輪選時間() {
         openDayTwo("book")
         // 先鎖一站，最後那張圖同時看得到鎖住和訂好了帶時間
         lockFromRow("p0")
@@ -219,18 +216,27 @@ final class StopMenuUITests: SceneUITestCase {
 
         openNext("stop-menu-book", "book-time-save")
         pause()
-        shot("訂的時間-空的")
-        // 用數字的錯法：鍵盤一開就是數字那一面
-        submitTime("99:99")
-        seeText("看不懂這個時間")
-        XCTAssertTrue(byId("book-time-save").exists, "看不懂的時間，半頁不該收掉")
-        shot("訂的時間-看不懂")
-        submitTime("1830")
-        waitGone("book-time-save", "打了 1830 按完成，訂的時間半頁沒有收掉")
+        seeText("這是你自己記的時間，不會改動行程順序。")
+        XCTAssertFalse(isThere("book-time-clear"), "還沒記過時間，不該有不記時間那一顆")
+        shot("訂的時間-滾輪")
+        spinTime("18", "30")
+        shot("訂的時間-選了1830")
+        tapId("book-time-save", inSheet: true)
+        waitGone("book-time-save", "選了 18:30 按存起來，訂的時間那一頁沒有收掉")
         waitRow("p6", has: "訂好了 18:30")
         waitRow("p6", has: "要先訂", false)
         bring("stop-row-p6")
         shot("改這一站-這趟一天有鎖住和訂好了")
+
+        // 再開：滾輪停在記的 18:30，記過了才有「不記時間」。關掉不算改，復原的步數不變
+        openRowMenu("p6")
+        openNext("stop-menu-book", "book-time-save")
+        let hour: String = (timeWheel(0).value as? String) ?? ""
+        let minute: String = (timeWheel(1).value as? String) ?? ""
+        XCTAssertTrue(hour.contains("18"), "記了 18:30 再開，幾點那一輪沒有停在 18：\(hour)")
+        XCTAssertTrue(minute.contains("30"), "記了 18:30 再開，幾分那一輪沒有停在 30：\(minute)")
+        see("book-time-clear")
+        closeSheetAndWait()
 
         undoFromTitle()
         waitRow("p6", has: "18:30", false)

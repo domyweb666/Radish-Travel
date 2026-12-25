@@ -3,7 +3,9 @@ import XCTest
 /// 場景測試：一站頁收成一屏（2026-12-24 介面重新規劃片 7，Screens/StopScreen.swift、StopMoreScreen.swift）。
 /// 還沒去的站第一屏五塊：標題（stop-title）、要先訂的卡（stop-book）、三列（stop-open、stop-stay、stop-leg）、
 /// 兩顆並排（stop-swap、stop-move）、進第二層的那一列（stop-detail）。右上角「⋯」（stop-menu-open）開改這一站。
-/// 第二層：記一筆、照片、來源、給司機看和找路、其他地圖、全年的開放、訂之前要知道的。
+/// 2026-12-25：給司機看和找路（stop-show、stop-naver）不分是不是今天都在第一屏，其他天的接在「怎麼去」下面；
+/// 今天的站「今天這站」那張卡多一顆記一筆（stop-today-spend）。
+/// 第二層：記一筆、照片、來源、其他地圖、全年的開放、訂之前要知道的。
 /// 找、捲、點在 SceneShared.swift（openStopDetail、openStopMenu、closeSheetAndWait）。
 /// 多半用場景 checked：第 2 天上午景福宮（p0，不用先訂）、下午昌德宮與後苑（p6，要先訂、有訂票頁）
 final class SceneStopOnePageUITests: SceneUITestCase {
@@ -50,13 +52,13 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         mustHave(
             [
                 "stop-book", "stop-checked", "stop-book-open", "stop-book-time", "stop-open", "stop-stay", "stop-leg",
-                "stop-swap", "stop-move", "stop-detail", "stop-menu-open",
+                "stop-show", "stop-naver", "stop-swap", "stop-move", "stop-detail", "stop-menu-open",
             ], "要先訂的站第一屏")
-        // 鎖住、這站不去搬到右上角；找路、來源、花的、照片搬到第二層；還沒出發沒有拔起來
+        // 鎖住、這站不去搬到右上角；來源、花的、照片搬到第二層；還沒出發沒有拔起來；不是今天的站沒有卡上的記一筆
         mustLack(
             [
-                "stop-lock", "stop-remove", "stop-open-year", "stop-book-opened", "stop-book-more", "stop-show",
-                "stop-naver", "stop-source", "stop-spend-open", "stop-add-photo", "stop-pull",
+                "stop-lock", "stop-remove", "stop-open-year", "stop-book-opened", "stop-book-more",
+                "stop-source", "stop-spend-open", "stop-add-photo", "stop-pull", "stop-today-spend",
             ], "要先訂的站第一屏")
         XCTAssertEqual(byId("stop-book-time").label, "訂好了，填時間")
         XCTAssertTrue(byId("stop-move").label.contains("移到別天"), "移動那顆要寫移到別天：\(byId("stop-move").label)")
@@ -87,28 +89,24 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         see("stop-title")
     }
 
-    /// 卡上的「訂好了，填時間」：先標訂好，再打時間；卡的標題換成「訂好了 18:30」。按復原時間退掉
+    /// 卡上的「訂好了，填時間」：先標訂好，再用滾輪選時間；卡的標題換成「訂好了 18:30」。按復原時間退掉
     func test71要先訂的站_訂好了填時間再復原() {
         openGarden()
         tapId("stop-book-time")
         // 還沒標訂好：半頁先給「標成訂好了」，標了同一張接著填時間
         tapId("book-time-mark", inSheet: true)
         see("book-time-save")
-        let field: XCUIElement = app.textFields.matching(named("幾點")).firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 8), "訂的時間半頁沒有輸入框")
-        let keyboard: XCUIElement = app.keyboards.firstMatch
-        // 輸入框一出來就在打字；慢的機器沒有自己跳出來就點一下
-        if !keyboard.waitForExistence(timeout: 4) {
-            field.tap()
-        }
-        XCTAssertTrue(keyboard.waitForExistence(timeout: 8), "訂的時間半頁，鍵盤沒有出來")
+        // 時間用系統的滾輪選（24 小時制）：第一個輪幾點、第二個輪幾分，不用打字
+        let hour: XCUIElement = app.pickerWheels.element(boundBy: 0)
+        XCTAssertTrue(hour.waitForExistence(timeout: 8), "訂的時間沒有時間滾輪")
         pause()
         shot("一站-訂的時間")
-        // 按鍵盤的完成送出，跟按「存起來」是同一步（BookTimeSheet 的 onSubmit）。
-        // 不去點「存起來」：半頁只有半高，鍵盤出來時那一顆常被蓋住，捲的起點會落在鍵盤上
-        field.typeText("18:30\n")
+        hour.adjust(toPickerWheelValue: "18")
+        app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "30")
+        pause()
+        tapId("book-time-save", inSheet: true)
         let closed: Bool = waitUntil(timeout: 10) { !self.isThere("book-time-save") }
-        XCTAssertTrue(closed, "打了時間按完成，訂的時間半頁沒有收掉")
+        XCTAssertTrue(closed, "選了時間按存起來，訂的時間那一頁沒有收掉")
         let title: XCUIElement = see("stop-book-title")
         let saved: Bool = waitUntil(timeout: 8) { title.label == "訂好了 18:30" }
         XCTAssertTrue(saved, "存了時間，卡的標題沒有寫訂好了 18:30：\(title.label)")
@@ -125,7 +123,7 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         shot("一站-訂好了-時間復原之後")
     }
 
-    /// 第二層：記一筆、照片、來源、找路、全年的開放、訂之前要知道的都在；返回回到第一屏
+    /// 第二層：記一筆、照片、來源、其他地圖、全年的開放、訂之前要知道的都在；返回回到第一屏
     func test72要先訂的站_第二層() {
         openGarden()
         openStopDetail()
@@ -138,7 +136,7 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         XCTAssertTrue(titled, "第二層的大標題要跟第一屏那一列同一句")
         mustHave(
             [
-                "stop-spend-open", "stop-add-photo", "stop-source", "stop-show", "stop-naver", "stop-other-maps",
+                "stop-spend-open", "stop-add-photo", "stop-source", "stop-other-maps",
                 "stop-open-all", "stop-book-detail",
             ], "要先訂的站第二層")
         // 這一頁沒有別的地方講核對到哪天，來源那一列要連日期一起寫（跟一站頁同一種寫法）
@@ -146,8 +144,8 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         let dated: Bool = source.range(
             of: "(看過官方頁|二手資料) [0-9]{4}/[0-9]{1,2}/[0-9]{1,2}", options: .regularExpression) != nil
         XCTAssertTrue(dated, "來源那一列沒有寫哪天看的：\(source)")
-        // 打開訂票頁只在第一屏那張卡上
-        mustLack(["stop-book-open", "stop-detail"], "要先訂的站第二層")
+        // 打開訂票頁只在第一屏那張卡上；給司機看、找路 2026-12-25 起在第一屏，這裡不再放一次
+        mustLack(["stop-book-open", "stop-detail", "stop-show", "stop-naver"], "要先訂的站第二層")
         for index in 1...2 {
             drag(0.66, 0.25)
             pause(0.5)
@@ -205,7 +203,7 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         XCTAssertTrue(fits, "不用先訂的站，第一屏要不用捲就看到最下面那一列：下緣在 \(moreBottom)")
     }
 
-    /// 排在今天的站：「今天這站」那一塊在第一屏（交通、找路、拔起來），交通和拔起來都只出現一次；第二層也還有找路
+    /// 排在今天的站：「今天這站」那一塊在第一屏（交通、找路、拔起來、記一筆），交通、找路和拔起來都只出現一次；第二層不再放找路
     func test75今天的站() {
         openScene("trip")
         openTab("today")
@@ -213,11 +211,16 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         see("stop-title")
         pause()
         shot("一站-今天")
-        mustHave(["stop-pull", "stop-show", "stop-naver", "stop-move", "stop-detail", "stop-menu-open"], "今天的站第一屏")
+        mustHave(
+            ["stop-pull", "stop-show", "stop-naver", "stop-today-spend", "stop-move", "stop-detail", "stop-menu-open"],
+            "今天的站第一屏")
         XCTAssertEqual(idQuery("stop-leg").count, 1, "今天的站，交通只在「今天這站」那一塊寫一次")
         XCTAssertEqual(idQuery("stop-pull").count, 1, "今天的站，拔起來只有一顆")
+        XCTAssertEqual(idQuery("stop-show").count, 1, "今天的站，給司機看只有一顆")
+        XCTAssertEqual(idQuery("stop-naver").count, 1, "今天的站，找路只有一顆")
         openStopDetail()
-        mustHave(["stop-spend-open", "stop-add-photo", "stop-show"], "今天的站第二層")
+        mustHave(["stop-spend-open", "stop-add-photo"], "今天的站第二層")
+        mustLack(["stop-show", "stop-naver"], "今天的站第二層")
         shot("一站-今天-第二層")
     }
 
@@ -280,7 +283,7 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         shot("一站-去過-按錯了那一顆")
     }
 
-    /// 東京（沒有整理好資料的城市）：沒有換一個，找路在第二層、用 Apple 地圖
+    /// 東京（沒有整理好資料的城市）：沒有換一個，找路在第一屏、用 Apple 地圖
     func test79東京的站() {
         openScene("tokyo", ["-uitest-places"])
         tapId("day-tab-2")
@@ -291,17 +294,57 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         see("stop-title")
         pause()
         shot("一站-東京")
-        mustLack(["stop-swap", "stop-book", "stop-naver", "apple-route"], "東京的站第一屏")
-        mustHave(["stop-open", "stop-move", "stop-detail", "stop-menu-open"], "東京的站第一屏")
+        mustLack(["stop-swap", "stop-book", "stop-naver"], "東京的站第一屏")
+        mustHave(["stop-open", "apple-route", "stop-move", "stop-detail", "stop-menu-open"], "東京的站第一屏")
         XCTAssertEqual(byId("stop-detail").label, "記一筆、照片")
         openStopMenu()
         XCTAssertFalse(isThere("stop-menu-swap"), "東京沒有別的可以換，改這一站不該有換一個")
         mustHave(["stop-menu-move", "stop-menu-lock", "stop-menu-drop"], "東京的改這一站半頁")
         closeSheetAndWait()
         openStopDetail()
-        see("apple-route")
-        mustLack(["stop-naver", "stop-show", "stop-source"], "東京的站第二層")
+        mustLack(["stop-naver", "stop-show", "stop-source", "apple-route"], "東京的站第二層")
         shot("一站-東京-第二層")
+    }
+
+    /* ---------- 2026-12-25 新手走查：找路不分今天、今天的站卡上記一筆 ---------- */
+
+    /// 不是今天的站（還沒出發，第 2 天的景福宮）：第一屏就有給司機看和找路，接在「怎麼去」下面；按給司機看開得起來
+    func test81不是今天的站_第一屏找路與給司機看() {
+        openScene("checked")
+        openPalace()
+        mustHave(["stop-leg", "stop-show", "stop-naver"], "不是今天的站第一屏")
+        XCTAssertEqual(byId("stop-show").label, "給司機看")
+        XCTAssertEqual(byId("stop-naver").label, "用 Naver 找路")
+        let way: CGRect = byId("stop-leg").frame
+        let show: CGRect = bring("stop-show").frame
+        if placed(way) && placed(show) {
+            XCTAssertGreaterThanOrEqual(show.minY, way.maxY, "給司機看要接在怎麼去下面")
+        }
+        pause()
+        shot("一站-不是今天-第一屏的找路")
+        tapId("stop-show")
+        see("driver-close")
+        pause()
+        shot("一站-不是今天-給司機看")
+    }
+
+    /// 排在今天的站：「今天這站」那張卡上的記一筆，開的是第二層那一列同一張；關掉還在一站頁
+    func test82今天的站_卡上記一筆() {
+        openScene("trip")
+        openTab("today")
+        tapId("next-detail")
+        see("stop-title")
+        XCTAssertEqual(bring("stop-today-spend").label, "記一筆")
+        pause()
+        shot("一站-今天-卡上的記一筆")
+        tapId("stop-today-spend")
+        see("stop-spend-amount")
+        pause()
+        shot("一站-今天-記一筆打開")
+        tapButton("關閉")
+        let closed: Bool = waitUntil(timeout: 8) { !self.isThere("stop-spend-amount") }
+        XCTAssertTrue(closed, "按了關閉，記一筆那一張還在")
+        see("stop-title")
     }
 
     /* ---------- 深色、大字 ---------- */

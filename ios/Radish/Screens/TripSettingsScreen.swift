@@ -1,6 +1,6 @@
 // 這趟的設定（介面重新規劃片 4，.uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 TripSettings）：推進頁，Push.tripSettings。
 // 從這趟右上角那顆進來，取代原本的「更多」半頁。由上到下：
-// 名字和封面、日期、幾點到幾點走、住的地方、幾個人、想怎麼玩（右邊寫現在的值，各開表單自己那一段，Sheets/TripSettingsSheet.swift）；
+// 名字和封面、日期和天數、幾點到幾點走、住的地方、幾個人、想怎麼玩（右邊寫現在的值，各開表單自己那一段，Sheets/TripSettingsSheet.swift）；
 // 傳給旅伴看、貼上別處排好的行程、存一份備份檔；換一趟或開新的一趟；最下面單獨一張「這趟不排了，收起來」。
 // 每一列的動作都是原本更多裡那一列的，可以復原的照舊可以復原。
 // 更多裡其他幾列的新家：復原在這趟標題旁邊（trip-undo）；只動一天的五列在調整這天（Sheets/DaySheet.swift）；
@@ -44,7 +44,7 @@ struct TripSettingsScreen: View {
                 sheets.open(.settings(part: .look))
             }
             .accessibilityIdentifier("set-row-look")
-            SettingsRow("日期", value: datesValue(trip), glued: true) {
+            SettingsRow("日期和天數", value: datesValue(trip), glued: true) {
                 sheets.open(.settings(part: .dates))
             }
             .accessibilityIdentifier("set-row-dates")

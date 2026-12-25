@@ -266,7 +266,7 @@ struct TripDayTabs: View {
     }
 }
 
-/// 一站的列給 VoiceOver 的同名動作「改這一站」：跟右邊那顆「⋯」、長按開的是同一張半頁（Sheets/StopMenuSheet.swift）。
+/// 一站的列給 VoiceOver 的同名動作「改這一站」：跟右邊那顆「改」、長按開的是同一張半頁（Sheets/StopMenuSheet.swift）。
 /// 沒給（去過的站、已經回來）就什麼都不加
 private struct StopRowMore: ViewModifier {
     let onMore: (() -> Void)?
@@ -447,7 +447,7 @@ private struct GlowWatch: View {
 
 /// 去過的站，名稱劃掉、變淡。列上不放蘿蔔。
 /// 最左邊是這一站的圖（自己的照片或場景圖，Components/StopPicture.swift），配不到圖的放種類圖示；
-/// 左下疊號碼小圓（跟地圖同號）。列本身點了進這一站；還能改的站右邊多一顆獨立的「⋯」，
+/// 左下疊號碼小圓（跟地圖同號）。列本身點了進這一站；還能改的站右邊多一顆獨立的小鈕「改」，
 /// 點它或長按這一列都開「改這一站」半頁（介面重新規劃片 2）。不能改的（去過的站、已經回來）右邊照舊是 ›。
 /// 列不用 Button：按鈕上再掛長按，放開時會連點一下的動作一起觸發，所以點和長按各掛一個手勢，按下的灰底自己畫
 struct TripStopRow: View {
@@ -457,8 +457,6 @@ struct TripStopRow: View {
     /// AI 排整趟之後地圖查到哪（vetRun）：還在查的站小標寫「查地圖中」
     @Environment(AppStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
-    /// 右邊「⋯」多大，跟著字級放大（做法同下一站卡右上角那顆）
-    @ScaledMetric(relativeTo: .title3) private var moreSize: CGFloat = IconPaths.tabSize
     let it: Stop
     let slot: Slot
     /// 這天第幾站，跟地圖上的號碼一樣
@@ -483,7 +481,7 @@ struct TripStopRow: View {
     var booked: Bool = false
     /// 訂好的站自己記的時間（例 18:30），接在「訂好了」後面。沒記是 nil。使用者自己打的，只拿來顯示
     var bookAt: String? = nil
-    /// 開「改這一站」半頁：右邊那顆「⋯」和長按。沒給（去過的站、已經回來）就沒有那一顆，長按也不做事
+    /// 開「改這一站」半頁：右邊那顆「改」和長按。沒給（去過的站、已經回來）就沒有那一顆，長按也不做事
     var onMore: (() -> Void)? = nil
     let action: () -> Void
 
@@ -506,7 +504,7 @@ struct TripStopRow: View {
         .padding(.horizontal, -T.Space.s4)
     }
 
-    /// 列本身：點了進這一站，長按開改這一站。識別碼 stop-row-站代號 掛在這裡，不含右邊那顆「⋯」
+    /// 列本身：點了進這一站，長按開改這一站。識別碼 stop-row-站代號 掛在這裡，不含右邊那顆「改」
     private func main(_ part: String) -> some View {
         HStack(spacing: T.Space.s3) {
             lead
@@ -517,8 +515,8 @@ struct TripStopRow: View {
         }
         .padding(.vertical, T.Space.s3)
         .padding(.leading, T.Space.s4)
-        // 右邊有「⋯」時它自己有 44 的點擊範圍，這裡少留一點才不會空一大塊
-        .padding(.trailing, onMore == nil ? T.Space.s4 : T.Space.s1)
+        // 右邊有「改」時，站名跟那一顆之間隔 12，字再長也不會貼上去
+        .padding(.trailing, onMore == nil ? T.Space.s4 : T.Space.s3)
         .background(pressed ? C.surfaceMuted : Color.clear)
         .contentShape(Rectangle())
         // 先掛點、再掛長按：反過來掛的話，在捲動的清單裡長按會擋住捲動
@@ -577,17 +575,16 @@ struct TripStopRow: View {
         }
     }
 
-    /// 右邊那顆「⋯」：獨立的按鈕，點擊範圍 44，VoiceOver 念「改這一站」加站名
+    /// 右邊那顆「改」：獨立的小鈕（DomyButton 小顆，點擊範圍寬高都過 44），VoiceOver 念「改這一站」加站名。
+    /// 原本是沒有字的「⋯」，第一次用的人看不出那裡能刪站、移站（2026-12-25 新手走查）。
+    /// 字跟著系統字級放大，只放到輔助大字第一級：再大下去這一顆會把站名擠成一行兩三個字。
+    /// 寬度不讓：列放不下時是站名那邊換行
     private func moreButton(_ onMore: @escaping () -> Void) -> some View {
-        Button(action: onMore) {
-            LineIcon(IconPaths.more, color: C.textSecondary, size: moreSize)
-                .frame(minWidth: T.Size.touch, minHeight: T.Size.touch)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle())
-        .padding(.trailing, T.Space.s1)
-        .accessibilityLabel("改這一站：\(it.n)")
-        .accessibilityIdentifier("stop-more-\(it.id)")
+        DomyButton("改", variant: .secondary, size: .compact, label: "改這一站：\(it.n)", action: onMore)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.trailing, T.Space.s4)
+            .accessibilityIdentifier("stop-more-\(it.id)")
     }
 
     /// 換進來的站那一圈框。比列小一點，不碰到卡邊、上下的路線和號碼小圓
@@ -1027,7 +1024,7 @@ struct TripDayCard: View {
     }
 
     /// 時段不開和要注意的這一列也照寫：清單自己看得出這站有狀況（改版研究 5-2）。
-    /// 還沒去的站右邊有「⋯」，點它或長按開「改這一站」半頁（換一個、移動、訂好了、鎖住、這站不去都在裡面）；
+    /// 還沒去的站右邊有「改」，點它或長按開「改這一站」半頁（換一個、移動、訂好了、鎖住、這站不去都在裡面）；
     /// 去過的、已經回來的沒有
     private func stopRow(_ it: Stop, _ slot: Slot, _ num: Int?, _ nextId: String?, _ folded: Bool) -> some View {
         let id: String = it.id

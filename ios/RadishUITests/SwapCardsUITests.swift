@@ -1,7 +1,7 @@
 import XCTest
 
 /// 換一個的三張牌（2026-12-24 介面重新規劃片 10，Screens/StopScreenParts.swift 的 StopSwapPane、Components/PlaceCard.swift）。
-/// 從這趟的站列「⋯」進去。點牌只是換選中的，按「換成這張」（stop-swap-confirm）才換；
+/// 從這趟的站列右邊的「改」進去。點牌只是換選中的，按「換成這張」（stop-swap-confirm）才換；
 /// 「都不要，再發三張」（stop-swap-more）照同一個順序往下發，發完照實講（stop-swap-end），不繞回前面。
 /// 場景 lock：第 2 天下午明洞逛街（p10），小站、隔壁帶多，候選有二十幾張。
 /// 這一帶沒有可以換的，按「看別帶的」（stop-swap-else）發別的區的牌（2026-12-25）。
@@ -15,7 +15,7 @@ final class SwapCardsUITests: SceneUITestCase {
 
     /* ---------- 走法 ---------- */
 
-    /// 這趟分頁：按那一列的「⋯」→ 換一個。半頁裡是牌還是一句話，由呼叫的測試自己等
+    /// 這趟分頁：按那一列的「改」→ 換一個。半頁裡是牌還是一句話，由呼叫的測試自己等
     private func openSwap(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
         tapId("stop-more-\(id)", file: file, line: line)
         see("stop-menu-when", file: file, line: line)
