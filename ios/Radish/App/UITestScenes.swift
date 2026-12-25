@@ -404,11 +404,14 @@
             return d
         }
 
-        /// 景福宮和昌德宮都有開的第 2 天，要幾天後出發
+        /// 景福宮和昌德宮都有開的第 2 天，要幾天後出發。
+        /// 國立現代美術館那天也要開：下雨換室內會把景福宮換成它（day-adjust），它休館那天換幾站會不一樣
         private static func palaceFrom() -> Int {
             for n in 10..<70 {
                 let iso: String = addDays(todayISO(), n + 1)
-                if closedWhy("p0", iso) == nil && closedWhy("p6", iso) == nil { return n }
+                if closedWhy("p0", iso) == nil && closedWhy("p6", iso) == nil && closedWhy("p1", iso) == nil {
+                    return n
+                }
             }
             return 10
         }

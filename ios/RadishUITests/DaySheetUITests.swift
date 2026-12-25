@@ -3,7 +3,7 @@ import XCTest
 /// 調整這天半頁（介面重新規劃片 3，2026-12-24）。app 在 Sheets/DaySheet.swift、Components/RainRow.swift、ReplanDayRow.swift。
 /// 六個動作各按一次、每次用標題旁的復原退回；下雨沒得換；訂好的站不拿；東京、回來後、過去的天各少哪幾樣。
 /// 每一種改法的規則在 RadishCore 的 PlanEditsTests、ReplanDayTests、RainSwapTests，換了哪幾站的標記在 FeelUITests。
-/// 進法（openDaySheet、showDay、undoFromTitle）在 SceneShared.swift；場景 day-adjust、day-booked 在 App/UITestScenes+Trip.swift
+/// 進法（openDaySheet、showDay、undoFromTitle）在 SceneShared.swift；場景 day-adjust、day-booked、day-indoor 在 App/UITestScenes+Trip.swift
 final class DaySheetUITests: SceneUITestCase {
     override var shotPrefix: String {
         let last: String = name.components(separatedBy: " ").last ?? name
@@ -105,7 +105,8 @@ final class DaySheetUITests: SceneUITestCase {
             last = box.minY
         }
         XCTAssertTrue(byId("day-light").label.contains("景福宮"), "排輕一點要先講是哪一站：\(byId("day-light").label)")
-        XCTAssertTrue(byId("day-rain").label.contains("會換掉 1 站"), "下雨那一列要先講換幾站：\(byId("day-rain").label)")
+        // 景福宮（露天名單上的）和首爾林（戶外）兩站
+        XCTAssertTrue(byId("day-rain").label.contains("會換掉 2 站"), "下雨那一列要先講換幾站：\(byId("day-rain").label)")
         XCTAssertTrue(
             byId("trip-shuffle").label.contains("鎖住、訂好的站不會動"), byId("trip-shuffle").label)
         pause()
@@ -139,7 +140,8 @@ final class DaySheetUITests: SceneUITestCase {
         pause()
         let dry: [String] = stopIds()
         XCTAssertFalse(dry.contains("stop-row-p25"), "下雨換室內，首爾林還在：\(dry)")
-        XCTAssertTrue(dry.contains("stop-row-p0") && dry.contains("stop-row-p21"), "不在戶外的站不該動：\(dry)")
+        XCTAssertFalse(dry.contains("stop-row-p0"), "下雨換室內，景福宮還在：\(dry)")
+        XCTAssertTrue(dry.contains("stop-row-p21"), "弘大的夜晚不是會換的站，不該動：\(dry)")
         XCTAssertEqual(dry.count, 3, "一站換一站，站數不該變：\(dry)")
         shot("下雨-換好了")
         undoToStart("下雨換室內")
@@ -192,9 +194,9 @@ final class DaySheetUITests: SceneUITestCase {
 
     /* ---------- 做不了的時候 ---------- */
 
-    /// 第 2 天只有景福宮、昌德宮，沒有戶外的站：按了只講原因，半頁留著，不多一步復原
+    /// 第 2 天是美術館、星空圖書館、南大門市場（吃的），沒有下雨會想換掉的站：按了只講原因，半頁留著，不多一步復原
     func test04下雨沒得換_只講原因() {
-        openScene("checked")
+        openScene("day-indoor")
         showDay(2)
         let before: [String] = stopIds()
         openDaySheet(2)

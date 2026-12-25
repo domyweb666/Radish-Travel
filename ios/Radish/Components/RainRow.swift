@@ -1,14 +1,14 @@
 // 「下雨，換成室內的」那一列。day 是要換的那一天。
 // 放在調整這天半頁（Sheets/DaySheet.swift）最上面那張白卡裡，分隔線由外面的 DomySection 畫。
 // 使用者自己按，app 不查天氣。先列出換掉哪幾站，按了才換。
-// 每天都在：那天沒有戶外的站，按了講一句實話，不動行程。
+// 每天都在：那天沒有下雨會想換掉的站（戶外的，和宮殿、老街，RadishCore 的 rainOut），按了講一句實話，不動行程。
 // 別的城市（trip.hasPack 是 false）沒有室內點的資料，不出現。
 // 規則在 RadishCore/RainSwap.swift。
 import SwiftUI
 
-/// 調整這天裡按了下雨那一列，那天沒有戶外的站時講的那一句。多米 2026-12-25 定：只講 app 做了什麼，不判斷那站淋不淋雨（宮殿不算戶外）
+/// 調整這天裡按了下雨那一列，那天沒有下雨會想換掉的站（rainOut）時講的那一句。多米 2026-12-25 定：只講 app 做了什麼，不判斷那站淋不淋雨
 private let RAIN_NO_OUTDOOR: String = "這天沒有我會幫你換的站，行程沒動。"
-/// 那天有戶外的站，但都換不動（rainStops 不拿的那幾種）。不能講成沒有戶外的站
+/// 那天有下雨會想換掉的站（戶外的，或宮殿、老街），但都換不動（rainStops 不拿的那幾種）。不能講成沒有會換的站
 private let RAIN_ALL_HELD: String = "這天戶外的站都換不動（鎖住、訂好、自己加的或已經過了），沒有動。"
 
 struct RainRow: View {
@@ -56,11 +56,11 @@ struct RainRow: View {
         }
     }
 
-    /// 這一天還沒去的站裡有沒有戶外的（吃的不算，跟 rainStops 同一個認法），不管換不換得動
+    /// 這一天還沒去的站裡有沒有下雨會想換掉的（rainOut：戶外的，和宮殿、老街；吃的不算，跟 rainStops 同一個認法），不管換不換得動
     private var anyOutdoor: Bool {
         guard let trip = store.s.trip else { return false }
         return dayStops(trip, day).contains { (x: Found) -> Bool in
-            return outdoor(x.it) && x.it.c != .eat && x.it.status == .kept
+            return rainOut(x.it) && x.it.c != .eat && x.it.status == .kept
         }
     }
 

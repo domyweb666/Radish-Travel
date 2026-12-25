@@ -9,6 +9,12 @@ private let RAIN_INDOOR: Set<String> = [
     "p1", "p13c", "p15a", "p15b", "p27", "p28", "p31", "p35b", "p35c", "p37", "p39", "p41", "p44", "p45",
 ]
 
+/// 整段都在露天走、下雨會想換掉的地方，照地點代號列：景福宮、北村韓屋村、昌德宮與後苑、仁寺洞街（多米 2026-12-25 定）。
+/// 資料包沒有「露天」這一欄，這是人工列的，沒有逐站核對。outdoor()（Prefs.swift）只認公園散步那一類和近郊，
+/// 排行程算天氣也用它，所以宮殿、老街另外列在這裡，不去動它。
+/// 露天商圈（明洞 p10、弘大 p17、聖水洞 p23、狎鷗亭 p32）先不列，等多米定
+private let RAIN_OPEN_AIR: Set<String> = ["p0", "p2", "p6", "p8"]
+
 /// 找不到可以換的時候講的那一句
 let RAIN_NONE: String = "附近沒有合適的室內點，沒有動"
 
@@ -26,13 +32,19 @@ func rainIndoor(_ p: Place) -> Bool {
     return RAIN_INDOOR.contains(p.id) && !outdoor(p)
 }
 
-/// 這一天下雨會想換掉的站：在戶外、還沒去、時段還沒過。
+/// 下雨會想換掉的那一種站：大部分時間在戶外的（outdoor），或列在 RAIN_OPEN_AIR 的宮殿、老街。
+/// 只看是哪一種地方，不管換不換得動；rainStops 和畫面上那一列（Components/RainRow.swift）都用這個認
+func rainOut(_ it: Stop) -> Bool {
+    return outdoor(it) || RAIN_OPEN_AIR.contains(it.id)
+}
+
+/// 這一天下雨會換掉的站：下雨會想換掉的那一種（rainOut）、還沒去、時段還沒過。
 /// 鎖住、標訂好、自己加的、寫過一句或加過照片的不換（dayHeld）；吃的不換，換掉那一餐就沒了
 func rainStops(_ d: AppState, _ day: Int, _ now: TripNow?) -> [Found] {
     guard let t = d.trip else { return [] }
     let held: Set<String> = dayHeld(t, day, d.checks)
     return dayStops(t, day).filter { (x: Found) -> Bool in
-        return outdoor(x.it) && x.it.c != .eat && x.it.status == .kept && !held.contains(x.it.id)
+        return rainOut(x.it) && x.it.c != .eat && x.it.status == .kept && !held.contains(x.it.id)
             && !slotPast(now, day, x.s.part)
     }
 }
