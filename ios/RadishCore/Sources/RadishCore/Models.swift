@@ -137,6 +137,9 @@ struct Stop: Codable, Identifiable, Hashable, Sendable {
     var back: Bool?  // 進過下次再來。那裡的站只有使用者自己排得回來，所以排回來就算他挑的（Seed 放進去時記，dayHeld 看）
     // 2026-12-24 加的，舊檔沒有
     var bookAt: String?  // 訂好的站自己記的時間，「18:30」。使用者自己打的，只拿來顯示，不拿去排順序（Book.swift 的 bookedAt）
+    // 2026-12-25 加的（排整趟，WholePlanCheck.swift），舊檔沒有
+    var go: String?  // AI 排整趟時寫的「從上一站怎麼來」，估的。前一站換了就清掉，不留過期的
+    var aiTip: String?  // AI 排整趟時對資料包地點寫的那句須知，沒核對過。資料包自己的須知還是在 tip
 }
 
 /// 這趟住的地方，查到位置的。沒查到位置的只有 stayName
@@ -171,6 +174,10 @@ struct TripDraft: Codable, Hashable, Sendable {
     var kind: TripKind?  // 這趟跟誰去。沒選是 nil
     var staySpot: StaySpot?  // 住的地方查到的位置，每天的頭尾從這裡算（hotelPt）。沒查到是 nil，照 base 那一帶算
     var cityInfo: CityInfo?  // 沒有整理好資料的城市：名字、座標跟著行程存。首爾是 nil，舊檔沒有
+    // 2026-12-25 加的（排整趟），舊檔沒有。意思跟 Trip 的同名欄位一樣
+    var who: [TripWho]?
+    var kidAge: String?
+    var wish: String?
 }
 
 /// 一筆花費記的是哪一種錢。存檔裡不另外存這一欄：有 twd 的是台幣，其他都是韓元（舊檔也都是韓元）
@@ -213,7 +220,7 @@ struct Trip: Codable, Hashable, Sendable {
     var aiUsed: Int?  // 這趟問了 AI 幾句（AI 有回的才算，見 Chat.swift 的 aiLeft）。只多不少，跟 AppState.aiLog 對
     var id: String?  // 這趟的代號，重排、放一邊、復原都不變，用來認是不是同一趟。syncAIUsed 補上，舊檔沒有
     var planTweaks: [Tweak]?  // 排這一版的時候用的調整。跟 tweaks 不一樣，就是排好之後才說的、還沒照它排。舊檔沒有
-    var wish: String?  // 開一趟時寫的那句「想怎麼玩」，重排、復原都留著。沒寫就沒有，舊檔也沒有
+    var wish: String?  // 開一趟時寫的「這趟特別想要的」，重排、復原都留著，最多 TRIP_WISH_MAX 個字。沒寫就沒有，舊檔也沒有
     var wishChanges: [String]?  // 這一版裡照那句改了哪些。復原、重排之後就沒有了（重排不帶）
     var wishOff: WishOff?  // 那句還沒送，使用者自己拿掉了，或改過字才講。沒有這回事是 nil，舊檔也沒有
     var pool: [String]?  // 這趟的順路清單：自己加的、不排時間，有空再去。重排、放一邊都留著。空的是 nil，舊檔沒有
@@ -225,6 +232,9 @@ struct Trip: Codable, Hashable, Sendable {
     var cityInfo: CityInfo?  // 沒有整理好資料的城市（City.swift）。首爾是 nil，舊檔沒有
     // 2026-12-24 加的，舊檔沒有
     var unpicked: [String]?  // 開一趟選牌時沒留的地點代號：這趟先不排，重排、換一版也不排回來。沒選牌是 nil
+    // 2026-12-25 加的（排整趟），舊檔沒有
+    var who: [TripWho]?  // 這趟跟誰去，可以好幾個（TripKind.swift 的 TRIP_WHO）。沒選是 nil。跟 kind（照哪一套平常的我排）是兩回事
+    var kidAge: String?  // 選了帶小孩才有：小孩幾歲，使用者自己打的短短一句（KID_AGE_MAX）
 }
 
 /// 代購清單的一列：誰託的、買什麼、幾個、買了沒。不算進花費（定稿不做記帳）
@@ -267,6 +277,11 @@ struct Settings: Codable, Hashable, Sendable {
     var wake: Wake = .normal
     var move: Move = .transit
     var tuned: Bool = false  // 使用者自己回答過偏好了嗎
+}
+
+/// 這趟跟誰去，開一趟時選的，可以選好幾個（.vibe/排整趟規格.md 第 3 節）。只送給 AI 排整趟，不決定照哪一套平常的我
+enum TripWho: String, Codable, CaseIterable, CodingKeyRepresentable, Sendable {
+    case me, partner, friends, kids, elders
 }
 
 /// 這趟跟誰去。每一種各存一套平常的我（AppState.kind、kindSettings），開一趟時選，排的時候照那一套。

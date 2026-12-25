@@ -66,3 +66,47 @@ func kindLine(_ t: Trip) -> String {
     guard let k = saidKind(t) else { return "" }
     return "這趟是\(TRIP_KIND[need: k])。"
 }
+
+/* ---------- 開一趟多問的兩樣：跟誰去、這趟特別想要的（.vibe/排整趟規格.md 第 3 節） ---------- */
+
+/// 「跟誰去」每一顆的字。可以選好幾個；跟上面那四套平常的我是兩回事，選了不會換哪一套
+let TRIP_WHO: [TripWho: String] = [
+    .me: "自己",
+    .partner: "另一半",
+    .friends: "朋友",
+    .kids: "帶小孩",
+    .elders: "帶長輩",
+]
+
+/// 畫面上排的順序
+let TRIP_WHOS: [TripWho] = [.me, .partner, .friends, .kids, .elders]
+
+/// 小孩幾歲那一格最多幾個字（「5 歲和 8 歲」）
+let KID_AGE_MAX: Int = 20
+
+/// 「這趟特別想要的」最多幾個字。原本 80，同行的人不吃什麼也寫這裡，放寬到 200
+let TRIP_WISH_MAX: Int = 200
+
+/// 小孩幾歲那一格存之前整理：去頭尾空白、截到上限。空的是 nil
+func cleanKidAge(_ raw: String) -> String? {
+    let text: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    return text.isEmpty ? nil : String(text.prefix(KID_AGE_MAX))
+}
+
+/// 選好的「跟誰去」存之前整理：照畫面的順序、不重複；沒選帶小孩就不留年紀。都沒選是 nil
+func cleanWho(_ picked: [TripWho], kidAge: String) -> (who: [TripWho]?, kidAge: String?) {
+    let who: [TripWho] = TRIP_WHOS.filter { (k: TripWho) -> Bool in picked.contains(k) }
+    if who.isEmpty { return (who: nil, kidAge: nil) }
+    return (who: who, kidAge: who.contains(TripWho.kids) ? cleanKidAge(kidAge) : nil)
+}
+
+/// 送給 AI 的「跟誰去」：「另一半、帶小孩（小孩 5 歲）、帶長輩」。沒選是空字串，不講
+func whoText(_ who: [TripWho]?, _ kidAge: String?) -> String {
+    let list: [TripWho] = TRIP_WHOS.filter { (k: TripWho) -> Bool in (who ?? []).contains(k) }
+    let age: String = (kidAge ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    let bits: [String] = list.map { (k: TripWho) -> String in
+        if k == TripWho.kids && !age.isEmpty { return "\(TRIP_WHO[need: k])（小孩 \(age)）" }
+        return TRIP_WHO[need: k]
+    }
+    return bits.joined(separator: "、")
+}

@@ -93,6 +93,10 @@ func replanTrip(
     // 開一趟時寫的那句留著；照它改過的站被重排掉了，wishChanges 不帶
     next.wish = old.wish
     next.wishOff = old.wishOff
+    // 跟誰去是使用者選的，表單沒帶（舊的呼叫端）就照原本的，不能重排一次就不見
+    next.who = d.who ?? old.who
+    let kids: Bool = (next.who ?? []).contains(TripWho.kids)
+    next.kidAge = kids ? (d.kidAge ?? old.kidAge) : nil
     // 順路清單是使用者自己加的，跟排法無關
     next.pool = old.pool
     // 沒留的那幾張跟著這一趟，再重排幾次都算數
