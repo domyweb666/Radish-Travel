@@ -186,17 +186,21 @@ final class SceneStopUITests: SceneUITestCase {
         see("stop-title")
         pause()
         shot("沒有核對資料的要先訂")
-        let lines: XCUIElementQuery = app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS %@", "怎麼訂"))
-        XCTAssertEqual(lines.count, 1, "怎麼訂應該只留一句")
-        // 2026-12-24（片 7）：要先訂的站一定有那張卡。沒查到怎麼訂就只寫要自己查，沒有訂票頁可以開
+        // 2026-12-24（片 7）：要先訂的站一定有那張卡，沒有訂票頁可以開。
+        // 沒核對過要看得出來，叫人自己查整頁只講這一次（2026-12-25）
+        let checked: String = see("stop-checked").label
+        XCTAssertTrue(checked.contains("還沒核對") && checked.contains("自己查"), "沒講還沒核對、要自己查：\(checked)")
+        let again: XCUIElementQuery = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS %@", "怎麼訂還沒查到"))
+        XCTAssertEqual(again.count, 0, "卡上已經講還沒核對，不該再寫一句怎麼訂還沒查到")
         see("stop-book")
         let title: String = see("stop-book-title").label
         XCTAssertTrue(title.contains("要先訂"), "卡的標題要寫要先訂：\(title)")
         XCTAssertFalse(isThere("stop-book-open"), "沒有核對資料，不該有打開訂票頁")
-        // 開放那一列也一定在：沒查到就講要自己查
+        // 開放那一列也一定在：只講還沒查到，不再叫人自己查
         let open: String = see("stop-open").label
         XCTAssertTrue(open.contains("還沒查到"), "沒有核對資料，開放那一列要講還沒查到：\(open)")
+        XCTAssertFalse(open.contains("自己查"), "卡上講過要自己查，開放那一列不再講一次：\(open)")
         // 來源、全年的開放、訂之前要知道的在第二層，沒有核對資料就都不出現
         openStopDetail()
         for id in ["stop-source", "stop-open-all", "stop-book-detail"] {

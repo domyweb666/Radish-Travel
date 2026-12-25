@@ -56,7 +56,9 @@ struct FixBlock: View {
                     .font(T.TypeScale.footnote.font.weight(.semibold))
                     .foregroundStyle(C.destructive)
                     .accessibilityHidden(true)
-                DomyText(title, .subheadline, tone: .destructive)
+                // 「每週二休」不從中間斷行。念的照原字
+                DomyText(sentenceGlued(title), .subheadline, tone: .destructive)
+                    .accessibilityLabel(title)
                     .fillLeading()
             }
             .accessibilityElement(children: .combine)

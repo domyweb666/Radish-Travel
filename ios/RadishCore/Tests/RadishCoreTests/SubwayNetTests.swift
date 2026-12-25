@@ -155,6 +155,31 @@ final class SubwayNetTests: XCTestCase {
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
+    /// 線名接在中文字後面：數字開頭的前面空一格，中文開頭的不空
+    func testLineNameSpacing() {
+        func stop(_ zh: String) -> SubwayStop {
+            return SubwayStop(kr: "", zh: zh, en: "", converted: false)
+        }
+        func leg(_ line: String) -> SubwayLeg {
+            return SubwayLeg(
+                line: SubwayLine(zh: line, kr: "", en: "", fast: false, asOf: ""), toward: stop("丙"), from: stop("甲"),
+                to: stop("乙"), stops: 2, change: 0, wait: 3, ride: 5)
+        }
+        func route(_ a: String, _ b: String) -> SubwayRoute {
+            return SubwayRoute(
+                legs: [leg(a), leg(b)], walkFrom: 4, walkTo: 4, change: 3, wait: 6, ride: 10, last: nil, running: true,
+                day: .weekday, dayGuessed: false)
+        }
+        let han: SubwayRoute = route("2 號線", "水仁盆唐線")
+        XCTAssertEqual(subwayShort(han), "2 號線轉水仁盆唐線，約 27 分（估）")
+        XCTAssertEqual(subwayText(han), "2 號線 2 站，轉水仁盆唐線 2 站，約 27 分（估）")
+        XCTAssertEqual(subwaySteps(han)[2], "在甲站轉水仁盆唐線，往丙站方向，坐 2 站到乙站")
+        let digit: SubwayRoute = route("水仁盆唐線", "2 號線")
+        XCTAssertEqual(subwayShort(digit), "水仁盆唐線轉 2 號線，約 27 分（估）")
+        XCTAssertEqual(subwaySteps(digit)[1], "搭水仁盆唐線，往丙站方向，坐 2 站到乙站")
+        XCTAssertEqual(subwaySteps(digit)[2], "在甲站轉 2 號線，往丙站方向，坐 2 站到乙站")
+    }
+
     func testNoTrainAtNight() throws {
         for minute in [90, 240] {
             let r: SubwayRoute = try go(SUB_SEONGSU, SUB_MYEONGDONG, minute)

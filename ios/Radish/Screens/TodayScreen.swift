@@ -342,7 +342,8 @@ struct TodayScreen: View {
                 .padding(.top, T.Space.s2)
             if !todayBook.isEmpty {
                 Card {
-                    DomyText("今天要去、還沒標訂好的", .headline)
+                    DomyText(sentenceGlued("今天要去、還沒標訂好的"), .headline)
+                        .accessibilityLabel("今天要去、還沒標訂好的")
                     ForEach(todayBook, id: \.id) { (it: Stop) in
                         DomyText(nameGlued(it.n), .body)
                             .accessibilityLabel(it.n)

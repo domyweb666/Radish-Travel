@@ -10,95 +10,106 @@ import SwiftUI
 /// 天數那一排橫向捲動用的代號：「整趟」那一格是 0，每一天是第幾天
 private let allTabKey: Int = 0
 
+/// 天數那一排的一格
+struct DayTabItem: Hashable {
+    /// 橫向捲動用的代號，同一排不能重複
+    let key: Int
+    let text: String
+    /// 念給 VoiceOver 的
+    let label: String
+    /// 識別碼
+    let id: String
+    /// 照字的寬度，不跟別格平分（「整趟」「沒記哪天」）
+    var fixed: Bool = false
+    /// 右上角一顆紅點
+    var alert: Bool = false
+}
+
 /// 天數切換那一排（規格 Trip、TripAll）：一條淡灰底，一天一格只寫第幾天，標到的那一格是白底。
-/// 選中的不用產品色：一個畫面只留一顆實心產品色的按鈕。日期在這天的標題列和整趟每一列都有，這裡不寫。
+/// 選中的不用產品色：一個畫面只留一顆實心產品色的按鈕。日期寫在下面那天的標題，這裡不寫。
 /// 放得下就平分整排寬；天數多、字放大放不下，改成可以左右滑，標到的那一格捲到看得到的地方。
-/// onAll 有給，最前面多一格「整趟」（多米 2026-12-15 決定 4）；all 是 true 時標的是那一格，每一天都不標。
-/// alerts 是有站不開的那幾天，那一格右上角一顆紅點
-struct TripDayTabs: View {
-    let trip: Trip
-    let value: Int
-    let today: Int?
-    let all: Bool
-    let alerts: Set<Int>
-    let onAll: (() -> Void)?
-    let onChange: (Int) -> Void
+/// 這趟（TripDayTabs）和去過的那一趟（VisitedScreen.swift）共用
+struct DayTabStrip: View {
+    let items: [DayTabItem]
+    /// 標到的是哪一格（DayTabItem.key）
+    let marked: Int
+    let onPick: (Int) -> Void
     /// 分頁那一排橫向捲到哪一格。只管這一排，不會動到外面整頁
     @State private var at: Int? = nil
-    /// 量到的寬：看得到的那一段、「整趟」那一格、只寫數字的一格、寫「今天」的那一格。左右滑的時候用來算一格多寬
+    /// 量到的寬：看得到的那一段、只寫數字的一格、不只寫數字的每一格（照 key 記）。左右滑的時候用來算一格多寬
     @State private var viewW: CGFloat = 0
-    @State private var allW: CGFloat = 0
     @State private var dayW: CGFloat = 0
-    @State private var todayW: CGFloat = 0
+    @State private var ownW: [Int: CGFloat] = [:]
 
-    init(
-        trip: Trip, value: Int, today: Int?, all: Bool = false, alerts: Set<Int> = [],
-        onAll: (() -> Void)? = nil, onChange: @escaping (Int) -> Void
-    ) {
-        self.trip = trip
-        self.value = value
-        self.today = today
-        self.all = all
-        self.alerts = alerts
-        self.onAll = onAll
-        self.onChange = onChange
+    init(items: [DayTabItem], marked: Int, onPick: @escaping (Int) -> Void) {
+        self.items = items
+        self.marked = marked
+        self.onPick = onPick
     }
 
-    /// 現在標的那一格
-    private var marked: Int {
-        return all ? allTabKey : value
+    /// 不只寫數字的那幾格（「整趟」「今天」「沒記哪天」），寬度要自己量
+    private var odd: [DayTabItem] {
+        return items.filter { (x: DayTabItem) -> Bool in x.fixed || Int(x.text) == nil }
     }
 
-    /// 旅途中的今天那一格寫「今天」，比只有數字的寬多少。不在旅途中是 0
-    private var todayExtra: CGFloat {
-        guard let today, today >= 1, today <= trip.days else { return 0 }
-        return max(0, todayW - dayW)
+    /// 這一格比只有數字的寬多少（旅途中寫「今天」的那一格）。照字寬度的那幾格另外算，這裡是 0
+    private func extra(_ x: DayTabItem) -> CGFloat {
+        if x.fixed || Int(x.text) != nil { return 0 }
+        return max(0, (ownW[x.key] ?? 0) - dayW)
     }
 
     /// 左右滑的時候一格（只寫數字的）多寬：停在最前面時，最後露出的那一格剛好露一半，看得出後面還有。
     /// 露出的格數盡量多，一格不比字需要的窄。跟標到哪一格無關，換天時不會變。還沒量到是 nil，照字的寬度
     private var peekW: CGFloat? {
-        guard viewW > 0, dayW > 0, trip.days > 1 else { return nil }
+        guard viewW > 0, dayW > 0, items.count > 1 else { return nil }
         let gap: CGFloat = T.Space.s1 / 2
-        let lead: CGFloat = onAll == nil ? 0 : allW + gap
-        // full 是整格都看得到的天數，它的下一格露一半
-        for full in stride(from: trip.days - 1, through: 1, by: -1) {
-            var extra: CGFloat = 0
-            if let today {
-                if today <= full {
-                    extra = todayExtra
-                } else if today == full + 1 {
-                    extra = todayExtra / 2
+        // full 是整格都看得到的格數，它的下一格露一半
+        for full in stride(from: items.count - 1, through: 1, by: -1) {
+            var room: CGFloat = viewW - CGFloat(full) * gap
+            var shares: CGFloat = 0
+            for x in items.prefix(full) {
+                if x.fixed {
+                    room -= ownW[x.key] ?? 0
+                } else {
+                    room -= extra(x)
+                    shares += 1
                 }
             }
-            let room: CGFloat = viewW - lead - CGFloat(full) * gap - extra
-            let width: CGFloat = room / (CGFloat(full) + 0.5)
+            // 整格看得到的裡面至少要有一天，不然一天會撐得比整排還寬
+            guard shares > 0 else { return nil }
+            let half: DayTabItem = items[full]
+            if half.fixed {
+                room -= (ownW[half.key] ?? 0) / 2
+            } else {
+                room -= extra(half) / 2
+                shares += 0.5
+            }
+            let width: CGFloat = room / shares
             if width >= dayW { return width }
         }
         return nil
     }
 
-    /// 左右滑的時候第 d 天那一格多寬
-    private func slideW(_ d: Int) -> CGFloat? {
-        guard let peekW else { return nil }
-        return d == today ? peekW + todayExtra : peekW
+    /// 左右滑的時候這一格多寬
+    private func slideW(_ x: DayTabItem) -> CGFloat? {
+        guard !x.fixed, let peekW else { return nil }
+        return peekW + extra(x)
     }
 
-    /// 看不見的三格，只拿來量字需要多寬
+    /// 看不見的幾格，只拿來量字需要多寬。只寫數字的量最後一天那一格，位數最多
     private var rulers: some View {
-        ZStack {
-            cell("整趟", on: true, wide: false)
-                .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.width } action: { (w: CGFloat) in
-                    allW = w
-                }
-            cell("\(max(1, trip.days))", on: true, wide: false)
+        let last: Int = items.compactMap { (x: DayTabItem) -> Int? in Int(x.text) }.max() ?? 1
+        return ZStack {
+            cell("\(last)", on: true, wide: false)
                 .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.width } action: { (w: CGFloat) in
                     dayW = w
                 }
-            cell("今天", on: true, wide: false)
-                .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.width } action: { (w: CGFloat) in
-                    todayW = w
-                }
+            ForEach(odd, id: \.key) { (x: DayTabItem) in
+                cell(x.text, on: true, wide: false)
+                    .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.width } action: { (w: CGFloat) in
+                        ownW[x.key] = w
+                    }
+            }
         }
         .fixedSize()
         .hidden()
@@ -107,16 +118,15 @@ struct TripDayTabs: View {
     }
 
     var body: some View {
-        let days: [Int] = Array(1...max(1, trip.days))
-        return ViewThatFits(in: .horizontal) {
+        ViewThatFits(in: .horizontal) {
             // 放得下：每一天平分整排寬
             HStack(spacing: T.Space.s1 / 2) {
-                cells(days, wide: true)
+                cells(wide: true)
             }
             // 放不下（天數多、字放大）：左右滑，最後露出的那一格只露一半（peekW）
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: T.Space.s1 / 2) {
-                    cells(days, wide: false)
+                    cells(wide: false)
                 }
                 .scrollTargetLayout()
             }
@@ -140,15 +150,26 @@ struct TripDayTabs: View {
     }
 
     /// 這一排的每一格。wide 是每一天要不要撐開平分整排寬（左右滑的那一種不撐）
-    @ViewBuilder
-    private func cells(_ days: [Int], wide: Bool) -> some View {
-        if let onAll {
-            allTab(onAll)
-                .id(allTabKey)
+    private func cells(wide: Bool) -> some View {
+        ForEach(items, id: \.key) { (x: DayTabItem) in
+            tab(x, wide: wide)
         }
-        ForEach(days, id: \.self) { (d: Int) in
-            tab(d, wide: wide)
+    }
+
+    private func tab(_ x: DayTabItem, wide: Bool) -> some View {
+        let on: Bool = x.key == marked
+        return Button {
+            onPick(x.key)
+        } label: {
+            cell(x.text, on: on, wide: wide && !x.fixed, alert: x.alert, width: wide ? nil : slideW(x))
+                // 照字寬度的不定住的話，那一排平分寬度時會先把這一格壓窄，大字時字貼到白底的邊
+                .fixedSize(horizontal: x.fixed, vertical: false)
         }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(x.label)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : [.isButton])
+        .accessibilityIdentifier(x.id)
     }
 
     /// 一格的樣子：一行字，標到的是白底。字不截、不折行；寬度不夠時吃掉左右的留白。
@@ -188,39 +209,60 @@ struct TripDayTabs: View {
             .padding(.vertical, T.Space.s1)
             .contentShape(Rectangle())
     }
+}
 
-    /// 最前面那一格「整趟」：每天排了什麼，一天一列。照字的寬度，不跟每一天平分
-    private func allTab(_ onAll: @escaping () -> Void) -> some View {
-        Button(action: onAll) {
-            cell("整趟", on: all, wide: false)
-                // 不定住的話，那一排平分寬度時會先把這一格壓窄，大字時字貼到白底的邊
-                .fixedSize(horizontal: true, vertical: false)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("整趟，每天排了什麼")
-        .accessibilityAddTraits(all ? [.isButton, .isSelected] : [.isButton])
-        .accessibilityIdentifier("day-tab-all")
+/// 這趟的天數切換（樣子在 DayTabStrip）。旅途中的今天那一格寫「今天」。
+/// onAll 有給，最前面多一格「整趟」（多米 2026-12-15 決定 4）；all 是 true 時標的是那一格，每一天都不標。
+/// alerts 是有站不開的那幾天，那一格右上角一顆紅點
+struct TripDayTabs: View {
+    let trip: Trip
+    let value: Int
+    let today: Int?
+    let all: Bool
+    let alerts: Set<Int>
+    let onAll: (() -> Void)?
+    let onChange: (Int) -> Void
+
+    init(
+        trip: Trip, value: Int, today: Int?, all: Bool = false, alerts: Set<Int> = [],
+        onAll: (() -> Void)? = nil, onChange: @escaping (Int) -> Void
+    ) {
+        self.trip = trip
+        self.value = value
+        self.today = today
+        self.all = all
+        self.alerts = alerts
+        self.onAll = onAll
+        self.onChange = onChange
     }
 
-    /// 一天一格，只寫第幾天；旅途中的今天寫「今天」。日期念給 VoiceOver，畫面上在這天的標題列
-    private func tab(_ d: Int, wide: Bool) -> some View {
-        let on: Bool = !all && d == value
-        let isToday: Bool = d == today
-        let alert: Bool = alerts.contains(d)
-        let date: String = fmtDay(addDays(trip.start, d - 1))
-        let label: String =
-            "第 \(d) 天，\(date)" + (isToday ? "，今天" : "") + (alert ? "，這天有站不開" : "")
-        return Button {
-            onChange(d)
-        } label: {
-            cell(isToday ? "今天" : "\(d)", on: on, wide: wide, alert: alert, width: wide ? nil : slideW(d))
+    /// 日期念給 VoiceOver，畫面上在這天的標題列
+    private var items: [DayTabItem] {
+        var out: [DayTabItem] = []
+        if onAll != nil {
+            out.append(
+                DayTabItem(key: allTabKey, text: "整趟", label: "整趟，每天排了什麼", id: "day-tab-all", fixed: true))
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(on ? [.isButton, .isSelected] : [.isButton])
-        .accessibilityIdentifier("day-tab-\(d)")
+        for d in 1...max(1, trip.days) {
+            let isToday: Bool = d == today
+            let alert: Bool = alerts.contains(d)
+            let date: String = fmtDay(addDays(trip.start, d - 1))
+            let label: String =
+                "第 \(d) 天，\(date)" + (isToday ? "，今天" : "") + (alert ? "，這天有站不開" : "")
+            out.append(
+                DayTabItem(key: d, text: isToday ? "今天" : "\(d)", label: label, id: "day-tab-\(d)", alert: alert))
+        }
+        return out
+    }
+
+    var body: some View {
+        DayTabStrip(items: items, marked: all ? allTabKey : value) { (key: Int) in
+            if key == allTabKey {
+                onAll?()
+            } else {
+                onChange(key)
+            }
+        }
     }
 }
 
@@ -1101,12 +1143,12 @@ private func shortHead(_ chars: [Character], _ space: Int) -> Bool {
     return (1...2).contains(head) && tail.count <= 5 && !first.isASCII && first.isLetter
 }
 
-/// 常出現在長句裡、拆開會讀錯的詞（截圖看到「你自／己記的」「整趟排／好」）。長的排前面，先黏了短的就對不到長的
-private let GLUED_WORDS: [String] = ["自己記的", "平常的我", "自己", "排好"]
+/// 常出現在長句裡、拆開會讀錯的詞（截圖看到「你自／己記的」「整趟排／好」「標成訂／好了」）。長的排前面，先黏了短的就對不到長的
+private let GLUED_WORDS: [String] = ["還沒標訂好的", "標成訂好了", "自己記的", "平常的我", "自己", "排好"]
 
 /// 一整句話用的（須知、開放、怎麼訂）：照標點和空格切成小段，五個字以內的各自黏住，不會斷成「中／文場」。
 /// 更長的那幾段不黏：黏了一行放不下，還是會從中間斷。數字和後面的單位也黏著（「15 分鐘」），
-/// 「（估）」跟著前面的數字走，不會自己掉到下一行。只給畫面用，念給 VoiceOver 的照原字
+/// 「共 1 趟」的「共」跟著後面的數字，「（估）」跟著前面的數字走，不會自己掉到下一行。只給畫面用，念給 VoiceOver 的照原字
 /// 長的那幾段裡，GLUED_WORDS 列的詞也不拆開
 func sentenceGlued(_ text: String) -> String {
     let marks: String = " \n　，。、；：！？・（）「」()/／→"
@@ -1127,6 +1169,7 @@ func sentenceGlued(_ text: String) -> String {
     }
     return out
         .replacingOccurrences(of: "([0-9]) (?=\\p{Han})", with: "$1\u{00A0}", options: .regularExpression)
+        .replacingOccurrences(of: "共 (?=[0-9])", with: "共\u{00A0}", options: .regularExpression)
         .replacingOccurrences(of: "（估）", with: "\u{2060}（\u{2060}估\u{2060}）")
 }
 

@@ -379,6 +379,13 @@ func stopCheckedText(_ it: Stop) -> String? {
     return been ? factLabel(f) : factLabel(f) + "，去之前再查一下"
 }
 
+/// 這一站完全沒有核對資料，頁面上已經有「資料還沒核對，去之前自己查」那一句（stopCheckedText），別的列不用再叫人自己查一次。
+/// 自己加的、AI 加的站沒有那一句，是 false
+private func stopUnchecked(_ it: Stop) -> Bool {
+    if it.mine == true || it.ai == true { return false }
+    return (factOf(it.id)?.status ?? FactStatus.none) == FactStatus.none
+}
+
 /// 瀏覽器開得了的網址。空的、不是網頁的都是 nil
 func webURL(_ text: String?) -> URL? {
     guard let text, bookHost(text) != nil else { return nil }
@@ -541,7 +548,7 @@ struct StopOpenBrief: Hashable {
 }
 
 /// 還沒去的站第一屏「開放」那一列：算得出這站排的那天就寫那天開到幾點、最後入場；
-/// 算不出來的（只有整年那一句、那天休館）照整年的寫；沒查到就講要自己查。歇業了是 nil，原因寫在標題下面。
+/// 算不出來的（只有整年那一句、那天休館）照整年的寫；沒查到就講沒查到，同一頁別處沒叫人自己查才加那一句。歇業了是 nil，原因寫在標題下面。
 /// 整年的規則另外放在第二層（StopYearSection）
 func stopOpenBrief(_ it: Stop, _ shut: StopShut?, _ visit: String) -> StopOpenBrief? {
     if let shut, shut.gone { return nil }
@@ -551,7 +558,10 @@ func stopOpenBrief(_ it: Stop, _ shut: StopShut?, _ visit: String) -> StopOpenBr
     }
     let lines: [FactLine] = openLines(fact, it.c, shut)
     if lines.isEmpty {
-        return StopOpenBrief(label: "開放", text: "營業時間還沒查到，去之前自己查。", muted: true)
+        // 核對到哪裡那一句、或要先訂卡上的「怎麼訂還沒查到」已經叫人自己查了
+        let told: Bool = stopUnchecked(it) || (stopHasBookCard(it, shut) && fact?.book == nil)
+        return StopOpenBrief(
+            label: "開放", text: told ? "營業時間還沒查到。" : "營業時間還沒查到，去之前自己查。", muted: true)
     }
     let texts: [String] = lines.map { (x: FactLine) -> String in
         return x.label == "開放時間" ? x.text : "\(x.label)：\(x.text)"
@@ -614,10 +624,10 @@ struct StopBookCard: View {
     }
 
     /// 卡上那幾句：開賣了沒（還沒開賣寫哪天開賣）、網路票賣到哪天、外國人訂不訂得到；沒有訂票頁可以開的再寫方法。
-    /// 沒查到怎麼訂的只講一句要自己查。標訂好了就不用再講怎麼訂
+    /// 沒查到怎麼訂的只講一句要自己查；整站都沒核對的，下面核對到哪裡那一句就是，這裡不寫。標訂好了就不用再講怎麼訂
     private func lines(_ b: BookInfo?) -> [String] {
         if booked { return [] }
-        guard let b else { return ["怎麼訂還沒查到，去之前自己查一下。"] }
+        guard let b else { return stopUnchecked(it) ? [] : ["怎麼訂還沒查到，去之前自己查一下。"] }
         let words: BookWords = bookWords(it.c)
         var out: [String] = []
         if bookOnSale(b, visit, store.tripToday, store.tripNowDate) {

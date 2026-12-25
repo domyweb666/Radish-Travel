@@ -133,54 +133,6 @@ private struct VisitedRow: View {
     }
 }
 
-/// 換天那一排：跟這趟的每天分頁長得一樣（TripScreenParts.swift 的 TripDayTabs），只是不看 Trip
-private struct VisitedDayTabs: View {
-    let groups: [Int]
-    let value: Int
-    let dateOf: (Int) -> String?
-    let onChange: (Int) -> Void
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: T.Space.s2) {
-                ForEach(groups, id: \.self) { (g: Int) in
-                    tab(g)
-                }
-            }
-            .padding(.horizontal, T.Size.screenMargin)
-        }
-        .padding(.horizontal, -T.Size.screenMargin)
-    }
-
-    private func tab(_ g: Int) -> some View {
-        let on: Bool = g == value
-        let name: String = g == 0 ? "沒記哪天" : "第 \(g) 天"
-        let date: String = dateOf(g) ?? ""
-        return Button {
-            onChange(g)
-        } label: {
-            VStack(spacing: 0) {
-                DomyText(name, .callout, tone: on ? .onAccent : .primary)
-                if !date.isEmpty {
-                    DomyText(date, .caption, tone: on ? .onAccent : .secondary)
-                }
-            }
-            .padding(.horizontal, T.Space.s4)
-            .frame(minHeight: T.Size.row)
-            .background(
-                on ? C.accent : C.surface,
-                in: RoundedRectangle(cornerRadius: T.Radius.lg, style: .continuous)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(date.isEmpty ? name : "\(name)，\(date)")
-        .accessibilityAddTraits(on ? [.isButton, .isSelected] : [.isButton])
-        .accessibilityIdentifier("visited-day-\(g)")
-    }
-}
-
 /* ---------- 收起來的那一趟：補一句、加照片 ---------- */
 
 /// 收起來的那一趟正在補哪一站（在那一趟清單裡是第幾個）。這趟的回顧點一顆蘿蔔也用這一份
@@ -485,14 +437,36 @@ struct VisitedScreen: View {
         return out
     }
 
+    /// 「第 1 天・11/14（六）」，不知道日期的只有「第 1 天」；0 是沒記第幾天的。gap 是天數和日期中間放什麼
+    private func dayName(_ v: VisitedTrip, _ g: Int, _ gap: String) -> String {
+        if g == 0 { return "沒記哪天" }
+        guard let date = v.dateOf(g) else { return "第 \(g) 天" }
+        return "第 \(g) 天\(gap)\(date)"
+    }
+
+    private func dayTabs(_ v: VisitedTrip, _ groups: [Int]) -> [DayTabItem] {
+        return groups.map { (g: Int) -> DayTabItem in
+            DayTabItem(
+                key: g, text: g == 0 ? "沒記哪天" : "\(g)", label: dayName(v, g, "，"),
+                id: "visited-day-\(g)", fixed: g == 0)
+        }
+    }
+
     private func dayBlock(_ v: VisitedTrip) -> some View {
         let groups: [Int] = groupsOf(v)
         let shown: Int = shownOf(v, groups)
         let rows: [(i: Int, it: BasketItem)] = rowsOf(v, shown)
         return VStack(alignment: .leading, spacing: T.Space.s3) {
-            VisitedDayTabs(
-                groups: groups, value: shown, dateOf: { (g: Int) -> String? in v.dateOf(g) },
-                onChange: { (g: Int) in picked = g })
+            if !groups.isEmpty {
+                // 跟這趟的天數切換同一個元件
+                DayTabStrip(items: dayTabs(v, groups), marked: shown) { (g: Int) in
+                    picked = g
+                }
+                // 天數那一排只寫第幾天，日期寫在這裡
+                DomyText(dayName(v, shown, "・"), .headline)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("visited-day-head-\(shown)")
+            }
             if rows.isEmpty {
                 Card {
                     DomyText(emptyDay(v), .subheadline, tone: .secondary)

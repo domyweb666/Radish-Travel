@@ -81,10 +81,19 @@ struct SubwayRoute: Hashable, Sendable {
 
 /* ---------- 給畫面用的字 ---------- */
 
+/// 接在中文字後面的線名：數字開頭的前面空一格（「轉 4 號線」），中文開頭的不空（「轉水仁盆唐線」）
+private func lineAfter(_ line: SubwayLine) -> String {
+    let name: String = line.name
+    return name.first?.isASCII == true ? " " + name : name
+}
+
 /// 一行：「2 號線 7 站，轉 4 號線 2 站，約 35 分（估）」
 func subwayText(_ r: SubwayRoute) -> String {
-    let parts: [String] = r.legs.map { (x: SubwayLeg) -> String in "\(x.line.name) \(x.stops) 站" }
-    let way: String = parts.joined(separator: "，轉 ")
+    let parts: [String] = r.legs.enumerated().map { (i: Int, x: SubwayLeg) -> String in
+        let name: String = i == 0 ? x.line.name : "轉" + lineAfter(x.line)
+        return "\(name) \(x.stops) 站"
+    }
+    let way: String = parts.joined(separator: "，")
     if !r.running { return "\(way)，這個時間沒有車" }
     return "\(way)，約 \(r.total) 分（估）"
 }
@@ -94,7 +103,7 @@ func subwayText(_ r: SubwayRoute) -> String {
 func subwayShort(_ r: SubwayRoute) -> String {
     guard r.running, let first = r.legs.first, let end = r.legs.last, r.transfers > 0 else { return subwayText(r) }
     let way: String =
-        r.transfers == 1 ? "\(first.line.name)轉 \(end.line.name)" : "\(first.line.name)，轉 \(r.transfers) 次"
+        r.transfers == 1 ? "\(first.line.name)轉\(lineAfter(end.line))" : "\(first.line.name)，轉 \(r.transfers) 次"
     return "\(way)，約 \(r.total) 分（估）"
 }
 
@@ -138,7 +147,7 @@ func subwaySteps(_ r: SubwayRoute) -> [String] {
     var out: [String] = ["走到\(first.from.name)，約 \(r.walkFrom) 分（估）"]
     for (i, x) in r.legs.enumerated() {
         let head: String = i == 0 ? "搭" : "在\(x.from.name)轉"
-        out.append("\(head) \(x.line.name)，往\(x.toward.name)方向，坐 \(x.stops) 站到\(x.to.name)")
+        out.append("\(head)\(lineAfter(x.line))，往\(x.toward.name)方向，坐 \(x.stops) 站到\(x.to.name)")
     }
     out.append("從\(end.to.name)走過去，約 \(r.walkTo) 分（估）")
     return out

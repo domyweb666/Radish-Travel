@@ -26,6 +26,11 @@ final class SceneUITests: SceneUITestCase {
         see("album-share")
         pause()
         shot("去過的那一趟")
+        // 天數切換跟這趟同一個元件：點第 2 天，標題換成第 2 天
+        tapId("visited-day-2")
+        XCTAssertTrue(see("visited-day-head-2").label.hasPrefix("第 2 天"), "點了第 2 天，標題沒有換")
+        XCTAssertTrue(byId("visited-day-2").isSelected, "點了第 2 天，沒有標到第 2 天")
+        tapId("visited-day-1")
         for index in 1...3 {
             drag(0.68, 0.22)
             shot("去過的那一趟-往下捲\(index)")

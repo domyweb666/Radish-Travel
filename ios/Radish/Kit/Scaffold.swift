@@ -151,8 +151,10 @@ private struct ScreenHeader<Actions: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: T.Space.s3) {
-            DomyText(title, .largeTitle)
+            // 大字換行時斷在頓號後面，不從詞中間斷（「照／片」）。念的照原字，UI 測試也比對原字
+            DomyText(sentenceGlued(title), .largeTitle)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .accessibilityLabel(title)
                 .accessibilityAddTraits(.isHeader)
                 // UI 測試拿它認「捲到頂了」（SceneShared.swift 的 toTop）。每一頁的標題字不一樣，要有固定的代號才認得
                 .accessibilityIdentifier("screen-title")

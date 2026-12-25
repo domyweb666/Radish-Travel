@@ -69,7 +69,8 @@ struct WorldScreen: View {
                     icon: IconPaths.tabTrips, title: "還沒有去過的地方",
                     message: "旅途中每去過一站，按「去過了，拔起來」，去過的城市就會出現在這裡。")
             } else {
-                DomyText(worldLine(list), .subheadline, tone: .secondary)
+                DomyText(sentenceGlued(worldLine(list)), .subheadline, tone: .secondary)
+                    .accessibilityLabel(worldLine(list))
                     .padding(.top, -T.Space.s4)
                     .accessibilityIdentifier("world-line")
                 if !spots.isEmpty {

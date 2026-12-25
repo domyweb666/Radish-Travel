@@ -141,6 +141,15 @@ struct StopHeader: View {
 
 // MARK: - 今天這站
 
+/// 怎麼去那一行：照 legGlued 黏，再把「3 號線 3 站」黏成一段，大字時「3 站，」不會自己落單一行。
+/// 只黏幾號線：「水仁盆唐線 7 站」整段太長，黏了一行放不下，反而從線名中間斷
+private func wayGlued(_ text: String) -> String {
+    return legGlued(text)
+        .replacingOccurrences(of: "號\u{2060}線快車 ", with: "號\u{2060}線\u{2060}快\u{2060}車 ")
+        .replacingOccurrences(
+            of: "(號\u{2060}線|快\u{2060}車) (?=[0-9]+\u{00A0}站)", with: "$1\u{00A0}", options: .regularExpression)
+}
+
 /// 從上一站（第一站是從住的地方）過來怎麼去、大概多久：「從仁寺洞街・3 號線 2 站，約 20 分（估）」，跟下一站卡同一句。
 /// 手機算的，一律帶（估）。搭地鐵的整行能按，點開看哪站上、哪站轉、哪站下；下面收著也看得到末班（晚上、回住處才有）。
 /// 規則在 RadishCore/StopWay.swift
@@ -154,7 +163,7 @@ struct StopWayRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s1) {
             if way.steps.isEmpty {
-                DomyText(legGlued(way.line), variant, tone: tone)
+                DomyText(wayGlued(way.line), variant, tone: tone)
                     .accessibilityLabel(way.line)
                     .accessibilityIdentifier(way.home ? "stop-back" : "stop-leg")
             } else {
@@ -184,7 +193,7 @@ struct StopWayRow: View {
         } label: {
             HStack(spacing: T.Space.s3) {
                 // 「約 22 分（估）」黏成一段，「（估）」不會自己掉到下一行。念的照原字
-                DomyText(legGlued(way.line), variant, tone: tone)
+                DomyText(wayGlued(way.line), variant, tone: tone)
                     .fillLeading()
                 DomyText(open ? "收起" : "怎麼搭", .subheadline, tone: .strong, lines: 1)
                     .fixedSize()
