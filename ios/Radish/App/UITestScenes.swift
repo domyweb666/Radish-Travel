@@ -629,6 +629,10 @@
                 return json(["name": "測試用的電腦"])
             }
             // 綁通行證、查這趟的狀態：當成綁好了，這趟有一張、還能問 AI_PASS_SAYS 句（PassUITests 真的買那一條）
+            // 付款前問的那一次（status）還沒買，回 0 句 0 張
+            if url.path == "/v1/pass/status" {
+                return json(["ok": true, "left": 0, "trial_left": 0, "passes": 0])
+            }
             if url.path.hasPrefix("/v1/pass/") {
                 return json(["ok": true, "left": AI_PASS_SAYS, "trial_left": 0, "passes": 1])
             }

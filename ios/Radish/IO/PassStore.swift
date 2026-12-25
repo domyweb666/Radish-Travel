@@ -229,6 +229,11 @@ final class PassStore {
             stage = .failed(NetWatch.shared.online ? PassFail.noProduct : PassFail.offline, tripId: tripId)
             return
         }
+        // 付款之前先問後端一次：連不上、手機驗證沒過就停在這裡，不扣錢。不然會付了才發現開通不了
+        if let why = await refresh(for: tripId) {
+            stage = .failed(why, tripId: tripId)
+            return
+        }
         // 付款之前先記住替哪一趟買：這一串會跟著交易回來，app 中途被關掉、家長隔天才同意都對得上
         let token: UUID = UUID()
         passIntentAdd(&intents, token: token.uuidString, tripId: tripId)

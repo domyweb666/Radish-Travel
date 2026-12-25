@@ -246,6 +246,30 @@ final class PassUITests: SceneUITestCase {
         shot("真的買-買好了")
     }
 
+    /// 後端壞掉的時候按購買：付款前就停下來，Apple 那邊一筆交易都沒有
+    func test14後端連不上_不扣款() throws {
+        let session: SKTestSession
+        do {
+            session = try SKTestSession(configurationFileNamed: "Pass")
+        } catch {
+            throw XCTSkip("測試包裡讀不到 Pass.storekit：\(error)")
+        }
+        session.resetToDefaultState()
+        session.clearTransactions()
+        session.disableDialogs = true
+        storeSession = session
+        openScene("quota", server + ["-uitest-ai", "fail"])
+        openPassFromAsk()
+        let priced: Bool = waitUntil(timeout: 30) { self.mainTitle().hasPrefix("購買 ") }
+        XCTAssertTrue(priced, "沒有跟測試商店拿到價格，主要按鈕是：\(mainTitle())")
+        tapPinned("pass-main")
+        let stopped: Bool = waitUntil(timeout: 30) { self.mainTitle() == "再試一次" }
+        XCTAssertTrue(stopped, "後端壞掉沒有停下來，主要按鈕是：\(mainTitle())")
+        XCTAssertTrue(session.allTransactions().isEmpty, "後端壞掉還是付了款")
+        pause()
+        shot("後端連不上-沒扣款")
+    }
+
     /* ---------- 深色、大字 ---------- */
 
     func test11深色() {
