@@ -9,7 +9,8 @@
 > 2026-12-25 傍晚。多米定：蘿蔔旅行是通用型，任何城市都用 AI 排整趟，首爾那包資料只是加分。規格在 `.vibe/排整趟規格.md`。
 
 - **做完的**：規格第 15 節的第 1～4 段。提示詞／解析／七項檢查（`WholePlan.swift`、`WholePlanCheck.swift`）、整趟對地圖與日文店名（`PlaceVetTrip.swift`、`PlaceVetJa.swift`、`IO/PlaceVet.swift` 的 `vetTrip`）、開一趟多「跟誰去」「這趟特別想要的」、幫我排、等待、同意頁、排好的幾塊、重排改叫 AI（`AppStore+WholePlan.swift`、`WholePlanViews.swift`、`WholeAsk.swift`、`WholeGo.swift`）。最新 b6dcf6f。
-- **測試**：Linux 規則測試全過。**macOS 還沒編過**（機器排隊，run 51770627288、51770630597），畫面程式是沒編譯器寫的，要等它報錯再修。畫面測試 `WholePlanUITests`（18 條）還沒跑過。
+- **測試**：Linux 規則測試全過。**Bitrise 編譯過了**（53f45ec，app 與 UI 測試都編，第一次就過）。畫面測試 `WholePlanUITests`（18 條）**還沒跑過**：GitHub macOS 在排隊（run 51770627288、51770630597），跑完用 `bash .claude/tmp/shots/ghget.sh <run id>` 抓截圖，派子代理看，把新字和截圖一起給多米逐句看。
+- **只看編譯用 Bitrise**：app slug `597aff9a-17e8-4b1e-a799-b9ba9bd57383`，workflow `compile`，給 branch 就好，一分鐘內有結果。設定存在 Bitrise 上，不在 repo。
 - **叫得到 AI 才走新流程**（自填金鑰或連電腦的 CLI）；叫不到整個照舊，選牌的程式沒刪。
 - **等多米**：約 35 句新字要逐句看（等截圖出來一起給）；非首爾要不要送模糊的住宿位置；選牌拿掉、四套設定併一套；籃子與分享（第 6、7 段）；後端 `/v1/plan` 上線與每月上限（先問）。
 - **沒做**：一站頁「怎麼去」等處還是手機算的，跟清單上 AI 估的可能不同；改天數的重排還是手機規則；排整趟沒擋額度（等後端）。
