@@ -291,7 +291,7 @@ final class WholePlanTests: XCTestCase {
         let sizes: [StopSize] = allItems(r.trip).map { (x: Found) -> StopSize in x.it.s }
         XCTAssertEqual(sizes, [.L, .L, .S, .S])
         XCTAssertEqual(r.notes.fixed.count, 1)
-        XCTAssertTrue(r.notes.fixed[0].contains("淺草寺") && r.notes.fixed[0].contains("改成小地方"))
+        XCTAssertTrue(r.notes.fixed[0].contains("淺草寺") && r.notes.fixed[0].contains("改成小站"))
     }
 
     func test一段超過上限_移到同一天比較空的那段() throws {

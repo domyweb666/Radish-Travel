@@ -151,7 +151,7 @@ final class WholePlanUITests: SceneUITestCase {
         let seconds: String = see("whole-wait-seconds").label
         XCTAssertTrue(seconds.contains("已經等了"), "等待畫面沒有寫等了幾秒：\(seconds)")
         see("whole-wait-stop")
-        XCTAssertFalse(isThere("whole-wait-on-trip"), "還沒出發，不該寫只排還沒過的時段")
+        XCTAssertFalse(isThere("whole-wait-on-trip"), "還沒出發，不該寫只排還沒到的")
         pause()
         shot("等待")
         // 秒數是真的在走

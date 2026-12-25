@@ -64,9 +64,9 @@ let WHOLE_WAIT_TEXT: String = "正在排，通常不到一分鐘"
 /// 等待畫面退回去的那顆
 let WHOLE_WAIT_STOP: String = "先不排"
 /// 沒網路時按鈕下面那一句（規格第 8 節）
-let WHOLE_OFFLINE_TEXT: String = "現在沒有網路，排不了。可以先自己加站"
+let WHOLE_OFFLINE_TEXT: String = "現在沒有網路，排不了。可以先自己加站。"
 /// 旅途中重排，等待畫面多講的一句：去過的、已經過了的不動
-let WHOLE_WAIT_ON_TRIP: String = "只排今天之後還沒過的時段"
+let WHOLE_WAIT_ON_TRIP: String = "去過的不動，只排還沒到的。"
 
 /// 等待畫面下面那行：已經等了幾秒
 func wholeWaitedText(_ seconds: Int) -> String {
@@ -78,6 +78,11 @@ func wholeLeftLines(_ notes: WholeNotes) -> [String] {
     var out: [String] = []
     for line in notes.left + notes.cut where !line.isEmpty && !out.contains(line) { out.append(line) }
     return out
+}
+
+/// 這一份註記的內容，用來認「看過了沒」：看過的下次打開 app 先收起來，內容變了再打開
+func wholeNotesMark(_ notes: WholeNotes) -> String {
+    return (notes.warn + ["—"] + wholeLeftLines(notes)).joined(separator: "\n")
 }
 
 /// 「排不進去的」下面那行小字：手機調過什麼。沒有是 nil

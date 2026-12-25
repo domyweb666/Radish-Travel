@@ -220,16 +220,50 @@ private struct WholeFold<Content: View>: View {
     }
 }
 
+/// 這兩塊看過了沒。第一次打開著，同一次開 app 都不動它；下次再打開 app 就先收起來，
+/// 不然每次都要捲過一大塊才看到第 1 天（大字尤其長）。AI 重排、內容變了會再打開
+@MainActor enum WholeNotesSeen {
+    private static let key: String = "wholeNotesSeen"
+    /// 這次開 app 才第一次看到的
+    private static var now: Set<String> = []
+
+    /// 該不該打開著
+    static func open(_ mark: String) -> Bool {
+        return now.contains(mark) || !(UserDefaults.standard.stringArray(forKey: key) ?? []).contains(mark)
+    }
+
+    static func saw(_ mark: String) {
+        var list: [String] = UserDefaults.standard.stringArray(forKey: key) ?? []
+        if list.contains(mark) { return }
+        now.insert(mark)
+        list.append(mark)
+        UserDefaults.standard.set(Array(list.suffix(20)), forKey: key)
+    }
+
+    static func reset() {
+        now = []
+        UserDefaults.standard.removeObject(forKey: key)
+    }
+}
+
 /// 行程最上面：地圖查到哪的一行，「這趟要先知道的事」「排不進去的」兩塊，手機調過什麼的一行小字，再一顆請 AI 重排。
 /// 不是 AI 排的、也沒有在查地圖的這趟，什麼都不畫
 struct WholeNotesBlock: View {
     @Environment(AppStore.self) private var store
     let trip: Trip
-    @State private var warnOpen: Bool = true
-    @State private var leftOpen: Bool = true
+    @State private var warnOpen: Bool
+    @State private var leftOpen: Bool
+
+    init(trip: Trip) {
+        self.trip = trip
+        let open: Bool = trip.planNotes.map { (n: WholeNotes) -> Bool in WholeNotesSeen.open(wholeNotesMark(n)) } ?? true
+        _warnOpen = State(initialValue: open)
+        _leftOpen = State(initialValue: open)
+    }
 
     var body: some View {
         let notes: WholeNotes? = trip.planNotes
+        let mark: String? = notes.map { (n: WholeNotes) -> String in wholeNotesMark(n) }
         let warn: [String] = notes?.warn ?? []
         let left: [String] = notes.map { (n: WholeNotes) -> [String] in wholeLeftLines(n) } ?? []
         let fixed: String? = notes.flatMap { (n: WholeNotes) -> String? in wholeFixedLine(n) }
@@ -265,6 +299,14 @@ struct WholeNotesBlock: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("whole-notes")
+            .onAppear { if let mark { WholeNotesSeen.saw(mark) } }
+            .onChange(of: mark) { (_: String?, new: String?) in
+                guard let new else { return }
+                let open: Bool = WholeNotesSeen.open(new)
+                warnOpen = open
+                leftOpen = open
+                WholeNotesSeen.saw(new)
+            }
         }
     }
 

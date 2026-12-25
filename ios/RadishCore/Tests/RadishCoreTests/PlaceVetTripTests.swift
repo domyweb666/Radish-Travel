@@ -207,12 +207,12 @@ final class PlaceVetTripTests: XCTestCase {
         XCTAssertEqual(plain.kr, "福岡県福岡市", "地圖上的名字是英文就放地址")
     }
 
-    func test查不到_站留著_標未核對_卡片多一句() {
+    func test查不到_站留著_標地圖沒找到_卡片多一句() {
         var s: Stop = aiStop("a", "不存在的店", "ないみせ")
         vetStopApply(&s, VetAnswer.missing)
         XCTAssertEqual(s.seen, false)
         XCTAssertEqual(s.lat, 33.59, "位置不動")
-        XCTAssertEqual(aiTag(s), "AI 加的・未核對")
+        XCTAssertEqual(aiTag(s), "AI 加的・地圖沒找到")
         XCTAssertEqual(vetStopNote(s), "地圖上找不到這個名字，去之前自己查")
         XCTAssertEqual(vetStops([s]).count, 0, "查過的不再查")
     }

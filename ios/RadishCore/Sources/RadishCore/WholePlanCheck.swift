@@ -194,7 +194,7 @@ func buildWholeTrip(
         lastTok[e.day] = e.tok
         let name: String = wholeClip(e.stop.n, WHOLE_NAME_MAX)
         if e.day < 1 || e.day > old.days {
-            notes.cut.append("「\(name)」：這趟沒有第 \(e.day) 天，沒有排")
+            notes.cut.append("「\(name)」：這趟沒有第 \(e.day) 天，沒有排。")
             continue
         }
         let i: Int = wholeIndex(e.day, e.part)
@@ -214,7 +214,7 @@ func buildWholeTrip(
         }
         if !open[i] {
             let why: String = frame[i].off == true ? "在路上" : "已經過了"
-            notes.cut.append("「\(name)」：第 \(e.day) 天\(PART[need: e.part])\(why)，沒有排")
+            notes.cut.append("「\(name)」：第 \(e.day) 天\(PART[need: e.part])\(why)，沒有排。")
             continue
         }
         // 帶 id 的對回資料包；這趟沒有這個 id、或那個地方已經不開了，就當一般 AI 加的站
@@ -230,7 +230,7 @@ func buildWholeTrip(
         if place == nil, city.isLocated, let lat = e.stop.lat, let lng = e.stop.lng {
             let far: Double = linkKm((lat: city.lat, lng: city.lng), (lat: lat, lng: lng))
             if far > reach {
-                notes.cut.append("「\(name)」：離\(city.name)超過 \(Int(reach)) 公里，沒有排")
+                notes.cut.append("「\(name)」：離\(city.name)超過 \(Int(reach)) 公里，沒有排。")
                 continue
             }
         }
@@ -278,7 +278,7 @@ func buildWholeTrip(
                 } else {
                     let it: Stop = grid[i].remove(at: lastAt)
                     fresh.remove(it.id)
-                    notes.cut.append("「\(it.n)」：第 \(day) 天\(PART[need: PARTS[pi]])排太滿，這天其他時段也放不下，沒有排")
+                    notes.cut.append("「\(it.n)」：第 \(day) 天排太滿，放不下，沒有排。")
                 }
             }
         }
@@ -298,7 +298,7 @@ func buildWholeTrip(
                     continue
                 }
                 grid[i][ii].s = .S
-                notes.fixed.append("第 \(day) 天主要景點超過 \(WHOLE_BIG_MAX) 個，「\(grid[i][ii].n)」改成小地方，照樣留著")
+                notes.fixed.append("第 \(day) 天大站超過 \(WHOLE_BIG_MAX) 個，「\(grid[i][ii].n)」改成小站，還在行程裡")
             }
         }
     }

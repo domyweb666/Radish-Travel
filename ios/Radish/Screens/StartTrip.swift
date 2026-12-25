@@ -762,13 +762,13 @@ struct StartTrip: View {
 
     private var wholeWishHelper: String {
         if form.wish.count >= TRIP_WISH_MAX { return "最多 \(TRIP_WISH_MAX) 個字，後面打的不會留。" }
-        return "同行的人不吃什麼也寫這裡。會直接交給 AI 照著排。"
+        return "一起去的人不吃什麼也寫這裡，AI 會照著排。"
     }
 
     /// 第三步（請 AI 排整趟的那一版）：跟誰去可以選好幾個，選了帶小孩多一格幾歲；再一格這趟特別想要的。兩樣都可以跳過
     private var wholeStep: some View {
         VStack(alignment: .leading, spacing: T.Space.s5) {
-            PrefGroup("跟誰去（可以不選，可以選好幾個）") {
+            PrefGroup("跟誰去（可以選好幾個）") {
                 ChipRow {
                     ForEach(TRIP_WHOS, id: \.self) { (k: TripWho) in
                         Chip(TRIP_WHO[need: k], selected: form.who.contains(k)) {

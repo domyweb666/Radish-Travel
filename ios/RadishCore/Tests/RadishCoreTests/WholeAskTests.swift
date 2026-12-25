@@ -57,9 +57,14 @@ final class WholeAskTests: XCTestCase {
         XCTAssertTrue(wholeLeftLines(notes).isEmpty)
         XCTAssertNil(wholeFixedLine(notes))
         notes.left = ["太宰府：1/2、1/3 人太多", ""]
-        notes.cut = ["「機場拉麵」：第 5 天晚上在路上，沒有排", "太宰府：1/2、1/3 人太多"]
+        notes.cut = ["「機場拉麵」：第 5 天晚上在路上，沒有排。", "太宰府：1/2、1/3 人太多"]
         notes.fixed = ["第 2 天下午超過 3 站，「櫛田神社」移到晚上", "「天神地下街」排了兩次，留第一次"]
-        XCTAssertEqual(wholeLeftLines(notes), ["太宰府：1/2、1/3 人太多", "「機場拉麵」：第 5 天晚上在路上，沒有排"])
+        XCTAssertEqual(wholeLeftLines(notes), ["太宰府：1/2、1/3 人太多", "「機場拉麵」：第 5 天晚上在路上，沒有排。"])
+        let mark: String = wholeNotesMark(notes)
+        XCTAssertEqual(wholeNotesMark(notes), mark)
+        var more: WholeNotes = notes
+        more.warn.append("多一條")
+        XCTAssertNotEqual(wholeNotesMark(more), mark, "內容變了要再打開")
         XCTAssertEqual(
             wholeFixedLine(notes), "手機幫你調過：第 2 天下午超過 3 站，「櫛田神社」移到晚上；「天神地下街」排了兩次，留第一次")
     }

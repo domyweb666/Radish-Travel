@@ -566,6 +566,7 @@ func stripSeen(_ ops: [Any]) -> [Any] {
 /// AI 加的站要掛的小標。不是 AI 加的回 nil
 func aiTag(_ it: Stop) -> String? {
     if it.ai != true { return nil }
+    if it.seen == false { return "AI 加的・地圖沒找到" }
     return it.seen == true ? "AI 加的・位置查得到" : "AI 加的・未核對"
 }
 

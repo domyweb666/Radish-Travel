@@ -155,7 +155,7 @@ extension AppStore {
         guard s.trip != nil else { return false }
         let day: Int = talkDayOf(target)
         if !NetWatch.shared.online {
-            say(WHOLE_OFFLINE_TEXT + "。")
+            say(WHOLE_OFFLINE_TEXT)
             Haptic.notify(.error)
             return false
         }
