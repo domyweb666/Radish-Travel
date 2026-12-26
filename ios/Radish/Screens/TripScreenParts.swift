@@ -661,7 +661,9 @@ struct TripStopRow: View {
         let closed: Bool = shut?.gone == false
         return VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
             // 哪一帶黏成一段，大字換行時不從名字中間斷
-            DomyText(nameGlued("\(part)・\(areaOf(it))"), .footnote, tone: .secondary)
+            // 不知道哪一帶的 AI 加的站，下面小標已經寫「AI 加的」，這裡只寫時段
+            DomyText(
+                it.a == nil && aiWord != nil ? part : nameGlued("\(part)・\(areaOf(it))"), .footnote, tone: .secondary)
             DomyText(nameGlued(it.n), .headline, tone: pulled ? .secondary : .primary)
                 .strikethrough(pulled)
             // 理由行拿掉（2026-12-10 多米：「文字敘述太多」）。理由還在一站頁，VoiceOver 也照念
