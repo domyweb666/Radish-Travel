@@ -345,7 +345,8 @@ func travelWord(_ k: TripKind) -> String {
     }
 }
 
-/// 小牌旁邊那兩行：上面是跟誰、想做什麼，下面是其他的。只寫他答過的，一樣都沒有是 nil
+/// 小牌旁邊那兩行：上面是跟誰、想做什麼，下面是其他的。只寫他答過的，一樣都沒有是 nil。
+/// 五題沒有全答（TravelPicks.done）就講還沒做完；最後一頁的標籤和那一句可以不填，不算沒做完
 func travelLines(_ p: TravelPicks) -> (head: String, more: String)? {
     var head: [String] = []
     if let v = p.who { head.append(travelWord(v)) }
@@ -359,8 +360,12 @@ func travelLines(_ p: TravelPicks) -> (head: String, more: String)? {
     let said: String = oneLine(p.said)
     if !said.isEmpty { more.append(said) }
     if head.isEmpty && more.isEmpty { return nil }
-    let top: String = head.isEmpty ? "旅行牌還沒做完" : head.joined(separator: "・")
-    return (head: top, more: more.joined(separator: "、"))
+    let rest: String = more.joined(separator: "、")
+    if p.done { return (head: head.joined(separator: "・"), more: rest) }
+    let undone: String = "旅行牌還沒做完"
+    if head.isEmpty { return (head: undone, more: rest) }
+    let next: String = rest.isEmpty ? "，點這裡接著選。" : "。" + rest
+    return (head: head.joined(separator: "・"), more: undone + next)
 }
 
 /* ---------- 排好之後，為什麼排這幾站 ---------- */

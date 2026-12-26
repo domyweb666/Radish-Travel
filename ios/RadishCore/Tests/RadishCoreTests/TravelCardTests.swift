@@ -417,6 +417,34 @@ final class TravelCardTests: XCTestCase {
         XCTAssertNil(travelLines(travelPicks(back)))
     }
 
+    func test小牌那兩行_沒答完要講還沒做完() {
+        var p: TravelPicks = TravelPicks()
+        XCTAssertNil(travelLines(p))
+        p.who = .family
+        XCTAssertEqual(travelLines(p)?.head, "帶小孩")
+        XCTAssertEqual(travelLines(p)?.more, "旅行牌還沒做完，點這裡接著選。")
+        p.tags = [.noBeef]
+        XCTAssertEqual(travelLines(p)?.more, "旅行牌還沒做完。不吃牛")
+        p.who = nil
+        XCTAssertEqual(travelLines(p)?.head, "旅行牌還沒做完")
+        XCTAssertEqual(travelLines(p)?.more, "不吃牛")
+    }
+
+    func test小牌那兩行_五題都答了_標籤和那句沒填也算做完() {
+        var p: TravelPicks = TravelPicks()
+        p.who = .friends
+        p.why = .eat
+        p.food = .local
+        p.stay = .lux
+        XCTAssertEqual(travelLines(p)?.more.hasPrefix("旅行牌還沒做完。"), true, "差一題也要講")
+        p.pace = Pace.allCases.first
+        XCTAssertTrue(p.done)
+        let lines: (head: String, more: String)? = travelLines(p)
+        XCTAssertEqual(lines?.head.hasPrefix("跟朋友・"), true)
+        XCTAssertEqual(lines?.more.hasPrefix("愛吃"), true)
+        XCTAssertEqual(lines?.more.contains("還沒做完"), false)
+    }
+
     func test下次要記得的那一題_也算他答過() {
         var d: AppState = AppState()
         var t: Trip = trip()
