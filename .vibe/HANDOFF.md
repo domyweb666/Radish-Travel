@@ -1,45 +1,58 @@
-# Handoff：每個城市拉齊第 1～7b 段寫完，等 Mac 編譯
+# Handoff：第 8 段後半寫完，等畫面測試分組跑綠
 
-## 🔜 2026-12-26 每個城市拉齊：第 1～7b 段寫完（先讀這段）
+## 🔜 2026-12-26 晚：測試主場景改東京（先讀這段）
 
-分支 `work/whole-plan-1225`，全部已推。規則測試全過（1237 條，run 51893728073）。**畫面從旅行牌那批起，一行都沒在 Mac 上編譯過**，這是第一件要收的事。
+分支 `work/whole-plan-1225`，全部已推，最新程式 c1f04c9。規則測試 1269 條全過（51955397053）。舊交接備份 `.vibe/handoff/archive/2026-12-26-第8段後半寫完前.md`。
 
-**產品核心**：先填好自己的需求，之後每趟只講去哪、幾天、住哪，AI 照需求排。城市只是每趟換一個，別以首爾為中心。
+**產品核心**：先填好自己的需求，之後每趟只講去哪、幾天、住哪，AI 照需求排。別以首爾為中心。
 
-### 先做：看編譯與畫面測試
-抓結果 `bash .claude/tmp/shots/ghget.sh <run id>`。舊的五輪（51885681692、51880298615、51880301422、51880304148、51880306985）沒開跑就取消了，測的是舊程式。
-- 51902318703：ad0c36d，TravelCard、StartSteps、AnyCity（Intel）。
-- 51902330238：ad0c36d，StopMenu、DayAsk、RainAsk、NearbyAsk、SceneLock（Intel）。
-- 51880295525：d7cfed7（旅行牌之前），WholePlan、AnyCity、SwapCards 44 條全過，所以編不過的話問題在這之後。
-- Mac 機器用預設的 macos-26-intel，別用 macos-15，排兩個多小時沒開跑。只跑規則測試就加 `-f runner=ubuntu-latest`。
-- 編過之後要補跑（一次兩組以內）：DaySheet、SceneHints、TodayPage｜WholePlan、TripSettings｜SceneStart、Flow、TripAllDays、FirstOpen、Feel。前一批 UX 修改的類別：SceneMove、Entry、SceneStopOnePage、SceneStop、StopQC、SceneBackup、SceneToday、Scene、SceneTrip。
-- 最可能出錯：`TravelCard/TarotEffects.swift`、`TravelCardFlow.swift`、`ReplanDayRow.swift`（同一列兩張半頁）、`StopSwapAskPane.swift` 的 AnyLayout、`AppStore+SwapAsk`／`+RainAsk`／`+NearbyAsk` 的兩層閉包、`AppStore.act` 的 rescueBefore、`StartTrip.stepContent`。
-- 截圖要看：旅行牌（四張牌、選中、身份牌、小牌、最大字級、收掉後深淺色）、「新功能」半頁和旅行牌同時出現誰先、半頁疊半頁換完有沒有都收掉、附近等待時會不會閃一下。
+### 先做：收這三輪
+抓結果 `bash .claude/tmp/shots/ghget.sh <run id>`（下載斷線就再跑一次）。
+- 51947776190（05d9511）：只有 TravelCard。驗旅行牌命名和「開始按不到」的修正。過了把 test10、test11 的截圖傳給多米，看鉛筆位置、開鍵盤時牌的大小、12 個字在小牌上會不會太小。
+- 51944843601（fab92c8）：東京 B 組，StopMenu、SwapCards、SceneStop、StopQC。
+- 51954505855（05d9511）：東京 C 組，TodayPage、SceneToday、TryCard、NearbyAsk、RainAsk、SceneHints、Entry。
+- 4fa5e2d 到 c1f04c9 六個畫面提交還沒編譯過，下一輪派出去才知道。
 
-### 再做：第 8 段後半
-`UITestScenes` 主場景改東京，首爾加 `seoul-` 前綴（規格第 3 節第六步）。**等現有畫面測試跑綠再動**，不然分不出是誰的錯。前半（`check-hardcoded` 的 `// city-ok:`）做完了。
+### 再做：用最新程式跑剩下的
+一次最多兩組，用預設的 macos-26-intel。A 組 49 條跑了 138 分鐘就撞 180 分鐘上限，**每組比計畫再拆小**。分組底稿在 `.claude/tmp/stage8/計畫.md` 第 6 節。
+- 還沒跑過東京版：WholePlan、SceneAsk、FormQC、FirstOpen｜TripSettings、Feel、SceneStart｜SceneStopOnePage、ScenePicture、PrepHome、JourneyPrep、SceneCheck、ScenePaste、SceneShare、SceneLink、SceneBackup、Errands、AddStop｜StartSteps、AnyCity｜Pass、Scene、Flow、UpdateNotice。
+- 要重跑：TripAllDays（test04 改過，加了斷言）、DayAsk、TodayPage（加了斷言）、SceneTrip、SceneMove、DaySheet。
+- 紅了先分是測試寫法還是 app。換東京之前的對照：51917645149（46 條）、51932613249（38 條）、51922352075（18 條）、51902330238（35／36，紅的已修）全過。
+- 特別留意：SceneAsk 11、15，WholePlan 10，SceneToday 50，SceneStop 02、60，ScenePicture 96，TripAllDays 05。
+- 已知偶發：模擬器整個卡住（StartSteps 03、SceneTrip 43、AnyCity 09）。再停在點「我」，要對 Radish 程序跑 `sample` 才知道是不是 app。
+- Pass test10 沒接上測試商店會跳過，已知。
+- 每輪截圖派子代理看，清單寫在各輪的 `看圖.md`。
+
+全綠之後「每個城市拉齊」就做完了：更新這份、跟多米報告。併 main、TestFlight 都先問。
+
+### 這次做完的
+- 第 8 段後半：`UITestScenes+Tokyo.swift` 東京固定行程 17 站（`tk-…`，標成 AI 加的），首爾場景加 `seoul-`，場景名打錯直接停掉。對照表 `.claude/tmp/stage8/場景對照.md`。
+- 東京旅途中問 AI 有「附近還有什麼」（0377118）。
+- 旅行牌可以自己取名字（b9a1855），存在 `Settings.cardName`，四套各記各的，不送 AI。
+- 看截圖修了二十多個畫面問題，清單在 51902330238、51902318703、51917645149、51933986055 的 `看圖.md`。
+- 踩過的坑：不要在滿版的容器掛 `accessibilityHidden(變數)`，會多一層蓋住畫面，下面的按鈕旁白和測試都按不到。
 
 ### 後端
-2026-12-26 新版已部署：版本 805d6e8b，程式 f206e55（`E:\app-servers` 的 `work/radish-plan-1225`，沒推）。沒送 `v` 的跟之前逐字一樣（簡體轉繁體、鎖住的站照實講兩樣除外）；`v: 2` 是合併版，考 132 題過 129。`MAX_OUTPUT` 已調到 6,000。
-- 2026-12-26 線上實測過：`v: 2` 16／16（首爾、東京、福岡、曼谷、巴黎、路線），舊版 6 題過 5（曼谷換一站換成水上市場，答得合理、不合題庫標準），排東京三天 26 秒。臨時 `DEV_TOKEN` 測完刪了，再用回 401。結果 `.claude/tmp/live/result.json`。
-- app 的 `SERVER_ONE_PROMPT` 已改 true。帶這個開關的 app 發出去後，後端不能退回 d9ea2ece（2dea5bb）；還沒發之前可以。說明 `.vibe/7b-接後端v2.md`。還沒從真手機打過。
+新版已部署：版本 805d6e8b，程式 f206e55（`E:\app-servers` 的 `work/radish-plan-1225`，沒推）。線上實測過，臨時通行碼已刪。app 的 `SERVER_ONE_PROMPT` 是 true，帶它的 app 發出去後，後端不能退回 d9ea2ece（2dea5bb）。還沒從真手機打過。實測在正式資料庫留了幾筆 `dev:` 帳號的次數紀錄，沒清。
 
 ### 多米定案，別再問
-- 都走 AI，首爾也一樣算句數。
-- 旅行牌照樣張做（`.uiux/14-身份卡-2026-12-26/index.html`）；過敏和絕對不吃四套共用；維持四套平常的我。
+- 都走 AI，首爾也一樣算句數。過敏和絕對不吃四套共用；維持四套平常的我。
 - TestFlight 先不要出。
+- app 改名，往「旅行牌」走，不叫蘿蔔也不叫塔羅。**名字還沒選**。
 
 ### 等多米
-- 每月 10 美元上限要不要調。
-- 「排到哪、查到哪」要不要試省錢版加一個小城市（`.vibe/排到哪查到哪-東京實驗.md`，建議做）。
-- 真機：旅行牌順不順、震動、舊手機卡不卡、買一次。
+- **app 名字**：「旅行牌」他嫌普通；五張／攤開／我的／口袋旅行牌、旅行攤牌都不滿意。第二批等他回：旅行牌好了（推薦）、牌一趟、隨牌隨走、耍大牌旅行、愚者旅行、遠方旅行牌。台灣 App Store 都沒搜到同名，商標和被先占的名字沒查。選定後先出兩三張圖示和牌背樣張，選好才動 app。
+- 地圖沒查到的站，現在留在 AI 給的位置、照樣估路程。建議「地圖上確定沒有」的改寫距離不明，代價是那些站從地圖上消失。
+- 走路比地鐵快、又超過走路上限的路段，時間寫太短（抽 1,500 段約 6%），跟上一條同一個公式，一起定。
+- 站列「AI 加的」紅色小標跟「這天休館」同色，建議換灰底或淡橘。
+- 東京不能記日圓、不會標要先訂，要不要補（`計畫.md` 第 5 節）。
+- 每月 10 美元上限要不要調；「排到哪、查到哪」要不要試省錢版加小城市（`.vibe/排到哪查到哪-東京實驗.md`）。
+- 真機：旅行牌順不順、耗不耗電（牌會一直動，沒限制每秒格數）、震動、買一次。
 
-### 我們自己定的（跟多米報告過的打 ✓）
-- ✓ 重排一天被拿掉的站不進下次再來，確認前會列出來；按「先不要」就丟掉，再問再算一句。
-- ✓ 首爾下雨不換要先訂的地方。
+### 我們自己定的（還沒跟多米報告過的）
 - 首爾句數用完退回手機規則，寫明沒有問 AI。
-- 請 AI 重排整趟不送「下次再來」，免得剛拿掉的又排回來。
-- 看路線時，自己加的站只送大概位置（同意頁本來就寫大概座標）；地圖查到的站照送精準座標。
+- 請 AI 重排整趟不送「下次再來」。
+- 看路線時，自己加的站只送大概位置。
 - 「先用手機排一版」旅途第 2 天起不給。
 
 ---
