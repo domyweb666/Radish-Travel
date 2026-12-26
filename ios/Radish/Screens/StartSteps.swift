@@ -35,6 +35,8 @@ struct StartBackButton: View {
         Button(action: action) {
             Image(systemName: "chevron.left")
                 .font(T.TypeScale.headline.font)
+                // 圓底大小固定，箭頭不要大到頂到邊
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(C.textPrimary)
                 .frame(width: T.Size.iconButton, height: T.Size.iconButton)
                 .background(C.surface, in: Circle())
