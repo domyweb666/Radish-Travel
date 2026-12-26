@@ -76,10 +76,10 @@ struct TripSettingsScreen: View {
     }
 
     /// 填了住宿名稱就寫名稱；沒填，首爾寫住哪一帶。還沒決定住哪一帶時路線是先照平常的我那一帶算的，照實寫。
-    /// 別的城市沒有哪一帶，沒填就不寫
-    private func stayValue(_ trip: Trip) -> String? {
+    /// 別的城市沒有哪一帶，沒填就寫還沒填
+    private func stayValue(_ trip: Trip) -> String {
         if let name = trip.stayName, !name.isEmpty { return name }
-        guard trip.hasPack else { return nil }  // city-ok: 住哪一帶只有首爾有分區
+        guard trip.hasPack else { return "還沒填" }  // city-ok: 住哪一帶只有首爾有分區
         let area: String = HOTEL[need: baseOf(trip, store.s.settings)].n
         if trip.base == nil { return "還沒決定，先算\(area)一帶" }
         return "\(area)一帶"

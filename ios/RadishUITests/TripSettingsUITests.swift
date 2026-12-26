@@ -354,7 +354,7 @@ final class TripSettingsUITests: SceneUITestCase {
             see(id)
         }
         waitRow("set-row-style", "跟平常一樣", "沒選調整，要寫跟平常一樣")
-        XCTAssertEqual(byId("set-row-stay").label, "住的地方", "東京沒填住宿，右邊不該寫哪一帶")
+        XCTAssertEqual(byId("set-row-stay").label, "住的地方，還沒填", "東京沒填住宿，右邊只寫還沒填，不該寫哪一帶")
         pause()
         shot("東京")
         tapId("set-row-stay")
