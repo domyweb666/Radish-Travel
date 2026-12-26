@@ -406,8 +406,8 @@ func localBrain(_ raw: String, _ t: Trip, _ now: TripNow? = nil) -> BrainOut {
 
 /// 本機指令聽不懂時回的話
 let LOCAL_LOST: String = "這句手機看不懂，要接上 AI 才行。這趟沒有動。"
-/// 沒有資料的城市，沒接 AI 時問附近有什麼
-let LOCAL_NO_NEARBY: String = "\(NO_PACK_TEXT)，手機挑不出附近的站。這趟沒有動。"
+/// 沒有資料的城市，沒接 AI 時問附近有什麼：帶他去按得到的地方（NearbySheet），那裡能請 AI 找、也能自己加
+let LOCAL_NO_NEARBY: String = "附近要請 AI 找。按今日或這趟那一天的「附近還有什麼」，可以請 AI 找三個，也可以自己加一站。這趟沒有動。"
 
 /* ---------- 開一趟時寫的那句「想怎麼玩」 ---------- */
 
@@ -2418,8 +2418,13 @@ func localSayCards(_ d: AppState, _ phase: Phase?, _ now: TripNow?, day: Int) ->
         if let c = sayEdit(LIGHTEN_TODAY, t, seeds, n, "拿掉今天還沒去的一站，放進下次再來") {
             out.append(c)
         }
-        if !nearbyRanked(t, d.settings, n.day).isEmpty {
-            out.append(SayCard(say: SAY_NEARBY, does: "打開附近的清單，可以排進今天", nearbyDay: n.day))
+        if t.hasPack {
+            if !nearbyRanked(t, d.settings, n.day).isEmpty {
+                out.append(SayCard(say: SAY_NEARBY, does: "打開附近的清單，可以排進今天", nearbyDay: n.day))
+            }
+        } else if nearbyPart(t, n.day, nearbyOrigin(t, d.settings, n.day), n) != nil {
+            // 沒有資料的城市手機沒有清單，半頁裡是請 AI 找。今天沒有能排的時段就不放
+            out.append(SayCard(say: SAY_NEARBY, does: "請 AI 找三個，或自己加一站", nearbyDay: n.day))
         }
         if !today.isEmpty {
             out.append(SayCard(say: "今天要注意什麼", does: SAY_ONLY_ANSWER))

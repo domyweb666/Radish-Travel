@@ -829,10 +829,6 @@ extension AppStore {
             if case .trip(let today)? = phase, today == n {
                 // 線框 A2
                 let days: Int = s.trip?.days ?? n
-                // 沒有資料的城市挑不出附近的站
-                if s.trip?.hasPack == false {
-                    return ["接下來去哪", n < days ? "明天要注意什麼" : "今天要注意什麼"]
-                }
                 return ["接下來去哪", "附近還有什麼", n < days ? "明天要注意什麼" : "今天要注意什麼"]
             }
             // 線框 A1

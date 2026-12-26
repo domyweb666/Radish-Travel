@@ -220,6 +220,38 @@ final class AnyCityInputTests: XCTestCase {
         }
     }
 
+    /* ---------- 問附近 ---------- */
+
+    func test東京旅途中的說法卡有附近還有什麼() throws {
+        let d: AppState = try filledTokyo()
+        let now: TripNow = TripNow(day: 2, part: .am, clock: "09:00")
+        let cards: [SayCard] = localSayCards(d, Phase.trip(day: 2), now, day: 2)
+        let near: SayCard = try XCTUnwrap(cards.first { (c: SayCard) -> Bool in c.say == SAY_NEARBY }, "附近那張")
+        XCTAssertEqual(near.nearbyDay, 2, "按了開今天的附近半頁，不送成一句話")
+        XCTAssertTrue(near.does.contains("AI"), "東京手機沒有清單，要講是請 AI 找：\(near.does)")
+        for c in cards { noSeoul(c.say + c.does, "說法卡 ") }
+
+        // 最後一天晚上在路上、白天過了：排不進去，不放這張
+        let late: TripNow = TripNow(day: 3, part: .eve, clock: "20:00")
+        let last: [SayCard] = localSayCards(d, Phase.trip(day: 3), late, day: 3)
+        XCTAssertFalse(last.contains { (c: SayCard) -> Bool in c.say == SAY_NEARBY })
+    }
+
+    func test東京打字問附近_帶去按得到的地方() throws {
+        let d: AppState = try filledTokyo()
+        let t: Trip = try XCTUnwrap(d.trip)
+        for now in [nil, TripNow(day: 2, part: .am, clock: "09:00")] as [TripNow?] {
+            XCTAssertNil(phoneAnswer(SAY_NEARBY, d, 2, nil, now), "接了 AI 的要送給 AI，手機不搶答")
+            let out: BrainOut = localBrain(SAY_NEARBY, t, now)
+            XCTAssertEqual(out.reply, LOCAL_NO_NEARBY)
+            XCTAssertTrue(out.ops.isEmpty)
+            XCTAssertTrue(out.reply.contains("「\(SAY_NEARBY)」"), "要講按哪一顆：\(out.reply)")
+            XCTAssertTrue(out.reply.contains("自己加一站"), out.reply)
+            XCTAssertFalse(out.reply.contains("挑不出"), out.reply)
+            noSeoul(out.reply, "問附近的回答")
+        }
+    }
+
     /* ---------- 備份 ---------- */
 
     func test備份檔裡首爾和東京各一趟還原後城市都對() throws {
