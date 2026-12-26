@@ -63,14 +63,12 @@ struct TravelCardFlow: View {
             // 鍵盤出來時桌面不跟著縮，格子和牌才不會跳
             TarotTable(d: d, onDone: { use() })
                 .ignoresSafeArea(.keyboard, edges: .bottom)
-                .accessibilityHidden(d.naming)
             if d.page == .words {
                 TarotWordsPage(d: d)
             }
             TarotTopBar(d: d, onSkip: onSkip)
                 .opacity(d.homing ? 0 : 1)
                 .animation(TarotMotion.fade, value: d.homing)
-                .accessibilityHidden(d.naming)
             // 改牌名蓋在最上面：這一層會讓開鍵盤，牌名和輸入框才看得到
             ZStack {
                 if d.naming {
@@ -772,6 +770,9 @@ private struct TarotNamePage: View {
                 .padding(.horizontal, TarotSize.margin)
             }
         }
+        // 旁白只讀這一層。不要在桌面和頂列掛 accessibilityHidden(d.naming)：頂列是滿版的，
+        // 掛了會多一層蓋住整個畫面的容器，旁白和自動測試都按不到下面的「開始」
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { close() }
         .onAppear { text = TarotBook.idTitle(d.picks) ?? "" }
