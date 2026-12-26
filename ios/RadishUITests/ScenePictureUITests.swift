@@ -115,7 +115,7 @@ final class ScenePictureUITests: SceneUITestCase {
 
     /// 首爾：清單兩站都是場景圖，一站頁的圖在字的左邊
     func test91清單與一站頁有場景圖() throws {
-        openScene("checked")
+        openScene("seoul-checked")
         tapId("day-tab-2")
         pause()
         for id in ["stop-row-p0", "stop-row-p6"] {
@@ -159,7 +159,7 @@ final class ScenePictureUITests: SceneUITestCase {
 
     /// 放了照片：清單左邊和一站頁都換成照片，清單右邊沒有小照片；照片在第二層照樣看得到
     func test94放了照片就換成照片() throws {
-        openScene("checked")
+        openScene("seoul-checked")
         tapId("day-tab-2")
         pause()
         let before: [Int] = try face(bring("stop-row-p0").frame)
@@ -185,7 +185,7 @@ final class ScenePictureUITests: SceneUITestCase {
     /// 深色大字：一站頁的圖改在字的上面，字不被擠成一條
     func test95深色大字_清單與一站頁() {
         openScene(
-            "checked",
+            "seoul-checked",
             ["-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"])
         tapId("day-tab-2")
         pause()
@@ -197,12 +197,12 @@ final class ScenePictureUITests: SceneUITestCase {
         shot("深色大字-場景圖-一站頁")
     }
 
-    /// 收起來的那一趟：清單也是場景圖
+    /// 收起來的那一趟（東京，第一站銀座逛街）：清單也是場景圖
     func test96去過的那一趟有場景圖() throws {
         openScene("trips")
         openTab("me")
         tapId("me-row-world")
-        see("world-radish-seoul")
+        see(TOKYO_RADISH)
         tapId("world-trip-uitest")
         let row: CGRect = bring("album-item-0").frame
         pause()

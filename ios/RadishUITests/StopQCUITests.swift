@@ -2,7 +2,7 @@ import XCTest
 
 /// QC-0013 一站頁那三筆：建議停留（不再顯示為什麼排）、照片方塊、在這裡花的（韓元、台幣、刪掉再復原）。
 /// 2026-12-15（P4）：估的寫「（估）」；沒記的時候不寫「還沒記」；記一筆一打開鍵盤就在；刪一筆改點那一筆右邊的「刪掉」。
-/// 用場景 checked（第 2 天上午景福宮）直接開到那個狀態。找、捲、點在 SceneShared.swift。
+/// 用場景 seoul-checked（第 2 天上午景福宮）直接開到那個狀態。找、捲、點在 SceneShared.swift。
 final class StopQCUITests: SceneUITestCase {
     override var shotPrefix: String {
         let last: String = name.components(separatedBy: " ").last ?? name
@@ -97,7 +97,7 @@ final class StopQCUITests: SceneUITestCase {
     /* ---------- 測試 ---------- */
 
     func test01建議停留_沒有為什麼排() {
-        openScene("checked")
+        openScene("seoul-checked")
         openPalace()
         shot("一站-最上面")
         let stay: XCUIElement = see("stop-stay")
@@ -121,7 +121,7 @@ final class StopQCUITests: SceneUITestCase {
 
     func test03深色大字_怎麼搭() {
         openScene(
-            "checked",
+            "seoul-checked",
             ["-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
         openPalace()
         bring("stop-leg").tap()
@@ -134,7 +134,7 @@ final class StopQCUITests: SceneUITestCase {
     }
 
     func test02在這裡花的_韓元台幣_刪掉再復原() {
-        openScene("checked")
+        openScene("seoul-checked")
         openPalace()
         // 在這裡花的 2026-12-24（片 7）起在第二層。收起半頁之後也還在第二層
         openStopDetail()

@@ -8,7 +8,8 @@ import XCTest
 ///   給司機看、拔起來、第一屏拔得到、下午打開、時段不開的修法 → SceneTodayUITests
 ///   明天出發的入境卡、抵達那天、最後一天、回來後 → JourneyPrepUITests
 ///   今晚那一張點開 → SceneHintsUITests；小路 → FeelUITests
-/// 場景 today-open、today-open-on、today-booked-at 在 App/UITestScenes+Today.swift。找、捲、點在 SceneShared.swift。
+/// 平常用東京的場景；要先訂、開賣、K-ETA、末班車、韓元只有首爾有，用 seoul- 開頭的。
+/// 場景 seoul-today-open、seoul-today-open-on、seoul-today-booked-at 在 App/UITestScenes+Today.swift。找、捲、點在 SceneShared.swift。
 /// 「到時候提醒我」（today-remind-on）這裡不按：按了會跳系統的通知權限視窗
 final class TodayPageUITests: SceneUITestCase {
     override var shotPrefix: String {
@@ -60,7 +61,7 @@ final class TodayPageUITests: SceneUITestCase {
 
     /// 還有十幾天：下一件要辦的（要先訂的站）、哪天、核對到哪裡；之後最多兩列；這趟一列。兩顆按鈕各去哪
     func test01出發前_下一件要辦的_之後_這趟() {
-        openScene("book")
+        openScene("seoul-book")
         openTab("today")
         let focus: String = see("today-focus").label
         XCTAssertTrue(focus.contains("天出發"), "標題下面沒有寫還有幾天出發：\(focus)")
@@ -118,7 +119,7 @@ final class TodayPageUITests: SceneUITestCase {
 
     /// 下一件是還沒開賣的站、提醒沒開：不先講「開賣前會提醒你」，放一顆「到時候提醒我」
     func test02出發前_還沒開賣_提醒沒開不先講會提醒() {
-        openScene("today-open")
+        openScene("seoul-today-open")
         openTab("today")
         let step: String = see("today-next-step").label
         XCTAssertTrue(step.contains("昌德宮"), "下一件應該是訂昌德宮與後苑：\(step)")
@@ -138,7 +139,7 @@ final class TodayPageUITests: SceneUITestCase {
 
     /// 同一趟、提醒開著：才講「開賣前會提醒你。」，那顆「到時候提醒我」不見
     func test03出發前_提醒開著才講會提醒() {
-        openScene("today-open-on")
+        openScene("seoul-today-open-on")
         openTab("today")
         see("today-next-step")
         let line: String = see("today-next-remind").label
@@ -150,7 +151,7 @@ final class TodayPageUITests: SceneUITestCase {
 
     /// 要訂的、要辦的、行李都好了：一句今天沒有要做的，沒有「之後」；那顆去行李箱那一頁
     func test04出發前_都辦好了() {
-        openScene("book-ready")
+        openScene("seoul-book-ready")
         openTab("today")
         let idle: String = see("today-idle").label
         XCTAssertTrue(idle.contains("今天沒有要做的"), "都辦好了那一句的字不對：\(idle)")
@@ -169,7 +170,7 @@ final class TodayPageUITests: SceneUITestCase {
 
     /// 過了公告期限要再查的（K-ETA）：跟準備同一張，排在下一件要辦的上面
     func test05出發前_過期要再查的排最上面() {
-        openScene("keta-late")
+        openScene("seoul-keta-late")
         openTab("today")
         let late: XCUIElement = see("check-late-c2")
         let step: XCUIElement = see("today-next-step")
@@ -199,7 +200,7 @@ final class TodayPageUITests: SceneUITestCase {
 
     /// 深色、輔助大字：淡底卡兩顆按鈕（看要怎麼訂、到時候提醒我）折行後不疊在一起
     func test07深色大字_出發前() {
-        openScene("today-open", bigDark)
+        openScene("seoul-today-open", bigDark)
         openTab("today")
         see("today-next-step")
         pause()
@@ -223,28 +224,25 @@ final class TodayPageUITests: SceneUITestCase {
         openScene("trip")
         openTab("today")
         let before: String = see("next-detail").label
-        XCTAssertTrue(before.contains("廣藏市場"), "場景的下一站應該是廣藏市場：\(before)")
+        XCTAssertTrue(before.contains("築地場外市場"), "場景的下一站應該是築地場外市場：\(before)")
         XCTAssertFalse(isThere("next-skip"), "下一站卡右上的這站不去換成「改」了")
         let more: String = see("next-more").label
-        XCTAssertTrue(more.hasPrefix("改這一站：") && more.contains("廣藏市場"), "「改」的念法要跟站列那顆一樣：\(more)")
+        XCTAssertTrue(more.hasPrefix("改這一站：") && more.contains("築地場外市場"), "「改」的念法要跟站列那顆一樣：\(more)")
         tapId("next-more")
         see("stop-menu-when")
         pause()
         shot("改這一站")
         tapId("stop-menu-drop", inSheet: true)
-        // 資料包裡的站會再問一次只這次還是以後不排；自己加的站沒得選，直接拿掉
-        if has("stop-drop-once", 6) {
-            pause()
-            shot("改這一站-這站不去")
-            tapId("stop-drop-once", inSheet: true)
-        }
-        let dropped: Bool = waitUntil(timeout: 10) { !self.nextLabel().contains("廣藏市場") }
-        XCTAssertTrue(dropped, "按了這站不去，下一站卡還是廣藏市場：\(nextLabel())")
+        // 東京的站是 AI 加的，沒有「以後不排」可以選，按了直接拿掉。
+        // 首爾資料包的站會先問只這次還是以後不排，在 StopMenuUITests 的 test04、SceneStopOnePageUITests 的 test73
+        let dropped: Bool = waitUntil(timeout: 10) { !self.nextLabel().contains("築地場外市場") }
+        XCTAssertFalse(isThere("stop-drop-once"), "AI 加的站不該再問只這次還是以後")
+        XCTAssertTrue(dropped, "按了這站不去，下一站卡還是築地場外市場：\(nextLabel())")
         pause()
         shot("這站不去之後")
         undoOnPage()
         let back: Bool = waitUntil(timeout: 10) { self.nextLabel() == before }
-        XCTAssertTrue(back, "按了復原，下一站沒有回到廣藏市場：\(nextLabel())")
+        XCTAssertTrue(back, "按了復原，下一站沒有回到築地場外市場：\(nextLabel())")
         pause()
         shot("這站不去-復原之後")
     }
@@ -269,7 +267,7 @@ final class TodayPageUITests: SceneUITestCase {
         shot("拔起來-復原之後")
     }
 
-    /// 記一筆跟附近還有什麼並排；按了開一站頁那一張，記在下一站
+    /// 記一筆跟附近還有什麼並排；按了開一站頁那一張，記在下一站。東京只能記台幣；韓元在 StopQCUITests 的 test02
     func test13旅途中_記一筆記在下一站() {
         openScene("trip")
         openTab("today")
@@ -283,7 +281,7 @@ final class TodayPageUITests: SceneUITestCase {
         tapId("next-spend")
         see("stop-spend-amount")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8), "記一筆打開了，鍵盤沒有自己出來")
-        XCTAssertTrue(anyElements(containing: "廣藏市場").firstMatch.exists, "記一筆沒有講記在哪一站")
+        XCTAssertTrue(anyElements(containing: "築地場外市場").firstMatch.exists, "記一筆沒有講記在哪一站")
         bring("stop-spend-amount", inSheet: true)
         let field: XCUIElement = fieldById("stop-spend-amount")
         field.tap()
@@ -293,7 +291,7 @@ final class TodayPageUITests: SceneUITestCase {
         let rule: NSPredicate = NSPredicate(format: "identifier BEGINSWITH %@", "stop-spend-del-")
         let row: XCUIElement = app.descendants(matching: .any).matching(rule).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8), "記了一筆，列表沒有出現")
-        XCTAssertTrue(anyElements(containing: "₩ 12,000").count > 0, "記的那一筆沒有寫韓元金額")
+        XCTAssertTrue(anyElements(containing: "NT$ 12,000").count > 0, "記的那一筆沒有寫台幣金額")
         XCTAssertTrue(anyElements(containing: "記了").firstMatch.waitForExistence(timeout: 8), "提示條沒有講記了")
         pause()
         shot("記一筆-記了")
@@ -306,7 +304,7 @@ final class TodayPageUITests: SceneUITestCase {
 
     /// 今天沒有站可以記（整天在路上）：記一筆直接推進花費頁，返回是今日
     func test14旅途中_今天沒有站_記一筆到花費頁() {
-        openScene("nearby-road")
+        openScene("seoul-nearby-road")
         openTab("today")
         tapId("next-spend")
         see("spend-krw")
@@ -320,7 +318,7 @@ final class TodayPageUITests: SceneUITestCase {
 
     /// 「之後」那一列寫訂好了沒、自己記的時間；到了那一站，下一站卡也寫同一個時間。時間是使用者自己記的
     func test15旅途中_之後那一列寫訂好了和時間() {
-        openScene("today-booked-at")
+        openScene("seoul-today-booked-at")
         openTab("today")
         let after: XCUIElement = bring("next-after")
         XCTAssertTrue(after.label.hasPrefix("之後，"), "之後那一列的字不對：\(after.label)")
@@ -329,7 +327,7 @@ final class TodayPageUITests: SceneUITestCase {
         pause()
         shot("之後-訂好了")
 
-        openScene("today-booked-at", ["-uitest-hour", "14"])
+        openScene("seoul-today-booked-at", ["-uitest-hour", "14"])
         openTab("today")
         let ready: XCUIElement = bring("next-ready")
         XCTAssertTrue(ready.label.contains("13:30"), "下一站卡沒有寫記的時間：\(ready.label)")
@@ -384,7 +382,7 @@ final class TodayPageUITests: SceneUITestCase {
 
     /// 晚上：明天第一站那一張下面是「今晚」白卡，兩張隔一個間距，不貼在一起
     func test18旅途中_晚上的今晚那一張() {
-        openScene("night", ["-uitest-hour", "20"])
+        openScene("seoul-night", ["-uitest-hour", "20"])
         openTab("today")
         let night: XCUIElement = bring("today-night")
         XCTAssertTrue(night.label.hasPrefix("今晚，"), "今晚那一張的字不對：\(night.label)")
@@ -405,7 +403,7 @@ final class TodayPageUITests: SceneUITestCase {
 
     /// 整趟一站都沒標：照實說，放一顆去補標到這趟。有標過的（場景 done）維持原本那一句和看這趟去過的站
     func test19回來後_一站都沒標可以去補標() {
-        openScene("ready-done")
+        openScene("seoul-ready-done")
         openTab("today")
         XCTAssertTrue(see("today-unmarked").label.contains("還沒有標去過的站"), byId("today-unmarked").label)
         XCTAssertFalse(isThere("today-visited"), "一站都沒標，不該有看這趟去過的站")

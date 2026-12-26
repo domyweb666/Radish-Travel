@@ -4,10 +4,10 @@ import XCTest
 /// app 在 Components/TryCardRow.swift（今日那一列）、Sheets/TryCardSheet.swift（半頁）；哪些牌會出、怎麼抽在 RadishCore 的 TryCards.swift。
 /// 半頁是那一列自己開的，不走 Sheets 總管，所以認「半頁開了」用場合那一排（try-place-market），認「收掉了」也用它。
 /// 帶 -uitest-scene 開的 app 不用亂數，每次出候選裡的第一張（TryCardSheet.swift 的 tryFixed），下面的牌名才對得上。
-/// 首爾、兩個人，照 trycards.json 的順序（帶韓文的、公園、住的地方不出）：
+/// 場景 trip 是東京。兩個人，照 trycards.json 的順序（帶韓文的、公園、住的地方不出）：
 ///   市場：走到底再決定吃哪攤 → 用鼻子選一攤 → 各買一樣，不准先講（兩個人的）→ 重洗回第一張
 ///   街上第一張「走進一條沒查過的巷子」、餐廳「點一道沒吃過的」、咖啡廳「點那杯看不懂的」、
-///   車上「學一個站名怎麼念」（只在首爾出，東京是「三站不看手機」）、排隊中「猜前面那組會點什麼」
+///   車上「學一個站名怎麼念」（只在首爾出，用 seoul-trip 看；東京是「三站不看手機」）、排隊中「猜前面那組會點什麼」
 /// 翻牌有 0.4 秒的動畫，按完一律等元素出現再讀字。
 /// 抽牌的規則（沒看過的先出、做了不再出、隔天從頭來）在 RadishCoreTests/TryCardsTests.swift，這裡看畫面。
 /// 場景 try-solo（一個人）在 App/UITestScenes+Try.swift。找、捲、點在 SceneShared.swift。
@@ -261,9 +261,9 @@ final class TryCardUITests: SceneUITestCase {
         closeSheetAndWait()
     }
 
-    /// 六個場合各點一次：每次都是蓋著的牌，翻開是那個場合的第一張；牌上都沒有韓文
+    /// 六個場合各點一次：每次都是蓋著的牌，翻開是那個場合的第一張；牌上都沒有韓文。用首爾：帶韓文的牌有幾張、車上第一張都只在首爾出
     func test03六個場合各翻一張() {
-        openScene("trip")
+        openScene("seoul-trip")
         openTab("today")
         openTry()
         let places: [(key: String, name: String, first: String)] = [
@@ -307,9 +307,10 @@ final class TryCardUITests: SceneUITestCase {
         closeSheetAndWait()
     }
 
-    /// 市場一直換：三張輪完重洗回第一張，帶韓文的三張（用韓文點一份那幾張）一次都不出
+    /// 市場一直換：三張輪完重洗回第一張，帶韓文的三張（用韓文點一份那幾張）一次都不出。
+    /// 用首爾：「用韓文點一份」東京本來就不出，在東京看不出是擋掉的
     func test04市場換到底_帶韓文的不出() {
-        openScene("trip")
+        openScene("seoul-trip")
         openTab("today")
         openTry()
         flip()
@@ -486,18 +487,17 @@ final class TryCardUITests: SceneUITestCase {
 
     /// 晚上：接在「今晚」那一張下面，隔一個間距，不貼在一起
     func test10晚上_接在今晚下面() {
-        openScene("night", ["-uitest-hour", "20"])
+        openScene("seoul-night", ["-uitest-hour", "20"])
         openTab("today")
+        // 「今晚」要等地鐵班表在背景讀好才有。這個場景一定要有，沒出來就是沒驗到
+        see("today-night", timeout: 20)
         let row: XCUIElement = bring("today-try")
-        // 「今晚」要等地鐵班表在背景讀好才有
-        if has("today-night", 8) {
-            let night: CGRect = byId("today-night").frame
-            let box: CGRect = row.frame
-            if placed(night) && placed(box) {
-                let gap: CGFloat = box.minY - night.maxY
-                XCTAssertGreaterThanOrEqual(gap, 6, "今天試試看跟今晚那一張貼在一起：\(gap)")
-                XCTAssertLessThanOrEqual(gap, 24, "今天試試看跟今晚那一張隔太開：\(gap)")
-            }
+        let night: CGRect = byId("today-night").frame
+        let box: CGRect = row.frame
+        if placed(night) && placed(box) {
+            let gap: CGFloat = box.minY - night.maxY
+            XCTAssertGreaterThanOrEqual(gap, 6, "今天試試看跟今晚那一張貼在一起：\(gap)")
+            XCTAssertLessThanOrEqual(gap, 24, "今天試試看跟今晚那一張隔太開：\(gap)")
         }
         if let top = tabBarTop(), placed(row.frame) {
             XCTAssertLessThanOrEqual(row.frame.maxY, top, "今天試試看那一列被分頁列蓋到")

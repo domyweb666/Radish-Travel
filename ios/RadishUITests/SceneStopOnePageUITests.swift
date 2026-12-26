@@ -3,15 +3,15 @@ import XCTest
 /// 場景測試：一站頁收成一屏（2026-12-24 介面重新規劃片 7，Screens/StopScreen.swift、StopMoreScreen.swift）。
 /// 還沒去的站第一屏五塊：標題（stop-title）、要先訂的卡（stop-book）、三列（stop-open、stop-stay、stop-leg）、
 /// 兩顆並排（stop-swap、stop-move）、進第二層的那一列（stop-detail）。右上角「改」（stop-menu-open）開改這一站。
-/// 2026-12-25：給司機看和找路（stop-show、stop-naver）不分是不是今天都在第一屏，其他天的接在「怎麼去」下面；
+/// 2026-12-25：給司機看和找路（stop-show、stop-naver，首爾以外是 apple-route）不分是不是今天都在第一屏，其他天的接在「怎麼去」下面；
 /// 今天的站「今天這站」那張卡多一顆記一筆（stop-today-spend）。
 /// 第二層：記一筆（今天的站不放，2026-12-26）、照片、來源、其他地圖、全年的開放、訂之前要知道的。
 /// 找、捲、點在 SceneShared.swift（openStopDetail、openStopMenu、closeSheetAndWait）。
-/// 多半用場景 checked：第 2 天上午景福宮（p0，不用先訂）、下午昌德宮與後苑（p6，要先訂、有訂票頁）
+/// 多半用場景 seoul-checked（要先訂、來源只有首爾有）：第 2 天上午景福宮（p0，不用先訂）、下午昌德宮與後苑（p6，要先訂、有訂票頁）
 final class SceneStopOnePageUITests: SceneUITestCase {
-    /// 開場景 checked，進昌德宮與後苑（p6）的一站頁
+    /// 開場景 seoul-checked，進昌德宮與後苑（p6）的一站頁
     private func openGarden(_ extra: [String] = []) {
-        openScene("checked", extra)
+        openScene("seoul-checked", extra)
         tapId("day-tab-2")
         pause()
         tapId("stop-row-p6")
@@ -201,7 +201,7 @@ final class SceneStopOnePageUITests: SceneUITestCase {
 
     /// 不用先訂、沒有怎麼訂資料的站：沒有那張卡，核對到哪裡寫在標題下面；沒有卡的站不用捲就看到最下面
     func test74一般的站() {
-        openScene("checked")
+        openScene("seoul-checked")
         openPalace()
         shot("一站-一般")
         let more: XCUIElement = see("stop-detail")
@@ -219,54 +219,71 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         XCTAssertTrue(fits, "不用先訂的站，第一屏要不用捲就看到最下面那一列：下緣在 \(moreBottom)")
     }
 
-    /// 排在今天的站：「今天這站」那一塊在第一屏（交通、找路、拔起來、記一筆），交通、找路和拔起來都只出現一次；第二層不再放找路和記一筆
+    /// 排在今天的站：「今天這站」那一塊在第一屏（交通、找路、拔起來、記一筆），交通、找路和拔起來都只出現一次；第二層不再放找路和記一筆。
+    /// 東京、首爾各走一次：找路東京是 Apple 地圖、首爾是 Naver
     func test75今天的站() {
-        openScene("trip")
-        openTab("today")
-        tapId("next-detail")
-        see("stop-title")
-        pause()
-        shot("一站-今天")
-        mustHave(
-            ["stop-pull", "stop-show", "stop-naver", "stop-today-spend", "stop-move", "stop-detail", "stop-menu-open"],
-            "今天的站第一屏")
-        XCTAssertEqual(idQuery("stop-leg").count, 1, "今天的站，交通只在「今天這站」那一塊寫一次")
-        XCTAssertEqual(idQuery("stop-pull").count, 1, "今天的站，拔起來只有一顆")
-        XCTAssertEqual(idQuery("stop-show").count, 1, "今天的站，給司機看只有一顆")
-        XCTAssertEqual(idQuery("stop-naver").count, 1, "今天的站，找路只有一顆")
-        XCTAssertFalse(byId("stop-detail").label.contains("記一筆"), "上面已經有記一筆，最下面那一列不該再寫：\(byId("stop-detail").label)")
-        openStopDetail()
-        mustHave(["stop-add-photo"], "今天的站第二層")
-        mustLack(["stop-spend-open", "stop-show", "stop-naver"], "今天的站第二層")
-        shot("一站-今天-第二層")
+        let cities: [(scene: String, name: String, route: String)] = [
+            (scene: "trip", name: "東京", route: "apple-route"),
+            (scene: "seoul-trip", name: "首爾", route: "stop-naver"),
+        ]
+        for city in cities {
+            openScene(city.scene)
+            openTab("today")
+            tapId("next-detail")
+            see("stop-title")
+            pause()
+            shot("一站-今天-\(city.name)")
+            mustHave(
+                ["stop-pull", "stop-show", city.route, "stop-today-spend", "stop-move", "stop-detail", "stop-menu-open"],
+                "\(city.name)今天的站第一屏")
+            XCTAssertEqual(idQuery("stop-leg").count, 1, "\(city.name)今天的站，交通只在「今天這站」那一塊寫一次")
+            XCTAssertEqual(idQuery("stop-pull").count, 1, "\(city.name)今天的站，拔起來只有一顆")
+            XCTAssertEqual(idQuery("stop-show").count, 1, "\(city.name)今天的站，給司機看只有一顆")
+            XCTAssertEqual(idQuery(city.route).count, 1, "\(city.name)今天的站，找路只有一顆")
+            let detail: String = byId("stop-detail").label
+            XCTAssertFalse(detail.contains("記一筆"), "上面已經有記一筆，最下面那一列不該再寫：\(detail)")
+            openStopDetail()
+            mustHave(["stop-add-photo"], "\(city.name)今天的站第二層")
+            mustLack(["stop-spend-open", "stop-show", city.route], "\(city.name)今天的站第二層")
+            shot("一站-今天-\(city.name)-第二層")
+        }
     }
 
-    /// 自己加的、只記名字的站：沒有要先訂的卡、沒有來源，開放那一列講要自己查，有「查它在哪」
+    /// 自己加的、只記名字的站：沒有要先訂的卡、沒有來源，開放那一列講要自己查，有「查它在哪」。
+    /// 東京、首爾各走一次：來源、訂票、Naver 東京本來就沒有，不該出現的要在首爾看才算數
     func test76自己加的站() {
-        openScene("stop-own")
-        tapId("day-tab-2")
-        pause()
-        let row: XCUIElement = rowNamed("stop-row-m", "測試用的小店")
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "第 2 天沒看到自己加的那一站")
-        tapId(row.identifier)
-        see("stop-title")
-        pause()
-        shot("一站-自己加的")
-        mustLack(["stop-book", "stop-stay", "stop-leg", "stop-checked"], "自己加的站第一屏")
-        mustHave(["stop-open", "stop-locate", "stop-swap", "stop-move", "stop-detail", "stop-menu-open"], "自己加的站第一屏")
-        let open: String = byId("stop-open").label
-        XCTAssertTrue(open.contains("還沒查到"), "自己加的站，開放那一列要講還沒查到：\(open)")
-        XCTAssertEqual(byId("stop-detail").label, "記一筆、照片")
-        openStopDetail()
-        shot("一站-自己加的-第二層")
-        mustHave(["stop-spend-open", "stop-add-photo"], "自己加的站第二層")
-        // 沒有位置、沒有核對資料：找路、來源、全年的開放、訂之前要知道的都不出現
-        mustLack(["stop-source", "stop-show", "stop-naver", "stop-open-all", "stop-book-detail"], "自己加的站第二層")
+        let cities: [(scene: String, name: String, route: String)] = [
+            (scene: "stop-own", name: "東京", route: "apple-route"),
+            (scene: "seoul-stop-own", name: "首爾", route: "stop-naver"),
+        ]
+        for city in cities {
+            openScene(city.scene)
+            tapId("day-tab-2")
+            pause()
+            let row: XCUIElement = rowNamed("stop-row-m", "測試用的小店")
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "\(city.name)第 2 天沒看到自己加的那一站")
+            tapId(row.identifier)
+            see("stop-title")
+            pause()
+            shot("一站-自己加的-\(city.name)")
+            let first: String = "\(city.name)自己加的站第一屏"
+            mustLack(["stop-book", "stop-stay", "stop-leg", "stop-checked", "stop-show", city.route], first)
+            mustHave(["stop-open", "stop-locate", "stop-swap", "stop-move", "stop-detail", "stop-menu-open"], first)
+            let open: String = byId("stop-open").label
+            XCTAssertTrue(open.contains("還沒查到"), "自己加的站，開放那一列要講還沒查到：\(open)")
+            XCTAssertEqual(byId("stop-detail").label, "記一筆、照片")
+            openStopDetail()
+            shot("一站-自己加的-\(city.name)-第二層")
+            let second: String = "\(city.name)自己加的站第二層"
+            mustHave(["stop-spend-open", "stop-add-photo"], second)
+            // 沒有位置、沒有核對資料：找路、來源、全年的開放、訂之前要知道的都不出現
+            mustLack(["stop-source", "stop-show", city.route, "stop-open-all", "stop-book-detail"], second)
+        }
     }
 
     /// 這天休館的站：不開那一句在標題下面（算得出修法時跟移過去的主鈕同一塊）
     func test77這天休館的站() {
-        openScene("closed")
+        openScene("seoul-closed")
         tapId("day-tab-2")
         pause()
         tapId("stop-row-p0")
@@ -326,7 +343,7 @@ final class SceneStopOnePageUITests: SceneUITestCase {
 
     /// 不是今天的站（還沒出發，第 2 天的景福宮）：第一屏就有給司機看和找路，接在「怎麼去」下面；按給司機看開得起來
     func test81不是今天的站_第一屏找路與給司機看() {
-        openScene("checked")
+        openScene("seoul-checked")
         openPalace()
         mustHave(["stop-leg", "stop-show", "stop-naver"], "不是今天的站第一屏")
         XCTAssertEqual(byId("stop-show").label, "給司機看")

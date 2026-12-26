@@ -3,8 +3,10 @@ import XCTest
 /// 改這一站（2026-12-24 介面重新規劃片 2，Sheets/StopMenuSheet.swift）：從這趟頁的站列進去。
 /// 列右邊的「⋯」（stop-more-<站代號>）或長按那一列開半頁；換一個（沒接 AI，發牌）、移動、訂好了、鎖住、這站不去各走一次，
 /// 都用標題旁的「復原」（trip-undo）退回來。從一站頁右上角進去的在 SceneStopOnePageUITests，三張牌的細節在 SwapCardsUITests。
-/// 場景 lock：第 2 天上午 p28、下午明洞逛街（p10）、晚上 p29，都不用先訂、都沒鎖。
-/// 場景 book、book-booked：第 2 天上午景福宮（p0，不用先訂）、下午昌德宮與後苑（p6，要先訂）
+/// 場景 lock（東京）：第 2 天上午淺草寺（tk-asakusa）、下午澀谷逛街（tk-shibuya）、晚上上野公園（tk-ueno），都不用先訂、都沒鎖。
+/// 場景 seoul-lock：第 2 天上午 p28、下午明洞逛街（p10）、晚上 p29，一樣都不用先訂、都沒鎖。
+/// 發牌、「只這次還是以後不排」只有資料包的站有，用 seoul-lock。
+/// 場景 seoul-book、seoul-book-booked：第 2 天上午景福宮（p0，不用先訂）、下午昌德宮與後苑（p6，要先訂）
 final class StopMenuUITests: SceneUITestCase {
     /* ---------- 走法 ---------- */
 
@@ -96,7 +98,7 @@ final class StopMenuUITests: SceneUITestCase {
 
     /// 換一個：點牌只是選，按「換成這張」才換；復原後原本那一站回來
     func test01從列上換一個_復原() {
-        openDayTwo("lock")
+        openDayTwo("seoul-lock")
         XCTAssertTrue(byId("stop-row-p10").label.contains("明洞逛街"), "第 2 天下午不是明洞逛街")
         shot("改這一站-這趟一天")
         openRowMenu("p10")
@@ -124,38 +126,38 @@ final class StopMenuUITests: SceneUITestCase {
 
     func test02從列上移到別天_復原() {
         openDayTwo("lock")
-        openRowMenu("p10")
+        openRowMenu("tk-shibuya")
         openNext("stop-menu-move", "move-go")
         pause()
         pickMoveCell("move-3-am")
         shot("改這一站-移到第 3 天上午")
         see("move-go").tap()
         waitGone("move-go", "按了移過去，半頁沒有收掉")
-        waitGone("stop-row-p10", "移走之後，第 2 天的清單還有它")
+        waitGone("stop-row-tk-shibuya", "移走之後，第 2 天的清單還有它")
         showDay(3)
-        waitRow("p10", has: "上午")
+        waitRow("tk-shibuya", has: "上午")
         shot("改這一站-移過去之後")
         undoFromTitle()
-        waitGone("stop-row-p10", "復原之後，第 3 天還有它")
+        waitGone("stop-row-tk-shibuya", "復原之後，第 3 天還有它")
         showDay(2)
-        waitRow("p10", has: "下午")
+        waitRow("tk-shibuya", has: "下午")
     }
 
     func test03從列上鎖住_復原() {
         openDayTwo("lock")
-        waitRow("p10", has: "鎖住", false)
-        lockFromRow("p10")
-        waitRow("p10", has: "鎖住")
-        waitRow("p28", has: "鎖住", false)
-        bring("stop-row-p10")
+        waitRow("tk-shibuya", has: "鎖住", false)
+        lockFromRow("tk-shibuya")
+        waitRow("tk-shibuya", has: "鎖住")
+        waitRow("tk-asakusa", has: "鎖住", false)
+        bring("stop-row-tk-shibuya")
         shot("改這一站-鎖住的小標")
         undoFromTitle()
-        waitRow("p10", has: "鎖住", false)
+        waitRow("tk-shibuya", has: "鎖住", false)
     }
 
-    /// 這站不去：資料包的站先問只這次還是以後不排。「算了」不動它，「只是這次不想」拿掉，復原回來
+    /// 這站不去：資料包的站先問只這次還是以後不排（AI 加的、自己加的按了直接拿掉，不問）。「算了」不動它，「只是這次不想」拿掉，復原回來
     func test04從列上這站不去_復原() {
-        openDayTwo("lock")
+        openDayTwo("seoul-lock")
         openRowMenu("p10")
         openNext("stop-menu-drop", "stop-drop-once")
         pause()
@@ -198,7 +200,7 @@ final class StopMenuUITests: SceneUITestCase {
 
     /// 標訂好了、記時間：用滾輪選，存了列上寫「訂好了 18:30」；再開，滾輪停在記的那個時間。復原一次退一步
     func test06訂好了記時間_滾輪選時間() {
-        openDayTwo("book")
+        openDayTwo("seoul-book")
         // 先鎖一站，最後那張圖同時看得到鎖住和訂好了帶時間
         lockFromRow("p0")
         waitRow("p6", has: "要先訂")
@@ -248,7 +250,7 @@ final class StopMenuUITests: SceneUITestCase {
 
     /// 訂好的站自動鎖住：開關是開的，按不動
     func test07訂好的站_開關是開的按不動() {
-        openDayTwo("book-booked")
+        openDayTwo("seoul-book-booked")
         waitRow("p6", has: "訂好了")
         openRowMenu("p6")
         let toggle: XCUIElement = lockSwitch()
@@ -263,13 +265,13 @@ final class StopMenuUITests: SceneUITestCase {
     /// 長按那一列也開半頁，放開時不會連一站頁一起推進去；輕點照舊進一站頁
     func test08長按開半頁_輕點進一站頁() {
         openDayTwo("lock")
-        bring("stop-row-p10").press(forDuration: 1.0)
+        bring("stop-row-tk-shibuya").press(forDuration: 1.0)
         see("stop-menu-move")
         pause()
         shot("改這一站-長按開的")
         closeSheetAndWait()
         XCTAssertFalse(isThere("stop-title"), "長按放開，不該推進一站頁")
-        tapId("stop-row-p10")
+        tapId("stop-row-tk-shibuya")
         see("stop-title")
         XCTAssertFalse(isThere("stop-menu-when"), "輕點那一列，不該開改這一站")
     }
@@ -289,9 +291,9 @@ final class StopMenuUITests: SceneUITestCase {
         closeSheetAndWait()
     }
 
-    /// 標題旁的復原：還沒改過不出現，改了才有，一步一步退到底又不見
+    /// 標題旁的復原：還沒改過不出現，改了才有，一步一步退到底又不見。中間那一步要先問只這次還是以後，用首爾
     func test10標題旁的復原_退到底就不見() {
-        openDayTwo("lock")
+        openDayTwo("seoul-lock")
         toTop()
         see("open-settings")
         XCTAssertFalse(isThere("trip-undo"), "還沒改過，不該有復原")
@@ -315,7 +317,7 @@ final class StopMenuUITests: SceneUITestCase {
     /// 深色加輔助使用的大字：半頁一開就是整張高，最下面的「這站不去」捲得到
     func test11深色大字_站列與改這一站() {
         openDayTwo(
-            "book", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM", "-uitest-dark"])
+            "seoul-book", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM", "-uitest-dark"])
         bring("stop-row-p6")
         shot("深色大字-站列")
         openRowMenu("p6")
@@ -456,7 +458,7 @@ final class StopMenuUITests: SceneUITestCase {
 
     /// 清單裡有的用查過的資料，清單沒有的標未核對；點了就換，復原一步回來
     func test17首爾請AI換一個_點了就換_復原() {
-        openDayTwo("lock", ["-uitest-dest", "endpoint", "-uitest-ai", "swap", "-uitest-agreed"])
+        openDayTwo("seoul-lock", ["-uitest-dest", "endpoint", "-uitest-ai", "swap", "-uitest-agreed"])
         openRowMenu("p10")
         openNext("stop-menu-swap", "swap-ask-when")
         XCTAssertFalse(isThere("stop-swap-confirm"), "叫得到 AI，不該先發牌")
@@ -481,7 +483,7 @@ final class StopMenuUITests: SceneUITestCase {
 
     /// AI 沒回好不自動發牌：講沒有動，放再試一次和用手機排；按了才發牌，寫沒有問 AI
     func test18首爾換一個_沒回好_用手機排() {
-        openDayTwo("lock", ["-uitest-dest", "endpoint", "-uitest-ai", "fail", "-uitest-agreed"])
+        openDayTwo("seoul-lock", ["-uitest-dest", "endpoint", "-uitest-ai", "fail", "-uitest-agreed"])
         openRowMenu("p10")
         openNext("stop-menu-swap", "swap-ask-when")
         tapId("swap-ask-go", inSheet: true)

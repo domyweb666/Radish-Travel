@@ -7,13 +7,23 @@ import XCTest
 /// 2026-12-24（介面重新規劃片 7）：還沒去的站收成一屏，來源、全年的開放、訂之前要知道的
 /// 搬到第二層，要先 openStopDetail()。新版面自己的測試在 SceneStopOnePageUITests。
 /// 2026-12-25：給司機看、找路不分是不是今天都在第一屏
+/// 2026-12-26：平常用東京的場景；過敏告知卡、Naver、核對資料、休館只有首爾有，用 seoul- 開頭的
 final class SceneStopUITests: SceneUITestCase {
     /* ---------- 旅途中 ---------- */
 
+    /// 首爾今天的站：過敏告知卡、用 Naver 找路都只有首爾有。多了告知卡那一顆，拔起來照樣不用捲就按得到
     func test02過敏告知卡() {
-        openScene("trip")
+        openScene("seoul-trip")
         openTab("today")
         tapId("next-detail")
+        let pull: XCUIElement = see("stop-pull")
+        pause()
+        shot("首爾今天的站-第一屏")
+        XCTAssertTrue(has("stop-show", 2), "今天這站沒有給司機看")
+        XCTAssertTrue(has("stop-naver", 2), "今天這站沒有用 Naver 找路")
+        XCTAssertFalse(isThere("apple-route"), "首爾找路用 Naver，不該放 Apple 地圖那一顆")
+        XCTAssertTrue(placed(pull.frame), "拔起來的位置讀不到")
+        XCTAssertLessThanOrEqual(pull.frame.maxY, bottomLimit(false), "今天的站，第一屏就要按得到拔起來")
         // 今天的站：過敏告知卡在最上面「今天這站」那一塊
         tapId("stop-allergy")
         see("allergy-copy")
@@ -21,7 +31,8 @@ final class SceneStopUITests: SceneUITestCase {
         shot("過敏告知卡")
     }
 
-    /// 從下一站卡點進今天的站：不用捲，第一屏就有給司機看、用 Naver 找路、去過了拔起來；按了先出拔蘿蔔那一下
+    /// 從下一站卡點進今天的站：不用捲，第一屏就有給司機看、找路、去過了拔起來；按了先出拔蘿蔔那一下。
+    /// 東京找路用 Apple 地圖，沒有韓文的過敏告知卡（場景設了過敏）；首爾的在 test02
     func test60今天的站第一屏與拔起來() {
         openScene("trip")
         openTab("today")
@@ -30,7 +41,9 @@ final class SceneStopUITests: SceneUITestCase {
         pause()
         shot("今天的站-第一屏")
         XCTAssertTrue(has("stop-show", 2), "今天這站沒有給司機看")
-        XCTAssertTrue(has("stop-naver", 2), "今天這站沒有用 Naver 找路")
+        XCTAssertTrue(has("apple-route", 2), "今天這站沒有用 Apple 地圖找路")
+        XCTAssertFalse(isThere("stop-naver"), "東京的站不該有用 Naver 找路")
+        XCTAssertFalse(isThere("stop-allergy"), "告知卡只有韓文的，東京的站不該有")
         XCTAssertTrue(placed(pull.frame), "拔起來的位置讀不到")
         XCTAssertLessThanOrEqual(pull.frame.maxY, bottomLimit(false), "今天的站，第一屏就要按得到拔起來")
         pull.tap()
@@ -40,7 +53,7 @@ final class SceneStopUITests: SceneUITestCase {
 
     /// 今天的站排的時段不開、手機算得出移到哪：修法那一塊在最上面、是主鈕，按了移過去，那一塊就不見
     func test61今天的站出狀況的修法() {
-        openScene("part-next")
+        openScene("seoul-part-next")
         openTab("today")
         tapId("next-detail")
         see("stop-fix-block")
@@ -69,7 +82,7 @@ final class SceneStopUITests: SceneUITestCase {
     /* ---------- 核對過的資料（資料在，那幾塊一定要出現） ---------- */
 
     func test26核對過的一站與來源() {
-        openScene("checked")
+        openScene("seoul-checked")
         openPalace()
         shot("核對過的一站")
         XCTAssertFalse(isThere("stop-closed"), "有開的日子，不該寫休館")
@@ -96,7 +109,7 @@ final class SceneStopUITests: SceneUITestCase {
     }
 
     func test27要先訂的一站() {
-        openScene("checked")
+        openScene("seoul-checked")
         tapId("day-tab-2")
         pause()
         tapId("stop-row-p6")
@@ -126,7 +139,7 @@ final class SceneStopUITests: SceneUITestCase {
         let size: [String] = [
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM", "-uitest-dark",
         ]
-        openScene("closed", size)
+        openScene("seoul-closed", size)
         tapId("day-tab-2")
         pause()
         bring("day-closed-2")
@@ -151,7 +164,7 @@ final class SceneStopUITests: SceneUITestCase {
     }
 
     func test33要先訂的一站往下捲() {
-        openScene("checked")
+        openScene("seoul-checked")
         tapId("day-tab-2")
         pause()
         tapId("stop-row-p6")
@@ -184,7 +197,7 @@ final class SceneStopUITests: SceneUITestCase {
     }
 
     func test39要先訂但沒有核對資料() {
-        openScene("nobook")
+        openScene("seoul-nobook")
         tapId("day-tab-2")
         pause()
         tapId("stop-row-uitest-nobook")

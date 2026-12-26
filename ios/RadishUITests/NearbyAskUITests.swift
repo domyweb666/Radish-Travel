@@ -100,7 +100,7 @@ final class NearbyAskUITests: SceneUITestCase {
 
     /// 首爾：打開先看到手機算的，下面同一顆；AI 找的列在下面，手機算的還在
     func test04首爾附近_手機算的在上面_AI的在下面() {
-        openNear("trip", ai + ["nearby"])
+        openNear("seoul-trip", ai + ["nearby"])
         see("nearby-pick-0")
         XCTAssertTrue(see("nearby-phone").label.contains("沒有問 AI"), byId("nearby-phone").label)
         tapId("nearby-ai-go", inSheet: true)

@@ -4,9 +4,10 @@ import XCTest
 /// 2026-12-26 起叫得到 AI 是請 AI 找三個（StopMenuUITests），這裡都不接 AI，或沒網路、句數用完，才會發牌。
 /// 從這趟的站列右邊的「改」進去。點牌只是換選中的，按「換成這張」（stop-swap-confirm）才換；
 /// 「都不要，再發三張」（stop-swap-more）照同一個順序往下發，發完照實講（stop-swap-end），不繞回前面。
-/// 場景 lock：第 2 天下午明洞逛街（p10），小站、隔壁帶多，候選有二十幾張。
+/// 都用首爾的場景：手機只發得出首爾的牌。
+/// 場景 seoul-lock：第 2 天下午明洞逛街（p10），小站、隔壁帶多，候選有二十幾張。
 /// 這一帶沒有可以換的，按「看別帶的」（stop-swap-else）發別的區的牌（2026-12-25）。
-/// 場景 swap-few、swap-none、swap-nowhere 在 App/UITestScenes+Menu.swift
+/// 場景 seoul-swap-few、seoul-swap-none、seoul-swap-nowhere、seoul-swap-quota 在 App/UITestScenes+Menu.swift
 final class SwapCardsUITests: SceneUITestCase {
     /// 一張牌的識別碼。stop-swap- 開頭的還有按鈕和說明，數牌只認地點代號
     private let cardRule: NSPredicate = NSPredicate(format: "identifier MATCHES %@", "stop-swap-p[0-9]+[a-z]?")
@@ -28,7 +29,7 @@ final class SwapCardsUITests: SceneUITestCase {
 
     /// 開場景、切到第 2 天、開明洞逛街的換一個，等牌發好
     private func openCards(_ extra: [String] = [], file: StaticString = #filePath, line: UInt = #line) {
-        openScene("lock", extra)
+        openScene("seoul-lock", extra)
         showDay(2, file: file, line: line)
         openSwap("p10", file: file, line: line)
         see("stop-swap-confirm", file: file, line: line)
@@ -217,7 +218,7 @@ final class SwapCardsUITests: SceneUITestCase {
 
     /// 只有兩張：照實寫就這兩張，沒有再發，也沒有從頭再看（本來就都在眼前）
     func test05不到三張() {
-        openScene("swap-few")
+        openScene("seoul-swap-few")
         showDay(2)
         openSwap("p49")
         see("stop-swap-confirm")
@@ -237,7 +238,7 @@ final class SwapCardsUITests: SceneUITestCase {
 
     /// 這一帶一張都沒有：講沒有，按「看別帶的」發別的區的牌，寫離上一站多久；換過去、復原
     func test06這一帶沒有_看別帶的_換了再復原() {
-        openScene("swap-none")
+        openScene("seoul-swap-none")
         showDay(2)
         openSwap("p49")
         seeText("這一帶沒有可以換的")
@@ -275,7 +276,7 @@ final class SwapCardsUITests: SceneUITestCase {
 
     /// 別帶也沒有：照實講，不放按鈕
     func test11別帶也沒有_只講不放按鈕() {
-        openScene("swap-nowhere")
+        openScene("seoul-swap-nowhere")
         showDay(2)
         openSwap("p49")
         seeText("別帶也沒有可以換的")
@@ -287,7 +288,7 @@ final class SwapCardsUITests: SceneUITestCase {
 
     /// 換過三輪的不再發；剩最後一輪的先講，換完那一站就不能再換
     func test07換過三輪_最後一輪先講() {
-        openScene("swap-none")
+        openScene("seoul-swap-none")
         showDay(2)
         openSwap("p10")
         seeText("已經換過三輪了")
@@ -321,7 +322,7 @@ final class SwapCardsUITests: SceneUITestCase {
 
     /// 自己加的站沒有記在哪一帶：照實寫是從全首爾挑的，不寫成這一帶
     func test08自己加的站_從全首爾挑() {
-        openScene("stop-own")
+        openScene("seoul-stop-own")
         showDay(2)
         let rule: NSPredicate = NSPredicate(
             format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "stop-row-m", "測試用的小店")
@@ -383,7 +384,7 @@ final class SwapCardsUITests: SceneUITestCase {
 
     /// 句數用完：一樣發牌，旁邊放通行證，按了開付費頁
     func test13句數用完_三張牌旁邊有通行證() {
-        openScene("swap-quota", ["-uitest-dest", "endpoint", "-uitest-ai", "swap", "-uitest-agreed", "-uitest-pass", "ok"])
+        openScene("seoul-swap-quota", ["-uitest-dest", "endpoint", "-uitest-ai", "swap", "-uitest-agreed", "-uitest-pass", "ok"])
         showDay(2)
         openSwap("p10")
         see("stop-swap-confirm")
