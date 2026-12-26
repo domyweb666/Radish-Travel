@@ -522,12 +522,12 @@ final class BookTests: XCTestCase {
             if id != "k" && id != "m" { return nil }
             return PlaceFact(status: .official, checked: "2026-11-25", src: [], closed: [2])
         }
-        XCTAssertEqual(closedLines(t, fact: fact, calm), ["第 2 天景福宮那天休館（每週二休）"])
+        XCTAssertEqual(closedLines(t, fact: fact, calm), ["第 2 天・景福宮那天休館（每週二休）"])
         let left: [String] = recheckStops(t, fact: fact).map { (x: Stop) -> String in x.id }
         XCTAssertEqual(left, ["u"])
         XCTAssertEqual(
             recheckText(t, 3, fact: fact, calm),
-            "還有 3 天出發。第 2 天景福宮那天休館（每週二休）。這 1 站有訂位、休館日或班次，再查一次：美術館。")
+            "還有 3 天出發。第 2 天・景福宮那天休館（每週二休）。這 1 站有訂位、休館日或班次，再查一次：美術館。")
     }
 
     func test沒查到的不當成核對過_休館照closedWhy_都沒有就沒有橫幅() {
@@ -536,7 +536,7 @@ final class BookTests: XCTestCase {
         let none: (String) -> PlaceFact? = { (_: String) -> PlaceFact? in
             PlaceFact(status: .none, checked: "2026-11-25", src: [], closed: [2])
         }
-        XCTAssertEqual(closedLines(t, fact: none, calm), ["第 2 天景福宮那天休館（每週二休）"], "不看核對狀態")
+        XCTAssertEqual(closedLines(t, fact: none, calm), ["第 2 天・景福宮那天休館（每週二休）"], "不看核對狀態")
         XCTAssertEqual(recheckStops(t, fact: none).count, 1)
         // 核對過但沒查到哪天休，須知又寫了休館：還是要他再查
         let blank: (String) -> PlaceFact? = { (_: String) -> PlaceFact? in
@@ -556,7 +556,7 @@ final class BookTests: XCTestCase {
         let gone: (String) -> PlaceFact? = { (_: String) -> PlaceFact? in
             PlaceFact(status: .second, checked: "2026-11-25", src: [], gone: "已歇業")
         }
-        XCTAssertEqual(closedLines(t, fact: gone, calm), ["第 2 天老店去不了（已歇業）"])
+        XCTAssertEqual(closedLines(t, fact: gone, calm), ["第 2 天・老店去不了（已歇業）"])
         if let x = findItem(t, "k") {
             t.slots[x.si].items[x.ii].status = .pulled
         }

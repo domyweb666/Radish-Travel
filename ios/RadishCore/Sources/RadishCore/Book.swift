@@ -520,7 +520,7 @@ func closedLines(
     for x in allItems(trip) where x.it.status == .kept {
         guard let f = fact(x.it.id) else { continue }
         let visit: String = addDays(trip.start, x.s.day - 1)
-        let name: String = "第 \(x.s.day) 天\(x.it.n)"
+        let name: String = "第 \(x.s.day) 天・\(x.it.n)"
         let trim: CharacterSet = CharacterSet(charactersIn: " 。\n")
         if let raw = closedWhy(f, visit, c) {
             let why: String = raw.trimmingCharacters(in: trim)

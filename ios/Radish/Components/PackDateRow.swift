@@ -9,7 +9,7 @@ struct PackDateRow: View {
     }
 
     var body: some View {
-        SettingsRow("地點資料", value: text)
+        SettingsRow("首爾的地點資料", value: text)
             .accessibilityIdentifier("me-row-pack")
     }
 }

@@ -69,12 +69,12 @@ final class ReviewFixTests: XCTestCase {
 
     func test休前橫幅_時段不開直接講原因_不重複_不說整個不開() {
         XCTAssertEqual(
-            closedLines(rvTrip("2026-12-07", .eve, rvStop("p2"))), ["第 1 天北村韓屋村排在晚上，紅區只開 10:00 到 17:00"])
+            closedLines(rvTrip("2026-12-07", .eve, rvStop("p2"))), ["第 1 天・北村韓屋村排在晚上，紅區只開 10:00 到 17:00"])
         XCTAssertEqual(
-            closedLines(rvTrip("2026-12-07", .eve, rvStop("p0"))), ["第 1 天景福宮排在晚上，這個時段不開"])
+            closedLines(rvTrip("2026-12-07", .eve, rvStop("p0"))), ["第 1 天・景福宮排在晚上，這個時段不開"])
         let pig: Stop = rvStop("p30c")
         XCTAssertEqual(
-            closedLines(rvTrip("2026-12-07", .pm, pig)), ["第 1 天\(pig.n)排在下午，還沒開，16:00 才開"])
+            closedLines(rvTrip("2026-12-07", .pm, pig)), ["第 1 天・\(pig.n)排在下午，還沒開，16:00 才開"])
     }
 
     func test問這一站要注意什麼_時段不開和公告都講_去過了不講() throws {
