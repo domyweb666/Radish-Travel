@@ -6,9 +6,9 @@
 
 **產品核心**：先填好自己的需求，之後每趟只講去哪、幾天、住哪，AI 照需求排。別以首爾為中心。
 
-### 先做：收還在跑的三輪
+### 先做：收還在跑的兩輪
 抓結果 `bash .claude/tmp/shots/ghget.sh <run id>`（下載斷線就再跑一次）。
-- 51947776190（05d9511）：只有 TravelCard。驗旅行牌命名和「開始按不到」的修正。過了把 test10、test11 的截圖傳給多米，看鉛筆位置、開鍵盤時牌的大小、12 個字在小牌上會不會太小。
+- ✅ 51947776190（05d9511）：TravelCard 11 條全過，test10 重試才過（查畫面逾時）。命名的三張截圖看過、傳給多米了；12 個字在小牌上、大字級還沒看過。
 - ✅ 51944843601（fab92c8）：東京 B 組，StopMenu、SwapCards、SceneStop、StopQC，43 條全過；StopQC 02 重試才過（找不到提示條）。113 張截圖下載好了，**還沒看**。
 - 51955787375（312e4e8）：TripAllDays、DayAsk、FormQC、FirstOpen、SceneAsk，剛派出，第一次編譯那六個畫面提交。
 - 51954505855（05d9511）：東京 C 組，TodayPage、SceneToday、TryCard、NearbyAsk、RainAsk、SceneHints、Entry。
