@@ -48,12 +48,12 @@ private func add(
 final class DayAskTests: XCTestCase {
     private let st: Settings = defaultSettings()
 
-    /// 第 2 天：上午甲、乙，下午丙（鎖住），晚上丁。第 1 天上午有戊
+    /// 第 2 天：上午甲、乙，下午丙（鎖住），晚上丁。第 1 天晚上有戊
     private func plain() throws -> Trip {
         var t: Trip = try tokyo()
         var locked: Stop = aiStop("ai-c", "丙", "丙館")
         locked.lock = true
-        try put(&t, 1, .am, [aiStop("ai-e", "戊", "戊館")])
+        try put(&t, 1, .eve, [aiStop("ai-e", "戊", "戊館")])
         try put(&t, 2, .am, [aiStop("ai-a", "甲", "甲館"), aiStop("ai-b", "乙", "乙館")])
         try put(&t, 2, .pm, [locked])
         try put(&t, 2, .eve, [aiStop("ai-d", "丁", "丁館")])
