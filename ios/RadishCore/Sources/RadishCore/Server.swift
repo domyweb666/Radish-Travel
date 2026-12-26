@@ -391,7 +391,7 @@ private func serverPlanCandidates(_ t: Trip, _ st: Settings, _ skip: Set<String>
 }
 
 /// /v1/plan 的 input。跟 wholePlanPrompt 用同一份資料、同一批參數：
-/// 住處換成「住的地方」、住哪只送哪一帶（有資料包的城市才有）、held 沒給就是鎖住的和去過的。
+/// 住處換成「住的地方」、住哪只送大概在哪一帶（wholeHomeArea）、held 沒給就是鎖住的和去過的。
 /// clock 是按下去那一刻；旅途中才送 now（已經過了的時段後端不排）
 func serverPlanInput(
     _ trip: Trip, _ base: Settings, basket: [String] = [], held: Set<String>? = nil, note: String = "",
@@ -428,11 +428,7 @@ func serverPlanInput(
         "habit": serverCut(settingsSummary(told, pack: false), SERVER_HABIT_MAX),
         "slots": slots,
     ]
-    // 住哪只送「哪一帶」。首爾有分哪一帶；別的城市現在只有店名和座標，兩樣都不送
-    if pack {
-        let area: String = serverCut(hotelPt(st, t).n, 40)
-        if !area.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { input["base"] = area }
-    }
+    if let area = wholeHomeArea(trip, st) { input["base"] = serverCut(area, 40) }
     let who: [TripWho] = TRIP_WHOS.filter { (k: TripWho) -> Bool in (t.who ?? []).contains(k) }
     if !who.isEmpty {
         input["who"] = who.map { (k: TripWho) -> String in k.rawValue }

@@ -484,7 +484,7 @@ final class WholePlanTests: XCTestCase {
         XCTAssertTrue(text.contains("移動習慣搭大眾運輸"))
     }
 
-    func test首爾的提示詞_附候選清單和住哪一帶() {
+    func test有資料包的城市_附候選清單和住哪一帶() {
         let text: String = wholePlanPrompt(seoulTrip(), defaultSettings())
         XCTAssertTrue(text.contains("app 查過的地點"))
         XCTAssertTrue(text.contains("\n[p0] 景福宮("), text)
@@ -543,9 +543,28 @@ final class WholePlanTests: XCTestCase {
         XCTAssertFalse(text.contains("博多東急"), text)
         XCTAssertFalse(text.lowercased().contains("tokyu"))
         XCTAssertFalse(text.contains("博多駅南"))
-        XCTAssertFalse(text.contains("33.5872"))
+        XCTAssertFalse(text.contains("33.587"))
+        XCTAssertFalse(text.contains("130.421"))
+        XCTAssertTrue(text.contains("- 住緯度 33.59、經度 130.42 附近一帶。"), text)
         XCTAssertTrue(text.contains("這趟想要的（使用者自己打的）：住\(STAY_WORD)，從那裡走得到的優先。媽媽不吃牛"), text)
         XCTAssertTrue(text.contains("[s-stay] \(STAY_WORD)（鎖住）"), text)
+    }
+
+    /// 每個城市同一條規則：查到位置就送大概的位置，沒有位置也沒選過哪一帶就不送
+    func test住的大概位置_哪個城市都一樣() throws {
+        let spot: StaySpot = StaySpot(name: "某旅館", kr: "某地址 1-2-3", lat: -8.50694, lng: 115.26248)
+        for var trip: Trip in [try hakataTrip(), try tokyoTrip()] {
+            trip.staySpot = nil
+            XCTAssertNil(wholeHomeArea(trip, defaultSettings()))
+            XCTAssertFalse(wholePlanPrompt(trip, defaultSettings()).contains("附近一帶"))
+            trip.staySpot = spot
+            XCTAssertEqual(wholeHomeArea(trip, defaultSettings()), "緯度 -8.51、經度 115.26 附近")
+        }
+        var pack: Trip = seoulTrip()
+        pack.staySpot = nil
+        XCTAssertEqual(wholeHomeArea(pack, defaultSettings()), hotelPt(defaultSettings(), pack).n)
+        pack.staySpot = spot
+        XCTAssertEqual(wholeHomeArea(pack, defaultSettings()), "緯度 -8.51、經度 115.26 附近")
     }
 
     func test跟誰去和這趟特別想要的送給AI() throws {

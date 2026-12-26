@@ -627,7 +627,14 @@ final class ServerTests: XCTestCase {
         let route: [String: Any] = serverRouteInput(trip, defaultSettings(), 1, nil)
         XCTAssertEqual((route["city"] as? [String: Any])?["name"] as? String, "福岡", "路線沒送城市會被當成首爾")
         XCTAssertNil(input["candidates"], "沒有資料包的城市不送候選")
-        XCTAssertNil(input["base"], "別的城市沒有分哪一帶")
+        XCTAssertNil(input["base"], "沒查到住的位置就不送")
+        var located: Trip = trip
+        located.stayName = "蘿蔔星辰飯店"
+        located.staySpot = StaySpot(name: "蘿蔔星辰飯店", kr: "福岡市博多区 1-2-3", lat: 33.58721, lng: 130.42123)
+        let near: ServerPlanAsk = try XCTUnwrap(serverPlanAsk(located, defaultSettings(), requestId: "r2"))
+        XCTAssertEqual(try dict(near.input)["base"] as? String, "緯度 33.59、經度 130.42 附近")
+        let raw: String = String(decoding: near.input, as: UTF8.self)
+        XCTAssertFalse(raw.contains("蘿蔔星辰") || raw.contains("博多区") || raw.contains("33.587"), raw)
         XCTAssertEqual(try slotsOf(input).count, 3 * PARTS.count)
         var noId: Trip = trip
         noId.id = nil

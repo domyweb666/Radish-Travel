@@ -51,6 +51,22 @@ func wholeFrame(_ t: Trip) -> [Slot] {
     return out
 }
 
+/// 住哪一帶，排整趟送給 AI 的那幾個字。每個城市同一條規則：查到位置的送大概的座標；
+/// 沒查到、但有選過哪一帶的（有資料包的城市）送那一帶的名字；都沒有是 nil，不送。
+/// 座標只留小數兩位，前後差大約一公里。名字和地址不在裡面。trip 要給原本那一份，藏過住處的沒有位置
+func wholeHomeArea(_ trip: Trip, _ st: Settings) -> String? {
+    if let spot = trip.staySpot, spot.lat.isFinite, spot.lng.isFinite, abs(spot.lat) <= 90, abs(spot.lng) <= 180 {
+        return "緯度 \(wholeRough(spot.lat))、經度 \(wholeRough(spot.lng)) 附近"
+    }
+    if !trip.hasPack { return nil }
+    let name: String = hotelPt(st, trip).n.trimmingCharacters(in: .whitespacesAndNewlines)
+    return name.isEmpty ? nil : name
+}
+
+private func wholeRough(_ x: Double) -> String {
+    return String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), x)
+}
+
 /// 排整趟、重排時不動的站：鎖住的、去過（拔起來）的。
 /// 要連訂好的、有照片或寫過一句的也留著，呼叫端自己傳 tripHeld(t, checks) 進 held
 func wholeHeld(_ t: Trip) -> Set<String> {
@@ -151,8 +167,9 @@ func wholePlanPrompt(
     }
     lines.append("- 每天哪幾段可以排（am 上午、pm 下午、eve 晚上）：")
     lines.append(contentsOf: wholeDayLines(t, frame, now))
-    // 住哪只送「哪一帶」。首爾有分哪一帶；別的城市現在只有店名和座標，兩樣都不送
-    if pack { lines.append("- 住\(hotelPt(st, t).n)一帶。") }
+    if let area = wholeHomeArea(trip, st) {
+        lines.append("- 住\(area)一帶。每天第一站和最後一站盡量排得順路。這是大概的位置，回覆裡不要寫座標。")
+    }
     let who: String = whoText(t.who, t.kidAge)
     if !who.isEmpty {
         lines.append("- 跟誰去：\(who)。")
@@ -187,7 +204,7 @@ func wholePlanPrompt(
         mid += heldLines.joined(separator: "\n")
     }
     if tripHasStayStop(trip) {
-        mid += "\n寫「\(STAY_WORD)」的站是他的住處，叫什麼、在哪沒有給你，照樣叫它「\(STAY_WORD)」。"
+        mid += "\n寫「\(STAY_WORD)」的站是他的住處，叫什麼、確切在哪沒有給你，照樣叫它「\(STAY_WORD)」。"
     }
     let said: String = textHidingStay(wholeClip(oneLine(note), WHOLE_NOTE_MAX), trip)
     if redo {
