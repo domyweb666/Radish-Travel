@@ -120,16 +120,15 @@ struct StopSwapAskPane: View {
         let packed: Int = ideas.filter { (i: SwapIdea) -> Bool in i.packId != nil }.count
         if packed == 0 { return "這幾個是 AI 找的，沒有核對過，去之前自己查一下。換了可以復原。" }
         if packed == ideas.count { return "這幾個是 AI 從整理好的資料裡挑的。換了可以復原。" }
-        return "這幾個是 AI 找的。標「\(ASK_IDEA_TAG)」的沒有核對過，去之前自己查一下。換了可以復原。"
+        return "這幾個是 AI 找的。標「AI 加的」的沒有核對過，去之前自己查一下。換了可以復原。"
     }
 
     /// 一個候選：名字、當地名、須知（資料包的寫哪一帶、停多久、固定休哪天）、多遠、小標。整列點了就換
     private func row(_ idea: SwapIdea, _ index: Int, _ run: AskRun) -> some View {
         let p: AiPlace = idea.place
-        var facts: [String] = [askIdeaTag(idea)]
+        let facts: [String] = [swapAwayLine(idea, trip, it.id, store.s.settings), nearbyIdeaTag(idea)]
         // 資料包的須知沒核對過的不放在這裡，換上去之後一站頁會標清楚
         let about: String? = idea.packId == nil ? p.tip : askPackLine(idea, trip)
-        if let away = swapAwayText(idea.away) { facts.insert(away, at: 0) }
         let last: String = facts.joined(separator: "・")
         let mine: Bool = run.taking == idea.id
         let spoken: String = [p.n, p.kr ?? "", about ?? "", last].filter { (x: String) -> Bool in !x.isEmpty }

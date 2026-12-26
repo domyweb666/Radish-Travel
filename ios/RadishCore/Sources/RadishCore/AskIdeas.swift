@@ -54,6 +54,8 @@ struct AskIdeaRule {
     var from: GeoPt
     /// 直線超過這麼多公里的不列
     var km: Double
+    /// 離 from 太遠、但離這裡面隨便一個夠近的也收（換一站：同一天其他站、住的地方）。away 照舊從 from 算
+    var near: [GeoPt] = []
     /// 排在第幾天、哪個時段：資料包的地方那時候不開就不列。nil 是還不知道，不查
     var day: Int? = nil
     var part: Part? = nil
@@ -189,7 +191,13 @@ func askIdeas(
         if let p = pack, ids.contains(p.id) || !askPackOpen(p, t, rule, closed, parts) { continue }
         let away: Double? = km(rule.from, GeoPt(lat: place.lat, lng: place.lng))
         // km() 是直線加三成，除回去
-        if let far = away, far / 1.3 > rule.km { continue }
+        if let far = away, far / 1.3 > rule.km {
+            let here: GeoPt = GeoPt(lat: place.lat, lng: place.lng)
+            let close: Bool = rule.near.contains { (pt: GeoPt) -> Bool in
+                return km(pt, here).map { (d: Double) -> Bool in d / 1.3 <= rule.km } ?? false
+            }
+            if !close { continue }
+        }
         let idea: SwapIdea = SwapIdea(id: key, place: place, away: away, packId: pack?.id)
         if !rule.keep(idea) { continue }
         used.formUnion(keys)

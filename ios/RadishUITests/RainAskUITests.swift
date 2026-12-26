@@ -3,7 +3,8 @@ import XCTest
 /// 下雨請 AI 換成室內的（2026-12-26，Components/RainRow.swift、RadishCore/RainAsk.swift）。
 /// 假的 AI 在 App/UITestScenes+AskOnce.swift 的 rainOps。沒接 AI、手機自己排的在 SceneHintsUITests test01。
 /// 場景 rain：首爾第 2 天上午石村湖（p29）、下午首爾林（p25）、晚上弘大的夜晚（p21）。
-/// 東京的換上去、超過 10 公里、重複這些在 RadishCoreTests/RainAskTests.swift：東京的場景每一站都是自己加的，不能換
+/// 場景 tokyo-ai：東京第 2 天三站都是 AI 提的（tokyo 的每一站是自己加的，不能換）。
+/// 超過 10 公里、重複這些在 RadishCoreTests/RainAskTests.swift
 final class RainAskUITests: SceneUITestCase {
     private let agreed: [String] = ["-uitest-dest", "endpoint", "-uitest-agreed"]
 
@@ -92,5 +93,35 @@ final class RainAskUITests: SceneUITestCase {
         shot("下雨請AI-深色大字")
         bring("rain-ask-go", inSheet: true)
         shot("下雨請AI-深色大字-最下面")
+    }
+
+    /// 東京那趟這一天名字有這幾個字的那一列
+    private func tokyoRow(_ title: String) -> XCUIElement {
+        let rule: NSPredicate = NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "stop-row-", title)
+        return app.descendants(matching: .any).matching(rule).firstMatch
+    }
+
+    /// 東京：一樣先列出來、按了才換，復原一步回來；沒有用手機排
+    func test06東京請AI換_換_復原() {
+        openScene("tokyo-ai", agreed + ["-uitest-ai", "rain"])
+        openDaySheet(2)
+        tapId("day-rain", inSheet: true)
+        XCTAssertTrue(see("rain-ask-go").isEnabled)
+        XCTAssertFalse(isThere("rain-ask-phone"), "東京沒有手機規則可以換")
+        tapId("rain-ask-go", inSheet: true)
+        see("rain-go")
+        seeText("東京國立博物館")
+        XCTAssertFalse(hasText("測試用的公園"), "公園不該收")
+        pause()
+        shot("下雨請AI-東京-先列出來")
+        tapId("rain-go", inSheet: true)
+        XCTAssertTrue(waitUntil(timeout: 15) { !self.isThere("day-sheet-when") }, "換好了，半頁沒有收掉")
+        XCTAssertTrue(tokyoRow("東京國立博物館").waitForExistence(timeout: 10), "清單沒有換上去的那一站")
+        XCTAssertFalse(tokyoRow("淺草寺").exists, "換掉之後，清單還有淺草寺")
+        shot("下雨請AI-東京-換好了")
+        undoFromTitle()
+        XCTAssertTrue(tokyoRow("淺草寺").waitForExistence(timeout: 10), "復原之後，淺草寺沒有回來")
+        XCTAssertFalse(tokyoRow("東京國立博物館").exists, "復原之後，換上去的那一站還在")
     }
 }

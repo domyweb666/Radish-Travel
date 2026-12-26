@@ -392,7 +392,7 @@ final class StopMenuUITests: SceneUITestCase {
         see("swap-ask-row-0")
     }
 
-    /// 沒找到、沒回好、沒網路都照實講；地圖查不到的那個不換，這一站留著
+    /// 沒找到、沒回好、沒網路都照實講；地圖上沒有的不列，這一站留著
     func test14東京換一個_沒找到_沒回好_沒網路_查不到() {
         openTokyoSwap(["-uitest-dest", "endpoint", "-uitest-ai", "swap-none", "-uitest-agreed"])
         tapId("swap-ask-go", inSheet: true)
@@ -415,10 +415,8 @@ final class StopMenuUITests: SceneUITestCase {
         // -uitest-places 的假地圖沒有這個地方
         openTokyoSwap(["-uitest-dest", "endpoint", "-uitest-ai", "swap", "-uitest-agreed", "-uitest-places"])
         tapId("swap-ask-go", inSheet: true)
-        see("swap-ask-row-1")
-        tapId("swap-ask-row-0", inSheet: true)
-        XCTAssertTrue(see("swap-ask-note").label.contains("東京國立博物館"), byId("swap-ask-note").label)
-        XCTAssertFalse(isThere("swap-ask-row-1"), "查不到的那個要拿掉")
+        see("swap-ask-none")
+        XCTAssertFalse(isThere("swap-ask-row-0"), "地圖上沒有的不該列出來")
         shot("東京換一個-地圖查不到")
         closeSheetAndWait()
         XCTAssertTrue(tokyoRow("淺草寺").waitForExistence(timeout: 10), "沒換成，淺草寺要留著")

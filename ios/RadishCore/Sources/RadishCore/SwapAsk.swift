@@ -7,7 +7,8 @@ import Foundation
 
 /// 一次最多列幾個
 let SWAP_ASK_MAX: Int = 3
-/// AI 給的位置離原本那一站直線超過這麼多公里，就不算附近，不列
+/// 直線這麼多公里內算近。離原本那一站、同一天其他站、住的地方，有一個夠近就列；都不近的不列。
+/// 只看原本那一站的話，換近郊的站常常一個都沒有
 let SWAP_ASK_KM: Double = 10
 
 /// 這一站能不能換一個：還沒去過、不是住的地方。鎖住的可以（鎖住只管重排）。叫不叫得到 AI 不在這裡看
@@ -17,28 +18,34 @@ func swapAskable(_ t: Trip, _ it: Stop) -> Bool {
 
 /* ---------- 送出去的 ---------- */
 
-/// 送給 AI 的那一句。seen 是前面給過、沒挑的；pack 是這趟有沒有資料包（候選清單已經附在欄位裡）。
+/// 送給 AI 的那一句。codes 是送出去的那份複本（swapAskTrip 做的），seen 是前面給過、沒挑的。
 /// 位置只寫 AI 加的站：自己加的可能是朋友家，只送名字
-func swapAskText(_ it: Stop, seen: [String] = [], pack: Bool = false) -> String {
+func swapAskText(_ t: Trip, _ it: Stop, _ codes: AskCodes, seen: [String] = []) -> String {
+    let id: String = codes.code(it.id)
+    let ai: Bool = it.ai == true && it.mine != true
     let kr: String = askName(it.kr)
     let local: String = it.mine != true && !kr.isEmpty ? "（\(kr)）" : ""
     var at: String = ""
-    if it.ai == true, let lat = it.lat, let lng = it.lng {
+    if ai, let lat = it.lat, let lng = it.lng {
         at = "（它大概在緯度 \(String(format: "%.3f", lat))、經度 \(String(format: "%.3f", lng))）"
     }
-    var out: String = "我要把 [\(it.id)]「\(askName(it.n))」\(local)換掉。"
-    out += "app 會把你放在 ops 裡的地方列成三個讓我挑，我點了才會換，所以三個都要放進 ops，只寫在 reply 我看不到。"
-    if pack {
-        out += "ops 放三個 replace，id 都是 \(it.id)，with 是三個不同的地方：候選清單裡有的 with 寫代號，清單裡沒有的才寫 place 物件。"
-        out += "一樣是\(CAT[need: it.c])，大小都是 \(it.s.rawValue)，在這一站附近\(at)，那天不開的不要。"
-    } else {
-        out += "ops 放三個 replace，id 都是 \(it.id)，with 是三個不同的 place 物件："
-        out += "一樣是\(CAT[need: it.c])，s 都是 \(it.s.rawValue)，在這一站附近\(at)。"
+    var shut: String = ""
+    if !t.start.isEmpty, let day = findItem(t, it.id)?.s.day {
+        let week: String = "週" + weekday(addDays(t.start, day - 1))
+        shut = "那天是\(week)，\(week)固定休館的不要。"
     }
-    out += "附近想不滿三個，就補有名一點、遠一點的，5 公里內都可以，連鎖店的分店也可以。"
-    out += "要是真的有的地方、有自己的名字，不要「某某小吃攤」這種統稱，也不要這一站或行程裡其他站裡面的一部分。"
-    let tail: String = "tip 一句，30 字以內。reply 一句話就好。"
-    out += askSeenText(seen, room: ASK_MSG_MAX - out.utf16.count - tail.utf16.count)
+    var out: String = "我要把 [\(id)]「\(askName(it.n))」\(local)換掉。"
+    out += "app 會把你放在 ops 裡的地方列成三個讓我挑，我點了才會換，所以三個都要放進 ops，只寫在 reply 我看不到。\n"
+    out += "ops 放三個 replace，id 都是 \(id)，with 是三個不同的地方"
+    out += t.hasPack ? "：候選清單裡有的 with 寫代號，沒有的才寫 place 物件。" : "，寫成 place 物件。"
+    out += "一樣是\(CAT[need: it.c])，s 都是 \(it.s.rawValue)，在這一站附近\(at)，5 公里內都可以。"
+    out += "附近不夠三個，就找同一天其他站附近，或我住的地方附近的。\(shut)\n"
+    out += "place 每一欄都要填，n 寫中文名，不確定怎麼翻就照抄當地名稱，不要套別的地方的名字；"
+    out += "當地文字寫在 kr；lat、lng 寫大概的位置就好，app 會再查地圖。\n"
+    out += "要真的有、有自己的名字，不要「某某小吃攤」這種統稱，不要行程裡已經有的，也不要這一站或其他站裡面的一部分。\n"
+    let tail: String = "tip 一句，30 字以內。reply 一句話就好。tip 和 reply 都不要寫到代號、座標、ops。"
+    let given: String = askSeenText(seen, room: ASK_MSG_MAX - out.utf16.count - tail.utf16.count - 1)
+    if !given.isEmpty { out += given + "\n" }
     return out + tail
 }
 
@@ -51,15 +58,38 @@ func swapAskTrip(_ t: Trip, _ stopId: String) -> Trip {
 
 /* ---------- 收回來的 ---------- */
 
-/// AI 回的 ops → 這一站可以換成的，最多 SWAP_ASK_MAX 個。那天、那個時段不開的不列。規則在 askIdeas
+/// 拿去查地圖的那幾步：只留換這一站的。ops 已經換回真代號
+func swapAskOps(_ ops: [Any], _ stopId: String) -> [Any] {
+    return ops.filter { (raw: Any) -> Bool in
+        guard let o = raw as? [String: Any] else { return false }
+        return (o["op"] as? String) == "replace" && (o["id"] as? String) == stopId
+    }
+}
+
+/// 原本那一站以外，離哪裡近也算近：同一天其他站、住的地方。不知道在哪的不算
+private func swapNear(_ t: Trip, _ stopId: String, _ st: Settings) -> [(name: String, pt: GeoPt)] {
+    guard let x = findItem(t, stopId) else { return [] }
+    var out: [(name: String, pt: GeoPt)] = []
+    for y in dayStops(t, x.s.day) where y.it.id != stopId && y.it.lat != nil && y.it.lng != nil {
+        out.append((name: "「\(y.it.n)」", pt: GeoPt(y.it)))
+    }
+    let home: GeoPt = homePt(tripSettings(st, t.tweaks), t)
+    if home.lat != nil && home.lng != nil { out.append((name: "住的地方", pt: home)) }
+    return out
+}
+
+/// 查過地圖的 ops（askVetted）→ 這一站可以換成的，最多 SWAP_ASK_MAX 個。那天、那個時段不開的不列。
+/// 行程裡有沒有，名字和當地名稱都比（askTwin）。其他規則在 askIdeas
 func swapIdeas(
-    _ ops: [Any], _ t: Trip, _ stopId: String, seen: [String] = [], settings: Settings? = nil,
+    _ ops: [Any], _ t: Trip, _ stopId: String, seen: [String] = [], settings: Settings,
     closed: ClosedCheck = closedByFacts, parts: PartCheck = partClosedByFacts
 ) -> [SwapIdea] {
     guard let x = findItem(t, stopId) else { return [] }
+    let near: [GeoPt] = swapNear(t, stopId, settings).map { (n: (name: String, pt: GeoPt)) -> GeoPt in n.pt }
     let rule: AskIdeaRule = AskIdeaRule(
-        op: "replace", stopId: stopId, from: GeoPt(x.it), km: SWAP_ASK_KM, day: x.s.day, part: x.s.part,
-        cat: x.it.c, size: x.it.s, seen: seen, max: SWAP_ASK_MAX, settings: settings)
+        op: "replace", stopId: stopId, from: GeoPt(x.it), km: SWAP_ASK_KM, near: near, day: x.s.day, part: x.s.part,
+        cat: x.it.c, size: x.it.s, seen: seen, max: SWAP_ASK_MAX, settings: settings,
+        keep: { (idea: SwapIdea) -> Bool in idea.packId != nil || !askTwin(idea.place, t) })
     return askIdeas(ops, t, rule, closed: closed, parts: parts)
 }
 
@@ -93,4 +123,22 @@ func swapAwayText(_ away: Double?) -> String? {
     guard let away = away else { return nil }
     if away < 0.1 { return "就在原本那站旁邊（估）" }
     return "離原本那站約 \(String(format: "%.1f", away)) 公里（估）"
+}
+
+/// 候選那一列寫的遠近。離原本那站遠的，接著寫離哪裡近，看得出為什麼列它。原本那站沒有位置就只寫後面那段
+func swapAwayLine(_ idea: SwapIdea, _ t: Trip, _ stopId: String, _ st: Settings) -> String {
+    let first: String? = swapAwayText(idea.away)
+    if let away = idea.away, let first, away / 1.3 <= SWAP_ASK_KM { return first }
+    let here: GeoPt = GeoPt(lat: idea.place.lat, lng: idea.place.lng)
+    var best: (name: String, far: Double)? = nil
+    for n in swapNear(t, stopId, st) {
+        guard let far = km(n.pt, here) else { continue }
+        if let old = best, old.far <= far { continue }
+        best = (name: n.name, far: far)
+    }
+    let second: String? = best.map { (b: (name: String, far: Double)) -> String in
+        return b.far < 0.1 ? "就在\(b.name)旁邊（估）" : "離\(b.name)約 \(String(format: "%.1f", b.far)) 公里（估）"
+    }
+    let out: [String] = [first, second].compactMap { (x: String?) -> String? in x }
+    return out.isEmpty ? "不知道離多遠" : out.joined(separator: "，")
 }
