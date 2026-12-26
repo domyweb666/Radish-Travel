@@ -62,13 +62,10 @@ struct TripSettingsScreen: View {
                 sheets.open(.settings(part: .people))
             }
             .accessibilityIdentifier("set-row-people")
-            // 這趟有什麼不一樣是挑地方時照的，沒有整理好資料的城市不挑，那一段是空的
-            if trip.hasPack {
-                SettingsRow("想怎麼玩", value: styleValue(trip)) {
-                    sheets.open(.settings(part: .style))
-                }
-                .accessibilityIdentifier("set-row-style")
+            SettingsRow("想怎麼玩", value: styleValue(trip)) {
+                sheets.open(.settings(part: .style))
             }
+            .accessibilityIdentifier("set-row-style")
         }
     }
 

@@ -7,6 +7,7 @@
 // 2026-12-23：去哪可以選別的城市（CityPick.swift）。沒有整理好資料的城市不問住哪一帶、這趟有什麼不一樣；行程設定只顯示城市，不能換。
 // 2026-12-24（介面重新規劃片 6）：表單分成幾段（TripFormPart）。開一趟一步放一段（StartTrip.swift），行程設定把全部接成一頁；
 // 開一趟不再問「這趟有什麼不一樣」，跟誰去搬到第三步；第一天幾點到、最後一天幾點走可以先幫忙選下午，旁邊會寫。
+// 2026-12-26：這趟有什麼不一樣每個城市都能選（請 AI 排、重排時照著）；開一趟的跟誰去改在 StartTrip.swift 的第三步。
 // 對應 mobile/src/components/TripForm.tsx。
 import SwiftUI
 
@@ -33,9 +34,7 @@ struct TripFormValue: Equatable {
     var tweaks: [Tweak] = []
     /// 想怎麼玩（可以不填）。只有開一趟有這一格
     var wish: String = ""
-    /// 跟誰去：個人遊、親子遊、情侶、朋友多人。沒選是 nil，照現在那一套平常的我
-    var kind: TripKind?
-    /// 幾個人是選了跟誰去之後先幫忙選的（TRIP_KIND_PEOPLE），旁邊要寫「先幫你選的」。自己點過人數就不是了
+    /// 幾個人是開一趟先幫忙選的，旁邊要寫「先幫你選的」。自己點過人數就不是了
     var peopleGuess: Bool = false
     /// 住的地方查到的位置。沒查到是 nil，照住哪一帶算
     var staySpot: StaySpot?
@@ -45,7 +44,7 @@ struct TripFormValue: Equatable {
     var arriveGuess: Bool = false
     /// 最後一天幾點走是開一趟先幫忙選的（下午）
     var leaveGuess: Bool = false
-    /// 這趟跟誰去，可以選好幾個（RadishCore 的 TRIP_WHO）。只有叫得到 AI 的開一趟會問，沒選是空的
+    /// 這趟跟誰去，可以選好幾個（RadishCore 的 TRIP_WHO）。只有開一趟會問，沒選是空的
     var who: [TripWho] = []
     /// 選了帶小孩才問：小孩幾歲
     var kidAge: String = ""
@@ -61,7 +60,7 @@ enum TripFormPart: Hashable, CaseIterable {
     case stay
     /// 幾個人
     case people
-    /// 想怎麼玩：開一趟是跟誰去，行程設定是這趟有什麼不一樣
+    /// 這趟有什麼不一樣，只有行程設定有
     case style
     /// 名字和封面，只有行程設定有
     case look
@@ -133,7 +132,6 @@ func formOf(_ t: Trip) -> TripFormValue {
         baseDone: true,
         stayName: t.stayName ?? "",
         tweaks: t.tweaks ?? [],
-        kind: t.kindUnsaid == true ? nil : t.kind,
         staySpot: t.staySpot,
         city: t.cityNow
     )
@@ -249,10 +247,8 @@ struct TripForm: View {
     @Binding var value: TripFormValue
     let minStart: String
     let fallbackBase: BaseKey
-    /// 開一趟的表單：只放必填的和跟誰去。false 是行程設定，多了住宿名稱、這趟有什麼不一樣、取名字、封面，沒有跟誰去，城市不能換
+    /// 開一趟的表單：只放必填的。false 是行程設定，多了住宿名稱、這趟有什麼不一樣、取名字、封面，城市不能換
     let starting: Bool
-    /// 第一次開一趟：還沒有哪一套平常的我可以講，不放跟誰去下面那行說明
-    let first: Bool
     /// 放哪幾段。沒給就是全部
     let parts: Set<TripFormPart>
     /// 月曆上剛剛那一下沒選上的原因（太近、太遠）。選上了就清掉
@@ -264,13 +260,12 @@ struct TripForm: View {
 
     init(
         value: Binding<TripFormValue>, minStart: String, fallbackBase: BaseKey, starting: Bool = false,
-        first: Bool = false, parts: Set<TripFormPart> = TRIP_FORM_ALL
+        parts: Set<TripFormPart> = TRIP_FORM_ALL
     ) {
         self._value = value
         self.minStart = minStart
         self.fallbackBase = fallbackBase
         self.starting = starting
-        self.first = first
         self.parts = parts
     }
 
@@ -391,13 +386,8 @@ struct TripForm: View {
                 peopleField
                     .id(FormSpot.people)
             }
-            if parts.contains(.style) {
-                if starting {
-                    kindField
-                } else if value.hasPack {
-                    // 這幾樣是挑地方的時候照的，沒資料的城市不挑
-                    tweakField
-                }
+            if parts.contains(.style) && !starting {
+                tweakField
             }
             if parts.contains(.look) && !starting {
                 nameField
@@ -437,51 +427,6 @@ struct TripForm: View {
         FormField("住的地方（可以不填）", strong: starting) {
             StayPickRow(value: $value, fallbackBase: fallbackBase, starting: true)
         }
-    }
-
-    /// 跟誰去：每一種有自己的一套平常的我（2026-12-10 多米：平常的我要分個人遊、親子遊、情侶、朋友多人）。
-    /// 只有開一趟有，在第三步；整頁的說明已經講可以都不選，題目不再寫一次
-    private var kindField: some View {
-        FormField("跟誰去", strong: true) {
-            ChipRow {
-                ForEach(TripKind.allCases, id: \.self) { (k: TripKind) in
-                    Chip(TRIP_KIND[need: k], selected: value.kind == k) {
-                        if value.kind == k {
-                            value.kind = nil
-                            return
-                        }
-                        value.kind = k
-                        // 還沒選人數（或上一次也是幫忙選的）：先幫忙選這種旅行通常的人數，人數那一格會寫「先幫你選的」
-                        if value.people == nil || value.peopleGuess, let n = TRIP_KIND_PEOPLE[k] {
-                            value.people = n
-                            value.peopleGuess = true
-                        }
-                    }
-                    .accessibilityIdentifier("kind-\(k.rawValue)")
-                }
-            }
-            // 第一趟還沒有哪一套平常的我可以講，不放這行
-            // 沒資料的城市從空白開始，不照哪一套排
-            if !first && value.hasPack {
-                DomyText(sentenceGlued(kindHelper), .footnote, tone: .secondary)
-                    .accessibilityLabel(kindHelper)
-                    .accessibilityIdentifier("kind-note")
-            }
-            // 幾個人在上一步，這裡看不到：跟著改了人數要講一聲
-            if value.peopleGuess, let k = value.kind, let n = value.people, TRIP_KIND_PEOPLE[k] == n {
-                DomyText("幾個人先幫你選「\(tripPeopleLine(n))」，回上一步可以改。", .footnote, tone: .secondary)
-                    .accessibilityIdentifier("kind-people")
-            }
-        }
-    }
-
-    private var kindHelper: String {
-        let now: String = TRIP_KIND[need: store.s.kind]
-        guard let k = value.kind else { return "沒選就照現在的平常的我（\(now)）排。" }
-        if k == store.s.kind || store.s.kindSettings[k] != nil {
-            return "照「\(TRIP_KIND[need: k])」那一套平常的我排。"
-        }
-        return "「\(TRIP_KIND[need: k])」還沒設過，先照現在這一套排，之後在「我」的平常的我可以改。"
     }
 
     private var rangeField: some View {

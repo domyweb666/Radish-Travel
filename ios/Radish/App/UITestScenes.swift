@@ -11,7 +11,6 @@
 //   -uitest-pass <名字>               付費頁停在那個狀態，買和補綁都是假的（AppStore+Pass.swift 的 passFake）
 //   -uitest-notice-long               提示條停 30 秒，平常是 8 秒（AppStore.swift 的 noticeStay）。測試底座的 launch 預設會帶
 //   -uitest-notice-keep               提示條停 120 秒，蓋過上面那個。收起來之後要先查完畫面才按「復原」的測試帶
-//   -uitest-no-cards                  開一趟第三步走膠囊那一版（Screens/CardPickStep.swift 的 startCardsOn）。沒帶就跟正式版一樣是選牌
 //   -uitest-travel                    第一趟之前的旅行牌照正式版自動跳出來。沒帶就不跳（Components/TravelDoor.swift 的 TravelGate）
 //   -uitest-dark                      指定深色（RadishApp.swift 的 forcedScheme）。測試切系統深淺在 CI 上沒有作用
 //   -uitest-hour <0 到 23>            把「現在幾點」固定在這個小時（RadishCore/Now.swift 的 PINNED_HOUR）。

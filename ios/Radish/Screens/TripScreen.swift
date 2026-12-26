@@ -99,11 +99,7 @@ struct TripScreen: View {
             if let trip = store.s.trip, let phase = store.phase {
                 tripBody(trip, phase)
             } else {
-                StartTrip(goSettings: {
-                    // 「我」最上層是短清單（2026-12-15），平常的我在裡面那一頁：切過去再推進
-                    nav.show(.me)
-                    nav.push(.me)
-                })
+                StartTrip()
             }
         }
         .pushPages(store.s.trip.map(tripTitle) ?? "開一趟")
@@ -560,17 +556,20 @@ struct TripScreen: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("trip-notes")
         }
-        // 沒資料的城市排的是使用者自己的站，跟平常的我無關，不提
-        let dirty: Bool = store.s.settingsDirty && trip.hasPack
+        // 還是空的、已經回來的沒有東西可以重排，不提
+        let dirty: Bool = store.s.settingsDirty && phase != Phase.done && !allItems(trip).isEmpty
         if dirty && tripVisited(trip) {
             // 有去過的站不整趟重排，跟行程設定一樣擋
             Banner(
                 "「平常的我」改過了。這趟有去過的站，不整趟重排；想改哪一天，到「問 AI 旅程」說。",
                 actionTitle: "知道了"
             ) {
-                store.mutate { (d: inout AppState) -> Void in
-                    d.settingsDirty = false
-                }
+                clearDirty()
+            }
+        } else if dirty && !store.wholeOn && !trip.hasPack {
+            // 手機沒有這個城市的資料，沒接 AI 就重排不了，不放一顆按了沒用的
+            Banner("「平常的我」改過了，這趟還是照舊的排。現在沒接 AI，沒辦法照新的重排。", actionTitle: "知道了") {
+                clearDirty()
             }
         } else if dirty {
             Banner("「平常的我」改過了，這趟還是照舊的排。", actionTitle: "照新的設定重排") {
@@ -579,9 +578,16 @@ struct TripScreen: View {
         }
     }
 
+    /// 「平常的我改過了」看到了，不重排
+    private func clearDirty() {
+        store.mutate { (d: inout AppState) -> Void in
+            d.settingsDirty = false
+        }
+    }
+
     /// 請 AI 排整趟的那幾塊，放在天數切換上面（Components/WholePlanViews.swift）：
     /// 這趟還是空的、叫得到 AI 是「幫我排」那張；AI 排好的是「這趟要先知道的事」「排不進去的」（平常收著）和地圖查到哪。
-    /// 叫不到 AI、手機排的這趟兩樣都不會出現
+    /// 有站、叫得到 AI 就有「請 AI 重排」，誰排的都一樣；叫不到 AI 兩樣都不會出現
     @ViewBuilder
     private func wholeBlock(_ trip: Trip, _ phase: Phase) -> some View {
         if store.wholeCanStart {
@@ -596,7 +602,7 @@ struct TripScreen: View {
     private func replan() {
         guard let trip = store.s.trip else { return }
         if store.wholeOn {
-            store.wholeStart()
+            store.wholeRedoFromBar()
             return
         }
         if tripVisited(trip) {

@@ -92,9 +92,12 @@ final class Sheets {
     private(set) var shuffleAsk: Int = 0
     /// 按了「整趟換一版」，等半頁收完
     @ObservationIgnored private var shuffleWaits: Bool = false
+    /// 這趟的設定按了照新的重排、要請 AI 排，等半頁收完
+    @ObservationIgnored private var wholeWaits: Bool = false
 
     func open(_ next: SheetReq) {
         shuffleWaits = false
+        wholeWaits = false
         req = next
     }
 
@@ -106,6 +109,19 @@ final class Sheets {
     func askShuffle() {
         shuffleWaits = true
         req = nil
+    }
+
+    /// 請 AI 重排：先收掉半頁，收完外殼才送（takeWhole），等待、同意、付費頁才不會跟半頁搶著升
+    func askWhole() {
+        wholeWaits = true
+        req = nil
+    }
+
+    /// 半頁收完了，外殼問一次要不要請 AI 重排。問過就清掉
+    func takeWhole() -> Bool {
+        guard wholeWaits, req == nil else { return false }
+        wholeWaits = false
+        return true
     }
 
     /// 半頁收完了，外殼的 .sheet 叫的（RadishApp.swift）。這時候再開一張確認才開得出來，不用猜要等多久

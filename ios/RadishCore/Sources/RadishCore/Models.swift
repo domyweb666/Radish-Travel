@@ -237,6 +237,8 @@ struct Trip: Codable, Hashable, Sendable {
     var who: [TripWho]?  // 這趟跟誰去，可以好幾個（TripKind.swift 的 TRIP_WHO）。沒選是 nil。跟 kind（照哪一套平常的我排）是兩回事
     var kidAge: String?  // 選了帶小孩才有：小孩幾歲，使用者自己打的短短一句（KID_AGE_MAX）
     var planNotes: WholeNotes?  // AI 排整趟那一版的註記：要先知道的事、排不進去的、手機調過什麼。手機規則重排就沒有了
+    // 2026-12-26 加的，舊檔沒有
+    var wants: [String]?  // 開這一趟時「下次再來」裡要先排的那幾筆（Seed.id，wantedSeeds 挑的）。排整趟時才送給 AI；沒有是 nil
 }
 
 /// 代購清單的一列：誰託的、買什麼、幾個、買了沒。不算進花費（定稿不做記帳）
@@ -468,7 +470,7 @@ struct AppState: Codable, Hashable, Sendable {
     var kindSettings: [TripKind: Settings] = [:]  // 其他種旅行的平常的我。現在這一種在 settings，不在這裡
     // 2026-12-24 加的，舊檔沒有
     var tryToday: TryToday?  // 今天試試看：今天翻過哪幾張（TryCards.swift）。只記當天，不累積；不進復原紀錄
-    var startCards: StartCards?  // 開一趟選牌選到一半的（CardDeal.swift）。有了現在這趟就清掉（dropStartCards）；不進復原紀錄
+    var startCards: StartCards?  // 開一趟選牌選到一半的（CardDeal.swift）。選牌 2026-12-26 退場，不再寫，只有舊檔有；留下的牌由 rescueCards 放進下次再來
     // 2026-12-26 加的旅行牌（TravelCard.swift），舊檔沒有。三個都不進一般的復原紀錄
     var kindTold: Bool?  // 平常跟誰去（kind）是他自己選過的
     var travelAsked: Bool?  // 第一趟之前的旅行牌問過了，做完或跳過都算。之後不再自動跳出來

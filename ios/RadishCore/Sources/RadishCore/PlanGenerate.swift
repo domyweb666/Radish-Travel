@@ -55,7 +55,7 @@ private func leaveParts(_ leave: Part) -> [Part] {
     }
 }
 
-/// 這趟第 day 天有哪幾個時段可以排，其他的在路上。選牌的格子（CardDeal.swift、Components/SlotGrid.swift）也看這個
+/// 這趟第 day 天有哪幾個時段可以排，其他的在路上。選牌的落點（CardDeal.swift）也看這個
 func tripParts(_ day: Int, days: Int, arrive: Part, leave: Part) -> [Part] {
     var parts: [Part] = [.am, .pm, .eve]
     if day == 1 { parts = arriveParts(arrive) }

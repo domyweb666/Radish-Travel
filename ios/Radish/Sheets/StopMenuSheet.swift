@@ -664,3 +664,13 @@ struct BookTimeSheet: View {
         sheets.close()
     }
 }
+
+/// 張數用國字
+private func cardCount(_ n: Int) -> String {
+    switch n {
+    case 1: return "一"
+    case 2: return "兩"
+    case 3: return "三"
+    default: return " \(n) "
+    }
+}

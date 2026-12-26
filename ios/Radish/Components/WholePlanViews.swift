@@ -10,7 +10,10 @@ import UIKit
 
 /// 同意頁上講會送出什麼。跟 RadishCore 的 wholePlanPrompt 實際組的東西要對得上
 private let WHOLE_CONSENT_WHAT: String =
-    "要請 AI 排，會送出這趟的城市、日期、幾個人、住的大概位置、跟誰去、你寫的想要的、現在排了哪些站，還有「平常的我」裡的習慣（包含過敏和不吃的）。住的地方叫什麼、地址不會送。"
+    "要請 AI 排，會送出這趟的城市、日期、幾個人、住的大概位置、跟誰去、你寫的想要的、「下次再來」裡這趟要先排的站名、現在排了哪些站，還有「平常的我」裡的習慣（包含過敏和不吃的）。住的地方叫什麼、地址不會送。"
+
+/// 沒網路、沒排成時多的那一顆。只有手機裡有資料的城市、這趟還是空的才有（AppStore 的 wholeCanPhone）
+private let WHOLE_BY_PHONE: String = "先用手機排一版"
 
 /* ---------- 蓋滿整頁的那一張 ---------- */
 
@@ -123,6 +126,12 @@ struct WholeCover: View {
                     store.wholeRetry()
                 }
                 .accessibilityIdentifier("whole-fail-retry")
+                if store.wholeCanPhone {
+                    DomyButton(WHOLE_BY_PHONE, variant: .secondary, fullWidth: true) {
+                        store.wholeByPhone()
+                    }
+                    .accessibilityIdentifier("whole-fail-phone")
+                }
                 DomyButton(WHOLE_WAIT_STOP, variant: .plain, fullWidth: true) {
                     store.wholeStop()
                 }
@@ -151,6 +160,12 @@ struct WholeStartCard: View {
             if store.wholeOffline {
                 DomyText(WHOLE_OFFLINE_TEXT, .footnote, tone: .destructive)
                     .accessibilityIdentifier("whole-offline")
+                if store.wholeCanPhone {
+                    DomyButton(WHOLE_BY_PHONE, variant: .secondary, fullWidth: true) {
+                        store.wholeByPhone()
+                    }
+                    .accessibilityIdentifier("whole-phone")
+                }
             }
         }
         .accessibilityElement(children: .contain)
@@ -290,7 +305,7 @@ private struct WholeRedoSheet: View {
 
 /// 行程最上面：地圖查到哪的一行；一張卡三列「這趟要先知道的事」「排不進去的」「手機幫你調過的」，
 /// 平常只寫標題和幾條，點了才展開，第一屏才看得到第 1 天的第一站；再一顆請 AI 重排。
-/// 不是 AI 排的、也沒有在查地圖的這趟，什麼都不畫
+/// 不是 AI 排的這趟（手機排的、自己加站的）只有請 AI 重排那一顆；叫不到 AI 又沒有在查地圖的，什麼都不畫
 struct WholeNotesBlock: View {
     @Environment(AppStore.self) private var store
     let trip: Trip
@@ -313,7 +328,7 @@ struct WholeNotesBlock: View {
         let fixed: [String] = (notes?.fixed ?? []).filter { (x: String) -> Bool in !x.isEmpty }
         let why: [String] = whyLines(notes)
         let vet: String? = vetRunLine(store.vetRun)
-        if notes != nil || vet != nil {
+        if notes != nil || vet != nil || store.wholeCanRedo {
             VStack(alignment: .leading, spacing: T.Space.s3) {
                 if let vet {
                     DomyText(vet, .footnote, tone: .secondary)
@@ -322,7 +337,7 @@ struct WholeNotesBlock: View {
                 if !warn.isEmpty || !left.isEmpty || !fixed.isEmpty || !why.isEmpty {
                     folds(warn, left, fixed, why)
                 }
-                if notes != nil && store.wholeCanRedo {
+                if store.wholeCanRedo {
                     DomyButton("請 AI 重排", variant: .secondary, size: .compact) {
                         askRedo()
                     }

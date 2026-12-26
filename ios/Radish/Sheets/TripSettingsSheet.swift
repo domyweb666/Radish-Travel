@@ -4,6 +4,7 @@
 // 只有改天數才一定整趟重排；已經有去過的站時不讓重排，免得去過的紀錄被排掉。
 // 改住哪一帶、這趟有什麼不一樣：給兩顆，「存起來，這趟不動」或照新的重排（2026-12-15，不洗掉手動改過的）。
 // 整趟重排會拿掉目前行程裡的站時，先列出是哪幾站（ReplanDayRow.swift 的 ReplanConfirmSheet），按確定才存、才換；收進下次再來的照舊由提示條講。
+// 照新的重排（2026-12-26）：叫得到 AI 就先存、半頁收完再請 AI 重排；叫不到的，首爾用手機規則，別的城市不放那一顆。改天數的照舊用手機規則。
 // 改到離時間：只動第一天、最後一天（RadishCore/PlanEdits.swift 的 reslotEnds），新變成在路上的時段裡的站放到下次再來。
 // 對應 mobile/src/sheets/TripSettingsSheet.tsx。
 import SwiftUI
@@ -111,6 +112,24 @@ struct TripSettingsSheet: View {
     /// 這趟有沒有已經去過的站
     private func hasVisited(_ trip: Trip) -> Bool {
         return allItems(trip).contains { (x: Found) -> Bool in x.it.status == .pulled }
+    }
+
+    /// 照新的重排那一顆能不能放。去過的站會不見的不放；叫得到 AI 是請 AI 重排，叫不到的只有首爾能用手機排
+    private func canRegen(_ trip: Trip, visited: Bool) -> Bool {
+        if visited { return false }
+        return store.wholeOn ? store.wholeCanRedo : trip.hasPack
+    }
+
+    /// 按了照新的重排
+    private func regenNew(_ form: TripFormValue, _ tripId: String?) {
+        guard store.wholeOn else {
+            save(form, true, tripId)
+            return
+        }
+        guard store.s.trip?.id == tripId else { return }
+        // 先存（一步），半頁收完再請 AI 重排（另一步）。沒排成、沒網路，改的設定也還在
+        save(form, false, tripId)
+        sheets.askWhole()
     }
 
     /// 只存、不重排的話，到離時間這樣改會有哪幾站被放到下次再來。沒改到離時間、要整趟重排時是空的
@@ -316,7 +335,7 @@ struct TripSettingsSheet: View {
     }
 
     /// 改了住哪一帶或這趟有什麼不一樣：「存起來，這趟不動」是主鈕，照新的重排是次要的。
-    /// 已經有去過的站不給重排（去過的紀錄會不見），那一顆不畫，上面那段話會講
+    /// 不能重排的（有去過的站、沒接 AI 的別的城市）那一顆不畫，上面那段話會講
     @ViewBuilder
     private func chooseButtons(
         _ form: TripFormValue, _ trip: Trip, off: Bool, movedAny: Bool, visited: Bool
@@ -327,9 +346,9 @@ struct TripSettingsSheet: View {
                 save(form, false, trip.id)
             }
             .accessibilityIdentifier("settings-save")
-            if !visited {
+            if canRegen(trip, visited: visited) {
                 DomyButton(regenTitle(form, trip), variant: .secondary, disabled: off, fullWidth: true) {
-                    save(form, true, trip.id)
+                    regenNew(form, trip.id)
                 }
                 .accessibilityIdentifier("settings-save-regen")
             }
@@ -365,6 +384,13 @@ struct TripSettingsSheet: View {
         }
         if visited {
             return out + "這趟已經有去過的站，不能整趟重排，去過的紀錄會不見。"
+        }
+        if !canRegen(trip, visited: visited) {
+            // 叫得到 AI 還不能重排的是空的或走完的，沒有東西可以重排，不用講
+            return out + (store.wholeOn ? "" : "現在沒接 AI，沒辦法照新的重排。") + "存完可以復原。"
+        }
+        if store.wholeOn {
+            return out + "要照新的重排也可以，會請 AI 排，鎖住、去過、訂好的站不會動。存完都可以復原。"
         }
         return out + "要照新的重排也可以，\(keptWords(trip))會留著，其他重新排。存完都可以復原。"
     }

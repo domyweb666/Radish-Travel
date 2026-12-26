@@ -48,7 +48,7 @@ enum WholeBuilt: Equatable, Sendable {
 }
 
 /// 比對是不是同一個地方：全形半形、大小寫、空白、標點都不算
-private func wholeKey(_ s: String) -> String {
+func wholeKey(_ s: String) -> String {
     let flat: String = s.precomposedStringWithCompatibilityMapping.lowercased()
     let key: String = flat.filter { (ch: Character) -> Bool in ch.isLetter || ch.isNumber }
     return key.isEmpty ? flat : key

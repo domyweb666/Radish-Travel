@@ -6,7 +6,7 @@
 // 副標下面一句講刪一站、換一站要去哪裡按（2026-12-25 新手走查：在這張找不到）。
 // 做不了的列不出現；只有下雨那一列每個城市、每天都在，沒得換時按了講原因（Components/RainRow.swift）。
 // 別的城市（trip.hasPack 是 false）沒有整趟換一版（從空白開始，沒有哪一版可以換）。
-// AI 排的行程、現在叫得到 AI：有「請 AI 重排」了，也不放整趟換一版。
+// 現在叫得到 AI：有「請 AI 重排」了，也不放整趟換一版，免得放兩顆很像的。
 import SwiftUI
 
 /// 調整這天半頁裡現在有哪幾列。這趟那顆「調整這天」也看這一份：一列都沒有就不放那顆
@@ -33,7 +33,7 @@ struct DayAdjust {
 }
 
 /// 第 day 天現在可以怎麼調整。已經回來、旅途中已經過去的那幾天都不能調整
-/// canRedo 是現在能不能請 AI 重排（AppStore 的 wholeCanRedo）：AI 排的那趟已經有「請 AI 重排」，就不放整趟換一版
+/// canRedo 是現在能不能請 AI 重排（AppStore 的 wholeCanRedo）：已經有「請 AI 重排」，就不放整趟換一版
 func dayAdjust(_ s: AppState, _ phase: Phase?, _ day: Int, canRedo: Bool) -> DayAdjust {
     var out: DayAdjust = DayAdjust()
     guard let trip = s.trip, let phase, phase != Phase.done else { return out }
@@ -49,8 +49,7 @@ func dayAdjust(_ s: AppState, _ phase: Phase?, _ day: Int, canRedo: Bool) -> Day
     out.others = swapDayChoices(trip, day, now)
     out.replan = canReplanDay(trip, day, now)
     // 有去過的站，整趟重排會把去過的紀錄洗掉（reshuffleCurrent 會擋），這一列就不放
-    let byAI: Bool = trip.planNotes != nil && canRedo
-    out.shuffle = trip.hasPack && !tripVisited(trip) && !byAI
+    out.shuffle = trip.hasPack && !tripVisited(trip) && !canRedo
     return out
 }
 

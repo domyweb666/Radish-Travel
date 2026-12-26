@@ -50,14 +50,154 @@ func settleWanted(_ d: inout AppState, _ trip: inout Trip, _ want: Set<String>) 
         guard let id = d.seeds[i].stop?.id, want.contains(id), !placed.contains(id) else { continue }
         d.seeds[i].why = WANT_LEFT_WHY
     }
-    if names.isEmpty { return "「下次再來」的這趟排不進去，還留著。" }
+    if names.isEmpty { return wantedSaid(names, all: want.count) }
     d.seeds.removeAll { (x: Seed) -> Bool in
         guard let id = x.stop?.id else { return false }
         return placed.contains(id)
     }
+    return wantedSaid(names, all: want.count)
+}
+
+/// 排進去了哪幾站、還有沒有剩的。all 是一共想先排幾站
+private func wantedSaid(_ names: [String], all: Int) -> String {
+    if names.isEmpty { return "「下次再來」的這趟排不進去，還留著。" }
     let what: String = names.count <= 2 ? leftNames(names) : " \(names.count) 站"
-    let rest: String = placed.count < want.count ? "，其他的還留著。" : "。"
+    let rest: String = names.count < all ? "，其他的還留著。" : "。"
     return "「下次再來」的\(what)排進去了\(rest)"
+}
+
+/* ---------- 每個城市都用的那一份：照名字認，不只認資料包的代號 ---------- */
+
+/// 開一趟要先排的那幾筆，照下次再來的順序。排得進這個城市（seedFits）、沒去過、沒說過以後不排的才算，同名的只留一筆。
+/// 一次最多送 WHOLE_BASKET_MAX 筆給 AI，多的留在清單上。sameTrip 的意思跟 wantedIds 一樣
+func wantedSeeds(_ d: AppState, _ t: Trip, sameTrip: Bool) -> [Seed] {
+    var been: Set<String> = []
+    for b in d.baskets {
+        // 舊的沒有存行程，那時候只有首爾
+        let here: Bool = b.trip.map { (x: Trip) -> Bool in x.cityNow.key == t.cityNow.key } ?? t.hasPack
+        if !here { continue }
+        for it in b.items {
+            if let id = it.id { been.insert("id:" + id) }
+            been.insert("n:" + wholeKey(it.n))
+        }
+    }
+    let visited: [String: Int] = visitedOf(d.baskets)
+    var out: [Seed] = []
+    var names: Set<String> = []
+    for seed in d.seeds {
+        if out.count >= WHOLE_BASKET_MAX { break }
+        if sameTrip && seed.why != WANT_WHY && seed.why != WANT_LEFT_WHY { continue }
+        let key: String = wholeKey(seed.n)
+        if key.isEmpty || names.contains(key) || been.contains("n:" + key) { continue }
+        if !seedFits(seed, t) { continue }
+        if let it = seed.stop {
+            if been.contains("id:" + it.id) || visited[it.id] != nil || banned(it, d.settings) { continue }
+        }
+        names.insert(key)
+        out.append(seed)
+    }
+    return out
+}
+
+/// 手機自己排的時候會先排的：wants 裡資料包有的那幾站的地點代號
+func wantedPack(_ d: AppState, _ wants: [String]) -> Set<String> {
+    let known: Set<String> = Set<String>(PLACES.map { (p: Place) -> String in p.id })
+    let ids: [String] = d.seeds.compactMap { (x: Seed) -> String? in
+        guard wants.contains(x.id), let id = x.stop?.id, known.contains(id) else { return nil }
+        return id
+    }
+    return Set<String>(ids)
+}
+
+/// AI 排的這一站是不是下次再來的那一筆：代號一樣，或名字、當地名稱一樣
+private func seedIs(_ seed: Seed, _ it: Stop) -> Bool {
+    if let old = seed.stop {
+        if old.id == it.id { return true }
+        if !old.kr.isEmpty && !it.kr.isEmpty && wholeKey(old.kr) == wholeKey(it.kr) { return true }
+    }
+    return wholeKey(seed.n) == wholeKey(it.n)
+}
+
+/// AI 排好整趟之後：下次再來裡排進去的接回原本的照片、那一句、連結，標成使用者自己挑的，從下次再來拿掉。
+/// 使用者那一筆有位置的，連位置、誰加的都用他那一筆，不用 AI 估的。wants 是送出去的那幾筆（Trip.wants）。
+/// 要在換上新的一趟的同一個 act 裡叫，復原才會一起回來。回接在「排好了。」後面的那一句，沒有要講的是空字串
+func settleBasket(_ d: inout AppState, _ t: inout Trip, _ wants: [String]) -> String {
+    let asked: [Seed] = d.seeds.filter { (x: Seed) -> Bool in wants.contains(x.id) }
+    if asked.isEmpty { return "" }
+    var names: [String] = []
+    var gone: Set<String> = []  // 排進去的那幾筆
+    var used: Set<String> = []  // 認過的站，兩筆不會認到同一站
+    for seed in asked {
+        let hit: Found? = allItems(t).first { (x: Found) -> Bool in
+            return !used.contains(x.it.id) && x.it.status != .pulled && seedIs(seed, x.it)
+        }
+        guard let hit else { continue }
+        var it: Stop = hit.it
+        let was: String = it.id
+        if let old = seed.stop {
+            if it.ai == true && old.lat != nil && old.lng != nil && findItem(t, old.id) == nil {
+                var mine: Stop = old
+                mine.s = it.s
+                mine.why = it.why
+                mine.go = it.go
+                mine.goFrom = it.goFrom
+                mine.status = .kept
+                // 鎖住、訂的時間是上一趟的
+                mine.lock = nil
+                mine.bookAt = nil
+                it = mine
+            } else {
+                it.say = old.say
+                it.photos = old.photos
+                it.link = old.link
+            }
+        }
+        it.back = true
+        for si in t.slots.indices {
+            for ii in t.slots[si].items.indices {
+                if t.slots[si].items[ii].id == was {
+                    t.slots[si].items[ii] = it
+                } else if t.slots[si].items[ii].goFrom == was {
+                    t.slots[si].items[ii].goFrom = it.id
+                }
+            }
+        }
+        if it.lat != nil {
+            let name: String = hit.it.n
+            t.planNotes?.noSpot.removeAll { (x: String) -> Bool in x == name }
+        }
+        used.insert(it.id)
+        gone.insert(seed.id)
+        names.append(it.n)
+    }
+    for i in d.seeds.indices where wants.contains(d.seeds[i].id) && !gone.contains(d.seeds[i].id) {
+        d.seeds[i].why = WANT_LEFT_WHY
+    }
+    d.seeds.removeAll { (x: Seed) -> Bool in gone.contains(x.id) }
+    return wantedSaid(names, all: asked.count)
+}
+
+/* ---------- 叫不到 AI：手機自己排 ---------- */
+
+/// 手機排好的那一句。沒有問 AI 要寫明
+let PHONE_PLAN_SAID: String = "手機排好了，沒有問 AI。"
+
+/// 現在這趟還是空的、城市有整理好的資料：手機照規則排一版換上去。開一趟叫不到 AI、「先用手機排一版」都走這裡。
+/// 這趟寫的、選的都留著。回「下次再來」排進去了哪幾站（沒有要講的是空字串）；不能排是 nil，什麼都不動
+func phonePlan(_ d: inout AppState) -> String? {
+    guard let old = d.trip, old.hasPack, allItems(old).isEmpty else { return nil }
+    let want: Set<String> = wantedPack(d, old.wants ?? [])
+    let made: Trip = generate(draftOf(old), d.settings, visited: visitedOf(d.baskets), want: want)
+    var next: Trip = old
+    next.slots = made.slots
+    next.planBy = PlanBy.app
+    next.planMark = nil
+    next.planTweaks = old.tweaks ?? []
+    next.planNotes = nil
+    let said: String = settleWanted(&d, &next, want)
+    d.trip = next
+    d.settingsDirty = false
+    return said
 }
 
 /// 「換一個」換掉的是從下次再來排回來的站：放回下次再來，照片和那一句才不會跟著不見。old 是換掉之前的那一站

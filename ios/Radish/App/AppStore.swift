@@ -339,7 +339,7 @@ final class AppStore {
         undoable: Bool = false, animated: Bool = true, mark: String? = nil,
         marking: MarkSource? = nil, joined: Bool = false, _ change: (inout AppState) -> String?
     ) {
-        let prev = s
+        var prev = s
         var draft = s
         let message: String? = change(&draft)
         // 剛開的一趟補代號；每一趟的句數只多不少
@@ -349,6 +349,8 @@ final class AppStore {
         movePool(&draft)
         moveErrands(&draft)
         dropStartCards(&draft)
+        // 這一步救了選到一半的牌：復原用的那幾份也要有，按復原才不會掉
+        rescueBefore(&prev, &undoStack, after: draft)
         let swap: Bool = tripSwapped(prev, draft)
         if undoable || swap {
             undoStack.append(undoSnap(prev, swap: swap, mark: mark))
@@ -459,6 +461,9 @@ final class AppStore {
         var next = s
         // 句數不在復原的範圍，規則在 Chat.swift 的 aiLeft
         let message: String = applyUndo(&next, snap)
+        // 拿回一趟時順便救了選到一半的牌：再往回按也要在
+        var was: AppState = s
+        rescueBefore(&was, &undoStack, after: next)
         syncEats(&next)
         // 復原回來的對話裡，等不到回覆的那句要能再送一次
         if !talkBusy { markUnanswered(&next) }
@@ -591,7 +596,8 @@ final class AppStore {
         wishLine = nil
         draftBox = [:]
         startDraft = StartDraft()
-        fresh.startCards = nil
+        // 備份裡選牌選到一半的：有這趟就先把牌放進下次再來，還沒有這趟就留給開一趟那一頁接（StartTrip 的 bringBack）
+        dropStartCards(&fresh)
         marks = nil
         s = fresh
         refillWishes()

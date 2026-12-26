@@ -209,4 +209,117 @@ final class WantedStopsTests: XCTestCase {
         XCTAssertFalse(now.contains(left[1].id))
         XCTAssertEqual(now.count, left.count - 2)
     }
+
+    /* ---------- 每個城市：送給 AI、排好之後收 ---------- */
+
+    private let tokyo: CityInfo = CityInfo(
+        key: "tokyo", name: "東京", country: "日本", lat: 35.68, lng: 139.76, cc: "JP", zone: "Asia/Tokyo")
+
+    private func tokyoTrip() -> Trip {
+        var d: TripDraft = draft(2)
+        d.setCity(tokyo)
+        return blankTrip(d)
+    }
+
+    private func spot(_ id: String, _ n: String, ai: Bool, lat: Double? = nil, lng: Double? = nil) throws -> Stop {
+        var it: Stop = try stop("p44")
+        it.id = id
+        it.n = n
+        it.kr = ""
+        it.a = nil
+        it.lat = lat
+        it.lng = lng
+        it.ai = ai ? true : nil
+        it.mine = ai ? nil : true
+        return it
+    }
+
+    func test先排哪幾筆_只算這個城市的_同名一筆_去過的不算() throws {
+        var d: AppState = AppState()
+        d.seeds = [
+            Seed(id: "a", n: "淺草寺", a: "自己加的", why: "想去", city: "tokyo"),
+            Seed(id: "b", n: "淺草寺", a: "自己加的", why: "想去", city: "tokyo"),
+            Seed(id: "c", n: "清水寺", a: "自己加的", why: "想去", city: "kyoto"),
+            Seed(id: "d", n: "晴空塔", a: "自己加的", why: "想去", city: "tokyo"),
+        ]
+        let t: Trip = tokyoTrip()
+        XCTAssertEqual(wantedSeeds(d, t, sameTrip: false).map { (x: Seed) -> String in x.id }, ["a", "d"])
+        XCTAssertTrue(wantedSeeds(d, t, sameTrip: true).isEmpty, "回去改條件只算上一版從下次再來排的")
+        d.baskets = [
+            Basket(
+                id: "x", title: "上次", cover: nil, items: [BasketItem(id: nil, n: "晴空塔", s: .L, c: .sight)],
+                start: "2026-01-01", days: 3, trip: t)
+        ]
+        XCTAssertEqual(wantedSeeds(d, t, sameTrip: false).map { (x: Seed) -> String in x.id }, ["a"])
+    }
+
+    func testAI排進去的_照片和位置接回來_從下次再來拿掉_沒排的留著_復原都回來() throws {
+        var mine: Stop = try spot("mine1", "淺草寺", ai: false, lat: 35.7148, lng: 139.7967)
+        mine.photos = ["one.jpg"]
+        mine.say = "想看燈籠"
+        var d: AppState = AppState()
+        d.seeds = [
+            Seed(id: "a", n: "淺草寺", a: "自己加的", why: "想去", stop: mine, city: "tokyo"),
+            Seed(id: "d", n: "晴空塔", a: "自己加的", why: "想去", city: "tokyo"),
+        ]
+        var old: Trip = tokyoTrip()
+        old.wants = ["a", "d"]
+        d.trip = old
+        syncAIUsed(&d)
+        old = try XCTUnwrap(d.trip)
+        let before: AppState = d
+        let snap: UndoSnap = undoSnap(d, swap: false)
+
+        var next: Trip = old
+        let si: Int = try XCTUnwrap(next.slots.firstIndex { (x: Slot) -> Bool in x.off != true })
+        next.slots[si].items = [try spot("ai1", "淺草寺", ai: true, lat: 35.0, lng: 139.0)]
+        _ = settleReplan(&d, old, next, byAI: true)
+        var trip: Trip = try XCTUnwrap(d.trip)
+        let said: String = settleBasket(&d, &trip, old.wants ?? [])
+        d.trip = trip
+
+        let hit: Stop = try XCTUnwrap(allItems(trip).first).it
+        XCTAssertEqual(hit.id, "mine1")
+        XCTAssertEqual(hit.photos, ["one.jpg"])
+        XCTAssertEqual(hit.say, "想看燈籠")
+        XCTAssertEqual(hit.lat, 35.7148)
+        XCTAssertEqual(hit.back, true)
+        XCTAssertEqual(d.seeds.map { (x: Seed) -> String in x.id }, ["d"])
+        XCTAssertTrue(said.contains("「淺草寺」"), said)
+        XCTAssertTrue(said.contains("其他的還留著"), said)
+
+        applyUndo(&d, snap)
+        XCTAssertEqual(d.seeds, before.seeds)
+        XCTAssertEqual(d.trip?.wants, ["a", "d"])
+        XCTAssertTrue(allItems(try XCTUnwrap(d.trip)).isEmpty)
+    }
+
+    /* ---------- 先用手機排一版 ---------- */
+
+    func test手機排一版_這趟寫的都留著_先排的進去() throws {
+        var d: AppState = AppState()
+        d.seeds = [try seed("p44")]
+        var t: Trip = blankTrip(draft())
+        t.wish = "想逛街"
+        t.who = [.kids]
+        t.wants = ["s-p44"]
+        d.trip = t
+        let said: String = try XCTUnwrap(phonePlan(&d))
+        let made: Trip = try XCTUnwrap(d.trip)
+        XCTAssertNotNil(findItem(made, "p44"))
+        XCTAssertTrue(d.seeds.isEmpty)
+        XCTAssertFalse(said.isEmpty)
+        XCTAssertEqual(made.wish, "想逛街")
+        XCTAssertEqual(made.who, [.kids])
+        XCTAssertEqual(made.planBy, .app)
+        XCTAssertNil(phonePlan(&d), "已經有站就不能蓋掉")
+    }
+
+    func test手機排一版_沒資料的城市不排() {
+        var d: AppState = AppState()
+        d.trip = tokyoTrip()
+        let before: AppState = d
+        XCTAssertNil(phonePlan(&d))
+        XCTAssertEqual(d, before)
+    }
 }

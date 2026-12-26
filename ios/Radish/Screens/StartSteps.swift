@@ -27,9 +27,8 @@ struct StartDots: View {
     }
 }
 
-/// 左上角的返回：白底圓鈕，回上一步。上一步選的都還在。選牌時退的是一輪，念的字由外面給
+/// 左上角的返回：白底圓鈕，回上一步。上一步選的都還在
 struct StartBackButton: View {
-    var label: String = "回上一步"
     let action: () -> Void
 
     var body: some View {
@@ -43,7 +42,7 @@ struct StartBackButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
-        .accessibilityLabel(label)
+        .accessibilityLabel("回上一步")
         .accessibilityIdentifier("start-back")
     }
 }
@@ -105,13 +104,7 @@ struct StartStepShell<Content: View, Bar: View>: View {
     let count: Int
     let title: String
     let note: String
-    /// 圓點那一排最右邊的小字（選牌還有幾輪）。沒有就不放
-    var aside: String?
-    /// 同一步裡換了一頁（選牌的下一輪）也要捲回最上面
-    var page: Int
     var onBack: (() -> Void)?
-    /// 返回鈕念什麼
-    var backLabel: String
     /// 設了就捲到那個 id（還沒選的那一格）。捲完自己不會清掉，要呼叫的人清
     var scrollTo: String?
     @ViewBuilder var content: Content
@@ -121,18 +114,15 @@ struct StartStepShell<Content: View, Bar: View>: View {
     @State private var scrolledDown: Bool = false
 
     init(
-        step: Int, count: Int, title: String, note: String, aside: String? = nil, page: Int = 0,
-        onBack: (() -> Void)? = nil, backLabel: String = "回上一步", scrollTo: String? = nil,
+        step: Int, count: Int, title: String, note: String,
+        onBack: (() -> Void)? = nil, scrollTo: String? = nil,
         @ViewBuilder content: () -> Content, @ViewBuilder bar: () -> Bar
     ) {
         self.step = step
         self.count = count
         self.title = title
         self.note = note
-        self.aside = aside
-        self.page = page
         self.onBack = onBack
-        self.backLabel = backLabel
         self.scrollTo = scrollTo
         self.content = content()
         self.bar = bar()
@@ -196,9 +186,6 @@ struct StartStepShell<Content: View, Bar: View>: View {
                 // 換了一步：從頭看起。不演動畫，上一步捲到哪跟這一步無關
                 proxy.scrollTo(startTop, anchor: .top)
             }
-            .onChange(of: page) { (_: Int, _: Int) in
-                proxy.scrollTo(startTop, anchor: .top)
-            }
             .onChange(of: scrollTo) { (_: String?, target: String?) in
                 guard let target else { return }
                 withAnimation(Motion.transition) {
@@ -213,14 +200,10 @@ struct StartStepShell<Content: View, Bar: View>: View {
         VStack(alignment: .leading, spacing: T.Space.s3) {
             HStack(spacing: T.Space.s3) {
                 if let onBack {
-                    StartBackButton(label: backLabel, action: onBack)
+                    StartBackButton(action: onBack)
                 }
                 StartDots(step: step, count: count)
                 Spacer(minLength: 0)
-                if let aside {
-                    DomyText(aside, .footnote, tone: .secondary, align: .trailing)
-                        .accessibilityIdentifier("start-aside")
-                }
             }
             .frame(minHeight: T.Size.iconButton)
             // 大字換行時斷在標點後面，不會斷成「住／哪一帶」。念的照原字

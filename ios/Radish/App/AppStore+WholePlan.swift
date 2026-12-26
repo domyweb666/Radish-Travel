@@ -1,5 +1,5 @@
 // 請 AI 把整趟排好、重排（.vibe/排整趟規格.md 第 2、6、7、8、9 節）。
-// 叫得到 AI（連電腦的 CLI、自己填的金鑰、後端，任一條）才走這裡；叫不到的照舊（選牌、手機規則重排）。
+// 叫得到 AI（連電腦的 CLI、自己填的金鑰、後端，任一條）才走這裡；叫不到的用手機規則排（wholeByPhone、StartTrip.swift 的 go）。
 // 流程：wholeStart → 沒網路就講、沒同意過先問 → 送出去等（等待畫面）→ readWholePlan → buildWholeTrip
 //   → 排好：一個可以復原的 act 換上去，再背景一站一站查地圖（vetTrip），查完一站改一站，不進復原紀錄
 //   → 鎖住的站被動到：再叫一次，第二次還是就算沒排成
@@ -88,6 +88,35 @@ extension AppStore {
     var wholeCanRedo: Bool {
         guard wholeOn, let trip = s.trip, phase != Phase.done else { return false }
         return !allItems(trip).isEmpty
+    }
+
+    /// 沒網路、沒排成的時候，能不能先用手機排一版：這趟還是空的、城市有整理好的資料。
+    /// 旅途第 2 天起不給：手機是整趟一起排的，會排到已經過去的那幾天
+    var wholeCanPhone: Bool {
+        guard let trip = s.trip, trip.hasPack, wholeStartable(trip, phase) else { return false }
+        if case .trip(let day)? = phase { return day <= 1 }
+        return true
+    }
+
+    /// 「先用手機排一版」：不問 AI，照手機的規則排，一步可以復原。想要的那句留在這趟上，不自動送
+    func wholeByPhone() {
+        guard wholeCanPhone else { return }
+        wholeStop()
+        vetStop()
+        Haptic.notify(.success)
+        act(undoable: true) { (d: inout AppState) -> String? in
+            guard let said = phonePlan(&d) else { return nil }
+            return PHONE_PLAN_SAID + said
+        }
+    }
+
+    /// 重排這趟，按的地方沒有位置寫沒網路那一句（平常的我改過了、這趟的設定）：用提示條講
+    func wholeRedoFromBar() {
+        wholeStart()
+        if wholeOffline {
+            wholeStop()
+            say(WHOLE_OFFLINE_TEXT)
+        }
     }
 
     /// 按「幫我排」、按重排、聊天說了那句：這趟交給 AI 排。空的是排整趟，有站是重排。note 是附的那一句。
@@ -190,13 +219,15 @@ extension AppStore {
         let clock: ChatClock? = phase.map { (p: Phase) -> ChatClock in chatClock(p) }
         let now: TripNow? = tripNow(clock)
         let on: String = today
+        // 「下次再來」只有第一次排整趟才送，重排不送
+        let basket: [String] = redo ? [] : wholeBasket(old)
         let viaServer: Bool = dest.kind == AIKind.server
         var prompt: String = ""
         var plan: ServerPlanAsk? = nil
         if viaServer {
-            plan = wholeServerAsk(old, base, held: held, note: note, redo: redo, clock: clock)
+            plan = wholeServerAsk(old, base, basket: basket, held: held, note: note, redo: redo, clock: clock)
         } else {
-            prompt = wholePlanPrompt(old, base, basket: [], held: held, note: note, redo: redo, now: now)
+            prompt = wholePlanPrompt(old, base, basket: basket, held: held, note: note, redo: redo, now: now)
         }
         let text: String = prompt
         let first: ServerPlanAsk? = plan
@@ -264,13 +295,20 @@ extension AppStore {
         }
     }
 
+    /// 開這一趟時記下的那幾筆（Trip.wants）現在還在下次再來的，站名送給 AI 先排
+    private func wholeBasket(_ trip: Trip) -> [String] {
+        let wants: [String] = trip.wants ?? []
+        return s.seeds.filter { (x: Seed) -> Bool in wants.contains(x.id) }.map { (x: Seed) -> String in x.n }
+    }
+
     /// 要送後端的那一次。上一次送出去還不知道結果、行程也沒動，就用同一個代號（後端不會多算）；不然用新的。
     /// 送之前先記下來：app 中途被關掉，下次再按還對得上
     private func wholeServerAsk(
-        _ old: Trip, _ base: Settings, held: Set<String>, note: String, redo: Bool, clock: ChatClock?
+        _ old: Trip, _ base: Settings, basket: [String], held: Set<String>, note: String, redo: Bool,
+        clock: ChatClock?
     ) -> ServerPlanAsk? {
         let made: ServerPlanAsk? = serverPlanAsk(
-            old, base, basket: [], held: held, note: note, redo: redo, clock: clock, requestId: newRequestId())
+            old, base, basket: basket, held: held, note: note, redo: redo, clock: clock, requestId: newRequestId())
         guard var ask = made else { return nil }
         let kept: ServerPlanKept = serverPlanKeep(wholeKeptLoad(), ask, at: Date().timeIntervalSince1970)
         ask.requestId = kept.requestId
@@ -308,7 +346,14 @@ extension AppStore {
             // 留著的站放不下的、訂好的勾都照整趟重排那一套收（ReplanDay.swift）
             let said: ReplanSaid = settleReplan(&d, old, next, byAI: true)
             d.settingsDirty = false
-            return wholeDoneText(next, redo: redo) + said.lost
+            // 送過「下次再來」的：排進去的從清單上拿掉。同一步，按復原會一起回來
+            var wanted: String = ""
+            if !redo, let wants = old.wants, var trip = d.trip {
+                wanted = settleBasket(&d, &trip, wants)
+                trip.wants = nil
+                d.trip = trip
+            }
+            return wholeDoneText(next, redo: redo) + wanted + said.lost
         }
         wholeStage = .idle
         Haptic.notify(.success)

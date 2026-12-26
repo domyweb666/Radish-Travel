@@ -442,15 +442,6 @@ final class CardDealTests: XCTestCase {
         XCTAssertFalse(old.canBack)
     }
 
-    /* ---------- 第三步有沒有問步調和吃 ---------- */
-
-    func test選牌版沒問步調和吃_不算答過() {
-        XCTAssertFalse(startAsksStyle(first: true, hasPack: true, cards: true))
-        XCTAssertTrue(startAsksStyle(first: true, hasPack: true, cards: false))
-        XCTAssertFalse(startAsksStyle(first: false, hasPack: true, cards: false), "第二趟起不問")
-        XCTAssertFalse(startAsksStyle(first: true, hasPack: false, cards: false), "沒資料的城市沒有第三步")
-    }
-
     /* ---------- 存檔 ---------- */
 
     func test選到一半_還沒有這趟就留著_有了這趟就清() throws {
@@ -460,7 +451,7 @@ final class CardDealTests: XCTestCase {
         dropStartCards(&d)
         XCTAssertEqual(d.startCards, half, "app 關掉再開要接得上")
 
-        // 選到一半切到別趟：清掉，那趟收起來之後也不會跑回來
+        // 選到一半切到別趟：清掉，那趟收起來之後也不會跑回來。留下的牌去哪在 CardRescueTests
         d.trip = generate(draft(terms()), d.settings)
         syncAIUsed(&d)
         shelveCurrent(&d)

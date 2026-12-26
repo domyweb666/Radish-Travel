@@ -4,6 +4,7 @@
 // 平常的我、以後不排的、怕爬坡、國定假日、到離時段都在那裡守。
 // 排序沒有私心：發牌的權重只有四樣，觀光熱門的星級、亂數、同類留過幾張、跟已留的站順不順路。別的都不准加。
 // 落點不用亂數：同樣的條件、同樣的牌，算幾次都落在同一格，畫面先畫出來的那一格才等於真的排進去的那一格。
+// 2026-12-26 選牌那一步退場：generate 還收 CardPicks，StartCards 要拿來讀舊檔，所以這個檔留著，畫面不再發牌。
 // 純函式，不碰畫面。SwiftUI 版才有，mobile/ 沒有對應的 TS。
 import Foundation
 
@@ -145,16 +146,40 @@ struct StartCards: Codable, Hashable, Sendable {
     var deal: CardDeal
 }
 
-/// 開一趟第三步有沒有問步調和吃：有資料的城市、第一趟、不是選牌那一版才有那兩題。
-/// 有問才把答案寫進平常的我、算自己設過了（Settings.tuned）；沒問就寫，會把預設值講成使用者答的
-func startAsksStyle(first: Bool, hasPack: Bool, cards: Bool) -> Bool {
-    return first && hasPack && !cards
+/// 選牌退場了（2026-12-26）：舊存檔裡選到一半、已經留下的牌放進下次再來，放好才清掉那一份。
+/// 只有首爾有過牌，所以城市一定記首爾。下次再來已經有的不放第二份。回留下的有幾站
+@discardableResult
+func rescueCards(_ d: inout AppState) -> Int {
+    guard let half = d.startCards else { return 0 }
+    let kept: [Place] = cardPlaces(half.deal.kept)
+    for p in kept.reversed() {
+        if d.seeds.contains(where: { (x: Seed) -> Bool in x.stop?.id == p.id }) { continue }
+        let it: Stop = planToStop(p, CARD_WHY)
+        d.seeds.insert(
+            Seed(id: newId("s"), n: it.n, a: areaOf(it), why: CARD_WHY, stop: it, city: SEOUL_CITY.key), at: 0)
+    }
+    d.startCards = nil
+    return kept.count
 }
 
-/// 有了現在這趟（開好了、貼進來、切到別趟、復原拿回來），選到一半的牌就不留，不然之後開新的一趟會跳回舊的第三步。
-/// 還沒有這趟就不動：app 被關掉再開要接得上。AppStore 每改一次都叫，草稿（StartDraft）在同一個時候清
+/// 有了現在這趟（貼進來、切到別趟、復原拿回來）就不用再帶進開一趟的表單，但留下的牌一樣先救起來再清。
+/// 還沒有這趟就不動，等開一趟那一頁來接（StartTrip.swift）。AppStore 每改一次都叫
 func dropStartCards(_ d: inout AppState) {
-    if d.trip != nil && d.startCards != nil { d.startCards = nil }
+    if d.trip != nil && d.startCards != nil { rescueCards(&d) }
+}
+
+/// 這一步把選到一半的牌救進下次再來了：復原會把整份下次再來換回那一步之前的樣子，牌就跟著不見。
+/// 所以這一步之前的那一份（prev）、更早的每一步（stack）都放一份。after 是這一步改完的樣子；牌還沒救就不動
+func rescueBefore(_ prev: inout AppState, _ stack: inout [UndoSnap], after: AppState) {
+    guard let half = prev.startCards, after.startCards == nil else { return }
+    for i in stack.indices {
+        var was: AppState = AppState()
+        was.seeds = stack[i].seeds
+        was.startCards = half
+        rescueCards(&was)
+        stack[i].seeds = was.seeds
+    }
+    rescueCards(&prev)
 }
 
 /* ---------- 落點 ---------- */
