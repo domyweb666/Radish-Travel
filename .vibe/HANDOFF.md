@@ -11,6 +11,7 @@
 - 全過：TravelCard、B 組、C 組、G1、G12、G14、G4。51955787375 紅 TripAllDays test05（已修，在 G11 重跑），G3 紅 ScenePicture test94（系統相簿載入慢，改了等法，在 G7 重跑）。
 - 還要收：G5～G11、G13。沒在 `sent.txt` 的就自己派。
 - 看截圖修了十多處，各輪的 `看圖.md` 有清單。
+- **出下一版時**：`WhatsNew.swift:17` 還寫首爾以外的城市「會從空白開始，站由你自己加」，現在接了 AI 會幫忙排。換版本號、另寫一段新的。
 
 ### 先做：收還在跑的兩輪
 抓結果 `bash .claude/tmp/shots/ghget.sh <run id>`（下載斷線就再跑一次）。
