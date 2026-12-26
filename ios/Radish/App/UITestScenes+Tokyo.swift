@@ -288,6 +288,11 @@
                 TokyoSpot(day: 2, part: .am, id: "tk-sky"),
                 TokyoSpot(day: 2, part: .pm, id: "tk-asakusa"),
             ])
+            // 要先訂的站打了勾才算訂好（stopBooked），東京的站沒有資料會說要先訂，這裡自己標
+            if var t = d.trip, let x = findItem(t, "tk-sky") {
+                t.slots[x.si].items[x.ii].b = true
+                d.trip = t
+            }
             d.checks[bookKey("tk-sky")] = true
             return d
         }
