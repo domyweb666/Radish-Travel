@@ -4,7 +4,7 @@
 // 每一列叫的都是原本就有的東西，動作照舊走 store.act(undoable: true)：
 // 換一個 → StopSwapSheet（包 StopSwapPane，這一帶沒有牌時是 StopSwapElsePane）、移動 → MoveSheet、鎖住 → StopLockRow、不去 → StopDropSheet（包 StopDropPane）。
 // 訂好的站可以記自己訂的時間（BookTimeSheet）：自己打的、選填，只拿來顯示，不拿去排順序，也不算趕不趕得上。
-// 別的城市（trip.hasPack 是 false）沒有牌可以發：叫得到 AI 才有「換一個」，請 AI 找三個（StopSwapAskPane）；叫不到就沒有那一列。
+// 換一個每個城市都有，請 AI 找三個（StopSwapAskPane）。叫不到 AI：有資料包的（首爾）退回三張牌，別的城市講原因、附自己加一站。
 import SwiftUI
 
 /// 半頁裡按下去就把這一站拿掉、換掉的那一下：這趟裡已經找不到它了，照按之前的樣子畫到半頁收完，
@@ -157,17 +157,9 @@ struct StopMenuSheet: View {
                 .accessibilityIdentifier("stop-menu-when")
             if canEdit {
                 DomySection(footer: lockHint(it)) {
-                    if trip.hasPack {
+                    if swapAskable(trip, it) {
                         StopMenuRow(
-                            icon: "arrow.triangle.2.circlepath", title: "換一個",
-                            note: it.a == nil ? nil : "挑一張這一帶或隔壁的"
-                        ) {
-                            sheets.open(.stopSwap(id: id))
-                        }
-                        .accessibilityIdentifier("stop-menu-swap")
-                    } else if store.swapAskOn(trip, it) {
-                        StopMenuRow(
-                            icon: "arrow.triangle.2.circlepath", title: "換一個", note: "請 AI 找三個附近的"
+                            icon: "arrow.triangle.2.circlepath", title: "換一個", note: swapNote(trip, it)
                         ) {
                             sheets.open(.stopSwap(id: id))
                         }
@@ -194,6 +186,12 @@ struct StopMenuSheet: View {
                 DomyText("去過的站、已經回來的這趟，這裡沒有可以改的。", .body, tone: .secondary)
             }
         }
+    }
+
+    /// 換一個下面那一行灰字。首爾叫不到 AI 時打開是牌，照牌的寫；沒有記在哪一帶的不寫
+    private func swapNote(_ trip: Trip, _ it: Stop) -> String? {
+        if trip.hasPack && store.askOff(trip) != nil { return it.a == nil ? nil : "挑一張這一帶或隔壁的" }
+        return "請 AI 找三個附近的"
     }
 
     /// 要先訂的站才有。還沒標：按了標成訂好了（跟行李箱那一頁的圓圈同一步，提示條上能復原）。
@@ -235,15 +233,18 @@ struct StopMenuSheet: View {
 
 // MARK: - 換一個
 
-/// 換一個（半頁）。裡面是 StopSwapPane 的三張牌（片 10）：選一張、按「換成這張」才會叫到下面的 swap。
+/// 換一個（半頁）。每個城市都是 StopSwapAskPane（請 AI 找三個）。
+/// 有資料包的（首爾）叫不到 AI，或按了「用手機排」，換成 StopSwapPane 的三張牌：選一張、按「換成這張」才會叫到下面的 swap。
 /// 這一帶和隔壁一張都發不出來的，改放 StopSwapElsePane：講為什麼沒有，下面一顆「看別帶的」。
-/// 沒有資料包的城市沒有牌，放 StopSwapAskPane（請 AI 找三個）。
+/// AI 沒回好的不自動換成牌，免得以為那是 AI 找的
 /// 外面一律用 sheets.open(.stopSwap(id:)) 打開
 struct StopSwapSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
     /// 挑了一個換上去的那一下
     @State private var freeze: StopFreeze? = nil
+    /// 按了「用手機排」，或打開的時候就沒網路：這張半頁開著的期間都發牌，網路回來也不會挑到一半被換掉
+    @State private var phone: Bool = false
     private let id: String
 
     init(id: String) {
@@ -256,9 +257,40 @@ struct StopSwapSheet: View {
         return StopFreeze(trip: trip, found: found)
     }
 
+    /// 現在要不要發牌
+    private func byPhone(_ trip: Trip) -> Bool {
+        if !trip.hasPack { return false }
+        if phone { return true }
+        if store.askOff(trip) == nil { return false }
+        let run: AskRun = store.askRun(store.swapKey(id))
+        // 之前找到的還在就留著看；剛剛沒回好的先講清楚，由他自己按「用手機排」
+        if !run.ideas.isEmpty || run.taking != nil { return false }
+        switch run.stage {
+        case .waiting, .failed: return false
+        case .idle, .consent, .empty, .changed: return true
+        }
+    }
+
+    /// 打開的時候就叫不到 AI。句數用完的不記住：買了通行證要換回請 AI 找
+    private func opened(_ trip: Trip) {
+        guard trip.hasPack, let off = store.askOff(trip), off != AskOff.quota else { return }
+        let run: AskRun = store.askRun(store.swapKey(id))
+        if case .waiting = run.stage { return }
+        if run.ideas.isEmpty { phone = true }
+    }
+
     var body: some View {
         if let live {
-            if !live.trip.hasPack {
+            page(live)
+                .onAppear { opened(live.trip) }
+        } else {
+            StopSheetGone(title: "換一個")
+        }
+    }
+
+    private func page(_ live: StopFreeze) -> some View {
+        Group {
+            if !byPhone(live.trip) {
                 StopSwapAskPane(
                     it: live.found.it, trip: live.trip,
                     onHold: { (on: Bool) -> Void in freeze = on ? live : nil },
@@ -266,6 +298,12 @@ struct StopSwapSheet: View {
                         // 查地圖的時候半頁可能已經關掉、開了別張，只收自己這一張
                         if sheets.req == SheetReq.stopSwap(id: id) { sheets.close() }
                     },
+                    onPhone: live.trip.hasPack ? { () -> Void in phone = true } : nil,
+                    onOwn: live.trip.hasPack
+                        ? nil
+                        : { () -> Void in
+                            sheets.open(.add(day: live.found.s.day, part: live.found.s.part))
+                        },
                     onClose: { sheets.close() })
             } else if noneNear(live) {
                 StopSwapElsePane(
@@ -278,8 +316,6 @@ struct StopSwapSheet: View {
                     onPick: { (place: Place) -> Void in swap(live, place) },
                     onClose: { sheets.close() })
             }
-        } else {
-            StopSheetGone(title: "換一個")
         }
     }
 
@@ -345,6 +381,7 @@ private struct StopSwapElsePane: View {
                 SwapHandLayout {
                     DomyText(whenLine, .subheadline, tone: .secondary)
                         .accessibilityIdentifier("stop-swap-when")
+                    SwapPhoneLine()
                     PlaceCardHand(hand, selected: chosen.id, idPrefix: "stop-swap") { (p: Place) -> Void in
                         Haptic.select()
                         picked = p.id
@@ -364,6 +401,7 @@ private struct StopSwapElsePane: View {
                     DomyText(swapNoneText(trip, store.s.settings, it))
                 }
                 .accessibilityIdentifier("stop-swap-none")
+                SwapPhoneLine(cards: false)
                 if !all.isEmpty {
                     DomyButton("看別帶的", fullWidth: true) {
                         withAnimation(Motion.change) {

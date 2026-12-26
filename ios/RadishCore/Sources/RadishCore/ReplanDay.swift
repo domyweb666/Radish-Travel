@@ -245,6 +245,19 @@ func dayHeld(_ t: Trip, _ day: Int, _ checks: [String: Bool]) -> Set<String> {
     return out
 }
 
+/// 請 AI 換站（重排一天、下雨）時不動的站：dayHeld 的，加上每個城市自己加的、自己挑的、從下次再來排回來的、名字寫了時刻的。
+/// 手機規則在別的城市只換順序，所以 dayHeld 讓自己加的也能動；AI 會換成別的地方，少了這幾樣，他加的站會被換掉。
+/// 手機規則照舊用 dayHeld，不要改用這個
+func dayHeldAI(_ t: Trip, _ day: Int, _ checks: [String: Bool]) -> Set<String> {
+    var out: Set<String> = dayHeld(t, day, checks)
+    for x in dayStops(t, day) {
+        let it: Stop = x.it
+        let added: Bool = it.mine == true || it.link != nil || REPLAN_OWN_WHY.contains(it.why)
+        if added || it.swaps > 0 || it.back == true || nameHasClock(it.n) { out.insert(it.id) }
+    }
+    return out
+}
+
 /// 這一天可以重排的時段（t.slots 的位置）：不在路上、還沒過
 private func replanOpen(_ t: Trip, _ day: Int, _ now: TripNow?) -> [Int] {
     return t.slots.indices.filter { (i: Int) -> Bool in

@@ -339,7 +339,7 @@ final class TodayPageUITests: SceneUITestCase {
         shot("下一站-訂好了和時間")
     }
 
-    /// 東京：附近算不出來，沒有那一顆，記一筆自己佔整排；改這一站沒有換一個
+    /// 東京：附近算不出來，沒有那一顆，記一筆自己佔整排；改這一站有換一個
     func test16東京_旅途中沒有附近() {
         openScene("tokyo-day")
         openTab("today")
@@ -352,7 +352,7 @@ final class TodayPageUITests: SceneUITestCase {
         shot("東京-旅途中")
         tapId("next-more")
         see("stop-menu-when")
-        XCTAssertFalse(isThere("stop-menu-swap"), "東京沒有別的可以換，不該有換一個")
+        XCTAssertTrue(isThere("stop-menu-swap"), "換一個每個城市都要有")
         pause()
         shot("東京-改這一站")
         tapButton("關閉")

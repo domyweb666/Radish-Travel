@@ -4,6 +4,7 @@
 //   swap-none  同一趟，三個近郊都排進去了（p49 第 2 天、p50 第 3 天、p51 第 4 天，都在上午）：p49 一張都沒得換。
 //              第 2 天下午明洞逛街（p10）當成換過三輪了，晚上石村湖散步（p29）當成換過兩輪、剩最後一輪
 //   swap-nowhere  同 swap-none，但別帶的主要景點都說過以後不排：p49 連別帶都沒得換
+//   swap-quota    同 lock（第 2 天上午 p28、下午 p10、晚上 p29），這趟的 AI 句數用完了。要配 -uitest-dest endpoint
 #if DEBUG
     import Foundation
 
@@ -13,6 +14,7 @@
             case "swap-few": return swapFewScene()
             case "swap-none": return swapNoneScene()
             case "swap-nowhere": return swapNowhereScene()
+            case "swap-quota": return swapQuotaScene()
             default: return nil
             }
         }
@@ -51,6 +53,19 @@
             let big: [Place] = PLACES.filter { (p: Place) -> Bool in p.s == .L && p.a != .J }
             d.settings.learned += big.map { (p: Place) -> Learned in
                 return Learned(id: "no-\(p.id)", kind: .place, key: p.id, n: p.n, source: "測試")
+            }
+            return d
+        }
+
+        /// 句數用完的寫法跟 UITestScenes.swift 的 quota 一樣：寫進 PassStore 會讀的那一格
+        private static func swapQuotaScene() -> AppState? {
+            guard var d = sceneLock("lock") else { return nil }
+            syncAIUsed(&d)
+            if let id = d.trip?.id {
+                var book: PassBook = PassBook()
+                book.account = aiAccount ?? ""
+                passEmpty(&book, id, at: Date().timeIntervalSince1970)
+                PassDisk.saveBook(book)
             }
             return d
         }

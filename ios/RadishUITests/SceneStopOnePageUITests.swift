@@ -300,7 +300,7 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         shot("一站-去過-按錯了那一顆")
     }
 
-    /// 東京（沒有整理好資料的城市）：沒有換一個，找路在第一屏、用 Apple 地圖
+    /// 東京（沒有整理好資料的城市）：換一個也在（沒接 AI 時打開講原因），找路在第一屏、用 Apple 地圖
     func test79東京的站() {
         openScene("tokyo", ["-uitest-places"])
         tapId("day-tab-2")
@@ -311,12 +311,11 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         see("stop-title")
         pause()
         shot("一站-東京")
-        mustLack(["stop-swap", "stop-book", "stop-naver"], "東京的站第一屏")
-        mustHave(["stop-open", "apple-route", "stop-move", "stop-detail", "stop-menu-open"], "東京的站第一屏")
+        mustLack(["stop-book", "stop-naver"], "東京的站第一屏")
+        mustHave(["stop-open", "apple-route", "stop-swap", "stop-move", "stop-detail", "stop-menu-open"], "東京的站第一屏")
         XCTAssertEqual(byId("stop-detail").label, "記一筆、照片")
         openStopMenu()
-        XCTAssertFalse(isThere("stop-menu-swap"), "東京沒有別的可以換，改這一站不該有換一個")
-        mustHave(["stop-menu-move", "stop-menu-lock", "stop-menu-drop"], "東京的改這一站半頁")
+        mustHave(["stop-menu-swap", "stop-menu-move", "stop-menu-lock", "stop-menu-drop"], "東京的改這一站半頁")
         closeSheetAndWait()
         openStopDetail()
         mustLack(["stop-naver", "stop-show", "stop-source", "apple-route"], "東京的站第二層")

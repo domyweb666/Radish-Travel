@@ -1,7 +1,7 @@
 import XCTest
 
 /// 改這一站（2026-12-24 介面重新規劃片 2，Sheets/StopMenuSheet.swift）：從這趟頁的站列進去。
-/// 列右邊的「⋯」（stop-more-<站代號>）或長按那一列開半頁；換一個、移動、訂好了、鎖住、這站不去各走一次，
+/// 列右邊的「⋯」（stop-more-<站代號>）或長按那一列開半頁；換一個（沒接 AI，發牌）、移動、訂好了、鎖住、這站不去各走一次，
 /// 都用標題旁的「復原」（trip-undo）退回來。從一站頁右上角進去的在 SceneStopOnePageUITests，三張牌的細節在 SwapCardsUITests。
 /// 場景 lock：第 2 天上午 p28、下午明洞逛街（p10）、晚上 p29，都不用先訂、都沒鎖。
 /// 場景 book、book-booked：第 2 天上午景福宮（p0，不用先訂）、下午昌德宮與後苑（p6，要先訂）
@@ -274,18 +274,17 @@ final class StopMenuUITests: SceneUITestCase {
         XCTAssertFalse(isThere("stop-menu-when"), "輕點那一列，不該開改這一站")
     }
 
-    /// 沒有整理好資料的城市、又叫不到 AI：沒有別的可以換，其他照樣能改
-    func test09東京沒有換一個() {
+    /// 沒有整理好資料的城市：每一列都跟首爾一樣，叫不到 AI 換一個也在
+    func test09東京改這一站() {
         openDayTwo("tokyo", ["-uitest-places"])
         let rule: NSPredicate = NSPredicate(
             format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "stop-row-", "淺草寺")
         let row: XCUIElement = app.descendants(matching: .any).matching(rule).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "第 2 天沒看到淺草寺")
         openRowMenu(row.identifier.replacingOccurrences(of: "stop-row-", with: ""))
-        for id in ["stop-menu-move", "stop-menu-lock", "stop-menu-drop"] {
+        for id in ["stop-menu-swap", "stop-menu-move", "stop-menu-lock", "stop-menu-drop"] {
             see(id)
         }
-        XCTAssertFalse(isThere("stop-menu-swap"), "東京沒有別的可以換，不該有換一個")
         shot("改這一站-東京")
         closeSheetAndWait()
     }
@@ -382,14 +381,14 @@ final class StopMenuUITests: SceneUITestCase {
         openTokyoSwap(["-uitest-dest", "key", "-uitest-ai", "swap"])
         XCTAssertFalse(isThere("swap-ask-cost"), "自己的金鑰不限句數，不該寫會用掉一句")
         tapId("swap-ask-go", inSheet: true)
-        see("swap-consent-title")
+        see("swap-ask-consent-title")
         shot("東京換一個-同意頁")
-        tapId("swap-consent-no", inSheet: true)
+        tapId("swap-ask-consent-no", inSheet: true)
         see("swap-ask-go")
         XCTAssertFalse(isThere("swap-ask-row-0"), "按了先不要，不該送出去")
         tapId("swap-ask-go", inSheet: true)
-        see("swap-consent-title")
-        tapId("swap-consent-yes", inSheet: true)
+        see("swap-ask-consent-title")
+        tapId("swap-ask-consent-yes", inSheet: true)
         see("swap-ask-row-0")
     }
 
@@ -403,12 +402,14 @@ final class StopMenuUITests: SceneUITestCase {
         openTokyoSwap(["-uitest-dest", "endpoint", "-uitest-ai", "fail", "-uitest-agreed"])
         tapId("swap-ask-go", inSheet: true)
         see("swap-ask-failed")
-        XCTAssertTrue(byId("swap-ask-go").label.contains("再送一次"), byId("swap-ask-go").label)
+        XCTAssertTrue(byId("swap-ask-go").label.contains("再試一次"), byId("swap-ask-go").label)
         shot("東京換一個-沒回好")
 
         openTokyoSwap(["-uitest-dest", "endpoint", "-uitest-ai", "swap", "-uitest-agreed", "-uitest-offline"])
         see("swap-ask-offline")
         XCTAssertFalse(byId("swap-ask-go").isEnabled, "沒網路，不該按得下去")
+        XCTAssertFalse(isThere("swap-ask-phone"), "東京沒有牌可以發，不該有用手機排")
+        see("swap-ask-own")
         shot("東京換一個-沒網路")
 
         // -uitest-places 的假地圖沒有這個地方
@@ -439,5 +440,62 @@ final class StopMenuUITests: SceneUITestCase {
         shot("東京換一個-深色大字-找到了")
         bring("swap-ask-go", inSheet: true)
         shot("東京換一個-深色大字-最下面")
+    }
+
+    /// 東京沒接 AI：換一個還是在，打開講原因、附自己加一站，行程不動
+    func test16東京換一個_叫不到AI_自己加一站() {
+        openTokyoSwap([])
+        see("swap-ask-off")
+        XCTAssertFalse(isThere("swap-ask-go"), "問不到 AI，不該有請 AI 找")
+        shot("東京換一個-叫不到AI")
+        tapId("swap-ask-own", inSheet: true)
+        waitGone("swap-ask-when", "按了自己加一站，換一個的半頁還在")
+        closeSheetAndWait()
+        XCTAssertTrue(tokyoRow("淺草寺").waitForExistence(timeout: 10), "只是打開來看，淺草寺要留著")
+    }
+
+    /* ---------- 首爾：一樣請 AI 找三個，叫不到才發牌（牌的細節在 SwapCardsUITests） ---------- */
+
+    /// 清單裡有的用查過的資料，清單沒有的標未核對；點了就換，復原一步回來
+    func test17首爾請AI換一個_點了就換_復原() {
+        openDayTwo("lock", ["-uitest-dest", "endpoint", "-uitest-ai", "swap", "-uitest-agreed"])
+        openRowMenu("p10")
+        openNext("stop-menu-swap", "swap-ask-when")
+        XCTAssertFalse(isThere("stop-swap-confirm"), "叫得到 AI，不該先發牌")
+        XCTAssertFalse(isThere("swap-ask-phone"), "叫得到、同意過了，平常不放用手機排")
+        XCTAssertTrue(see("swap-ask-cost").label.contains("會用掉一句"), byId("swap-ask-cost").label)
+        tapId("swap-ask-go", inSheet: true)
+        let first: XCUIElement = see("swap-ask-row-0")
+        XCTAssertTrue(first.label.contains("首爾路 7017") && first.label.contains("AI 加的・未核對"), first.label)
+        let second: XCUIElement = see("swap-ask-row-1")
+        XCTAssertTrue(second.label.contains("建議停留"), "資料包裡的要寫查過的資料：\(second.label)")
+        XCTAssertFalse(second.label.contains("AI 加的"), "資料包裡的不該標 AI 加的：\(second.label)")
+        let name: String = second.label.components(separatedBy: "，").first ?? ""
+        pause()
+        shot("首爾換一個-找到了")
+        tapId("swap-ask-row-1", inSheet: true)
+        waitGone("swap-ask-when", "點了一個，半頁沒有收掉")
+        waitGone("stop-row-p10", "換掉之後，清單還有原本那一站")
+        seeText("換成「\(name)」了")
+        undoFromTitle()
+        see("stop-row-p10")
+    }
+
+    /// AI 沒回好不自動發牌：講沒有動，放再試一次和用手機排；按了才發牌，寫沒有問 AI
+    func test18首爾換一個_沒回好_用手機排() {
+        openDayTwo("lock", ["-uitest-dest", "endpoint", "-uitest-ai", "fail", "-uitest-agreed"])
+        openRowMenu("p10")
+        openNext("stop-menu-swap", "swap-ask-when")
+        tapId("swap-ask-go", inSheet: true)
+        see("swap-ask-failed")
+        XCTAssertFalse(isThere("stop-swap-confirm"), "沒回好不該自己換成牌")
+        XCTAssertTrue(byId("swap-ask-go").label.contains("再試一次"), byId("swap-ask-go").label)
+        shot("首爾換一個-沒回好")
+        tapId("swap-ask-phone", inSheet: true)
+        see("stop-swap-confirm")
+        XCTAssertTrue(see("stop-swap-phone").label.contains("沒有問 AI"), byId("stop-swap-phone").label)
+        shot("首爾換一個-用手機排")
+        closeSheetAndWait()
+        XCTAssertTrue(byId("stop-row-p10").exists, "沒按換成這張，那一站不該不見")
     }
 }

@@ -690,7 +690,7 @@ struct StopBriefCard: View {
 }
 
 /// 還沒去的站第一屏的兩顆並排：換一個、移到別天。開的是跟改這一站半頁同一張（Sheets 的 .stopSwap、.move），都能復原。
-/// 沒資料的城市沒有別的可以換，只有移到別天。
+/// 換一個每個城市都有，叫不到 AI 也在（打開講原因，首爾改發牌）；住的地方沒有。
 /// 出發之後、不是今天的站，下面多一顆「去過了，拔起來」：不照順序走、忘記按、回來才補，都從這裡
 /// （排在今天的站，拔起來是「今天這站」那一塊的實心主鈕）。拔起來那一下（PullMoment）由一站頁開，這裡只叫 onPull。
 /// 鎖住、這站不去在右上角「改」打開的改這一站
@@ -702,6 +702,11 @@ struct StopActionPair: View {
     /// 這站排在今天（旅途中）
     var today: Bool = false
     let onPull: () -> Void
+
+    private var canSwap: Bool {
+        guard let it = findItem(trip, id)?.it else { return false }
+        return swapAskable(trip, it)
+    }
 
     /// 出發之後每一站都可以標成去過
     private var started: Bool {
@@ -715,7 +720,7 @@ struct StopActionPair: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
-            if trip.hasPack {
+            if canSwap {
                 PairLayout(spacing: T.Space.s3) {
                     DomyButton("換一個", variant: .secondary, size: .compact, fullWidth: true) {
                         sheets.open(.stopSwap(id: id))
@@ -883,12 +888,14 @@ struct StopSwapPane: View {
                     DomyText("這一站已經換過三輪了。前面那幾個都合你的條件，挑一個就好。想要完全不同的，回「這趟」自己加一站。")
                 }
                 .accessibilityIdentifier("stop-swap-limit")
+                SwapPhoneLine(cards: false)
             } else if let chosen {
                 SwapHandLayout {
                     DomyText(whenGlued, .subheadline, tone: .secondary)
                         .accessibilityLabel(whenLine)
                         // 接在標題下面。不能往上縮：這是捲動區第一塊，負的留白會被捲動區的上緣切掉
                         .accessibilityIdentifier("stop-swap-when")
+                    SwapPhoneLine()
                     PlaceCardHand(hand, selected: chosen.id, idPrefix: "stop-swap") { (p: Place) -> Void in
                         Haptic.select()
                         picked = p.id

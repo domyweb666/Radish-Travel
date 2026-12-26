@@ -1,6 +1,7 @@
 import XCTest
 
 /// 換一個的三張牌（2026-12-24 介面重新規劃片 10，Screens/StopScreenParts.swift 的 StopSwapPane、Components/PlaceCard.swift）。
+/// 2026-12-26 起叫得到 AI 是請 AI 找三個（StopMenuUITests），這裡都不接 AI，或沒網路、句數用完，才會發牌。
 /// 從這趟的站列右邊的「改」進去。點牌只是換選中的，按「換成這張」（stop-swap-confirm）才換；
 /// 「都不要，再發三張」（stop-swap-more）照同一個順序往下發，發完照實講（stop-swap-end），不繞回前面。
 /// 場景 lock：第 2 天下午明洞逛街（p10），小站、隔壁帶多，候選有二十幾張。
@@ -92,6 +93,8 @@ final class SwapCardsUITests: SceneUITestCase {
         let whenLine: XCUIElement = see("stop-swap-when")
         let when: String = whenLine.label
         XCTAssertTrue(when.contains("第 2 天下午"), "沒有寫是哪一天哪個時段：\(when)")
+        XCTAssertEqual(see("stop-swap-phone").label, "手機自己排的，沒有問 AI")
+        XCTAssertFalse(isThere("stop-swap-pass"), "不是句數用完，不該放通行證")
         // 那一行是捲動區第一塊，超出捲動區上緣的部分會被切掉（2026-12-24 截圖看到上半截不見）
         let area: XCUIElement = app.scrollViews.containing(.any, identifier: "stop-swap-when").firstMatch
         XCTAssertTrue(area.exists, "找不到換一個半頁的捲動區")
@@ -364,5 +367,32 @@ final class SwapCardsUITests: SceneUITestCase {
         see("stop-row-\(place)")
         bring("stop-row-\(place)")
         shot("深色大字-換一個-換好了")
+    }
+
+    /* ---------- 接了 AI、但現在叫不到 ---------- */
+
+    /// 沒網路：直接發牌，寫沒有問 AI
+    func test12沒網路_退回三張牌() {
+        openCards(["-uitest-dest", "endpoint", "-uitest-ai", "swap", "-uitest-agreed", "-uitest-offline"])
+        XCTAssertEqual(hand().count, 3, "沒網路也要發得出三張：\(hand())")
+        XCTAssertTrue(see("stop-swap-phone").label.contains("沒有問 AI"), byId("stop-swap-phone").label)
+        XCTAssertFalse(isThere("swap-ask-go"), "沒網路，不該還停在請 AI 找")
+        shot("換一個-沒網路")
+        closeSheetAndWait()
+    }
+
+    /// 句數用完：一樣發牌，旁邊放通行證，按了開付費頁
+    func test13句數用完_三張牌旁邊有通行證() {
+        openScene("swap-quota", ["-uitest-dest", "endpoint", "-uitest-ai", "swap", "-uitest-agreed", "-uitest-pass", "ok"])
+        showDay(2)
+        openSwap("p10")
+        see("stop-swap-confirm")
+        XCTAssertEqual(hand().count, 3, "句數用完也要發得出三張：\(hand())")
+        let line: String = see("stop-swap-phone").label
+        XCTAssertTrue(line.contains("沒有問 AI") && line.contains("句數用完"), line)
+        shot("換一個-句數用完")
+        tapId("stop-swap-pass", inSheet: true)
+        see("pass-main")
+        shot("換一個-句數用完-付費頁")
     }
 }
