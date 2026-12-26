@@ -117,11 +117,13 @@ func rainAskPicks(
                 if idea.place.c == Cat.nature.rawValue { return false }
                 if askTwin(idea.place, trip) || askTwin(idea.place, now) { return false }
                 guard let id = idea.packId, let p = placeOf(id, trip) else { return true }
+                // 小地方不換成主要景點，那天會太累
+                if p.s == .L && x.it.s != .L { return false }
                 return !rainOpenAir(p) && p.b != true && !(noUp && p.up == true)
             })
         let good: [Any] = askVetted(hits, unsure: true)
         guard var idea = askIdeas(good, t, rule, closed: closed, parts: parts).first else { continue }
-        // 主要景點換主要景點，那天才不會變太累或太空
+        // AI 自己提的大小沒核對過，照原本那一站的
         if idea.packId == nil { idea.place.s = x.it.s.rawValue }
         let found: Bool = hits.contains { (v: AskVetOp) -> Bool in v.look == .found }
         let pick: RainAskPick = RainAskPick(

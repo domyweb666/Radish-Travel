@@ -196,7 +196,7 @@ final class RainAskTests: XCTestCase {
         XCTAssertNotNil(findItem(try XCTUnwrap(d.trip), all[0]))
     }
 
-    /// 首爾林換 DDP（p39，室內名單上的）不掛沒核對；露天商圈、宮殿、要先訂的不收
+    /// 首爾林換 DDP（p39，室內名單上的）不掛沒核對；露天商圈、宮殿、比原本大的（樂天世界）不收
     func test首爾_名單上的不用掛沒核對_知道露天的不收() throws {
         var d: AppState = try seoul()
         let all: [String] = ids(d, 3)
