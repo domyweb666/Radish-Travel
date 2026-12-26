@@ -63,6 +63,13 @@ extension SceneUITestCase {
     ) -> XCUIElement {
         pause()
         let found: Bool = waitUntil(timeout: timeout) { self.isThere(id) }
+        if !found {
+            // 圖上有、清單裡沒有的時候（Feel test13），留著當時的元件清單才查得到原因
+            let tree: XCTAttachment = XCTAttachment(string: app.debugDescription)
+            tree.name = "沒看到-\(id)"
+            tree.lifetime = .keepAlways
+            add(tree)
+        }
         XCTAssertTrue(found, "沒看到識別碼 \(id)", file: file, line: line)
         return byId(id)
     }
