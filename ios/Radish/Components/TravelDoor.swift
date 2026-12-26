@@ -118,6 +118,7 @@ struct TravelCover: ViewModifier {
 /// 小牌加兩行字，點了打開旅行牌。開一趟的第一步、平常的我共用
 struct TravelRow: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// 小牌的位置報到這裡，大牌收掉時縮過來
     let spot: TravelSpot?
     let action: () -> Void
@@ -131,7 +132,8 @@ struct TravelRow: View {
         let picks: TravelPicks = travelPicks(store.s)
         let lines: (head: String, more: String)? = travelLines(picks)
         let head: String = lines?.head ?? "還沒做旅行牌"
-        let more: String = lines?.more ?? "沒做也能排，照一般的排法。點這裡做一張。"
+        // 會不會幫他排要看城市和有沒有接 AI，這裡不講，去哪那一列下面會寫
+        let more: String = lines?.more ?? "點這裡做一張。"
         Button(action: action) {
             HStack(spacing: T.Space.s3) {
                 TravelMiniCard(picks: picks)
@@ -143,7 +145,7 @@ struct TravelRow: View {
                 VStack(alignment: .leading, spacing: T.Space.s1) {
                     DomyText(head, .headline)
                     if !more.isEmpty {
-                        DomyText(more, .footnote, tone: .secondary, lines: 2)
+                        DomyText(more, .footnote, tone: .secondary, lines: typeSize.isAccessibilitySize ? nil : 2)
                     }
                 }
                 .fillLeading()
