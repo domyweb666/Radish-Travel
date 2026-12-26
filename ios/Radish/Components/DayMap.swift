@@ -37,8 +37,8 @@ struct MapPoint: Identifiable {
 
 private let MAP_H: CGFloat = 380  // domy-ignore: 地圖的高度，TS 的 MAP_H，只有這裡用
 /// 線框 A8 畫 190，半頁下緣還要釘總分鐘和按鈕，縮矮才整張看得到。
-/// 原本 150，總分鐘那句變兩行時「我在哪」那排會貼到分隔線，再矮 s3，兩行也留得到 12（2026-12-26）
-private let MAP_H_COMPACT: CGFloat = 150 - T.Space.s3  // domy-ignore: 這一天的路線半頁裡的地圖高度
+/// 原本 150，總分鐘那句變兩行時「我在哪」那排會貼到分隔線，再矮 s5，兩行也留得到 12（2026-12-26 量過，只矮 s3 剩 7）
+private let MAP_H_COMPACT: CGFloat = 150 - T.Space.s5  // domy-ignore: 這一天的路線半頁裡的地圖高度
 private let MAP_PAD: Double = 1.5  // domy-ignore: 看整條路線時四邊多留的比例（TS 是四邊各留 60 點）
 private let MAP_PAD_COMPACT: Double = 2.6  // domy-ignore: 矮版上下要多留：標記的圓頭在點的上面、字在點的下面，左下角還有 Apple 地圖的字
 private let MAP_MIN_SPAN: Double = 0.01  // domy-ignore: 只有一個點時至少看這麼大一塊（經緯度）
