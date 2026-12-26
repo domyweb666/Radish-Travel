@@ -9,7 +9,7 @@
 > 2026-12-25 傍晚。多米定：蘿蔔旅行是通用型，任何城市都用 AI 排整趟，首爾那包資料只是加分。規格在 `.vibe/排整趟規格.md`。
 
 - **做完的**：規格第 15 節的第 1～4 段。提示詞／解析／七項檢查（`WholePlan.swift`、`WholePlanCheck.swift`）、整趟對地圖與日文店名（`PlaceVetTrip.swift`、`PlaceVetJa.swift`、`IO/PlaceVet.swift` 的 `vetTrip`）、開一趟多「跟誰去」「這趟特別想要的」、幫我排、等待、同意頁、排好的幾塊、重排改叫 AI（`AppStore+WholePlan.swift`、`WholePlanViews.swift`、`WholeAsk.swift`、`WholeGo.swift`）。最新 b6dcf6f。
-- **測試**：Linux 規則測試全過。畫面測試 `WholePlanUITests` 第一輪（run 51770627288，b6dcf6f）18 條過 17 條，紅的是 `test01`：選上的「帶小孩」再點一次，XCUITest 說點不到（截圖上整顆看得到）。835a0f7 把那一步改成照位置點、同意頁大字要捲到最下面那顆、補 `test19` 聊天說幫我排，順手修大字時兩塊標題貼邊；第二輪 run 51783795258（連 SceneStart、SceneAsk 一起）GitHub 機器中途斷線，一條都沒跑到；整輪 run 51796903299 編譯過、跑到的 60 條全過，但滿 3 小時上限被停，沒輪到排整趟（整輪已經超過 180 分鐘，之後要分組跑）；現在看 run 51836938610（cc0d336，WholePlan、Pass、SceneStart、SceneAsk 四組，Linux 已過）。46 張截圖逐張看過，新字和截圖整理在 `.vibe/排整趟-新字與截圖.md`（圖在 `.vibe/排整趟截圖/`）。字由我們自己定，不用等多米逐句回，cc0d336 改了一批，並把看過的兩塊改成下次開 app 先收起來。**Bitrise 額度用完了**，trigger 會回 not enough credits，這次沒先單獨編譯。
+- **測試**：規則測試全過。`WholePlanUITests` 19 條都過：test01～18 在 run 51836938610（cc0d336），test19 在 run 51822333994（e351764，改字之前）。51836938610 滿 3 小時被停，所以 GitHub 上顯示 cancelled；同一輪 SceneAsk、SceneStart 也都過，Pass 只紅 `test10`（已知，沒接上測試商店）。**那輪有 6 條重跑才過**：app 點下去整個不動 60 秒以上（who-kids、stop-row、chat-hint-1、chat-input、set-row-stay 都有），同輪模擬器也開不起 app；四十幾輪裡只有四輪這樣，偏向機器卡，沒證實，真機要留意。整輪超過 180 分鐘，要分組跑，一次兩組以內。字由我們自己定，不用等多米逐句回；新字和截圖在 `.vibe/排整趟-新字與截圖.md`。看過的兩塊下次開 app 先收起來，這件沒有畫面測試。**Bitrise 額度用完了**。
 - **只看編譯用 Bitrise**：app slug `597aff9a-17e8-4b1e-a799-b9ba9bd57383`，workflow `compile`，給 branch 就好，一分鐘內有結果。設定存在 Bitrise 上，不在 repo。
 - **叫得到 AI 才走新流程**（自填金鑰或連電腦的 CLI）；叫不到整個照舊，選牌的程式沒刪。
 - **等多米**：非首爾要不要送模糊的住宿位置；選牌拿掉、四套設定併一套；籃子與分享（第 6、7 段）；後端 `/v1/plan` 上線與每月上限（先問）。
