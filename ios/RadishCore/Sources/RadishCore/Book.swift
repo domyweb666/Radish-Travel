@@ -443,6 +443,26 @@ func bookedAt(_ it: Stop, _ checks: [String: Bool]) -> String? {
     return bookClock(minutes)
 }
 
+/// 凌晨幾點以前的時間，排在晚上的算隔天凌晨
+private let BOOK_NIGHT_UNTIL: Int = 6 * 60
+
+/// 自己記的那個時間照現在看是不是過了。那一分鐘還不算過。
+/// 不在旅途中、沒標訂好、沒記時間、那一天還沒到都是 false。clock 用 chatClock（手機在當地的時間）
+func bookedPast(_ t: Trip, _ it: Stop, _ checks: [String: Bool], _ clock: ChatClock?) -> Bool {
+    guard let clock, case .trip(let today) = clock.phase else { return false }
+    guard let x = findItem(t, it.id), let at = bookedAt(it, checks), var minutes = bookMinutes(at) else { return false }
+    if x.s.day != today { return x.s.day < today }
+    if x.s.part == .eve && minutes < BOOK_NIGHT_UNTIL { minutes += DAY_MINUTES }
+    return clockAt(clock) > minutes
+}
+
+/// 今日頁那一句：「訂好了」「訂好了 13:30」，過了是「訂好了 13:30・時間過了」。
+/// 只講時間，進不進得去不替他判斷，行程也不動
+func bookedText(_ t: Trip, _ it: Stop, _ checks: [String: Bool], _ clock: ChatClock?) -> String {
+    guard let at = bookedAt(it, checks) else { return "訂好了" }
+    return "訂好了 \(at)" + (bookedPast(t, it, checks, clock) ? "・時間過了" : "")
+}
+
 /// 記下或拿掉訂的時間。at 是 parseBookAt 認好的字，nil 是拿掉。
 /// 回提示條那一句；找不到那一站回 nil。呼叫端用 act(undoable: true) 包起來
 func setBookAt(_ d: inout AppState, _ id: String, _ at: String?) -> String? {

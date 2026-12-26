@@ -55,6 +55,33 @@ final class BookAtTests: XCTestCase {
         XCTAssertNil(bookedAt(it, d.checks), "改回還沒標訂好")
     }
 
+    /// 訂好的那一站在第 2 天晚上
+    func test訂的時間過了_接一句時間過了() throws {
+        var d: AppState = state(stop("own1"))
+        d.checks[bookKey("own1")] = true
+        func said(_ phase: Phase, _ hour: Int, _ minute: Int = 0) throws -> String {
+            let t: Trip = try XCTUnwrap(d.trip)
+            let it: Stop = try XCTUnwrap(t.slots.first?.items.first)
+            return bookedText(t, it, d.checks, ChatClock(phase: phase, hour: hour, minute: minute))
+        }
+        XCTAssertEqual(try said(.trip(day: 2), 23), "訂好了", "沒記時間")
+        _ = setBookAt(&d, "own1", "18:30")
+        XCTAssertEqual(try said(.trip(day: 2), 18, 29), "訂好了 18:30")
+        XCTAssertEqual(try said(.trip(day: 2), 18, 30), "訂好了 18:30", "剛好那一分鐘不算過")
+        XCTAssertEqual(try said(.trip(day: 2), 18, 31), "訂好了 18:30・時間過了")
+        XCTAssertEqual(try said(.trip(day: 1), 23), "訂好了 18:30", "還沒到那一天")
+        XCTAssertEqual(try said(.trip(day: 3), 9), "訂好了 18:30・時間過了", "隔天")
+        XCTAssertEqual(try said(.plan(daysToGo: 3), 23), "訂好了 18:30", "還沒出發")
+        XCTAssertEqual(try said(.done, 23), "訂好了 18:30", "回來了")
+        // 排在晚上的 0:30 是隔天凌晨，晚上 8 點還沒過
+        _ = setBookAt(&d, "own1", "0:30")
+        XCTAssertEqual(try said(.trip(day: 2), 20), "訂好了 0:30")
+        d.checks[bookKey("own1")] = false
+        let t: Trip = try XCTUnwrap(d.trip)
+        let it: Stop = try XCTUnwrap(t.slots.first?.items.first)
+        XCTAssertFalse(bookedPast(t, it, d.checks, ChatClock(phase: .trip(day: 3), hour: 9, minute: 0)), "沒標訂好")
+    }
+
     func test拿掉時間_找不到那一站() throws {
         var d: AppState = state(stop("own1"))
         d.checks[bookKey("own1")] = true

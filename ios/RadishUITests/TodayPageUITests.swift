@@ -334,6 +334,7 @@ final class TodayPageUITests: SceneUITestCase {
         let ready: XCUIElement = bring("next-ready")
         XCTAssertTrue(ready.label.contains("13:30"), "下一站卡沒有寫記的時間：\(ready.label)")
         XCTAssertTrue(ready.label.contains("自己記的"), "記的時間要講是自己記的：\(ready.label)")
+        XCTAssertTrue(ready.label.contains("時間過了"), "兩點多了，沒有講 13:30 過了：\(ready.label)")
         XCTAssertFalse(isThere("next-book"), "標訂好了，還寫要先訂")
         pause()
         shot("下一站-訂好了和時間")

@@ -57,6 +57,11 @@ struct TripNextStop: View {
     /// 時段已過、還沒標去過的那幾站有沒有展開。平常收成一行
     @State private var showPast: Bool = false
 
+    /// 現在幾點，全 app 同一個時鐘
+    private var clock: ChatClock? {
+        return store.phase.map { (p: Phase) -> ChatClock in chatClock(p, at ?? Date()) }
+    }
+
     /// 旅途中的現在。修法不放已經過了的時段，按下去移站時 moveItem 也照這個擋
     private var now: TripNow? {
         guard let phase = store.phase else { return nil }
@@ -294,17 +299,21 @@ struct TripNextStop: View {
                 .accessibilityIdentifier("next-booked")
             }
         } else if stopBooked(it, store.s.checks) {
-            // 有記時間就接在後面：「訂好了 18:30」。時間是使用者自己打的，不寫成 app 確認過
-            let at: String? = bookedAt(it, store.s.checks)
+            // 有記時間就接在後面：「訂好了 18:30」，過了再接「時間過了」（bookedText，Book.swift）。
+            // 時間是使用者自己打的，不寫成 app 確認過
+            let booked: String? = bookedAt(it, store.s.checks)
+            let late: Bool = bookedPast(trip, it, store.s.checks, clock)
             HStack(alignment: .firstTextBaseline, spacing: T.Space.s2) {
                 Image(systemName: suitcaseSymbol(.ticket))
                     .font(T.TypeScale.subheadline.font)
                     .foregroundStyle(C.strong)
-                DomyText(at.map { (x: String) -> String in "訂好了 \(x)" } ?? "訂好了", .subheadline, tone: .strong)
+                DomyText(sentenceGlued(bookedText(trip, it, store.s.checks, clock)), .subheadline, tone: .strong)
                     .fillLeading()
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(at.map { (x: String) -> String in "你標了訂好了，自己記的時間 \(x)" } ?? "你標了訂好了")
+            .accessibilityLabel(
+                booked.map { (x: String) -> String in "你標了訂好了，自己記的時間 \(x)" + (late ? "，時間過了" : "") }
+                    ?? "你標了訂好了")
             .accessibilityIdentifier("next-ready")
         }
     }
@@ -517,8 +526,7 @@ struct TripNextStop: View {
     private func afterNote(_ x: Found) -> String {
         let part: String = PART[need: x.s.part]
         if stopBooked(x.it, store.s.checks) {
-            guard let at = bookedAt(x.it, store.s.checks) else { return "\(part)・訂好了" }
-            return "\(part)・訂好了 \(at)"
+            return "\(part)・\(bookedText(trip, x.it, store.s.checks, clock))"
         }
         return needsBook(x.it) ? "\(part)・要先訂，還沒標訂好" : part
     }
