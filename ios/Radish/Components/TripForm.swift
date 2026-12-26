@@ -442,15 +442,15 @@ struct TripForm: View {
             )
                 .accessibilityLabel(rangeLine(start, value.days))
                 .accessibilityIdentifier("trip-range")
+            // 只有剛剛那一下沒選上（太近、太遠）才講原因。放月曆上面：放下面會被「下一步」上緣的淡出蓋掉
+            if let note = rangeNote {
+                DomyText(note, .footnote, tone: .destructive)
+                    .accessibilityIdentifier("trip-range-note")
+            }
             CalendarGrid(
                 min: minStart, value: start, end: rangeEnd(start, value.days), reach: reach
             ) { (iso: String) in
                 pick(iso)
-            }
-            // 只有剛剛那一下沒選上（太近、太遠）才講原因
-            if let note = rangeNote {
-                DomyText(note, .footnote, tone: .destructive)
-                    .accessibilityIdentifier("trip-range-note")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

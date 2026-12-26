@@ -57,8 +57,9 @@ final class FormQCUITests: SceneUITestCase {
         tapDayEitherWay(dayISO(1))
         XCTAssertTrue(rangeText().contains("再點回來那天"), rangeText())
         tapDayEitherWay(dayISO(2))
-        let note: XCUIElement = idQuery("trip-range-note").firstMatch
-        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        let note: XCUIElement = requireVisible(idQuery("trip-range-note"), "沒選上的原因")
+        XCTAssertLessThanOrEqual(
+            note.frame.maxY, idQuery("cal-next").firstMatch.frame.minY, "原因要在月曆上面，放下面會被下一步蓋掉")
         XCTAssertTrue(note.label.contains("最少去 3 天"), note.label)
         XCTAssertTrue(rangeText().contains("再點回來那天"), "太近的不該選上：\(rangeText())")
         shot("回來那天太近")
