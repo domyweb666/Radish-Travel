@@ -1,7 +1,7 @@
 // 這一天的路線（S12，線框 A8）：地圖、每一段怎麼去，下緣釘著路上大約幾分鐘（估）和一顆找改法的鈕：
 // 現在送得出去給 AI 寫「請 AI 提一個改法」，送不出去（沒接、沒網路、句數用完、還沒同意）寫「找順一點的排法」，由手機算。
 // 半頁，可以拉到全高。下緣那一塊不跟著捲，半頁一打開就看得到；兩面都一樣，「這次會改」那一面釘的是改完幾分鐘和兩顆鈕。
-// 分鐘數照 Plan.swift 的 dayLegs，總數含從住的地方出發和回去（跟這一天清單加總的方式一樣）。
+// 分鐘數照 Plan.swift 的 dayLegs，總數含從住的地方出發和回去；還沒填住的地方就不列也不算那兩段，寫清楚（字在 RadishCore/TripLines.swift，清單同一句）。
 // 按「請 AI 提一個改法」之後，同一張換成「這次會改」那一面：哪幾站換時段、改完路上大約幾分鐘（估）、少幾分鐘（估），
 // 「照這樣改」（可以復原）或「不用改」都回到路線那一面。能送 AI 就問 AI（只准同一天換時段），不能送就手機自己算；
 // 規則、提示詞、試套都在 RadishCore/RouteSuggest.swift。
@@ -21,34 +21,14 @@ private struct RouteLeg: Identifiable {
     let note: String
 }
 
-/// 住的地方 → 1 → 2 → … → 住的地方。號碼跟地圖上的標記一樣
-private func routeLegs(_ home: String, _ stops: [Stop], _ legs: [Leg?]) -> [RouteLeg] {
+/// 住的地方 → 1 → 2 → … → 住的地方。號碼跟地圖上的標記一樣。noStay 是還沒填住的地方：頭尾兩段不列
+private func routeLegs(_ home: String, _ stops: [Stop], _ legs: [Leg?], noStay: Bool) -> [RouteLeg] {
     var out: [RouteLeg] = []
     for i in 0...stops.count {
+        if noStay && (i == 0 || i == stops.count) { continue }
         let from: String = i == 0 ? home : "\(i) \(stops[i - 1].n)"
         let to: String = i == stops.count ? home : "\(i + 1) \(stops[i].n)"
         out.append(RouteLeg(id: i, title: "\(from) → \(to)", note: legText(mapLegAt(legs, i))))
-    }
-    return out
-}
-
-/// 路上大約幾分鐘（估）。釘在半頁下緣，寫短一點；「含從住的地方出發和回去」寫在每一段下面的小字。
-/// 距離不明的那幾段沒算進去，要講出來
-private func routeTotal(_ legs: [Leg?], pack: Bool) -> String {
-    var total: Int = 0
-    var unknown: Int = 0
-    for l in legs {
-        if let l {
-            total += l.min
-        } else {
-            unknown += 1
-        }
-    }
-    // 一段都算不出來（別的城市、還不知道住哪）：不寫成 0 分鐘
-    if !pack && unknown == legs.count { return "路上多遠還不知道，到時查地圖" }
-    var out: String = "\(legs.count) 段・路上大約 \(total) 分鐘（估）"
-    if unknown > 0 {
-        out += "。有 \(unknown) 段距離不明，沒算進去"
     }
     return out
 }
@@ -178,14 +158,20 @@ struct MapSheet: View {
                 noteCard(note)
             }
             DayMap(points: dayMapPoints(trip, store.s.settings, stops), compact: true, city: trip.cityNow)
-            legSection(routeLegs(home, stops, legs), trip.hasPack)  // city-ok: 班表只有首爾有，路線每個城市都有
+            let rows: [RouteLeg] = routeLegs(home, stops, legs, noStay: stayMissing(trip))
+            // 只有一站又還沒填住的地方：沒有路可以列
+            if !rows.isEmpty {
+                legSection(rows, trip.hasPack)  // city-ok: 班表只有首爾有，路線每個城市都有
+            }
         }
     }
 
     @ViewBuilder
     private func routeFooter(_ trip: Trip) -> some View {
         let _: Bool = store.subwayReady
-        DomyText(routeTotal(dayLegs(trip, store.s.settings, day), pack: trip.hasPack), .subheadline, weight: .semibold, numeric: true)  // city-ok: 班表只有首爾有，合計每個城市都有
+        let legs: [Leg?] = dayLegs(trip, store.s.settings, day)
+        let total: String = routeTotalText(legs, pack: trip.hasPack, noStay: stayMissing(trip))  // city-ok: 班表只有首爾有，合計每個城市都有
+        DomyText(total, .subheadline, weight: .semibold, numeric: true)
             .accessibilityIdentifier("route-total")
         askButton
     }

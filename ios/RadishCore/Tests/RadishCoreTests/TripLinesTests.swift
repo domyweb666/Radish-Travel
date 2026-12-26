@@ -80,4 +80,51 @@ final class TripLinesTests: XCTestCase {
         let own: Stop = allItems(try linesTrip(mine: true))[0].it
         XCTAssertEqual(stopFromText(own, ai: aiTag(own)), "自己加的")
     }
+
+    /* ---------- 路上大約幾分鐘 ---------- */
+
+    func test沒填住的地方_清單和地圖講同一件事() throws {
+        var t: Trip = try linesTrip()
+        let st: Settings = defaultSettings()
+        XCTAssertTrue(stayMissing(t))
+        let legs: [Leg?] = dayLegs(t, st, 2)
+        XCTAssertEqual(legs.count, 4)
+        let total: Int = legs.compactMap { (l: Leg?) -> Leg? in l }.reduce(0) { (sum: Int, l: Leg) -> Int in sum + l.min }
+        XCTAssertGreaterThan(total, 0)
+        XCTAssertEqual(
+            routeTotalText(legs, pack: false, noStay: true), "2 段・路上大約 \(total) 分鐘（估）。還沒填住的地方，來回沒算")
+        XCTAssertEqual(
+            dayTotalText(stops: 3, legs: 2, total: total, unknown: 0, noStay: true),
+            "3 站・路上大約 \(total) 分鐘（估）。還沒填住的地方，來回沒算")
+
+        // 填了但查不到位置：維持距離不明
+        t.stayName = "某飯店"
+        XCTAssertFalse(stayMissing(t))
+        XCTAssertEqual(
+            routeTotalText(dayLegs(t, st, 2), pack: false, noStay: false),
+            "4 段・路上大約 \(total) 分鐘（估）。有 2 段距離不明，沒算進去")
+        XCTAssertEqual(
+            dayTotalText(stops: 3, legs: 4, total: total, unknown: 2, noStay: false),
+            "3 站・路上大約 \(total) 分鐘（估），有 2 段不知道多遠")
+
+        // 位置也有了：全部算進去，什麼都不補
+        t.stayName = nil
+        t.staySpot = StaySpot(name: "某飯店", kr: "", lat: 35.6909, lng: 139.7003)
+        XCTAssertFalse(stayMissing(t))
+        XCTAssertTrue(routeTotalText(dayLegs(t, st, 2), pack: false, noStay: false).hasSuffix("分鐘（估）"))
+    }
+
+    func test只有一站_一段都算不出來() {
+        XCTAssertNil(dayTotalText(stops: 0, legs: 0, total: 0, unknown: 0, noStay: true))
+        XCTAssertEqual(dayTotalText(stops: 1, legs: 0, total: 0, unknown: 0, noStay: true), "1 站。還沒填住的地方，來回沒算")
+        XCTAssertEqual(routeTotalText([nil, nil], pack: false, noStay: true), "還沒填住的地方，來回沒算")
+        XCTAssertEqual(routeTotalText([nil, nil], pack: false, noStay: false), "路上多遠還不知道，到時查地圖")
+        XCTAssertEqual(
+            dayTotalText(stops: 1, legs: 2, total: 0, unknown: 2, noStay: false), "1 站・路上多遠都不知道，到時查地圖")
+    }
+
+    func test首爾一定知道住哪一帶() {
+        let t: Trip = blankTrip(TripDraft(base: .C, start: "2027-03-18", days: 4, arrive: .am, leave: .pm, people: 2))
+        XCTAssertFalse(stayMissing(t))
+    }
 }

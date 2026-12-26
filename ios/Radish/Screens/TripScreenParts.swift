@@ -750,6 +750,8 @@ struct TripDayPlan {
     var total: Int
     /// 有幾段算不出多遠（沒有位置的站前後那兩段）
     var unknown: Int
+    /// 還沒填住的地方：頭尾兩段沒算，最下面那一行要講
+    let noStay: Bool
 }
 
 /// 一天的行程要排成哪幾列
@@ -761,7 +763,9 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan 
     var unknown: Int = 0
     // 每一站前面一段，最後一站後面再一段回住的地方
     let legCount: Int = stops.isEmpty ? 0 : stops.count + 1
-    // 別的城市還不知道住哪，頭尾兩段不列也不算，免得每天都有兩行距離不明
+    // 別的城市還不知道住哪，頭尾兩段不列，免得每天都有兩行距離不明。
+    // 還沒填的也不算進合計，最下面講還沒填；填了但查不到位置的算成不知道多遠，跟地圖那張一樣
+    let noStay: Bool = stayMissing(trip)
     let knowsHome: Bool = homeSpot(settings, trip) != nil
     // AI 排整趟時寫的「從上一站怎麼來」：前一站還是它寫的時候那一站才用（RadishCore/WholeGo.swift），不然照手機算的
     func goAt(_ i: Int) -> String? {
@@ -769,7 +773,10 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan 
         return stopGoNow(stops[i].it, prev: i > 0 ? stops[i - 1].it.id : nil)
     }
     for i in 0..<legCount {
-        if !knowsHome && (i == 0 || i == legCount - 1) { continue }
+        if !knowsHome && (i == 0 || i == legCount - 1) {
+            if !noStay { unknown += 1 }
+            continue
+        }
         // 那一列寫的是 AI 估的幾分鐘，下面加總也用同一個數字；讀不出幾分鐘才用手機算的
         if let go = goAt(i), let minutes = goMinutes(go) {
             total += minutes
@@ -825,22 +832,14 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan 
     if !after.isEmpty {
         rows.append(TripDayRow.off(title: "\(after.joined(separator: "、"))在路上", late: true))
     }
-    let shownLegs: Int = knowsHome ? legCount : max(0, stops.count - 1)
-    return TripDayPlan(rows: rows, stops: stops.count, legs: shownLegs, total: total, unknown: unknown)
+    let shownLegs: Int = noStay ? max(0, stops.count - 1) : legCount
+    return TripDayPlan(rows: rows, stops: stops.count, legs: shownLegs, total: total, unknown: unknown, noStay: noStay)
 }
 
-/// 這一天清單最下面那一行：幾站、路上大約多久（估）。有算不出的段照實講有幾段；每一段都算不出就不寫分鐘。沒有站是 nil
+/// 這一天清單最下面那一行：幾站、路上大約多久（估）。字在 RadishCore/TripLines.swift，跟地圖那張講同一件事
 func tripDayTotalLine(_ plan: TripDayPlan) -> String? {
-    if plan.stops == 0 { return nil }
-    if plan.legs == 0 { return "\(plan.stops) 站" }
-    if plan.unknown >= plan.legs {
-        return "\(plan.stops) 站・路上多遠都不知道，到時查地圖"
-    }
-    let known: String = "\(plan.stops) 站・路上大約 \(plan.total) 分鐘（估）"
-    if plan.unknown > 0 {
-        return "\(known)，有 \(plan.unknown) 段不知道多遠"
-    }
-    return known
+    return dayTotalText(
+        stops: plan.stops, legs: plan.legs, total: plan.total, unknown: plan.unknown, noStay: plan.noStay)
 }
 
 /// 每一天前面那一行：第 N 天・日期，旅途中的今天後面多寫今天

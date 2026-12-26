@@ -44,3 +44,42 @@ func stopFromText(_ it: Stop, ai: String?) -> String {
     guard let ai else { return areaOf(it) }
     return it.a == nil ? ai : "\(areaOf(it))・\(ai)"
 }
+
+/* ---------- 路上大約幾分鐘 ---------- */
+
+/// 沒填住的地方時，清單和地圖都接這一句
+let STAY_MISSING_NOTE: String = "還沒填住的地方，來回沒算"
+
+/// 還沒填住的地方。填了但查不到位置的不算（那個講距離不明）；首爾一定知道住哪一帶
+func stayMissing(_ t: Trip) -> Bool {
+    let named: Bool = !(t.stayName ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    return !t.hasPack && t.staySpot == nil && !named
+}
+
+/// 這一天清單最下面那一行：幾站、路上大約多久（估）。legs 是算進來的有幾段，unknown 是其中算不出來的。
+/// 每一段都算不出就不寫分鐘。noStay 是還沒填住的地方，頭尾兩段沒算在 legs 裡，後面講清楚。沒有站是 nil
+func dayTotalText(stops: Int, legs: Int, total: Int, unknown: Int, noStay: Bool) -> String? {
+    if stops == 0 { return nil }
+    let tail: String = noStay ? "。" + STAY_MISSING_NOTE : ""
+    if legs == 0 { return "\(stops) 站" + tail }
+    if unknown >= legs { return "\(stops) 站・路上多遠都不知道，到時查地圖" + tail }
+    let known: String = "\(stops) 站・路上大約 \(total) 分鐘（估）"
+    if unknown > 0 { return "\(known)，有 \(unknown) 段不知道多遠" + tail }
+    return known + tail
+}
+
+/// 這一天的路線下緣那一行。legs 是 dayLegs 的整份（頭尾是從住的地方出發和回去）；
+/// noStay 就不算頭尾兩段，講還沒填。其他算不出來的寫有幾段距離不明
+func routeTotalText(_ legs: [Leg?], pack: Bool, noStay: Bool) -> String {
+    let shown: [Leg?] = noStay ? Array(legs.dropFirst().dropLast()) : legs
+    if noStay && shown.isEmpty { return STAY_MISSING_NOTE }
+    let tail: String = noStay ? "。" + STAY_MISSING_NOTE : ""
+    let known: [Leg] = shown.compactMap { (l: Leg?) -> Leg? in l }
+    let unknown: Int = shown.count - known.count
+    // 一段都算不出來（別的城市、位置都查不到）：不寫成 0 分鐘
+    if !pack && known.isEmpty { return "路上多遠還不知道，到時查地圖" + tail }
+    let total: Int = known.reduce(0) { (sum: Int, l: Leg) -> Int in sum + l.min }
+    var out: String = "\(shown.count) 段・路上大約 \(total) 分鐘（估）"
+    if unknown > 0 { out += "。有 \(unknown) 段距離不明，沒算進去" }
+    return out + tail
+}

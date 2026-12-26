@@ -32,9 +32,8 @@ private func stopWay(_ from: String, _ l: Leg, home: Bool, late: Bool) -> StopWa
 /// 只差沒填住的地方就講要填；填了但查不到位置、這一站自己沒有位置的，還是距離不明
 func wayUnknownText(_ t: Trip, from: String?, to: Stop) -> String {
     if let from { return "從\(from)過去的距離不明，到時候查地圖" }
-    let named: Bool = !(t.stayName ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     let placed: Bool = to.lat != nil && to.lng != nil
-    if !t.hasPack && t.staySpot == nil && !named && placed { return "還沒填住的地方，填了才算得出來" }
+    if stayMissing(t) && placed { return "還沒填住的地方，填了才算得出來" }
     return "從住的地方過去的距離不明，到時候查地圖"
 }
 

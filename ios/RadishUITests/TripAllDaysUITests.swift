@@ -197,7 +197,13 @@ final class TripAllDaysUITests: SceneUITestCase {
             XCTAssertLessThan(first.frame.minY, app.frame.height / 2, "第 \(d) 天的第一站要在螢幕上半")
             shot("第\(d)天")
         }
+        // 這個場景沒填住的地方：清單和地圖都要講來回沒算，不講成距離不明
+        let missing: String = "還沒填住的地方，來回沒算"
+        let list: String = see("day-total-3").label
+        XCTAssertTrue(list.contains(missing), "清單沒講來回沒算：\(list)")
         openDayMap(3)
+        let total: String = byId("route-total").label
+        XCTAssertTrue(total.contains(missing) && !total.contains("距離不明"), "地圖講的跟清單不一樣：\(total)")
         shot("第3天的地圖")
         closeSheetAndWait()
         see("day-head-3")
