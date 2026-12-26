@@ -59,6 +59,8 @@ struct StopHeader: View {
     /// 自己加的站下面有「自己加的」小標籤，這裡只寫哪一帶；不知道哪一帶就不畫這行，不重複講
     private var placeLine: String? {
         if it.mine == true { return it.a == nil ? nil : areaOf(it) }
+        // 不知道哪一帶的 AI 加的站，下面小標已經寫「AI 加的・未核對」，這裡只寫哪一種
+        if it.a == nil && it.ai == true { return kindName(it) }
         return "\(areaOf(it))・\(kindName(it))"
     }
 

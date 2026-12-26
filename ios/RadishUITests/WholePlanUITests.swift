@@ -217,7 +217,8 @@ final class WholePlanUITests: SceneUITestCase {
         }
         row.tap()
         see("stop-title")
-        see("stop-ai-tag")
+        XCTAssertTrue(see("stop-ai-tag").label.contains("AI 加的"), byId("stop-ai-tag").label)
+        XCTAssertFalse(byId("stop-title").label.contains("AI 加的"), "AI 加的寫了兩次：\(byId("stop-title").label)")
         pause()
         shot("排好-AI加的站的一站頁")
         goBack()
