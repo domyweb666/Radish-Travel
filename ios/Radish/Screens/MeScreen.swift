@@ -359,7 +359,7 @@ struct MeScreen: View {
         let now: TripKind = store.s.kind
         let tripKind: String? = store.s.trip.flatMap { (t: Trip) -> String? in tripKindNote(now, t) }
         // 換一種整頁的值都跟著換，新手會以為設定被洗掉：先講清楚原本那套還在（多米 2026-12-26 定維持四套）
-        let keeps: String = "每一種各記一套。換了之後，原本那套還在，點回來就是原樣。"
+        let keeps: String = "每一種各記一套。換了之後，原本那套還在，點回來就是原樣。過敏和絕對不吃的只有一份，每一種旅行都算數。"
         let note: String = keeps + (tripKind ?? "")
         return DomySection("旅遊類型", footer: note) {
             ChipRow {
@@ -420,7 +420,8 @@ struct MeScreen: View {
         var parts: [String] = []
         if !st.allergy.isEmpty { parts.append("過敏 \(st.allergy.count) 樣") }
         if !st.avoid.isEmpty { parts.append("不吃 \(st.avoid.count) 樣") }
-        if !st.meh.isEmpty { parts.append("不愛 \(st.meh.count) 樣") }
+        let meh: [String] = mehShown(st)
+        if !meh.isEmpty { parts.append("不愛 \(meh.count) 樣") }
         return parts.isEmpty ? "沒有" : parts.joined(separator: "、")
     }
 

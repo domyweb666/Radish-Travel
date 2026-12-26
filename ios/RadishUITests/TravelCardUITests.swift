@@ -122,6 +122,24 @@ final class TravelCardUITests: SceneUITestCase {
         requireVisible(idQuery("travel-start"), "第一次打開的旅行牌", timeout: 40)
     }
 
+    /// 過敏四種旅行共用一份：在個人遊點的，換成親子遊還看得到
+    func test09過敏換一種旅行還在() {
+        openScene("start")
+        openTab("me")
+        tapId("me-row-usual")
+        scrollToSee(idQuery("me-row-avoid"), "過敏和不吃的那一列").tap()
+        tapId("me-allergy-蝦蟹", inSheet: true)
+        tapId("me-done", inSheet: true)
+        see("me-row-avoid")
+        XCTAssertTrue(byId("me-row-avoid").label.contains("過敏 1 樣"), byId("me-row-avoid").label)
+        drag(0.3, 0.8)
+        tapId("me-kind-family")
+        seeText("親子遊那一套")
+        let row: XCUIElement = scrollToSee(idQuery("me-row-avoid"), "過敏和不吃的那一列")
+        XCTAssertTrue(row.label.contains("過敏 1 樣"), row.label)
+        shot("換成親子遊-過敏還在")
+    }
+
     func test08平常的我也打得開() {
         openScene("start")
         openTab("me")

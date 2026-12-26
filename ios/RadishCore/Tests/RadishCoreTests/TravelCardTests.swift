@@ -166,7 +166,7 @@ final class TravelCardTests: XCTestCase {
 
     /* ---------- 四套平常的我 ---------- */
 
-    func test跟誰去決定寫進哪一套_其他不動() {
+    func test跟誰去決定寫進哪一套_其他不動() throws {
         var d: AppState = AppState()
         d.settings.pace = .slow
         d.settings.tuned = true
@@ -177,13 +177,18 @@ final class TravelCardTests: XCTestCase {
         family.allergy = ["蛋"]
         family.wish = "小孩怕黑"
         d.kindSettings[.family] = family
+        d.eatShared = false
+        mergeEats(&d)
+        couple = try XCTUnwrap(d.kindSettings[.couple])
         let solo: Settings = d.settings
         let shown: TravelPicks = travelPicks(d)
         var p: TravelPicks = full(.family)
         p.tags = [.noBeef]
         putTravelCard(&d, p, shown: shown)
         XCTAssertEqual(d.kind, .family)
-        XCTAssertEqual(d.settings.allergy, ["蛋"], "那一套自己的過敏不能不見")
+        XCTAssertEqual(d.settings.allergy, ["蛋"], "過敏四套共用")
+        XCTAssertEqual(settingsOf(d, .solo)?.avoid, ["牛肉"])
+        XCTAssertEqual(settingsOf(d, .couple)?.avoid, ["牛肉"])
         XCTAssertEqual(d.settings.avoid, ["牛肉"])
         XCTAssertEqual(d.settings.wish, "小孩怕黑")
         XCTAssertEqual(d.kindSettings[.solo], solo)
@@ -286,6 +291,121 @@ final class TravelCardTests: XCTestCase {
             XCTAssertFalse(text.contains("藍鯨小屋"), text)
             XCTAssertTrue(text.contains("早餐不要太遠"), text)
         }
+    }
+
+    /* ---------- 過敏和絕對不吃的四套共用 ---------- */
+
+    /// 舊存檔：四套各記各的，沒有 eatShared
+    private func oldFile() throws -> Data {
+        var d: AppState = AppState()
+        d.settings.allergy = ["花生"]
+        d.settings.meh = ["香菜", "內臟"]
+        let sets: [(TripKind, [String], [String])] = [
+            (.family, ["蛋", "花生"], ["生食"]), (.couple, ["魚"], ["內臟"]), (.friends, [], ["辣"]),
+        ]
+        for (k, a, b) in sets {
+            var st: Settings = defaultSettings()
+            st.allergy = a
+            st.avoid = b
+            d.kindSettings[k] = st
+        }
+        let raw: Any = try JSONSerialization.jsonObject(with: try JSONEncoder().encode(d))
+        var box: [String: Any] = try XCTUnwrap(raw as? [String: Any])
+        XCTAssertNotNil(box.removeValue(forKey: "eatShared"))
+        return try JSONSerialization.data(withJSONObject: box)
+    }
+
+    func test舊存檔_四套過敏取聯集_其他各套分開() throws {
+        let d: AppState = try XCTUnwrap(AppState.hydrate(try oldFile()))
+        XCTAssertTrue(d.eatShared)
+        XCTAssertEqual(d.settings.allergy.first, "花生")
+        for k in TripKind.allCases {
+            let st: Settings = try XCTUnwrap(settingsOf(d, k))
+            XCTAssertEqual(Set<String>(st.allergy), ["花生", "蛋", "魚"], k.rawValue)
+            XCTAssertEqual(st.allergy.count, 3)
+            XCTAssertEqual(Set<String>(st.avoid), ["生食", "內臟", "辣"], k.rawValue)
+            XCTAssertTrue(toldOf(st).isSuperset(of: [.allergy, .avoid]), k.rawValue)
+            let text: String = settingsSummary(st)
+            XCTAssertTrue(text.contains("過敏：花生、"), text)
+            XCTAssertTrue(text.contains("絕對不吃"), text)
+        }
+        XCTAssertEqual(settingsOf(d, .family)?.meh, [])
+        XCTAssertEqual(d.settings.meh, ["香菜", "內臟"], "不愛吃的不動")
+        XCTAssertEqual(mehShown(d.settings), ["香菜"])
+        XCTAssertTrue(settingsSummary(d.settings).contains("不愛吃香菜"), settingsSummary(d.settings))
+    }
+
+    func test刪掉的過敏_切換和重開都不會回來() throws {
+        var d: AppState = try XCTUnwrap(AppState.hydrate(try oldFile()))
+        // 跟平常的我裡改一樣，改完記下他答過（AppStore 的 setSettings）
+        let was: Settings = d.settings
+        d.settings.allergy = ["魚"]
+        d.settings.avoid = []
+        noteTold(&d.settings, was: was)
+        for k in TripKind.allCases {
+            switchKind(&d, k)
+            XCTAssertEqual(d.settings.allergy, ["魚"], k.rawValue)
+            XCTAssertEqual(d.settings.avoid, [], k.rawValue)
+            // 每切一次就存檔重開
+            d = try XCTUnwrap(AppState.hydrate(try JSONEncoder().encode(d)))
+        }
+        let text: String = settingsSummary(d.settings)
+        XCTAssertTrue(text.contains("過敏：魚"), text)
+        XCTAssertTrue(text.contains("絕對不吃那一題他填過，現在一樣都沒有"), text)
+        syncEats(&d)
+        XCTAssertTrue(d.kindSettings.values.allSatisfy { (st: Settings) -> Bool in st.allergy == ["魚"] })
+    }
+
+    func test文字備份也併一次() throws {
+        guard case .ok(let state, _, _) = readBackup(try oldFile()) else { return XCTFail("讀不出備份") }
+        XCTAssertEqual(Set<String>(state.settings.allergy), ["花生", "蛋", "魚"])
+        XCTAssertTrue(state.eatShared)
+    }
+
+    func test切到還沒設過的那一套_過敏跟著() {
+        var d: AppState = AppState()
+        d.settings.allergy = ["花生"]
+        switchKind(&d, .couple)
+        XCTAssertEqual(d.settings.allergy, ["花生"])
+        d.settings.allergy = ["花生", "蛋"]
+        switchKind(&d, .solo)
+        XCTAssertEqual(d.settings.allergy, ["花生", "蛋"])
+    }
+
+    func test旅行牌取消海鮮_每一套都拿掉那三樣_別的不動_退得回來() throws {
+        var d: AppState = AppState()
+        d.settings.allergy = ["花生", "蝦蟹", "貝類", "魚"]
+        d.kindSettings[.family] = defaultSettings()
+        syncEats(&d)
+        let before: AppState = d
+        var snap: UndoSnap = undoSnap(d, swap: false)
+        let shown: TravelPicks = travelPicks(d)
+        XCTAssertEqual(shown.tags, [.seafood])
+        putTravelCard(&d, full(.family), shown: shown)
+        XCTAssertEqual(d.kind, .family)
+        XCTAssertEqual(d.settings.allergy, ["花生"])
+        XCTAssertEqual(settingsOf(d, .solo)?.allergy, ["花生"])
+        snap.travel = TravelWas(before: before, after: d)
+        // 之後換到別套，又自己加了蛋：退的時候蛋留著，海鮮回來
+        switchKind(&d, .couple)
+        d.settings.allergy.append("蛋")
+        applyUndo(&d, snap)
+        XCTAssertEqual(Set<String>(d.settings.allergy), ["花生", "蛋", "蝦蟹", "貝類", "魚"])
+        XCTAssertEqual(settingsOf(d, .family)?.allergy, d.settings.allergy)
+    }
+
+    func test下次要記得的復原_過敏改過的留著() {
+        var d: AppState = AppState()
+        var t: Trip = trip()
+        t.kind = .family
+        d.trip = t
+        let snap: UndoSnap = undoSnap(d, swap: false)
+        answerNextTime(&d, .walk)
+        XCTAssertNotNil(d.kindSettings[.family])
+        d.settings.allergy = ["蛋"]
+        applyUndo(&d, snap)
+        XCTAssertNil(d.kindSettings[.family], "抄出來的那一份照樣拿掉")
+        XCTAssertEqual(d.settings.allergy, ["蛋"])
     }
 
     func test舊存檔沒有這幾欄讀得回來() throws {

@@ -344,6 +344,7 @@ final class AppStore {
         let message: String? = change(&draft)
         // 剛開的一趟補代號；每一趟的句數只多不少
         syncAIUsed(&draft)
+        syncEats(&draft)
         // 還沒放進哪一趟的順路清單，有了這趟就放進去
         movePool(&draft)
         moveErrands(&draft)
@@ -458,6 +459,7 @@ final class AppStore {
         var next = s
         // 句數不在復原的範圍，規則在 Chat.swift 的 aiLeft
         let message: String = applyUndo(&next, snap)
+        syncEats(&next)
         // 復原回來的對話裡，等不到回覆的那句要能再送一次
         if !talkBusy { markUnanswered(&next) }
         leaveTrip(next.trip?.id)

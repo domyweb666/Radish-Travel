@@ -138,7 +138,9 @@ private func dropTold(_ now: inout Settings, _ pick: NextTime, _ was: Settings, 
 func undoNextTime(_ d: inout AppState, _ was: NextTimeWas, _ pick: NextTime) {
     if pick == .same { return }
     guard var now = settingsOf(d, was.kind) else { return }
-    var applied: Settings = was.settings
+    // 過敏和絕對不吃的四種共用，答完之後改過的留著，也不算動過這一套
+    let base: Settings = sharingEats(was.settings, now)
+    var applied: Settings = base
     applyPick(&applied, pick)
     applied.learned = now.learned
     if now == applied {
@@ -147,11 +149,11 @@ func undoNextTime(_ d: inout AppState, _ was: NextTimeWas, _ pick: NextTime) {
             d.kindSettings[was.kind] = nil
             return
         }
-        now.tuned = was.settings.tuned
-        now.told = was.settings.told
+        now.tuned = base.tuned
+        now.told = base.told
     } else {
         // 之後又改過別的：這個答案那一項，退掉就不算他答過
-        dropTold(&now, pick, was.settings, applied)
+        dropTold(&now, pick, base, applied)
     }
     switch pick {
     case .pace:

@@ -294,6 +294,8 @@ func undoTravel(_ d: inout AppState, _ x: TravelWas) -> Bool {
     } else {
         d.kindSettings[to] = old == nil && clean ? nil : back
     }
+    // 過敏和絕對不吃的四種共用：牌加的、拿掉的，不管現在看哪一套都要退
+    d.settings = sharingEats(d.settings, back)
     return clean && here
 }
 
@@ -303,14 +305,22 @@ private func sameLearned(_ st: Settings, _ now: Settings) -> Settings {
     return out
 }
 
+/// 清單一樣一樣退：牌加的拿掉、牌拿掉的放回來，之後他自己加的、刪的照他的
+private func backList(_ now: [String], _ after: [String], _ from: [String]) -> [String] {
+    if now == after { return from }
+    var out: [String] = now.filter { (x: String) -> Bool in from.contains(x) || !after.contains(x) }
+    for x in from where !after.contains(x) && !out.contains(x) { out.append(x) }
+    return out
+}
+
 /// 一項一項退：現在還是 after 那個值的退成 from，之後改過的留著
 private func rollBack(_ now: Settings, _ after: Settings, _ from: Settings) -> Settings {
     let changed: Set<ToldKey> = toldDiff(now, after)
     var out: Settings = now
     if !changed.contains(.stay) { out.stay = from.stay }
     if !changed.contains(.food) { out.food = from.food }
-    if !changed.contains(.allergy) { out.allergy = from.allergy }
-    if !changed.contains(.avoid) { out.avoid = from.avoid }
+    out.allergy = backList(now.allergy, after.allergy, from.allergy)
+    out.avoid = backList(now.avoid, after.avoid, from.avoid)
     if !changed.contains(.meh) { out.meh = from.meh }
     if !changed.contains(.walk) { out.walk = from.walk }
     if !changed.contains(.purposes) { out.purposes = from.purposes }

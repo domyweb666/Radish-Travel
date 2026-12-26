@@ -351,6 +351,7 @@ private struct MeAvoidSheet: View {
             DomyText(
                 pack ? "有選的話，每個吃的站都會提醒你，還會給你一張韓文告知卡，點餐前拿給店員看。" : "有選的話，每個吃的站都會提醒你。",
                 .footnote, tone: .secondary)
+            DomyText("每一種旅行都算數。", .footnote, tone: .secondary)
             ChipRow {
                 ForEach(ALLERGENS, id: \.n) { (a: Allergen) in
                     Chip(a.n, selected: st.allergy.contains(a.n)) {
@@ -358,6 +359,7 @@ private struct MeAvoidSheet: View {
                             s.allergy = toggled(s.allergy, a.n)
                         }
                     }
+                    .accessibilityIdentifier("me-allergy-\(a.n)")
                 }
             }
         }
@@ -366,6 +368,7 @@ private struct MeAvoidSheet: View {
     private var avoidBlock: some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
             DomyText("絕對不吃", .headline)
+            DomyText("每一種旅行都算數。", .footnote, tone: .secondary)
             ChipRow {
                 ForEach(AVOID, id: \.self) { (a: String) in
                     Chip(a, selected: st.avoid.contains(a)) {
@@ -384,9 +387,10 @@ private struct MeAvoidSheet: View {
             DomyText("不愛，但同行的人想吃可以", .headline)
             ChipRow {
                 ForEach(MEH, id: \.self) { (a: String) in
-                    Chip(a, selected: st.meh.contains(a)) {
+                    let on: Bool = mehShown(st).contains(a)
+                    Chip(a, selected: on) {
                         store.setSettings { (s: inout Settings) in
-                            s.meh = toggled(s.meh, a)
+                            s.meh = without(s.meh, a) + (on ? [] : [a])
                             s.avoid = without(s.avoid, a)
                         }
                     }

@@ -472,6 +472,7 @@ struct AppState: Codable, Hashable, Sendable {
     // 2026-12-26 加的旅行牌（TravelCard.swift），舊檔沒有。三個都不進一般的復原紀錄
     var kindTold: Bool?  // 平常跟誰去（kind）是他自己選過的
     var travelAsked: Bool?  // 第一趟之前的旅行牌問過了，做完或跳過都算。之後不再自動跳出來
+    var eatShared: Bool = true  // 過敏和絕對不吃的已經併成四種共用一份（TripKind.swift 的 mergeEats）。舊檔沒有這一欄，讀進來時併一次
     var travelHalf: TravelPicks?  // 旅行牌做到一半的。只給下次打開接著做，不算答過、不送給 AI
 }
 
@@ -512,6 +513,8 @@ extension AppState {
         out.travelAsked = (try? box.decodeIfPresent(Bool.self, forKey: .travelAsked)) ?? nil
         let picks: TravelPicks? = try? box.decodeIfPresent(TravelPicks.self, forKey: .travelHalf)
         out.travelHalf = picks
+        out.eatShared = (try? box.decodeIfPresent(Bool.self, forKey: .eatShared)) ?? false
+        mergeEats(&out)
         // 舊檔的順路清單不分趟：有現在這趟就放進這趟，沒有就先留著
         movePool(&out)
         moveErrands(&out)

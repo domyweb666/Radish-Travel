@@ -3,6 +3,7 @@
 // 現在這一種的那一套放在 AppState.settings（排行程、問 AI 都照它），其他種放在 kindSettings。
 // 第一次切到某一種時，從現在這一套複製一份當起點，不用從頭填。
 // 「從行程學到的」（以後不排）是人學到的，不分哪一種旅行，切換時跟著走。
+// 過敏和絕對不吃的四種共用一份（多米 2026-12-26 定）：以現在這一套（AppState.settings）的為準，讀別套一律走 settingsOf。
 import Foundation
 
 let TRIP_KIND: [TripKind: String] = [
@@ -23,7 +24,7 @@ func switchKind(_ d: inout AppState, _ to: TripKind) -> Bool {
     if d.kind == to { return false }
     let from: TripKind = d.kind
     d.kindSettings[from] = d.settings
-    var next: Settings = d.kindSettings[to] ?? d.settings
+    var next: Settings = settingsOf(d, to) ?? d.settings
     next.learned = d.settings.learned
     d.kindSettings[to] = nil
     d.settings = next
@@ -34,10 +35,70 @@ func switchKind(_ d: inout AppState, _ to: TripKind) -> Bool {
     return true
 }
 
-/// 某一種旅行的那一套平常的我。現在這一種回 settings；還沒設過的回 nil
+/// 某一種旅行的那一套平常的我。現在這一種回 settings；還沒設過的回 nil。過敏和絕對不吃的一律是共用的那一份
 func settingsOf(_ s: AppState, _ kind: TripKind) -> Settings? {
     if kind == s.kind { return s.settings }
-    return s.kindSettings[kind]
+    guard let own = s.kindSettings[kind] else { return nil }
+    return sharingEats(own, s.settings)
+}
+
+/* ---------- 過敏和絕對不吃的，四種共用一份 ---------- */
+
+private let EAT_KEYS: Set<ToldKey> = [.allergy, .avoid]
+
+/// 這兩項他答過沒有。清單有東西就一定是他說過的
+private func eatsTold(_ st: Settings) -> Set<ToldKey> {
+    var out: Set<ToldKey> = toldOf(st).intersection(EAT_KEYS)
+    if !st.allergy.isEmpty { out.insert(.allergy) }
+    if !st.avoid.isEmpty { out.insert(.avoid) }
+    return out
+}
+
+private func putEats(_ st: inout Settings, _ allergy: [String], _ avoid: [String], _ said: Set<ToldKey>) {
+    st.allergy = allergy
+    st.avoid = avoid
+    let now: Set<ToldKey> = toldOf(st)
+    let next: Set<ToldKey> = now.subtracting(EAT_KEYS).union(said)
+    if next == now { return }
+    st.told = next.map { (k: ToldKey) -> String in k.rawValue }.sorted()
+}
+
+/// st 這一套，過敏和絕對不吃的（含答過沒有）換成 from 的。其他一項都不動
+func sharingEats(_ st: Settings, _ from: Settings) -> Settings {
+    var out: Settings = st
+    putEats(&out, from.allergy, from.avoid, eatsTold(from))
+    return out
+}
+
+/// 存著的另外幾套跟現在這一套對齊。每次改完狀態叫一次（AppStore 的 act、undo），檔案裡就不會留著刪掉的舊過敏
+func syncEats(_ d: inout AppState) {
+    for k in TripKind.allCases {
+        guard let own = d.kindSettings[k] else { continue }
+        d.kindSettings[k] = sharingEats(own, d.settings)
+    }
+}
+
+/// 舊檔四套各記各的：全部取聯集，一項都不丟，現在這一套的排前面。只做一次，做過記在 eatShared 跟著存檔走，
+/// 之後他刪掉的不會再被哪一套帶回來。讀存檔、還原備份、貼文字備份都走 AppState 的 init(from:)，在那裡叫
+func mergeEats(_ d: inout AppState) {
+    if d.eatShared { return }
+    d.eatShared = true
+    var allergy: [String] = []
+    var avoid: [String] = []
+    var said: Set<ToldKey> = []
+    let others: [Settings] = TripKind.allCases.compactMap { (k: TripKind) -> Settings? in d.kindSettings[k] }
+    for st in [d.settings] + others {
+        for x in st.allergy where !allergy.contains(x) { allergy.append(x) }
+        for x in st.avoid where !avoid.contains(x) { avoid.append(x) }
+        said.formUnion(eatsTold(st))
+    }
+    putEats(&d.settings, allergy, avoid, said)
+    syncEats(&d)
+}
+
+/// 不愛吃的還是各套分開。別套加了「絕對不吃」、這一套本來寫不愛的那一樣，算絕對不吃；存著不刪，拿掉絕對不吃就回到不愛
+func mehShown(_ st: Settings) -> [String] {
+    return st.meh.filter { (x: String) -> Bool in !st.avoid.contains(x) }
 }
 
 /// 使用者自己選過的「跟誰去」。開一趟時沒選（kindUnsaid）、舊檔沒記的是 nil，畫面和 AI 都不講這趟是哪一種。

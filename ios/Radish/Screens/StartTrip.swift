@@ -483,7 +483,7 @@ struct StartTrip: View {
 
     private var cardRules: CardRules {
         var st: Settings = store.s.settings
-        if let k = form.kind, k != store.s.kind, let own = store.s.kindSettings[k] { st = own }
+        if let k = form.kind, k != store.s.kind, let own = settingsOf(store.s, k) { st = own }
         return CardRules(
             settings: tripSettings(st, form.cleanTweaks),
             visited: Set<String>(visitedOf(store.s.baskets).keys),

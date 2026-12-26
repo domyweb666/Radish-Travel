@@ -1386,7 +1386,11 @@ func settingsSummary(_ st: Settings, pack: Bool = true, area: String? = nil) -> 
     // 「過敏：」後端會找這三個字（radish-ai 的 prompt.ts），不要改
     if !st.allergy.isEmpty { out.append("過敏：" + st.allergy.joined(separator: "、")) }
     if !st.avoid.isEmpty { out.append("絕對不吃" + st.avoid.joined(separator: "、")) }
-    if !st.meh.isEmpty { out.append("不愛吃" + st.meh.joined(separator: "、")) }
+    // 清單是空的：他答過才講，沒答過的不講成沒有過敏
+    if st.allergy.isEmpty && told.contains(.allergy) { out.append("過敏那一題他填過，現在一樣都沒有") }
+    if st.avoid.isEmpty && told.contains(.avoid) { out.append("絕對不吃那一題他填過，現在一樣都沒有") }
+    let meh: [String] = mehShown(st)
+    if !meh.isEmpty { out.append("不愛吃" + meh.joined(separator: "、")) }
     var bodyBits: [String] = []
     if st.walk != .normal { bodyBits.append(WALK_TEXT[need: st.walk].name) }
     for k in st.body { bodyBits.append(BODY_TEXT[need: k]) }
