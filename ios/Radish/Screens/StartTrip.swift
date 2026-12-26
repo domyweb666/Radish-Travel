@@ -613,7 +613,8 @@ struct StartTrip: View {
             .accessibilityIdentifier("start-missing")
         }
         if now >= stepCount {
-            DomyButton("幫我排", fullWidth: true) {
+            // 叫不到 AI、手機也沒有那裡的資料：按了是開空的，按鈕就照實寫
+            DomyButton(whole || pack ? "幫我排" : "先開一趟空的", fullWidth: true) {
                 go()
             }
             .accessibilityIdentifier("start-go")

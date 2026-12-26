@@ -162,8 +162,8 @@ final class AnyCityUITests: SceneUITestCase {
         see("who-elders")
         see("start-wish")
         let go: XCUIElement = see("start-go")
-        XCTAssertTrue(go.label.contains("幫我排"), go.label)
-        XCTAssertTrue(go.isEnabled, "必填的都填了，幫我排還是不能按")
+        XCTAssertEqual(go.label, "先開一趟空的", "沒接 AI 的東京是開空的，按鈕要照實寫")
+        XCTAssertTrue(go.isEnabled, "必填的都填了，還是不能按")
         tapStartBar("start-go")
 
         // 空白三天
@@ -515,7 +515,7 @@ final class AnyCityUITests: SceneUITestCase {
         see("start-wish")
         let why: String = see("start-note").label
         XCTAssertTrue(why.contains("現在沒接 AI") && why.contains("空的"), "沒有先講會開一趟空的：\(why)")
-        XCTAssertTrue(see("start-go").label.contains("幫我排"), byId("start-go").label)
+        XCTAssertEqual(see("start-go").label, "先開一趟空的", "上面說開空的，按鈕要一樣")
         pause()
         shot("東京-第三步")
         startGo()
