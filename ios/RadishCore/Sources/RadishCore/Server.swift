@@ -44,7 +44,7 @@ let SERVER_ANY_CITY: Bool = true
 /// 聊天和路線改送 v: 2：每個城市同一套提示詞，都送城市，有候選就帶，別的城市也記得下「想省一點」。
 /// 後端 radish-ai 還沒部署這一版，部署完、試過才改成 true；先改的話首爾的聊天會整句被退回。
 /// 只有測試會在執行時改它
-var SERVER_ONE_PROMPT: Bool = false
+var SERVER_ONE_PROMPT: Bool = true
 
 /* ---------- app 啟動時放進來的 ---------- */
 
