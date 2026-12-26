@@ -159,6 +159,8 @@ enum TarotTime {
     /// 插畫小動作一秒畫幾格的間隔
     static let artFrame: Double = 1.0 / 30
     static let layoutTick: Double = 0.016
+    /// 換了一頁之後多久內的點擊不算：連點兩下，第二下不會落在新的一頁上
+    static let settle: Double = 0.3
 }
 
 /// 樣張的曲線。吃 0 到 1，回走到哪；彈的那兩條會超過 1

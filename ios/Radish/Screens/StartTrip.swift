@@ -181,6 +181,8 @@ struct StartTrip: View {
     @State private var nagged: Bool = false
     /// 旅行牌開著的那一次
     @State private var travel: TravelOpen? = nil
+    /// 第一步上面那張小牌在哪，旅行牌收掉時縮過去
+    @State private var travelSpot: TravelSpot = TravelSpot()
 
     init(goSettings: @escaping () -> Void) {
         self.goSettings = goSettings
@@ -831,7 +833,7 @@ struct StartTrip: View {
         .onAppear {
             resumeCards()
         }
-        .modifier(TravelCover(open: $travel, onUsed: { store.startDraft.first = !tuned }))
+        .modifier(TravelCover(open: $travel, spot: travelSpot, onUsed: { store.startDraft.first = !tuned }))
         .onChange(of: asksTravel, initial: true) { (_: Bool, _: Bool) in
             askTravel()
         }
@@ -885,7 +887,7 @@ struct StartTrip: View {
     /// 第一步：去哪、月曆。最下面是不常用的兩顆（拿回剛剛那一趟、回原本那一趟）
     private var datesStep: some View {
         VStack(alignment: .leading, spacing: T.Space.s5) {
-            TravelRow { travel = TravelOpen(store) }
+            TravelRow(spot: travelSpot) { travel = TravelOpen(store) }
             formParts([.dates])
             extras
         }

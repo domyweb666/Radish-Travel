@@ -204,7 +204,7 @@ func serverChatInput(
     let history: [[String: Any]] = talk.suffix(8).map { (m: ChatMsg) -> [String: Any] in
         return ["r": m.r == .me ? "me" : "ai", "t": serverCut(textHidingStay(m.t, trip), SERVER_HIST_MAX)]
     }
-    var told: Settings = st
+    var told: Settings = habitHidingStay(st, trip)
     // 「以後都不排」的首爾地點，跟別的城市沒有關係，不送
     if !pack { told.learned.removeAll { (l: Learned) -> Bool in l.kind == .place } }
 
@@ -417,7 +417,7 @@ func serverPlanInput(
         slots.append(o)
     }
 
-    var told: Settings = st
+    var told: Settings = habitHidingStay(st, trip)
     // 「以後都不排」的首爾地點，跟別的城市沒有關係，不送
     if !pack { told.learned.removeAll { (l: Learned) -> Bool in l.kind == .place } }
 

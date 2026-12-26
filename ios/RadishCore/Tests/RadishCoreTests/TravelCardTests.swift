@@ -259,6 +259,35 @@ final class TravelCardTests: XCTestCase {
         XCTAssertTrue(settingsSummary(back.settings).hasPrefix("他沒填過"))
     }
 
+    func test做到一半之後又加的過敏_不會被當成取消() {
+        var d: AppState = AppState()
+        var half: TravelPicks = full()
+        half.tags = [.noBeef]
+        d.travelHalf = half
+        d.settings.allergy = ["蝦蟹", "貝類", "魚"]
+        d.settings.wish = "怕黑"
+        let shown: TravelPicks = travelPicks(d)
+        let opened: TravelPicks = travelOpening(d)
+        XCTAssertEqual(opened.tags, [.noBeef, .seafood])
+        putTravelCard(&d, opened, shown: shown)
+        XCTAssertEqual(d.settings.allergy, ["蝦蟹", "貝類", "魚"])
+        XCTAssertEqual(d.settings.avoid, ["牛肉"])
+        XCTAssertEqual(d.settings.wish, "怕黑")
+    }
+
+    func test自己打的那句寫到住處_四條路都換掉() throws {
+        var st: Settings = defaultSettings()
+        st.wish = "住在藍鯨小屋，早餐不要太遠"
+        var t: Trip = trip()
+        t.stayName = "藍鯨小屋"
+        let chat: String = try XCTUnwrap(serverChatInput("換一站", t, st, [])["habit"] as? String)
+        let plan: String = try XCTUnwrap(serverPlanInput(t, st)["habit"] as? String)
+        for text in [chat, plan, aiPrompt("換一站", t, st, []), wholePlanPrompt(t, st)] {
+            XCTAssertFalse(text.contains("藍鯨小屋"), text)
+            XCTAssertTrue(text.contains("早餐不要太遠"), text)
+        }
+    }
+
     func test舊存檔沒有這幾欄讀得回來() throws {
         let back: AppState = try JSONDecoder().decode(AppState.self, from: Data("{}".utf8))
         XCTAssertNil(back.travelAsked)

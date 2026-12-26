@@ -24,6 +24,8 @@ enum TarotSpot: Equatable {
 /// 桌面的尺寸。題目那塊、身份牌、牌扇、完成鈕的高度是畫面量了報進來的，其他照固定值算
 struct TarotLayout: Equatable {
     var size: CGSize = CGSize.zero
+    /// 桌面左上角在整個螢幕的哪裡。縮到開一趟那張小牌時換算用
+    var origin: CGPoint = CGPoint.zero
     /// 題目那一塊多高
     var head: CGFloat = TarotSize.headMin
     /// 這一題幾張牌
@@ -232,6 +234,8 @@ final class TarotActor: Identifiable {
             } catch {
                 return
             }
+            // 剛好等完才被取消的：新的一段已經接手，不能把它停掉
+            guard !Task.isCancelled else { return }
             self?.running = false
         }
     }

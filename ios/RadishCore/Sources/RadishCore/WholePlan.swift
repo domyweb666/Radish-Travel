@@ -184,7 +184,7 @@ func wholePlanPrompt(
     if !tweak.isEmpty { lines.append("- 這趟特別的地方：\(tweak)。") }
 
     /* 習慣、這趟想要的、籃子 */
-    var told: Settings = st
+    var told: Settings = habitHidingStay(st, trip)
     // 「以後都不排」的首爾地點，跟別的城市沒有關係，不送
     if !pack { told.learned.removeAll { (l: Learned) -> Bool in l.kind == .place } }
     var mid: String = "使用者的習慣：" + settingsSummary(told, pack: false) + "。"

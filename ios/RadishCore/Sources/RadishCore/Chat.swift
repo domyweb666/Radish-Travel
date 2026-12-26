@@ -1172,7 +1172,7 @@ func aiPrompt(
         return (m.r == .me ? "使用者：" : "你：") + m.t
     }
     let hist: String = textHidingStay(histLines.joined(separator: "\n"), trip)
-    var told: Settings = st
+    var told: Settings = habitHidingStay(st, trip)
     // 「以後都不排」的首爾地點，跟別的城市沒有關係，不送
     if !pack { told.learned.removeAll { (l: Learned) -> Bool in l.kind == .place } }
     let habit: String = settingsSummary(told, pack: pack, area: tripArea(trip, st))

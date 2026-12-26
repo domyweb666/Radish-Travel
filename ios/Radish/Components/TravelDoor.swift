@@ -39,16 +39,27 @@ struct TravelOpen: Identifiable {
     }
 }
 
+/// 開一趟上面那張小牌在螢幕上的位置：按「用這張開一趟」時大牌縮到這裡。不用叫畫面重算，所以不是 @Observable
+@MainActor
+final class TravelSpot {
+    var frame: CGRect? = nil
+    /// 那一列在不在畫面上。切到別的分頁、走到下一步就不在
+    var shown: Bool = false
+}
+
 /// 蓋滿整個螢幕的旅行牌。open 有值就開
 struct TravelCover: ViewModifier {
     @Environment(AppStore.self) private var store
     @Binding var open: TravelOpen?
+    /// 收掉時大牌縮到哪。nil 是照平常滑下去
+    let spot: TravelSpot?
     /// 答案存好、牌收完之後做的事
     let onUsed: () -> Void
     @State private var used: Bool = false
 
-    init(open: Binding<TravelOpen?>, onUsed: @escaping () -> Void = {}) {
+    init(open: Binding<TravelOpen?>, spot: TravelSpot? = nil, onUsed: @escaping () -> Void = {}) {
         self._open = open
+        self.spot = spot
         self.onUsed = onUsed
     }
 
@@ -57,20 +68,43 @@ struct TravelCover: ViewModifier {
             TravelCardFlow(
                 picks: now.picks, startAtCard: now.picks.done,
                 onSkip: {
+                    // 正在收的時候又點到的不算
+                    guard open != nil else { return }
                     // 改到一半不改了：已經有牌的，改到一半的那一份不留；第一次做到一半跳過的留著，點小牌接著做
                     if now.shown.done { store.keepTravelHalf(nil) }
                     store.skipTravelCard()
                     open = nil
                 },
                 onDone: { (picks: TravelPicks) in
+                    guard open != nil else { return }
                     used = true
                     store.useTravelCard(picks, shown: now.shown)
-                    open = nil
-                }
+                },
+                landing: { spot?.shown == true ? spot?.frame : nil },
+                onClose: { (quick: Bool) in close(quick) }
             )
-            .environment(\.travelKeep, { (picks: TravelPicks) in store.keepTravelHalf(picks) })
+            .environment(\.travelKeep, { (picks: TravelPicks) in
+                // 存好或離開之後，收掉的那半秒再點到的不要又存成做到一半
+                guard open != nil, !used else { return }
+                store.keepTravelHalf(picks)
+            })
             .environment(store)
             .tint(C.accent)
+            // 要縮到小牌的那一次，背景淡掉要看得到後面那一頁
+            .presentationBackground(spot == nil ? TarotInk.night : Color.clear)
+        }
+        // 每開一次都從還沒用過算起
+        .onChange(of: open?.id) { (_: UUID?, now: UUID?) in
+            if now != nil { used = false }
+        }
+    }
+
+    /// quick 是大牌已經縮到小牌的位置，直接拿掉，不要再滑下去
+    private func close(_ quick: Bool) {
+        var way: Transaction = Transaction()
+        way.disablesAnimations = quick
+        withTransaction(way) {
+            open = nil
         }
     }
 
@@ -84,9 +118,12 @@ struct TravelCover: ViewModifier {
 /// 小牌加兩行字，點了打開旅行牌。開一趟的第一步、平常的我共用
 struct TravelRow: View {
     @Environment(AppStore.self) private var store
+    /// 小牌的位置報到這裡，大牌收掉時縮過來
+    let spot: TravelSpot?
     let action: () -> Void
 
-    init(action: @escaping () -> Void) {
+    init(spot: TravelSpot? = nil, action: @escaping () -> Void) {
+        self.spot = spot
         self.action = action
     }
 
@@ -99,6 +136,9 @@ struct TravelRow: View {
             HStack(spacing: T.Space.s3) {
                 TravelMiniCard(picks: picks)
                     .frame(width: T.Size.button)
+                    .onGeometryChange(for: CGRect.self) { (g: GeometryProxy) -> CGRect in g.frame(in: .global) } action: { (box: CGRect) in
+                        spot?.frame = box
+                    }
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: T.Space.s1) {
                     DomyText(head, .headline)
@@ -119,5 +159,7 @@ struct TravelRow: View {
         .accessibilityHint("點了可以改")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("travel-row")
+        .onAppear { spot?.shown = true }
+        .onDisappear { spot?.shown = false }
     }
 }

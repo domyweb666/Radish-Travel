@@ -10,6 +10,8 @@ private let tarotTable: String = "tarot-table"
 struct TravelCardFlow: View {
     private let onSkip: () -> Void
     private let onDone: (TravelPicks) -> Void
+    private let landing: @MainActor () -> CGRect?
+    private let onClose: @MainActor (Bool) -> Void
     @State private var d: TarotDirector
     @State private var lowPower: Bool = ProcessInfo.processInfo.isLowPowerModeEnabled
     @Environment(\.travelKeep) private var keep
@@ -17,12 +19,17 @@ struct TravelCardFlow: View {
     @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase: ScenePhase
 
+    /// onDone 存答案，按下去就叫；onClose 收掉這一張，true 是不要滑下去的動畫。
+    /// landing 是開一趟那張小牌在螢幕上的位置，nil 就不縮過去
     init(
         picks: TravelPicks, startAtCard: Bool,
-        onSkip: @escaping () -> Void, onDone: @escaping (TravelPicks) -> Void
+        onSkip: @escaping () -> Void, onDone: @escaping (TravelPicks) -> Void,
+        landing: @escaping @MainActor () -> CGRect?, onClose: @escaping @MainActor (Bool) -> Void
     ) {
         self.onSkip = onSkip
         self.onDone = onDone
+        self.landing = landing
+        self.onClose = onClose
         _d = State(initialValue: TarotDirector(picks: picks, startAtCard: startAtCard))
     }
 
@@ -41,21 +48,29 @@ struct TravelCardFlow: View {
 
     var body: some View {
         ZStack {
-            TarotInk.night.ignoresSafeArea()
-            TarotSky(moving: !calm)
-                .ignoresSafeArea()
-                .accessibilityHidden(true)
-            TarotFlash(count: d.flash)
+            ZStack {
+                TarotInk.night.ignoresSafeArea()
+                TarotSky(moving: !calm)
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+                TarotFlash(count: d.flash)
+            }
+            .opacity(d.homing ? 0 : 1)
+            .animation(TarotMotion.raise, value: d.homing)
             // 鍵盤出來時桌面不跟著縮，格子和牌才不會跳
-            TarotTable(d: d, onDone: { onDone(d.picks) })
+            TarotTable(d: d, onDone: { use() })
                 .ignoresSafeArea(.keyboard, edges: .bottom)
             if d.page == .words {
                 TarotWordsPage(d: d)
             }
             TarotTopBar(d: d, onSkip: onSkip)
+                .opacity(d.homing ? 0 : 1)
+                .animation(TarotMotion.fade, value: d.homing)
         }
+        .allowsHitTesting(!d.sent)
         .environment(\.colorScheme, .dark)
-        .preferredColorScheme(.dark)
+        // 背景淡掉、看得到後面那一頁的時候就放開，狀態列跟著那一頁
+        .preferredColorScheme(d.homing ? nil : .dark)
         .onAppear {
             sync()
             d.keep = { (p: TravelPicks) in keep(p) }
@@ -71,6 +86,21 @@ struct TravelCardFlow: View {
         ) { (_: Notification) in
             lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
+    }
+
+    private func use() {
+        guard d.canUse else { return }
+        onDone(d.picks)
+        d.land(on: { landingPose() }, close: { (quick: Bool) in onClose(quick) })
+    }
+
+    /// 小牌的位置換成桌面的座標。捲到看不見的不算
+    private func landingPose() -> TarotPose? {
+        guard let box = landing(), box.width > 0 else { return nil }
+        let at: CGPoint = d.layout.origin
+        let size: CGSize = d.layout.size
+        guard box.minY >= at.y, box.maxY <= at.y + size.height else { return nil }
+        return TarotPose(x: box.midX - at.x, y: box.midY - at.y, w: box.width)
     }
 
     private func sync() {
@@ -132,8 +162,9 @@ private struct TarotTable: View {
             }
         }
         .coordinateSpace(.named(tarotTable))
-        .onGeometryChange(for: CGSize.self) { (g: GeometryProxy) -> CGSize in g.size } action: { (size: CGSize) in
-            d.layout.size = size
+        .onGeometryChange(for: CGRect.self) { (g: GeometryProxy) -> CGRect in g.frame(in: .global) } action: { (box: CGRect) in
+            d.layout.size = box.size
+            d.layout.origin = box.origin
         }
     }
 }
@@ -669,6 +700,7 @@ private struct TarotTagChip: View {
     let action: () -> Void
 
     var body: some View {
+        let still: Bool = self.still
         Button(action: action) {
             DomyText(text, .callout, weight: on ? .bold : .regular, color: on ? TarotInk.onLight : TarotInk.text)
                 .padding(.horizontal, T.Space.s4)
@@ -683,7 +715,7 @@ private struct TarotTagChip: View {
         .buttonStyle(PressStyle())
         .accessibilityAddTraits(on ? .isSelected : [])
         .keyframeAnimator(initialValue: 1.0, trigger: on) { content, v in
-            content.scaleEffect(still ? 1 : v)
+            content.scaleEffect(CGFloat(still ? 1.0 : v))
         } keyframes: { _ in
             KeyframeTrack(\.self) {
                 MoveKeyframe(0.92)
@@ -737,6 +769,8 @@ private struct TarotCardPage: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, T.Space.s3)
+        .opacity(d.homing ? 0 : 1)
+        .animation(TarotMotion.fade, value: d.homing)
     }
 
     private var rest: some View {
@@ -750,7 +784,6 @@ private struct TarotCardPage: View {
             }
             .modifier(TarotRise(on: d.late, order: 1, still: d.still))
             TarotMainButton(title: "用這張開一趟", testId: "travel-use") {
-                guard d.late else { return }
                 onDone()
             }
             .padding(.top, T.Space.s1)

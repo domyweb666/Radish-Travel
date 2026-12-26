@@ -64,6 +64,10 @@ final class TarotDirector {
     private(set) var fixing: Bool = false
     /// 身份牌正在飛回牌堆，等一下換頁
     private(set) var going: Bool = false
+    /// 按了「用這張開一趟」：答案存好了，之後點什麼都不算
+    private(set) var sent: Bool = false
+    /// 身份牌正縮到開一趟那張小牌的位置，背景跟著淡掉
+    private(set) var homing: Bool = false
     /// 不是從頭開始的（接著做、改牌）：每一頁都給離開的路
     let resumed: Bool
 
@@ -78,6 +82,8 @@ final class TarotDirector {
     @ObservationIgnored private var script: Task<Void, Never>? = nil
     @ObservationIgnored private var serial: Int = 0
     @ObservationIgnored private var away: Bool = false
+    /// 這一頁幾點開始收點擊（hush）
+    @ObservationIgnored private var openAt: TimeInterval = 0
     @ObservationIgnored private var began: Bool = false
 
     /// 手牌那幾頁不演
@@ -156,6 +162,7 @@ final class TarotDirector {
         script?.cancel()
         script = Task {
             do {
+                try Task.checkCancellation()
                 try await steps()
             } catch {
                 // 被下一段或離開畫面取消了
@@ -165,7 +172,16 @@ final class TarotDirector {
 
     private func pause(_ seconds: Double) async throws {
         try await Task.sleep(for: .seconds(seconds))
+        // 剛好睡完、還沒輪到就被取消的，sleep 不會丟錯，要自己看
+        try Task.checkCancellation()
     }
+
+    /// 剛換一頁：先不收點擊。減少動態、大字級是直接換畫面，連點的第二下會點到下一頁同一個位置的東西
+    private func hush() {
+        openAt = tarotNow() + TarotTime.settle
+    }
+
+    private var awake: Bool { return tarotNow() >= openAt }
 
     private func nextId() -> Int {
         serial += 1
@@ -219,6 +235,7 @@ final class TarotDirector {
         layout.raised = false
         layout.hand = options.count
         page = .ask(i)
+        hush()
         // 還在往牌堆收的留著收完，其他的換掉
         cards = cards.filter { (a: TarotActor) -> Bool in a.leaving && a.running }
         let flat: Bool = self.flat
@@ -265,7 +282,7 @@ final class TarotDirector {
 
     /// 留一張。同一手只認第一下
     func choose(_ a: TarotActor) {
-        guard case .ask(let i) = page, chosen == nil, !a.leaving, let o = a.option else { return }
+        guard case .ask(let i) = page, awake, chosen == nil, !a.leaving, let o = a.option else { return }
         chosen = a.id
         TarotBook.choose(o, &picks)
         keep(picks)
@@ -377,6 +394,8 @@ final class TarotDirector {
             takeBack(j)
             TarotBook.clear(TarotBook.question(j), &picks)
         }
+        // 收回的也要存：不然這時 app 被關掉，再開會跳過剛退回來的那一題
+        keep(picks)
         guard i >= 0 else {
             cards = []
             openFan(fromDeck: true)
@@ -394,11 +413,13 @@ final class TarotDirector {
         bigShown = false
         laid = TarotBook.laid(picks)
         page = .words
+        hush()
         layout.raised = true
         UIAccessibility.post(notification: .layoutChanged, argument: nil)
     }
 
     func toggle(_ tag: TravelTag) {
+        guard awake else { return }
         if picks.tags.contains(tag) {
             picks.tags.remove(tag)
         } else {
@@ -418,7 +439,7 @@ final class TarotDirector {
 
     /// 完成：五張從格子升起、繞圈收攏、亮一下、翻面，小圖一個一個蓋上去
     func finish() {
-        guard page == .words, picks.done else { return }
+        guard page == .words, awake, picks.done else { return }
         keep(picks)
         guard !still else {
             restCard()
@@ -462,7 +483,7 @@ final class TarotDirector {
 
     /// 合成演到一半點一下：直接到最後
     func skipToEnd() {
-        guard merging else { return }
+        guard merging, awake else { return }
         let opened: Bool = big.front
         restCard()
         if !opened { Haptic.notify(.success) }
@@ -479,6 +500,7 @@ final class TarotDirector {
         titled = false
         late = false
         page = .card
+        hush()
     }
 
     /// 身份牌那頁，全部到位、不演
@@ -494,6 +516,7 @@ final class TarotDirector {
         titled = true
         late = true
         page = .card
+        hush()
         UIAccessibility.post(notification: .layoutChanged, argument: nil)
     }
 
@@ -527,7 +550,7 @@ final class TarotDirector {
 
     /// 點一個換一張：身份牌蓋回去、飛回牌堆，再發那一題
     func change(_ q: TravelQ) {
-        guard page == .card, !merging, !going, let i = TravelQ.allCases.firstIndex(of: q) else { return }
+        guard page == .card, awake, !sent, !merging, !going, let i = TravelQ.allCases.firstIndex(of: q) else { return }
         cut()
         guard !flat else {
             fixing = true
@@ -550,6 +573,39 @@ final class TarotDirector {
             fixing = true
             laid = TarotBook.laid(picks)
             ask(i)
+        }
+    }
+
+    // MARK: 收掉
+
+    /// 「用這張開一趟」現在按得下去嗎
+    var canUse: Bool { return page == .card && late && !sent && awake }
+
+    /// 答案存好之後收掉：身份牌縮到開一趟上面那張小牌的位置、背景淡掉，再關。
+    /// place 每次問都是現在的位置，nil 是沒有那張小牌或看不到，那就照平常滑下去。close 給 true 是已經縮到位
+    func land(on place: @escaping @MainActor () -> TarotPose?, close: @escaping @MainActor (Bool) -> Void) {
+        sent = true
+        guard !flat, layout.big != nil, place() != nil else {
+            close(false)
+            return
+        }
+        play { [self] in
+            // 答案剛存，等小牌那一列照新的字排好
+            try await pause(TarotTime.layoutTick * 3)
+            guard let home = place() else {
+                close(false)
+                return
+            }
+            let now: TimeInterval = tarotNow()
+            let from: TarotPose = big.pose(now, layout)
+            // 換好一張剛飛回來、還沒翻開就按了
+            if !big.front { big.open(TarotTime.quickFlip, at: now) }
+            let run: TarotRun = TarotRun(start: now, seconds: TarotTime.toDeck, ease: .inOut)
+            big.go(TarotFly(run: run, from: .at(from), to: .at(home), lift: 40, turn: -8))
+            homing = true
+            late = false
+            try await pause(TarotTime.toDeck)
+            close(true)
         }
     }
 

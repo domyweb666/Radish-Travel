@@ -240,7 +240,12 @@ func needsTravelCard(_ d: AppState) -> Bool {
 
 /// 牌打開時放什麼：做到一半的接著做，沒有就是現在這一套
 func travelOpening(_ d: AppState) -> TravelPicks {
-    return d.travelHalf ?? travelPicks(d)
+    let now: TravelPicks = travelPicks(d)
+    guard var half = d.travelHalf else { return now }
+    // 做到一半離開之後，可能又去平常的我加了過敏、不吃的或寫了一句。那些要一起點著，不然存的時候會被當成他取消了
+    half.tags.formUnion(now.tags)
+    if half.said.isEmpty { half.said = now.said }
+    return half
 }
 
 /// 按了「用這張開一趟」：先換到跟誰去的那一套，再把答案寫進去。shown 是牌打開時、照平常的我算的樣子（travelPicks），

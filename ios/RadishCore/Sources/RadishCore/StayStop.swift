@@ -149,6 +149,14 @@ func tripHidingStay(_ trip: Trip, _ base: Settings) -> Trip {
     return t
 }
 
+/// 平常的我裡自己打的字（旅行牌最後那一句、其他想做的）也可能寫到住哪一家。送給 AI 之前換掉
+func habitHidingStay(_ st: Settings, _ trip: Trip) -> Settings {
+    var out: Settings = st
+    out.wish = textHidingStay(st.wish, trip)
+    out.tags = st.tags.map { (x: String) -> String in textHidingStay(x, trip) }
+    return out
+}
+
 /// 一段要送給 AI 的字（對話、使用者講的那句）裡的住宿名稱和地址換成「住的地方」。
 /// 只有地名或「飯店」這種字的不換，不然「推薦飯店」會變樣
 func textHidingStay(_ text: String, _ trip: Trip) -> String {
