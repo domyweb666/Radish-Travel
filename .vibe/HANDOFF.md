@@ -6,17 +6,17 @@
 
 **產品核心**：先填好自己的需求，之後每趟只講去哪、幾天、住哪，AI 照需求排。別以首爾為中心。
 
-### 先做：收這三輪
+### 先做：收還在跑的三輪
 抓結果 `bash .claude/tmp/shots/ghget.sh <run id>`（下載斷線就再跑一次）。
 - 51947776190（05d9511）：只有 TravelCard。驗旅行牌命名和「開始按不到」的修正。過了把 test10、test11 的截圖傳給多米，看鉛筆位置、開鍵盤時牌的大小、12 個字在小牌上會不會太小。
-- 51944843601（fab92c8）：東京 B 組，StopMenu、SwapCards、SceneStop、StopQC。
+- ✅ 51944843601（fab92c8）：東京 B 組，StopMenu、SwapCards、SceneStop、StopQC，43 條全過；StopQC 02 重試才過（找不到提示條）。113 張截圖下載好了，**還沒看**。
+- 51955787375（312e4e8）：TripAllDays、DayAsk、FormQC、FirstOpen、SceneAsk，剛派出，第一次編譯那六個畫面提交。
 - 51954505855（05d9511）：東京 C 組，TodayPage、SceneToday、TryCard、NearbyAsk、RainAsk、SceneHints、Entry。
-- 4fa5e2d 到 c1f04c9 六個畫面提交還沒編譯過，下一輪派出去才知道。
 
 ### 再做：用最新程式跑剩下的
 一次最多兩組，用預設的 macos-26-intel。A 組 49 條跑了 138 分鐘就撞 180 分鐘上限，**每組比計畫再拆小**。分組底稿在 `.claude/tmp/stage8/計畫.md` 第 6 節。
-- 還沒跑過東京版：WholePlan、SceneAsk、FormQC、FirstOpen｜TripSettings、Feel、SceneStart｜SceneStopOnePage、ScenePicture、PrepHome、JourneyPrep、SceneCheck、ScenePaste、SceneShare、SceneLink、SceneBackup、Errands、AddStop｜StartSteps、AnyCity｜Pass、Scene、Flow、UpdateNotice。
-- 要重跑：TripAllDays（test04 改過，加了斷言）、DayAsk、TodayPage（加了斷言）、SceneTrip、SceneMove、DaySheet。
+- 還沒跑過東京版：WholePlan｜TripSettings、Feel、SceneStart｜SceneStopOnePage、ScenePicture、PrepHome、JourneyPrep、SceneCheck、ScenePaste、SceneShare、SceneLink、SceneBackup、Errands、AddStop｜StartSteps、AnyCity｜Pass、Scene、Flow、UpdateNotice。
+- 要重跑：TodayPage（加了斷言）、SceneTrip、SceneMove、DaySheet。
 - 紅了先分是測試寫法還是 app。換東京之前的對照：51917645149（46 條）、51932613249（38 條）、51922352075（18 條）、51902330238（35／36，紅的已修）全過。
 - 特別留意：SceneAsk 11、15，WholePlan 10，SceneToday 50，SceneStop 02、60，ScenePicture 96，TripAllDays 05。
 - 已知偶發：模擬器整個卡住（StartSteps 03、SceneTrip 43、AnyCity 09）。再停在點「我」，要對 Radish 程序跑 `sample` 才知道是不是 app。
