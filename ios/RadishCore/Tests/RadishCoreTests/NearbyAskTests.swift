@@ -84,7 +84,8 @@ final class NearbyAskTests: XCTestCase {
         let x: Found = try XCTUnwrap(d.trip.flatMap { (t: Trip) -> Found? in allItems(t).first })
         d.trip?.slots[x.si].items[x.ii].mine = nil
         d.trip?.slots[x.si].items[x.ii].ai = true
-        XCTAssertTrue(try sent(d).msg.contains("[s1] 這一站（大概在緯度 35.715、經度 139.797）附近"), try sent(d).msg)
+        let msg: String = try sent(d).msg
+        XCTAssertTrue(msg.contains("[s1] 這一站（大概在緯度 35.715、經度 139.797）附近"), msg)
     }
 
     func test住的地方只送大概在哪一帶() throws {
