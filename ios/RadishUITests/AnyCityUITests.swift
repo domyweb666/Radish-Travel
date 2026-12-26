@@ -271,7 +271,7 @@ final class AnyCityUITests: SceneUITestCase {
         tapId("day-tab-2")
         see("day-head-2")
         scan("這趟", drags: 2)
-        XCTAssertFalse(isThere("day-nearby-2"), "東京沒有附近還有什麼")
+        see("day-nearby-2")
         toTop()
         tapId("day-tab-all")
         see("all-day-1")
@@ -380,7 +380,7 @@ final class AnyCityUITests: SceneUITestCase {
         XCTAssertTrue(hasStop("淺草寺", 10), "東京第 2 天沒看到淺草寺")
         XCTAssertFalse(isThere("stop-row-p28"), "首爾的站跑到東京")
         XCTAssertFalse(isThere("stop-row-p29"), "首爾的站跑到東京")
-        XCTAssertFalse(isThere("day-nearby-2"), "東京沒有附近還有什麼")
+        see("day-nearby-2")
         noSeoul("這趟")
     }
 

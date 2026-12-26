@@ -387,7 +387,7 @@ struct TripScreen: View {
     private func dayBlock(_ trip: Trip, _ d: Int) -> some View {
         let canAdd: Bool = canEditDay(d) && !dayOnRoad(trip, d)
         // 今天的附近在今日分頁的下一站卡下面，這裡只放別天的
-        let canNear: Bool = canEditDay(d) && d != today && trip.hasPack
+        let canNear: Bool = canEditDay(d) && d != today
         // 換一版剛按下去、清單還沒翻過去的那一下，這裡還是上一版
         let seen: Trip = flip.shown(trip, d)
         // 這天現在一樣都調整不了（已經回來、過去的天、整天在路上又沒別的可以動）就不放那顆

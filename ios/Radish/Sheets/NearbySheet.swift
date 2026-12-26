@@ -2,8 +2,11 @@
 // 「排進來」排進這一天（store.act(undoable: true)，可以復原）：能排的時段不只一個時是選單，自己挑上午、下午、晚上
 // （RadishCore/PlanEdits.swift 的 nearbyParts）；只有一個就是一顆；不能排時停用、字寫原因。「看那站」推進一站、「再看三個」、
 // 「跟 AI 講條件」到問 AI 分頁。距離和怎麼去都是手機估的，規則在 Plan.swift 的 nearbyRanked、nearbyWay。
+// 2026-12-26 起每個城市都有：下面一塊請 AI 找三個，按了才送（App/AppStore+NearbyAsk.swift、RadishCore/NearbyAsk.swift）。
+// 有資料包的（首爾）上面照舊先列手機算的，叫不到 AI 也看得到；別的城市叫不到就講原因，附自己加一站。
 // iOS 版才有，mobile/ 沒有對應的 TS（Expo 版的順路可去只有名字，見 Plan.swift 的 nearbyPool）。
 import SwiftUI
+import UIKit
 
 struct NearbySheet: View {
     let day: Int
@@ -12,21 +15,55 @@ struct NearbySheet: View {
     @Environment(Nav.self) private var nav
     /// 第幾組三個。關掉再打開從頭開始（被打斷不還原）
     @State private var page: Int = 0
+    /// 挑了 AI 找的一個、正在排進去：照按之前的這趟畫到半頁收完，起點才不會突然換掉
+    @State private var frozen: Trip? = nil
 
     init(day: Int) {
         self.day = day
     }
 
     var body: some View {
+        let trip: Trip? = frozen ?? store.s.trip
+        let key: String = store.nearbyKey(trip, day)
+        let run: AskRun = store.askRun(key)
         SheetScaffold("附近還有什麼", onClose: { sheets.close() }) {
-            if let trip = store.s.trip {
-                content(trip)
+            if let trip {
+                if case .consent(let dest, let moved) = run.stage {
+                    AskConsentBlock(
+                        key: key, dest: dest, moved: moved,
+                        what: "從哪一站找附近的。自己加的站只送站名，住的地方只送大概在哪一帶", prefix: "nearby-ai"
+                    ) {
+                        store.nearbyAsk(day)
+                    }
+                } else {
+                    content(trip, run, key)
+                }
             } else {
                 DomyText("現在沒有這趟。", .body, tone: .secondary)
             }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        // 沒按同意就滑掉：當成先不要
+        .onDisappear { store.askDecline(key) }
+        .onChange(of: run.stage) { (old: AskStage, now: AskStage) in
+            announce(old, now, key)
+        }
+    }
+
+    /// 找好了、沒找到，用聽的也要知道
+    private func announce(_ old: AskStage, _ now: AskStage, _ key: String) {
+        guard case .waiting = old else { return }
+        var text: String = "找好了"
+        switch now {
+        case .empty: text = NEARBY_ASK_NONE
+        case .failed: text = "AI 沒有回好，這趟沒有動。"
+        case .changed: text = ASK_CHANGED
+        case .idle, .consent, .waiting: break
+        }
+        // 回到 idle 但沒有候選、或句數用完：不是找好了
+        if now == AskStage.idle && (store.askRun(key).ideas.isEmpty || store.talkHold == TalkHold.quota) { return }
+        UIAccessibility.post(notification: .announcement, argument: text)
     }
 
     /// 旅途中的現在；出發前、回來後是 nil
@@ -42,27 +79,111 @@ struct NearbySheet: View {
     }
 
     @ViewBuilder
-    private func content(_ trip: Trip) -> some View {
+    private func content(_ trip: Trip, _ run: AskRun, _ key: String) -> some View {
         // 地鐵班表在背景讀好了要重畫
         let _: Bool = store.subwayReady
         let origin: NearbyOrigin = nearbyOrigin(trip, store.s.settings, day)
-        let ranked: [NearbyPick] = nearbyRanked(trip, store.s.settings, day)
         let part: Part? = nearbyPart(trip, day, origin, now)
+        DomyText(
+            trip.hasPack ? originLine(trip, origin) : nearbyAskOrigin(trip, day, origin), .footnote, tone: .secondary
+        )
+        .accessibilityIdentifier("nearby-origin")
         if trip.hasPack {
-            DomyText(originLine(trip, origin), .footnote, tone: .secondary)
-                .accessibilityIdentifier("nearby-origin")
+            phonePicks(trip, origin, part)
         }
-        if !trip.hasPack {
-            // 入口都收起來了。半頁開著時換到別的城市那一趟才會看到
-            DomyText("\(NO_PACK_TEXT)。", .body, tone: .secondary)
-        } else if !origin.known {
+        aiBlock(trip, run, key, origin, part)
+    }
+
+    /// 手機算的那幾個，有資料包的城市才有
+    @ViewBuilder
+    private func phonePicks(_ trip: Trip, _ origin: NearbyOrigin, _ part: Part?) -> some View {
+        let ranked: [NearbyPick] = nearbyRanked(trip, store.s.settings, day)
+        if !origin.known {
             unknownState(origin)
         } else if ranked.isEmpty {
             emptyState
         } else {
             picks(trip, nearbyPage(ranked, page), origin, part != nil)
             moreRow(ranked.count)
-            DomyText("手機算的，距離和星星都是估的。", .footnote, tone: .secondary)
+            DomyText("手機算的，沒有問 AI。距離和星星都是估的。", .footnote, tone: .secondary)
+                .accessibilityIdentifier("nearby-phone")
+        }
+    }
+
+    /* ---------- 請 AI 找三個 ---------- */
+
+    @ViewBuilder
+    private func aiBlock(
+        _ trip: Trip, _ run: AskRun, _ key: String, _ origin: NearbyOrigin, _ part: Part?
+    ) -> some View {
+        let ideas: [SwapIdea] = nearbyShown(run.ideas, trip, origin, part)
+        if part == nil {
+            // 排不進去還去問，會白用一句
+            DomyText(addTitle(trip, nil, false), .subheadline, tone: .secondary)
+                .accessibilityIdentifier("nearby-ai-full")
+        } else {
+            if !ideas.isEmpty {
+                ideaCards(trip, ideas, run, origin, part)
+            }
+            if let note = run.note {
+                DomyText(note, .subheadline)
+                    .accessibilityIdentifier("nearby-ai-note")
+            }
+            if case .waiting(let since) = run.stage {
+                AskWaitCard(since: since, prefix: "nearby-ai")
+            } else {
+                AskStatusCard(
+                    stage: run.stage, none: NEARBY_ASK_NONE, failed: "AI 沒有回好，這趟沒有動。", prefix: "nearby-ai")
+                AskGoBlock(
+                    key: key, trip: trip, title: "請 AI 找三個", again: "都不要，再找三個", has: !ideas.isEmpty,
+                    prefix: "nearby-ai", onOwn: trip.hasPack ? nil : { () -> Void in sheets.open(.add(day: day, part: nil)) }
+                ) {
+                    store.nearbyAsk(day)
+                }
+            }
+        }
+    }
+
+    private func ideaCards(
+        _ trip: Trip, _ ideas: [SwapIdea], _ run: AskRun, _ origin: NearbyOrigin, _ dayPart: Part?
+    ) -> some View {
+        var busy: Bool = run.taking != nil
+        if case .waiting = run.stage { busy = true }
+        return VStack(alignment: .leading, spacing: T.Space.s2) {
+            DomyText("AI 找的", .title3)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(Array(ideas.enumerated()), id: \.element.id) { i, idea in
+                let place: Place? = idea.packId.flatMap { (id: String) -> Place? in placeOf(id, trip) }
+                let part: Part? = nearbyPart(trip, day, origin, now, place: place)
+                NearbyIdeaCard(
+                    idea: idea, about: idea.packId == nil ? idea.place.tip : askPackLine(idea, trip),
+                    late: nearbyLate(idea, dayPart), index: i, taking: run.taking == idea.id, busy: busy,
+                    addTitle: addTitle(trip, part, true), canAdd: part != nil, menuTitle: "排進\(dayWord)",
+                    parts: nearbyParts(trip, day, now, place: place),
+                    onAdd: { (chosen: Part?) -> Void in
+                        if let to = chosen ?? part { take(trip, idea, to) }
+                    })
+            }
+            DomyText(
+                "標「未核對」的，app 沒有查證過。去之前自己查一下有沒有開。排進去可以復原。", .footnote, tone: .secondary)
+            if let warn = nearbyAllergyText(ideas, store.s.settings) {
+                DomyText(warn, .footnote, tone: .destructive)
+                    .accessibilityIdentifier("nearby-ai-allergy")
+            }
+        }
+    }
+
+    private func take(_ trip: Trip, _ idea: SwapIdea, _ part: Part) {
+        let app: AppStore = store
+        let d0: Int = day
+        frozen = trip
+        Task { @MainActor in
+            if await app.nearbyTake(d0, idea, part) {
+                // 查地圖的時候半頁可能已經關掉、開了別張，只收自己這一張
+                if sheets.req == SheetReq.nearby(day: d0) { sheets.close() }
+            } else {
+                frozen = nil
+            }
         }
     }
 
@@ -248,27 +369,98 @@ private struct NearbyCard: View {
         }
     }
 
-    /// 能排的時段不只一個：選單；不然照舊一顆（不能排時停用，字寫原因）
-    @ViewBuilder
     private var addControl: some View {
+        NearbyAddControl(
+            id: "nearby-add-\(index)", title: addTitle, canAdd: canAdd, menuTitle: menuTitle, parts: parts, onAdd: onAdd)
+    }
+
+    private func openButton(_ wide: Bool) -> some View {
+        DomyButton("看那站", variant: .plain, size: .compact, fullWidth: wide, action: onOpen)
+            .accessibilityIdentifier("nearby-open-\(index)")
+    }
+}
+
+/// AI 找的一個：名字、當地名稱、一句話、多遠、核對到哪裡，下面是排進來
+private struct NearbyIdeaCard: View {
+    let idea: SwapIdea
+    let about: String?
+    /// 晚上可能沒開
+    let late: Bool
+    let index: Int
+    /// 正在查地圖、要排進去的是這一個
+    let taking: Bool
+    /// 正在找、或正在排別的一個：先不能按
+    let busy: Bool
+    let addTitle: String
+    let canAdd: Bool
+    let menuTitle: String
+    let parts: [Part]
+    let onAdd: (Part?) -> Void
+
+    private var line: String {
+        var out: [String] = [nearbyAwayText(idea.away)]
+        if late { out.append("晚上可能沒開") }
+        out.append(nearbyIdeaTag(idea))
+        return out.joined(separator: "・")
+    }
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: T.Space.s1) {
+                DomyText(nameGlued(idea.place.n), .headline)
+                    .accessibilityLabel(idea.place.n)
+                if let kr = idea.place.kr, !kr.isEmpty, kr != idea.place.n {
+                    DomyText(kr, .footnote, tone: .secondary)
+                }
+                if let about, !about.isEmpty {
+                    DomyText(about, .subheadline)
+                }
+                DomyText(line, .footnote, tone: .secondary)
+                    .accessibilityIdentifier("nearby-idea-line-\(index)")
+            }
+            NearbyAddControl(
+                id: "nearby-idea-add-\(index)", title: buttonTitle, canAdd: canAdd && !busy, menuTitle: menuTitle,
+                parts: parts, onAdd: onAdd)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("nearby-idea-\(index)")
+    }
+
+    private var buttonTitle: String {
+        if taking { return "在地圖上查一下…" }
+        return busy && parts.count > 1 ? menuTitle : addTitle
+    }
+}
+
+/// 排進來那一顆，手機算的和 AI 找的共用。能排的時段不只一個：選單；不然一顆（不能排時停用，字寫原因）
+private struct NearbyAddControl: View {
+    let id: String
+    let title: String
+    let canAdd: Bool
+    let menuTitle: String
+    let parts: [Part]
+    /// nil 是照預設的那個時段
+    let onAdd: (Part?) -> Void
+
+    var body: some View {
         if canAdd && parts.count > 1 {
-            addMenu
+            menu
         } else {
-            DomyButton(addTitle, variant: .secondary, size: .compact, disabled: !canAdd, fullWidth: true) {
+            DomyButton(title, variant: .secondary, size: .compact, disabled: !canAdd, fullWidth: true) {
                 onAdd(nil)
             }
-            .accessibilityIdentifier("nearby-add-\(index)")
+            .accessibilityIdentifier(id)
         }
     }
 
     /// 樣子照次要的小按鈕（DomyButton 的 secondary、compact），點了列出能排的時段
-    private var addMenu: some View {
+    private var menu: some View {
         Menu {
             ForEach(parts, id: \.self) { (p: Part) in
                 Button(PART[need: p]) {
                     onAdd(p)
                 }
-                .accessibilityIdentifier("nearby-add-\(index)-\(p.rawValue)")
+                .accessibilityIdentifier("\(id)-\(p.rawValue)")
             }
         } label: {
             HStack(spacing: T.Space.s1) {
@@ -290,11 +482,6 @@ private struct NearbyCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(menuTitle)，選上午、下午或晚上")
-        .accessibilityIdentifier("nearby-add-\(index)")
-    }
-
-    private func openButton(_ wide: Bool) -> some View {
-        DomyButton("看那站", variant: .plain, size: .compact, fullWidth: wide, action: onOpen)
-            .accessibilityIdentifier("nearby-open-\(index)")
+        .accessibilityIdentifier(id)
     }
 }

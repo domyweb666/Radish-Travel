@@ -339,14 +339,14 @@ final class TodayPageUITests: SceneUITestCase {
         shot("下一站-訂好了和時間")
     }
 
-    /// 東京：附近算不出來，沒有那一顆，記一筆自己佔整排；改這一站有換一個
-    func test16東京_旅途中沒有附近() {
+    /// 東京：附近還有什麼跟首爾一樣在，跟記一筆並排（打開之後在 NearbyAskUITests）；改這一站有換一個
+    func test16東京_旅途中也有附近() {
         openScene("tokyo-day")
         openTab("today")
         let spend: XCUIElement = bring("next-spend")
-        XCTAssertFalse(isThere("next-nearby"), "東京沒有附近還有什麼")
-        if placed(spend.frame) {
-            XCTAssertGreaterThan(spend.frame.width, app.frame.width * 0.6, "只剩記一筆一顆，要佔整排")
+        let nearby: XCUIElement = see("next-nearby")
+        if placed(spend.frame) && placed(nearby.frame) {
+            XCTAssertEqual(spend.frame.minY, nearby.frame.minY, accuracy: 2, "記一筆和附近還有什麼沒有並排")
         }
         pause()
         shot("東京-旅途中")
