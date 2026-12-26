@@ -224,11 +224,16 @@ final class DaySheetUITests: SceneUITestCase {
         tapId("trip-shuffle", inSheet: true)
         daySheetGone()
         // 會拿掉站就先列出來；剛好只移位置的版本不會問
+        var said: String = "站，條件一樣"
         if has("replan-go", 8) {
+            // 標題講拿掉幾站、換上幾站，換完的提示條要是同一組數字
+            let title: XCUIElement = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "拿掉 ")).firstMatch
+            XCTAssertTrue(title.waitForExistence(timeout: 5), "標題沒有講拿掉幾站")
+            said = title.label + "，條件一樣"
             shot("整趟換一版-先列出來")
             tapId("replan-go", inSheet: true)
         }
-        seeSaid("站，條件一樣")
+        seeSaid(said)
         pause(2)
         shot("整趟換一版")
         undoToStart("整趟換一版")

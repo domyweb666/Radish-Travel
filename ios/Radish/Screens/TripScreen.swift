@@ -124,7 +124,7 @@ struct TripScreen: View {
         }
         .sheet(item: $asking, onDismiss: { confirmed() }) { (plan: WholeReplan) in
             ReplanConfirmSheet(
-                title: "重排會換掉 \(plan.gone.count) 站", gone: plan.gone, showsDay: true,
+                title: replanCountText(gone: plan.gone.count, fresh: plan.fresh.count), gone: plan.gone, showsDay: true,
                 note: "這幾站會從這趟拿掉，不會放進下次再來。換了可以復原。",
                 close: { asking = nil }
             ) {

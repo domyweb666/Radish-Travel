@@ -115,16 +115,19 @@ final class TripMarksTests: XCTestCase {
         XCTAssertTrue(both.shouldFlash(2))
     }
 
-    func test換一版講的站數跟標記一樣() throws {
+    func test換一版講的站數_跟行程對得起來() throws {
         var d: AppState = AppState()
         d.settings = defaultSettings()
         d.trip = trip()
+        let start: AppState = d
         let before: Trip = try XCTUnwrap(d.trip)
         let said: String? = reshuffleCurrent(&d)
         let after: Trip = try XCTUnwrap(d.trip)
+        let gone: Int = replanGone(start, d).count
         let swapped: Int = stopMarks(before, after).values.filter { (m: StopMark) -> Bool in m == .swapped }.count
         if swapped > 0 {
-            XCTAssertEqual(said, "換了 \(swapped) 站，條件一樣。")
+            XCTAssertEqual(said, replanCountText(gone: gone, fresh: swapped) + "，條件一樣。")
+            XCTAssertEqual(allItems(before).count - gone + swapped, allItems(after).count)
         } else {
             XCTAssertEqual(said, "移了 \(stopMarks(before, after).count) 站，條件一樣。")
         }

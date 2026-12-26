@@ -234,10 +234,11 @@ let NO_OTHER_PLAN: String = "這個條件排不出別的版本。"
 /// 剛排好那張卡的「換一版」：同樣的條件洗牌重排一版（replanTrip 的 shuffle）。可以復原。
 /// 條件照這趟自己的（tripOwnSettings）：在「我」換去看別種旅行的那一套，這趟也不會照那一套重排。
 /// 有去過的站就不動，回講清楚的那一句。洗不出別的版本，行程也不動。
-/// 回的話講得出結果：換了幾站；只有換時段的就講移了幾站
+/// 回的話講得出結果：拿掉幾站、換上幾站（跟確認那張同一套數法）；只有換時段的就講移了幾站
 func reshuffleCurrent(_ d: inout AppState) -> String? {
     guard let old = d.trip else { return nil }
     if tripVisited(old) { return NO_REGEN_VISITED }
+    let before: AppState = d
     let st: Settings = tripOwnSettings(d)
     let visited: [String: Int] = visitedOf(d.baskets)
     // 這趟就是現在這一種：新的一版已經照現在的平常的我排了，「設定改過、還沒套到這趟」不用再掛著。
@@ -250,9 +251,8 @@ func reshuffleCurrent(_ d: inout AppState) -> String? {
         let marks: [String: StopMark] = stopMarks(old, next)
         if marks.isEmpty { continue }
         let after: ReplanSaid = settleReplan(&d, old, next)
-        let swapped: Int = marks.values.filter { (m: StopMark) -> Bool in m == .swapped }.count
-        let said: String = swapped > 0 ? "換了 \(swapped) 站，條件一樣。" : "移了 \(marks.count) 站，條件一樣。"
-        return said + after.lost
+        let count: String = replanCountText(gone: replanGone(before, d).count, fresh: replanAdded(before, d).count)
+        return (count.isEmpty ? "移了 \(marks.count) 站" : count) + "，條件一樣。" + after.lost
     }
     return NO_OTHER_PLAN
 }
@@ -265,6 +265,8 @@ struct WholeReplan: Identifiable {
     let said: String?
     /// 會從這趟拿掉的站（replanGone）。空的就不用先問
     let gone: [Found]
+    /// 換上的站（replanAdded）
+    let fresh: [Found]
     /// 換一版（reshuffleCurrent）是 true，照新的設定重排（replanCurrent）是 false
     let shuffled: Bool
 }
@@ -273,7 +275,8 @@ struct WholeReplan: Identifiable {
 func wholeReplan(_ d: AppState, shuffled: Bool) -> WholeReplan {
     var made: AppState = d
     let said: String? = shuffled ? reshuffleCurrent(&made) : replanCurrent(&made)
-    return WholeReplan(from: d, made: made, said: said, gone: replanGone(d, made), shuffled: shuffled)
+    return WholeReplan(
+        from: d, made: made, said: said, gone: replanGone(d, made), fresh: replanAdded(d, made), shuffled: shuffled)
 }
 
 /// 列出來之後行程、下次再來、勾都沒變：那一份還能換上去

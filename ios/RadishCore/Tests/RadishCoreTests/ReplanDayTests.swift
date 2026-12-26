@@ -493,6 +493,29 @@ final class ReplanDayTests: XCTestCase {
         }
     }
 
+    func test拿掉和換上分開寫_是零的不寫() {
+        XCTAssertEqual(replanCountText(gone: 11, fresh: 12), "拿掉 11 站、換上 12 站")
+        XCTAssertEqual(replanCountText(gone: 2, fresh: 0), "拿掉 2 站")
+        XCTAssertEqual(replanCountText(gone: 0, fresh: 3), "換上 3 站")
+        XCTAssertEqual(replanCountText(gone: 0, fresh: 0), "")
+    }
+
+    /// 先列出來的標題和換完那一句同一組數字，也跟前後的站數對得起來
+    func test整趟換一版_前後講的站數一樣() throws {
+        let start: AppState = state()
+        let old: Trip = try XCTUnwrap(start.trip)
+        for _ in 0..<8 {
+            let plan: WholeReplan = wholeReplan(start, shuffled: true)
+            let next: Trip = try XCTUnwrap(plan.made.trip)
+            let title: String = replanCountText(gone: plan.gone.count, fresh: plan.fresh.count)
+            if !title.isEmpty {
+                XCTAssertTrue((plan.said ?? "").hasPrefix(title + "，條件一樣。"), "\(title)／\(plan.said ?? "")")
+            }
+            let kept: Int = plan.made.seeds.count - start.seeds.count
+            XCTAssertEqual(allItems(old).count - plan.gone.count - kept + plan.fresh.count, allItems(next).count)
+        }
+    }
+
     func test整趟換一版_換上去的就是列的那一份() throws {
         let start: AppState = state()
         let old: Trip = try XCTUnwrap(start.trip)

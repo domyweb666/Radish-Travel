@@ -504,6 +504,22 @@ func replanGone(_ before: AppState, _ after: AppState) -> [Found] {
     }
 }
 
+/// 重排之後這趟多出來的站，照行程順序。跟 replanGone 對著算：本來就有同名地方的不算換上，
+/// 所以（原本的站數 − 拿掉 − 收進下次再來 ＋ 換上）就是新的站數
+func replanAdded(_ before: AppState, _ after: AppState) -> [Found] {
+    guard let old = before.trip, let next = after.trip else { return [] }
+    let names: Set<String> = Set<String>(allItems(old).map { (x: Found) -> String in x.it.n })
+    return replanFresh(old, next).filter { (x: Found) -> Bool in !names.contains(x.it.n) }
+}
+
+/// 「拿掉 11 站、換上 12 站」。整趟重排確認那張的標題和換完的提示條共用；是 0 的那一半不寫
+func replanCountText(gone: Int, fresh: Int) -> String {
+    var bits: [String] = []
+    if gone > 0 { bits.append("拿掉 \(gone) 站") }
+    if fresh > 0 { bits.append("換上 \(fresh) 站") }
+    return bits.joined(separator: "、")
+}
+
 /// 列出來之後、按確定之前，行程、勾、現在的時段都沒變：那一版還能用
 func replanStill(_ d: AppState, _ ready: ReplanReady, _ now: TripNow?) -> Bool {
     return d.trip == ready.before && d.checks == ready.checks
