@@ -58,6 +58,8 @@ enum SheetReq: Identifiable, Hashable {
     case bookTime(id: String)
     /// 調整這天（Sheets/DaySheet.swift）：這趟每天標題右邊那顆打開。day 是要調整的那一天
     case daySheet(day: Int)
+    /// 排順序（Sheets/OrderDaySheet.swift）：從調整這天進來，一天的站一次排好
+    case orderDay(day: Int)
 
     var id: String {
         switch self {
@@ -76,6 +78,7 @@ enum SheetReq: Identifiable, Hashable {
         case .stopDrop(let id): return "stop-drop-\(id)"
         case .bookTime(let id): return "book-time-\(id)"
         case .daySheet(let day): return "day-sheet-\(day)"
+        case .orderDay(let day): return "order-day-\(day)"
         }
     }
 }
@@ -139,6 +142,8 @@ struct SheetRouter: View {
             BookTimeSheet(id: id)
         case .daySheet(let day):
             DaySheet(day: day)
+        case .orderDay(let day):
+            OrderDaySheet(day: day)
         }
     }
 }

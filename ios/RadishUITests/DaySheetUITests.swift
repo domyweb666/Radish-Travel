@@ -1,6 +1,7 @@
 import XCTest
 
 /// 調整這天半頁（介面重新規劃片 3，2026-12-24）。app 在 Sheets/DaySheet.swift、Components/RainRow.swift、ReplanDayRow.swift。
+/// 重排這一天先列出會換掉誰、排順序在 test03、test10、test11。
 /// 六個動作各按一次、每次用標題旁的復原退回；下雨沒得換；訂好的站不拿；東京、回來後、過去的天各少哪幾樣。
 /// 每一種改法的規則在 RadishCore 的 PlanEditsTests、ReplanDayTests、RainSwapTests，換了哪幾站的標記在 FeelUITests。
 /// 進法（openDaySheet、showDay、undoFromTitle）在 SceneShared.swift；場景 day-adjust、day-booked、day-indoor 在 App/UITestScenes+Trip.swift
@@ -84,6 +85,19 @@ final class DaySheetUITests: SceneUITestCase {
         pause()
     }
 
+    /// 重排之前列出來會換掉的站，換成清單那一列的識別碼（stop-row-站代號）
+    private func replanGone(file: StaticString = #filePath, line: UInt = #line) -> [String] {
+        see("replan-go", file: file, line: line)
+        let head: String = "replan-gone-"
+        let rule: NSPredicate = NSPredicate(format: "identifier BEGINSWITH %@", head)
+        var out: [String] = []
+        for row in app.descendants(matching: .any).matching(rule).allElementsBoundByIndex {
+            let id: String = "stop-row-" + row.identifier.dropFirst(head.count)
+            if !out.contains(id) { out.append(id) }
+        }
+        return out
+    }
+
     /* ---------- 半頁有什麼 ---------- */
 
     func test01半頁的排法_出發前() {
@@ -94,9 +108,9 @@ final class DaySheetUITests: SceneUITestCase {
         let when: String = see("day-sheet-when").label
         XCTAssertTrue(when.contains("3 站"), "副標沒有寫這天幾站：\(when)")
         XCTAssertTrue(see("day-sheet-tip").label.contains("右邊的「改」"), "沒有講刪一站、換一站要去哪裡按")
-        // 由上到下：只動這天的四列、重排這一天、整趟換一版
+        // 由上到下：只動這天的五列、重排這一天、整趟換一版
         let ids: [String] = [
-            "day-light", "day-rain", "day-swap-half", "day-swap-day", "day-replan", "trip-shuffle",
+            "day-light", "day-rain", "day-order", "day-swap-half", "day-swap-day", "day-replan", "trip-shuffle",
         ]
         var last: CGFloat = -1
         for id in ids {
@@ -176,8 +190,30 @@ final class DaySheetUITests: SceneUITestCase {
 
         openDaySheet(2)
         tapId("day-replan", inSheet: true)
+        // 先列出會換掉哪幾站，按先不要什麼都不變
+        let gone: [String] = replanGone()
+        shot("重排這一天-先列出來")
+        tapId("replan-cancel", inSheet: true)
+        XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("replan-go") }, "按了先不要，那一張沒有收掉")
+        closeSheetAndWait()
+        waitStops(dayTwo, "按了先不要，第 2 天卻變了")
+        noUndo("按了先不要，不該多一步復原")
+
+        openDaySheet(2)
+        tapId("day-replan", inSheet: true)
+        XCTAssertFalse(gone.isEmpty, "沒有列出會換掉哪幾站")
+        let listed: [String] = replanGone()
+        tapId("replan-go", inSheet: true)
         daySheetGone()
         seeSaid("第 2 天重排好了")
+        pause()
+        let left: [String] = stopIds()
+        for id in listed {
+            XCTAssertFalse(left.contains(id), "列了會換掉 \(id)，換好卻還在：\(left)")
+        }
+        for id in dayTwo where !listed.contains(id) {
+            XCTAssertTrue(left.contains(id), "\(id) 不見了，換之前沒有列：\(listed)")
+        }
         pause()
         XCTAssertNotEqual(stopIds(), dayTwo, "講重排好了，第 2 天卻跟原本一樣")
         shot("重排這一天")
@@ -187,10 +223,67 @@ final class DaySheetUITests: SceneUITestCase {
         openDaySheet(2)
         tapId("trip-shuffle", inSheet: true)
         daySheetGone()
+        // 會拿掉站就先列出來；剛好只移位置的版本不會問
+        if has("replan-go", 8) {
+            shot("整趟換一版-先列出來")
+            tapId("replan-go", inSheet: true)
+        }
         seeSaid("站，條件一樣")
         pause(2)
         shot("整趟換一版")
         undoToStart("整趟換一版")
+    }
+
+    /* ---------- 排順序（2026-12-26） ---------- */
+
+    /// 按住那一站右邊系統的把手，拖到另一列的上緣。to 是那一列的識別碼
+    private func dragHandle(_ id: String, above to: String, file: StaticString = #filePath, line: UInt = #line) {
+        let from: CGRect = see(id, file: file, line: line).frame
+        let target: CGRect = see(to, file: file, line: line).frame
+        let origin: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+        // 把手在清單最右邊：離螢幕右緣是半頁的邊距加把手的一半
+        let x: CGFloat = app.frame.maxX - 42
+        let a: XCUICoordinate = origin.withOffset(CGVector(dx: x, dy: from.midY))
+        let b: XCUICoordinate = origin.withOffset(CGVector(dx: x, dy: target.minY))
+        a.press(forDuration: 0.6, thenDragTo: b, withVelocity: .slow, thenHoldForDuration: 0.5)
+        pause()
+    }
+
+    /// 首爾林從下午拖到上午、排在景福宮前面，按好才套上去，一步復原
+    func test10排順序_拖到別的時段再復原() {
+        openAdjust()
+        openDaySheet(2)
+        tapId("day-order", inSheet: true)
+        see("order-go")
+        for part in ["am", "pm", "eve"] { see("order-head-\(part)") }
+        pause()
+        shot("排順序")
+        dragHandle("order-stop-p25", above: "order-stop-p0")
+        let moved: Bool = waitUntil(timeout: 10) {
+            self.byId("order-stop-p25").frame.minY < self.byId("order-stop-p0").frame.minY
+        }
+        XCTAssertTrue(moved, "首爾林沒有排到景福宮前面")
+        XCTAssertTrue(byId("order-head-pm").label.contains("空著"), "下午搬空了：\(byId("order-head-pm").label)")
+        shot("排順序-拖好了")
+        byId("order-go").tap()
+        XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("order-go") }, "按了好，半頁沒有收掉")
+        seeSaid("第 2 天的順序排好了")
+        waitStops(["stop-row-p25", "stop-row-p0", "stop-row-p21"], "清單沒有照排好的順序")
+        undoToStart("排順序")
+    }
+
+    /// 沒拖過就按好：只關掉，不多一步復原。順便拍深色大字
+    func test11排順序_沒變就不動_深色大字() {
+        openAdjust(bigDark)
+        openDaySheet(2)
+        tapId("day-order", inSheet: true)
+        see("order-go")
+        pause()
+        shot("深色大字-排順序")
+        byId("order-go").tap()
+        XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("order-go") }, "按了好，半頁沒有收掉")
+        noUndo("沒有變，不該多一步復原")
+        waitStops(dayTwo, "沒有拖過，順序卻變了")
     }
 
     /* ---------- 做不了的時候 ---------- */
@@ -248,6 +341,16 @@ final class DaySheetUITests: SceneUITestCase {
         XCTAssertFalse(isThere("trip-shuffle"), "東京沒有哪一版可以換，不該有整趟換一版")
         pause()
         shot("東京")
+    }
+
+    /// AI 排的行程、叫得到 AI：已經有「請 AI 重排」，不放整趟換一版；別列照舊
+    func test12AI排的沒有整趟換一版() {
+        openScene("whole-done", ["-uitest-dest", "key", "-uitest-agreed"])
+        openDaySheet(2)
+        see("day-replan")
+        XCTAssertFalse(isThere("trip-shuffle"), "有請 AI 重排了，不該再有整趟換一版")
+        pause()
+        shot("AI排的")
     }
 
     func test07回來後沒有調整這天() {

@@ -1,7 +1,9 @@
 // 請 AI 排整趟的幾塊畫面（.vibe/排整趟規格.md 第 2、7、8 節）。狀態和動作在 App/AppStore+WholePlan.swift。
 //   WholeCover       蓋滿整頁的那一張：等同意、等待（已經等了幾秒、先不排）、沒排成（再試一次）
 //   WholeStartCard   這趟還是空的時候，最上面那張「幫我排」；沒網路的那一句寫在按鈕下面
-//   WholeNotesBlock  排好之後行程最上面：地圖查到哪的那一行、「這趟要先知道的事」「排不進去的」兩塊（可以收起來）、手機調過什麼
+//   WholeNotesBlock  排好之後行程最上面：地圖查到哪的那一行、「這趟要先知道的事」「排不進去的」「手機幫你調過的」
+//                    三列（只寫標題和幾條，點了才展開，2026-12-26 多米定），再一顆請 AI 重排
+//   WholeRedoSheet   按「請 AI 重排」先開的半頁：這次想改什麼，可以不填
 // 等待畫面不放假的進度步驟：只有轉圈和真的秒數。
 import SwiftUI
 import UIKit
@@ -164,16 +166,18 @@ struct WholeStartCard: View {
 
 /* ---------- 排好之後行程最上面那幾塊 ---------- */
 
-/// 可以收起來的一塊：標題一列能按，右邊寫幾條和箭頭
+/// 可以展開的一列：標題、幾條和箭頭，平常收著。放在 DomySection 裡。
+/// open 裝的是現在打開著的那幾列的 key
 private struct WholeFold<Content: View>: View {
     let title: String
     let count: Int
     let key: String
-    @Binding var open: Bool
+    @Binding var open: Set<String>
     @ViewBuilder var content: Content
-    @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
 
-    init(_ title: String, count: Int, key: String, open: Binding<Bool>, @ViewBuilder content: () -> Content) {
+    init(
+        _ title: String, count: Int, key: String, open: Binding<Set<String>>, @ViewBuilder content: () -> Content
+    ) {
         self.title = title
         self.count = count
         self.key = key
@@ -181,38 +185,44 @@ private struct WholeFold<Content: View>: View {
         self.content = content()
     }
 
+    private var isOpen: Bool {
+        return open.contains(key)
+    }
+
     var body: some View {
-        Card {
+        VStack(alignment: .leading, spacing: 0) {
             Button {
                 // 展開收合會推動下面整片行程：用不彈的那一個，也不震（Kit/Motion.swift 那張表）
                 withAnimation(Motion.expand) {
-                    open.toggle()
+                    // 有就拿掉、沒有就放進去
+                    open.formSymmetricDifference([key])
                 }
             } label: {
                 HStack(spacing: T.Space.s3) {
                     DomyText(title, .headline)
                         .fillLeading()
                     DomyText("\(count) 條", .footnote, tone: .secondary)
-                    Image(systemName: open ? "chevron.up" : "chevron.down")
+                    Image(systemName: isOpen ? "chevron.up" : "chevron.down")
                         .font(T.TypeScale.footnote.font)
                         .foregroundStyle(C.textSecondary)
                         .accessibilityHidden(true)
                 }
+                .padding(.vertical, T.Space.s2)
                 .frame(minHeight: T.Size.touch)
+                .padding(.horizontal, T.Space.s4)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(PressStyle())
-            // 卡自己上下已經留 s4，這一列的點擊高度不用再把卡撐高。
-            // 輔助大字時標題會折成兩行、比點擊高度還高，再往內收就貼到卡的上緣和下面的字，所以不收
-            .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -T.Space.s2)
+            .buttonStyle(RowPressStyle())
+            .padding(.horizontal, -T.Space.s4)
             // 名字和狀態直接掛在按鈕上：另外包一層的話，讀屏點兩下靠的是替它點中間，不是按鈕自己的動作
             .accessibilityLabel("\(title)，\(count) 條")
-            .accessibilityValue(open ? "打開著" : "收起來了")
+            .accessibilityValue(isOpen ? "打開著" : "收起來了")
             .accessibilityIdentifier("\(key)-head")
-            if open {
+            if isOpen {
                 VStack(alignment: .leading, spacing: T.Space.s2) {
                     content
                 }
+                .padding(.bottom, T.Space.s4)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("\(key)-body")
             }
@@ -220,53 +230,87 @@ private struct WholeFold<Content: View>: View {
     }
 }
 
-/// 這兩塊看過了沒。第一次打開著，同一次開 app 都不動它；下次再打開 app 就先收起來，
-/// 不然每次都要捲過一大塊才看到第 1 天（大字尤其長）。AI 重排、內容變了會再打開
-@MainActor enum WholeNotesSeen {
-    private static let key: String = "wholeNotesSeen"
-    /// 這次開 app 才第一次看到的
-    private static var now: Set<String> = []
+/// 按「請 AI 重排」先開的半頁：這次想改什麼，可以不填直接送。
+/// 沒網路的時候按了不送，按鈕下面寫那一句，打的字還在
+private struct WholeRedoSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
+    @Binding var note: String
+    let onSend: () -> Void
+    let onClose: () -> Void
 
-    /// 該不該打開著
-    static func open(_ mark: String) -> Bool {
-        return now.contains(mark) || !(UserDefaults.standard.stringArray(forKey: key) ?? []).contains(mark)
+    /// 上限跟聊天說「重排，…」附的那一句同一個（WHOLE_NOTE_MAX）
+    private var limited: Binding<String> {
+        return Binding<String>(
+            get: { note },
+            set: { (text: String) in note = String(text.prefix(WHOLE_NOTE_MAX)) }
+        )
     }
 
-    static func saw(_ mark: String) {
-        var list: [String] = UserDefaults.standard.stringArray(forKey: key) ?? []
-        if list.contains(mark) { return }
-        now.insert(mark)
-        list.append(mark)
-        UserDefaults.standard.set(Array(list.suffix(20)), forKey: key)
+    private var helper: String? {
+        return note.count >= WHOLE_NOTE_MAX ? "最多 \(WHOLE_NOTE_MAX) 個字，後面打的不會留。" : nil
     }
 
-    static func reset() {
-        now = []
-        UserDefaults.standard.removeObject(forKey: key)
+    /// 走後端、手機知道還剩幾次才寫。自己填金鑰、連電腦的不算次數；還有不算次數的那一次也不寫
+    private var times: String? {
+        guard (store.wholePlanLeft ?? 0) <= 0, let left = store.wholeRedoLeft, left > 0 else { return nil }
+        return "這趟還可以請 AI 重排 \(left) 次，AI 有回答就算一次。"
+    }
+
+    var body: some View {
+        SheetScaffold("請 AI 重排", onClose: onClose) {
+            DomyTextField(
+                "這次想改什麼（可以不填）", text: limited, placeholder: "例如：不要那麼趕", helper: helper,
+                multiline: true, showDone: true
+            )
+            .accessibilityIdentifier("whole-redo-note")
+            VStack(alignment: .leading, spacing: T.Space.s1) {
+                DomyText("鎖住、去過、訂好的站不會動，排完可以復原。", .footnote, tone: .secondary)
+                if let times {
+                    DomyText(times, .footnote, tone: .secondary)
+                        .accessibilityIdentifier("whole-redo-times")
+                }
+            }
+            DomyButton("請 AI 重排", fullWidth: true, action: onSend)
+                .accessibilityIdentifier("whole-redo-send")
+            if store.wholeOffline {
+                DomyText(WHOLE_OFFLINE_TEXT, .footnote, tone: .destructive)
+                    .accessibilityIdentifier("whole-redo-offline")
+            }
+        }
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        // 沒網路那一句是按了才冒出來的字，用聽的也要知道
+        .onChange(of: store.wholeOffline) { (_: Bool, now: Bool) in
+            if now {
+                UIAccessibility.post(notification: .announcement, argument: WHOLE_OFFLINE_TEXT)
+            }
+        }
     }
 }
 
-/// 行程最上面：地圖查到哪的一行，「這趟要先知道的事」「排不進去的」兩塊，手機調過什麼的一行小字，再一顆請 AI 重排。
+/// 行程最上面：地圖查到哪的一行；一張卡三列「這趟要先知道的事」「排不進去的」「手機幫你調過的」，
+/// 平常只寫標題和幾條，點了才展開，第一屏才看得到第 1 天的第一站；再一顆請 AI 重排。
 /// 不是 AI 排的、也沒有在查地圖的這趟，什麼都不畫
 struct WholeNotesBlock: View {
     @Environment(AppStore.self) private var store
     let trip: Trip
-    @State private var warnOpen: Bool
-    @State private var leftOpen: Bool
+    /// 打開著的那幾列
+    @State private var open: Set<String> = []
+    /// 「這次想改什麼」那張半頁
+    @State private var asking: Bool = false
+    @State private var note: String = ""
+    /// 在半頁裡按了送：等半頁收完才送，等待、同意、付費頁才不會跟它搶著升
+    @State private var sending: Bool = false
 
     init(trip: Trip) {
         self.trip = trip
-        let open: Bool = trip.planNotes.map { (n: WholeNotes) -> Bool in WholeNotesSeen.open(wholeNotesMark(n)) } ?? true
-        _warnOpen = State(initialValue: open)
-        _leftOpen = State(initialValue: open)
     }
 
     var body: some View {
         let notes: WholeNotes? = trip.planNotes
-        let mark: String? = notes.map { (n: WholeNotes) -> String in wholeNotesMark(n) }
         let warn: [String] = notes?.warn ?? []
         let left: [String] = notes.map { (n: WholeNotes) -> [String] in wholeLeftLines(n) } ?? []
-        let fixed: String? = notes.flatMap { (n: WholeNotes) -> String? in wholeFixedLine(n) }
+        let fixed: [String] = (notes?.fixed ?? []).filter { (x: String) -> Bool in !x.isEmpty }
         let vet: String? = vetRunLine(store.vetRun)
         if notes != nil || vet != nil {
             VStack(alignment: .leading, spacing: T.Space.s3) {
@@ -274,24 +318,12 @@ struct WholeNotesBlock: View {
                     DomyText(vet, .footnote, tone: .secondary)
                         .accessibilityIdentifier("whole-vet-line")
                 }
-                if !warn.isEmpty {
-                    WholeFold("這趟要先知道的事", count: warn.count, key: "whole-warn", open: $warnOpen) {
-                        lines(warn)
-                        DomyText("這些是 AI 照日期想的，沒有核對過，出發前自己再查一次。", .footnote, tone: .secondary)
-                    }
-                }
-                if !left.isEmpty {
-                    WholeFold("排不進去的", count: left.count, key: "whole-left", open: $leftOpen) {
-                        lines(left)
-                    }
-                }
-                if let fixed {
-                    DomyText(fixed, .footnote, tone: .secondary)
-                        .accessibilityIdentifier("whole-fixed")
+                if !warn.isEmpty || !left.isEmpty || !fixed.isEmpty {
+                    folds(warn, left, fixed)
                 }
                 if notes != nil && store.wholeCanRedo {
                     DomyButton("請 AI 重排", variant: .secondary, size: .compact) {
-                        store.wholeStart()
+                        askRedo()
                     }
                     .accessibilityIdentifier("whole-redo")
                 }
@@ -299,13 +331,35 @@ struct WholeNotesBlock: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("whole-notes")
-            .onAppear { if let mark { WholeNotesSeen.saw(mark) } }
-            .onChange(of: mark) { (_: String?, new: String?) in
-                guard let new else { return }
-                let open: Bool = WholeNotesSeen.open(new)
-                warnOpen = open
-                leftOpen = open
-                WholeNotesSeen.saw(new)
+            // 重排、復原換了一版：新的這一版也從收起來開始
+            .onChange(of: notes) { (_: WholeNotes?, _: WholeNotes?) in
+                open = []
+            }
+            .sheet(isPresented: $asking, onDismiss: afterAsk) {
+                WholeRedoSheet(note: $note, onSend: { send() }, onClose: { asking = false })
+                    .environment(store)
+                    .tint(C.accent)
+            }
+        }
+    }
+
+    private func folds(_ warn: [String], _ left: [String], _ fixed: [String]) -> some View {
+        return DomySection {
+            if !warn.isEmpty {
+                WholeFold("這趟要先知道的事", count: warn.count, key: "whole-warn", open: $open) {
+                    lines(warn)
+                    DomyText("這些是 AI 照日期想的，沒有核對過，出發前自己再查一次。", .footnote, tone: .secondary)
+                }
+            }
+            if !left.isEmpty {
+                WholeFold("排不進去的", count: left.count, key: "whole-left", open: $open) {
+                    lines(left)
+                }
+            }
+            if !fixed.isEmpty {
+                WholeFold("手機幫你調過的", count: fixed.count, key: "whole-fixed", open: $open) {
+                    lines(fixed)
+                }
             }
         }
     }
@@ -314,6 +368,42 @@ struct WholeNotesBlock: View {
     private func lines(_ items: [String]) -> some View {
         ForEach(items.indices, id: \.self) { (i: Int) in
             DomyText(items[i], .subheadline)
+        }
+    }
+
+    /// 已經知道沒有次數了就直接開付費頁，不讓人打完字才被擋
+    private func askRedo() {
+        if store.wholeRedoBlocked {
+            store.openPass()
+            return
+        }
+        // 別的地方按重排留下來的沒網路那一句，不帶進這張半頁
+        if store.wholeOffline { store.wholeStop() }
+        asking = true
+    }
+
+    private func send() {
+        if !NetWatch.shared.online {
+            // 沒送：半頁留著，按鈕下面寫那一句
+            store.wholeStart(note: note)
+            return
+        }
+        sending = true
+        asking = false
+    }
+
+    private func afterAsk() {
+        // 沒網路那一句只在半頁裡講，收掉就清掉
+        if store.wholeOffline { store.wholeStop() }
+        guard sending else { return }
+        sending = false
+        store.wholeStart(note: note)
+        if store.wholeOffline {
+            // 半頁收起來的那一下斷線了：提示條講，打的字留到下次打開
+            store.wholeStop()
+            store.say(WHOLE_OFFLINE_TEXT)
+        } else {
+            note = ""
         }
     }
 }

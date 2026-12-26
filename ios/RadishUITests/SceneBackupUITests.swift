@@ -20,6 +20,11 @@ final class SceneBackupUITests: SceneUITestCase {
 
     func test70用備份檔換回來再換回剛才那份() {
         openScene("backup")
+        // 這趟的設定不再放一份（2026-12-26）：備份存的是全部的趟，只在「我」的「備份」
+        openTripSettings()
+        see("set-share")
+        XCTAssertFalse(isThere("set-backup"), "這趟的設定不該再有存一份備份檔")
+        goBack()
         openTab("me")
         seeOneTrip()
         // 沒存過備份檔：那一列不寫日期，也不寫「還沒備份」

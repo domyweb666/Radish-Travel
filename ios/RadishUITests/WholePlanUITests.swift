@@ -4,7 +4,7 @@ import XCTest
 /// Screens/StartTrip.swift 的 wholeStep；場景和假的 AI 回話在 App/UITestScenes+Whole.swift。
 ///   場景 start        還沒有這趟：走開一趟，第三步是「跟誰去、特別想要什麼」
 ///   場景 whole-blank  首爾 4 天、還是空的：最上面是「幫我排」那張
-///   場景 whole-done   同一趟、AI 排好了：最上面是「這趟要先知道的事」「排不進去的」
+///   場景 whole-done   同一趟、AI 排好了：最上面是「這趟要先知道的事」「排不進去的」「手機幫你調過的」，都先收著
 /// 叫得到 AI 才有這些：帶 -uitest-dest key（假的金鑰，請求全部攔下來，不會真的打網路）。
 /// -uitest-plan ok|bad|empty|slow 決定假的 AI 怎麼回；-uitest-agreed 是那個地方同意過了。
 /// 大字用的是這個專案一直在用的「輔助使用・大」（AccessibilityL），不是系統最大的那一級。
@@ -91,13 +91,24 @@ final class WholePlanUITests: SceneUITestCase {
         tapId("whole-go", file: file, line: line)
     }
 
-    /// 排好之後最上面那幾塊都在
+    /// 排好之後最上面那幾塊的標題都在、都先收著
     private func seeNotes(timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) {
         see("whole-notes", timeout: timeout, file: file, line: line)
         coverGone("排好了", file: file, line: line)
-        for id in ["whole-warn-head", "whole-warn-body", "whole-left-head", "whole-left-body", "whole-fixed"] {
-            see(id, file: file, line: line)
+        for key in ["whole-warn", "whole-left", "whole-fixed"] {
+            let head: XCUIElement = see("\(key)-head", file: file, line: line)
+            XCTAssertTrue(head.label.contains("條"), "收起來也要寫有幾條：\(head.label)", file: file, line: line)
+            XCTAssertFalse(isThere("\(key)-body"), "\(key) 應該先收著", file: file, line: line)
         }
+    }
+
+    /// 按「請 AI 重排」，等「這次想改什麼」那張半頁出來
+    private func openRedo(file: StaticString = #filePath, line: UInt = #line) {
+        tapId("whole-redo", file: file, line: line)
+        see("whole-redo-note", file: file, line: line)
+        see("whole-redo-send", file: file, line: line)
+        XCTAssertFalse(isThere("whole-cover"), "還沒按送，不該先送出去", file: file, line: line)
+        pause(0.6)
     }
 
     /// 按一塊的標題，等它收起來或展開
@@ -180,16 +191,16 @@ final class WholePlanUITests: SceneUITestCase {
         toTop()
         pause()
         shot("排好")
-        bring("whole-fixed")
-        pause()
-        shot("排好-往下")
-        // 兩塊都可以收起來再展開
-        fold("whole-warn", open: false)
-        fold("whole-left", open: false)
-        pause()
-        shot("排好-兩塊都收起來")
+        // 點了才展開，誠實的那幾句都還在；再點一次收起來
         fold("whole-warn", open: true)
+        XCTAssertTrue(anyElements(containing: "沒有核對過").firstMatch.exists, "展開之後少了沒有核對過那一句")
+        shot("排好-展開要先知道的事")
         fold("whole-left", open: true)
+        fold("whole-fixed", open: true)
+        shot("排好-三塊都展開")
+        for key in ["whole-warn", "whole-left", "whole-fixed"] {
+            fold(key, open: false)
+        }
         // 第 2 天：站和站之間那一列用 AI 寫的怎麼來，後面掛（AI 估）
         showDay(2)
         scrollToSee(anyElements(containing: "AI 估"), "寫了 AI 估的那一列路上")
@@ -267,7 +278,17 @@ final class WholePlanUITests: SceneUITestCase {
         XCTAssertFalse(isThere("trip-undo"), "剛打開，還沒有可以復原的")
         pause()
         shot("重排前")
-        tapId("whole-redo")
+        openRedo()
+        pause()
+        shot("重排-這次想改什麼")
+        let field: XCUIElement = fieldById("whole-redo-note")
+        field.tap()
+        field.typeText("這次不要那麼趕")
+        waitTyped("whole-redo-note", "這次不要那麼趕")
+        shot("重排-打了字")
+        tapButton("收鍵盤")
+        pause()
+        tapId("whole-redo-send", inSheet: true)
         // 排好會留一步可以復原；那幾塊還在，沒有退回空的這趟
         see("trip-undo", timeout: 30)
         coverGone("重排好了")
@@ -282,6 +303,50 @@ final class WholePlanUITests: SceneUITestCase {
         XCTAssertFalse(isThere("whole-start-card"), "復原是回到重排之前那一版，不是空的")
         pause()
         shot("重排後-復原")
+    }
+
+    /// 不填也能送；關掉半頁不會送
+    func test20重排不填直接送_關掉不送() {
+        openScene("whole-done", ai + plan("slow"))
+        openRedo()
+        closeSheetAndWait()
+        XCTAssertFalse(isThere("whole-cover"), "只是關掉半頁，不該送出去")
+        openRedo()
+        tapId("whole-redo-send", inSheet: true)
+        see("whole-wait-title", timeout: 20)
+        XCTAssertFalse(isThere("whole-redo-note"), "送出去了，半頁應該收掉")
+        pause()
+        shot("重排-沒填直接送")
+        tapCover("whole-wait-stop")
+        coverGone("按了先不排")
+        see("whole-redo")
+    }
+
+    /// 沒網路按送：半頁留著、按鈕下面講一句，沒有送
+    func test21重排沒網路() {
+        openScene("whole-done", ai + plan("ok") + ["-uitest-offline"])
+        openRedo()
+        tapId("whole-redo-send", inSheet: true)
+        see("whole-redo-offline")
+        see("whole-redo-note")
+        XCTAssertFalse(isThere("whole-cover"), "沒網路沒有送，不該蓋上等待那一張")
+        pause()
+        shot("重排-沒網路")
+    }
+
+    /// 一般字級：AI 排好的這趟一打開、不捲，就看得到第 1 天的第一站，註記都收著
+    func test22排好_第一屏看得到第一站() {
+        openScene("whole-done", ai)
+        seeNotes()
+        see("day-head-1")
+        let rule: NSPredicate = NSPredicate(format: "identifier BEGINSWITH %@", "stop-row-")
+        let first: XCUIElement = app.descendants(matching: .any).matching(rule).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "第 1 天沒有站")
+        pause()
+        shot("排好-第一屏")
+        let box: CGRect = first.frame
+        XCTAssertTrue(
+            placed(box) && box.maxY <= bottomLimit(false), "不捲看不到整列第一站：\(box)，看得到的到 \(bottomLimit(false))")
     }
 
     /* ---------- 同意頁 ---------- */
@@ -363,15 +428,17 @@ final class WholePlanUITests: SceneUITestCase {
     private func lookDone(_ title: String, _ extra: [String]) {
         openScene("whole-done", ai + extra)
         see("whole-notes")
-        see("whole-warn-body")
+        see("whole-warn-head")
         pause()
         shot("\(title)-排好")
-        bring("whole-left-head")
-        pause()
-        shot("\(title)-排好-排不進去的")
-        bring("whole-redo")
-        pause()
-        shot("\(title)-排好-請AI重排")
+        fold("whole-warn", open: true)
+        shot("\(title)-排好-展開要先知道的事")
+        fold("whole-warn", open: false)
+        openRedo()
+        shot("\(title)-排好-這次想改什麼")
+        bring("whole-redo-send", inSheet: true)
+        shot("\(title)-排好-這次想改什麼-按鈕")
+        closeSheetAndWait()
         showDay(2)
         scrollToSee(anyElements(containing: "AI 估"), "寫了 AI 估的那一列路上")
         pause()

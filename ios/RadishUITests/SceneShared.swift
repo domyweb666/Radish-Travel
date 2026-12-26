@@ -291,7 +291,7 @@ extension SceneUITestCase {
 
     /// 這趟分頁：捲回頁頂，按標題右邊的這趟的設定（open-settings），等那一頁出來。
     /// 它是推進一頁、不是半頁：裡面的列（set-row-look、set-row-dates、set-row-ends、set-row-stay、set-row-people、set-row-style、
-    /// set-share、set-paste、set-backup、set-trips、set-archive）用 tapId 不帶 inSheet；回這趟用 goBack()
+    /// set-share、set-paste、set-trips、set-archive）用 tapId 不帶 inSheet；回這趟用 goBack()
     func openTripSettings(file: StaticString = #filePath, line: UInt = #line) {
         toTop()
         let button: XCUIElement = see("open-settings", file: file, line: line)
@@ -367,7 +367,7 @@ extension SceneUITestCase {
         pause(0.6)
     }
 
-    /// 一站頁右上角的「⋯」（stop-menu-open）：開改這一站半頁，等半頁出來（stop-menu-when 那一行一定在）。
+    /// 一站頁右上角的「改」（stop-menu-open）：開改這一站半頁，等半頁出來（stop-menu-when 那一行一定在）。
     /// 裡面的東西用 tapId(…, inSheet: true)：stop-menu-swap、stop-menu-move、stop-menu-book、stop-menu-lock、stop-menu-drop。
     /// 它在導覽列上、不跟著內容捲，不用 tapId：bring 會當成它被狀態列那一條蓋住，白捲一次。
     /// 去過的站、已經回來的這趟沒有這顆

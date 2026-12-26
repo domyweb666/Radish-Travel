@@ -6,6 +6,7 @@
 // 2026-12-24 介面重新規劃片 8（畫面規格的 TodayTrip）：右上角的「這站不去」換成「⋯」，開改這一站半頁（Sheets/StopMenuSheet.swift），
 // 這張卡自己不再開不去的半頁；站名放大；卡下面「之後」那一列寫訂好了沒，再下面並排「記一筆」「附近還有什麼」。
 // 記一筆開的是一站頁那一張（StopSpendBlock），記在下一站；今天都去過了記在最後去的那一站，今天沒有站就到花費頁。
+// 2026-12-26（多米定）：右上角沒有字的「⋯」換成「改」，跟這趟站列右邊那顆一樣。
 import SwiftUI
 
 /// 剛拔起來的那一站
@@ -30,7 +31,7 @@ private func sourceWord(_ s: FactStatus) -> String {
     }
 }
 
-/// 旅途中的下一站卡（線框 A2，改版研究 2026-11-28 第 4 項）。右上角的「⋯」開改這一站，這站不去、換一個、移動都在那一張裡；
+/// 旅途中的下一站卡（線框 A2，改版研究 2026-11-28 第 4 項）。右上角的「改」開改這一站，這站不去、換一個、移動都在那一張裡；
 /// 字放到輔助大小、沒有修法時，拔起來提到站名下面（2026-12-22）。
 /// 點站名進一站；再來是今天開放、要先訂（都是有才畫）、須知（帶核對狀態，沒有不畫）、交通、給司機看和找路兩顆，最下面是拔起來。
 /// 那天或那個時段不開、手機又算得出移到哪裡時，找路下面多一塊淡紅區（共用的 FixBlock）：狀況、修法為什麼可行、移過去那一顆當主鈕，
@@ -45,8 +46,6 @@ struct TripNextStop: View {
     @Environment(Sheets.self) private var sheets
     @Environment(Nav.self) private var nav
     @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
-    /// 右上角「⋯」多大，跟著字級放大（做法同準備頁那五列的圖示）
-    @ScaledMetric(relativeTo: .title3) private var moreSize: CGFloat = IconPaths.tabSize
     // 剛拔起來的那一站。有值的時候整個畫面是拔蘿蔔的那一下
     @State private var pulled: PulledStop? = nil
     /// 給司機看的那一站。有值的時候是全螢幕的韓文名稱
@@ -168,19 +167,15 @@ struct TripNextStop: View {
         HStack(alignment: .center, spacing: T.Space.s2) {
             DomyText("下一站・\(PART[need: next.s.part])・\(areaOf(it))", .caption, tone: .secondary)
                 .fillLeading()
-            // 「⋯」開改這一站：換一個、移到別天、訂好了、鎖住、這站不去都在那一張，跟這趟站列右邊那顆同一張
-            Button {
+            // 「改」開改這一站：換一個、移到別天、訂好了、鎖住、這站不去都在那一張，跟這趟站列右邊那顆同一張
+            // 字只放到輔助大字第一級，跟站列那顆一樣
+            DomyButton("改", variant: .secondary, size: .compact, label: "改這一站：\(it.n)") {
                 sheets.open(.stopMenu(id: it.id))
-            } label: {
-                LineIcon(IconPaths.more, color: C.textSecondary, size: moreSize)
-                    .frame(minWidth: T.Size.touch, minHeight: T.Size.touch)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(PressStyle())
-            // 往右上角靠、不把這一排撐高：點得到的範圍還是 44
-            .padding(.vertical, -T.Space.s2)
-            .padding(.trailing, -T.Space.s2)
-            .accessibilityLabel("改這一站：\(it.n)")
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .fixedSize(horizontal: true, vertical: false)
+            // 不把這一排撐高：點得到的範圍還是 44。輔助大字時膠囊本身就高，不縮
+            .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -T.Space.s2)
             .accessibilityIdentifier("next-more")
         }
         // 字放到輔助大小時，開放、須知、交通、找路加起來超過一屏，「去過了，拔起來」要捲才看得到。

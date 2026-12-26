@@ -4,6 +4,7 @@
 //   -uitest-scene <名字>              寫一份存檔，名字看 state(_:)
 //   -uitest-dest bridge|key|endpoint  假裝接了 AI，送去的地方全是假的
 //   -uitest-ai ok|fail|slow           假的 AI 怎麼回。沒帶當成 fail。有帶 -uitest-dest 就一定攔下來，不會真的打網路
+//                                     swap、swap-none 是別的城市「換一個」（UITestScenes+SwapAsk.swift）：給三個候選、一個都沒有
 //   -uitest-agreed                    那個地方當成同意過了
 //   -uitest-offline                   假裝沒網路（在 IO/Network.swift）
 //   -uitest-pass <名字>               付費頁停在那個狀態，買和補綁都是假的（AppStore+Pass.swift 的 passFake）
@@ -536,6 +537,11 @@
             // 通行證那兩條路（/v1/pass/…）不是排整趟，照下面的回
             if let plan = UITestAIProtocol.plan, request.url?.path.hasPrefix("/v1/pass/") != true {
                 startPlan(plan)
+                return
+            }
+            // swap、swap-none：別的城市的換一個（UITestScenes+SwapAsk.swift）
+            if UITestAIProtocol.mode.hasPrefix("swap"), request.url?.path.hasPrefix("/v1/pass/") != true {
+                startSwapAsk(UITestAIProtocol.mode)
                 return
             }
             // slow：一直不回，畫面停在「想一下…」

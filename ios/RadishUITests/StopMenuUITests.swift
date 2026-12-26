@@ -274,7 +274,7 @@ final class StopMenuUITests: SceneUITestCase {
         XCTAssertFalse(isThere("stop-menu-when"), "輕點那一列，不該開改這一站")
     }
 
-    /// 沒有整理好資料的城市沒有別的可以換，其他照樣能改
+    /// 沒有整理好資料的城市、又叫不到 AI：沒有別的可以換，其他照樣能改
     func test09東京沒有換一個() {
         openDayTwo("tokyo", ["-uitest-places"])
         let rule: NSPredicate = NSPredicate(
@@ -325,5 +325,119 @@ final class StopMenuUITests: SceneUITestCase {
         XCTAssertTrue(drop.isHittable, "大字時捲不到這站不去")
         shot("深色大字-從列上開改這一站-最下面")
         closeSheetAndWait()
+    }
+
+    /* ---------- 東京：請 AI 換一個（Sheets/StopSwapAskPane.swift，假的回話在 App/UITestScenes+SwapAsk.swift） ---------- */
+
+    /// 這一天名字有這幾個字的那一列
+    private func tokyoRow(_ title: String) -> XCUIElement {
+        let rule: NSPredicate = NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "stop-row-", title)
+        return app.descendants(matching: .any).matching(rule).firstMatch
+    }
+
+    /// 開東京第 2 天，打開淺草寺的「換一個」
+    private func openTokyoSwap(_ extra: [String]) {
+        openDayTwo("tokyo", extra)
+        let row: XCUIElement = tokyoRow("淺草寺")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "第 2 天沒看到淺草寺")
+        openRowMenu(row.identifier.replacingOccurrences(of: "stop-row-", with: ""))
+        see("stop-menu-swap")
+        shot("東京換一個-改這一站")
+        openNext("stop-menu-swap", "swap-ask-when")
+    }
+
+    /// 按了才送、按之前看得到會用掉一句；行程裡有的不列；點一個就換，復原一步回來
+    func test12東京請AI換一個_點了就換_復原() {
+        openTokyoSwap(["-uitest-dest", "endpoint", "-uitest-ai", "swap", "-uitest-agreed"])
+        XCTAssertFalse(isThere("swap-ask-row-0"), "還沒按，不該自己去問")
+        XCTAssertTrue(see("swap-ask-cost").label.contains("會用掉一句"), byId("swap-ask-cost").label)
+        shot("東京換一個-還沒找")
+        tapId("swap-ask-go", inSheet: true)
+        let first: XCUIElement = see("swap-ask-row-0")
+        XCTAssertTrue(first.label.contains("東京國立博物館") && first.label.contains("東京国立博物館"), first.label)
+        XCTAssertTrue(first.label.contains("AI 加的・未核對"), first.label)
+        XCTAssertTrue(byId("swap-ask-row-1").label.contains("合羽橋"), "第二個不是合羽橋道具街")
+        XCTAssertFalse(isThere("swap-ask-row-2"), "上野公園已經在行程裡，不該列出來")
+        pause()
+        shot("東京換一個-找到了")
+
+        // 關掉再開：候選還在，不用再問一次
+        closeSheetAndWait()
+        openRowMenu(tokyoRow("淺草寺").identifier.replacingOccurrences(of: "stop-row-", with: ""))
+        openNext("stop-menu-swap", "swap-ask-row-0")
+
+        tapId("swap-ask-row-0", inSheet: true)
+        waitGone("swap-ask-when", "點了一個，半頁沒有收掉")
+        XCTAssertTrue(tokyoRow("東京國立博物館").waitForExistence(timeout: 10), "清單沒有換上去的那一站")
+        XCTAssertFalse(tokyoRow("淺草寺").exists, "換掉之後，清單還有淺草寺")
+        shot("東京換一個-換上去了")
+        undoFromTitle()
+        XCTAssertTrue(tokyoRow("淺草寺").waitForExistence(timeout: 10), "復原之後，淺草寺沒有回來")
+        XCTAssertFalse(tokyoRow("東京國立博物館").exists, "復原之後，換上去的那一站還在")
+    }
+
+    /// 第一次先問同意：先不要就不送；同意了才送。自己的金鑰不限句數，不寫會用掉一句
+    func test13東京換一個_先問同意() {
+        openTokyoSwap(["-uitest-dest", "key", "-uitest-ai", "swap"])
+        XCTAssertFalse(isThere("swap-ask-cost"), "自己的金鑰不限句數，不該寫會用掉一句")
+        tapId("swap-ask-go", inSheet: true)
+        see("swap-consent-title")
+        shot("東京換一個-同意頁")
+        tapId("swap-consent-no", inSheet: true)
+        see("swap-ask-go")
+        XCTAssertFalse(isThere("swap-ask-row-0"), "按了先不要，不該送出去")
+        tapId("swap-ask-go", inSheet: true)
+        see("swap-consent-title")
+        tapId("swap-consent-yes", inSheet: true)
+        see("swap-ask-row-0")
+    }
+
+    /// 沒找到、沒回好、沒網路都照實講；地圖查不到的那個不換，這一站留著
+    func test14東京換一個_沒找到_沒回好_沒網路_查不到() {
+        openTokyoSwap(["-uitest-dest", "endpoint", "-uitest-ai", "swap-none", "-uitest-agreed"])
+        tapId("swap-ask-go", inSheet: true)
+        see("swap-ask-none")
+        shot("東京換一個-沒找到")
+
+        openTokyoSwap(["-uitest-dest", "endpoint", "-uitest-ai", "fail", "-uitest-agreed"])
+        tapId("swap-ask-go", inSheet: true)
+        see("swap-ask-failed")
+        XCTAssertTrue(byId("swap-ask-go").label.contains("再送一次"), byId("swap-ask-go").label)
+        shot("東京換一個-沒回好")
+
+        openTokyoSwap(["-uitest-dest", "endpoint", "-uitest-ai", "swap", "-uitest-agreed", "-uitest-offline"])
+        see("swap-ask-offline")
+        XCTAssertFalse(byId("swap-ask-go").isEnabled, "沒網路，不該按得下去")
+        shot("東京換一個-沒網路")
+
+        // -uitest-places 的假地圖沒有這個地方
+        openTokyoSwap(["-uitest-dest", "endpoint", "-uitest-ai", "swap", "-uitest-agreed", "-uitest-places"])
+        tapId("swap-ask-go", inSheet: true)
+        see("swap-ask-row-1")
+        tapId("swap-ask-row-0", inSheet: true)
+        XCTAssertTrue(see("swap-ask-note").label.contains("東京國立博物館"), byId("swap-ask-note").label)
+        XCTAssertFalse(isThere("swap-ask-row-1"), "查不到的那個要拿掉")
+        shot("東京換一個-地圖查不到")
+        closeSheetAndWait()
+        XCTAssertTrue(tokyoRow("淺草寺").waitForExistence(timeout: 10), "沒換成，淺草寺要留著")
+    }
+
+    func test15東京換一個_深色大字_等待() {
+        let look: [String] = [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-uitest-dark",
+            "-uitest-dest", "endpoint", "-uitest-agreed",
+        ]
+        openTokyoSwap(look + ["-uitest-ai", "slow"])
+        tapId("swap-ask-go", inSheet: true)
+        see("swap-ask-waiting")
+        shot("東京換一個-深色大字-等待")
+
+        openTokyoSwap(look + ["-uitest-ai", "swap"])
+        tapId("swap-ask-go", inSheet: true)
+        see("swap-ask-row-0")
+        shot("東京換一個-深色大字-找到了")
+        bring("swap-ask-go", inSheet: true)
+        shot("東京換一個-深色大字-最下面")
     }
 }

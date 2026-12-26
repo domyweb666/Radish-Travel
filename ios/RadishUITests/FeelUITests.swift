@@ -43,6 +43,8 @@ final class FeelUITests: SceneUITestCase {
         openDaySheet(day, file: file, line: line)
         tapId("trip-shuffle", inSheet: true, file: file, line: line)
         gone("day-sheet-when", file: file, line: line)
+        // 會拿掉站就先列出來；剛好只移位置的版本不會問
+        if has("replan-go", 8) { tapId("replan-go", inSheet: true) }
         if let shotName { shot(shotName) }
         pause(2)
     }

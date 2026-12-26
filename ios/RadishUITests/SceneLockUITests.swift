@@ -35,6 +35,10 @@ final class SceneLockUITests: SceneUITestCase {
         pause()
         shot("調整這天-重排這一天")
         tapId("day-replan", inSheet: true)
+        // 先列出會換掉哪幾站，按確定才換
+        see("replan-go")
+        XCTAssertFalse(isThere("replan-gone-p10"), "鎖住的站不該列在會換掉的裡面")
+        tapId("replan-go", inSheet: true)
         see("notice-undo")
         XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("day-sheet-when") }, "重排好了，調整這天的半頁沒有收掉")
         pause()

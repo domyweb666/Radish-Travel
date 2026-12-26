@@ -6,7 +6,7 @@
 // 原本在 mobile/src/sheets/StopSheet.tsx（SwiftUI 版的 Sheets/StopSheetParts.swift），字照搬，版面照線框 A5。
 // 2026-12-24（介面重新規劃片 7，.uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 Stop）：還沒去的站第一屏收成五塊，
 // 多了三列的白卡（StopBriefCard）、兩顆並排（StopActionPair）、推進第二層的那一列（StopMoreRow）；
-// 「想改這一站」那一組拿掉，鎖住和這站不去在右上角「⋯」打開的改這一站。
+// 「想改這一站」那一組拿掉，鎖住和這站不去在右上角「改」打開的改這一站。
 import SwiftUI
 import UIKit
 
@@ -243,7 +243,8 @@ struct StopTodayBlock: View {
                 "去過了，拔起來", variant: fixed ? .secondary : .primary, fullWidth: true, haptic: false, action: onPull
             )
             .accessibilityIdentifier("stop-pull")
-            // 人在這一站的時候最常記花的，不用進第二層找（2026-12-25 新手走查）。開的是第二層那一列同一張，能復原。
+            // 人在這一站的時候最常記花的，不用進第二層找（2026-12-25 新手走查）。能復原。
+            // 今天的站第二層不再放同一個入口（2026-12-26）
             // 排在拔起來下面：拔起來照舊不用捲就按得到
             DomyButton("記一筆", variant: .secondary, size: .compact, fullWidth: true) {
                 spend = true
@@ -694,7 +695,7 @@ struct StopBriefCard: View {
 /// 沒資料的城市沒有別的可以換，只有移到別天。
 /// 出發之後、不是今天的站，下面多一顆「去過了，拔起來」：不照順序走、忘記按、回來才補，都從這裡
 /// （排在今天的站，拔起來是「今天這站」那一塊的實心主鈕）。拔起來那一下（PullMoment）由一站頁開，這裡只叫 onPull。
-/// 鎖住、這站不去在右上角「⋯」打開的改這一站
+/// 鎖住、這站不去在右上角「改」打開的改這一站
 struct StopActionPair: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
@@ -739,7 +740,7 @@ struct StopActionPair: View {
 
     private var moveButton: some View {
         DomyButton(
-            "移到別天", variant: .secondary, size: .compact, fullWidth: true, label: "移到別天、換順序"
+            "移到別天", variant: .secondary, size: .compact, fullWidth: true, label: "移到別天或別的時段"
         ) {
             sheets.open(.move(id: id))
         }
@@ -747,20 +748,24 @@ struct StopActionPair: View {
     }
 }
 
-/// 第一屏最下面那一列和第二層的大標題用同一句。沒有來源可以看的站（自己加的、AI 加的、沒資料的城市）不寫「來源」
-func stopMoreTitle(_ it: Stop) -> String {
+/// 第一屏最下面那一列和第二層的大標題用同一句。沒有來源可以看的站（自己加的、AI 加的、沒資料的城市）不寫「來源」。
+/// today 是排在今天、還沒去的站：「今天這站」那張卡上已經有記一筆，第二層不放，也不寫
+func stopMoreTitle(_ it: Stop, today: Bool) -> String {
     let sourced: Bool = factOf(it.id).map { (f: PlaceFact) -> Bool in !f.src.isEmpty } ?? false
-    return sourced ? "記一筆、照片、來源" : "記一筆、照片"
+    let rest: String = sourced ? "照片、來源" : "照片"
+    return today ? rest : "記一筆、" + rest
 }
 
 /// 還沒去的站第一屏最下面那一列：推進第二層（Screens/StopMoreScreen.swift）
 struct StopMoreRow: View {
     @Environment(Nav.self) private var nav
     let it: Stop
+    /// 這站排在今天（旅途中）
+    let today: Bool
 
     var body: some View {
         DomySection {
-            SettingsRow(stopMoreTitle(it)) {
+            SettingsRow(stopMoreTitle(it, today: today)) {
                 nav.push(.stopMore(id: it.id))
             }
             .accessibilityIdentifier("stop-detail")

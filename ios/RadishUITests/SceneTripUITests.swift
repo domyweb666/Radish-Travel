@@ -119,6 +119,22 @@ final class SceneTripUITests: SceneUITestCase {
         XCTAssertTrue(see("day-head-1").exists, "點回第 1 天，沒看到第 1 天")
     }
 
+    /// 標題下面的日期點了直接開「日期和天數」那一張
+    func test47點日期改日期和天數() {
+        openScene("plan")
+        let dates: XCUIElement = see("trip-dates")
+        XCTAssertTrue(dates.label.contains("改日期和天數"), "日期那一行要念得出能改：\(dates.label)")
+        XCTAssertGreaterThanOrEqual(dates.frame.height, 43, "日期那一行的點擊範圍不夠高")
+        pause()
+        shot("標題下面的日期")
+        dates.tap()
+        see("trip-range")
+        pause()
+        shot("點日期-日期和天數")
+        closeSheetAndWait()
+        see("trip-dates")
+    }
+
     func test43旅途中打開就是今天() {
         openScene("trip")
         see("day-tab-1")

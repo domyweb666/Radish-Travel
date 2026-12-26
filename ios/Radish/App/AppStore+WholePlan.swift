@@ -57,6 +57,12 @@ extension AppStore {
         return passPlanBlocked(PassStore.shared.book, id)
     }
 
+    /// 按「請 AI 重排」會被次數擋下來：畫面不問這次想改什麼，直接開付費頁
+    var wholeRedoBlocked: Bool {
+        guard let dest = aiDest else { return false }
+        return wholeOutOfQuota(dest)
+    }
+
     /// 等待、等同意、沒排成（不含沒網路那一句）的整頁要不要蓋上來
     var wholeCovering: Bool {
         switch wholeStage {

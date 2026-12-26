@@ -20,6 +20,8 @@ final class SceneStartUITests: SceneUITestCase {
         // 整趟換一版（調整這天最下面）：同樣條件再排一版，卡還在，提示條有復原
         openDaySheet(1)
         tapId("trip-shuffle", inSheet: true)
+        // 會拿掉站就先列出來；剛好只移位置的版本不會問
+        if has("replan-go", 8) { tapId("replan-go", inSheet: true) }
         see("notice-undo", timeout: 10)
         pause()
         showAllDays()

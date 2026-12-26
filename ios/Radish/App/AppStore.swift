@@ -376,35 +376,6 @@ final class AppStore {
         }
     }
 
-    /// 調整這天最下面的「整趟換一版」（原本在剛排好那張卡上）。換到了回 true，動到的站記進 marks；
-    /// 排不出別的版本、有去過的站就只講原因，不留復原，回 false（不用演洗牌）
-    @discardableResult
-    func shufflePlan() -> Bool {
-        guard let old = s.trip else { return false }
-        var next: AppState = s
-        let said: String? = reshuffleCurrent(&next)
-        let trip: Trip? = next.trip
-        let dirty: Bool = next.settingsDirty
-        let seeds: [Seed] = next.seeds
-        let checks: [String: Bool] = next.checks
-        if trip == old {
-            act { (d: inout AppState) -> String? in
-                d.settingsDirty = dirty
-                return nil
-            }
-            if let said { say(said) }
-            return false
-        }
-        act(undoable: true, marking: .shuffle) { (d: inout AppState) -> String? in
-            d.trip = trip
-            d.seeds = seeds
-            d.checks = checks
-            d.settingsDirty = dirty
-            return said
-        }
-        return true
-    }
-
     /// 第 day 天改到的站要不要亮一下。只有第一次問會回 true，問過就當成亮過了
     func takeFlash(_ day: Int) -> Bool {
         guard let m = marks, m.shouldFlash(day) else { return false }

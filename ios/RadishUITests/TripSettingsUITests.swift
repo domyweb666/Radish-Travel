@@ -187,6 +187,37 @@ final class TripSettingsUITests: SceneUITestCase {
         waitRow("set-row-style", "跟平常一樣", "復原之後，選的還在")
     }
 
+    /// 五天改成三天：先列出會換掉哪幾站。按先不要，改的還在表單上、行程沒動；按確定才存，一步復原
+    func test16改天數_先列出會換掉的站() {
+        openScene("plan")
+        openTripSettings()
+        tapId("set-row-dates")
+        see("settings-save")
+        tapDay(dayISO(11), inSheet: true)
+        tapDay(dayISO(13), inSheet: true)
+        bring("settings-regen", inSheet: true)
+        tapId("settings-save", inSheet: true)
+        see("replan-go")
+        let rule: NSPredicate = NSPredicate(format: "identifier BEGINSWITH %@", "replan-gone-")
+        XCTAssertGreaterThan(app.descendants(matching: .any).matching(rule).count, 0, "沒有列出會換掉哪幾站")
+        XCTAssertTrue(see("replan-note").label.contains("不會放進下次再來"), byId("replan-note").label)
+        pause()
+        shot("改天數-先列出來")
+        tapId("replan-cancel", inSheet: true)
+        XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("replan-go") }, "按了先不要，那一張沒有收掉")
+        see("settings-regen")
+        tapId("settings-save", inSheet: true)
+        tapId("replan-go", inSheet: true)
+        XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("settings-save") }, "按了確定，半頁沒有收掉")
+        pause()
+        goBack()
+        see("day-tab-3")
+        XCTAssertFalse(isThere("day-tab-4"), "改成三天，還有第 4 天")
+        shot("改天數-重排好了")
+        undoFromTitle()
+        see("day-tab-5")
+    }
+
     func test04取名字_標題跟著換() {
         openScene("plan")
         openTripSettings()
@@ -210,9 +241,9 @@ final class TripSettingsUITests: SceneUITestCase {
         seeTitle("首爾 5 天")
     }
 
-    /* ---------- 傳出去、貼進來、換一趟、備份 ---------- */
+    /* ---------- 傳出去、貼進來、換一趟 ---------- */
 
-    func test05傳給旅伴_貼行程_換一趟_存備份() {
+    func test05傳給旅伴_貼行程_換一趟() {
         openScene("plan")
         openTripSettings()
         tapId("set-share")
@@ -238,20 +269,9 @@ final class TripSettingsUITests: SceneUITestCase {
         goBack()
         seeTitle("這趟的設定")
 
-        // 存一份備份檔：做好檔會跳系統的存檔畫面，那是 Apple 的，識別碼會跟著系統版本改，所以只拍下來。
-        // 做不成才會跳提示條，提示條出來就是壞了。系統畫面蓋著就不往下走了，放在最後
-        let row: XCUIElement = bring("set-backup")
-        XCTAssertTrue(row.label.contains("存一份備份檔"), row.label)
-        XCTAssertTrue(row.isEnabled, "存一份備份檔按不下去")
-        row.tap()
-        var failed: Bool = false
-        waitUntil(timeout: 20) { () -> Bool in
-            failed = self.isThere("notice-bar")
-            return failed || !self.byId("set-backup").isHittable
-        }
-        XCTAssertFalse(failed, "備份檔沒有做成")
-        pause(2)
-        shot("存備份檔-系統的存檔畫面")
+        // 存備份檔 2026-12-26 從這一頁拿掉了，只在「我」的備份。捲到最下面確認不在
+        bring("set-archive")
+        XCTAssertFalse(isThere("set-backup"), "這趟的設定不該再有存一份備份檔")
     }
 
     /* ---------- 收起來 ---------- */

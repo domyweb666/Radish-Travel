@@ -2,10 +2,10 @@ import XCTest
 
 /// 場景測試：一站頁收成一屏（2026-12-24 介面重新規劃片 7，Screens/StopScreen.swift、StopMoreScreen.swift）。
 /// 還沒去的站第一屏五塊：標題（stop-title）、要先訂的卡（stop-book）、三列（stop-open、stop-stay、stop-leg）、
-/// 兩顆並排（stop-swap、stop-move）、進第二層的那一列（stop-detail）。右上角「⋯」（stop-menu-open）開改這一站。
+/// 兩顆並排（stop-swap、stop-move）、進第二層的那一列（stop-detail）。右上角「改」（stop-menu-open）開改這一站。
 /// 2026-12-25：給司機看和找路（stop-show、stop-naver）不分是不是今天都在第一屏，其他天的接在「怎麼去」下面；
 /// 今天的站「今天這站」那張卡多一顆記一筆（stop-today-spend）。
-/// 第二層：記一筆、照片、來源、其他地圖、全年的開放、訂之前要知道的。
+/// 第二層：記一筆（今天的站不放，2026-12-26）、照片、來源、其他地圖、全年的開放、訂之前要知道的。
 /// 找、捲、點在 SceneShared.swift（openStopDetail、openStopMenu、closeSheetAndWait）。
 /// 多半用場景 checked：第 2 天上午景福宮（p0，不用先訂）、下午昌德宮與後苑（p6，要先訂、有訂票頁）
 final class SceneStopOnePageUITests: SceneUITestCase {
@@ -64,7 +64,8 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         XCTAssertTrue(byId("stop-move").label.contains("移到別天"), "移動那顆要寫移到別天：\(byId("stop-move").label)")
         XCTAssertEqual(byId("stop-detail").label, "記一筆、照片、來源")
 
-        // 右上角「⋯」：改這一站
+        // 右上角「改」：改這一站，念法跟站列那顆一樣
+        XCTAssertTrue(byId("stop-menu-open").label.hasPrefix("改這一站："), byId("stop-menu-open").label)
         openStopMenu()
         mustHave(
             ["stop-menu-swap", "stop-menu-move", "stop-menu-book", "stop-menu-lock", "stop-menu-drop"], "改這一站半頁")
@@ -218,7 +219,7 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         XCTAssertTrue(fits, "不用先訂的站，第一屏要不用捲就看到最下面那一列：下緣在 \(moreBottom)")
     }
 
-    /// 排在今天的站：「今天這站」那一塊在第一屏（交通、找路、拔起來、記一筆），交通、找路和拔起來都只出現一次；第二層不再放找路
+    /// 排在今天的站：「今天這站」那一塊在第一屏（交通、找路、拔起來、記一筆），交通、找路和拔起來都只出現一次；第二層不再放找路和記一筆
     func test75今天的站() {
         openScene("trip")
         openTab("today")
@@ -233,9 +234,10 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         XCTAssertEqual(idQuery("stop-pull").count, 1, "今天的站，拔起來只有一顆")
         XCTAssertEqual(idQuery("stop-show").count, 1, "今天的站，給司機看只有一顆")
         XCTAssertEqual(idQuery("stop-naver").count, 1, "今天的站，找路只有一顆")
+        XCTAssertFalse(byId("stop-detail").label.contains("記一筆"), "上面已經有記一筆，最下面那一列不該再寫：\(byId("stop-detail").label)")
         openStopDetail()
-        mustHave(["stop-spend-open", "stop-add-photo"], "今天的站第二層")
-        mustLack(["stop-show", "stop-naver"], "今天的站第二層")
+        mustHave(["stop-add-photo"], "今天的站第二層")
+        mustLack(["stop-spend-open", "stop-show", "stop-naver"], "今天的站第二層")
         shot("一站-今天-第二層")
     }
 
@@ -343,7 +345,7 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         shot("一站-不是今天-給司機看")
     }
 
-    /// 排在今天的站：「今天這站」那張卡上的記一筆，開的是第二層那一列同一張；關掉還在一站頁
+    /// 排在今天的站：「今天這站」那張卡上的記一筆；關掉還在一站頁
     func test82今天的站_卡上記一筆() {
         openScene("trip")
         openTab("today")

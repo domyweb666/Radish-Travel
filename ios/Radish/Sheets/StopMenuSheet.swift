@@ -4,7 +4,7 @@
 // 每一列叫的都是原本就有的東西，動作照舊走 store.act(undoable: true)：
 // 換一個 → StopSwapSheet（包 StopSwapPane，這一帶沒有牌時是 StopSwapElsePane）、移動 → MoveSheet、鎖住 → StopLockRow、不去 → StopDropSheet（包 StopDropPane）。
 // 訂好的站可以記自己訂的時間（BookTimeSheet）：自己打的、選填，只拿來顯示，不拿去排順序，也不算趕不趕得上。
-// 別的城市（trip.hasPack 是 false）沒有別的可以換，沒有「換一個」那一列。
+// 別的城市（trip.hasPack 是 false）沒有牌可以發：叫得到 AI 才有「換一個」，請 AI 找三個（StopSwapAskPane）；叫不到就沒有那一列。
 import SwiftUI
 
 /// 半頁裡按下去就把這一站拿掉、換掉的那一下：這趟裡已經找不到它了，照按之前的樣子畫到半頁收完，
@@ -165,8 +165,15 @@ struct StopMenuSheet: View {
                             sheets.open(.stopSwap(id: id))
                         }
                         .accessibilityIdentifier("stop-menu-swap")
+                    } else if store.swapAskOn(trip, it) {
+                        StopMenuRow(
+                            icon: "arrow.triangle.2.circlepath", title: "換一個", note: "請 AI 找三個附近的"
+                        ) {
+                            sheets.open(.stopSwap(id: id))
+                        }
+                        .accessibilityIdentifier("stop-menu-swap")
                     }
-                    StopMenuRow(icon: "calendar", title: "移到別天、換順序") {
+                    StopMenuRow(icon: "calendar", title: "移到別天或別的時段") {
                         sheets.open(.move(id: id))
                     }
                     .accessibilityIdentifier("stop-menu-move")
@@ -230,6 +237,7 @@ struct StopMenuSheet: View {
 
 /// 換一個（半頁）。裡面是 StopSwapPane 的三張牌（片 10）：選一張、按「換成這張」才會叫到下面的 swap。
 /// 這一帶和隔壁一張都發不出來的，改放 StopSwapElsePane：講為什麼沒有，下面一顆「看別帶的」。
+/// 沒有資料包的城市沒有牌，放 StopSwapAskPane（請 AI 找三個）。
 /// 外面一律用 sheets.open(.stopSwap(id:)) 打開
 struct StopSwapSheet: View {
     @Environment(AppStore.self) private var store
@@ -250,7 +258,16 @@ struct StopSwapSheet: View {
 
     var body: some View {
         if let live {
-            if noneNear(live) {
+            if !live.trip.hasPack {
+                StopSwapAskPane(
+                    it: live.found.it, trip: live.trip,
+                    onHold: { (on: Bool) -> Void in freeze = on ? live : nil },
+                    onDone: { () -> Void in
+                        // 查地圖的時候半頁可能已經關掉、開了別張，只收自己這一張
+                        if sheets.req == SheetReq.stopSwap(id: id) { sheets.close() }
+                    },
+                    onClose: { sheets.close() })
+            } else if noneNear(live) {
                 StopSwapElsePane(
                     it: live.found.it, trip: live.trip,
                     onPick: { (place: Place) -> Void in swap(live, place) },

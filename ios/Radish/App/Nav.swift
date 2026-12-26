@@ -48,8 +48,8 @@ enum Push: Hashable {
     case later
     /// 回報問題：「我的回報」清單，點一張進對話頁（SupportChatSetup.swift 的 SupportChatPage）。從「我」進來
     case support
-    /// 這趟的設定（Screens/TripSettingsScreen.swift）：日期、住的地方、幾個人、想怎麼玩，傳給旅伴看、貼上別處排好的行程、
-    /// 存一份備份檔，換一趟或開新的一趟，最下面是這趟不排了收起來。從這趟右上角那顆進來（原本的「更多」半頁退場）
+    /// 這趟的設定（Screens/TripSettingsScreen.swift）：日期、住的地方、幾個人、想怎麼玩，傳給旅伴看、貼上別處排好的行程，
+    /// 換一趟或開新的一趟，最下面是這趟不排了收起來。從這趟右上角那顆進來（原本的「更多」半頁退場）
     case tripSettings
 }
 

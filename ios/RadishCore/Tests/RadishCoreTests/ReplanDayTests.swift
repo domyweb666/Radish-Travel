@@ -452,4 +452,83 @@ final class ReplanDayTests: XCTestCase {
         XCTAssertEqual(d.trip.flatMap { (x: Trip) -> Found? in findItem(x, "p44") }?.it.lock, true)
         XCTAssertNil(setStopLock(&d, "沒有這站", true))
     }
+
+    /* ---------- 換之前先列出會換掉誰 ---------- */
+
+    func test重排這一天_列出來的就是真的不見的() throws {
+        let start: AppState = try mixed()
+        let old: Trip = try XCTUnwrap(start.trip)
+        let held: Set<String> = dayHeld(old, 3, start.checks)
+        var listed: Int = 0
+        for seed in 1...12 {
+            var after: AppState = start
+            _ = replanDay(&after, 3, nil, rnd: seeded(UInt64(seed)))
+            let next: Trip = try XCTUnwrap(after.trip)
+            let gone: [String] = replanGone(start, after).map { (x: Found) -> String in x.it.id }
+            let lost: [String] = lockIds(old).filter { (id: String) -> Bool in findItem(next, id) == nil }
+            XCTAssertEqual(gone, lost, "種子 \(seed)")
+            XCTAssertTrue(held.isDisjoint(with: gone), "不動的站不該列進來")
+            listed += gone.count
+        }
+        XCTAssertGreaterThan(listed, 0, "跑了 12 個種子都沒有換掉站，等於沒測到")
+        XCTAssertTrue(replanGone(start, start).isEmpty)
+    }
+
+    func test天數改短_不見的列出來_收進下次再來的不列() throws {
+        var d: AppState = state()
+        var t: Trip = try XCTUnwrap(d.trip)
+        try lockPut(&t, 5, .am, [lockStop("p9", locked: true)])
+        d.trip = t
+        var draft: TripDraft = draftOf(t)
+        draft.days = 3
+        let next: Trip = replanTrip(t, draft, d.settings, checks: d.checks)
+        var after: AppState = d
+        _ = settleReplan(&after, t, next)
+        let gone: [Found] = replanGone(d, after)
+        XCTAssertFalse(gone.isEmpty, "五天改三天，一定有站放不下")
+        XCTAssertEqual(after.seeds.count, 1)
+        for x in gone {
+            XCTAssertNotEqual(x.it.id, "p9", "收進下次再來的由提示條講，不要列兩次")
+            XCTAssertNil(findItem(next, x.it.id), x.it.n)
+        }
+    }
+
+    func test整趟換一版_換上去的就是列的那一份() throws {
+        let start: AppState = state()
+        let old: Trip = try XCTUnwrap(start.trip)
+        for shuffled in [true, false] {
+            let plan: WholeReplan = wholeReplan(start, shuffled: shuffled)
+            var d: AppState = start
+            XCTAssertTrue(wholeReplanStill(d, plan))
+            putWholeReplan(&d, plan)
+            XCTAssertEqual(d.trip, plan.made.trip)
+            let next: Trip = try XCTUnwrap(d.trip)
+            for x in plan.gone {
+                XCTAssertNotNil(findItem(old, x.it.id))
+                XCTAssertNil(findItem(next, x.it.id), x.it.n)
+            }
+            _ = applyUndo(&d, undoSnap(start, swap: false))
+            XCTAssertEqual(d.trip?.slots, old.slots)
+        }
+        var changed: AppState = start
+        changed.trip?.people = 3
+        XCTAssertFalse(wholeReplanStill(changed, wholeReplan(start, shuffled: true)))
+    }
+
+    func test列出來之後行程_勾_時段變了_那一版就不能用() throws {
+        let d: AppState = state()
+        let trip: Trip = try XCTUnwrap(d.trip)
+        let now: TripNow = TripNow(day: 3, part: .am, clock: "10:00")
+        let ready: ReplanReady = ReplanReady(
+            before: trip, checks: d.checks, at: now, next: trip, gone: [], said: nil)
+        XCTAssertTrue(replanStill(d, ready, TripNow(day: 3, part: .am, clock: "10:05")), "只過了幾分鐘照樣能用")
+        XCTAssertFalse(replanStill(d, ready, TripNow(day: 3, part: .pm, clock: "12:00")))
+        XCTAssertFalse(replanStill(d, ready, nil))
+        var booked: AppState = d
+        booked.checks[bookKey("p10")] = true
+        XCTAssertFalse(replanStill(booked, ready, now))
+        var changed: AppState = d
+        changed.trip?.people = 3
+        XCTAssertFalse(replanStill(changed, ready, now))
+    }
 }

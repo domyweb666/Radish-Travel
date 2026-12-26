@@ -257,6 +257,38 @@ func reshuffleCurrent(_ d: inout AppState) -> String? {
     return NO_OTHER_PLAN
 }
 
+/// 整趟重排好、還沒換上去的一份。換一版有亂數：列給使用者看的、按確定換上去的都是 made 這一份，不再排一次
+struct WholeReplan: Identifiable {
+    let id: UUID = UUID()
+    let from: AppState
+    let made: AppState
+    let said: String?
+    /// 會從這趟拿掉的站（replanGone）。空的就不用先問
+    let gone: [Found]
+    /// 換一版（reshuffleCurrent）是 true，照新的設定重排（replanCurrent）是 false
+    let shuffled: Bool
+}
+
+/// 在複本上整趟重排，d 不動
+func wholeReplan(_ d: AppState, shuffled: Bool) -> WholeReplan {
+    var made: AppState = d
+    let said: String? = shuffled ? reshuffleCurrent(&made) : replanCurrent(&made)
+    return WholeReplan(from: d, made: made, said: said, gone: replanGone(d, made), shuffled: shuffled)
+}
+
+/// 列出來之後行程、下次再來、勾都沒變：那一份還能換上去
+func wholeReplanStill(_ d: AppState, _ plan: WholeReplan) -> Bool {
+    return d.trip == plan.from.trip && d.seeds == plan.from.seeds && d.checks == plan.from.checks
+}
+
+/// 把排好的那一份換上去，只換重排會動到的四樣
+func putWholeReplan(_ d: inout AppState, _ plan: WholeReplan) {
+    d.trip = plan.made.trip
+    d.seeds = plan.made.seeds
+    d.checks = plan.made.checks
+    d.settingsDirty = plan.made.settingsDirty
+}
+
 /* ---------- 等 AI 回覆的時候換了一趟 ---------- */
 
 /// 對話裡第 me 則是不是我說的那一句

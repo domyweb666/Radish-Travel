@@ -1,10 +1,11 @@
 // 這趟的設定（介面重新規劃片 4，.uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 TripSettings）：推進頁，Push.tripSettings。
 // 從這趟右上角那顆進來，取代原本的「更多」半頁。由上到下：
 // 名字和封面、日期和天數、幾點到幾點走、住的地方、幾個人、想怎麼玩（右邊寫現在的值，各開表單自己那一段，Sheets/TripSettingsSheet.swift）；
-// 傳給旅伴看、貼上別處排好的行程、存一份備份檔；換一趟或開新的一趟；最下面單獨一張「這趟不排了，收起來」。
+// 傳給旅伴看、貼上別處排好的行程；換一趟或開新的一趟；最下面單獨一張「這趟不排了，收起來」。
 // 每一列的動作都是原本更多裡那一列的，可以復原的照舊可以復原。
 // 更多裡其他幾列的新家：復原在這趟標題旁邊（trip-undo）；只動一天的五列在調整這天（Sheets/DaySheet.swift）；
 // 自己加一站是每天下面的「在這天加一站」，順路清單併進那張半頁（Components/PoolList.swift）；花費在準備的「花費」那一列。
+// 存一份備份檔 2026-12-26 拿掉：存的是手機裡全部的趟，跟「我」的「備份」那一頁同一件事。
 import SwiftUI
 
 struct TripSettingsScreen: View {
@@ -132,9 +133,9 @@ struct TripSettingsScreen: View {
         }
     }
 
-    /* ---------- 傳出去、貼進來、備份 ---------- */
+    /* ---------- 傳出去、貼進來 ---------- */
 
-    /// 貼上那一列已經回來了就不出現（PasteTripRow 自己看）。備份檔存的是手機裡全部的趟，不只這一趟，那一列下面的小字會講
+    /// 貼上那一列已經回來了就不出現（PasteTripRow 自己看）
     private var shareRows: some View {
         DomySection {
             SettingsRow("傳給旅伴看") {
@@ -142,7 +143,6 @@ struct TripSettingsScreen: View {
             }
             .accessibilityIdentifier("set-share")
             PasteTripRow(day: shownDay)
-            BackupRows(saveOnly: true)
         }
     }
 

@@ -3,7 +3,7 @@ import XCTest
 /// 今日的出發前、旅途中（介面重新規劃片 8，2026-12-24，.uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 TodayBefore、TodayTrip）。
 /// app 在 Screens/TodayScreen.swift、Components/TripNextStop.swift；下一件要辦的跟準備的先辦這幾件同一份（Components/PrepNextList.swift 的 prepStepsNow）。
 ///   出發前：標題下一行今天幾號、還有幾天出發；淡底卡「下一件要辦的」；「之後」最多兩列；「這趟」一列
-///   旅途中：下一站卡右上的「⋯」開改這一站；卡下面「之後」那一列寫訂好了沒；再下面並排「記一筆」「附近還有什麼」
+///   旅途中：下一站卡右上的「改」開改這一站；卡下面「之後」那一列寫訂好了沒；再下面並排「記一筆」「附近還有什麼」
 /// 別的檔已經走過的不在這裡重複：
 ///   給司機看、拔起來、第一屏拔得到、下午打開、時段不開的修法 → SceneTodayUITests
 ///   明天出發的入境卡、抵達那天、最後一天、回來後 → JourneyPrepUITests
@@ -218,13 +218,15 @@ final class TodayPageUITests: SceneUITestCase {
 
     /* ---------- 旅途中 ---------- */
 
-    /// 下一站卡右上的「⋯」開改這一站；這站不去之後下一站卡換掉，按復原回來。原本右上那顆「這站不去」沒有了
+    /// 下一站卡右上的「改」開改這一站；這站不去之後下一站卡換掉，按復原回來。原本右上那顆「這站不去」沒有了
     func test11旅途中_改這一站_這站不去_復原() {
         openScene("trip")
         openTab("today")
         let before: String = see("next-detail").label
         XCTAssertTrue(before.contains("廣藏市場"), "場景的下一站應該是廣藏市場：\(before)")
-        XCTAssertFalse(isThere("next-skip"), "下一站卡右上的這站不去換成「⋯」了")
+        XCTAssertFalse(isThere("next-skip"), "下一站卡右上的這站不去換成「改」了")
+        let more: String = see("next-more").label
+        XCTAssertTrue(more.hasPrefix("改這一站：") && more.contains("廣藏市場"), "「改」的念法要跟站列那顆一樣：\(more)")
         tapId("next-more")
         see("stop-menu-when")
         pause()
@@ -356,14 +358,14 @@ final class TodayPageUITests: SceneUITestCase {
         tapButton("關閉")
     }
 
-    /// 深色、輔助大字：「⋯」還按得到；沒有修法時拔起來提到站名下面（排在給司機看前面）
+    /// 深色、輔助大字：「改」還按得到；沒有修法時拔起來提到站名下面（排在給司機看前面）
     func test17深色大字_旅途中() {
         openScene("trip", bigDark)
         openTab("today")
         let more: XCUIElement = bring("next-more")
-        XCTAssertTrue(more.isHittable, "輔助大字時「⋯」點不到")
+        XCTAssertTrue(more.isHittable, "輔助大字時「改」點不到")
         if placed(more.frame) {
-            XCTAssertLessThanOrEqual(more.frame.maxX, app.frame.maxX, "「⋯」被擠出畫面")
+            XCTAssertLessThanOrEqual(more.frame.maxX, app.frame.maxX, "「改」被擠出畫面")
         }
         pause()
         shot("深色大字-旅途中")

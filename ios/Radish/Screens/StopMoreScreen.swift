@@ -1,5 +1,6 @@
 // 一站頁的第二層（介面重新規劃片 7，.uiux/13-介面重新規劃-2026-12-23/實作分工.md）：推進頁。
 // 從一站頁第一屏最下面那一列「記一筆、照片、來源」進來：nav.push(.stopMore(id:))。
+// 排在今天的站，記一筆在第一屏「今天這站」那張卡上，這裡不放、標題也不寫（2026-12-26）。
 // 第一屏收成一屏之後，還沒去的站不是當下要按的東西都搬到這裡：在這裡花的（記一筆）、照片、來源、你貼的連結、
 // 小提醒（須知、預估花費、出口電梯排隊、過敏）、其他地圖（用別的地圖開；給司機看、找路 2026-12-25 搬回第一屏）、全年的開放時間、訂之前要知道的。
 // 每一塊都是原本一站頁上的同一個元件，動作照舊走 store.act(undoable: true)；沒資料的塊不畫。
@@ -56,14 +57,22 @@ private struct StopMorePage: View {
         addDays(trip.start, found.s.day - 1)
     }
 
+    /// 排在今天、還沒去：第一屏「今天這站」那張卡上有記一筆（跟 StopScreen 的 today 同一條）
+    private var today: Bool {
+        guard case .trip(let now)? = store.phase, it.status == .kept else { return false }
+        return found.s.day == now
+    }
+
     var body: some View {
-        Screen(stopMoreTitle(it)) {
+        Screen(stopMoreTitle(it, today: today)) {
             // 大標題講的是這一頁放什麼，下面一行寫是哪一站
             DomyText(nameGlued(it.n), .subheadline, tone: .secondary)
                 .accessibilityLabel(it.n)
                 .padding(.top, -T.Space.s4)
                 .accessibilityIdentifier("stop-detail-name")
-            StopSpendLine(id: id, it: it, trip: trip, day: found.s.day)
+            if !today {
+                StopSpendLine(id: id, it: it, trip: trip, day: found.s.day)
+            }
             StopPhotoBlock(id: id, it: it, tripId: trip.id)
             if let f = factOf(it.id), !f.src.isEmpty {
                 StopSourceEntry(fact: f, dated: true)

@@ -184,7 +184,7 @@ struct StopPhotoBlock: View {
 
 // MARK: - 在這裡花的
 
-/// 還沒去的站：收成一列「在這裡花的　＋記一筆」（記了下面寫合計，沒記不寫「還沒記」），點了開半頁記（改版研究 5-3、R13）
+/// 還沒去、不是今天的站：收成一列「在這裡花的　＋記一筆」（記了下面寫合計，沒記不寫「還沒記」），點了開半頁記（改版研究 5-3、R13）
 struct StopSpendLine: View {
     let id: String
     let it: Stop

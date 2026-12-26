@@ -1,5 +1,4 @@
 // 「我」的備份那一頁的那幾列：存一份備份檔、用備份檔換回來、換回剛才那份。
-// 這趟的設定（Screens/TripSettingsScreen.swift）也放「存一份備份檔」那一列（saveOnly），存的一樣是手機裡全部的趟。
 // 放在 MeScreen 的 backupSection 裡（2026-12-24 從「AI 和資料」搬出來，備份在「我」自己一列），
 // 分隔線由外面的 DomySection 畫，所以系統的存檔、選檔畫面要掛在某一列上，不能掛在整包外面。
 // 讀寫檔案在 IO/BackupIO.swift，換回來的規矩也寫在那裡。
@@ -68,20 +67,12 @@ struct BackupRows: View {
     @State private var pick: BackupPick?
     /// 有沒有換之前留的那一份
     @State private var kept: Bool = false
-    /// 只放「存一份備份檔」那一列：這趟的設定用（識別碼 set-backup）。換回來的那兩列只在「我」的備份那一頁
-    private let saveOnly: Bool
-
-    init(saveOnly: Bool = false) {
-        self.saveOnly = saveOnly
-    }
 
     var body: some View {
         saveRow
-        if !saveOnly {
-            openRow
-            if kept {
-                keptRow
-            }
+        openRow
+        if kept {
+            keptRow
         }
     }
 
@@ -95,7 +86,7 @@ struct BackupRows: View {
         ) {
             save()
         }
-        .accessibilityIdentifier(saveOnly ? "set-backup" : "me-row-backup-save")
+        .accessibilityIdentifier("me-row-backup-save")
         .fileExporter(
             isPresented: $saving,
             document: made.map { (m: BackupMade) -> BackupDocument in BackupDocument(file: m.file) },

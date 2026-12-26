@@ -235,3 +235,119 @@ func lightenPick(_ t: Trip, _ day: Int, _ checks: [String: Bool]) -> Stop? {
     let onlyMine: Bool = !kept.isEmpty && kept.allSatisfy { (x: Found) -> Bool in x.it.mine == true }
     return onlyMine ? free.first?.it : nil
 }
+
+/* ---------- 排順序：一天的站一次排好 ---------- */
+
+/// 排順序那一頁由上到下的一列：時段的標題，或那個時段的一站（站的 id）。
+/// 一站算哪個時段，看它上面最近的標題是哪一個
+enum OrderRow: Hashable, Identifiable, Sendable {
+    case head(Part)
+    case stop(String)
+
+    var id: String {
+        switch self {
+        case .head(let part): return "order-head-\(part.rawValue)"
+        case .stop(let id): return "order-stop-\(id)"
+        }
+    }
+}
+
+/// 這一天現在的樣子：三個時段的標題都在（在路上的下面沒有站），站照順序
+func orderRows(_ t: Trip, _ day: Int) -> [OrderRow] {
+    var out: [OrderRow] = []
+    for part in PARTS {
+        out.append(.head(part))
+        guard let si = slotAt(t, day, part) else { continue }
+        for it in t.slots[si].items { out.append(.stop(it.id)) }
+    }
+    return out
+}
+
+/// 排順序時這一站不能動：去過了，或那個時段已經過了。鎖住的可以動（使用者自己移，跟 moveItem 一樣）
+func orderFixed(_ x: Found, _ now: TripNow?) -> Bool {
+    return x.it.status == .pulled || slotPast(now, x.s.day, x.s.part)
+}
+
+/// 調整這天要不要有「排順序」：能動的站至少兩站
+func canOrderDay(_ t: Trip, _ day: Int, _ now: TripNow? = nil) -> Bool {
+    let free: [Found] = dayStops(t, day).filter { (x: Found) -> Bool in !orderFixed(x, now) }
+    return free.count >= 2
+}
+
+/// 每個時段底下有哪幾站，照順序
+private func orderByPart(_ rows: [OrderRow]) -> [Part: [String]] {
+    var out: [Part: [String]] = [:]
+    var part: Part = .am
+    for row in rows {
+        switch row {
+        case .head(let p): part = p
+        case .stop(let id): out[part, default: []].append(id)
+        }
+    }
+    return out
+}
+
+/// rows 這樣排可不可以，跟 t 現在的樣子比。可以回 nil，不可以回原因。
+/// 在路上、已經過了的時段跟移一站（moveItem）同一句；去過的站留在原位，別站也不能插到它前面
+func orderWhy(_ t: Trip, _ day: Int, _ rows: [OrderRow], _ now: TripNow? = nil) -> String? {
+    let was: [Part: [String]] = orderByPart(orderRows(t, day))
+    let want: [Part: [String]] = orderByPart(rows)
+    let hadIds: [String] = PARTS.flatMap { (p: Part) -> [String] in was[p] ?? [] }
+    let wantIds: [String] = PARTS.flatMap { (p: Part) -> [String] in want[p] ?? [] }
+    if hadIds.sorted() != wantIds.sorted() { return "第 \(day) 天的站剛剛有變，順序沒有動" }
+    let pulled: Set<String> = Set<String>(
+        dayStops(t, day).filter { (x: Found) -> Bool in x.it.status == .pulled }
+            .map { (x: Found) -> String in x.it.id })
+    for part in PARTS {
+        let old: [String] = was[part] ?? []
+        let new: [String] = want[part] ?? []
+        if old == new { continue }
+        if slotAt(t, day, part) == nil { return "第 \(day) 天\(PART[need: part])你在路上，放不進去" }
+        if let why = slotPastWhy(now, day, part) { return why }
+        for id in pulled where old.contains(id) || new.contains(id) {
+            guard let a = old.firstIndex(of: id), let b = new.firstIndex(of: id) else {
+                return "去過的站不能動"
+            }
+            let ahead: Set<String> = Set<String>(old[..<a])
+            if !ahead.isSuperset(of: new[..<b]) { return "去過的站不能動，排在它後面才可以" }
+        }
+    }
+    return nil
+}
+
+/// 把第 from 列拖到 to。to 是 List 的 onMove 給的位置（還沒把那一列拿起來之前的）。
+/// 放得下回 nil、rows 改好；放不下回原因、rows 不動
+func orderMove(
+    _ rows: inout [OrderRow], _ t: Trip, _ day: Int, _ from: Int, _ to: Int, _ now: TripNow? = nil
+) -> String? {
+    guard rows.indices.contains(from), case .stop = rows[from] else { return nil }
+    var next: [OrderRow] = rows
+    let row: OrderRow = next.remove(at: from)
+    let at: Int = min(max(to > from ? to - 1 : to, 0), next.count)
+    // 拖到第一個標題上面，算第一個時段的最前面
+    next.insert(row, at: max(at, 1))
+    if let why = orderWhy(t, day, next, now) { return why }
+    rows = next
+    return nil
+}
+
+/// 排好的順序一次套上去。好了回 nil；不行回原因、行程不動。留白跟 moveItem 同一條規則：
+/// 搬空的時段記成留白，白天有站了就不是留白，沒變的時段不碰
+func orderDay(_ t: inout Trip, _ day: Int, _ rows: [OrderRow], _ now: TripNow? = nil) -> String? {
+    if let why = orderWhy(t, day, rows, now) { return why }
+    var stops: [String: Stop] = [:]
+    for x in dayStops(t, day) { stops[x.it.id] = x.it }
+    let want: [Part: [String]] = orderByPart(rows)
+    for part in PARTS {
+        guard let si = slotAt(t, day, part) else { continue }
+        let items: [Stop] = (want[part] ?? []).compactMap { (id: String) -> Stop? in stops[id] }
+        if items == t.slots[si].items { continue }
+        t.slots[si].items = items
+        if items.isEmpty {
+            t.slots[si].rest = true
+        } else if part != .eve {
+            t.slots[si].rest = false
+        }
+    }
+    return nil
+}

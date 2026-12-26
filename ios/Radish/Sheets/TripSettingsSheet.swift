@@ -3,6 +3,7 @@
 // 只改名稱、封面、出發日、人數、住宿名稱，行程原樣留著。
 // 只有改天數才一定整趟重排；已經有去過的站時不讓重排，免得去過的紀錄被排掉。
 // 改住哪一帶、這趟有什麼不一樣：給兩顆，「存起來，這趟不動」或照新的重排（2026-12-15，不洗掉手動改過的）。
+// 整趟重排會拿掉目前行程裡的站時，先列出是哪幾站（ReplanDayRow.swift 的 ReplanConfirmSheet），按確定才存、才換；收進下次再來的照舊由提示條講。
 // 改到離時間：只動第一天、最後一天（RadishCore/PlanEdits.swift 的 reslotEnds），新變成在路上的時段裡的站放到下次再來。
 // 對應 mobile/src/sheets/TripSettingsSheet.tsx。
 import SwiftUI
@@ -22,6 +23,10 @@ struct TripSettingsSheet: View {
     @State private var draftTrip: String?
     /// 有改過還沒存就按關閉：問一聲
     @State private var askClose: Bool = false
+    /// 整趟重排好、等使用者看過會換掉哪幾站的那一版
+    @State private var asking: ReplanReady? = nil
+    /// 按了確定、等確認那張收起來才換的
+    @State private var going: ReplanReady? = nil
     /// 表單放哪幾段。沒給就是整頁；「這趟的設定」每一列只想開自己那一段時給那一段（存的規則一樣，照整份表單算）
     private let parts: Set<TripFormPart>
 
@@ -125,6 +130,10 @@ struct TripSettingsSheet: View {
     private func save(_ form: TripFormValue, _ regen: Bool, _ tripId: String?) {
         // 表單是哪一趟的就只存進那一趟
         guard store.s.trip?.id == tripId else { return }
+        if regen {
+            planRegen(form)
+            return
+        }
         Haptic.notify(.success)
         guard let start = form.start, !start.isEmpty,
             let days = form.days, days != 0,
@@ -136,28 +145,6 @@ struct TripSettingsSheet: View {
         let at: TripNow? = now
         store.act(undoable: true) { (d: inout AppState) -> String? in
             guard var trip = d.trip else { return nil }
-            if regen {
-                var next: TripDraft = draftOf(trip)
-                next.tweaks = form.cleanTweaks
-                next.start = start
-                next.days = days
-                next.arrive = arrive
-                next.leave = leave
-                next.people = people
-                next.base = form.base
-                next.stayName = form.cleanStayName
-                next.staySpot = form.cleanStaySpot
-                next.name = form.cleanName
-                next.cover = form.cover
-                // 重排不該弄丟的（機票、花費紀錄、匯率、問了 AI 幾句）replanTrip 會帶著
-                let made: Trip = replanTrip(
-                    trip, next, d.settings, visited: visitedOf(d.baskets), checks: d.checks)
-                let after: ReplanSaid = settleReplan(&d, trip, made)
-                d.settingsDirty = false
-                // 沒資料的城市：站都在原位就不說重排了
-                if !trip.hasPack && sameSpots(trip, made) { return "這趟的設定改好了，站都沒有動。" + after.lost }
-                return "這趟的設定改了，整趟重排了。" + after.kept + after.lost
-            }
             let before: Trip = trip
             let ends: Bool = arrive != trip.arrive || leave != trip.leave
             trip.tweaks = form.cleanTweaks
@@ -184,6 +171,67 @@ struct TripSettingsSheet: View {
             d.trip = trip
             // 只改日期、不重排：星期幾變了，可能排到休館那天
             return said + closedTail(before, trip)
+        }
+        sheets.close()
+    }
+
+    /// 整趟重排：先在複本上排好、看會拿掉哪幾站。沒有就直接存，有的話先列出來。
+    /// 收進下次再來的不列，表單上面那段話和提示條會講
+    private func planRegen(_ form: TripFormValue) {
+        guard let trip = store.s.trip,
+            let start = form.start, !start.isEmpty,
+            let days = form.days, days != 0,
+            let arrive = form.arrive,
+            let leave = form.leave,
+            let people = form.people, people != 0
+        else { return }
+        var next: TripDraft = draftOf(trip)
+        next.tweaks = form.cleanTweaks
+        next.start = start
+        next.days = days
+        next.arrive = arrive
+        next.leave = leave
+        next.people = people
+        next.base = form.base
+        next.stayName = form.cleanStayName
+        next.staySpot = form.cleanStaySpot
+        next.name = form.cleanName
+        next.cover = form.cover
+        // 重排不該弄丟的（機票、花費紀錄、匯率、問了 AI 幾句）replanTrip 會帶著
+        let made: Trip = replanTrip(
+            trip, next, store.s.settings, visited: visitedOf(store.s.baskets), checks: store.s.checks)
+        var after: AppState = store.s
+        _ = settleReplan(&after, trip, made)
+        let ready: ReplanReady = ReplanReady(
+            before: trip, checks: store.s.checks, at: now, next: made, gone: replanGone(store.s, after), said: nil)
+        if ready.gone.isEmpty {
+            regen(ready)
+        } else {
+            asking = ready
+        }
+    }
+
+    private func confirmed() {
+        guard let ready = going else { return }
+        going = nil
+        if replanStill(store.s, ready, now) {
+            regen(ready)
+        } else {
+            store.say(REPLAN_STALE)
+        }
+    }
+
+    /// 把排好的那一版換上去。跟只存起來一樣，一步可以復原
+    private func regen(_ ready: ReplanReady) {
+        Haptic.notify(.success)
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            let after: ReplanSaid = settleReplan(&d, ready.before, ready.next)
+            d.settingsDirty = false
+            // 沒資料的城市：站都在原位就不說重排了
+            if !ready.before.hasPack && sameSpots(ready.before, ready.next) {
+                return "這趟的設定改好了，站都沒有動。" + after.lost
+            }
+            return "這趟的設定改了，整趟重排了。" + after.kept + after.lost
         }
         sheets.close()
     }
@@ -247,6 +295,18 @@ struct TripSettingsSheet: View {
         }
         // 改過還沒存就不給往下滑關掉，免得改的不見。關閉鈕還在，按了會問
         .interactiveDismissDisabled(dirty(trip))
+        .sheet(item: $asking, onDismiss: { confirmed() }) { (ready: ReplanReady) in
+            ReplanConfirmSheet(
+                title: "重排會換掉 \(ready.gone.count) 站", gone: ready.gone, showsDay: true,
+                note: "這幾站會從這趟拿掉，不會放進下次再來。按確定才會存起來，存完可以復原。",
+                close: { asking = nil }
+            ) {
+                going = ready
+                asking = nil
+            }
+            .environment(store)
+            .tint(C.accent)
+        }
         .alert("改的還沒存", isPresented: $askClose) {
             Button("不存，關掉", role: .destructive) { sheets.close() }
             Button("繼續改", role: .cancel) {}

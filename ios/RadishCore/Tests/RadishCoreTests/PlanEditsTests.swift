@@ -354,4 +354,139 @@ final class PlanEditsTests: XCTestCase {
         editPut(&only, 2, .pm, editStop("s", "小地方"))
         XCTAssertNil(lightenPick(only, 2, checks))
     }
+
+    /* ---------- 排順序 ---------- */
+
+    /// 第 2 天：上午甲、乙，下午丙，晚上空著。第 1 天上午在路上
+    private func orderTrip() -> Trip {
+        var t: Trip = editTrip()
+        editPut(&t, 2, .am, editStop("a", "甲"))
+        editPut(&t, 2, .am, editStop("b", "乙"))
+        editPut(&t, 2, .pm, editStop("c", "丙"))
+        return t
+    }
+
+    func test排順序_列出三個時段_站照順序() {
+        let t: Trip = orderTrip()
+        XCTAssertEqual(
+            orderRows(t, 2),
+            [.head(.am), .stop("a"), .stop("b"), .head(.pm), .stop("c"), .head(.eve)])
+        XCTAssertEqual(orderRows(t, 1), [.head(.am), .head(.pm), .head(.eve)], "在路上的時段也有標題")
+    }
+
+    func test排順序_同一個時段對調() {
+        var t: Trip = orderTrip()
+        var rows: [OrderRow] = orderRows(t, 2)
+        XCTAssertNil(orderMove(&rows, t, 2, 2, 1))
+        XCTAssertNil(orderDay(&t, 2, rows))
+        XCTAssertEqual(editNames(t, 2, .am), ["乙", "甲"])
+        XCTAssertEqual(editNames(t, 2, .pm), ["丙"])
+    }
+
+    func test排順序_往下拖_拖到最上面_標題不能拖() {
+        let t: Trip = orderTrip()
+        var rows: [OrderRow] = orderRows(t, 2)
+        // onMove 往下拖給的位置是拿起來之前的：甲拖到乙後面是 3
+        XCTAssertNil(orderMove(&rows, t, 2, 1, 3))
+        XCTAssertEqual(rows, [.head(.am), .stop("b"), .stop("a"), .head(.pm), .stop("c"), .head(.eve)])
+        // 丙拖到「上午」上面，算上午最前面
+        XCTAssertNil(orderMove(&rows, t, 2, 4, 0))
+        XCTAssertEqual(rows, [.head(.am), .stop("c"), .stop("b"), .stop("a"), .head(.pm), .head(.eve)])
+        let before: [OrderRow] = rows
+        XCTAssertNil(orderMove(&rows, t, 2, 4, 1))
+        XCTAssertNil(orderMove(&rows, t, 2, 99, 1))
+        XCTAssertEqual(rows, before)
+    }
+
+    func test排順序_跨時段_搬空的記留白_站數不變不重複_一步復原() throws {
+        var d: AppState = AppState()
+        d.trip = orderTrip()
+        let before: AppState = d
+        var t: Trip = try XCTUnwrap(d.trip)
+        var rows: [OrderRow] = orderRows(t, 2)
+        // 丙拖到甲、乙中間，乙拖到晚上
+        XCTAssertNil(orderMove(&rows, t, 2, 4, 2))
+        XCTAssertNil(orderMove(&rows, t, 2, 3, 6))
+        XCTAssertNil(orderDay(&t, 2, rows))
+        XCTAssertEqual(editNames(t, 2, .am), ["甲", "丙"])
+        XCTAssertEqual(editNames(t, 2, .pm), [])
+        XCTAssertEqual(editNames(t, 2, .eve), ["乙"])
+        XCTAssertTrue(t.slots[editSlot(t, 2, .pm)].rest, "搬空了是留白，跟移一站一樣")
+        XCTAssertFalse(t.slots[editSlot(t, 2, .am)].rest)
+        let ids: [String] = allItems(t).map { (x: Found) -> String in x.it.id }
+        XCTAssertEqual(ids.sorted(), ["a", "b", "c"])
+        d.trip = t
+        _ = applyUndo(&d, undoSnap(before, swap: false))
+        XCTAssertEqual(d.trip?.slots, before.trip?.slots)
+    }
+
+    func test排順序_沒變就不動() {
+        var t: Trip = orderTrip()
+        let before: Trip = t
+        XCTAssertNil(orderDay(&t, 2, orderRows(t, 2)))
+        XCTAssertEqual(t, before)
+    }
+
+    func test排順序_在路上的時段放不進去() {
+        var t: Trip = editTrip()
+        editPut(&t, 1, .pm, editStop("a", "甲"))
+        editPut(&t, 1, .eve, editStop("b", "乙"))
+        var rows: [OrderRow] = orderRows(t, 1)
+        let before: [OrderRow] = rows
+        // [上午, 下午, 甲, 晚上, 乙]：甲拖到上午和下午中間
+        XCTAssertEqual(orderMove(&rows, t, 1, 2, 1), "第 1 天上午你在路上，放不進去")
+        XCTAssertEqual(rows, before)
+        let same: Trip = t
+        XCTAssertNotNil(orderDay(&t, 1, [.head(.am), .stop("a"), .head(.pm), .head(.eve), .stop("b")]))
+        XCTAssertEqual(t, same)
+    }
+
+    func test排順序_過了的時段_去過的站不能動() {
+        let now: TripNow = TripNow(day: 2, part: .pm, clock: "13:00")
+        var t: Trip = orderTrip()
+        editPut(&t, 2, .pm, editStop("d", "丁"))
+        var rows: [OrderRow] = orderRows(t, 2)
+        let before: [OrderRow] = rows
+        // [上午, 甲, 乙, 下午, 丙, 丁, 晚上]
+        XCTAssertEqual(orderMove(&rows, t, 2, 4, 1, now), "第 2 天上午已經過了，不能再排")
+        XCTAssertEqual(orderMove(&rows, t, 2, 1, 5, now), "第 2 天上午已經過了，不能再排")
+        XCTAssertEqual(rows, before)
+        XCTAssertNil(orderMove(&rows, t, 2, 5, 4, now), "還沒過的時段照樣能排")
+
+        // 丙去過了：丁不能插到它前面，丙自己也不能搬走
+        t.slots[editSlot(t, 2, .pm)].items[0].status = .pulled
+        rows = orderRows(t, 2)
+        XCTAssertNotNil(orderMove(&rows, t, 2, 5, 4, now))
+        XCTAssertNotNil(orderMove(&rows, t, 2, 4, 7, now))
+        XCTAssertNil(orderMove(&rows, t, 2, 5, 7, now), "丁可以移到晚上")
+        XCTAssertNil(orderDay(&t, 2, rows, now))
+        XCTAssertEqual(editNames(t, 2, .pm), ["丙"])
+        XCTAssertEqual(editNames(t, 2, .eve), ["丁"])
+    }
+
+    func test排順序_鎖住的可以動() {
+        var t: Trip = orderTrip()
+        t.slots[editSlot(t, 2, .am)].items[0].lock = true
+        var rows: [OrderRow] = orderRows(t, 2)
+        XCTAssertNil(orderMove(&rows, t, 2, 1, 5))
+        XCTAssertNil(orderDay(&t, 2, rows))
+        XCTAssertEqual(editNames(t, 2, .pm), ["丙", "甲"])
+        XCTAssertEqual(findItem(t, "a")?.it.lock, true, "鎖還在")
+    }
+
+    func test排順序_站對不上就不動() {
+        var t: Trip = orderTrip()
+        let before: Trip = t
+        XCTAssertNotNil(orderDay(&t, 2, [.head(.am), .stop("a"), .stop("a"), .head(.pm), .stop("c"), .head(.eve)]))
+        XCTAssertNotNil(orderDay(&t, 2, [.head(.am), .stop("a"), .head(.pm), .head(.eve)]))
+        XCTAssertEqual(t, before)
+    }
+
+    func test排順序_能動的不到兩站就沒有() {
+        let now: TripNow = TripNow(day: 2, part: .pm, clock: "13:00")
+        let t: Trip = orderTrip()
+        XCTAssertTrue(canOrderDay(t, 2))
+        XCTAssertFalse(canOrderDay(t, 2, now), "上午過了，只剩丙")
+        XCTAssertFalse(canOrderDay(t, 3), "一站都沒有")
+    }
 }

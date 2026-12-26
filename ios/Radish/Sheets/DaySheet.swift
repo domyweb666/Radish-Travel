@@ -1,11 +1,12 @@
 // 調整這天（介面重新規劃片 3，.uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 DaySheet）：半頁。
 // 從這趟每天標題右邊那顆「調整這天」打開：sheets.open(.daySheet(day:))。動的都是帶進來的那一天，不是今天。
-// 白卡四列：這天排輕一點、下雨換成室內的、上午和下午對調、整天跟別天對調；隔一段一張卡「重排這一天」；
+// 白卡五列：這天排輕一點、下雨換成室內的、排順序（開 OrderDaySheet）、上午和下午對調、整天跟別天對調；隔一段一張卡「重排這一天」；
 // 再隔一段小標「整趟」，下面「整趟換一版」（原本在剛排好那張卡上，叫「換一版」）。
 // 這幾列原本在「更多」半頁（片 4 退場了），引擎函式沒換，照舊走 store.act(undoable: true)，這趟標題旁的「復原」退得回來。
 // 副標下面一句講刪一站、換一站要去哪裡按（2026-12-25 新手走查：在這張找不到）。
 // 做不了的列不出現；只有下雨那一列每天都在，沒得換時按了講原因（Components/RainRow.swift）。
 // 別的城市（trip.hasPack 是 false）沒有下雨那一列，也沒有整趟換一版（從空白開始，沒有哪一版可以換）。
+// AI 排的行程、現在叫得到 AI：有「請 AI 重排」了，也不放整趟換一版。
 import SwiftUI
 
 /// 調整這天半頁裡現在有哪幾列。這趟那顆「調整這天」也看這一份：一列都沒有就不放那顆
@@ -13,6 +14,8 @@ struct DayAdjust {
     /// 排輕一點要先不去的那一站。沒有可以拿的是 nil
     var light: Stop? = nil
     var rain: Bool = false
+    /// 能動的站至少兩站，才有順序可以排
+    var order: Bool = false
     var swapHalf: Bool = false
     /// 可以整天對調的那幾天
     var others: [Int] = []
@@ -21,7 +24,7 @@ struct DayAdjust {
 
     /// 最上面那張白卡有沒有東西
     var hasDayRows: Bool {
-        return light != nil || rain || swapHalf || !others.isEmpty
+        return light != nil || rain || order || swapHalf || !others.isEmpty
     }
 
     var isEmpty: Bool {
@@ -30,7 +33,8 @@ struct DayAdjust {
 }
 
 /// 第 day 天現在可以怎麼調整。已經回來、旅途中已經過去的那幾天都不能調整
-func dayAdjust(_ s: AppState, _ phase: Phase?, _ day: Int) -> DayAdjust {
+/// canRedo 是現在能不能請 AI 重排（AppStore 的 wholeCanRedo）：AI 排的那趟已經有「請 AI 重排」，就不放整趟換一版
+func dayAdjust(_ s: AppState, _ phase: Phase?, _ day: Int, canRedo: Bool) -> DayAdjust {
     var out: DayAdjust = DayAdjust()
     guard let trip = s.trip, let phase, phase != Phase.done else { return out }
     guard day >= 1, day <= trip.days else { return out }
@@ -40,11 +44,13 @@ func dayAdjust(_ s: AppState, _ phase: Phase?, _ day: Int) -> DayAdjust {
     let hasHalves: Bool = slotAt(trip, day, .am) != nil && slotAt(trip, day, .pm) != nil
     out.light = lightenPick(trip, day, s.checks)
     out.rain = trip.hasPack
+    out.order = canOrderDay(trip, day, now)
     out.swapHalf = hasHalves && !dayFrozen(trip, now, day)
     out.others = swapDayChoices(trip, day, now)
     out.replan = canReplanDay(trip, day, now)
     // 有去過的站，整趟重排會把去過的紀錄洗掉（reshuffleCurrent 會擋），這一列就不放
-    out.shuffle = trip.hasPack && !tripVisited(trip)
+    let byAI: Bool = trip.planNotes != nil && canRedo
+    out.shuffle = trip.hasPack && !tripVisited(trip) && !byAI
     return out
 }
 
@@ -64,10 +70,10 @@ struct DaySheet: View {
         return tripNow(chatClock(phase))
     }
 
-    /// 輔助使用的大字：一開就是整張高，六列才看得完
+    /// 輔助使用的大字：一開就是整張高，七列才看得完
     private var detents: Set<PresentationDetent> {
         if typeSize.isAccessibilitySize { return [.large] }
-        return [.fraction(0.78), .large]  // domy-ignore: 規格的半頁約 600 高，多一句說明再加高，六列要不用捲就看完
+        return [.fraction(0.86), .large]  // domy-ignore: 規格的半頁約 600 高，多一句說明和排順序那一列再加高，七列要不用捲就看完
     }
 
     var body: some View {
@@ -101,7 +107,7 @@ struct DaySheet: View {
     }
 
     private func page(_ trip: Trip) -> some View {
-        let can: DayAdjust = dayAdjust(store.s, store.phase, day)
+        let can: DayAdjust = dayAdjust(store.s, store.phase, day, canRedo: store.wholeCanRedo)
         return SheetScaffold("調整第 \(day) 天", onClose: { sheets.close() }) {
             DomyText(summary(trip), .subheadline, tone: .secondary)
                 // 接在標題下面。不能往上縮：這是捲動區第一塊，負的留白會被捲動區的上緣切掉
@@ -141,7 +147,7 @@ struct DaySheet: View {
         }
     }
 
-    /// 最上面那張白卡：只動這一天的四列
+    /// 最上面那張白卡：只動這一天的五列
     private func dayRows(_ trip: Trip, _ can: DayAdjust) -> some View {
         return DomySection {
             if let light = can.light {
@@ -152,6 +158,12 @@ struct DaySheet: View {
             }
             if can.rain {
                 RainRow(day: day)
+            }
+            if can.order {
+                StopMenuRow(title: "排順序", note: "也能拖到別的時段") {
+                    sheets.open(.orderDay(day: day))
+                }
+                .accessibilityIdentifier("day-order")
             }
             if can.swapHalf {
                 StopMenuRow(title: "上午和下午對調") {

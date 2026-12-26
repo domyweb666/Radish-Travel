@@ -439,3 +439,43 @@ func replanDay(
     let what: String = back.count <= 2 ? replanNames(back) : " \(back.count) 站"
     return said + "。沒有別的可以排，放了你選牌時沒留的\(what)"
 }
+
+/* ---------- 換之前先列出會換掉誰 ---------- */
+
+/// 重排好、還沒換上去的一版。排法有亂數：列給使用者看的、按了確定換上去的都是 next 這一版，不再排一次
+struct ReplanReady: Identifiable {
+    let id: UUID = UUID()
+    /// 排的時候的行程、勾、現在幾點。按確定時變了，這一版就不能用（replanStill）
+    let before: Trip
+    let checks: [String: Bool]
+    let at: TripNow?
+    let next: Trip
+    /// 會從這趟拿掉的站，照行程順序
+    let gone: [Found]
+    /// 換好之後提示條那一句。整趟重排的話是 settleReplan 換的時候才講，這裡是 nil
+    let said: String?
+}
+
+/// 重排之後不在這趟裡的站，照行程順序。收進下次再來的不算（那幾站 settleReplan 會講）；
+/// 新的一版有同名的地方也不算（AI 加的站代號不一樣，換成資料包裡那一筆，看起來還在）
+func replanGone(_ before: AppState, _ after: AppState) -> [Found] {
+    guard let old = before.trip, let next = after.trip else { return [] }
+    let hadSeeds: Set<String> = Set<String>(before.seeds.map { (s: Seed) -> String in s.id })
+    var kept: Set<String> = usedIds(next)
+    for s in after.seeds where !hadSeeds.contains(s.id) {
+        if let it = s.stop { kept.insert(it.id) }
+    }
+    let names: Set<String> = Set<String>(allItems(next).map { (x: Found) -> String in x.it.n })
+    return allItems(old).filter { (x: Found) -> Bool in
+        return !kept.contains(x.it.id) && !names.contains(x.it.n)
+    }
+}
+
+/// 列出來之後、按確定之前，行程、勾、現在的時段都沒變：那一版還能用
+func replanStill(_ d: AppState, _ ready: ReplanReady, _ now: TripNow?) -> Bool {
+    return d.trip == ready.before && d.checks == ready.checks
+        && ready.at?.day == now?.day && ready.at?.part == now?.part
+}
+
+/// 按確定時行程已經變了
+let REPLAN_STALE: String = "行程剛剛有改過，這次沒有重排。要的話再按一次。"

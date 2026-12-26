@@ -21,7 +21,6 @@ struct RadishApp: App {
             BackupIO.dropKept()
             // 「我」的備份那一列寫的上次存檔日期也清掉，每條測試從沒存過開始
             UserDefaults.standard.removeObject(forKey: BACKUP_SAVED_KEY)
-            WholeNotesSeen.reset()
         }
         if let endpoint = Bundle.main.object(forInfoDictionaryKey: "RadishAIEndpoint") as? String {
             AI_ENDPOINT = endpoint

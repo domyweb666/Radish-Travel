@@ -67,6 +67,7 @@ struct TripScreen: View {
     @Environment(Nav.self) private var nav
     @Environment(Sheets.self) private var sheets
     @Environment(\.accessibilityReduceMotion) private var reduceMotion: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
     /// 這一天每一站在畫面上的位置。原本給操作說明照亮第一站用，說明拿掉了，TripDayCard 還要這個參數
     @State private var frames: SpotFrames = SpotFrames()
     /// 天數分頁標的是最前面那一格「整趟」。點了某一天、換了一趟就回到一次看一天
@@ -83,6 +84,10 @@ struct TripScreen: View {
     @State private var pageTop: CGFloat = 0
     /// 按「整趟換一版」時，正在看的那一天翻一下再攤開
     @State private var flip: PlanFlip = PlanFlip()
+    /// 整趟換一版、照新的設定重排：排好、等使用者看過會換掉哪幾站的那一份
+    @State private var asking: WholeReplan? = nil
+    /// 按了確定、等確認那張收起來才換的
+    @State private var going: WholeReplan? = nil
 
     init() {}
 
@@ -123,6 +128,18 @@ struct TripScreen: View {
             if now != nil && showAll {
                 showAll = false
             }
+        }
+        .sheet(item: $asking, onDismiss: { confirmed() }) { (plan: WholeReplan) in
+            ReplanConfirmSheet(
+                title: "重排會換掉 \(plan.gone.count) 站", gone: plan.gone, showsDay: true,
+                note: "這幾站會從這趟拿掉，不會放進下次再來。換了可以復原。",
+                close: { asking = nil }
+            ) {
+                going = plan
+                asking = nil
+            }
+            .environment(store)
+            .tint(C.accent)
         }
     }
 
@@ -256,18 +273,58 @@ struct TripScreen: View {
     private func shuffleAfterSheet() {
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(sheetBeat))
-            shuffle()
+            let plan: WholeReplan = wholeReplan(store.s, shuffled: true)
+            if plan.gone.isEmpty {
+                shuffle(plan)
+                return
+            }
+            // 調整這天還在收的時候，再開一張會開不出來：多等一下
+            try? await Task.sleep(for: .seconds(sheetBeat))
+            asking = plan
+        }
+    }
+
+    /// 會換掉的站看過了、按了確定：換上列的那一份。等的時候行程變了就不換
+    private func confirmed() {
+        guard let plan = going else { return }
+        going = nil
+        if !wholeReplanStill(store.s, plan) {
+            store.say(REPLAN_STALE)
+        } else if plan.shuffled {
+            shuffle(plan)
+        } else {
+            putReplan(plan)
+        }
+    }
+
+    /// 照新的設定重排的那一份換上去，一步可以復原
+    private func putReplan(_ plan: WholeReplan) {
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            putWholeReplan(&d, plan)
+            return plan.said
         }
     }
 
     /// 同樣的條件整趟再排一版（原本是剛排好那張卡上的「換一版」）。可以復原。
     /// 換到了，正在看的那一天翻一下、震一次；排不出別的版本就不翻也不震，提示條會講。
     /// 在看整趟、開著「減少動態效果」就不翻，直接換
-    private func shuffle() {
+    private func shuffle(_ plan: WholeReplan) {
         guard let now = store.s.trip else { return }
         let day: Int? = (showAll || reduceMotion) ? nil : shownDay(now)
         let done: Bool = flip.run(now, store.marks, day: day) { () -> Bool in
-            return store.shufflePlan()
+            if plan.made.trip == now {
+                // 排不出別的版本、有去過的站：只講原因，不留復原
+                store.mutate { (d: inout AppState) -> Void in
+                    putWholeReplan(&d, plan)
+                }
+                if let said = plan.said { store.say(said) }
+                return false
+            }
+            store.act(undoable: true, marking: .shuffle) { (d: inout AppState) -> String? in
+                putWholeReplan(&d, plan)
+                return plan.said
+            }
+            return true
         }
         if done {
             Haptic.select()
@@ -342,7 +399,7 @@ struct TripScreen: View {
         // 換一版剛按下去、清單還沒翻過去的那一下，這裡還是上一版
         let seen: Trip = flip.shown(trip, d)
         // 這天現在一樣都調整不了（已經回來、過去的天、整天在路上又沒別的可以動）就不放那顆
-        let canAdjust: Bool = !dayAdjust(store.s, store.phase, d).isEmpty
+        let canAdjust: Bool = !dayAdjust(store.s, store.phase, d, canRedo: store.wholeCanRedo).isEmpty
         // 別的城市空白的那天沒有路線可看，不放「地圖」。已經回來、過去的天照樣看得到那天的路線
         let canMap: Bool = trip.hasPack || !dayStops(trip, d).isEmpty
         return VStack(alignment: .leading, spacing: T.Space.s3) {
@@ -444,15 +501,27 @@ struct TripScreen: View {
         return "\(dates)・住\(hotel.n)一帶"
     }
 
-    /// 標題下面只留日期那一行。行李箱那一頁、須知、代購在準備分頁
+    /// 標題下面只留日期那一行，點了直接開「日期和天數」（跟這趟的設定那一列同一張）。行李箱那一頁、須知、代購在準備分頁
     @ViewBuilder
     private func header(_ trip: Trip, _ phase: Phase) -> some View {
         // 日期、住哪一帶各黏成一段，大字換行時不從中間斷。念的照原字
-        DomyText(nameGlued(subtitle(trip, phase)), .subheadline, tone: .secondary)
-            .accessibilityLabel(subtitle(trip, phase))
-            .accessibilityIdentifier("trip-dates")
-            .padding(.top, -T.Space.s4)
-            .id("trip-top")
+        Button {
+            sheets.open(.settings(part: .dates))
+        } label: {
+            HStack(spacing: T.Space.s2) {
+                DomyText(nameGlued(subtitle(trip, phase)), .subheadline, tone: .strong)
+                Chevron(color: C.strong)
+            }
+            .frame(minHeight: T.Size.touch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("\(subtitle(trip, phase))，改日期和天數")
+        .accessibilityIdentifier("trip-dates")
+        // 點擊範圍 44 高，上下縮回去，字的位置跟原本一樣。輔助大字的字本身就高，不縮
+        .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -T.Space.s3)
+        .padding(.top, -T.Space.s4)
+        .id("trip-top")
     }
 
     /// 要先訂、還沒在「行李箱」標訂好的有幾站。旅途中不算已經過去的那幾天（用這趟的今天，假裝現在是第幾天時也對）。
@@ -519,7 +588,7 @@ struct TripScreen: View {
     }
 
     /// 請 AI 排整趟的那幾塊，放在天數切換上面（Components/WholePlanViews.swift）：
-    /// 這趟還是空的、叫得到 AI 是「幫我排」那張；AI 排好的是「這趟要先知道的事」「排不進去的」和地圖查到哪。
+    /// 這趟還是空的、叫得到 AI 是「幫我排」那張；AI 排好的是「這趟要先知道的事」「排不進去的」（平常收著）和地圖查到哪。
     /// 叫不到 AI、手機排的這趟兩樣都不會出現
     @ViewBuilder
     private func wholeBlock(_ trip: Trip, _ phase: Phase) -> some View {
@@ -542,8 +611,11 @@ struct TripScreen: View {
             store.say(NO_REGEN_VISITED)
             return
         }
-        store.act(undoable: true) { (d: inout AppState) -> String? in
-            return replanCurrent(&d)
+        let plan: WholeReplan = wholeReplan(store.s, shuffled: false)
+        if plan.gone.isEmpty {
+            putReplan(plan)
+        } else {
+            asking = plan
         }
     }
 }

@@ -3,9 +3,9 @@
 // 標題（名字、當地名稱、第幾天哪個時段哪一帶）→ 要先訂的卡（有才有；排在今天的站，這個位置先放「今天這站」：
 // 怎麼來、給司機看、找路、去過了拔起來、記一筆）→ 三列（開放、建議停留、怎麼去）→ 不是今天的站，給司機看和找路接在這裡
 // （2026-12-25 新手走查：原本收在第二層，臨時想先去的人找不到）→ 兩顆並排（換一個、移到別天）
-// → 一列推進第二層（Screens/StopMoreScreen.swift：記一筆、照片、來源、你貼的連結、小提醒、其他地圖、全年的開放、訂之前要知道的）。
+// → 一列推進第二層（Screens/StopMoreScreen.swift：記一筆（今天的站上面已經有，不放）、照片、來源、你貼的連結、小提醒、其他地圖、全年的開放、訂之前要知道的）。
 // 出狀況的修法（FixBlock）留在標題下面。
-// 右上角「⋯」打開改這一站（Sheets/StopMenuSheet.swift，跟這趟站列右邊那顆同一張）：鎖住、這站不去都在那裡，這一頁自己不再放。
+// 右上角「改」（2026-12-26 以前是沒有字的「⋯」）打開改這一站（Sheets/StopMenuSheet.swift，跟這趟站列右邊那顆同一張）：鎖住、這站不去都在那裡，這一頁自己不再放。
 // 換一個、移到別天、訂的時間也都開 Sheets 的半頁，這一頁自己開的只剩過敏告知卡，給司機看是全螢幕。
 // 去過的站照舊：最上面那一行下面就是寫一句和照片，再來花的、須知、韓文名和找路、開放、來源。
 // QC-0013：不再顯示「為什麼排」；照片（去沒去過都能加）和「在這裡花的」在 StopScreenMine.swift。
@@ -199,7 +199,7 @@ private struct StopPage: View {
 
     private var it: Stop { found.it }
 
-    /// 右上角放不放「⋯」。去過的站、已經回來的這趟，改這一站半頁裡沒有可以改的，就不放
+    /// 右上角放不放「改」。去過的站、已經回來的這趟，改這一站半頁裡沒有可以改的，就不放
     private var canEdit: Bool {
         return it.status == .kept && store.phase != Phase.done
     }
@@ -211,11 +211,9 @@ private struct StopPage: View {
         .toolbar {
             if canEdit {
                 if #available(iOS 26.0, *) {
-                    // 系統幫自訂按鈕畫的底會左右各多留一點，44 寬的內容變成橢圓。
-                    // 關掉那個底，自己畫一顆 44 的玻璃圓，跟左邊的返回一樣
+                    // 「改」自己有底和框，跟站列那顆一樣；系統再畫一層玻璃底會疊成兩圈，關掉
                     ToolbarItem(placement: .topBarTrailing) {
                         menuButton
-                            .glassEffect(.regular.interactive(), in: Circle())
                             // 關掉底之後系統留給底的那一點空還在，會離右緣 20；往右推回來，跟左邊返回離左緣一樣是 16
                             .offset(x: T.Space.s1)
                     }
@@ -364,7 +362,7 @@ private struct StopPage: View {
                 StopNoPlace(it: it)
             }
             StopActionPair(id: id, trip: trip, today: todayBlock, onPull: { pull() })
-            StopMoreRow(it: it)
+            StopMoreRow(it: it, today: todayBlock)
         }
     }
 
@@ -382,18 +380,14 @@ private struct StopPage: View {
             actionId: "stop-fix", icon: shut == nil ? "clock" : "calendar")
     }
 
-    /// 右上角「⋯」：打開改這一站（換一個、移到別天或別的時段、訂好了、鎖住、這站不去）。
-    /// 這裡只放三個點和 44 見方的點擊範圍，圓底在 toolbar 那裡加
+    /// 右上角「改」：打開改這一站（換一個、移到別天或別的時段、訂好了、鎖住、這站不去）。
+    /// 樣子和念法跟這趟站列右邊那顆一樣。導覽列不會跟著字變高，所以字只放到一般字級的最大
     private var menuButton: some View {
-        Button {
+        DomyButton("改", variant: .secondary, size: .compact, label: "改這一站：\(it.n)") {
             sheets.open(.stopMenu(id: id))
-        } label: {
-            LineIcon(IconPaths.more)
-                .frame(width: T.Size.touch, height: T.Size.touch)
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("改這一站")
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .fixedSize()
         .accessibilityIdentifier("stop-menu-open")
     }
 
