@@ -1,7 +1,7 @@
 // 付費頁：這趟通行證（.uiux/12-付費頁-2026-12-23 的方向 A，多米 2026-12-23 選的）。
 // 怎麼開：store.openPass()（AppStore+Pass.swift）。問 AI 句數用完、這趟的設定那一列、排整趟的額度用完都走它。
 // 由上到下：這趟現在還剩幾句、只算哪一趟、買了多什麼、不買也能做什麼；下緣釘著一行狀態、一顆主要按鈕、「先不用」。
-// 只寫現在真的會給的：再問 AI 100 句一定寫；排整趟不算次數、重排 10 次要後端的排整趟接上了（store.wholeOn）才寫。
+// 只寫現在真的會給的：再問 AI 100 句一定寫；排整趟 1 次、重排 10 次要後端的排整趟接上了（store.wholeOn）才寫。
 // 價格一律用 Apple 回的字（store.passPrice），不寫死。消耗型商品不能恢復購買，所以沒有那一顆。
 // 付了還沒綁成（passOwed）的時候不放購買，只放「再綁一次」或「用在這趟」：不讓人在錢已經付了的時候又付一次。
 import SwiftUI
@@ -200,7 +200,8 @@ struct PassSheet: View {
             PassPerk(icon: "text.bubble", title: "可以再問 AI \(AI_PASS_SAYS) 句", note: "AI 有回答才算一句")
             // 後端的排整趟還沒接上的時候不寫：寫了就要做到
             if store.wholeOn {
-                PassPerk(icon: "wand.and.stars", title: "請 AI 排整趟，不算次數", note: "只算這一趟")
+                // 後端每一趟只給排整趟 1 次，買之前就排過的，買了之後再排一律算重排
+                PassPerk(icon: "wand.and.stars", title: "可以請 AI 排整趟 1 次", note: "這趟已經排過的，再排就算重排")
                 PassPerk(
                     icon: "arrow.triangle.2.circlepath", title: "可以請 AI 重排 \(PASS_REDO_TIMES) 次",
                     note: "鎖住的站和去過的站不會動")

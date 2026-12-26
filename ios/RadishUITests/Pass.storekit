@@ -10,7 +10,7 @@
       "internalID" : "6760120001",
       "localizations" : [
         {
-          "description" : "這一趟多 100 句問 AI，請 AI 排整趟不算次數",
+          "description" : "這一趟多 100 句問 AI，請 AI 排整趟 1 次、重排 10 次",
           "displayName" : "這趟通行證",
           "locale" : "zh_TW"
         }
