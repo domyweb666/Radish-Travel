@@ -1,4 +1,4 @@
-// UI 測試的場景：沒有整理好資料的城市（東京）。名字對不上回 nil，UITestScenes.swift 會再問下一個檔。
+// UI 測試的場景：東京，站是自己加的（代號當場取）。站標成 AI 加的主場景在 UITestScenes+Tokyo.swift。名字對不上回 nil，UITestScenes.swift 會再問下一個檔。
 //   tokyo        十天後出發的東京三天。第 2 天上午淺草寺、下午澀谷天空、晚上上野公園，故意來回跑，重排這一天會換順序。沒填住哪
 //   tokyo-ai     同一趟，三站都當成 AI 提的：請 AI 換站（下雨、重排一天）時才動得了
 //   tokyo-day    同一趟，當成旅途中第 2 天，住的地方查到位置了
@@ -17,13 +17,10 @@
             }
         }
 
-        private static func tokyoTrip(_ st: Settings) -> Trip? {
-            let found: CityInfo? = newCity(
-                "東京", cc: "JP", country: "日本", lat: 35.6812, lng: 139.7671, zone: "Asia/Tokyo")
-            guard let city = found else { return nil }
+        private static func tokyoTrip(_ st: Settings) -> Trip {
             var draft: TripDraft = TripDraft(
                 start: addDays(todayISO(), 10), days: 3, arrive: .am, leave: .eve, people: 2)
-            draft.setCity(city)
+            draft.setCity(tokyoCity())
             var trip: Trip = generate(draft, st)
             trip.planTweaks = []
             var seeds: [Seed] = []
@@ -61,7 +58,7 @@
         }
 
         private static func twoCityScene() -> AppState {
-            var d: AppState = plan()
+            var d: AppState = seoulPlan()
             if var seoul = d.trip {
                 clear(&seoul, [2])
                 put(&seoul, "p28", 2, .am)

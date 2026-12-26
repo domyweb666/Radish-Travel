@@ -17,7 +17,7 @@
 
         /// 剛排好的一趟，後端上次講的狀態先寫進 PassStore 會讀的那一格
         private static func passScene(left: Int, trial: Int, passes: Int) -> AppState {
-            var d: AppState = plan()
+            var d: AppState = tokyoPlan()
             // 句數是照這趟的代號記的，先補上代號
             syncAIUsed(&d)
             if let id = d.trip?.id {

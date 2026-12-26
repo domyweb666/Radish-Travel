@@ -1,5 +1,5 @@
 // UI 測試的場景：開一趟的三步（介面重新規劃片 6）。名字對不上回 nil，UITestScenes.swift 會再問下一個檔。
-//   start-wanted  還沒有這趟、平常的我設過了，「下次再來」放了一站資料包裡的（國立中央博物館 p44）。
+//   seoul-start-wanted  還沒有這趟、平常的我設過了，「下次再來」放了一站資料包裡的（國立中央博物館 p44）。
 //                 開一趟第三步最上面要講這趟會先排，排完提示條講排進去了
 // 第一趟（還沒設過平常的我）不用場景，從空白開就是；第二趟起用原本的 start。
 #if DEBUG
@@ -8,7 +8,7 @@
     extension UITestScenes {
         static func sceneStart(_ name: String) -> AppState? {
             switch name {
-            case "start-wanted": return startWantedScene()
+            case "seoul-start-wanted": return startWantedScene()
             default: return nil
             }
         }

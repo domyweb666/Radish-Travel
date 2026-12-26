@@ -1,26 +1,26 @@
 // UI 測試的場景：換一個的三張牌（介面重新規劃片 10）。名字對不上回 nil，UITestScenes.swift 會再問下一個檔。
-//   swap-few   十天後出發的首爾五天，第 2 天只有上午一站：水原華城（p49）。近郊的主要景點只有三個、隔壁沒有別帶，
-//              另外兩個（愛寶樂園 p50、南怡島 p51）都沒排，所以換一個剛好兩張
-//   swap-none  同一趟，三個近郊都排進去了（p49 第 2 天、p50 第 3 天、p51 第 4 天，都在上午）：p49 一張都沒得換。
-//              第 2 天下午明洞逛街（p10）當成換過三輪了，晚上石村湖散步（p29）當成換過兩輪、剩最後一輪
-//   swap-nowhere  同 swap-none，但別帶的主要景點都說過以後不排：p49 連別帶都沒得換
-//   swap-quota    同 lock（第 2 天上午 p28、下午 p10、晚上 p29），這趟的 AI 句數用完了。要配 -uitest-dest endpoint
+//   seoul-swap-few   十天後出發的首爾五天，第 2 天只有上午一站：水原華城（p49）。近郊的主要景點只有三個、隔壁沒有別帶，
+//                    另外兩個（愛寶樂園 p50、南怡島 p51）都沒排，所以換一個剛好兩張
+//   seoul-swap-none  同一趟，三個近郊都排進去了（p49 第 2 天、p50 第 3 天、p51 第 4 天，都在上午）：p49 一張都沒得換。
+//                    第 2 天下午明洞逛街（p10）當成換過三輪了，晚上石村湖散步（p29）當成換過兩輪、剩最後一輪
+//   seoul-swap-nowhere  同 seoul-swap-none，但別帶的主要景點都說過以後不排：p49 連別帶都沒得換
+//   seoul-swap-quota    同 seoul-lock（第 2 天上午 p28、下午 p10、晚上 p29），這趟的 AI 句數用完了。要配 -uitest-dest endpoint
 #if DEBUG
     import Foundation
 
     extension UITestScenes {
         static func sceneMenu(_ name: String) -> AppState? {
             switch name {
-            case "swap-few": return swapFewScene()
-            case "swap-none": return swapNoneScene()
-            case "swap-nowhere": return swapNowhereScene()
-            case "swap-quota": return swapQuotaScene()
+            case "seoul-swap-few": return swapFewScene()
+            case "seoul-swap-none": return swapNoneScene()
+            case "seoul-swap-nowhere": return swapNowhereScene()
+            case "seoul-swap-quota": return swapQuotaScene()
             default: return nil
             }
         }
 
         private static func swapFewScene() -> AppState {
-            var d: AppState = plan()
+            var d: AppState = seoulPlan()
             guard var trip = d.trip else { return d }
             clear(&trip, [2])
             // 排出來的行程可能已經有這兩站，拿掉才會是候選
@@ -34,7 +34,7 @@
         }
 
         private static func swapNoneScene() -> AppState {
-            var d: AppState = plan()
+            var d: AppState = seoulPlan()
             guard var trip = d.trip else { return d }
             clear(&trip, [2, 3, 4])
             put(&trip, "p49", 2, .am)
@@ -59,7 +59,7 @@
 
         /// 句數用完的寫法跟 UITestScenes.swift 的 quota 一樣：寫進 PassStore 會讀的那一格
         private static func swapQuotaScene() -> AppState? {
-            guard var d = sceneLock("lock") else { return nil }
+            guard var d = sceneLock("seoul-lock") else { return nil }
             syncAIUsed(&d)
             if let id = d.trip?.id {
                 var book: PassBook = PassBook()

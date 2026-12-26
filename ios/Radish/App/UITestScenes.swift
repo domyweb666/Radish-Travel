@@ -17,6 +17,8 @@
 //                                     有帶 -uitest-scene 而沒帶這個，一律固定早上 9 點：下一站照現在幾點挑，不固定的話下午、晚上跑出來的畫面會不一樣。
 //                                     沒帶場景也可以單獨帶（例：FlowUITests 從空白排一趟，要固定幾點就帶這個）
 // 日期多半從今天往前往後推，行程用 generate 排，所以資料包或規則改了這裡會跟著變。
+// 平常的畫面用東京那一組（UITestScenes+Tokyo.swift，站寫死）；seoul- 開頭的是首爾，靠資料包才有的東西在那裡看。
+// 名字打錯會直接停掉，訊息裡有那個名字。
 // 開不開跟星期幾有關的場景用固定日期（fixedDay），旅途中的用 debugDay 指定今天是第幾天。
 #if DEBUG
     import Foundation
@@ -39,7 +41,14 @@
                 UITestAIProtocol.plan = value("-uitest-plan", args)
                 _ = URLProtocol.registerClass(UITestAIProtocol.self)
             }
-            guard let name = value("-uitest-scene", args), var out = state(name) else { return }
+            guard let name = value("-uitest-scene", args) else { return }
+            // 聊天那份假回話照城市給（reply）
+            UITestAIProtocol.seoul = name.hasPrefix("seoul-")
+            // 名字打錯就停在這裡。安靜開成空白的話，測試會紅在別的地方，看不出是名字錯
+            guard var out = state(name) else {
+                NSLog("%@", "[uitest-scene] 沒有這個場景：\(name)")
+                fatalError("[uitest-scene] 沒有這個場景：\(name)")
+            }
             out.guideSeen = true
             if args.contains("-uitest-agreed"), let dest = aiDestNow() {
                 agreeAI(&out, dest)
@@ -103,46 +112,38 @@
         private static func state(_ name: String) -> AppState? {
             switch name {
             case "start": return start()
-            case "plan": return plan()
-            case "trip": return onTrip()
-            case "done": return done()
-            case "trips": return manyTrips()
+            // 首爾靠資料包才有的畫面（休館、訂票頁、末班車、手機排的、手機發的牌）。名字一律 seoul- 開頭
+            case "seoul-plan": return seoulPlan()
+            case "seoul-trip": return seoulTrip()
+            case "seoul-done": return seoulDone()
             case "quota": return quota()
-            case "route": return route()
-            case "pool": return poolTrip()
-            case "closed": return palace(shut: true)
-            case "checked": return palace(shut: false)
-            case "book": return bookTrip()
+            case "seoul-closed": return palace(shut: true)
+            case "seoul-checked": return palace(shut: false)
+            case "seoul-book": return bookTrip()
             // 同一趟，當成旅途中第 1 天：行李箱那一頁的出發前的事收成一行（改版研究 5-7）
-            case "book-trip": return onDay(bookTrip(), 1)
+            case "seoul-book-trip": return onDay(bookTrip(), 1)
             // 行李箱（2026-12-20）：要先訂的都標訂好、其他還沒做；全部做完
-            case "book-booked": return checked(bookTrip(), all: false)
-            case "book-ready": return checked(bookTrip(), all: true)
+            case "seoul-book-booked": return checked(bookTrip(), all: false)
+            case "seoul-book-ready": return checked(bookTrip(), all: true)
             // 全部做完，但三天後出發、有一站沒有核對資料：上面有再查一次，不寫可以出發了
-            case "book-recheck": return checked(noBookTrip(from: 3), all: true)
+            case "seoul-book-recheck": return checked(noBookTrip(from: 3), all: true)
             // 出發前任務線（2026-12-21）：明天出發、什麼都還沒打勾；同一趟全部辦好了，抵達那天、第 2 天、最後一天、回來後
-            case "prep-eve": return eveTrip()
+            case "seoul-prep-eve": return eveTrip()
             // 入境卡官網停用剛結束那幾天到（公告到 2027/1/6，到 1/9 為止算剛恢復）。固定日期，過了就沒有這種畫面
-            case "card-retry": return cardRetryTrip()
-            case "ready-arrive": return onDay(checked(bookTrip(), all: true), 1)
-            case "ready-next": return onDay(checked(bookTrip(), all: true), 2)
-            case "ready-last": return onDay(checked(bookTrip(), all: true), 5)
-            case "ready-done": return onDay(checked(bookTrip(), all: true), 6)
-            case "late": return lateTrip()
-            case "late-next": return onDay(lateTrip(), 2)
+            case "seoul-card-retry": return cardRetryTrip()
+            case "seoul-ready-arrive": return onDay(checked(bookTrip(), all: true), 1)
+            case "seoul-ready-next": return onDay(checked(bookTrip(), all: true), 2)
+            case "seoul-ready-last": return onDay(checked(bookTrip(), all: true), 5)
+            case "seoul-ready-done": return onDay(checked(bookTrip(), all: true), 6)
+            case "seoul-late": return lateTrip()
+            case "seoul-late-next": return onDay(lateTrip(), 2)
             // 2028 年才到：K-ETA 免申請公告的期限（2027/12/31）過了，行李箱那一頁最上面要有「再查一次」那一條
-            case "keta-late": return ketaLateTrip()
-            case "part": return partTrip()
-            case "part-next": return onDay(partTrip(), 2)
-            case "nearby-shut": return nearbyShut()
-            case "nearby-road": return nearbyRoad()
-            case "nobook": return noBookTrip()
-            // 手感修正（2026-12-20）：今天第一站去過了，今日的小路三種樣子都有
-            case "path": return pathTrip()
-            // 第 2 天三個主要景點，排太滿
-            case "full": return fullTrip()
-            // 首爾去過三趟，世界地圖上是最大顆的蘿蔔
-            case "world": return worldTrips()
+            case "seoul-keta-late": return ketaLateTrip()
+            case "seoul-part": return partTrip()
+            case "seoul-part-next": return onDay(partTrip(), 2)
+            case "seoul-nearby-shut": return nearbyShut()
+            case "seoul-nearby-road": return nearbyRoad()
+            case "seoul-nobook": return noBookTrip()
             default: return more(name)
             }
         }
@@ -150,8 +151,8 @@
         /// 上面沒有的，依序問各包自己的檔（UITestScenes+….swift）。名字不要跟上面的重複，上面的先算
         private static func more(_ name: String) -> AppState? {
             let packs: [(String) -> AppState?] = [
-                sceneBackup, sceneShare, sceneLink, sceneLock, scenePack, scenePaste, sceneHints, sceneCity,
-                sceneStart, sceneToday, sceneStop, sceneTry, sceneTrip,
+                sceneTokyo, sceneBackup, sceneShare, sceneLink, sceneLock, scenePack, scenePaste, sceneHints, sceneCity,
+                sceneStart, sceneToday, sceneStop, sceneTrip,
                 sceneMenu, sceneCards, sceneWhole, scenePass,
             ]
             for make in packs {
@@ -167,15 +168,15 @@
             return d
         }
 
-        /// 剛排好、十天後出發。還沒看過剛排好那張卡
-        static func plan() -> AppState {
+        /// 首爾：剛排好、十天後出發。還沒看過剛排好那張卡
+        static func seoulPlan() -> AppState {
             var d: AppState = start()
             d.trip = makeTrip(10, 5, d.settings)
             return d
         }
 
-        /// 旅途中第 2 天，第 1 天去過了。下一站是有韓文名的吃的站，設了過敏
-        static func onTrip() -> AppState {
+        /// 首爾：旅途中第 2 天，第 1 天去過了。下一站是有韓文名的吃的站，設了過敏
+        static func seoulTrip() -> AppState {
             var d: AppState = start()
             let names: [String] = ALLERGENS.prefix(2).map { (a: Allergen) -> String in a.n }
             d.settings.allergy = names
@@ -186,44 +187,8 @@
             return d
         }
 
-        /// 旅途中，順路清單有三個地方
-        private static func poolTrip() -> AppState {
-            var d: AppState = onTrip()
-            _ = addToPool(&d, "望遠市場")
-            _ = addToPool(&d, "弘大那間二手書店")
-            _ = addToPool(&d, "漢江公園吃泡麵")
-            return d
-        }
-
-        /// 旅途中第 2 天，今天第一站已經去過：小路上有去過的、下一站、還沒到的
-        private static func pathTrip() -> AppState {
-            var d: AppState = onTrip()
-            guard var trip = d.trip else { return d }
-            let first: Int? = trip.slots.firstIndex { (x: Slot) -> Bool in x.day == 2 && !x.items.isEmpty }
-            if let si = first { trip.slots[si].items[0].status = .pulled }
-            // 排法改了也至少還有兩站沒去
-            put(&trip, "p28", 2, .pm)
-            put(&trip, "p10", 2, .eve)
-            d.trip = trip
-            return d
-        }
-
-        /// 去過的三趟都在首爾，加上現在排好、還沒出發的一趟
-        private static func worldTrips() -> AppState {
-            var d: AppState = start()
-            for (i, ago) in [-400, -200, -40].enumerated() {
-                var old: Trip = makeTrip(ago, 4, d.settings)
-                pull(&old, [1, 2])
-                d.trip = old
-                _ = archiveTrip(&d)
-                if !d.baskets.isEmpty { d.baskets[0].id = "uitest-\(i)" }
-            }
-            d.trip = makeTrip(10, 5, d.settings)
-            return d
-        }
-
-        /// 回來三天了，去過前三天的站
-        private static func done() -> AppState {
+        /// 首爾：回來三天了，去過前三天的站
+        private static func seoulDone() -> AppState {
             var d: AppState = start()
             var trip: Trip = makeTrip(-8, 5, d.settings)
             pull(&trip, [1, 2, 3])
@@ -231,41 +196,9 @@
             return d
         }
 
-        /// 去過的一趟（有花費、有沒去的站、有順路清單）、收起來的一趟、放一邊的一趟、現在這趟（講過一句）
-        private static func manyTrips() -> AppState {
-            var d: AppState = start()
-            var old: Trip = makeTrip(-40, 5, d.settings)
-            pull(&old, [1, 2, 3])
-            _ = addSpend(&old, 12000, "廣藏市場", 2)
-            _ = addSpend(&old, 38000, "烤肉", 3)
-            old.rate = 23
-            old.flight = 9800
-            d.trip = old
-            _ = addToPool(&d, "望遠市場")
-            _ = archiveTrip(&d)
-            for i in d.baskets.indices {
-                d.baskets[i].id = "uitest"
-            }
-            var closed: Trip = makeTrip(60, 4, d.settings)
-            closed.name = "不去了的那趟"
-            d.trip = closed
-            _ = archiveTrip(&d)
-            var other: Trip = makeTrip(30, 6, d.settings)
-            other.name = "跟媽媽的首爾"
-            d.trip = other
-            shelveCurrent(&d)
-            d.trip = makeTrip(10, 5, d.settings)
-            let ask: String = "有哪些要先訂"
-            if let answer = phoneAnswer(ask, d, 1, nil, nil) {
-                d.chat.append(ChatMsg(r: .me, t: ask, day: 1))
-                d.chat.append(ChatMsg(r: .ai, t: answer, day: 1, local: true, at: Date().timeIntervalSince1970))
-            }
-            return d
-        }
-
         /// 這趟的 AI 句數用完了（要配 -uitest-dest endpoint，只有走後端的算句數）
         private static func quota() -> AppState {
-            var d: AppState = plan()
+            var d: AppState = tokyoPlan()
             // 句數是後端算的：先補上這趟的代號，再把「後端說這趟沒有句數了」寫進 PassStore 會讀的那一格
             syncAIUsed(&d)
             if let id = d.trip?.id {
@@ -277,20 +210,6 @@
             return d
         }
 
-        /// 第 2 天故意繞路：遠、住的地方旁邊、又跑回遠的。手機算得出改法
-        private static func route() -> AppState {
-            var d: AppState = start()
-            var trip: Trip = makeTrip(10, 5, d.settings)
-            for i in trip.slots.indices where trip.slots[i].day == 2 {
-                trip.slots[i].items = []
-            }
-            put(&trip, "p28", 2, .am)
-            put(&trip, "p10", 2, .pm)
-            put(&trip, "p29", 2, .eve)
-            d.trip = trip
-            return d
-        }
-
         /// 第 2 天第一站是景福宮、下午是昌德宮與後苑。shut 是景福宮那天休館（固定的週二），不然是有開的日子
         static func palace(shut: Bool) -> AppState {
             var d: AppState = start()
@@ -299,15 +218,6 @@
             clear(&trip, [2])
             put(&trip, "p0", 2, .am)
             put(&trip, "p6", 2, .pm)
-            d.trip = trip
-            return d
-        }
-
-        /// 第 2 天排了三個主要景點：景福宮、昌德宮與後苑、國立現代美術館
-        private static func fullTrip() -> AppState {
-            var d: AppState = palace(shut: false)
-            guard var trip = d.trip else { return d }
-            put(&trip, "p1", 2, .pm)
             d.trip = trip
             return d
         }
@@ -455,12 +365,12 @@
             return st
         }
 
-        /// from 是從今天起幾天後出發，負的是幾天前
+        /// 首爾的一趟，手機照資料包排的。from 是從今天起幾天後出發，負的是幾天前
         static func makeTrip(_ from: Int, _ days: Int, _ st: Settings) -> Trip {
             return tripOn(addDays(todayISO(), from), days, st)
         }
 
-        /// 指定哪天出發
+        /// 首爾的一趟，指定哪天出發
         static func tripOn(_ start: String, _ days: Int, _ st: Settings, _ arrive: Part = .am) -> Trip {
             let draft: TripDraft = TripDraft(
                 city: "seoul", base: .C, start: start, days: days, arrive: arrive, leave: .pm, people: 2)
@@ -523,6 +433,8 @@
         static var mode: String = "fail"
         /// 排整趟怎麼回：ok、bad、empty、slow，走後端的另外有 quota（沒有次數了）。nil 是沒帶 -uitest-plan，照上面的 mode 回聊天那一種
         static var plan: String?
+        /// 開的是 seoul- 開頭的場景。聊天那份回話（reply）加的站照這個給首爾的或東京的
+        static var seoul: Bool = false
         private static let hosts: [String] = ["127.0.0.1", "api.anthropic.com", "ai.example.invalid"]
 
         override class func canInit(with request: URLRequest) -> Bool {
@@ -643,10 +555,17 @@
             if url.path.hasPrefix("/v1/pass/") {
                 return json(["ok": true, "left": AI_PASS_SAYS, "trial_left": 0, "passes": 1])
             }
-            let place: [String: Any] = [
-                "n": "首爾路 7017", "kr": "서울로 7017", "c": "nature", "s": "S", "tip": "去之前查一下開放時間",
-                "lat": 37.5567, "lng": 126.9707,
+            // 離這趟太遠的地方 app 不收，所以照場景的城市給
+            var place: [String: Any] = [
+                "n": "日比谷公園", "kr": "日比谷公園", "c": "nature", "s": "S", "tip": "去之前查一下開放時間",
+                "lat": 35.6740, "lng": 139.7563,
             ]
+            if seoul {
+                place = [
+                    "n": "首爾路 7017", "kr": "서울로 7017", "c": "nature", "s": "S", "tip": "去之前查一下開放時間",
+                    "lat": 37.5567, "lng": 126.9707,
+                ]
+            }
             let swap: [String: Any] = ["op": "swapParts", "day": 2, "a": "am", "b": "pm"]
             let add: [String: Any] = ["op": "add", "day": 2, "part": "eve", "place": place]
             let ops: [[String: Any]] = [swap, add]

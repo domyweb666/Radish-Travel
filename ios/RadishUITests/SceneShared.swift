@@ -22,10 +22,21 @@ class SceneUITestCase: RadishUITestCase {
     }
 }
 
+/// 去過的地方那張地圖上，東京那顆蘿蔔的識別碼（world-radish-城市代號，代號是 RadishCore/City.swift 的 newCity 算的）。
+/// 首爾那顆是 world-radish-seoul
+let TOKYO_RADISH: String = "world-radish-jp-東京-36_140"
+
+/// 開一趟表單要選的城市。東京沒有整理好的資料：第二步不問住哪一帶，開 app 要帶 -uitest-places 才搜得到
+enum StartCity {
+    case seoul, tokyo
+}
+
 extension SceneUITestCase {
     /* ---------- 找、捲、點 ---------- */
 
-    /// 從空白開 app，停在那個場景
+    /// 從空白開 app，停在那個場景。名字打錯 app 會直接停掉，訊息寫「沒有這個場景」。
+    /// 平常用東京的（plan、trip、lock…，站的代號 tk-… 在 App/UITestScenes+Tokyo.swift）；
+    /// 要看資料包才有的東西（休館、訂票頁、末班車、手機排的）用 seoul- 開頭的
     func openScene(_ scene: String, _ extra: [String] = []) {
         let args: [String] = ["-uitest-scene", scene] + extra
         launch(reset: true, args)
@@ -340,7 +351,7 @@ extension SceneUITestCase {
         pause()
     }
 
-    /// 這趟分頁：點第 2 天，進景福宮那一站（stop-row-p0）的一站頁。不開 app，場景自己先開（checked）。
+    /// 這趟分頁：點第 2 天，進景福宮那一站（stop-row-p0）的一站頁。不開 app，場景自己先開（seoul-checked）。
     /// 2026-12-24（介面重新規劃片 7）起認「進到一站頁了」用 stop-title（標題下面那幾行，去沒去過都有）：
     /// 原本認的給司機看（stop-show）去過的站不在同一個位置，認標題最穩
     func openPalace(file: StaticString = #filePath, line: UInt = #line) {
@@ -509,28 +520,54 @@ extension SceneUITestCase {
         XCTAssertTrue(city.contains("首爾"), "選了首爾，去哪那一列沒有換：\(city)", file: file, line: line)
     }
 
-    /// 城市沒有預選（2026-12-26 起），不選不能下一步。還沒選就選首爾，選過的（例如東京）不動
-    func pickCityIfNone(file: StaticString = #filePath, line: UInt = #line) {
+    /// 開一趟第一步選東京：打開搜尋半頁，打字，點第一列。開 app 要帶 -uitest-places，沒帶搜不到。
+    /// 選城市那幾頁自己的檢查在 AnyCityUITests 的 pickTokyo(shots:)，這裡只求選好
+    func pickTokyoCity(file: StaticString = #filePath, line: UInt = #line) {
+        tapId("city-other", file: file, line: line)
+        see("city-search", file: file, line: line)
+        fieldById("city-search").tap()
+        XCTAssertTrue(
+            app.keyboards.firstMatch.waitForExistence(timeout: 8), "點了搜尋框，鍵盤沒有出來", file: file, line: line)
+        fieldById("city-search").typeText("東京")
+        if !has("city-row-0", 5) {
+            // 中文打不進去就改打英文
+            fieldById("city-search").typeText("Tokyo")
+        }
+        see("city-row-0", file: file, line: line).tap()
+        let closed: Bool = waitUntil(timeout: 10) { !self.isThere("city-search") }
+        XCTAssertTrue(closed, "點了東京，搜尋的半頁沒有收掉", file: file, line: line)
+        let city: String = see("city-other", file: file, line: line).label
+        XCTAssertTrue(city.contains("東京"), "選了東京，去哪那一列沒有換：\(city)", file: file, line: line)
+    }
+
+    /// 城市沒有預選（2026-12-26 起），不選不能下一步。還沒選就選 city（沒給是首爾），選過的不動
+    func pickCityIfNone(_ city: StartCity = .seoul, file: StaticString = #filePath, line: UInt = #line) {
         if see("city-other", file: file, line: line).label.contains("還沒選") {
-            pickSeoul(file: file, line: line)
+            switch city {
+            case .seoul: pickSeoul(file: file, line: line)
+            case .tokyo: pickTokyoCity(file: file, line: line)
+            }
         }
     }
 
-    /// 開一趟：還沒選城市就先選首爾，第一步點出發日（今天往後 from 天）、回來那天（往後 to 天），按下一步；第二步照順序點 picks 那幾格。
+    /// 開一趟：還沒選城市就先選 city（沒給是首爾），第一步點出發日（今天往後 from 天）、回來那天（往後 to 天），按下一步；第二步照順序點 picks 那幾格。
     /// 2026-12-24（介面重新規劃片 6）起開一趟拆成三步：toLast 是 true（預設）就再走到最後一步。
     /// 2026-12-26 起每個城市都是三步，第三步是跟誰去、特別想要什麼，兩樣都可以跳過；只是要排出一趟就接著叫 startGo()。
     /// toLast 傳 false 就停在第二步（要截第二步的圖、要在第二步查東西的用），之後自己叫 startNext(to: 3)。
     /// 不開 app、不截圖、不按幫我排：這三樣每條測試查的東西不一樣，留在各自的檔。
-    /// 東京不問住哪一帶，picks 自己給（少 base-C）
+    /// picks 沒給就照城市：上午到、下午走、兩個人，首爾多選明洞那一帶（東京不問住哪一帶）。
+    /// 自己先選好東京的（AnyCityUITests）picks 要自己給，少 base-C
     func fillStart(
-        from: Int, to: Int, picks: [String] = ["arrive-am", "leave-pm", "base-C", "people-2"],
+        from: Int, to: Int, city: StartCity = .seoul, picks: [String]? = nil,
         toLast: Bool = true, tap: ((String) -> Void)? = nil, file: StaticString = #filePath, line: UInt = #line
     ) {
-        pickCityIfNone(file: file, line: line)
+        pickCityIfNone(city, file: file, line: line)
+        let usual: [String] =
+            city == .seoul ? ["arrive-am", "leave-pm", "base-C", "people-2"] : ["arrive-am", "leave-pm", "people-2"]
         tapDay(dayISO(from), tap: tap, file: file, line: line)
         tapDay(dayISO(to), tap: tap, file: file, line: line)
         startNext(to: 2, file: file, line: line)
-        for id in picks {
+        for id in picks ?? usual {
             if let tap {
                 tap(id)
             } else {

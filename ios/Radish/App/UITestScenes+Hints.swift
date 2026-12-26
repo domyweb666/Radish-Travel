@@ -5,15 +5,15 @@
     extension UITestScenes {
         static func sceneHints(_ name: String) -> AppState? {
             switch name {
-            case "rain": return rainScene()
-            case "night": return nightScene()
+            case "seoul-rain": return rainScene()
+            case "seoul-night": return nightScene()
             default: return nil
             }
         }
 
-        /// 十天後出發，第 2 天上午石村湖、下午首爾林（都在戶外），晚上弘大（不在戶外，不會被換）
+        /// 首爾，十天後出發，第 2 天上午石村湖、下午首爾林（都在戶外），晚上弘大（不在戶外，不會被換）
         private static func rainScene() -> AppState {
-            var d: AppState = plan()
+            var d: AppState = seoulPlan()
             guard var trip = d.trip else { return d }
             clear(&trip, [2])
             put(&trip, "p29", 2, .am)
@@ -25,7 +25,7 @@
 
         /// 旅途中第 2 天，晚上在梨泰院，要搭地鐵回明洞。配 -uitest-hour 20 看末班
         private static func nightScene() -> AppState {
-            var d: AppState = onTrip()
+            var d: AppState = seoulTrip()
             guard var trip = d.trip else { return d }
             clear(&trip, [2])
             put(&trip, "p46", 2, .eve)

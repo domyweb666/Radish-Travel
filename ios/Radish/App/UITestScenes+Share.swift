@@ -12,11 +12,10 @@
 
         /// 十天後出發，住宿查到位置了：「放上住的地方」的開關要出現
         private static func shareTripScene() -> AppState {
-            var d: AppState = plan()
+            var d: AppState = tokyoPlan()
             guard var trip = d.trip else { return d }
             trip.stayName = "測試旅館"
-            trip.staySpot = StaySpot(
-                name: "測試旅館", kr: "서울특별시 중구 명동길 14", lat: 37.5636, lng: 126.9834, link: nil)
+            trip.staySpot = tokyoStay()
             d.trip = trip
             return d
         }

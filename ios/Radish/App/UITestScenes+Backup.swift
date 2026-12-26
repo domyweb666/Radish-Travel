@@ -24,9 +24,10 @@
             guard name == backupScene else { return nil }
             // 上一條測試換過的話，留的那一份還在
             BackupIO.dropKept()
-            var other: AppState = plan()
+            // 檔裡兩個城市各一趟：放一邊的是首爾，現在這趟是東京
+            var other: AppState = seoulPlan()
             shelveCurrent(&other)
-            var trip: Trip = makeTrip(20, 4, other.settings)
+            var trip: Trip = tokyoTripOf(20, 4)
             trip.name = "備份檔裡的那趟"
             let photo: String = "uitestbackup.jpg"
             trip.cover = photo
@@ -40,7 +41,7 @@
             } catch {
                 NSLog("%@", "[uitest-scene] 備份檔寫不進去：\(error)")
             }
-            return plan()
+            return tokyoPlan()
         }
     }
 #endif
