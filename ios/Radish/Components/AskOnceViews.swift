@@ -86,28 +86,33 @@ struct AskGoBlock: View {
     var body: some View {
         let run: AskRun = store.askRun(key)
         let off: AskOff? = store.askOff(trip)
-        VStack(spacing: T.Space.s2) {
-            switch off {
-            case .quota?:
-                reason(.quota, "quota")
+        // 說明貼著它講的那一顆（8），下面的次要按鈕另外隔開（20）
+        VStack(spacing: T.Space.s5) {
+            VStack(spacing: T.Space.s2) {
+                switch off {
+                case .quota?:
+                    reason(.quota, "quota")
+                case .noAI?:
+                    reason(.noAI, "off")
+                case .notServed?:
+                    reason(.notServed, "off")
+                case .offline?:
+                    ask(run, disabled: true)
+                    DomyText(askOffText(.offline), .footnote, tone: .destructive, align: .center)
+                        .accessibilityIdentifier("\(prefix)-offline")
+                case nil:
+                    ask(run, disabled: run.taking != nil)
+                    if let cost = askCostText(store.talkLeft) {
+                        DomyText(cost, .footnote, tone: .secondary, align: .center)
+                            .accessibilityIdentifier("\(prefix)-cost")
+                    }
+                }
+            }
+            if off == .quota {
                 DomyButton("買這趟通行證", variant: .secondary, fullWidth: true) {
                     store.openPass()
                 }
                 .accessibilityIdentifier("\(prefix)-pass")
-            case .noAI?:
-                reason(.noAI, "off")
-            case .notServed?:
-                reason(.notServed, "off")
-            case .offline?:
-                ask(run, disabled: true)
-                DomyText(askOffText(.offline), .footnote, tone: .destructive, align: .center)
-                    .accessibilityIdentifier("\(prefix)-offline")
-            case nil:
-                ask(run, disabled: run.taking != nil)
-                if let cost = askCostText(store.talkLeft) {
-                    DomyText(cost, .footnote, tone: .secondary, align: .center)
-                        .accessibilityIdentifier("\(prefix)-cost")
-                }
             }
             if off != nil || stuck(run.stage) || !store.aiAgreedHere {
                 if let onPhone {
