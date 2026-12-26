@@ -234,7 +234,7 @@ final class TodayPageUITests: SceneUITestCase {
         shot("改這一站")
         tapId("stop-menu-drop", inSheet: true)
         // 東京的站是 AI 加的，沒有「以後不排」可以選，按了直接拿掉。
-        // 首爾資料包的站會先問只這次還是以後不排，在 StopMenuUITests 的 test04、SceneStopOnePageUITests 的 test73
+        // 首爾資料包的站會先問只這次還是以後不排，在 test20
         let dropped: Bool = waitUntil(timeout: 10) { !self.nextLabel().contains("築地場外市場") }
         XCTAssertFalse(isThere("stop-drop-once"), "AI 加的站不該再問只這次還是以後")
         XCTAssertTrue(dropped, "按了這站不去，下一站卡還是築地場外市場：\(nextLabel())")
@@ -245,6 +245,35 @@ final class TodayPageUITests: SceneUITestCase {
         XCTAssertTrue(back, "按了復原，下一站沒有回到築地場外市場：\(nextLabel())")
         pause()
         shot("這站不去-復原之後")
+    }
+
+    /// 首爾資料包的站：從今日按這站不去，會先問只這次還是以後不排；選只是這次不想才拿掉，按復原回來
+    func test20首爾旅途中_這站不去先問_復原() {
+        openScene("seoul-trip")
+        openTab("today")
+        let before: String = see("next-detail").label
+        XCTAssertTrue(before.contains("廣藏市場"), "場景的下一站應該是廣藏市場：\(before)")
+        XCTAssertFalse(isThere("next-skip"), "下一站卡右上的這站不去換成「改」了")
+        let more: String = see("next-more").label
+        XCTAssertTrue(more.hasPrefix("改這一站：") && more.contains("廣藏市場"), "「改」的念法要跟站列那顆一樣：\(more)")
+        tapId("next-more")
+        see("stop-menu-when")
+        pause()
+        shot("首爾-改這一站")
+        tapId("stop-menu-drop", inSheet: true)
+        see("stop-drop-once")
+        pause()
+        shot("首爾-這站不去-先問")
+        tapId("stop-drop-once", inSheet: true)
+        let dropped: Bool = waitUntil(timeout: 10) { !self.nextLabel().contains("廣藏市場") }
+        XCTAssertTrue(dropped, "按了這站不去，下一站卡還是廣藏市場：\(nextLabel())")
+        pause()
+        shot("首爾-這站不去之後")
+        undoOnPage()
+        let back: Bool = waitUntil(timeout: 10) { self.nextLabel() == before }
+        XCTAssertTrue(back, "按了復原，下一站沒有回到廣藏市場：\(nextLabel())")
+        pause()
+        shot("首爾-這站不去-復原之後")
     }
 
     /// 拔起來之後下一站卡換成下一站，按復原回來
