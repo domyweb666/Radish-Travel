@@ -104,7 +104,10 @@ final class ScenePictureUITests: SceneUITestCase {
         let rule: NSPredicate = NSPredicate(
             format: "identifier == %@ OR label BEGINSWITH %@ OR label BEGINSWITH %@", "PXGGridLayout-Info", "照片", "Photo")
         let photo: XCUIElement = app.images.matching(rule).firstMatch
-        XCTAssertTrue(photo.waitForExistence(timeout: 60), "系統相簿裡沒有照片可以挑")
+        // 相簿還在「載入中」時去問畫面，一問就卡 30 秒，三次都逾時（run 51988108299）。
+        // 先不問，讓它載完再找
+        pause(45)
+        XCTAssertTrue(photo.waitForExistence(timeout: 90), "系統相簿裡沒有照片可以挑")
         pause(2)
         photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let added: Bool = waitUntil(timeout: 40) { self.isThere("stop-photo-0") }
