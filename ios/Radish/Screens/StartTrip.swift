@@ -583,13 +583,16 @@ struct StartTrip: View {
     @ViewBuilder
     private func bar(_ now: Int) -> some View {
         let lack: [String] = missing(now)
+        let showLack: Bool = nagged && !lack.isEmpty
         // 這兩行字都靠左：兩行時置中會變成第一行滿版、第二行縮在中間，看起來像兩種對齊
         if now == 1, let past = store.startDraft.expired, form.start == nil {
             DomyText("你選的 \(fmtDay(past))已經過了，這趟還沒排。重選一次出發日。", .footnote, tone: .destructive)
                 .fillLeading()
+                // 離按鈕補到 s3（StartBar 本身隔 s1）。下面還有「還沒選」那行時，它的點擊範圍已經隔開了
+                .padding(.bottom, showLack ? 0 : T.Space.s2)
                 .accessibilityIdentifier("start-expired")
         }
-        if nagged && !lack.isEmpty {
+        if showLack {
             // 項目多的時候要換行，DomyButton 只有一行，所以自己組
             Button {
                 Haptic.select()
