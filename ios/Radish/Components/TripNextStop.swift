@@ -168,7 +168,7 @@ struct TripNextStop: View {
         let it: Stop = next.it
         let fix: StopFix? = stopFix(trip, it.id, now)
         HStack(alignment: .center, spacing: T.Space.s2) {
-            DomyText("下一站・\(PART[need: next.s.part])・\(areaOf(it))", .caption, tone: .secondary)
+            DomyText("下一站・\(PART[need: next.s.part])・\(stopFromText(it, ai: vetStopTag(it, store.vetRun)))", .caption, tone: .secondary)
                 .fillLeading()
             // 「改」開改這一站：換一個、移到別天、訂好了、鎖住、這站不去都在那一張，跟這趟站列右邊那顆同一張
             // 字只放到輔助大字第一級，跟站列那顆一樣

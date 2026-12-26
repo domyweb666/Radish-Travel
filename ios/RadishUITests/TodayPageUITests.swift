@@ -225,6 +225,7 @@ final class TodayPageUITests: SceneUITestCase {
         openTab("today")
         let before: String = see("next-detail").label
         XCTAssertTrue(before.contains("築地場外市場"), "場景的下一站應該是築地場外市場：\(before)")
+        XCTAssertTrue(hasText("AI 加的・未核對"), "下一站卡只寫 AI 加的，沒寫未核對")
         XCTAssertFalse(isThere("next-skip"), "下一站卡右上的這站不去換成「改」了")
         let more: String = see("next-more").label
         XCTAssertTrue(more.hasPrefix("改這一站：") && more.contains("築地場外市場"), "「改」的念法要跟站列那顆一樣：\(more)")

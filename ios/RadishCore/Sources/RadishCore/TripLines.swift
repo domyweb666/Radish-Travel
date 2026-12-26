@@ -38,3 +38,9 @@ func uncheckedLine(_ trip: Trip) -> String? {
     let rest: String = open.count == 1 ? who(open) : "\(open.count) 站"
     return "\(who(ai))是 AI 加的。\(rest)的營業時間還沒核對，要自己查。"
 }
+
+/// 下一站卡最上面那行的後半：哪一帶，AI 加的再接小標。ai 是站上那個小標（vetStopTag），不是 AI 加的給 nil
+func stopFromText(_ it: Stop, ai: String?) -> String {
+    guard let ai else { return areaOf(it) }
+    return it.a == nil ? ai : "\(areaOf(it))・\(ai)"
+}

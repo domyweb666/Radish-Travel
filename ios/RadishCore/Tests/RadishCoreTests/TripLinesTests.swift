@@ -67,4 +67,17 @@ final class TripLinesTests: XCTestCase {
         edit(&t, 1) { (it: inout Stop) in it.ai = nil }
         XCTAssertEqual(uncheckedLine(t), "第 2 天「澀谷天空」的營業時間還沒核對，要自己查。")
     }
+
+    /* ---------- 下一站卡 ---------- */
+
+    func test下一站卡_AI加的跟別的地方同一句() throws {
+        var it: Stop = allItems(try linesTrip())[0].it
+        XCTAssertEqual(stopFromText(it, ai: aiTag(it)), "AI 加的・未核對")
+        it.a = .A
+        XCTAssertEqual(stopFromText(it, ai: aiTag(it)), "\(areaOf(it))・AI 加的・未核對")
+        it.ai = nil
+        XCTAssertEqual(stopFromText(it, ai: aiTag(it)), areaOf(it))
+        let own: Stop = allItems(try linesTrip(mine: true))[0].it
+        XCTAssertEqual(stopFromText(own, ai: aiTag(own)), "自己加的")
+    }
 }
