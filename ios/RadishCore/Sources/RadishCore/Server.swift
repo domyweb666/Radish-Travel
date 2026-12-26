@@ -36,10 +36,10 @@ let SERVER_PLAN_TIMEOUT: Double = 150
 /// 後端記一個 request_id 多久（REQUEST_KEEP，24 小時）。手機少算一小時，免得剛好過期又被算一次
 let SERVER_PLAN_KEEP_SECS: Double = 23 * 3600
 
-/// 後端聊天和路線（/v1/ask）的提示詞現在只會排首爾，欄位裡也沒有城市。改成 true 之前，沒有資料包的城市不送 /v1/ask
-/// （送了它會當成首爾的行程回答）。後端收 trip.city 之後改這一個字就好。
+/// 後端聊天和路線（/v1/ask）收不收沒有資料包的城市。2026-12-26 後端新版部署了，會看 city 那一欄，所以是 true。
+/// 後端要是退回舊版，這裡要跟著改回 false：舊版會把別的城市當成首爾的行程回答。
 /// 排整趟（/v1/plan）本來就收城市，不看這個開關（serverPlans）
-let SERVER_ANY_CITY: Bool = false
+let SERVER_ANY_CITY: Bool = true
 
 /* ---------- app 啟動時放進來的 ---------- */
 
@@ -216,7 +216,7 @@ func serverChatInput(
     if let tweaks = t.tweaks, !tweaks.isEmpty {
         tripObj["tweaks"] = tweaks.map { (x: Tweak) -> String in x.rawValue }
     }
-    // 線上的後端還不看這一欄（只會首爾）。新版部署之後 SERVER_ANY_CITY 改成 true 就能用
+    // 沒送城市後端會當成首爾
     if !pack { tripObj["city"] = serverCity(t.cityNow) }
 
     var input: [String: Any] = [
@@ -274,7 +274,8 @@ func serverRouteInput(_ trip: Trip, _ base: Settings, _ day: Int, _ clock: ChatC
         }
     }
     var input: [String: Any] = [
-        "day": day, "start": t.start, "base": serverCut(hotelPt(st, t).n, 40),
+        // 別的城市不知道住哪一帶，不能寫成從市中心出發（跟 routePrompt 一樣）
+        "day": day, "start": t.start, "base": serverCut(t.hasPack ? hotelPt(st, t).n : homeName(st, t), 40),
         "slots": serverSlots(t, [], only: day, chat: false), "legs": legs,
     ]
     // 沒送城市後端會當成首爾

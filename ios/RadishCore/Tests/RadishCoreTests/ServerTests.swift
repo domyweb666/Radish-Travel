@@ -616,7 +616,15 @@ final class ServerTests: XCTestCase {
         var trip: Trip = blankTrip(draft)
         trip.id = "k1fukuoka"
         XCTAssertFalse(trip.hasPack)
-        XCTAssertEqual(serverServes(trip), SERVER_ANY_CITY, "聊天和路線還要看開關")
+        XCTAssertTrue(serverServes(trip), "聊天和路線也收別的城市")
+        // 別的城市帶著候選，後端整包退回
+        let chat: ServerAsk = try XCTUnwrap(serverChatAsk("嗨", trip, defaultSettings(), [], requestId: "r2"))
+        let said: [String: Any] = try dict(chat.input)
+        XCTAssertEqual((said["candidates"] as? [Any])?.count, 0)
+        let chatTrip: [String: Any] = try XCTUnwrap(said["trip"] as? [String: Any])
+        XCTAssertEqual((chatTrip["city"] as? [String: Any])?["name"] as? String, "福岡")
+        let route: ServerAsk = try XCTUnwrap(serverRouteAsk(trip, defaultSettings(), 1, requestId: "r3"))
+        XCTAssertEqual(try dict(route.input)["base"] as? String, "住的地方", "不能寫成從市中心出發")
         XCTAssertTrue(serverPlans(trip), "排整趟哪個城市都收")
         let ask: ServerPlanAsk = try XCTUnwrap(serverPlanAsk(trip, defaultSettings(), requestId: "r1"))
         let input: [String: Any] = try dict(ask.input)
