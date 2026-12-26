@@ -94,7 +94,9 @@ struct TripNextStop: View {
         return VStack(alignment: .leading, spacing: T.Space.s3) {
             Card {
                 if let just {
+                    // 下一站右上角的「改」往上多佔 8，補 4 才隔得到 12
                     justRow(just)
+                        .padding(.bottom, next == nil ? 0 : T.Space.s1)
                 }
                 if let next {
                     nextStop(next, all)

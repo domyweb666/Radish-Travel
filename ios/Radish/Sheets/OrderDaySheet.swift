@@ -41,7 +41,7 @@ struct OrderDaySheet: View {
     private func page(_ trip: Trip) -> some View {
         let base: [OrderRow] = orderRows(trip, day)
         let list: [OrderRow] = rows ?? base
-        return SheetScaffold("排第 \(day) 天的順序", scroll: false, onClose: { sheets.close() }) {
+        return SheetScaffold("排順序・第 \(day) 天", scroll: false, onClose: { sheets.close() }) {
             hint
             stopList(trip, list)
             DomyButton("好", fullWidth: true) {

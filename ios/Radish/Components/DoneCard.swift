@@ -46,7 +46,7 @@ struct DoneCard: View {
     }
 
     private var actions: some View {
-        VStack(spacing: T.Space.s2) {
+        VStack(spacing: T.Space.s4) {
             DomyButton("看這趟去過的站", fullWidth: true) {
                 nav.push(.visited(.current))
             }

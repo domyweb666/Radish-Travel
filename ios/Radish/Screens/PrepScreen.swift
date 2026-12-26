@@ -99,7 +99,7 @@ struct PrepLateBanners: View {
         if let link = x.url, bookHost(link) != nil {
             action = { openWeb(link) }
         }
-        return Banner(x.text, actionTitle: action == nil ? nil : "打開官方頁", action: action)
+        return Banner(x.text, actionTitle: action == nil ? nil : "打開官方頁", tone: .primary, action: action)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("check-late-\(x.id)")
     }

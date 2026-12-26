@@ -353,16 +353,19 @@ struct Banner: View {
     let text: String
     var actionTitle: String?
     var action: (() -> Void)?
+    /// 平常是次要文字色。要他去辦的事用主要文字色
+    var tone: TextTone = .secondary
 
-    init(_ text: String, actionTitle: String? = nil, action: (() -> Void)? = nil) {
+    init(_ text: String, actionTitle: String? = nil, tone: TextTone = .secondary, action: (() -> Void)? = nil) {
         self.text = text
         self.actionTitle = actionTitle
+        self.tone = tone
         self.action = action
     }
 
     var body: some View {
         Card(tone: .tint) {
-            DomyText(sentenceGlued(text), .subheadline, tone: .secondary)
+            DomyText(sentenceGlued(text), .subheadline, tone: tone)
                 .accessibilityLabel(text)
             if let actionTitle, let action {
                 DomyButton(actionTitle, variant: .secondary, size: .compact, action: action)
