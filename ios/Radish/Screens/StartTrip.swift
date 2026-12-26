@@ -62,8 +62,13 @@ private struct WishField: View {
     @Binding var text: String
     let helper: String
     private let label: String = "這趟特別想要的（可以不填）"
-    private let hint: String = "想去的、有人不吃的、要注意的，想到什麼打什麼"
     @FocusState private var focused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// 輔助大字級框裡只放得下兩行，長的會截成「…」，換短的
+    private var hint: String {
+        return typeSize.isAccessibilitySize ? "想去的、不吃的" : "想去的、有人不吃的、要注意的，想到什麼打什麼"
+    }
 
     init(text: Binding<String>, helper: String) {
         self._text = text
