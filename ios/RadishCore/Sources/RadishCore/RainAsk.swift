@@ -185,10 +185,11 @@ func rainSure(_ p: RainAskPick) -> Bool {
     return PLACES.contains { (x: Place) -> Bool in x.id == id && rainIndoor(x) }
 }
 
-/// 那一列下面的小字：換掉誰、多遠
+/// 那一列下面的小字：換掉誰、多遠，晚上換成美術館、博物館的多一句可能沒開
 func rainAskLine(_ p: RainAskPick) -> String {
     let away: String = swapAwayText(p.idea.away) ?? "不知道離多遠"
-    return "\(PART[need: p.part])・換掉「\(p.outName)」・\(away)"
+    let late: String = nearbyLate(p.idea, p.part) ? "・" + NEARBY_LATE_TEXT : ""
+    return "\(PART[need: p.part])・換掉「\(p.outName)」・\(away)\(late)"
 }
 
 /// 換上的有吃的、他又填過過敏：app 自己提醒，不靠 AI 的回話。沒有就是 nil

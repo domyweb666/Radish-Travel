@@ -181,6 +181,21 @@ final class RainAskTests: XCTestCase {
         XCTAssertNil(applyRainAsk(&d, 2, picks, nil), "再套一次什麼都不動")
     }
 
+    func test晚上換成博物館_提醒可能沒開_白天和別類不提醒() throws {
+        var d: AppState = try tokyo()
+        var t: Trip = try XCTUnwrap(d.trip)
+        let park: String = try XCTUnwrap(ids(d).last)
+        func line(_ c: String) throws -> String {
+            let v: AskVetOp = found(op(park, place("東京國立博物館", "東京国立博物館", c)))
+            return rainAskLine(try XCTUnwrap(rainAskPicks([v], d, 2, ids(d)).first))
+        }
+        XCTAssertFalse(try line("art").contains(NEARBY_LATE_TEXT), "下午不提醒")
+        XCTAssertNil(moveItem(&t, park, 2, .eve, nil))
+        d.trip = t
+        XCTAssertTrue(try line("art").hasSuffix("・" + NEARBY_LATE_TEXT))
+        XCTAssertFalse(try line("fun").contains(NEARBY_LATE_TEXT))
+    }
+
     func test列出來之後鎖住的那一站不換() throws {
         var d: AppState = try tokyo()
         let all: [String] = ids(d)

@@ -27,6 +27,7 @@ final class RainAskUITests: SceneUITestCase {
         let row: XCUIElement = see("rain-ask-row-p21")
         XCTAssertTrue(row.label.contains("測試用的展覽館"), row.label)
         XCTAssertTrue(row.label.contains("AI 說在室內，沒核對"), row.label)
+        XCTAssertTrue(row.label.contains("晚上可能沒開"), row.label)
         XCTAssertFalse(hasText("測試用的公園"), "公園不該收")
         XCTAssertFalse(hasText("找好了，你看一下"), "AI 的回話不顯示")
         pause()

@@ -399,7 +399,7 @@ private struct NearbyIdeaCard: View {
 
     private var line: String {
         var out: [String] = [nearbyAwayText(idea.away)]
-        if late { out.append("晚上可能沒開") }
+        if late { out.append(NEARBY_LATE_TEXT) }
         out.append(nearbyIdeaTag(idea))
         return out.joined(separator: "・")
     }

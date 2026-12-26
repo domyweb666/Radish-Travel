@@ -57,6 +57,9 @@ func nearbyAskText(
 
 /* ---------- 收回來的 ---------- */
 
+/// 附近、下雨的候選都掛這一句
+let NEARBY_LATE_TEXT: String = "晚上可能沒開"
+
 /// 晚上去美術館、博物館，多半關了
 func nearbyLate(_ idea: SwapIdea, _ part: Part?) -> Bool {
     return part == .eve && idea.packId == nil && idea.place.c == Cat.art.rawValue
