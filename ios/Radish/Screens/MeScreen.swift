@@ -1,9 +1,10 @@
 // 「我」這一包五個畫面，同一個 MeScreen 照模式畫（2026-12-15 拆開，原本一頁七區要捲四個螢幕）：
 // 1. 我（分頁最上層，root）：我的旅行（現在這趟、開新的一趟）、平常的我那一組、備份那一組，每列一個去處、右邊寫現在的值。最下面一行版本號。
 // 2. 平常的我（Push.me）：旅遊類型、每趟都沿用的十一列、從行程學到的（有才出現）、預算。每段灰字最多一行。
-// 3. AI 和資料（Push.data，MeDataScreen）：Claude API 金鑰、送給 AI 的資料、資料包日期、全部清掉重來。
+// 3. AI 和資料（Push.data，MeDataScreen）：送給 AI 的資料、資料包日期、地鐵班表的出處、開發測試用的入口，全部清掉重來單獨一塊在最下面。
 // 4. 備份（Push.backup，MeBackupScreen）：備份檔（BackupRows.swift）、文字備份。2026-12-24 從 AI 和資料搬出來，在「我」自己一列。
-// 5. 開發測試用（Push.dev，MeDevScreen）：連電腦的 Claude CLI、假裝現在是、更新提示測試。只在測試版有入口。
+// 5. 開發測試用（Push.dev，MeDevScreen）：Claude API 金鑰、連電腦的 Claude CLI，每一版都從「AI 和資料」進得來（2026-12-25 新手走查）；
+//    假裝現在是、更新提示測試只有測試版才畫，測試版在根頁最下面也有一個入口。
 // 2026-12-24 介面重新規劃片 1（.uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 Me）：根頁照新的分組；「成就」那一列先不放
 // （AchievementsScreen.swift、Push.achievements 和資料都留著，要加回來是一列的事）；「支援對話」那一列改叫「回報問題」。
 // 點一列打開來改的那些卡在 MeEditors.swift。對應 mobile/src/screens/MeScreen.tsx。
@@ -108,8 +109,10 @@ struct MeScreen: View {
     @State private var editing: MeEditing?
     @State private var backup: String = ""
     @State private var importErr: String?
-    /// 根頁要不要放「開發測試用」那一列。開發版一開始就是 true；正式簽的版本問過收據才知道
+    /// 是不是測試版：根頁要不要放「開發測試用」那一列，那一頁要不要畫測試用的兩塊。開發版一開始就是 true；正式簽的版本問過收據才知道
     @State private var showDev: Bool = DEV_ALWAYS
+    /// 按了開新的一趟、現在這趟還沒走完：先問一次
+    @State private var askNewTrip: Bool = false
     /// 多米回了幾則還沒讀，所有回報加起來（App 回到前景時問官網、清單頁撈到時加總，SupportChatUnread 存的）
     @AppStorage(SupportChatSetup.unreadKey) private var supportUnread: Int = 0
     /// App Store 有新版本時要不要提醒。關掉就不查、不提醒（Packages/UpdateNotice 讀同一個鍵）
@@ -154,8 +157,9 @@ struct MeScreen: View {
                 .environment(store)
                 .tint(C.accent)
         }
+        .modifier(NewTripAsk(asking: $askNewTrip, start: { startNewTrip() }))
         .task {
-            if root && !showDev {
+            if (root || only == .dev) && !showDev {
                 showDev = await fromTestFlight()
             }
         }
@@ -195,7 +199,7 @@ struct MeScreen: View {
                 nav.push(.data)
             }
             .accessibilityIdentifier("me-row-data")
-            // 回報問題：寫意見、附截圖給多米，回覆出現在同一頁（SupportChat/ 那一包，裡面的標題還叫支援對話，那包的檔不改）
+            // 回報問題：寫意見、附截圖給多米，回覆出現在同一頁（SupportChat/ 那一包）
             if SupportChatSetup.config != nil {
                 SettingsRow("回報問題", value: supportUnread > 0 ? SupportChatText.unreadBadge(supportUnread) : nil) {
                     nav.push(.support)
@@ -239,14 +243,19 @@ struct MeScreen: View {
         }
     }
 
-    /// 現在這趟先放到其他排好的（可以復原，在我的旅行找得回來），再切到這趟分頁，那裡就是開一趟。
-    /// 跟我的旅行那一頁的「開新的一趟」同一個做法（TripsScreen.newTripButton）
+    /// 現在這趟還沒走完就先問，按了取消什麼都不動；沒有這趟、已經走完的直接開
     private func newTrip() {
-        if store.s.trip != nil {
-            store.mutate(undoable: true) { (d: inout AppState) in
-                shelveCurrent(&d)
-            }
+        if store.asksBeforeNewTrip {
+            askNewTrip = true
+            return
         }
+        startNewTrip()
+    }
+
+    /// 現在這趟先放到其他排好的（可以復原，在我的旅行找得回來），再切到這趟分頁，那裡就是開一趟。
+    /// 問的字、問不問、怎麼放一邊跟我的旅行那一頁共用（TripsScreen.swift）
+    private func startNewTrip() {
+        store.shelveForNewTrip()
         nav.show(.trip)
     }
 
@@ -315,16 +324,22 @@ struct MeScreen: View {
         case .data:
             dataSection
             subwaySection
+            devEntrySection
+            resetSection
         case .backup:
             backupSection
         case .dev:
-            DomySection(footer: "TestFlight 和開發版才有這一頁。") {
+            DomySection {
+                // 填了就直接問 Claude；金鑰存在鑰匙圈，不進備份
+                row("Claude API 金鑰", store.claudeKeySet ? maskedClaudeKey(CLAUDE_KEY) : "沒有填", .claude)
                 row("連電腦的 Claude CLI", store.bridgeSet ? maskedBridge(BRIDGE_URL) : "沒有連", .bridge)
             }
-            if let trip = store.s.trip {
-                debugSection(trip)
+            if showDev {
+                if let trip = store.s.trip {
+                    debugSection(trip)
+                }
+                updateTestSection
             }
-            updateTestSection
         }
     }
 
@@ -461,11 +476,31 @@ struct MeScreen: View {
 
     private var dataSection: some View {
         DomySection {
-            // 填了就直接問 Claude；金鑰存在鑰匙圈，不進備份
-            row("Claude API 金鑰", store.claudeKeySet ? maskedClaudeKey(CLAUDE_KEY) : "沒有填", .claude)
             // 線框 A17：寫現在會送去哪裡、那個地方同意了沒。收回之後下次要送給 AI 前會再問一次
             row("送給 AI 的資料", aiText, .ai)
             PackDateRow()
+        }
+    }
+
+    /// 金鑰和連電腦收在這裡面。填過、連過的，右邊寫出來才找得到
+    private var devEntrySection: some View {
+        DomySection(footer: "自己填 AI 金鑰、連電腦，在這裡面。") {
+            SettingsRow("開發測試用", value: devText) {
+                nav.push(.dev)
+            }
+            .accessibilityIdentifier("me-data-dev")
+        }
+    }
+
+    /// 兩樣都有就寫電腦：要 AI 的句子先送電腦
+    private var devText: String? {
+        if store.bridgeSet { return "有連電腦" }
+        return store.claudeKeySet ? "有填金鑰" : nil
+    }
+
+    /// 單獨一塊放最下面，不跟平常會點的列排在一起
+    private var resetSection: some View {
+        DomySection {
             SettingsRow("全部清掉重來", destructive: true) {
                 editing = .reset
             }
@@ -563,7 +598,7 @@ struct MeScreen: View {
     }
 }
 
-/// AI 和資料（Push.data）：Claude API 金鑰、送給 AI 的資料、資料包日期、全部清掉重來。從「我」的那一列進來
+/// AI 和資料（Push.data）：送給 AI 的資料、資料包日期、開發測試用的入口、全部清掉重來。從「我」的那一列進來
 struct MeDataScreen: View {
     var body: some View {
         MeScreen(only: .data)
@@ -577,7 +612,8 @@ struct MeBackupScreen: View {
     }
 }
 
-/// 開發測試用（Push.dev）：連電腦的 Claude CLI、假裝現在是。「我」最下面那一列進來，只有測試版有那一列
+/// 開發測試用（Push.dev）：Claude API 金鑰、連電腦的 Claude CLI，測試版多了假裝現在是、更新提示測試。
+/// 從「AI 和資料」進來；測試版在「我」最下面也有一列
 struct MeDevScreen: View {
     var body: some View {
         MeScreen(only: .dev)

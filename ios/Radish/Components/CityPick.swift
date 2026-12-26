@@ -3,11 +3,14 @@
 // 2026-12-24（介面重新規劃片 6）：原本是兩顆膠囊（首爾、其他城市），改成一列；要換回首爾，在半頁最上面那一列。
 import SwiftUI
 
-/// 沒資料的城市，選了之後下面那一行
-let CITY_BLANK_NOTE: String = "\(NO_PACK_TEXT)，會從空白開始，站由你自己加。"
+/// 沒資料的城市接下來會怎樣。叫得到 AI 是請 AI 排，叫不到才從空白開始（跟 StartTrip 的 whole 同一個條件）
+private func cityBlankNote(_ aiOn: Bool) -> String {
+    return aiOn ? "AI 會幫你排，排好隨時能改。" : "會從空白開始，站由你自己加。"
+}
 
 /// 開一趟「去哪」：一列白卡，寫現在選的城市，點了打開搜尋半頁換城市
 struct CityChoice: View {
+    @Environment(AppStore.self) private var store
     let city: CityInfo
     let onPick: (CityInfo) -> Void
     @State private var open: Bool = false
@@ -28,13 +31,14 @@ struct CityChoice: View {
             // 識別碼沿用原本「其他城市」那一顆：點了一樣是打開搜尋
             .accessibilityIdentifier("city-other")
             if !pack {
-                DomyText(CITY_BLANK_NOTE, .footnote, tone: .secondary)
+                DomyText("\(NO_PACK_TEXT)，\(cityBlankNote(store.wholeOn))", .footnote, tone: .secondary)
                     .accessibilityIdentifier("city-note")
             }
         }
         .sheet(isPresented: $open) {
             CityPickSheet(
                 current: city,
+                aiOn: store.wholeOn,
                 onPick: { (c: CityInfo) -> Void in
                     onPick(c)
                     open = false
@@ -52,7 +56,8 @@ struct CityChoice: View {
                 DomyText(city.name, .headline)
             }
             .fillLeading()
-            DomyText("換城市", .subheadline, tone: .secondary, lines: 1)
+            // 產品色的字，跟其他點得下去的小字同一個樣子（原本是灰字，看不出能按）
+            DomyText("換城市", .subheadline, tone: .strong, weight: .semibold, lines: 1)
             Chevron()
         }
         .padding(.horizontal, T.Space.s4)
@@ -67,6 +72,8 @@ struct CityChoice: View {
 private struct CityPickSheet: View {
     /// 現在選的城市
     let current: CityInfo
+    /// 叫不叫得到 AI 排整趟，決定別的城市那句怎麼寫
+    let aiOn: Bool
     let onPick: (CityInfo) -> Void
     let onClose: () -> Void
     @State private var text: String = ""
@@ -85,7 +92,7 @@ private struct CityPickSheet: View {
             )
             .accessibilityIdentifier("city-search")
             if blank {
-                DomySection(footer: "其他城市還沒有整理好的資料，會從空白開始，站由你自己加。") {
+                DomySection(footer: "其他城市還沒有整理好的資料，\(cityBlankNote(aiOn))") {
                     DomyListRow(
                         meta: "資料整理好了，可以幫你排", title: SEOUL_CITY.name,
                         selected: cityHasPack(current.key), pick: true

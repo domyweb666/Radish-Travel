@@ -505,6 +505,21 @@ final class AnyCityUITests: SceneUITestCase {
         shot("東京-兩步開好了")
     }
 
+    /// 叫得到 AI 時選東京：講 AI 會幫忙排，不再寫從空白開始（2026-12-25 新手走查）；叫不到的照舊寫
+    func test11東京叫得到AI_不寫從空白開始() {
+        openScene("start", places + ["-uitest-dest", "key", "-uitest-agreed"])
+        pickTokyo(shots: false)
+        let withAI: String = see("city-note").label
+        XCTAssertTrue(withAI.contains("AI 會幫你排"), withAI)
+        XCTAssertFalse(withAI.contains("空白"), "叫得到 AI，不該寫從空白開始：\(withAI)")
+        pause()
+        shot("東京-叫得到AI")
+        openScene("start", places)
+        pickTokyo(shots: false)
+        let noAI: String = see("city-note").label
+        XCTAssertTrue(noAI.contains("從空白開始"), noAI)
+    }
+
     /* ---------- 深色、大字 ---------- */
 
     /// 選城市、這趟、一站頁、準備、須知各截一張

@@ -93,6 +93,7 @@ final class DaySheetUITests: SceneUITestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 8), "半頁的標題沒有寫是第幾天")
         let when: String = see("day-sheet-when").label
         XCTAssertTrue(when.contains("3 站"), "副標沒有寫這天幾站：\(when)")
+        XCTAssertTrue(see("day-sheet-tip").label.contains("右邊的「改」"), "沒有講刪一站、換一站要去哪裡按")
         // 由上到下：只動這天的四列、重排這一天、整趟換一版
         let ids: [String] = [
             "day-light", "day-rain", "day-swap-half", "day-swap-day", "day-replan", "trip-shuffle",

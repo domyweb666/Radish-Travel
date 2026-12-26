@@ -2,6 +2,7 @@
 // 從改這一站（StopMenuSheet）、一站頁、這天有站不開那一塊打開。
 // 每一天一列、上午下午晚上三格，
 // 在路上的時段不能選；旅途中已經過了的時段也不能選（格子寫「已經過了」，規則在 moveItem 也擋），這一站現在在的那一格寫「現在在這」。
+// 排了站的格子寫站名，放不下就截短；不只一站的下面加「等 N 站」（2026-12-25 新手走查：只寫「2 站」看不出是哪幾站）。
 // 這一站那天不開、那個時段不開，格子裡都寫「不開」，選了下面寫為什麼，不擋。
 // 這一站現在排的時候不開、手機算得出修法（stopFix）：打開就先選好那一格，格子寫「建議」，下面寫為什麼（手機算的）。
 // 選好一格，下面寫那格現在排了誰、從前一站或住的地方過去多遠（估）；移過去那天會太滿就先講。
@@ -237,12 +238,14 @@ private struct MoveGrid: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
         } else {
+            // 站名有一行有兩行，三格照最高的那格一樣高
             HStack(spacing: T.Space.s2) {
                 labelColumn {
                     dayLabel(d)
                 }
                 cells(d)
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -328,9 +331,9 @@ private struct MoveGrid: View {
         guard let si = slotAt(trip, d, p) else { return .off }
         if si == from.si { return .here }
         if slotPast(now, d, p) { return .past }
-        let count: Int = trip.slots[si].items.count
+        let names: [String] = trip.slots[si].items.map { (x: Stop) -> String in x.n }
         let picked: Bool = to == MoveTarget(day: d, part: p)
-        return .open(count: count, picked: picked)
+        return .open(names: names, picked: picked)
     }
 }
 
@@ -341,7 +344,8 @@ private enum MoveCellState: Equatable {
     case here
     /// 旅途中已經過了的時段，不能選
     case past
-    case open(count: Int, picked: Bool)
+    /// names 是那一格現在排的站，照順序。空的是空著
+    case open(names: [String], picked: Bool)
 }
 
 /// 一格。選到的用粗框加勾（A6 畫的時候定的），實心底留給「移過去」
@@ -363,8 +367,15 @@ private struct MoveCell: View {
         return typeSize.isAccessibilitySize
     }
 
-    /// 字放大時一行放不下「現在在這」，准換行
+    /// 那一格現在排的站。不能選的格子不寫
+    private var names: [String] {
+        if case .open(let list, _) = state { return list }
+        return []
+    }
+
+    /// 站名最多兩行，字放大時三行，再長就截短。其他的字放大時一行放不下「現在在這」，准換行
     private var titleLines: Int? {
+        if !names.isEmpty { return typeSize > DynamicTypeSize.xLarge ? 3 : 2 }
         return typeSize > DynamicTypeSize.xLarge ? nil : 1
     }
 
@@ -373,8 +384,15 @@ private struct MoveCell: View {
         case .off: return "在路上"
         case .here: return "現在在這"
         case .past: return "已經過了"
-        case .open(let count, _): return count == 0 ? "空著" : "\(count) 站"
+        case .open(let list, _): return list.first ?? "空著"
         }
+    }
+
+    /// 念給 VoiceOver 的：站名全部念，不截短
+    private var spokenNames: String {
+        if names.isEmpty { return "空著" }
+        let all: String = names.joined(separator: "、")
+        return names.count == 1 ? all : "\(all)，共 \(names.count) 站"
     }
 
     private var picked: Bool {
@@ -410,7 +428,7 @@ private struct MoveCell: View {
         case .past: return "\(at)，已經過了，不能選"
         case .open:
             let hintWord: String = showsHint ? "，手機建議這一格" : ""
-            return "\(at)，\(title)" + why + hintWord + (picked ? "，選了" : "")
+            return "\(at)，\(spokenNames)" + why + hintWord + (picked ? "，選了" : "")
         }
     }
 
@@ -429,8 +447,11 @@ private struct MoveCell: View {
                             .accessibilityHidden(true)
                     }
                     DomyText(
-                        title, enabled ? .subheadline : .footnote, tone: tone, weight: picked ? .bold : nil,
-                        lines: titleLines, align: .center)
+                        title, enabled && names.isEmpty ? .subheadline : .footnote, tone: tone,
+                        weight: picked ? .bold : nil, lines: titleLines, align: .center)
+                }
+                if names.count > 1 {
+                    DomyText("等 \(names.count) 站", .caption, tone: .secondary, lines: 1)
                 }
                 if showsShut {
                     DomyText("不開", .caption, tone: .destructive, lines: 1)
@@ -438,8 +459,9 @@ private struct MoveCell: View {
                     DomyText("建議", .caption, tone: .strong, lines: 1)
                 }
             }
-            .padding(.vertical, showsPart ? T.Space.s2 : 0)
-            .frame(maxWidth: .infinity, minHeight: T.Size.button, maxHeight: showsPart ? .infinity : nil)
+            .padding(.vertical, showsPart ? T.Space.s2 : T.Space.s1)
+            .padding(.horizontal, T.Space.s1)
+            .frame(maxWidth: .infinity, minHeight: T.Size.button, maxHeight: .infinity)
             .background(fill, in: shape)
             .overlay(shape.strokeBorder(border, lineWidth: picked ? T.Size.hairline * 2 : T.Size.hairline))
             .contentShape(shape)

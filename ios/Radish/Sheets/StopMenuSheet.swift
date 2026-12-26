@@ -122,7 +122,7 @@ struct StopMenuSheet: View {
     /// 輔助使用的大字：一開就是整張高，五列才看得完
     private var detents: Set<PresentationDetent> {
         if typeSize.isAccessibilitySize { return [.large] }
-        return [.fraction(0.62), .large]  // domy-ignore: 規格的半頁約 500 高，四列加「這站不去」要不用捲就看完
+        return [.fraction(0.68), .large]  // domy-ignore: 規格的半頁約 500 高，多一句說明再加高，四列加「這站不去」要不用捲就看完
     }
 
     var body: some View {
@@ -141,6 +141,12 @@ struct StopMenuSheet: View {
         return "第 \(slot.day) 天・\(tripDayLabel(trip, slot.day))\(PART[need: slot.part])"
     }
 
+    /// 鎖住有什麼用，寫給還沒重排過的人。標訂好的站那一列自己寫了會自動鎖住，這裡不再講
+    private func lockHint(_ it: Stop) -> String? {
+        if stopBooked(it, store.s.checks) { return nil }
+        return "鎖住之後，按「調整這天」裡的「重排這一天」，這站不會動。"
+    }
+
     private func page(_ trip: Trip, _ found: Found) -> some View {
         let it: Stop = found.it
         // 去過的站、已經回來的這趟不重排也不移，只講原因
@@ -150,7 +156,7 @@ struct StopMenuSheet: View {
                 // 接在站名下面。不能往上縮：這是捲動區第一塊，負的留白會被捲動區的上緣切掉
                 .accessibilityIdentifier("stop-menu-when")
             if canEdit {
-                DomySection {
+                DomySection(footer: lockHint(it)) {
                     if trip.hasPack {
                         StopMenuRow(
                             icon: "arrow.triangle.2.circlepath", title: "換一個",

@@ -686,7 +686,7 @@ extension AppStore {
         case .quota:
             return "這趟的 AI 句數用完了，這句沒有再送出去，還在對話裡。"
         case .noAI:
-            return "現在沒接 AI，這句沒有再送出去，還在對話裡。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。"
+            return "現在沒接 AI，這句沒有再送出去，還在對話裡。到「我」的「AI 和資料」，點「開發測試用」，填 Claude API 金鑰就能接 AI。"
         }
     }
 
@@ -931,7 +931,7 @@ extension AppStore {
     /// 其他照一般要 AI 的句子：沒網路、句數用完先擋，沒同意先問
     private func talkWithImages(_ msg: String, _ target: TalkTarget) -> Bool {
         guard let dest = aiDest else {
-            show("要接上 AI 才能看圖。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。", false)
+            show("要接上 AI 才能看圖。到「我」的「AI 和資料」，點「開發測試用」，填 Claude API 金鑰就能接 AI。", false)
             return false
         }
         if dest.kind == .bridge {

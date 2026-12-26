@@ -301,7 +301,14 @@ final class TripSettingsUITests: SceneUITestCase {
         openScene("plan")
         openTripSettings()
         tapId("set-trips")
+        // 現在這趟還沒走完，先問；按「先不要」留在這一頁、現在這趟還在（2026-12-26）
         tapId("trips-new")
+        seeNewTripAsk().buttons["先不要"].tap()
+        let closed: Bool = waitUntil(timeout: 10) { self.app.alerts.count == 0 }
+        XCTAssertTrue(closed, "按了先不要，問的框沒有收掉")
+        see("trip-card-current")
+        tapId("trips-new")
+        seeNewTripAsk().buttons["開新的一趟"].tap()
         seeStartStep(1)
         let back: XCUIElement = bring("start-return")
         XCTAssertTrue(back.label.hasPrefix("回到"), back.label)

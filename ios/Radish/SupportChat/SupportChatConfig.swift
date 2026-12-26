@@ -86,7 +86,8 @@ enum SupportChatMetric {
 
 /// 這包畫面上的字
 enum SupportChatText {
-    static let title = "支援對話"
+    /// 清單頁的標題，跟「我」裡那一列同一個字
+    static let title = "回報問題"
     static let emptyTitle = "有話直接跟多米說"
     static let emptyBody = "哪裡壞了、哪裡看不懂、想要什麼功能，寫在這裡就好。"
         + "多米會親自看，回覆也會出現在這一頁。"

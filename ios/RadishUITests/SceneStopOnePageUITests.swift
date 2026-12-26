@@ -89,6 +89,21 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         see("stop-title")
     }
 
+    /// 2026-12-25 新手走查：先看到要做什麼和按鈕，其他幾句和核對到哪裡排在按鈕下面，一句都沒少
+    func test83要先訂的卡_按鈕在細節前面() {
+        openGarden()
+        let title: CGRect = see("stop-book-title").frame
+        let open: CGRect = see("stop-book-open").frame
+        let time: CGRect = see("stop-book-time").frame
+        let checked: CGRect = see("stop-checked").frame
+        XCTAssertLessThan(title.minY, open.minY, "卡的標題要在打開訂票頁上面")
+        XCTAssertGreaterThanOrEqual(checked.minY, time.maxY, "核對到哪裡要排在按鈕下面")
+        let foreigner: XCUIElement = anyElements(containing: "收海外 Visa").firstMatch
+        XCTAssertTrue(foreigner.waitForExistence(timeout: 5), "外國人訂不訂得到那一句不見了")
+        XCTAssertGreaterThanOrEqual(foreigner.frame.minY, time.maxY, "外國人訂不訂得到要排在按鈕下面")
+        shot("一站-要先訂-按鈕在前面")
+    }
+
     /// 卡上的「訂好了，填時間」：先標訂好，再用滾輪選時間；卡的標題換成「訂好了 18:30」。按復原時間退掉
     func test71要先訂的站_訂好了填時間再復原() {
         openGarden()

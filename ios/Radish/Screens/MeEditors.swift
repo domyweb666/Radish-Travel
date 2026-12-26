@@ -618,7 +618,7 @@ private struct MeResetSheet: View {
         SheetScaffold("全部清掉？", onClose: close) {
             DomyText("所有的旅行、下次再來、設定、跟 AI 的對話、送給 AI 的同意都會清掉，回到一開始的樣子，救不回來。", .body)
             DomyText("你填的 Claude API 金鑰、連電腦的 Claude CLI 也會從這支手機清掉，要用再填一次、再連一次。", .body)
-            DomyText("想留著每一趟和照片的話，先回上一頁按「存一份備份檔」。備份檔裡沒有金鑰和電腦連線。", .body)
+            DomyText("想留著每一趟和照片的話，先不要清，到「我」的「備份」按「存一份備份檔」。備份檔裡沒有金鑰和電腦連線。", .body)
             DomyText("照片檔不會清，還留在手機裡，之後換回備份看得到。要連照片一起清，把 app 刪掉。", .footnote, tone: .secondary)
             DomyButton("清掉", variant: .destructive, fullWidth: true) {
                 // 金鑰和電腦連線在鑰匙圈，不在存檔裡，刪 app 也可能還在，要另外清

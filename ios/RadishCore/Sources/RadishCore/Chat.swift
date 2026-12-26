@@ -1334,7 +1334,7 @@ enum AskError: Error, Equatable, CustomStringConvertible {
         case .cutOff:
             return "AI 的回覆太長，只收到一半"
         case .badKey(let status):
-            return "Claude API 金鑰不能用（HTTP \(status)），到「我」的「AI 和資料」重新填"
+            return "Claude API 金鑰不能用（HTTP \(status)），到「我」的「AI 和資料」，點「開發測試用」重新填"
         case .noCredit:
             return "這把金鑰的 Anthropic 帳號沒有額度了"
         case .busy(let status):

@@ -583,7 +583,7 @@ struct ReplySheet: View {
         case .quota:
             return "這趟的 AI 句數用完了。"
         case .noAI:
-            return "現在沒接 AI。在「我」的「AI 和資料」填 Claude API 金鑰就能接 AI。"
+            return "現在沒接 AI。到「我」的「AI 和資料」，點「開發測試用」，填 Claude API 金鑰就能接 AI。"
         case .declined:
             return "你按了先不要，什麼都沒有送出去。"
         }

@@ -122,9 +122,48 @@ private struct TripCover: View {
     }
 }
 
+/* ---------- 開新的一趟（「我」根頁和這一頁共用） ---------- */
+
+extension AppStore {
+    /// 按「開新的一趟」要不要先問：現在這趟還沒走完才問。沒有這趟、已經走完的直接開
+    var asksBeforeNewTrip: Bool {
+        return s.trip != nil && phase != Phase.done
+    }
+
+    /// 現在這趟先放到其他排好的，可以復原，在我的旅行找得回來。沒有這趟就什麼都不做
+    func shelveForNewTrip() {
+        if s.trip == nil { return }
+        mutate(undoable: true) { (d: inout AppState) in
+            shelveCurrent(&d)
+        }
+    }
+}
+
+/// 開新的一趟之前問的那個框：講現在這趟會放到哪。按「先不要」什麼都不變，按「開新的一趟」才跑 start
+struct NewTripAsk: ViewModifier {
+    @Environment(AppStore.self) private var store
+    @Binding var asking: Bool
+    let start: () -> Void
+
+    private var name: String {
+        return store.s.trip.map { (t: Trip) -> String in "「\(tripTitle(t))」" } ?? ""
+    }
+
+    func body(content: Content) -> some View {
+        content.alert("要開新的一趟嗎？", isPresented: $asking) {
+            Button("開新的一趟") { start() }
+            Button("先不要", role: .cancel) {}
+        } message: {
+            Text("現在這趟\(name)會放到「我的旅行」的「其他排好的」，不會不見，點一下就能切回來。")
+        }
+    }
+}
+
 struct TripsScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
+    /// 按了開新的一趟、現在這趟還沒走完：先問一次
+    @State private var askNewTrip: Bool = false
     private let goTrip: () -> Void
 
     init(goTrip: @escaping () -> Void) {
@@ -183,6 +222,12 @@ struct TripsScreen: View {
                 }
             }
         }
+        .modifier(NewTripAsk(asking: $askNewTrip, start: { startNewTrip() }))
+    }
+
+    private func startNewTrip() {
+        store.shelveForNewTrip()
+        goTrip()
     }
 
     private func currentSection(_ cur: Trip) -> some View {
@@ -246,13 +291,11 @@ struct TripsScreen: View {
     private var newTripButton: some View {
         let hasCur: Bool = store.s.trip != nil
         return DomyButton("開新的一趟", variant: hasCur ? .secondary : .primary, fullWidth: true) {
-            // 現在這趟先放到其他排好的，可以復原
-            if store.s.trip != nil {
-                store.mutate(undoable: true) { (d: inout AppState) in
-                    shelveCurrent(&d)
-                }
+            if store.asksBeforeNewTrip {
+                askNewTrip = true
+            } else {
+                startNewTrip()
             }
-            goTrip()
         }
         .accessibilityIdentifier("trips-new")
     }

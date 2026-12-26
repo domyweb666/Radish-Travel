@@ -3,6 +3,7 @@
 // 白卡四列：這天排輕一點、下雨換成室內的、上午和下午對調、整天跟別天對調；隔一段一張卡「重排這一天」；
 // 再隔一段小標「整趟」，下面「整趟換一版」（原本在剛排好那張卡上，叫「換一版」）。
 // 這幾列原本在「更多」半頁（片 4 退場了），引擎函式沒換，照舊走 store.act(undoable: true)，這趟標題旁的「復原」退得回來。
+// 副標下面一句講刪一站、換一站要去哪裡按（2026-12-25 新手走查：在這張找不到）。
 // 做不了的列不出現；只有下雨那一列每天都在，沒得換時按了講原因（Components/RainRow.swift）。
 // 別的城市（trip.hasPack 是 false）沒有下雨那一列，也沒有整趟換一版（從空白開始，沒有哪一版可以換）。
 import SwiftUI
@@ -66,7 +67,7 @@ struct DaySheet: View {
     /// 輔助使用的大字：一開就是整張高，六列才看得完
     private var detents: Set<PresentationDetent> {
         if typeSize.isAccessibilitySize { return [.large] }
-        return [.fraction(0.72), .large]  // domy-ignore: 規格的半頁約 600 高，六列要不用捲就看完
+        return [.fraction(0.78), .large]  // domy-ignore: 規格的半頁約 600 高，多一句說明再加高，六列要不用捲就看完
     }
 
     var body: some View {
@@ -94,12 +95,21 @@ struct DaySheet: View {
         return "\(date)・\(stops.count) 站，\(locked) 站鎖住"
     }
 
+    /// 這天有還沒去的站，那一列右邊才有「改」
+    private func hasEditable(_ trip: Trip) -> Bool {
+        return dayStops(trip, day).contains { (x: Found) -> Bool in x.it.status == .kept }
+    }
+
     private func page(_ trip: Trip) -> some View {
         let can: DayAdjust = dayAdjust(store.s, store.phase, day)
         return SheetScaffold("調整第 \(day) 天", onClose: { sheets.close() }) {
             DomyText(summary(trip), .subheadline, tone: .secondary)
                 // 接在標題下面。不能往上縮：這是捲動區第一塊，負的留白會被捲動區的上緣切掉
                 .accessibilityIdentifier("day-sheet-when")
+            if hasEditable(trip) {
+                DomyText("只想刪掉或換掉一站，關掉這張，按那一站右邊的「改」。", .footnote, tone: .secondary)
+                    .accessibilityIdentifier("day-sheet-tip")
+            }
             if can.isEmpty {
                 DomyText("這天現在沒有可以調整的。", .body, tone: .secondary)
             }

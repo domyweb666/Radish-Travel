@@ -212,6 +212,13 @@ extension SceneUITestCase {
         bring(id, inSheet: inSheet, file: file, line: line).tap()
     }
 
+    /// 現在這趟還沒走完，按「開新的一趟」先跳出來問的那個框（「我」和我的旅行同一個）
+    func seeNewTripAsk(file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let box: XCUIElement = app.alerts.firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 10), "現在這趟還沒走完，沒有先問", file: file, line: line)
+        return box
+    }
+
     /* ---------- 這趟分頁（2026-12-24 片 2 到 5：「更多」退場，復原在標題旁、只動一天的在調整這天、其餘在這趟的設定） ---------- */
 
     /// 用這趟標題右邊那顆「復原」（trip-undo，有得復原才出現）退回上一步，只能在這趟分頁最上層用：

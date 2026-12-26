@@ -577,7 +577,9 @@ func stopHasBookCard(_ it: Stop, _ shut: StopShut?) -> Bool {
     return needsBook(it) || factOf(it.id)?.book != nil
 }
 
-/// 第一屏那張重點卡：「要先訂」（標訂好了寫「訂好了 18:30」）、哪天開賣、核對到哪裡、打開訂票頁、訂好了填時間。
+/// 第一屏那張重點卡：「要先訂」（標訂好了寫「訂好了 18:30」）、哪天開賣、打開訂票頁或打電話、訂好了填時間，
+/// 其他要知道的幾句和核對到哪裡接在按鈕下面（2026-12-25 新手走查：原本五行字排在前面，按鈕被擠下去）。
+/// 沒有訂票頁也沒有電話的，沒有按鈕可以先放，那幾句照舊全部在上面。
 /// 方法、取消規則那些細的收在第二層的「訂之前要知道的」（StopBookDetail）。
 /// 訂的時間是使用者自己打的，只顯示，不寫成 app 確認過（Book.swift 的 bookedAt）
 struct StopBookCard: View {
@@ -658,15 +660,21 @@ struct StopBookCard: View {
         let phone: String? = b.flatMap { (x: BookInfo) -> String? in stopBookPhone(x.how) }
         let texts: [String] = lines(b)
         let solid: Bool = primary && !booked
+        // 有得按的：上面只留第一句（開賣了沒），其他的排到按鈕下面
+        let canAct: Bool = url != nil || phone != nil
+        let lead: [String] = canAct ? Array(texts.prefix(1)) : texts
+        let rest: [String] = canAct ? Array(texts.dropFirst()) : []
         return Card(tone: .tint) {
             VStack(alignment: .leading, spacing: T.Space.s1) {
                 DomyText(title, .headline)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("stop-book-title")
-                ForEach(Array(texts.enumerated()), id: \.offset) { (_: Int, line: String) in
+                ForEach(Array(lead.enumerated()), id: \.offset) { (_: Int, line: String) in
                     DomyText(line, .subheadline)
                 }
-                StopCheckedLine(it: it)
+                if !canAct {
+                    StopCheckedLine(it: it)
+                }
             }
             if let url {
                 DomyButton("打開\(bookWords(it.c).page)", variant: solid ? .primary : .secondary, fullWidth: true) {
@@ -684,6 +692,14 @@ struct StopBookCard: View {
                     sheets.open(.bookTime(id: it.id))
                 }
                 .accessibilityIdentifier("stop-book-time")
+            }
+            if canAct {
+                VStack(alignment: .leading, spacing: T.Space.s1) {
+                    ForEach(Array(rest.enumerated()), id: \.offset) { (_: Int, line: String) in
+                        DomyText(line, .subheadline)
+                    }
+                    StopCheckedLine(it: it)
+                }
             }
         }
         .accessibilityElement(children: .contain)

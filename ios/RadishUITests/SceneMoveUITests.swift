@@ -137,6 +137,34 @@ final class SceneMoveUITests: SceneUITestCase {
         shot("深色大字-這趟的設定-往下捲")
     }
 
+    /* ---------- 移站的格子寫站名（2026-12-25 新手走查） ---------- */
+
+    /// 場景 day-adjust 第 2 天：上午景福宮、下午首爾林（p25）、晚上弘大的夜晚（p21）。
+    /// 一站的格子念站名；把首爾林移到上午，再從弘大的夜晚打開，那一格兩站都念得到
+    func test42移站的格子寫站名() {
+        openScene("day-adjust")
+        showDay(2)
+        tapId("stop-row-p25")
+        openMove()
+        let one: String = see("move-2-am").label
+        XCTAssertTrue(one.contains("景福宮"), "格子沒有寫那格是哪一站：\(one)")
+        XCTAssertTrue(byId("move-2-pm").label.contains("現在在這"), byId("move-2-pm").label)
+        shot("移站-格子寫站名")
+        pickCell("move-2-am")
+        see("move-go").tap()
+        let closed: Bool = waitUntil(timeout: 10) { !self.isThere("move-go") }
+        XCTAssertTrue(closed, "按了移過去，半頁沒有收掉")
+        pause()
+        goBack()
+        tapId("stop-row-p21")
+        openMove()
+        let two: String = see("move-2-am").label
+        XCTAssertTrue(two.contains("景福宮") && two.contains("首爾林"), "兩站的格子要兩站都念到：\(two)")
+        XCTAssertTrue(two.contains("共 2 站"), "兩站的格子沒有講共幾站：\(two)")
+        XCTAssertTrue(byId("move-2-pm").label.contains("空著"), byId("move-2-pm").label)
+        shot("移站-格子寫站名-兩站")
+    }
+
     /* ---------- 移站碰到休館、時段不開 ---------- */
 
     func test32移到休館那天() {

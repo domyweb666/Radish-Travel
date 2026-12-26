@@ -4,7 +4,7 @@ import XCTest
 /// 主流程在 FlowUITests；這裡補它走不到的畫面。找元件一律用識別碼的 firstMatch，比用字找快。
 /// 2026-12-15 拆成八個檔（各包改自己的）：這趟 SceneTripUITests、下一站 SceneTodayUITests、改行程的半頁 SceneMoveUITests、
 /// 一站 SceneStopUITests、開一趟 SceneStartUITests、問 AI SceneAskUITests、準備推進去的幾頁 SceneCheckUITests（準備最上層在 PrepHomeUITests），
-/// 這個檔留外殼和「我」（歸 P8）；「我」2026-12-15 拆成短清單，金鑰在「AI 和資料」、連電腦在「開發測試用」、旅遊類型在「平常的我」。共用的找、捲、點在 SceneShared.swift，測試內容一字沒改；
+/// 這個檔留外殼和「我」（歸 P8）；「我」2026-12-15 拆成短清單，金鑰和連電腦在「AI 和資料」的「開發測試用」、旅遊類型在「平常的我」。共用的找、捲、點在 SceneShared.swift，測試內容一字沒改；
 /// 原本兩條 test44，「去過的地方」那條改名 test45
 final class SceneUITests: SceneUITestCase {
     /* ---------- 旅行 ---------- */
@@ -43,6 +43,7 @@ final class SceneUITests: SceneUITestCase {
         openScene("plan")
         openTab("me")
         tapId("me-row-data")
+        tapId("me-data-dev")
         tapId("me-row-claude")
         see("me-claude-input")
         pause()
@@ -137,7 +138,7 @@ final class SceneUITests: SceneUITestCase {
         XCTAssertTrue(trips.contains("現在這趟"), "最上面那一列沒有寫現在這趟：\(trips)")
         XCTAssertTrue(trips.contains("一共"), "還有別趟，要寫一共幾趟：\(trips)")
         XCTAssertEqual(byId("me-row-new-trip").label, "開新的一趟")
-        XCTAssertFalse(isThere("me-row-claude"), "金鑰收進 AI 和資料，不該還在最上層")
+        XCTAssertFalse(isThere("me-row-claude"), "金鑰收進開發測試用，不該還在最上層")
         XCTAssertFalse(isThere("me-row-stay"), "住宿偏好收進平常的我，不該還在最上層")
         XCTAssertFalse(isThere("me-row-achievements"), "成就那一列先不放")
         XCTAssertFalse(isThere("me-row-backup-save"), "存備份檔收進備份那一頁，不該在最上層")
@@ -151,7 +152,8 @@ final class SceneUITests: SceneUITestCase {
         shot("平常的我-往下捲")
         goBack()
         tapId("me-row-data")
-        see("me-row-claude")
+        see("me-row-ai")
+        XCTAssertFalse(isThere("me-row-claude"), "金鑰那一列收進開發測試用")
         XCTAssertFalse(isThere("me-row-bridge"), "連電腦那一列收進開發測試用")
         XCTAssertFalse(isThere("me-row-backup-save"), "備份搬到自己一頁了，AI 和資料不該還有")
         pause()
@@ -175,7 +177,7 @@ final class SceneUITests: SceneUITestCase {
 
     /* ---------- 2026-12-24 介面重新規劃片 1：「我」最上面直接開新的一趟 ---------- */
 
-    /// 按「開新的一趟」：現在這趟先放到其他排好的，切到這趟分頁就是開一趟；原本那趟在我的旅行找得到、點了就回來
+    /// 按「開新的一趟」：先問一次，按了才把現在這趟放到其他排好的，切到這趟分頁就是開一趟；原本那趟在我的旅行找得到、點了就回來
     func test48我_開新的一趟_原本那趟還在我的旅行() {
         openScene("plan")
         openTab("me")
@@ -185,6 +187,7 @@ final class SceneUITests: SceneUITestCase {
         pause()
         shot("我-只有一趟")
         tapId("me-row-new-trip")
+        seeNewTripAsk().buttons["開新的一趟"].tap()
         let trip: XCUIElement = tabButton("trip")
         XCTAssertTrue(waitUntil(timeout: 10) { trip.isSelected }, "按了開新的一趟，沒有切到這趟分頁")
         see("start-bar")
@@ -215,5 +218,54 @@ final class SceneUITests: SceneUITestCase {
         XCTAssertTrue(app.staticTexts.matching(named("首爾 5 天")).firstMatch.waitForExistence(timeout: 10), "沒有回到原本那趟")
         pause()
         shot("回到原本那趟")
+    }
+
+    /* ---------- 2026-12-25 新手走查第二批 ---------- */
+
+    /// 現在這趟還沒走完，按「開新的一趟」會先問、講清楚會放到哪；按「先不要」什麼都不變
+    func test49我_開新的一趟先問_按先不要什麼都不變() {
+        openScene("plan")
+        openTab("me")
+        let before: String = see("me-row-trips").label
+        tapId("me-row-new-trip")
+        let box: XCUIElement = seeNewTripAsk()
+        let rule: NSPredicate = NSPredicate(format: "label CONTAINS %@", "其他排好的")
+        let line: XCUIElement = box.staticTexts.matching(rule).firstMatch
+        XCTAssertTrue(line.exists, "沒有講現在這趟會放到哪")
+        XCTAssertTrue(line.label.contains("首爾 5 天"), "沒有講是哪一趟：\(line.label)")
+        pause()
+        shot("開新的一趟先問")
+        box.buttons["先不要"].tap()
+        let closed: Bool = waitUntil(timeout: 10) { self.app.alerts.count == 0 }
+        XCTAssertTrue(closed, "按了先不要，問的框沒有收掉")
+        XCTAssertTrue(tabButton("me").isSelected, "按了先不要，不該換分頁")
+        XCTAssertEqual(see("me-row-trips").label, before, "按了先不要，現在這趟不該動到")
+        XCTAssertEqual(byId("me-row-new-trip").label, "開新的一趟")
+        openTab("trip")
+        see("day-tab-1")
+    }
+
+    /// 「AI 和資料」：金鑰和連電腦收在開發測試用裡，全部清掉重來單獨放最下面；連過電腦的看得出來在哪
+    func test50AI和資料_金鑰和連電腦收進開發測試用() {
+        openScene("plan", ["-uitest-dest", "bridge"])
+        openTab("me")
+        tapId("me-row-data")
+        see("me-row-ai")
+        XCTAssertFalse(isThere("me-row-claude"), "金鑰那一列收進開發測試用")
+        XCTAssertFalse(isThere("me-row-bridge"), "連電腦那一列收進開發測試用")
+        pause()
+        shot("AI和資料-上面")
+        let reset: CGRect = bring("me-reset").frame
+        let entry: CGRect = byId("me-data-dev").frame
+        XCTAssertTrue(placed(reset) && placed(entry), "讀不到最下面兩塊的位置")
+        XCTAssertGreaterThan(reset.minY, entry.maxY, "全部清掉重來要在最下面")
+        XCTAssertTrue(byId("me-data-dev").label.contains("有連電腦"), "連過電腦的要看得出來在哪")
+        pause()
+        shot("AI和資料-最下面")
+        tapId("me-data-dev")
+        see("me-row-claude")
+        see("me-row-bridge")
+        pause()
+        shot("AI和資料-開發測試用")
     }
 }

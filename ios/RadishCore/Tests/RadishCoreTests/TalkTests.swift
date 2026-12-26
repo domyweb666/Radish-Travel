@@ -104,7 +104,7 @@ final class TalkTests: XCTestCase {
         XCTAssertFalse(aiReady())
         CLAUDE_KEY = "sk-ant-test"
         XCTAssertTrue(aiReady())
-        XCTAssertEqual(AskError.badKey(401).description, "Claude API 金鑰不能用（HTTP 401），到「我」的「AI 和資料」重新填")
+        XCTAssertEqual(AskError.badKey(401).description, "Claude API 金鑰不能用（HTTP 401），到「我」的「AI 和資料」，點「開發測試用」重新填")
     }
 
     func test句數_只有走後端才算_第一趟20句之後100句() {
