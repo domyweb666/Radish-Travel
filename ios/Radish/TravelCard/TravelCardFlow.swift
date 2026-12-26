@@ -20,9 +20,10 @@ struct TravelCardFlow: View {
     @Environment(\.scenePhase) private var scenePhase: ScenePhase
 
     /// onDone 存答案，按下去就叫；onClose 收掉這一張，true 是不要滑下去的動畫。
+    /// opened、names 是牌打開時哪一套、四套各自的牌名。
     /// landing 是開一趟那張小牌在螢幕上的位置，nil 就不縮過去
     init(
-        picks: TravelPicks, startAtCard: Bool,
+        picks: TravelPicks, startAtCard: Bool, opened: TripKind?, names: [TripKind: String],
         onSkip: @escaping () -> Void, onDone: @escaping (TravelPicks) -> Void,
         landing: @escaping @MainActor () -> CGRect?, onClose: @escaping @MainActor (Bool) -> Void
     ) {
@@ -30,7 +31,7 @@ struct TravelCardFlow: View {
         self.onDone = onDone
         self.landing = landing
         self.onClose = onClose
-        _d = State(initialValue: TarotDirector(picks: picks, startAtCard: startAtCard))
+        _d = State(initialValue: TarotDirector(picks: picks, startAtCard: startAtCard, opened: opened, names: names))
     }
 
     /// 自動測試時不播一直重複的小動作，不然測試等不到畫面停下來。發牌、合成照演。
@@ -62,12 +63,22 @@ struct TravelCardFlow: View {
             // 鍵盤出來時桌面不跟著縮，格子和牌才不會跳
             TarotTable(d: d, onDone: { use() })
                 .ignoresSafeArea(.keyboard, edges: .bottom)
+                .accessibilityHidden(d.naming)
             if d.page == .words {
                 TarotWordsPage(d: d)
             }
             TarotTopBar(d: d, onSkip: onSkip)
                 .opacity(d.homing ? 0 : 1)
                 .animation(TarotMotion.fade, value: d.homing)
+                .accessibilityHidden(d.naming)
+            // 改牌名蓋在最上面：這一層會讓開鍵盤，牌名和輸入框才看得到
+            ZStack {
+                if d.naming {
+                    TarotNamePage(d: d)
+                        .transition(.opacity)
+                }
+            }
+            .animation(d.still ? nil : TarotMotion.fade, value: d.naming)
         }
         .allowsHitTesting(!d.sent)
         .environment(\.colorScheme, .dark)
@@ -727,6 +738,114 @@ private struct TarotTagChip: View {
     }
 }
 
+// MARK: - 改牌名
+
+/// 上面是牌、下面是輸入框，邊打牌面邊換。按完成、鍵盤的完成、點旁邊都是收起來，打的都算
+private struct TarotNamePage: View {
+    let d: TarotDirector
+    @State private var text: String = ""
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        ZStack {
+            Button { close() } label: {
+                TarotInk.veil.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
+            if d.roomy {
+                ScrollView {
+                    VStack(spacing: T.Space.s5) {
+                        editor
+                        card.frame(height: TarotSize.bigRoomy)
+                    }
+                    .padding(.vertical, T.Space.s5)
+                    .padding(.horizontal, TarotSize.margin)
+                }
+            } else {
+                VStack(spacing: T.Space.s5) {
+                    card.frame(maxHeight: TarotSize.bigRoomy)
+                    editor
+                }
+                .padding(.vertical, T.Space.s5)
+                .padding(.horizontal, TarotSize.margin)
+            }
+        }
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { close() }
+        .onAppear { text = TarotBook.idTitle(d.picks) ?? "" }
+        // 剛蓋上來就設常常沒反應，等淡入完再設；沒留住補一次
+        .task {
+            try? await Task.sleep(for: .seconds(TarotTime.settle))
+            if Task.isCancelled { return }
+            typing = true
+            try? await Task.sleep(for: .seconds(TarotTime.settle))
+            if Task.isCancelled || typing { return }
+            typing = true
+        }
+    }
+
+    private var card: some View {
+        TarotIdFace(picks: d.picks)
+            .aspectRatio(TarotSize.cardW / TarotSize.cardH, contentMode: .fit)
+            .allowsHitTesting(false)
+    }
+
+    private var editor: some View {
+        VStack(spacing: T.Space.s3) {
+            field
+            TarotNote("最多 \(TRAVEL_NAME_MAX) 個字。清空就用原本的名字。", align: .center)
+            TarotMainButton(title: "完成", testId: "travel-name-done") { close() }
+        }
+    }
+
+    private var field: some View {
+        HStack(spacing: 0) {
+            // 打的時候不截字：注音還沒選字時會先佔好幾格，截了就打不進去。牌面只放前面幾個字，收起來才照上限存
+            TextField(
+                "牌的名稱", text: $text, prompt: Text(TarotBook.autoTitle(d.picks) ?? "").foregroundStyle(TarotInk.hint)
+            )
+            .font(T.TypeScale.body.font)
+            .foregroundStyle(TarotInk.onLight)
+            .tint(TarotInk.onLight)
+            .submitLabel(.done)
+            .focused($typing)
+            .onSubmit { close() }
+            .onChange(of: text) { (_: String, now: String) in d.rename(now) }
+            .padding(.leading, T.Space.s4)
+            .padding(.vertical, T.Space.s3)
+            .accessibilityLabel("牌的名稱")
+            .accessibilityIdentifier("travel-name-field")
+            Button {
+                text = ""
+                typing = true
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(T.TypeScale.body.font)
+                    .foregroundStyle(TarotInk.hint)
+                    .frame(minWidth: T.Size.touch, minHeight: T.Size.touch)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
+            .opacity(text.isEmpty ? 0 : 1)
+            .disabled(text.isEmpty)
+            .accessibilityHidden(text.isEmpty)
+            .accessibilityLabel("清空")
+            .accessibilityIdentifier("travel-name-clear")
+        }
+        .frame(minHeight: T.Size.field)
+        .background(TarotInk.text, in: RoundedRectangle(cornerRadius: T.Radius.lg, style: .continuous))
+    }
+
+    private func close() {
+        guard d.naming else { return }
+        typing = false
+        d.rename(text)
+        d.closeName()
+    }
+}
+
 // MARK: - 身份牌
 
 private struct TarotCardPage: View {
@@ -749,6 +868,7 @@ private struct TarotCardPage: View {
             } else {
                 title
                 TarotBigCard(d: d)
+                    .overlay { TarotNameSpot(d: d) }
                     .frame(maxHeight: TarotSize.bigMax)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.vertical, T.Space.s3)
@@ -777,6 +897,10 @@ private struct TarotCardPage: View {
 
     private var rest: some View {
         VStack(spacing: T.Space.s3) {
+            if d.roomy {
+                // 牌面上的字不跟系統字級，大字級時牌名另外寫一次
+                TarotNameRow(d: d)
+            }
             TarotNote("點一個就能換", align: .center)
                 .modifier(TarotRise(on: d.late, order: 0, still: d.still))
             TarotCenterFlow {
@@ -810,6 +934,81 @@ private struct TarotCardPage: View {
             .accessibilityHint("點了換一張")
             .accessibilityIdentifier("travel-change-\(q.rawValue)")
         }
+    }
+}
+
+/// 牌名旁邊的鉛筆：看得出名字能改
+private struct TarotPen: View {
+    var body: some View {
+        Image(systemName: "pencil")
+            .font(T.TypeScale.footnote.font)
+            .foregroundStyle(TarotInk.text)
+            .frame(width: TarotSize.pen, height: TarotSize.pen)
+            .background(TarotInk.deep, in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+/// 蓋在身份牌的名字上面：點名字或右邊的鉛筆就能改。牌在飛、還沒翻好時不出來
+private struct TarotNameSpot: View {
+    let d: TarotDirector
+
+    var body: some View {
+        GeometryReader { (geo: GeometryProxy) in
+            // 鉛筆壓在牌的右邊線上，一半在外面，不蓋到字
+            let wide: CGFloat = geo.size.width + TarotSize.pen / 2
+            let y: CGFloat = geo.size.height * TarotSize.nameY / TarotSize.cardH
+            Button { d.openName() } label: {
+                HStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    TarotPen()
+                }
+                .frame(width: wide, height: T.Size.touch)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
+            .modifier(TarotNameWords(d: d))
+            .position(x: wide / 2, y: y)
+        }
+        // 牌面不跟系統字級，鉛筆也不跟
+        .dynamicTypeSize(DynamicTypeSize.large)
+        .opacity(d.late ? 1 : 0)
+        .animation(d.still ? nil : TarotMotion.fade, value: d.late)
+        .allowsHitTesting(d.late)
+        .accessibilityHidden(!d.late)
+    }
+}
+
+/// 大字級：牌名寫成一列，跟著系統字級放大
+private struct TarotNameRow: View {
+    let d: TarotDirector
+
+    var body: some View {
+        Button { d.openName() } label: {
+            HStack(spacing: T.Space.s2) {
+                DomyText(TarotBook.idTitle(d.picks) ?? "", .title3, color: TarotInk.text)
+                    .fillLeading()
+                TarotPen()
+            }
+            .padding(T.Space.s3)
+            .frame(minHeight: T.Size.touch)
+            .background(TarotInk.deep, in: RoundedRectangle(cornerRadius: T.Radius.lg, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .modifier(TarotNameWords(d: d))
+    }
+}
+
+/// 改牌名那兩顆共用的旁白
+private struct TarotNameWords: ViewModifier {
+    let d: TarotDirector
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityLabel("牌的名稱，可以改")
+            .accessibilityValue(TarotBook.idTitle(d.picks) ?? "")
+            .accessibilityIdentifier("travel-name")
     }
 }
 
@@ -859,7 +1058,7 @@ private struct TarotBigCard: View {
             .contentShape(Rectangle())
             .gesture(tilt(box.size), including: leans ? .all : .none)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(TarotBook.idTitle(d.picks, "，") ?? "旅行牌")
+            .accessibilityLabel(TarotBook.idSpoken(d.picks) ?? "旅行牌")
             .accessibilityAddTraits(.isImage)
             .accessibilityIdentifier("travel-card")
             .accessibilityHidden(!d.late)

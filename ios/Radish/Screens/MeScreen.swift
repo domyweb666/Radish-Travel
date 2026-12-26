@@ -364,7 +364,7 @@ struct MeScreen: View {
         return DomySection("旅遊類型", footer: note) {
             ChipRow {
                 ForEach(TripKind.allCases, id: \.self) { (k: TripKind) in
-                    Chip(TRIP_KIND[need: k], selected: now == k, onSurface: true) {
+                    Chip(kindChipText(store.s, k), selected: now == k, onSurface: true) {
                         if k == now {
                             // 點了本來就選著的：值沒變，記下是他自己選的
                             if store.s.kindTold != true {

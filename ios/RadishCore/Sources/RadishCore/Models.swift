@@ -282,6 +282,9 @@ struct Settings: Codable, Hashable, Sendable {
     var move: Move = .transit
     var tuned: Bool = false  // 使用者自己回答過偏好了嗎
     var told: [String]? = nil  // 哪幾項是他自己答過的（TravelCard.swift 的 ToldKey）。2026-12-26 加的，舊檔是 nil：分不出來，照 toldOf 的保守做法
+    /// 使用者幫這一套的旅行牌取的名字（TravelCard.swift 的 cleanCardName）。沒取是 nil，舊檔也沒有。
+    /// 只給人認，不是偏好：不算答過、不會讓行程重排、不送給 AI
+    var cardName: String? = nil
 }
 
 /// 這趟跟誰去，開一趟時選的，可以選好幾個（.vibe/排整趟規格.md 第 3 節）。只送給 AI 排整趟，不決定照哪一套平常的我
@@ -323,6 +326,8 @@ extension Settings {
         // 讀不懂就當成沒記過，不要讓整包讀不回來
         let told: [String]? = try? box.decodeIfPresent([String].self, forKey: .told)
         out.told = told
+        let name: String? = try? box.decodeIfPresent(String.self, forKey: .cardName)
+        out.cardName = cleanCardName(name ?? "")
         self = out
     }
 }

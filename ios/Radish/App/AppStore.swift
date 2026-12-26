@@ -423,7 +423,7 @@ final class AppStore {
         let before: AppState = s
         act(undoable: true, animated: false) { (d: inout AppState) -> String? in
             putTravelCard(&d, picks, shown: shown)
-            return "旅行牌存好了，以後每一趟都照它排。"
+            return travelRenamed(picks, shown: shown) ? "牌的名稱改好了。" : "旅行牌存好了，以後每一趟都照它排。"
         }
         guard !undoStack.isEmpty else { return }
         undoStack[undoStack.count - 1].travel = TravelWas(before: before, after: s)

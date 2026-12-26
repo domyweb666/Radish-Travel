@@ -68,6 +68,8 @@ final class TarotDirector {
     private(set) var sent: Bool = false
     /// 身份牌正縮到開一趟那張小牌的位置，背景跟著淡掉
     private(set) var homing: Bool = false
+    /// 正在改牌名
+    private(set) var naming: Bool = false
     /// 不是從頭開始的（接著做、改牌）：每一頁都給離開的路
     let resumed: Bool
 
@@ -85,12 +87,19 @@ final class TarotDirector {
     /// 這一頁幾點開始收點擊（hush）
     @ObservationIgnored private var openAt: TimeInterval = 0
     @ObservationIgnored private var began: Bool = false
+    /// 牌打開時是哪一套、四套各自的牌名、上一次自動放上去的牌名（travelNameAfter）
+    @ObservationIgnored private let opened: TripKind?
+    @ObservationIgnored private let names: [TripKind: String]
+    @ObservationIgnored private var loadedName: String?
 
     /// 手牌那幾頁不演
     private var flat: Bool { return still || roomy }
 
-    init(picks: TravelPicks, startAtCard: Bool) {
+    init(picks: TravelPicks, startAtCard: Bool, opened: TripKind?, names: [TripKind: String]) {
         self.picks = picks
+        self.opened = opened
+        self.names = names
+        self.loadedName = opened.flatMap { (k: TripKind) -> String? in names[k] }
         self.laid = TarotBook.laid(picks)
         self.landed = Array(repeating: 0, count: TarotBook.count)
         self.fan = TarotFanShow(enter: tarotNow())
@@ -285,6 +294,7 @@ final class TarotDirector {
         guard case .ask(let i) = page, awake, chosen == nil, !a.leaving, let o = a.option else { return }
         chosen = a.id
         TarotBook.choose(o, &picks)
+        if o.q == .who { followName() }
         keep(picks)
         Haptic.impact(.medium)
         AccessibilityNotification.Announcement("留下\(o.name)").post()
@@ -574,6 +584,37 @@ final class TarotDirector {
             laid = TarotBook.laid(picks)
             ask(i)
         }
+    }
+
+    // MARK: 牌名
+
+    /// 換了跟誰去：這次沒改過牌名的，換成那一套自己的
+    private func followName() {
+        guard let who = picks.who else { return }
+        let next: String? = travelNameAfter(picks.name, loaded: loadedName, who: who, opened: opened, names: names)
+        if picks.name == loadedName { loadedName = next }
+        picks.name = next
+    }
+
+    func openName() {
+        guard canUse, !merging, !going, !naming else { return }
+        naming = true
+    }
+
+    /// 打一個字叫一次，牌面跟著換。空的、跟自動組的一樣，就是用自動的
+    func rename(_ raw: String) {
+        let clean: String? = cleanCardName(raw)
+        let next: String? = clean == TarotBook.autoTitle(picks) ? nil : clean
+        guard next != picks.name else { return }
+        picks.name = next
+        keep(picks)
+    }
+
+    func closeName() {
+        guard naming else { return }
+        naming = false
+        hush()
+        UIAccessibility.post(notification: .layoutChanged, argument: nil)
     }
 
     // MARK: 收掉

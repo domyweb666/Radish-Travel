@@ -50,7 +50,14 @@ private func tarotDrawFrame(_ g: GraphicsContext, number: String, name: String) 
     g.fill(TarotDraw.starPath(58, 20.5, 4), with: .color(SceneInk.orange.color))
     g.fill(TarotDraw.starPath(102, 20.5, 4), with: .color(SceneInk.orange.color))
     let font: Font = name.count > 7 ? TarotFont.longName : TarotFont.name
-    g.draw(Text(name).font(font).foregroundStyle(ink), at: CGPoint(x: 80, y: 210), anchor: .center)
+    let label: GraphicsContext.ResolvedText = g.resolve(Text(name).font(font).foregroundStyle(ink))
+    let long: CGSize = label.measure(in: CGSize(width: TarotSize.cardW * 10, height: TarotSize.cardH))
+    // 自己取的名字可能很長：縮到框裡放得下，不換行
+    let fit: CGFloat = min(1, TarotSize.nameWidth / max(1, long.width))
+    var line: GraphicsContext = g
+    line.translateBy(x: 80, y: TarotSize.nameY)
+    line.scaleBy(x: fit, y: fit)
+    line.draw(label, at: CGPoint.zero, anchor: .center)
 }
 
 /// 把 160×236 的格子放大到畫布大小
@@ -277,7 +284,7 @@ struct TravelMiniCard: View {
         }
         .aspectRatio(TarotSize.cardW / TarotSize.cardH, contentMode: .fit)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(TarotBook.idTitle(picks, "，").map { (t: String) -> String in "旅行牌，" + t } ?? "還沒做好的旅行牌")
+        .accessibilityLabel(TarotBook.idSpoken(picks).map { (t: String) -> String in "旅行牌，" + t } ?? "還沒做好的旅行牌")
         .accessibilityAddTraits(.isImage)
     }
 }

@@ -31,11 +31,14 @@ struct TravelOpen: Identifiable {
     let id: UUID = UUID()
     let picks: TravelPicks
     let shown: TravelPicks
+    /// 四套各自取的牌名。換了跟誰去，牌名跟著換成那一套的
+    let names: [TripKind: String]
 
     @MainActor
     init(_ store: AppStore) {
         self.picks = travelOpening(store.s)
         self.shown = travelPicks(store.s)
+        self.names = travelNames(store.s)
     }
 }
 
@@ -66,12 +69,15 @@ struct TravelCover: ViewModifier {
     func body(content: Content) -> some View {
         content.fullScreenCover(item: $open, onDismiss: { closed() }) { (now: TravelOpen) in
             TravelCardFlow(
-                picks: now.picks, startAtCard: now.picks.done,
+                picks: now.picks, startAtCard: now.picks.done, opened: now.shown.who, names: now.names,
                 onSkip: {
                     // 正在收的時候又點到的不算
                     guard open != nil else { return }
-                    // 改到一半不改了：已經有牌的，改到一半的那一份不留；第一次做到一半跳過的留著，點小牌接著做
+                    // 改到一半不改了：已經有牌的，改到一半的那一份不留；第一次做到一半跳過的留著，點小牌接著做。
+                    // 取好的名字照樣存
+                    let named: TravelPicks? = travelNameOnly(store.s.travelHalf, shown: now.shown)
                     if now.shown.done { store.keepTravelHalf(nil) }
+                    if let named { store.useTravelCard(named, shown: now.shown) }
                     store.skipTravelCard()
                     open = nil
                 },

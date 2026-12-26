@@ -445,6 +445,218 @@ final class TravelCardTests: XCTestCase {
         XCTAssertEqual(lines?.more.contains("還沒做完"), false)
     }
 
+    /* ---------- 自己取的牌名 ---------- */
+
+    func test牌名整理_空白換行長度表情符號() {
+        XCTAssertNil(cleanCardName(""))
+        XCTAssertNil(cleanCardName("  \n　 "))
+        XCTAssertEqual(cleanCardName("  吃貨團 \n"), "吃貨團")
+        XCTAssertEqual(cleanCardName("吃貨\n二人組"), "吃貨 二人組")
+        XCTAssertEqual(cleanCardName(String(repeating: "吃", count: 30))?.count, TRAVEL_NAME_MAX)
+        // 截在空白後面，尾巴不留空白
+        XCTAssertEqual(cleanCardName("一二三四五六七八九十一 二三"), "一二三四五六七八九十一")
+        // 一家人的表情符號是好幾個字碼合成的，算一個字、不切半
+        let home: String = "👨‍👩‍👧‍👦"
+        XCTAssertEqual(cleanCardName(String(repeating: home, count: 20)), String(repeating: home, count: TRAVEL_NAME_MAX))
+    }
+
+    func test牌名_舊檔沒有_存了讀得回來_備份也在() throws {
+        let old: Settings = try JSONDecoder().decode(Settings.self, from: Data("{\"tuned\":true}".utf8))
+        XCTAssertNil(old.cardName)
+        let odd: Settings = try JSONDecoder().decode(Settings.self, from: Data("{\"cardName\":3,\"pace\":\"slow\"}".utf8))
+        XCTAssertNil(odd.cardName)
+        XCTAssertEqual(odd.pace, .slow, "名字讀不懂，別的照讀")
+        let half: TravelPicks = try JSONDecoder().decode(
+            TravelPicks.self, from: Data("{\"who\":\"friends\",\"tags\":[],\"said\":\"\"}".utf8))
+        XCTAssertEqual(half.who, .friends)
+        XCTAssertNil(half.name)
+        let d: AppState = named("吃貨團")
+        guard case .ok(let back, _, _) = readBackup(try JSONEncoder().encode(d)) else { return XCTFail("讀不出備份") }
+        XCTAssertEqual(back.settings.cardName, "吃貨團")
+    }
+
+    /// 做好一張朋友的牌，取了名字
+    private func named(_ name: String?) -> AppState {
+        var d: AppState = AppState()
+        var p: TravelPicks = full(.friends)
+        p.name = name
+        putTravelCard(&d, p, shown: travelPicks(d))
+        return d
+    }
+
+    func test取了名字_小牌換成新名字_自動那句還在_清空就回來() {
+        var d: AppState = named("吃貨團")
+        let lines: (head: String, more: String)? = travelLines(travelPicks(d))
+        XCTAssertEqual(lines?.head, "吃貨團")
+        XCTAssertEqual(lines?.more.hasPrefix("跟朋友・吃到爽、愛吃"), true, lines?.more ?? "")
+        let shown: TravelPicks = travelPicks(d)
+        var p: TravelPicks = shown
+        p.name = "   "
+        putTravelCard(&d, p, shown: shown)
+        XCTAssertNil(d.settings.cardName)
+        XCTAssertEqual(travelLines(travelPicks(d))?.head, "跟朋友・吃到爽")
+    }
+
+    func test沒做完的牌_有名字也講還沒做完() {
+        var p: TravelPicks = TravelPicks()
+        p.name = "吃貨團"
+        XCTAssertNil(travelLines(p))
+        p.tags = [.noBeef]
+        XCTAssertEqual(travelLines(p)?.head, "旅行牌還沒做完")
+        p.who = .family
+        XCTAssertEqual(travelLines(p)?.head, "帶小孩")
+    }
+
+    func test改選別的牌_名字留著() {
+        var d: AppState = named("吃貨團")
+        let shown: TravelPicks = travelPicks(d)
+        var p: TravelPicks = shown
+        p.stay = .lux
+        putTravelCard(&d, p, shown: shown)
+        XCTAssertEqual(d.settings.stay, .lux)
+        XCTAssertEqual(d.settings.cardName, "吃貨團")
+    }
+
+    func test只改名字_不算改偏好_不用重排() {
+        var d: AppState = AppState()
+        // 舊存檔：沒記過答過哪幾項，也不能因為改名就開始記
+        d.settings.tuned = true
+        d.settings.purposes = [.eat]
+        d.settings.food = [.street: 3, .local: 1, .famous: 0, .fine: 0]
+        d.settings.stay = .lux
+        d.settings.pace = .slow
+        d.kind = .friends
+        var t: Trip = trip()
+        t.kind = .friends
+        d.trip = t
+        let was: AppState = d
+        let shown: TravelPicks = travelPicks(d)
+        XCTAssertTrue(shown.done)
+        var p: TravelPicks = shown
+        p.name = "吃貨團"
+        XCTAssertTrue(travelRenamed(p, shown: shown))
+        putTravelCard(&d, p, shown: shown)
+        XCTAssertEqual(d.settings.cardName, "吃貨團")
+        XCTAssertFalse(d.settingsDirty)
+        XCTAssertNil(d.settings.told)
+        XCTAssertTrue(toldDiff(was.settings, d.settings).isEmpty)
+        XCTAssertEqual(withoutCardName(d.settings), was.settings)
+        XCTAssertEqual(settingsSummary(d.settings), settingsSummary(was.settings))
+        p.pace = .fast
+        XCTAssertFalse(travelRenamed(p, shown: shown))
+    }
+
+    func test四套各自的名字_切換和抄一份都不會混() {
+        var d: AppState = named("吃貨團")
+        switchKind(&d, .family)
+        XCTAssertNil(d.settings.cardName, "抄出來的那一套不帶別套的名字")
+        let shown: TravelPicks = travelPicks(d)
+        var p: TravelPicks = shown
+        p.name = "帶娃團"
+        putTravelCard(&d, p, shown: shown)
+        XCTAssertEqual(travelNames(d), [.friends: "吃貨團", .family: "帶娃團"])
+        XCTAssertEqual(kindChipText(d, .friends), "朋友多人・吃貨團")
+        XCTAssertEqual(kindChipText(d, .family), "親子遊・帶娃團")
+        XCTAssertEqual(kindChipText(d, .couple), "情侶")
+        switchKind(&d, .friends)
+        XCTAssertEqual(d.settings.cardName, "吃貨團")
+    }
+
+    func test牌上換跟誰去_沒改過名字的跟著那一套() {
+        let names: [TripKind: String] = [.friends: "吃貨團", .family: "帶娃團"]
+        func after(_ name: String?, _ loaded: String?, _ who: TripKind, _ opened: TripKind) -> String? {
+            return travelNameAfter(name, loaded: loaded, who: who, opened: opened, names: names)
+        }
+        XCTAssertEqual(after("吃貨團", "吃貨團", .family, .friends), "帶娃團")
+        XCTAssertEqual(after("吃貨團", "吃貨團", .couple, .friends), "吃貨團", "那一套沒取過，名字留著")
+        XCTAssertEqual(after("剛打的", "吃貨團", .family, .friends), "剛打的", "這次改過的留著")
+        XCTAssertNil(after("帶娃團", "帶娃團", .solo, .solo), "回到打開時那一套，本來就沒取名")
+    }
+
+    func test改到一半先離開_名字照存_答案不要() {
+        let shown: TravelPicks = travelPicks(named(nil))
+        XCTAssertNil(travelNameOnly(nil, shown: shown))
+        XCTAssertNil(travelNameOnly(shown, shown: shown))
+        var half: TravelPicks = shown
+        half.name = "吃貨團"
+        half.stay = .lux
+        let only: TravelPicks? = travelNameOnly(half, shown: shown)
+        XCTAssertEqual(only?.name, "吃貨團")
+        XCTAssertEqual(only?.stay, shown.stay)
+        half.who = .family
+        XCTAssertNil(travelNameOnly(half, shown: shown))
+        XCTAssertNil(travelNameOnly(half, shown: TravelPicks()), "第一次還沒做完的，留在做到一半那一份")
+    }
+
+    func test復原旅行牌_名字一起退() {
+        var d: AppState = named("吃貨團")
+        // 只改名字
+        var before: AppState = d
+        var snap: UndoSnap = undoSnap(d, swap: false)
+        var shown: TravelPicks = travelPicks(d)
+        var p: TravelPicks = shown
+        p.name = "宵夜團"
+        putTravelCard(&d, p, shown: shown)
+        snap.travel = TravelWas(before: before, after: d)
+        applyUndo(&d, snap)
+        XCTAssertEqual(d, before)
+        // 換到還沒設過的一套，之後又自己改了早上：名字退掉，早上留著，朋友那套不動
+        before = d
+        snap = undoSnap(d, swap: false)
+        shown = travelPicks(d)
+        p = shown
+        p.who = .couple
+        p.name = "兩人世界"
+        putTravelCard(&d, p, shown: shown)
+        XCTAssertEqual(travelNames(d), [.friends: "吃貨團", .couple: "兩人世界"])
+        snap.travel = TravelWas(before: before, after: d)
+        let was: Settings = d.settings
+        d.settings.wake = .late
+        noteTold(&d.settings, was: was)
+        applyUndo(&d, snap)
+        XCTAssertEqual(d.kind, .friends)
+        XCTAssertEqual(travelNames(d), [.friends: "吃貨團"])
+        XCTAssertEqual(d.kindSettings[.couple]?.wake, .late)
+    }
+
+    func test下次要記得的_抄一份不帶名字_復原不弄掉名字() {
+        var d: AppState = named("吃貨團")
+        var t: Trip = trip()
+        t.kind = .family
+        d.trip = t
+        var snap: UndoSnap = undoSnap(d, swap: false)
+        answerNextTime(&d, .walk)
+        XCTAssertNotNil(d.kindSettings[.family])
+        XCTAssertNil(d.kindSettings[.family]?.cardName)
+        applyUndo(&d, snap)
+        XCTAssertNil(d.kindSettings[.family])
+        // 這趟就是朋友那一套：答完之後改了名字，復原答案名字留著
+        d.trip?.kind = .friends
+        snap = undoSnap(d, swap: false)
+        answerNextTime(&d, .walk)
+        d.settings.cardName = "宵夜團"
+        applyUndo(&d, snap)
+        XCTAssertEqual(d.settings.cardName, "宵夜團")
+        XCTAssertEqual(d.settings.walk, .normal)
+    }
+
+    func test牌名不送給AI() throws {
+        let d: AppState = named("藍鯨吃貨團")
+        let st: Settings = d.settings
+        XCTAssertEqual(st.cardName, "藍鯨吃貨團")
+        let plain: Settings = withoutCardName(st)
+        let t: Trip = trip()
+        XCTAssertEqual(settingsSummary(st), settingsSummary(plain))
+        XCTAssertEqual(settingsSummary(tripSettings(st, [.easy])), settingsSummary(tripSettings(plain, [.easy])))
+        XCTAssertEqual(aiPrompt("換一站", t, st, []), aiPrompt("換一站", t, plain, []))
+        XCTAssertEqual(wholePlanPrompt(t, st), wholePlanPrompt(t, plain))
+        let chat: Data = try JSONSerialization.data(withJSONObject: serverChatInput("換一站", t, st, []))
+        let plan: Data = try JSONSerialization.data(withJSONObject: serverPlanInput(t, st))
+        for data in [chat, plan] {
+            XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("藍鯨"), String(decoding: data, as: UTF8.self))
+        }
+    }
+
     func test下次要記得的那一題_也算他答過() {
         var d: AppState = AppState()
         var t: Trip = trip()

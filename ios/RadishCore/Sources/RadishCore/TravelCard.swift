@@ -12,7 +12,7 @@ enum ToldKey: String, CaseIterable, Sendable {
     case wake, move
 }
 
-/// 兩份平常的我差在哪幾項。從行程學到的、tuned、told 不算
+/// 兩份平常的我差在哪幾項。從行程學到的、tuned、told、牌的名字（cardName）不算
 func toldDiff(_ a: Settings, _ b: Settings) -> Set<ToldKey> {
     var out: Set<ToldKey> = []
     if a.stay != b.stay { out.insert(.stay) }
@@ -85,6 +85,8 @@ struct TravelPicks: Codable, Hashable, Sendable {
     var pace: Pace?
     var tags: Set<TravelTag> = []
     var said: String = ""
+    /// 他自己取的牌名。nil 是用自動組的那個
+    var name: String? = nil
 
     /// 五題都答了
     var done: Bool {
@@ -94,6 +96,17 @@ struct TravelPicks: Codable, Hashable, Sendable {
 
 /// 自己打的那一句最多幾個字。平常的我的「其他想做的」是同一格，上限也用這個
 let TRAVEL_SAID_MAX: Int = 200
+
+/// 牌名最多幾個字。一個表情符號算一個字
+let TRAVEL_NAME_MAX: Int = 12
+
+/// 牌名存之前整理：換行變空白、去頭尾空白、截到上限。空的是 nil，就是用自動組的
+func cleanCardName(_ raw: String) -> String? {
+    let text: String = oneLine(raw).trimmingCharacters(in: .whitespacesAndNewlines)
+    // 截斷的地方剛好是空白的話，尾巴再去一次
+    let cut: String = String(text.prefix(TRAVEL_NAME_MAX)).trimmingCharacters(in: .whitespacesAndNewlines)
+    return cut.isEmpty ? nil : cut
+}
 
 /// 牌上選一種吃的，平常的我四種各多常吃
 private let TRAVEL_FOOD: [FoodKind: [FoodKind: Int]] = [
@@ -144,6 +157,7 @@ func travelPicks(from st: Settings, kind: TripKind?) -> TravelPicks {
     if told.contains(.pace) { out.pace = st.pace }
     out.tags = travelTags(st)
     out.said = st.wish
+    out.name = st.cardName
     return out
 }
 
@@ -248,17 +262,60 @@ func travelOpening(_ d: AppState) -> TravelPicks {
     return half
 }
 
+/// 四套各自取的牌名。沒取的不在裡面
+func travelNames(_ d: AppState) -> [TripKind: String] {
+    var out: [TripKind: String] = [:]
+    for k in TripKind.allCases {
+        if let name = settingsOf(d, k)?.cardName { out[k] = name }
+    }
+    return out
+}
+
+/// 換了「跟誰去」之後牌名放什麼。這次自己改過的留著；沒改過的，那一套有自己的名字就換成它的，
+/// 回到打開時那一套就回到它原本的樣子，都不是就留著現在的。
+/// loaded 是上一次自動放上去的名字，跟 name 一樣就是這次沒改過。opened 是牌打開時是哪一套
+func travelNameAfter(
+    _ name: String?, loaded: String?, who: TripKind, opened: TripKind?, names: [TripKind: String]
+) -> String? {
+    if name != loaded { return name }
+    if let own = names[who] { return own }
+    return who == opened ? nil : name
+}
+
+/// 只改了牌名，五題、標籤、那一句都沒動
+func travelRenamed(_ p: TravelPicks, shown: TravelPicks) -> Bool {
+    var same: TravelPicks = p
+    same.name = shown.name
+    return shown.done && same == shown && p.name != shown.name
+}
+
+/// 做好的牌改到一半按了先離開：改掉的答案不要了，但取好的名字要存。回只改名字的那一份，沒改名是 nil。
+/// 換過跟誰去的不存，那時牌上的名字可能是別套的
+func travelNameOnly(_ half: TravelPicks?, shown: TravelPicks) -> TravelPicks? {
+    guard let half, shown.done, half.who == shown.who, half.name != shown.name else { return nil }
+    var out: TravelPicks = shown
+    out.name = half.name
+    return out
+}
+
 /// 按了「用這張開一趟」：先換到跟誰去的那一套，再把答案寫進去。shown 是牌打開時、照平常的我算的樣子（travelPicks），
 /// 不是做到一半的那一份：取消了哪個標籤要跟存著的比
 func putTravelCard(_ d: inout AppState, _ p: TravelPicks, shown: TravelPicks) {
     d.travelAsked = true
     d.travelHalf = nil
+    let name: String? = cleanCardName(p.name ?? "")
+    if travelRenamed(p, shown: shown) {
+        // 只改名字：偏好、答過哪幾項、這趟要不要重排都不碰
+        d.settings.cardName = name
+        return
+    }
     if let k = p.who {
         _ = switchKind(&d, k)
         d.kindTold = true
     }
     let was: Settings = d.settings
     applyTravelPicks(p, to: &d.settings, shown: shown)
+    d.settings.cardName = name
     if d.trip != nil && !toldDiff(was, d.settings).isEmpty { d.settingsDirty = true }
 }
 
@@ -278,9 +335,9 @@ func undoTravel(_ d: inout AppState, _ x: TravelWas) -> Bool {
     guard let now = settingsOf(d, to) else { return false }
     let old: Settings? = settingsOf(x.before, to)
     // 那一種本來沒有自己的一套，是從那時的那一套抄的
-    let from: Settings = old ?? x.before.settings
+    let from: Settings = old ?? copiedSettings(x.before)
     let after: Settings = x.after.settings
-    let clean: Bool = toldDiff(now, after).isEmpty && now.told == after.told
+    let clean: Bool = toldDiff(now, after).isEmpty && now.told == after.told && now.cardName == after.cardName
     let back: Settings = clean ? sameLearned(from, now) : rollBack(now, after, from)
     let here: Bool = d.kind == to
     if here && x.before.kind != to {
@@ -327,6 +384,7 @@ private func rollBack(_ now: Settings, _ after: Settings, _ from: Settings) -> S
     if !changed.contains(.wish) { out.wish = from.wish }
     if !changed.contains(.pace) { out.pace = from.pace }
     if !changed.contains(.wake) { out.wake = from.wake }
+    if now.cardName == after.cardName { out.cardName = from.cardName }
     // 牌之後他又答過的：值改了的，和 after 還沒記、現在記了的
     let later: Set<ToldKey> = changed.union(toldOf(now).subtracting(toldOf(after)))
     tell(&out, later, was: from)
@@ -346,6 +404,7 @@ func travelWord(_ k: TripKind) -> String {
 }
 
 /// 小牌旁邊那兩行：上面是跟誰、想做什麼，下面是其他的。只寫他答過的，一樣都沒有是 nil。
+/// 自己取了名字的，上面換成那個名字，跟誰、想做什麼移到下面那行的最前面。
 /// 五題沒有全答（TravelPicks.done）就講還沒做完；最後一頁的標籤和那一句可以不填，不算沒做完
 func travelLines(_ p: TravelPicks) -> (head: String, more: String)? {
     var head: [String] = []
@@ -361,7 +420,11 @@ func travelLines(_ p: TravelPicks) -> (head: String, more: String)? {
     if !said.isEmpty { more.append(said) }
     if head.isEmpty && more.isEmpty { return nil }
     let rest: String = more.joined(separator: "、")
-    if p.done { return (head: head.joined(separator: "・"), more: rest) }
+    if p.done {
+        let auto: String = head.joined(separator: "・")
+        guard let name = p.name else { return (head: auto, more: rest) }
+        return (head: name, more: auto + "、" + rest)
+    }
     let undone: String = "旅行牌還沒做完"
     if head.isEmpty { return (head: undone, more: rest) }
     let next: String = rest.isEmpty ? "，點這裡接著選。" : "。" + rest

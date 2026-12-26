@@ -134,8 +134,21 @@ enum TarotBook {
         return out
     }
 
-    /// 身份牌下面那行：「一個人・放鬆回來」。沒做完是 nil
-    static func idTitle(_ p: TravelPicks, _ joint: String = "・") -> String? {
+    /// 身份牌下面那行：自己取的名字，沒取就用自動組的。沒做完是 nil
+    static func idTitle(_ p: TravelPicks) -> String? {
+        guard let auto = autoTitle(p) else { return nil }
+        return p.name ?? auto
+    }
+
+    /// 旁白讀的：取了名字的，名字後面照樣講跟誰、想做什麼
+    static func idSpoken(_ p: TravelPicks) -> String? {
+        guard let auto = autoTitle(p, "，") else { return nil }
+        guard let name = p.name else { return auto }
+        return name + "，" + auto
+    }
+
+    /// 自動組的牌名：「一個人・放鬆回來」。沒做完是 nil
+    static func autoTitle(_ p: TravelPicks, _ joint: String = "・") -> String? {
         guard let who = p.who, let why = p.why else { return nil }
         return travelWord(who) + joint + art(why).name
     }

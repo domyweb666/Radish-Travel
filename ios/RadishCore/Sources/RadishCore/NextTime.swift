@@ -68,7 +68,7 @@ func answerNextTime(_ d: inout AppState, _ pick: NextTime) -> String? {
     d.trip?.nextTime = pick
     if pick == .same { return "好，平常的我沒有動。" }
     let kind: TripKind = tripKindOf(trip)
-    var st: Settings = settingsOf(d, kind) ?? d.settings
+    var st: Settings = settingsOf(d, kind) ?? copiedSettings(d)
     applyPick(&st, pick)
     putSettings(&d, kind, st)
     return "記住了，下次\(nextTimeLabel(pick))。"
@@ -110,7 +110,7 @@ func nextTimeWas(_ s: AppState) -> NextTimeWas? {
     guard let trip = s.trip, trip.nextTime == nil else { return nil }
     let kind: TripKind = tripKindOf(trip)
     let own: Settings? = settingsOf(s, kind)
-    return NextTimeWas(kind: kind, settings: own ?? s.settings, copied: own == nil)
+    return NextTimeWas(kind: kind, settings: own ?? copiedSettings(s), copied: own == nil)
 }
 
 /// 復原答案時，那一項值也退得回去的，把「他答過」一起拿掉。答之前就答過的留著
@@ -143,6 +143,8 @@ func undoNextTime(_ d: inout AppState, _ was: NextTimeWas, _ pick: NextTime) {
     var applied: Settings = base
     applyPick(&applied, pick)
     applied.learned = now.learned
+    // 牌的名字不是偏好，之後改了名字不算動過這一套。抄出來的那一份取了名字就要留著，不能整份拿掉
+    if !was.copied { applied.cardName = now.cardName }
     if now == applied {
         // 之後沒再動過：整份退回去，抄出來的那一份就拿掉
         if was.copied && was.kind != d.kind {

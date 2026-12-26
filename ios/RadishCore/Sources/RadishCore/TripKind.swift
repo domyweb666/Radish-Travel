@@ -24,7 +24,7 @@ func switchKind(_ d: inout AppState, _ to: TripKind) -> Bool {
     if d.kind == to { return false }
     let from: TripKind = d.kind
     d.kindSettings[from] = d.settings
-    var next: Settings = settingsOf(d, to) ?? d.settings
+    var next: Settings = settingsOf(d, to) ?? copiedSettings(d)
     next.learned = d.settings.learned
     d.kindSettings[to] = nil
     d.settings = next
@@ -33,6 +33,24 @@ func switchKind(_ d: inout AppState, _ to: TripKind) -> Bool {
         d.settingsDirty = true
     }
     return true
+}
+
+/// 還沒設過的那一種，拿現在這一套抄一份當起點。牌的名字是這一套自己的，不跟著抄
+func copiedSettings(_ s: AppState) -> Settings {
+    return withoutCardName(s.settings)
+}
+
+func withoutCardName(_ st: Settings) -> Settings {
+    var out: Settings = st
+    out.cardName = nil
+    return out
+}
+
+/// 「旅遊類型」那一排每一顆的字。那一套的旅行牌做完、又取了名字的，名字寫在後面，才認得出是哪一套
+func kindChipText(_ s: AppState, _ kind: TripKind) -> String {
+    let base: String = TRIP_KIND[need: kind]
+    guard let st = settingsOf(s, kind), let name = st.cardName, travelPicks(from: st, kind: kind).done else { return base }
+    return base + "・" + name
 }
 
 /// 某一種旅行的那一套平常的我。現在這一種回 settings；還沒設過的回 nil。過敏和絕對不吃的一律是共用的那一份

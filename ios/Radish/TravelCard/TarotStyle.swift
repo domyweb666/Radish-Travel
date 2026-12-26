@@ -24,6 +24,8 @@ enum TarotInk {
     static let text = SceneInk.cream.color
     static let onLight = SceneInk.brown.color
     static let gold = SceneInk.yellow.color
+    /// 改牌名時蓋住後面那一頁
+    static let veil = night.opacity(0.94)
     static let button = SceneInk.orange.color
 }
 
@@ -34,6 +36,12 @@ enum TarotSize {
     static let ratio: CGFloat = cardH / cardW
     /// 圓角是牌寬的幾分之幾
     static let corner: CGFloat = 0.07
+
+    /// 牌面上名字的中心在格子裡多高、最寬多少
+    static let nameY: CGFloat = 210
+    static let nameWidth: CGFloat = 134
+    /// 牌名旁邊那顆鉛筆的圓底
+    static let pen: CGFloat = 28
 
     static let margin: CGFloat = T.Size.screenMargin
     static let gap: CGFloat = T.Space.s3

@@ -136,7 +136,8 @@ extension AppStore {
             askSet(key) { (r: inout AskRun) -> Void in r.stage = .consent(dest, moved: false) }
             return
         }
-        let settings: Settings = s.settings
+        // 牌的名字 AI 用不到。先拿掉，改了名字才不會被當成另一句
+        let settings: Settings = withoutCardName(s.settings)
         let checks: [String: Bool] = s.checks
         let visited: [String: Int] = visitedOf(s.baskets)
         // 上一次沒收到回覆、內容又一樣：代號和那時候的「現在」都用原本的，後端才認得是同一句

@@ -142,6 +142,79 @@ final class TravelCardUITests: SceneUITestCase {
         shot("換成親子遊-過敏還在")
     }
 
+    /// 打開改牌名那一層，清空再打 text（空的就是清空）。停在還沒按完成
+    private func typeName(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        press("travel-name", file: file, line: line)
+        let field: XCUIElement = requireVisible(
+            idQuery("travel-name-field"), "牌名的輸入框", timeout: 20, file: file, line: line)
+        let keyboard: XCUIElement = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 15), "鍵盤沒有自己出來", file: file, line: line)
+        press("travel-name-clear", file: file, line: line)
+        if !text.isEmpty {
+            field.tap()
+            field.typeText(text)
+            waitTyped("travel-name-field", text, file: file, line: line)
+        }
+        let box: CGRect = fieldById("travel-name-field").frame
+        XCTAssertLessThanOrEqual(box.maxY, keyboard.frame.minY + 1, "輸入框被鍵盤蓋到", file: file, line: line)
+    }
+
+    private func doneName(_ want: String, file: StaticString = #filePath, line: UInt = #line) {
+        press("travel-name-done", file: file, line: line)
+        let closed: Bool = waitUntil(timeout: 15) { !self.isThere("travel-name-field") }
+        XCTAssertTrue(closed, "按了完成，輸入框沒有收掉", file: file, line: line)
+        pause()
+        let button: XCUIElement = requireVisible(idQuery("travel-name"), "牌名", timeout: 20, file: file, line: line)
+        XCTAssertEqual(button.label, "牌的名稱，可以改", file: file, line: line)
+        XCTAssertEqual(button.value as? String, want, file: file, line: line)
+    }
+
+    func test10取名字_小牌和那一列都是新名字_重開還在() {
+        launch(on, toTrip: false)
+        toCard()
+        XCTAssertEqual(byId("travel-name").value as? String, "跟朋友・吃到爽", "先放自動組的名字")
+        typeName("吃貨團")
+        shot("正在取名字")
+        doneName("吃貨團")
+        shot("大牌是新名字")
+        press("travel-use")
+        onStart()
+        let label: String = byId("travel-row").label
+        XCTAssertTrue(label.contains("吃貨團"), label)
+        XCTAssertTrue(label.contains("跟朋友") && label.contains("吃到爽"), "自動組的那句要在下面看得到：" + label)
+        shot("開一趟-新名字")
+        // 等存檔寫好再重開
+        pause(2)
+        app.terminate()
+        launch(reset: false, on, toTrip: false)
+        onStart()
+        XCTAssertTrue(byId("travel-row").label.contains("吃貨團"), "重開之後名字不見了")
+    }
+
+    func test11做好的牌只改名字也存_清空回自動名稱() {
+        launch(on, toTrip: false)
+        toCard()
+        press("travel-use")
+        onStart()
+        tapId("travel-row")
+        typeName("宵夜團")
+        doneName("宵夜團")
+        press("travel-skip")
+        onStart()
+        let named: Bool = waitUntil(timeout: 10) { self.byId("travel-row").label.contains("宵夜團") }
+        XCTAssertTrue(named, "改了名字按先離開，名字沒有存：" + byId("travel-row").label)
+        shot("只改名字")
+        tapId("travel-row")
+        typeName("")
+        doneName("跟朋友・吃到爽")
+        press("travel-use")
+        onStart()
+        let back: Bool = waitUntil(timeout: 10) { !self.byId("travel-row").label.contains("宵夜團") }
+        XCTAssertTrue(back, byId("travel-row").label)
+        XCTAssertTrue(byId("travel-row").label.contains("跟朋友・吃到爽"), byId("travel-row").label)
+        shot("清空回自動名稱")
+    }
+
     func test08平常的我也打得開() {
         openScene("start")
         openTab("me")
