@@ -5,7 +5,8 @@ import XCTest
 /// 先辦這幾件搬到準備最上層。準備最上層自己的測試在 PrepHomeUITests。
 /// 2026-12-15 從 SceneUITests.swift 拆出來。找、捲、點在 SceneShared.swift。
 /// 同一天 P7 改版跟著改：最上面那張卡（check-summary）、入境卡的官方頁（check-link-c1）、匯率那一列（spend-rate-line）、
-/// 須知按天不再有天數分頁。K-ETA 免申請 2026-12-16 查到延長到 2027/12/31，場景 late（2027 年 1 月到）不再是「過期」
+/// 須知按天不再有天數分頁。2026-12-26 起這個檔全部開 seoul- 場景：要先訂、K-ETA、匯率、這天要注意只有首爾有資料。
+/// K-ETA 免申請 2026-12-16 查到延長到 2027/12/31，場景 seoul-late（2027 年 1 月到）不再是「過期」
 final class SceneCheckUITests: SceneUITestCase {
     /// 準備的行李箱那一列點進去的那一頁，一頁一頁截
     private func checkShots(_ title: String, _ count: Int) {
@@ -21,7 +22,7 @@ final class SceneCheckUITests: SceneUITestCase {
     /* ---------- 鍵盤出來時，分頁列不蓋輸入框 ---------- */
 
     func test22花費打字() {
-        openScene("trip")
+        openScene("seoul-trip")
         openGuide("花費")
         // 還沒填匯率：先用估的，寫明是估的，第一次打金額就換得出台幣
         let rate: XCUIElement = see("spend-rate-line")
@@ -34,7 +35,7 @@ final class SceneCheckUITests: SceneUITestCase {
     /* ---------- 行李箱那一頁、須知 ---------- */
 
     func test29檢查這趟要先訂的() {
-        openScene("book")
+        openScene("seoul-book")
         // 先辦哪幾件 2026-12-24 搬到準備最上層（2026-12-21 起不寫還剩幾件）
         openPrep()
         XCTAssertTrue(has("check-next"), "準備最上層沒有寫先辦哪幾件")
@@ -56,7 +57,7 @@ final class SceneCheckUITests: SceneUITestCase {
     /// 改版研究 5-7（R02、R11）：旅途中出發前的事收成一行；左邊圓圈只管標訂好了，跳可以復原的提示條，
     /// 提示條還在時那站留在原位、訂票那段還在；右邊站名進那一站
     func test44旅途中檢查這趟_圓圈標訂好了可以復原() {
-        openScene("book-trip")
+        openScene("seoul-book-trip")
         openGuide("行李箱")
         pause()
         shot("旅途中-行李箱")
@@ -97,7 +98,7 @@ final class SceneCheckUITests: SceneUITestCase {
     }
 
     func test30期限後的KETA與塔不開() {
-        openScene("late")
+        openScene("seoul-late")
         tapId("day-tab-2")
         pause()
         shot("期限後-這趟")
@@ -121,9 +122,9 @@ final class SceneCheckUITests: SceneUITestCase {
     }
 
     /// 過了公告期限的檢查項（K-ETA）：準備最上層和行李箱那一頁最上面各一條、用資料原句；今日還沒出發時也先講這件。
-    /// 場景 keta-late 是 2028-01-10 才到的一趟（整合時加的）
+    /// 場景 seoul-keta-late 是 2028-01-10 才到的一趟（整合時加的）
     func test64過了期限的KETA要再查() {
-        openScene("keta-late")
+        openScene("seoul-keta-late")
         // 準備最上層：最急，排在先辦這幾件前面
         openPrep()
         let top: XCUIElement = see("check-late-c2")
@@ -146,7 +147,7 @@ final class SceneCheckUITests: SceneUITestCase {
     }
 
     func test31須知按天() {
-        openScene("book")
+        openScene("seoul-book")
         // 準備的「當地須知」那一列；回程那一段搬出去自己一頁，這裡只剩在當地、按天
         openGuide("須知")
         pause()
@@ -166,7 +167,7 @@ final class SceneCheckUITests: SceneUITestCase {
 
     func test34大字的檢查這趟() {
         openScene(
-            "book", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"])
+            "seoul-book", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"])
         checkShots("大字-行李箱", 3)
     }
 }

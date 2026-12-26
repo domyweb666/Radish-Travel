@@ -74,7 +74,7 @@ final class PrepHomeUITests: SceneUITestCase {
     /* ---------- 第一屏：出發前、旅途中、回來後、沒有這趟 ---------- */
 
     func test01出發前_第一屏() {
-        openScene("book")
+        openScene("seoul-book")
         openPrep()
         seeTitle("準備")
         let head: String = see("prep-head").label
@@ -96,7 +96,7 @@ final class PrepHomeUITests: SceneUITestCase {
 
     /// 出發之後沒有要辦的事，「先辦這幾件」整塊不出現；版面一樣是五列
     func test02旅途中_第一屏() {
-        openScene("book-trip")
+        openScene("seoul-book-trip")
         openPrep()
         let head: String = see("prep-head").label
         XCTAssertTrue(head.contains("旅途中第 1 天"), "標題下面沒有寫旅途中第幾天：\(head)")
@@ -107,7 +107,7 @@ final class PrepHomeUITests: SceneUITestCase {
     }
 
     func test03回來後_第一屏() {
-        openScene("ready-done")
+        openScene("seoul-ready-done")
         openPrep()
         let head: String = see("prep-head").label
         XCTAssertTrue(head.contains("已經回來了"), "標題下面沒有照實寫回來了：\(head)")
@@ -121,7 +121,7 @@ final class PrepHomeUITests: SceneUITestCase {
     }
 
     func test04深色大字_出發前() {
-        openScene("book", bigDark)
+        openScene("seoul-book", bigDark)
         openPrep()
         bring("check-next")
         pause()
@@ -173,7 +173,7 @@ final class PrepHomeUITests: SceneUITestCase {
     /* ---------- 五列各推進一頁 ---------- */
 
     func test06五列各自一頁_返回是準備() {
-        openScene("book")
+        openScene("seoul-book")
         // inside 是那一頁裡一定有的東西；當地須知沒有固定的識別碼，認「按天」那一顆
         let pages: [(part: String, inside: String?)] = [
             (part: "行李箱", inside: "check-summary"),
@@ -210,7 +210,7 @@ final class PrepHomeUITests: SceneUITestCase {
 
     /// 要先訂的站：點圓圈標訂好，那一列留在原位打勾，提示條可以復原；點右邊進那一站
     func test07先辦這幾件_要先訂的標訂好可以復原_右邊進那一站() {
-        openScene("book")
+        openScene("seoul-book")
         openPrep()
         bring("check-next")
         let first: XCUIElement = marks(markHead + "b_").firstMatch
@@ -243,7 +243,7 @@ final class PrepHomeUITests: SceneUITestCase {
 
     /// 要辦的事、行李：打勾留在原位，按錯了按復原或再點一次退回去；點右邊進行李箱那一頁（整張清單在那裡），那裡的勾也能復原
     func test08先辦這幾件_要辦的事打勾可以復原_右邊進檢查這趟() {
-        openScene("book-booked")
+        openScene("seoul-book-booked")
         openPrep()
         bring("check-next")
         // 要先訂的都標訂好了：行李箱那一列寫放進幾件
@@ -290,7 +290,7 @@ final class PrepHomeUITests: SceneUITestCase {
 
     /// 提示條收掉之後，辦好的那一件才換成後面的事。提示條照正式的 8 秒（不帶 -uitest-notice-long），等它自己收
     func test09先辦這幾件_提示條收掉才換下一件() {
-        launch(reset: true, ["-uitest-scene", "book-booked"], longNotice: false)
+        launch(reset: true, ["-uitest-scene", "seoul-book-booked"], longNotice: false)
         seeTabBar(timeout: 40)
         openPrep()
         bring("check-next")
@@ -314,7 +314,7 @@ final class PrepHomeUITests: SceneUITestCase {
 
     /// 最後一天的今日：「看回程和退稅」推進回程和退稅（首爾有退稅單那一段），返回是今日
     func test10最後一天_今日進回程和退稅() {
-        openScene("ready-last")
+        openScene("seoul-ready-last")
         openTab("today")
         XCTAssertEqual(bring("today-open-back").label, "看回程和退稅", "按鈕要跟點進去的標題同名")
         tapId("today-open-back")

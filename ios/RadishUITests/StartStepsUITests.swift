@@ -10,7 +10,7 @@ import XCTest
 ///   第一步沒選日期按下一步 → FirstOpenUITests
 ///   東京走完三步、選東京再換回首爾 → AnyCityUITests（要帶 -uitest-places）
 ///   回去改條件落在第一步、想去的不想去的那一格 → SceneStartUITests 18
-/// 第一趟（還沒設過平常的我）從空白開；第二趟起用場景 start；下次再來有站的用場景 start-wanted（App/UITestScenes+Start.swift）
+/// 第一趟（還沒設過平常的我）從空白開；第二趟起用場景 start；下次再來有站的用場景 seoul-start-wanted（App/UITestScenes+Start.swift）
 final class StartStepsUITests: SceneUITestCase {
     /// 每條測試的檔名不一樣，流水號相同也不會互蓋
     override var shotPrefix: String {
@@ -208,7 +208,7 @@ final class StartStepsUITests: SceneUITestCase {
     /* ---------- 下次再來的站這趟先排 ---------- */
 
     func test05下次再來的站第三步講會先排() {
-        openScene("start-wanted")
+        openScene("seoul-start-wanted")
         seeStartStep(1)
         XCTAssertFalse(isThere("start-wanted"), "那一句在第三步，第一步不講")
         pickDates()

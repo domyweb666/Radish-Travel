@@ -183,7 +183,7 @@ final class SceneUITests: SceneUITestCase {
         openScene("plan")
         openTab("me")
         let before: String = see("me-row-trips").label
-        XCTAssertTrue(before.contains("首爾 5 天"), "最上面那一列沒有寫這趟的名字：\(before)")
+        XCTAssertTrue(before.contains("東京 5 天"), "最上面那一列沒有寫這趟的名字：\(before)")
         XCTAssertFalse(before.contains("一共"), "只有一趟，不該寫一共幾趟：\(before)")
         pause()
         shot("我-只有一趟")
@@ -209,14 +209,14 @@ final class SceneUITests: SceneUITestCase {
         tapId("me-row-trips")
         XCTAssertFalse(has("trip-card-current", 2), "沒有現在這趟，不該有現在這趟那張")
         let rule: NSPredicate = NSPredicate(
-            format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "trip-card-", "首爾 5 天")
+            format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "trip-card-", "東京 5 天")
         let card: XCUIElement = app.descendants(matching: .any).matching(rule).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10), "其他排好的裡沒有原本那趟")
         pause()
         shot("我的旅行-原本那趟在其他排好的")
         tapId(card.identifier)
         see("day-tab-1", timeout: 20)
-        XCTAssertTrue(app.staticTexts.matching(named("首爾 5 天")).firstMatch.waitForExistence(timeout: 10), "沒有回到原本那趟")
+        XCTAssertTrue(app.staticTexts.matching(named("東京 5 天")).firstMatch.waitForExistence(timeout: 10), "沒有回到原本那趟")
         pause()
         shot("回到原本那趟")
     }
@@ -233,7 +233,7 @@ final class SceneUITests: SceneUITestCase {
         let rule: NSPredicate = NSPredicate(format: "label CONTAINS %@", "其他排好的")
         let line: XCUIElement = box.staticTexts.matching(rule).firstMatch
         XCTAssertTrue(line.exists, "沒有講現在這趟會放到哪")
-        XCTAssertTrue(line.label.contains("首爾 5 天"), "沒有講是哪一趟：\(line.label)")
+        XCTAssertTrue(line.label.contains("東京 5 天"), "沒有講是哪一趟：\(line.label)")
         pause()
         shot("開新的一趟先問")
         box.buttons["先不要"].tap()

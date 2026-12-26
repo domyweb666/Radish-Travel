@@ -2,8 +2,8 @@ import CoreLocation
 import MapKit
 import XCTest
 
-/// 加一站查得到（2026-12-15，歸 P2）。前兩條不靠網路：帶 -uitest-places，加一站的半頁固定給三筆明洞附近的假地點
-/// （Sheets/AddSheet.swift 的 AddPlaceLookup.fakeHits）。從場景 plan 那一天清單下面的「在這天加一站」（day-add-N）進去。
+/// 加一站查得到（2026-12-15，歸 P2）。前兩條不靠網路：帶 -uitest-places，加一站的半頁固定給一筆東京的假地點「測試拉麵店」
+/// （IO/AppleMap.swift 的 MapFake.tokyo）。從場景 plan 那一天清單下面的「在這天加一站」（day-add-N）進去。
 /// 第三條直接在測試程序裡問 Apple 地圖，只記錄查到幾家，不擋綠燈。找、捲、點在 SceneShared.swift
 final class AddStopUITests: SceneUITestCase {
     override var shotPrefix: String {
@@ -17,7 +17,7 @@ final class AddStopUITests: SceneUITestCase {
 
     /* ---------- 進加一站、打字 ---------- */
 
-    /// 開場景 plan（出發前的五天），切到那一天，按清單下面的「在這天加一站」
+    /// 開場景 plan（東京，出發前的五天），切到那一天，按清單下面的「在這天加一站」
     private func openAdd(_ day: Int) {
         openScene("plan", ["-uitest-places"])
         see("day-tab-1")
@@ -66,7 +66,7 @@ final class AddStopUITests: SceneUITestCase {
         shot("第一步-只有打字框")
         XCTAssertFalse(isThere("add-go"), "還沒選之前不該有排進去那顆")
         XCTAssertFalse(isThere("add-part-am"), "還沒選之前不該有上午下午晚上")
-        typeName("cafe")
+        typeName("ramen")
         see("add-hit-0")
         see("add-name-only")
         shot("第一步-打字跳出候選")
@@ -86,7 +86,7 @@ final class AddStopUITests: SceneUITestCase {
         tapId("add-go", inSheet: true)
         // 回到這天：清單裡有它，前後的交通有分鐘數
         pause(2)
-        let row: XCUIElement = ownRow("測試咖啡店")
+        let row: XCUIElement = ownRow("測試拉麵店")
         XCTAssertTrue(row.waitForExistence(timeout: 10), "排進去之後，第 2 天的清單沒看到那一站")
         bringRow(row)
         pause()
@@ -119,9 +119,9 @@ final class AddStopUITests: SceneUITestCase {
         shot("只記名字-排進第3天")
     }
 
-    /// 20 家台灣人常去的首爾店，中文名、韓文名各問 Apple 地圖一次，把查到幾家寫進測試紀錄
+    /// 20 家台灣人常去的首爾店、10 家東京店，中文名、當地名各問 Apple 地圖一次，把查到幾家寫進測試紀錄
     /// （附件「AddStop-Apple地圖查得到幾家」，截圖資料夾裡也放一份 .txt）。
-    /// 只記錄，不擋綠燈：沒網路、被限流、查不到都算「沒查到」。問法跟 app 一樣限首爾附近；
+    /// 只記錄，不擋綠燈：沒網路、被限流、查不到都算「沒查到」。問法跟 app 一樣限那個城市附近；
     /// app 打字時用的是候選（MKLocalSearchCompleter），這裡用整句查（MKLocalSearch），數字只能當參考
     func test03Apple地圖查得到幾家_只記錄不擋() async {
         let shops: [(String, String)] = [
@@ -133,24 +133,14 @@ final class AddStopUITests: SceneUITestCase {
             ("Line Friends 弘大", "라인프렌즈 홍대"), ("Gentle Monster", "젠틀몬스터"), ("廣藏市場", "광장시장"),
             ("樂天超市 首爾站", "롯데마트 서울역"),
         ]
-        var lines: [String] = []
-        var zhFound: Int = 0
-        var krFound: Int = 0
-        var either: Int = 0
-        for shop in shops {
-            let zh: String? = await AddStopUITests.mapHit(shop.0)
-            let kr: String? = await AddStopUITests.mapHit(shop.1)
-            if zh != nil { zhFound += 1 }
-            if kr != nil { krFound += 1 }
-            if zh != nil || kr != nil { either += 1 }
-            lines.append("\(shop.0)：\(zh ?? "沒查到")｜\(shop.1)：\(kr ?? "沒查到")")
-            // 問太快會被 Apple 地圖限流
-            try? await Task.sleep(nanoseconds: 2_500_000_000)
-        }
-        let head: String =
-            "Apple 地圖查首爾的店（限首爾附近）：\(shops.count) 家裡，中文名查到 \(zhFound) 家、韓文名查到 \(krFound) 家、"
-            + "中文或韓文至少一個查到 \(either) 家。冒號後面是 Apple 地圖回的第一筆名字。"
-        let report: String = ([head] + lines).joined(separator: "\n")
+        let tokyo: [(String, String)] = [
+            ("一蘭拉麵 澀谷", "一蘭 渋谷店"), ("敘敘苑", "叙々苑"), ("築地玉壽司", "築地玉寿司"), ("鳥貴族", "鳥貴族"),
+            ("藍瓶咖啡 清澄白河", "ブルーボトルコーヒー 清澄白河"), ("唐吉訶德 新宿", "ドン・キホーテ 新宿"),
+            ("無印良品 銀座", "無印良品 銀座"), ("東急 Hands 澀谷", "ハンズ 渋谷"), ("淺草寺", "浅草寺"), ("阿美橫町", "アメヤ横丁"),
+        ]
+        var lines: [String] = await AddStopUITests.askMap("首爾", shops, lat: 37.5665, lng: 126.9780)
+        lines += await AddStopUITests.askMap("東京", tokyo, lat: 35.6812, lng: 139.7671)
+        let report: String = lines.joined(separator: "\n")
         let attachment: XCTAttachment = XCTAttachment(string: report)
         attachment.name = "AddStop-Apple地圖查得到幾家"
         attachment.lifetime = .keepAlways
@@ -164,9 +154,33 @@ final class AddStopUITests: SceneUITestCase {
         }
     }
 
-    /// 問 Apple 地圖一次。查到而且在首爾附近（離市廳 60 公里內）回第一筆的名字；其他都回 nil
-    private static func mapHit(_ text: String) async -> String? {
-        let center: CLLocationCoordinate2D = CLLocationCoordinate2D(latitude: 37.5665, longitude: 126.9780)
+    /// 一個城市的店一家一家問，回要寫進紀錄的幾行：第一行是查到幾家，後面一家一行
+    private static func askMap(
+        _ city: String, _ shops: [(String, String)], lat: Double, lng: Double
+    ) async -> [String] {
+        var lines: [String] = []
+        var zhFound: Int = 0
+        var ownFound: Int = 0
+        var either: Int = 0
+        for shop in shops {
+            let zh: String? = await AddStopUITests.mapHit(shop.0, lat: lat, lng: lng)
+            let own: String? = await AddStopUITests.mapHit(shop.1, lat: lat, lng: lng)
+            if zh != nil { zhFound += 1 }
+            if own != nil { ownFound += 1 }
+            if zh != nil || own != nil { either += 1 }
+            lines.append("\(shop.0)：\(zh ?? "沒查到")｜\(shop.1)：\(own ?? "沒查到")")
+            // 問太快會被 Apple 地圖限流
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+        }
+        let head: String =
+            "Apple 地圖查\(city)的店（限\(city)附近）：\(shops.count) 家裡，中文名查到 \(zhFound) 家、當地名查到 \(ownFound) 家、"
+            + "中文或當地名至少一個查到 \(either) 家。冒號後面是 Apple 地圖回的第一筆名字。"
+        return [head] + lines
+    }
+
+    /// 問 Apple 地圖一次。查到而且在那個城市附近（離市中心 60 公里內）回第一筆的名字；其他都回 nil
+    private static func mapHit(_ text: String, lat: Double, lng: Double) async -> String? {
+        let center: CLLocationCoordinate2D = CLLocationCoordinate2D(latitude: lat, longitude: lng)
         let request: MKLocalSearch.Request = MKLocalSearch.Request()
         request.naturalLanguageQuery = text
         request.region = MKCoordinateRegion(center: center, latitudinalMeters: 80_000, longitudinalMeters: 80_000)

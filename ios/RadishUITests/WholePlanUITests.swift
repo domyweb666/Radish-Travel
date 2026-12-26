@@ -3,7 +3,7 @@ import XCTest
 /// 請 AI 排整趟（.vibe/排整趟規格.md）。app 在 App/AppStore+WholePlan.swift、Components/WholePlanViews.swift、
 /// Screens/StartTrip.swift 的 wholeStep；場景和假的 AI 回話在 App/UITestScenes+Whole.swift。
 ///   場景 start        還沒有這趟：走開一趟，第三步是「跟誰去、特別想要什麼」
-///   場景 whole-blank  首爾 4 天、還是空的：最上面是「幫我排」那張
+///   場景 whole-blank  東京 4 天、還是空的：最上面是「幫我排」那張
 ///   場景 whole-done   同一趟、AI 排好了：最上面是「這趟要先知道的事」「排不進去的」「手機幫你調過的」，都先收著
 /// 叫得到 AI 才有這些：帶 -uitest-dest key（假的金鑰，請求全部攔下來，不會真的打網路）。
 /// -uitest-plan ok|bad|empty|slow 決定假的 AI 怎麼回；-uitest-agreed 是那個地方同意過了。
@@ -26,6 +26,8 @@ final class WholePlanUITests: SceneUITestCase {
     private let aiNew: [String] = ["-uitest-dest", "key"]
     private let big: [String] = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
     private let dark: [String] = ["-uitest-dark"]
+    /// 開一趟選東京要搜得到城市（假的地圖）
+    private let places: [String] = ["-uitest-places"]
 
     private func plan(_ how: String) -> [String] {
         return ["-uitest-plan", how]
@@ -66,9 +68,9 @@ final class WholePlanUITests: SceneUITestCase {
         XCTAssertFalse(isThere("whole-notes"), "\(when)，不該有排好之後的那幾塊", file: file, line: line)
     }
 
-    /// 開一趟走到第三步：第二步不改，用先幫忙選的（大字、深色那幾條用，跟 StartStepsUITests 的 walk 同一個走法）
+    /// 開一趟選東京，走到第三步（開 app 要帶 places）：第二步不改，用先幫忙選的（大字、深色那幾條用，跟 StartStepsUITests 的 walk 同一個走法）
     private func toStepThree(file: StaticString = #filePath, line: UInt = #line) {
-        pickCityIfNone(file: file, line: line)
+        pickCityIfNone(.tokyo, file: file, line: line)
         tapDay(dayISO(3), file: file, line: line)
         tapDay(dayISO(7), file: file, line: line)
         startNext(to: 2, file: file, line: line)
@@ -122,8 +124,8 @@ final class WholePlanUITests: SceneUITestCase {
     /* ---------- 開一趟新那一步 ---------- */
 
     func test01開一趟第三步_跟誰去和特別想要的() {
-        openScene("start", ai + plan("slow"))
-        fillStart(from: 3, to: 7)
+        openScene("start", ai + plan("slow") + places)
+        fillStart(from: 3, to: 7, city: .tokyo)
         seeWholeStep()
         XCTAssertFalse(isThere("who-kid-age"), "還沒選帶小孩，不該有幾歲那一格")
         barAboveTabs("start-go")
@@ -154,8 +156,8 @@ final class WholePlanUITests: SceneUITestCase {
     /* ---------- 等待 ---------- */
 
     func test02按幫我排_等待_先不排回到空的這趟() {
-        openScene("start", ai + plan("slow"))
-        fillStart(from: 3, to: 7)
+        openScene("start", ai + plan("slow") + places)
+        fillStart(from: 3, to: 7, city: .tokyo)
         seeWholeStep()
         tapStartBar("start-go")
         see("whole-wait-title", timeout: 20)
@@ -400,7 +402,7 @@ final class WholePlanUITests: SceneUITestCase {
     /* ---------- 大字、深色 ---------- */
 
     private func lookStep(_ title: String, _ extra: [String]) {
-        openScene("start", ai + plan("slow") + extra)
+        openScene("start", ai + plan("slow") + places + extra)
         toStepThree()
         seeWholeStep()
         barAboveTabs("start-go")

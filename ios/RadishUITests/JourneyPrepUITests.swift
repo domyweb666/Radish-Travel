@@ -10,7 +10,7 @@ final class JourneyPrepUITests: SceneUITestCase {
     /// 準備最上面：先辦哪幾件，不寫做了幾成（2026-12-24 從行李箱那一頁搬到準備最上層）。
     /// 行李箱那一頁那張白卡只剩還有幾天、提醒的開關
     func test01出發前_先辦這幾件() {
-        openScene("book")
+        openScene("seoul-book")
         openPrep()
         bring("check-next")
         pause()
@@ -25,7 +25,7 @@ final class JourneyPrepUITests: SceneUITestCase {
 
     /// 要先訂的都訂好了，今日講接下來哪一件
     func test02出發前_今日講接下來那一件() {
-        openScene("book-booked")
+        openScene("seoul-book-booked")
         openTab("today")
         // 2026-12-24 片 8：淡底卡「下一件要辦的」只寫那一件的名字，哪天寫在下面一行（today-next-when）
         let line: String = see("today-next-step").label
@@ -46,7 +46,7 @@ final class JourneyPrepUITests: SceneUITestCase {
 
     /// 明天就到。2027-01-06 前到的是官網停用、講填紙本，之後的講還沒打勾。哪天講哪句在 CardPauseTests
     func test03出發前一天_講入境卡() {
-        openScene("prep-eve")
+        openScene("seoul-prep-eve")
         openTab("today")
         // 2026-12-24 片 8：入境卡那一句從淡底卡搬到自己一張（today-card-due），標題下面那一行寫明天就出發
         let focus: String = see("today-focus").label
@@ -59,7 +59,7 @@ final class JourneyPrepUITests: SceneUITestCase {
     }
 
     func test04抵達那天_列出打勾的() {
-        openScene("ready-arrive")
+        openScene("seoul-ready-arrive")
         openTab("today")
         see("today-ready")
         // 入境卡（c1）看哪天到：官網停用、填紙本的那段時間不列（CardPauseTests）
@@ -72,7 +72,7 @@ final class JourneyPrepUITests: SceneUITestCase {
 
     /// 一個都沒打勾：不出現，也不說哪件沒辦
     func test05抵達那天_都沒打勾就不出現() {
-        openScene("book-trip")
+        openScene("seoul-book-trip")
         openTab("today")
         see("today-focus")
         pause()
@@ -82,7 +82,7 @@ final class JourneyPrepUITests: SceneUITestCase {
 
     /// 下午打開，下一站是標訂好的昌德宮與後苑
     func test06下一站是標訂好的() {
-        openScene("ready-next", ["-uitest-hour", "14"])
+        openScene("seoul-ready-next", ["-uitest-hour", "14"])
         openTab("today")
         bring("next-ready")
         XCTAssertFalse(isThere("next-book"), "標訂好了，還寫要先訂")
@@ -92,7 +92,7 @@ final class JourneyPrepUITests: SceneUITestCase {
     }
 
     func test07最後一天_收行李() {
-        openScene("ready-last")
+        openScene("seoul-ready-last")
         openTab("today")
         let line: String = see("today-home-bag").label
         XCTAssertTrue(line.contains("行動電源要手提"), line)
@@ -101,7 +101,7 @@ final class JourneyPrepUITests: SceneUITestCase {
     }
 
     func test08回來後_都收掉() {
-        openScene("ready-done")
+        openScene("seoul-ready-done")
         openTab("today")
         see("today-focus")
         pause()
@@ -113,7 +113,7 @@ final class JourneyPrepUITests: SceneUITestCase {
     /* ---------- 深色、大字 ---------- */
 
     func test09深色大字_出發前() {
-        openScene("book", bigDark)
+        openScene("seoul-book", bigDark)
         openPrep()
         bring("check-next")
         pause()
@@ -121,7 +121,7 @@ final class JourneyPrepUITests: SceneUITestCase {
     }
 
     func test10深色大字_抵達那天() {
-        openScene("ready-arrive", bigDark)
+        openScene("seoul-ready-arrive", bigDark)
         openTab("today")
         see("today-ready")
         pause()
@@ -129,7 +129,7 @@ final class JourneyPrepUITests: SceneUITestCase {
     }
 
     func test11深色大字_下一站訂好了() {
-        openScene("ready-next", ["-uitest-hour", "14"] + bigDark)
+        openScene("seoul-ready-next", ["-uitest-hour", "14"] + bigDark)
         openTab("today")
         bring("next-ready")
         pause()
@@ -137,7 +137,7 @@ final class JourneyPrepUITests: SceneUITestCase {
     }
 
     func test12深色大字_最後一天() {
-        openScene("ready-last", bigDark)
+        openScene("seoul-ready-last", bigDark)
         openTab("today")
         bring("today-home-bag")
         pause()
@@ -146,12 +146,12 @@ final class JourneyPrepUITests: SceneUITestCase {
 
     /* ---------- 入境卡官網剛恢復那幾天到 ---------- */
 
-    /// 場景 card-retry 固定 2027-01-09 到。過了那幾天就沒有這種畫面，跳過
+    /// 場景 seoul-card-retry 固定 2027-01-09 到。過了那幾天就沒有這種畫面，跳過
     private func openCardRetry(_ extra: [String] = []) throws {
         let parts: DateComponents = DateComponents(year: 2027, month: 1, day: 8)
         let last: Date = try XCTUnwrap(Calendar(identifier: .gregorian).date(from: parts))
         try XCTSkipIf(Date() >= last, "入境卡剛恢復的那幾天過了")
-        openScene("card-retry", extra)
+        openScene("seoul-card-retry", extra)
         openPrep()
         bring("check-next")
     }
