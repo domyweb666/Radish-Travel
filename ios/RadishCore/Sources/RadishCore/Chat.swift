@@ -2162,16 +2162,28 @@ private func phoneSeeds(_ seeds: [Seed]) -> String {
     return "下次再來有 \(seeds.count) 個：\(names.joined(separator: "、"))\(more)。在「我」的下次再來看得到全部。"
 }
 
-/// 這一天路上大約幾分鐘（估），含從住的地方出發和回去，跟這一天下面那行的加法一樣
-private func talkMinutes(_ t: Trip, _ base: Settings, _ day: Int) -> Int {
-    var total: Int = 0
-    for l in dayLegs(t, base, day) {
-        if let l = l { total += l.min }
+/// 改前改後的分鐘跟清單一樣，有的是 AI 估的、有的是手機算的，直接相減不準。
+/// 兩邊都照手機算、差的分鐘不一樣時，補一句手機算的差多少；一樣就是空的
+private func talkFairNote(_ before: [RoadLeg], _ after: [RoadLeg]) -> String {
+    func known(_ roads: [RoadLeg]) -> Bool {
+        return roads.contains { (r: RoadLeg) -> Bool in r.min != nil }
     }
-    return total
+    func phone(_ roads: [RoadLeg]) -> Int {
+        return roads.reduce(0) { (sum: Int, r: RoadLeg) -> Int in sum + (r.leg?.min ?? 0) }
+    }
+    // 有一邊一段路都沒有，沒什麼好比
+    if !known(before) || !known(after) { return "" }
+    let diff: Int = phone(after) - phone(before)
+    if diff == roadTotal(after) - roadTotal(before) { return "" }
+    // AI 有估、手機算不出來的（那一站沒有位置）：手機那份少一段，不能拿來比
+    let blind: Bool = (before + after).contains { (r: RoadLeg) -> Bool in r.min != nil && r.leg == nil }
+    if blind { return "，有幾段換了估法，不能直接比" }
+    if diff == 0 { return "，都照手機算的比是一樣" }
+    return "，都照手機算的比是\(diff < 0 ? "少" : "多") \(abs(diff)) 分鐘（估）"
 }
 
-/// 改完之後每一天差多少：「第 3 天：6 站 → 4 站，路上大約 138 → 90 分鐘（估）」。沒變的天不寫，最多寫 3 天
+/// 改完之後每一天差多少：「第 3 天：6 站 → 4 站，路上大約 138 → 90 分鐘（估）」。沒變的天不寫，最多寫 3 天。
+/// 分鐘跟那一天清單最下面寫的一樣
 func dayDeltas(_ before: Trip, _ after: Trip, _ base: Settings) -> [String] {
     var out: [String] = []
     let days: Int = max(before.days, after.days)
@@ -2179,10 +2191,12 @@ func dayDeltas(_ before: Trip, _ after: Trip, _ base: Settings) -> [String] {
     for day in 1...days {
         let a: Int = dayStops(before, day).count
         let b: Int = dayStops(after, day).count
-        let ma: Int = talkMinutes(before, base, day)
-        let mb: Int = talkMinutes(after, base, day)
+        let ra: [RoadLeg] = roadLegs(before, base, day)
+        let rb: [RoadLeg] = roadLegs(after, base, day)
+        let ma: Int = roadTotal(ra)
+        let mb: Int = roadTotal(rb)
         if a == b && ma == mb { continue }
-        out.append("第 \(day) 天：\(a) 站 → \(b) 站，路上大約 \(ma) → \(mb) 分鐘（估）")
+        out.append("第 \(day) 天：\(a) 站 → \(b) 站，路上大約 \(ma) → \(mb) 分鐘（估）\(talkFairNote(ra, rb))")
         if out.count >= 3 { break }
     }
     return out

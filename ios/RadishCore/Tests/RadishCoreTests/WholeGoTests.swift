@@ -147,4 +147,122 @@ final class WholeGoTests: XCTestCase {
         XCTAssertEqual(goMode("搭火車 40 分"), "火車")
         XCTAssertEqual(goMode("坐船過去"), "")
     }
+
+    /* ---------- 一天的每一段：清單、地圖、改路線、問 AI 同一份 ---------- */
+
+    /// 東京第 2 天：淺草寺 → 澀谷 → 上野公園。澀谷那一站 AI 估了 go
+    private func roadTrip(_ go: String) throws -> Trip {
+        var t: Trip = try goTrip()
+        let spots: [(id: String, lat: Double, lng: Double, part: Part)] = [
+            (id: "asakusa", lat: 35.7134, lng: 139.7955, part: .am),
+            (id: "shibuya", lat: 35.6601, lng: 139.6995, part: .pm),
+            (id: "ueno", lat: 35.7140, lng: 139.7739, part: .eve),
+        ]
+        for x in spots {
+            var it: Stop = placedStop(x.id, kr: "", lat: x.lat, lng: x.lng, c: .shop)
+            it.id = x.id
+            if x.id == "shibuya" {
+                it.go = go
+                it.goFrom = "asakusa"
+            }
+            let si: Int = try XCTUnwrap(slotAt(t, 2, x.part))
+            t.slots[si].items = [it]
+        }
+        return t
+    }
+
+    func testAI估的有效_合計用它的_沒填住處頭尾不算() throws {
+        let t: Trip = try roadTrip("地鐵約 35 分鐘（估）")
+        let st: Settings = defaultSettings()
+        let phone: [Leg?] = dayLegs(t, st, 2)
+        let roads: [RoadLeg] = roadLegs(t, st, 2)
+        XCTAssertEqual(roads.count, 4)
+        XCTAssertNotEqual(phone[1]?.min, 35, "手機算的剛好一樣，這條就測不出來")
+        XCTAssertNil(roads[0].min)
+        XCTAssertEqual(roads[1].min, 35)
+        XCTAssertEqual(roads[2].min, phone[2]?.min)
+        XCTAssertNil(roads[3].min)
+        let total: Int = 35 + (try XCTUnwrap(phone[2])).min
+        XCTAssertEqual(roadTotal(roads), total)
+        XCTAssertEqual(
+            routeTotalText(roads, pack: false, noStay: stayMissing(t)),
+            "2 段・路上大約 \(total) 分鐘（估）。還沒填住的地方，來回沒算")
+    }
+
+    func test沒填住處_AI寫的從旅館過來不算進去() throws {
+        var t: Trip = try roadTrip("地鐵約 35 分鐘（估）")
+        let first: Found = try XCTUnwrap(dayStops(t, 2).first)
+        t.slots[first.si].items[first.ii].go = "地鐵 20 分鐘（估）"
+        t.slots[first.si].items[first.ii].goFrom = WHOLE_GO_HOME
+        let st: Settings = defaultSettings()
+        XCTAssertNil(roadLegs(t, st, 2)[0].go)
+        XCTAssertNil(roadLegs(t, st, 2)[0].min)
+        // 填了、查到位置，才用 AI 那句
+        t.staySpot = StaySpot(name: "某飯店", kr: "", lat: 35.6909, lng: 139.7003)
+        XCTAssertEqual(roadLegs(t, st, 2)[0].min, 20)
+        XCTAssertNotNil(roadLegs(t, st, 2)[3].min)
+    }
+
+    func test前一站換了_AI讀不出幾分鐘_都照手機算的() throws {
+        let st: Settings = defaultSettings()
+        var t: Trip = try roadTrip("地鐵約 35 分鐘（估）")
+        var seeds: [Seed] = []
+        applyOps(&t, &seeds, [Op.swapParts(day: 2, a: .pm, b: .eve)] as [Any], nil, true)
+        XCTAssertEqual(dayStops(t, 2).map { (x: Found) -> String in x.it.id }, ["asakusa", "ueno", "shibuya"])
+        for (r, l) in zip(roadLegs(t, st, 2), dayLegs(t, st, 2)) {
+            XCTAssertNil(r.go)
+            XCTAssertEqual(r.min, l?.min)
+        }
+        // 句子還在、讀不出幾分鐘：照寫那一句，合計用手機算的
+        let vague: Trip = try roadTrip("搭地鐵過去")
+        XCTAssertEqual(roadLegs(vague, st, 2)[1].go, "搭地鐵過去")
+        XCTAssertEqual(roadLegs(vague, st, 2)[1].min, dayLegs(vague, st, 2)[1]?.min)
+    }
+
+    func test首爾照班表的不受影響() {
+        let st: Settings = defaultSettings()
+        let t: Trip = generate(
+            TripDraft(base: .C, start: "2026-12-16", days: 4, arrive: .am, leave: .eve, people: 2), st)
+        for day in 1...4 {
+            let phone: [Leg?] = dayLegs(t, st, day)
+            let roads: [RoadLeg] = roadLegs(t, st, day)
+            XCTAssertEqual(roads.map { (r: RoadLeg) -> Leg? in r.leg }, phone)
+            XCTAssertEqual(roads.map { (r: RoadLeg) -> Int? in r.min }, phone.map { (l: Leg?) -> Int? in l?.min })
+            XCTAssertTrue(roads.allSatisfy { (r: RoadLeg) -> Bool in r.go == nil })
+            XCTAssertEqual(roadTotal(roads), routeMinutes(t, st, day))
+        }
+    }
+
+    func test改路線_原本跟清單一樣_省幾分鐘兩邊都照手機算() throws {
+        let st: Settings = defaultSettings()
+        let t: Trip = try roadTrip("地鐵約 35 分鐘（估）")
+        let ops: [Any] = [Op.swapParts(day: 2, a: .pm, b: .eve)]
+        guard case .plan(let p) = routeTry(t, st, 2, ops, nil, by: .ai) else { return XCTFail("對調比較省，該拿出來") }
+        var after: Trip = t
+        var seeds: [Seed] = []
+        applyOps(&after, &seeds, ops, nil, true)
+        XCTAssertEqual(p.before, roadTotal(roadLegs(t, st, 2)))
+        XCTAssertEqual(p.after, roadTotal(roadLegs(after, st, 2)))
+        let was: Int = try XCTUnwrap(routeMinutes(t, st, 2))
+        let now: Int = try XCTUnwrap(routeMinutes(after, st, 2))
+        XCTAssertEqual(p.saved, was - now)
+        XCTAssertNotEqual(p.saved, p.before - p.after)
+        XCTAssertEqual(
+            routeSavingText(p),
+            "原本大約 \(p.before) 分鐘（估），裡面有 AI 估的。改前改後都照手機算的比，少 \(p.saved) 分鐘（估）。")
+        // 問 AI 改好的那一則：數字跟清單一樣，差多少另外照手機算的講
+        XCTAssertEqual(
+            dayDeltas(t, after, st),
+            [
+                "第 2 天：3 站 → 3 站，路上大約 \(p.before) → \(p.after) 分鐘（估），"
+                    + "都照手機算的比是少 \(p.saved) 分鐘（估）"
+            ])
+    }
+
+    func testAI估得很短_改完清單的數字反而變多_就不拿出來() throws {
+        let st: Settings = defaultSettings()
+        let t: Trip = try roadTrip("地鐵 1 分鐘（估）")
+        let ops: [Any] = [Op.swapParts(day: 2, a: .pm, b: .eve)]
+        guard case .smooth = routeTry(t, st, 2, ops, nil, by: .ai) else { return XCTFail("清單上會變多，不該說比較省") }
+    }
 }

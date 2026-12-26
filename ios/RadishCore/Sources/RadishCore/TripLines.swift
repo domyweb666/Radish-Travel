@@ -68,17 +68,17 @@ func dayTotalText(stops: Int, legs: Int, total: Int, unknown: Int, noStay: Bool)
     return known + tail
 }
 
-/// 這一天的路線下緣那一行。legs 是 dayLegs 的整份（頭尾是從住的地方出發和回去）；
+/// 這一天的路線下緣那一行。legs 是 roadLegs 的整份（頭尾是從住的地方出發和回去）；
 /// noStay 就不算頭尾兩段，講還沒填。其他算不出來的寫有幾段距離不明
-func routeTotalText(_ legs: [Leg?], pack: Bool, noStay: Bool) -> String {
-    let shown: [Leg?] = noStay ? Array(legs.dropFirst().dropLast()) : legs
+func routeTotalText(_ legs: [RoadLeg], pack: Bool, noStay: Bool) -> String {
+    let shown: [RoadLeg] = noStay ? Array(legs.dropFirst().dropLast()) : legs
     if noStay && shown.isEmpty { return STAY_MISSING_NOTE }
     let tail: String = noStay ? "。" + STAY_MISSING_NOTE : ""
-    let known: [Leg] = shown.compactMap { (l: Leg?) -> Leg? in l }
+    let known: [Int] = shown.compactMap { (r: RoadLeg) -> Int? in r.min }
     let unknown: Int = shown.count - known.count
     // 一段都算不出來（別的城市、位置都查不到）：不寫成 0 分鐘
     if !pack && known.isEmpty { return "路上多遠還不知道，到時查地圖" + tail }
-    let total: Int = known.reduce(0) { (sum: Int, l: Leg) -> Int in sum + l.min }
+    let total: Int = known.reduce(0, +)
     var out: String = "\(shown.count) 段・路上大約 \(total) 分鐘（估）"
     if unknown > 0 { out += "。有 \(unknown) 段距離不明，沒算進去" }
     return out + tail

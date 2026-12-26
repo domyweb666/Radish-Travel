@@ -50,6 +50,8 @@ final class RouteSuggestTests: XCTestCase {
         XCTAssertEqual(p.by, .phone)
         XCTAssertEqual(p.reply, "")
         XCTAssertEqual(p.before, routeMinutes(t, st, 1))
+        XCTAssertEqual(p.saved, p.before - p.after, "沒有 AI 估的，照班表直接相減")
+        XCTAssertEqual(routeSavingText(p), "比原本少 \(p.saved) 分鐘（估）。原本大約 \(p.before) 分鐘（估）。")
         XCTAssertTrue(p.saved >= ROUTE_MIN_SAVE, "只省 \(p.saved) 分鐘")
         XCTAssertTrue(p.moves.contains(RouteMove(id: "p24", name: "聖水洞咖啡廳", from: .pm, to: .eve)), "\(p.moves)")
         XCTAssertTrue(p.moves.allSatisfy { (m: RouteMove) -> Bool in m.name != "景福宮" }, "主要景點不該被換到晚上")

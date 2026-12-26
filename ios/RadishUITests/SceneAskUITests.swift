@@ -162,17 +162,29 @@ final class SceneAskUITests: SceneUITestCase {
 
     /* ---------- 路線 ---------- */
 
+    /// 「路上大約 75 分鐘」「原本大約 75 分鐘」裡的那個數字
+    private func minutes(after word: String, in text: String) -> String {
+        guard let r = text.range(of: word + " ") else { return "" }
+        return String(text[r.upperBound...].prefix { (ch: Character) -> Bool in ch.isNumber })
+    }
+
+    /// 第 2 天有一段是 AI 估的：清單、地圖、改法的「原本」要是同一個數字
     func test15路線這次會改與半頁提示條() {
         openScene("route")
         tapId("day-tab-2")
         pause()
         // 這天的地圖是這天標題右邊那一顆（2026-12-24 片 5），點了開這一天的路線
         XCTAssertTrue(byId("day-tab-2").isSelected, "點了第 2 天，分頁沒有標到第 2 天")
+        let list: String = minutes(after: "路上大約", in: see("day-total-2").label)
+        XCTAssertFalse(list.isEmpty, "清單最下面沒有寫幾分鐘：\(byId("day-total-2").label)")
         openDayMap(2)
+        XCTAssertEqual(minutes(after: "路上大約", in: byId("route-total").label), list, "地圖的合計跟清單不一樣")
         see("route-ask")
         pause(2)
         byId("route-ask").tap()
         see("route-apply")
+        let saving: String = see("route-saving").label
+        XCTAssertEqual(minutes(after: "原本大約", in: saving), list, "改法寫的原本跟清單不一樣：\(saving)")
         pause()
         shot("路線-這次會改")
         byId("route-apply").tap()

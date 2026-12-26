@@ -29,15 +29,19 @@ struct RoutePlan {
     /// 按「照這樣改」時照樣交給 applyOps。AI 給的是 JSON 物件，手機算的是 Op
     var ops: [Any]
     var moves: [RouteMove]
-    /// 改前、改後這一天路上大約幾分鐘（估），含從住的地方出發和回去
+    /// 改前、改後這一天路上大約幾分鐘（估），含從住的地方出發和回去。跟清單上寫的一樣，AI 估的還算數就用它的
     var before: Int
     var after: Int
+    /// 少幾分鐘（估）。改前改後都照手機算的比：換了順序 AI 估的那幾段就不算數，拿它跟手機算的相減會比出假的省時
+    var saved: Int
     /// AI 回的那一句。手機算的是空字串
     var reply: String
+}
 
-    var saved: Int {
-        return before - after
-    }
+/// 「這次會改」下緣那一行小字。清單的數字相減跟手機比出來的不一樣時，講清楚是怎麼比的
+func routeSavingText(_ p: RoutePlan) -> String {
+    if p.before - p.after == p.saved { return "比原本少 \(p.saved) 分鐘（估）。原本大約 \(p.before) 分鐘（估）。" }
+    return "原本大約 \(p.before) 分鐘（估），裡面有 AI 估的。改前改後都照手機算的比，少 \(p.saved) 分鐘（估）。"
 }
 
 /// 試套的結果
@@ -85,7 +89,7 @@ func routeMoveLine(_ m: RouteMove) -> String {
 /* ---------- 分鐘數 ---------- */
 
 /// 這一天路上大約幾分鐘（估），含從住的地方出發和回去。有一段距離不明就回 nil：少算一段的總數拿來比會騙人。
-/// 改法要看的是省幾分鐘，跟這天清單上寫的分鐘同一種算法（有班表照班表）。rough 是只照直線估
+/// 這裡一律是手機算的（有班表照班表），只拿來比哪個順序省；給人看的分鐘用 roadLegs。rough 是只照直線估
 func routeMinutes(_ t: Trip, _ base: Settings, _ day: Int, rough: Bool = false) -> Int? {
     var total: Int = 0
     // 沒有資料的城市可能不知道住哪：頭尾兩段改前改後都不算，只比站跟站之間
@@ -97,6 +101,16 @@ func routeMinutes(_ t: Trip, _ base: Settings, _ day: Int, rough: Bool = false) 
         total += l.min
     }
     return total
+}
+
+/// 改前改後比一比。before、after 是清單上會寫的，saved 是兩邊都照手機算的差。有一段距離不明是 nil
+private func routeGap(
+    _ old: Trip, _ new: Trip, _ base: Settings, _ day: Int
+) -> (before: Int, after: Int, saved: Int)? {
+    guard let was = routeMinutes(old, base, day), let now = routeMinutes(new, base, day) else { return nil }
+    return (
+        before: roadTotal(roadLegs(old, base, day)), after: roadTotal(roadLegs(new, base, day)), saved: was - now
+    )
 }
 
 /* ---------- 檢查 AI 回來的 ops ---------- */
@@ -177,9 +191,12 @@ func routeTry(
     guard routeOtherDaysSame(t, copy, day) else { return .broken }
     let moves: [RouteMove] = routeMoves(t, copy, day)
     if moves.isEmpty { return .smooth }
-    guard let before = routeMinutes(t, base, day), let after = routeMinutes(copy, base, day) else { return .unknown }
-    if before - after < max(minSave, 1) { return .smooth }
-    return .plan(RoutePlan(by: by, ops: ops, moves: moves, before: before, after: after, reply: reply))
+    guard let gap = routeGap(t, copy, base, day) else { return .unknown }
+    // 照手機算有省、清單上的數字卻沒有變少（AI 估得比手機短很多）：說不準有沒有省，不拿出來
+    if gap.saved < max(minSave, 1) || gap.after >= gap.before { return .smooth }
+    return .plan(
+        RoutePlan(
+            by: by, ops: ops, moves: moves, before: gap.before, after: gap.after, saved: gap.saved, reply: reply))
 }
 
 /* ---------- 手機自己算 ---------- */
@@ -234,23 +251,23 @@ private func routeCandidates(_ t: Trip, _ day: Int, _ now: TripNow?) -> [Op] {
 /// 不能送 AI 時，手機自己找一個改法。一天最多 2 個主要景點、在路上的時段不能排、第一天和最後一天只排小站：
 /// 只在同一天裡換時段，這三條本來就不會變；在路上的時段 slotAt 找不到，不會被選到
 func routePhone(_ t: Trip, _ base: Settings, _ day: Int, _ now: TripNow?) -> RouteVerdict {
-    guard let before = routeMinutes(t, base, day) else { return .unknown }
+    if routeMinutes(t, base, day) == nil { return .unknown }
     var best: Op? = nil
-    var bestMin: Int = before
+    var bestSaved: Int = 0
     for op in routeCandidates(t, day, now) {
         var copy: Trip = t
         var seeds: [Seed] = []
         let r: (changes: [String], notes: [String]) = applyOps(&copy, &seeds, [op] as [Any], now, true)
         if !r.notes.isEmpty || r.changes.isEmpty { continue }
         if !routeStillFits(t, copy, day) { continue }
-        guard let mins = routeMinutes(copy, base, day) else { continue }
+        guard let gap = routeGap(t, copy, base, day), gap.after < gap.before else { continue }
         // 一樣省的留先找到的（對調在前）
-        if mins < bestMin {
+        if gap.saved > bestSaved {
             best = op
-            bestMin = mins
+            bestSaved = gap.saved
         }
     }
-    guard let pick = best, before - bestMin >= ROUTE_MIN_SAVE else { return .smooth }
+    guard let pick = best, bestSaved >= ROUTE_MIN_SAVE else { return .smooth }
     return routeTry(t, base, day, [pick] as [Any], now, by: .phone, minSave: ROUTE_MIN_SAVE)
 }
 

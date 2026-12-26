@@ -88,3 +88,39 @@ func goMode(_ go: String) -> String {
     }
     return best?.mode ?? ""
 }
+
+/* ---------- 一天的每一段（清單、地圖、改路線、問 AI 都從這裡拿） ---------- */
+
+/// 給人看的一段路。AI 估的還算數就用它的，不然照手機算的
+struct RoadLeg {
+    /// AI 寫的那一句，還算數才有
+    var go: String? = nil
+    /// 手機算的。首爾的地鐵照班表
+    var leg: Leg? = nil
+
+    /// 這一段幾分鐘。AI 那句讀不出幾分鐘的照手機算的；都沒有是不知道多遠
+    var min: Int? {
+        return go.flatMap { (text: String) -> Int? in goMinutes(text) } ?? leg?.min
+    }
+}
+
+/// 這一天每一段，長度跟 dayLegs 一樣。不知道住哪的時候頭尾兩段是空的，AI 寫的從旅館過來也不拿
+func roadLegs(_ t: Trip, _ base: Settings, _ day: Int) -> [RoadLeg] {
+    let stops: [Found] = dayStops(t, day)
+    let knowsHome: Bool = homeSpot(tripSettings(base, t.tweaks), t) != nil
+    var out: [RoadLeg] = []
+    for (i, l) in dayLegs(t, base, day).enumerated() {
+        var one: RoadLeg = RoadLeg(go: nil, leg: l)
+        // 最後一段是回住的地方，AI 沒有寫那一段
+        if i < stops.count && (i > 0 || knowsHome) {
+            one.go = stopGoNow(stops[i].it, prev: i > 0 ? stops[i - 1].it.id : nil)
+        }
+        out.append(one)
+    }
+    return out
+}
+
+/// 路上一共幾分鐘，只加知道的那幾段
+func roadTotal(_ roads: [RoadLeg]) -> Int {
+    return roads.reduce(0) { (sum: Int, r: RoadLeg) -> Int in sum + (r.min ?? 0) }
+}

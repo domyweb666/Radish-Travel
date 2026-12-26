@@ -92,7 +92,7 @@ final class TripLinesTests: XCTestCase {
         let total: Int = legs.compactMap { (l: Leg?) -> Leg? in l }.reduce(0) { (sum: Int, l: Leg) -> Int in sum + l.min }
         XCTAssertGreaterThan(total, 0)
         XCTAssertEqual(
-            routeTotalText(legs, pack: false, noStay: true), "2 段・路上大約 \(total) 分鐘（估）。還沒填住的地方，來回沒算")
+            routeTotalText(roadLegs(t, st, 2), pack: false, noStay: true), "2 段・路上大約 \(total) 分鐘（估）。還沒填住的地方，來回沒算")
         XCTAssertEqual(
             dayTotalText(stops: 3, legs: 2, total: total, unknown: 0, noStay: true),
             "3 站・路上大約 \(total) 分鐘（估）。還沒填住的地方，來回沒算")
@@ -101,7 +101,7 @@ final class TripLinesTests: XCTestCase {
         t.stayName = "某飯店"
         XCTAssertFalse(stayMissing(t))
         XCTAssertEqual(
-            routeTotalText(dayLegs(t, st, 2), pack: false, noStay: false),
+            routeTotalText(roadLegs(t, st, 2), pack: false, noStay: false),
             "4 段・路上大約 \(total) 分鐘（估）。有 2 段距離不明，沒算進去")
         XCTAssertEqual(
             dayTotalText(stops: 3, legs: 4, total: total, unknown: 2, noStay: false),
@@ -111,14 +111,14 @@ final class TripLinesTests: XCTestCase {
         t.stayName = nil
         t.staySpot = StaySpot(name: "某飯店", kr: "", lat: 35.6909, lng: 139.7003)
         XCTAssertFalse(stayMissing(t))
-        XCTAssertTrue(routeTotalText(dayLegs(t, st, 2), pack: false, noStay: false).hasSuffix("分鐘（估）"))
+        XCTAssertTrue(routeTotalText(roadLegs(t, st, 2), pack: false, noStay: false).hasSuffix("分鐘（估）"))
     }
 
     func test只有一站_一段都算不出來() {
         XCTAssertNil(dayTotalText(stops: 0, legs: 0, total: 0, unknown: 0, noStay: true))
         XCTAssertEqual(dayTotalText(stops: 1, legs: 0, total: 0, unknown: 0, noStay: true), "1 站。還沒填住的地方，來回沒算")
-        XCTAssertEqual(routeTotalText([nil, nil], pack: false, noStay: true), "還沒填住的地方，來回沒算")
-        XCTAssertEqual(routeTotalText([nil, nil], pack: false, noStay: false), "路上多遠還不知道，到時查地圖")
+        XCTAssertEqual(routeTotalText([RoadLeg(), RoadLeg()], pack: false, noStay: true), "還沒填住的地方，來回沒算")
+        XCTAssertEqual(routeTotalText([RoadLeg(), RoadLeg()], pack: false, noStay: false), "路上多遠還不知道，到時查地圖")
         XCTAssertEqual(
             dayTotalText(stops: 1, legs: 2, total: 0, unknown: 2, noStay: false), "1 站・路上多遠都不知道，到時查地圖")
     }
