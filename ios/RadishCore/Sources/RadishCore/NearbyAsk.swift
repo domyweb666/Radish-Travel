@@ -165,7 +165,9 @@ func nearbyAskOrigin(_ t: Trip, _ day: Int, _ o: NearbyOrigin) -> String {
         let head: String = o.from == .pulled ? "這天的站都拔完了，從最後拔起來的" : "從"
         return "\(head)\(o.name)算，找 5 公里內的"
     case .home:
-        let head: String = dayOnRoad(t, day) ? "這天都在路上" : "這天還沒排站"
+        // 一個能放東西的時段都沒有
+        let road: Bool = PARTS.allSatisfy { (p: Part) -> Bool in slotAt(t, day, p) == nil }
+        let head: String = road ? "這天都在路上" : "這天還沒排站"
         if !o.known { return "\(head)，也還沒填住哪，先在市中心找，算不出多遠" }
         return "\(head)，從\(o.name)算，找 5 公里內的"
     }
