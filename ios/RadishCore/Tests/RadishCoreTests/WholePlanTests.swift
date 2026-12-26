@@ -479,9 +479,11 @@ final class WholePlanTests: XCTestCase {
         XCTAssertTrue(text.contains("\"lat\":33.6,\"lng\":130.4"), text)
         // 沒有資料的城市沒有「哪一帶」可以送
         XCTAssertFalse(text.contains("- 住"))
-        // 補的幾樣跟著喜好摘要一起送；一餐上限是預設值（沒選過）不送
+        // 一餐上限是預設值（沒選過）不送
         XCTAssertFalse(text.contains("一餐最多"))
-        XCTAssertTrue(text.contains("移動習慣搭大眾運輸"))
+        // 沒填過喜好：講明沒填，預設的移動習慣也不當成他說的
+        XCTAssertFalse(text.contains("移動習慣搭大眾運輸"), text)
+        XCTAssertTrue(text.contains("他沒填過平常的喜好"), text)
     }
 
     func test有資料包的城市_附候選清單和住哪一帶() {
