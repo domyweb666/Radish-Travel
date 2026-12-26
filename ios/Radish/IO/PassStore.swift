@@ -368,7 +368,8 @@ final class PassStore {
         if let e = error as? AskError {
             if e == AskError.notServed { return .unsupported }
             if e == AskError.attest || e == AskError.clock { return .verify }
-            if case .busy = e { return .busy }
+            // AskError.busy 連後端壞掉也算在內，看狀態碼才分得出真的是人多
+            if case .busy(let status) = e, status == 429 || status == 529 { return .busy }
             return .down
         }
         if error is URLError { return .offline }
