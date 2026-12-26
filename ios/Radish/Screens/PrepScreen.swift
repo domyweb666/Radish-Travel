@@ -6,9 +6,14 @@
 // 對應 mobile/src/screens/PrepScreen.tsx。
 import SwiftUI
 
+/// 還沒核對的：沒寫核對日期，或狀態就是未核對（別的城市那份有寫整理的日期，那不是核對日期）
+private func prepUnchecked(_ f: Fact) -> Bool {
+    return f.checked.isEmpty || f.status == "未核對"
+}
+
 /// 列上只放短的：二手資料 2026/11/14，或是未核對。日期帶年份，跟一站頁的 factLabel 同一種寫法
 func prepFactShort(_ f: Fact) -> String {
-    if f.checked.isEmpty { return "未核對" }
+    if prepUnchecked(f) { return "未核對" }
     return "\(statusWord(f.status)) \(factYearDay(f.checked))"
 }
 
@@ -17,13 +22,13 @@ let PREP_UNCHECKED_HINT: String = "沒寫來源的是先整理的提醒，還沒
 
 /// 列上的小字：核對過的寫「二手資料 2026/11/14」，還沒核對的不寫（那一段標題下面統一講）
 func prepRowNote(_ f: Fact) -> String? {
-    if f.checked.isEmpty { return nil }
+    if prepUnchecked(f) { return nil }
     return prepFactShort(f)
 }
 
 /// 這一段要不要放 PREP_UNCHECKED_HINT：裡面有還沒核對的才放
 func prepMixedHint(_ facts: [Fact]) -> String? {
-    let blank: Int = facts.filter { (f: Fact) -> Bool in f.checked.isEmpty }.count
+    let blank: Int = facts.filter { (f: Fact) -> Bool in prepUnchecked(f) }.count
     return blank > 0 ? PREP_UNCHECKED_HINT : nil
 }
 
