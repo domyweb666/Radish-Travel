@@ -218,4 +218,57 @@ final class RouteSuggestTests: XCTestCase {
         // 自己加的：算的時候不擋（有沒有改法看省不省，這裡只確認不會壞）
         _ = routePhone(own, st, 1, nil)
     }
+
+    /* ---------- 每個城市同一套；自己加的站只送大概位置 ---------- */
+
+    func test提示詞_寫在哪個城市_東京沒有首爾的字() throws {
+        var d: TripDraft = TripDraft(start: "2027-04-13", days: 1, arrive: .am, leave: .eve, people: 2)
+        d.setCity(try XCTUnwrap(newCity("東京", cc: "JP", country: "日本", lat: 35.6812, lng: 139.7671)))
+        var t: Trip = blankTrip(d)
+        let temple: Stop = Stop(
+            id: "ai1", n: "淺草寺", kr: "", s: .L, c: .sight, lat: 35.7148, lng: 139.7967, ai: true)
+        t.slots = [Slot(day: 1, part: .am, items: [temple]), Slot(day: 1, part: .pm), Slot(day: 1, part: .eve)]
+        let p: String = routePrompt(t, defaultSettings(), 1)
+        XCTAssertTrue(p.contains("<day>\n這趟在東京（日本）。\n這一天：第 1 天"))
+        XCTAssertTrue(p.contains("35.7148,139.7967"), "AI 加的站照實送")
+        for word in ["首爾", "韓", "明洞"] { XCTAssertFalse(p.contains(word), word) }
+        XCTAssertTrue(routePrompt(try detourTrip(), defaultSettings(), 1).contains("這趟在首爾（韓國）。"))
+    }
+
+    /// 朋友家：自己加的、地圖查到的一般地址（種類記成購物）、連結給的位置，都只留小數兩位；距離也從大概的位置算
+    func test自己加的站只送大概位置_確定是店家的照實送() throws {
+        func own(_ why: String, _ c: Cat) -> Stop {
+            return Stop(id: "m1", n: "阿明家", kr: "", s: .S, c: c, lat: 37.58261, lng: 126.98302, why: why, mine: true)
+        }
+        func sent(_ it: Stop) throws -> (lat: Double, lng: Double, name: String, legs: String, prompt: String) {
+            let t: Trip = try routeTrip(am: [routeStop("景福宮")], pm: [it], eve: [])
+            let input: [String: Any] = serverRouteInput(t, defaultSettings(), 1)
+            let slots: [[String: Any]] = try XCTUnwrap(input["slots"] as? [[String: Any]])
+            let o: [String: Any] = try XCTUnwrap((slots[1]["items"] as? [[String: Any]])?.first)
+            let lat: Double = try XCTUnwrap(o["lat"] as? Double)
+            let lng: Double = try XCTUnwrap(o["lng"] as? Double)
+            let name: String = try XCTUnwrap(o["n"] as? String)
+            let legs: Data = try JSONSerialization.data(
+                withJSONObject: try XCTUnwrap(input["legs"] as? [Any]), options: [.sortedKeys])
+            return (lat, lng, name, String(decoding: legs, as: UTF8.self), routePrompt(t, defaultSettings(), 1))
+        }
+        var rough: Stop = own("你自己加的", .shop)
+        rough.lat = 37.58
+        rough.lng = 126.98
+        let want = try sent(rough)
+        for it in [own("你自己加的", .eat), own(OWN_PLACED_WHY, .shop), own(LINK_PLACED_WHY, .shop)] {
+            let got = try sent(it)
+            XCTAssertEqual(got.lat, 37.58, accuracy: 0.000001, it.why)
+            XCTAssertEqual(got.lng, 126.98, accuracy: 0.000001, it.why)
+            XCTAssertEqual(got.name, "阿明家")
+            XCTAssertEqual(got.legs, want.legs, "距離不能從精準位置算")
+            XCTAssertFalse(got.prompt.contains("37.5826") || got.prompt.contains("126.9830"), got.prompt)
+            XCTAssertTrue(got.prompt.contains("阿明家"))
+        }
+        for it in [own(OWN_PLACED_WHY, .cafe), own(OWN_PACK_WHY, .shop)] {
+            let got = try sent(it)
+            XCTAssertEqual(got.lat, 37.58261, accuracy: 0.000001, it.why)
+            XCTAssertTrue(got.prompt.contains("37.5826"), it.why)
+        }
+    }
 }

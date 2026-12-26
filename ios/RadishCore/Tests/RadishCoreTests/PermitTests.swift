@@ -5,6 +5,31 @@ import XCTest
 @testable import RadishCore
 
 final class PermitTests: XCTestCase {
+    private var oldKey: String = ""
+    private var oldEnd: String = ""
+    private var oldBridge: String = ""
+    private var oldOne: Bool = false
+
+    override func setUp() {
+        super.setUp()
+        oldKey = CLAUDE_KEY
+        oldEnd = AI_ENDPOINT
+        oldBridge = BRIDGE_URL
+        oldOne = SERVER_ONE_PROMPT
+        CLAUDE_KEY = ""
+        AI_ENDPOINT = ""
+        BRIDGE_URL = ""
+        SERVER_ONE_PROMPT = false
+    }
+
+    override func tearDown() {
+        CLAUDE_KEY = oldKey
+        AI_ENDPOINT = oldEnd
+        BRIDGE_URL = oldBridge
+        SERVER_ONE_PROMPT = oldOne
+        super.tearDown()
+    }
+
     private func trip() -> Trip {
         let d: TripDraft = TripDraft(start: "2026-12-04", days: 5, arrive: .pm, leave: .pm, people: 2)
         return generate(d, defaultSettings())
@@ -88,6 +113,48 @@ final class PermitTests: XCTestCase {
         XCTAssertEqual(opLine(t, try XCTUnwrap(split.confirm.first)), "這趟加上「想輕鬆一點」")
         XCTAssertEqual(LOCAL_HINTS.first, "這趟想輕鬆一點")
         XCTAssertTrue(localBrain("第 3 天輕鬆一點", t).reply.contains("鬆一點"), "講到第幾天的照舊拿掉一站")
+    }
+
+    private func tokyo() throws -> Trip {
+        var d: TripDraft = TripDraft(start: "2027-04-13", days: 3, arrive: .am, leave: .eve, people: 2)
+        d.setCity(try XCTUnwrap(newCity("東京", cc: "JP", country: "日本", lat: 35.6812, lng: 139.7671)))
+        return blankTrip(d)
+    }
+
+    func test別的城市記不記得下調整_走後端跟著開關_自己的金鑰和電腦直接放行() throws {
+        var t: Trip = try tokyo()
+        let op: [String: Any] = ["op": "setTweak", "tweak": "save", "on": true]
+        func check(_ ok: Bool, _ what: String) {
+            XCTAssertEqual(tweakAllowed(t), ok, what)
+            XCTAssertEqual(opLevel(t, op), ok ? OpLevel.confirm : OpLevel.direct, what)
+            XCTAssertEqual(opHopeless(t, op), !ok, what)
+            let said: BrainOut = localBrain("這趟想省一點", t)
+            XCTAssertEqual(said.ops.count, ok ? 1 : 0, what)
+            XCTAssertEqual(said.reply == NEED_CONFIRM, ok, what)
+            XCTAssertTrue(tweakAllowed(trip()), "首爾一直可以")
+        }
+        check(false, "沒接 AI")
+        AI_ENDPOINT = "https://radish-ai.domyweb.org"
+        check(false, "走後端，開關沒開")
+        SERVER_ONE_PROMPT = true
+        check(true, "走後端，開關開了")
+        SERVER_ONE_PROMPT = false
+        BRIDGE_URL = "http://192.168.1.2:8787/ask?t=x"
+        check(true, "連自己電腦")
+        BRIDGE_URL = ""
+        CLAUDE_KEY = "sk-ant-test"
+        check(true, "自己填金鑰")
+
+        // 按了套用才記，記下來的下一句提示詞看得到
+        let split: (direct: [Any], confirm: [[String: Any]]) = splitOps(t, [op] as [Any])
+        XCTAssertEqual(split.confirm.count, 1)
+        XCTAssertNil(t.tweaks)
+        var seeds: [Seed] = []
+        let r: (changes: [String], notes: [String]) = applyOps(&t, &seeds, split.confirm, nil, true)
+        XCTAssertEqual(r.changes, ["這趟加上「想省一點」"])
+        XCTAssertEqual(r.notes, [])
+        XCTAssertEqual(t.tweaks, [Tweak.save])
+        XCTAssertTrue(aiPrompt("你好", t, defaultSettings(), []).contains("這趟特別的地方：想省一點"))
     }
 
     func test提示詞_告訴AI哪些要確認() {

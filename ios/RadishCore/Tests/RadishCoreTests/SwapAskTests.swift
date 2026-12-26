@@ -197,6 +197,9 @@ final class SwapAskTests: XCTestCase {
         let it: Stop = try XCTUnwrap(findItem(t, "p0")).it
         let msg: String = swapAskText(t, it, AskCodes(t))
         XCTAssertTrue(msg.contains("候選清單裡有的 with 寫代號"))
+        let one: Bool = SERVER_ONE_PROMPT
+        SERVER_ONE_PROMPT = false
+        defer { SERVER_ONE_PROMPT = one }
         let seoul: [String: Any] = serverChatInput(msg, t, d.settings, [])
         XCTAssertNil((seoul["trip"] as? [String: Any])?["city"])
         XCTAssertFalse((seoul["candidates"] as? [Any] ?? []).isEmpty)

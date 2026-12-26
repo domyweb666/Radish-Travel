@@ -211,14 +211,14 @@ final class PlanTests: XCTestCase {
         t.slots[si].items.append(old)
         XCTAssertFalse(isBig(old))
         XCTAssertEqual(bigCount(t, 2), 0, "舊存檔裡存成大站的自己加的站不算")
-        XCTAssertTrue(planText(t, true).contains("舊的自己加的(小,"), planText(t, true))
+        XCTAssertTrue(planText(t, true).contains("舊的自己加的(小地方,"), planText(t, true))
         old.id = "x-big"
         old.n = "不是自己加的大站"
         old.mine = nil
         t.slots[si].items.append(old)
         XCTAssertTrue(isBig(old))
         XCTAssertEqual(bigCount(t, 2), 1)
-        XCTAssertTrue(planText(t, true).contains("不是自己加的大站(大,"), planText(t, true))
+        XCTAssertTrue(planText(t, true).contains("不是自己加的大站(主要景點,"), planText(t, true))
     }
 
     func test打字先比對資料包的地點_選了帶整份資料_已經在這趟不重複加() throws {

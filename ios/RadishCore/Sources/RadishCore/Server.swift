@@ -41,6 +41,11 @@ let SERVER_PLAN_KEEP_SECS: Double = 23 * 3600
 /// 排整趟（/v1/plan）本來就收城市，不看這個開關（serverPlans）
 let SERVER_ANY_CITY: Bool = true
 
+/// 聊天和路線改送 v: 2：每個城市同一套提示詞，都送城市，有候選就帶，別的城市也記得下「想省一點」。
+/// 後端 radish-ai 還沒部署這一版，部署完、試過才改成 true；先改的話首爾的聊天會整句被退回。
+/// 只有測試會在執行時改它
+var SERVER_ONE_PROMPT: Bool = false
+
 /* ---------- app 啟動時放進來的 ---------- */
 
 /// 這支手機走不走得了後端。沒有 App Attest 的（模擬器、少數機型）後端永遠認不得，就當成沒接後端。
@@ -216,8 +221,8 @@ func serverChatInput(
     if let tweaks = t.tweaks, !tweaks.isEmpty {
         tripObj["tweaks"] = tweaks.map { (x: Tweak) -> String in x.rawValue }
     }
-    // 沒送城市後端會當成首爾
-    if !pack { tripObj["city"] = serverCity(t.cityNow) }
+    // 沒送城市後端會當成首爾；v: 2 一定要送
+    if !pack || SERVER_ONE_PROMPT { tripObj["city"] = serverCity(t.cityNow) }
 
     var input: [String: Any] = [
         "message": serverCut(textHidingStay(msg, trip), SERVER_MSG_MAX),
@@ -226,6 +231,7 @@ func serverChatInput(
         "trip": tripObj,
         "candidates": serverCandidates(t, st, visited),
     ]
+    if SERVER_ONE_PROMPT { input["v"] = 2 }
     if let now = serverNow(clock) { input["now"] = now }
     // 在看的那一天、那一站要真的在這趟裡，不然後端整包退回
     switch look {
@@ -255,9 +261,10 @@ func serverCity(_ city: CityInfo) -> [String: Any] {
     return o
 }
 
-/// /v1/ask 的 route 那一種 input：只有這一天，從住的那一帶算。住哪一家不送（跟 routePrompt 一樣）
+/// /v1/ask 的 route 那一種 input：只有這一天，從住的那一帶算。住哪一家不送，
+/// 自己加的站座標只送大概（tripForRoute，跟 routePrompt 一樣）
 func serverRouteInput(_ trip: Trip, _ base: Settings, _ day: Int, _ clock: ChatClock? = nil) -> [String: Any] {
-    let t: Trip = tripHidingStay(trip, base)
+    let t: Trip = tripForRoute(trip, base)
     let st: Settings = tripSettings(base, t.tweaks)
     var legs: [Any] = []
     // 沒有站就不送每一段；有站是站數加一段
@@ -278,8 +285,9 @@ func serverRouteInput(_ trip: Trip, _ base: Settings, _ day: Int, _ clock: ChatC
         "day": day, "start": t.start, "base": serverCut(t.hasPack ? hotelPt(st, t).n : homeName(st, t), 40),
         "slots": serverSlots(t, [], only: day, chat: false), "legs": legs,
     ]
-    // 沒送城市後端會當成首爾
-    if !t.hasPack { input["city"] = serverCity(t.cityNow) }
+    // 沒送城市後端會當成首爾；v: 2 一定要送
+    if !t.hasPack || SERVER_ONE_PROMPT { input["city"] = serverCity(t.cityNow) }
+    if SERVER_ONE_PROMPT { input["v"] = 2 }
     if let now = serverNow(clock) { input["now"] = now }
     return input
 }

@@ -149,6 +149,30 @@ func tripHidingStay(_ trip: Trip, _ base: Settings) -> Trip {
     return t
 }
 
+/// 這一站的位置能不能照實送：不是自己加的都可以；自己加的只有確定是店家、景點的才行。
+/// 地圖也查得到一般地址（朋友家），那種跟對不到種類的一樣記成購物（AppleMap.swift 的 addCat），分不出來就當成地址
+private func ownSpotPublic(_ it: Stop) -> Bool {
+    if it.mine != true || it.why == OWN_PACK_WHY { return true }
+    return it.why == OWN_PLACED_WHY && it.c != .shop
+}
+
+/// 請 AI 看路線時送的那一份：住處照 tripHidingStay；自己加的站可能是朋友家，座標只留小數兩位
+/// （跟 wholeHomeArea 同一條規則，差大約一公里），名字照舊。每一段的距離也要從這一份算，不然推得回去
+func tripForRoute(_ trip: Trip, _ base: Settings) -> Trip {
+    var t: Trip = tripHidingStay(trip, base)
+    let stays: Set<String> = Set(
+        allItems(trip).filter { (x: Found) -> Bool in stopIsStay(trip, x.it) }.map { (x: Found) -> String in x.it.id })
+    for si in t.slots.indices {
+        for ii in t.slots[si].items.indices {
+            let it: Stop = t.slots[si].items[ii]
+            if ownSpotPublic(it) || stays.contains(it.id) { continue }
+            t.slots[si].items[ii].lat = it.lat.map { (x: Double) -> Double in (x * 100).rounded() / 100 }
+            t.slots[si].items[ii].lng = it.lng.map { (x: Double) -> Double in (x * 100).rounded() / 100 }
+        }
+    }
+    return t
+}
+
 /// 平常的我裡自己打的字（旅行牌最後那一句、其他想做的）也可能寫到住哪一家。送給 AI 之前換掉
 func habitHidingStay(_ st: Settings, _ trip: Trip) -> Settings {
     var out: Settings = st

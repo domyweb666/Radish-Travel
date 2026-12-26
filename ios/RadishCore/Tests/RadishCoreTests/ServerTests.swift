@@ -9,6 +9,7 @@ final class ServerTests: XCTestCase {
     private var oldEnd: String = ""
     private var oldBridge: String = ""
     private var oldOK: Bool = true
+    private var oldOne: Bool = false
 
     override func setUp() {
         super.setUp()
@@ -16,6 +17,8 @@ final class ServerTests: XCTestCase {
         oldEnd = AI_ENDPOINT
         oldBridge = BRIDGE_URL
         oldOK = AI_SERVER_OK
+        oldOne = SERVER_ONE_PROMPT
+        SERVER_ONE_PROMPT = false
         CLAUDE_KEY = ""
         AI_ENDPOINT = ""
         BRIDGE_URL = ""
@@ -28,6 +31,7 @@ final class ServerTests: XCTestCase {
         AI_ENDPOINT = oldEnd
         BRIDGE_URL = oldBridge
         AI_SERVER_OK = oldOK
+        SERVER_ONE_PROMPT = oldOne
         AI_SERVER_SEND = nil
         super.tearDown()
     }
@@ -196,6 +200,94 @@ final class ServerTests: XCTestCase {
         let legs: [Any] = try XCTUnwrap(input["legs"] as? [Any])
         XCTAssertEqual(legs.count, stops == 0 ? 0 : stops + 1)
         XCTAssertNoThrow(try JSONSerialization.data(withJSONObject: input, options: []))
+    }
+
+    /* ---------- SERVER_ONE_PROMPT ---------- */
+
+    private func bytes(_ o: [String: Any]) throws -> String {
+        return String(decoding: try JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]), as: UTF8.self)
+    }
+
+    private func oneDay(_ city: CityInfo?) throws -> Trip {
+        var draft: TripDraft = TripDraft(city: "seoul", start: "2026-12-16", days: 1, arrive: .am, leave: .pm, people: 2)
+        if let c = city { draft.setCity(c) }
+        var t: Trip = blankTrip(draft)
+        t.id = "k1"
+        t.tweaks = [.elder]
+        let shop: Stop = Stop(id: "ai1", n: "某家店", kr: "", s: .S, c: .eat, ai: true, lock: true)
+        t.slots = [
+            Slot(day: 1, part: .am, items: [shop]), Slot(day: 1, part: .pm), Slot(day: 1, part: .eve, off: true),
+        ]
+        return t
+    }
+
+    /// 後端還沒部署 v: 2。開關沒開時送的跟 1c05bf5 一字不差：整包照那一版寫死在這裡
+    func test開關沒開_送的跟以前一字不差() throws {
+        let clock: ChatClock = ChatClock(phase: .trip(day: 1), hour: 9, minute: 5)
+        let fukuoka: CityInfo = try XCTUnwrap(newCity("福岡", cc: "JP", country: "日本", lat: 33.5, lng: 130.25))
+        for city in [nil, fukuoka] as [CityInfo?] {
+            let t: Trip = try oneDay(city)
+            let st: Settings = defaultSettings()
+            let item: [String: Any] = ["id": "ai1", "n": "某家店", "s": "S", "c": "eat", "locked": true]
+            let slots: [[String: Any]] = PARTS.map { (p: Part) -> [String: Any] in
+                var o: [String: Any] = ["day": 1, "part": p.rawValue, "items": p == .am ? [item] : [[String: Any]]()]
+                if p == .eve { o["off"] = true }
+                return o
+            }
+            let cityObj: [String: Any] = ["name": "福岡", "country": "日本", "lat": 33.5, "lng": 130.25]
+            var trip: [String: Any] = ["start": "2026-12-16", "days": 1, "people": 2, "tweaks": ["elder"], "slots": slots]
+            if city != nil { trip["city"] = cityObj }
+            let got: [String: Any] = serverChatInput("嗨", t, st, [ChatMsg(r: .ai, t: "好")], clock, .day(1))
+            let now: [String: Any] = ["phase": "trip", "day": 1, "hour": 9, "minute": 5]
+            var chat: [String: Any] = [
+                "message": "嗨", "history": [["r": "ai", "t": "好"]], "trip": trip, "now": now, "looking": ["day": 1],
+                "habit": settingsSummary(tripSettings(st, t.tweaks), pack: city == nil),
+            ]
+            // 首爾的候選照資料包，另外看
+            let cands: [[String: Any]] = try XCTUnwrap(got["candidates"] as? [[String: Any]])
+            XCTAssertEqual(cands.isEmpty, city != nil)
+            chat["candidates"] = cands
+            if city == nil, let card = cardPauseText(t.start) { chat["entry_card"] = card }
+            XCTAssertEqual(try bytes(got), try bytes(chat))
+
+            var route: [String: Any] = [
+                "day": 1, "start": "2026-12-16", "base": city == nil ? "明洞" : "住的地方", "slots": slots, "now": now,
+                "legs": [NSNull(), NSNull()],
+            ]
+            if city != nil { route["city"] = cityObj }
+            XCTAssertEqual(try bytes(serverRouteInput(t, st, 1, clock)), try bytes(route))
+        }
+    }
+
+    /// 打開之後只多 v 和城市，其他一個欄位都不變；首爾帶著候選
+    func test開關開了_只多v和城市() throws {
+        let fukuoka: CityInfo = try XCTUnwrap(newCity("福岡", cc: "JP", country: "日本", lat: 33.5, lng: 130.25))
+        for city in [nil, fukuoka] as [CityInfo?] {
+            let t: Trip = try oneDay(city)
+            let st: Settings = defaultSettings()
+            let oldChat: [String: Any] = serverChatInput("嗨", t, st, [])
+            let oldRoute: [String: Any] = serverRouteInput(t, st, 1)
+            SERVER_ONE_PROMPT = true
+            defer { SERVER_ONE_PROMPT = false }
+            var chat: [String: Any] = serverChatInput("嗨", t, st, [])
+            var route: [String: Any] = serverRouteInput(t, st, 1)
+            XCTAssertEqual(chat["v"] as? Int, 2)
+            XCTAssertEqual(route["v"] as? Int, 2)
+            var trip: [String: Any] = try XCTUnwrap(chat["trip"] as? [String: Any])
+            let name: String = city == nil ? "首爾" : "福岡"
+            XCTAssertEqual((trip["city"] as? [String: Any])?["name"] as? String, name, "後端靠這個名字決定講不講告知卡")
+            XCTAssertEqual((route["city"] as? [String: Any])?["name"] as? String, name)
+            XCTAssertEqual((chat["candidates"] as? [Any])?.isEmpty, city != nil)
+            chat["v"] = nil
+            route["v"] = nil
+            if city == nil {
+                trip["city"] = nil
+                route["city"] = nil
+            }
+            chat["trip"] = trip
+            XCTAssertEqual(try bytes(chat), try bytes(oldChat))
+            XCTAssertEqual(try bytes(route), try bytes(oldRoute))
+        }
     }
 
     func test後端答不了的趟_不組那一包() throws {

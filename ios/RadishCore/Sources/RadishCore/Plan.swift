@@ -637,6 +637,8 @@ func addOwn(
 
 /// 自己加的站，位置是 Apple 地圖查的：為什麼排這一站要照實寫
 let OWN_PLACED_WHY: String = "你自己加的・位置是 Apple 地圖查的"
+/// 自己加的站，補位置時選了資料包裡的地點
+let OWN_PACK_WHY: String = "你自己加的・位置是 app 資料包的"
 /// 自己加的站算哪一帶：直線這麼近（公里）以內、最近的資料包地點那一帶。再遠就不硬歸
 let OWN_AREA_KM: Double = 2
 
@@ -1477,7 +1479,7 @@ func planText(_ t: Trip, _ withIds: Bool = false, _ fmtDate: ((Int) -> String)? 
             var items: [String] = []
             for i in sl.items {
                 if withIds {
-                    let size: String = isBig(i) ? "大" : "小"
+                    let size: String = isBig(i) ? "主要景點" : "小地方"
                     let pulled: String = i.status == .pulled ? ",拔起來了" : ""
                     let shut: String = closedTag(t, i.id)
                     items.append("[\(i.id)] \(i.n)(\(size),\(CAT[need: i.c]),\(areaOf(i))\(shut)\(pulled))")

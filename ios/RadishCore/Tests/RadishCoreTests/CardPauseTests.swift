@@ -155,7 +155,7 @@ final class CardPauseTests: XCTestCase {
     func test給AI的_碰到停用才講入境卡() {
         for x in edges {
             let p: String = aiPrompt("入境卡怎麼填", pTrip(x.start), defaultSettings(), [])
-            XCTAssertEqual(p.contains("使用者問到入境卡，照這句講"), x.mode != .online, x.start)
+            XCTAssertEqual(p.contains("\n入境卡："), x.mode != .online, x.start)
         }
     }
 

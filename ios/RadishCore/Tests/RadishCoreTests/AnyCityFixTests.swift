@@ -34,6 +34,31 @@ private func pin(_ n: String, _ lat: Double, _ lng: Double) -> Stop {
 }
 
 final class AnyCityFixTests: XCTestCase {
+    private var oldKey: String = ""
+    private var oldEnd: String = ""
+    private var oldBridge: String = ""
+    private var oldOne: Bool = false
+
+    override func setUp() {
+        super.setUp()
+        oldKey = CLAUDE_KEY
+        oldEnd = AI_ENDPOINT
+        oldBridge = BRIDGE_URL
+        oldOne = SERVER_ONE_PROMPT
+        CLAUDE_KEY = ""
+        AI_ENDPOINT = ""
+        BRIDGE_URL = ""
+        SERVER_ONE_PROMPT = false
+    }
+
+    override func tearDown() {
+        CLAUDE_KEY = oldKey
+        AI_ENDPOINT = oldEnd
+        BRIDGE_URL = oldBridge
+        SERVER_ONE_PROMPT = oldOne
+        super.tearDown()
+    }
+
     /* ---------- 1. 名字寫了時刻的不動 ---------- */
 
     func test認得站名裡的時刻() {
@@ -106,7 +131,9 @@ final class AnyCityFixTests: XCTestCase {
         XCTAssertEqual(d.trip.flatMap { (t: Trip) -> Bool? in localBrain("重排", t, nil).regen }, true)
     }
 
+    /// 走後端、開關還沒開
     func test東京說想輕鬆一點照實說做不到() throws {
+        AI_ENDPOINT = "https://radish-ai.domyweb.org"
         var t: Trip = try XCTUnwrap(blank(try tokyo()).trip)
         let out: BrainOut = localBrain("這趟想輕鬆一點", t, nil)
         XCTAssertTrue(out.ops.isEmpty)
@@ -120,11 +147,11 @@ final class AnyCityFixTests: XCTestCase {
         XCTAssertTrue(r.changes.isEmpty)
         XCTAssertEqual(r.notes, [NO_TWEAK_TEXT])
         XCTAssertNil(t.tweaks)
-        XCTAssertFalse(aiPrompt("想輕鬆一點", t, defaultSettings(), []).contains("setTweak"))
-        // 沒有資料的城市不叫人說「重排」，請 AI 直接加站
+        // 空的行程請 AI 直接加站
         let own: String = aiPrompt("幫我排", t, defaultSettings(), [])
-        XCTAssertFalse(own.contains("你沒有整趟重排的動作"))
-        XCTAssertTrue(own.contains("直接用 add 把站加進去"))
+        XCTAssertTrue(own.contains("這次就用 add 把站加進去"))
+        XCTAssertTrue(own.contains("最前面還有空時段的是第 1 天"))
+        XCTAssertTrue(own.contains("還空著的時段有 7 個"))
 
         let s: Trip = seoul()
         XCTAssertFalse(opHopeless(s, op))

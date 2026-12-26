@@ -744,7 +744,7 @@ struct AddSheet: View {
             kr = p.kr
             lat = p.lat
             lng = p.lng
-            why = "你自己加的・位置是 app 資料包的"
+            why = OWN_PACK_WHY
         case .found(let f):
             kr = f.kr
             lat = f.lat

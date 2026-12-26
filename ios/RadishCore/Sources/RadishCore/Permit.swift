@@ -73,8 +73,8 @@ func opTouchesMine(_ t: Trip, _ o: [String: Any]) -> Bool {
 /// 這一步的等級。表上沒有的回 nil（不做）。動到自己加的站，一律升成要確認
 func opLevel(_ t: Trip, _ o: [String: Any]) -> OpLevel? {
     guard let op = o["op"] as? String, let base = OP_LEVELS[op] else { return nil }
-    // 沒有資料的城市做不到，不跳確認卡，applyOps 直接講原因
-    if op == "setTweak" && !t.hasPack { return OpLevel.direct }
+    // 記不下來的不跳確認卡，applyOps 直接講原因
+    if op == "setTweak" && !tweakAllowed(t) { return OpLevel.direct }
     if base == .direct && opTouchesMine(t, o) { return OpLevel.confirm }
     return base
 }
@@ -168,19 +168,28 @@ func tweakOf(_ v: Any?) -> Tweak? {
     return Tweak(rawValue: w)
 }
 
-/// 沒有資料的城市沒有「想輕鬆一點」這類調整：app 不挑站，記下來重排也不會照它排
+/// 這趟能不能用講的記下「想輕鬆一點」這類調整。首爾一直可以。
+/// 別的城市走後端時跟著 SERVER_ONE_PROMPT：舊的提示詞沒有教 AI 這個動作。
+/// 自己填金鑰、連自己電腦的用 app 自己的提示詞（aiPrompt），每個城市都教了，直接放行
+func tweakAllowed(_ t: Trip) -> Bool {
+    if t.hasPack || SERVER_ONE_PROMPT { return true }
+    guard let kind = aiRoute()?.kind else { return false }
+    return kind != AIKind.server
+}
+
+/// 記不下來的時候講的那一句（tweakAllowed）
 let NO_TWEAK_TEXT: String = "這趟的站都是你自己加的，app 沒辦法照「輕鬆一點」「省一點」這種調整來排"
 
-/// 這一步在這趟一定做不成（沒有資料的城市的 setTweak），不用為它留復原
+/// 這一步在這趟一定做不成（記不下來的 setTweak），不用為它留復原
 func opHopeless(_ t: Trip, _ raw: Any) -> Bool {
-    guard !t.hasPack, let o = raw as? [String: Any] else { return false }
+    guard !tweakAllowed(t), let o = raw as? [String: Any] else { return false }
     return (o["op"] as? String) == "setTweak"
 }
 
 /// 這趟加上或拿掉一個臨時調整。回沒做成的原因
 func setTweak(_ t: inout Trip, _ v: Any?, _ on: Bool) -> String? {
     guard let k = tweakOf(v) else { return "沒有這種調整" }
-    if !t.hasPack { return NO_TWEAK_TEXT }
+    if !tweakAllowed(t) { return NO_TWEAK_TEXT }
     var list: [Tweak] = t.tweaks ?? []
     if on {
         if !list.contains(k) { list.append(k) }
