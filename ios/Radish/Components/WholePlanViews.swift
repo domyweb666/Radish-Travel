@@ -33,6 +33,7 @@ struct WholeCover: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, T.Space.s5)
                     }
+                    .safeAreaInset(edge: .top, spacing: 0) { statusCover }
                 }
                 .padding(.horizontal, T.Size.screenMargin)
                 .frame(maxWidth: .infinity)
@@ -43,6 +44,18 @@ struct WholeCover: View {
             .accessibilityAddTraits(.isModal)
             .accessibilityIdentifier("whole-cover")
         }
+    }
+
+    /// 往下捲的時候，字不要跑到狀態列底下跟時間、電池疊在一起。跟 Kit/Scaffold.swift 的 statusCover 同一個做法：
+    /// 自己不佔高度，只把底色往上鋪滿安全區，下緣接一段淡出（頁頂本來就空了 s5，淡出蓋不到字）
+    private var statusCover: some View {
+        Color.clear
+            .frame(height: 0)
+            .frame(maxWidth: .infinity)
+            .background(C.canvas, ignoresSafeAreaEdges: .top)
+            .fadeBelow()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder
