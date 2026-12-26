@@ -89,6 +89,7 @@ final class DayAskUITests: SceneUITestCase {
         XCTAssertFalse(isThere("day-ask-phone"), "平常不放用手機排")
         tapId("day-ask-go", inSheet: true)
         see("day-ask-none")
+        XCTAssertTrue(see("day-ask-phone-note").label.contains("自己加的站也可能換時段"), byId("day-ask-phone-note").label)
         shot("重排這一天-沒找到")
 
         openAsk("seoul-lock", ["-uitest-dest", "endpoint", "-uitest-ai", "fail", "-uitest-agreed"])
@@ -96,6 +97,7 @@ final class DayAskUITests: SceneUITestCase {
         see("day-ask-failed")
         XCTAssertTrue(byId("day-ask-go").label.contains("再試一次"), byId("day-ask-go").label)
         XCTAssertFalse(isThere("replan-go"), "沒回好不該自己換成手機排")
+        XCTAssertFalse(isThere("day-ask-phone-note"), "首爾用手機排，自己加的也不會動，不該寫會換時段")
         shot("重排這一天-沒回好")
         tapId("day-ask-phone", inSheet: true)
         XCTAssertTrue(see("replan-note").label.contains("沒有問 AI"), byId("replan-note").label)

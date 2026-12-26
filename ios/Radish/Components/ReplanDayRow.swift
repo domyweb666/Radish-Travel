@@ -180,14 +180,15 @@ struct DayAskSheet: View {
 
     @ViewBuilder
     private func page(_ run: AskRun) -> some View {
-        DomyText("請 AI 換掉這天的幾站，排好先給你看，按確定才換。別天、鎖住、訂好、自己加的站都不會動。", .subheadline, tone: .secondary)
+        DomyText(DAY_ASK_WHEN, .subheadline, tone: .secondary)
             .accessibilityIdentifier("day-ask-when")
         if case .waiting(let since) = run.stage {
             AskWaitCard(since: since, prefix: "day-ask")
         } else {
             AskStatusCard(stage: run.stage, none: DAY_ASK_NONE, failed: failed, prefix: "day-ask")
             AskGoBlock(
-                key: key, trip: trip, title: "請 AI 重排這一天", again: "請 AI 重排這一天", prefix: "day-ask", onPhone: onPhone
+                key: key, trip: trip, title: "請 AI 重排這一天", again: "請 AI 重排這一天", prefix: "day-ask", onPhone: onPhone,
+                phoneNote: dayPhoneNote(pack: trip.hasPack)  // city-ok: 只換說明，用手機排每個城市都有
             ) {
                 store.dayAsk(day)
             }

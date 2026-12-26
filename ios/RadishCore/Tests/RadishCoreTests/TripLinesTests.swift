@@ -138,4 +138,32 @@ final class TripLinesTests: XCTestCase {
         XCTAssertNil(otherName(nil, than: "築地場外市場"))
         XCTAssertEqual(otherName("浅草寺", than: "淺草寺"), "浅草寺")
     }
+
+    /* ---------- 重排這一天的說明 ---------- */
+
+    /// 別的城市用手機排：自己加的會換時段，鎖住和訂好的不動；請 AI 排的時候自己加的不動
+    func test用手機排_說明跟實際行為一樣() throws {
+        let t: Trip = try linesTrip(mine: true)
+        var d: AppState = AppState()
+        d.trip = t
+        _ = replanDay(&d, 2, nil)
+        let next: Trip = try XCTUnwrap(d.trip)
+        func parts(_ x: Trip) -> [String: Part] {
+            var out: [String: Part] = [:]
+            for f in dayStops(x, 2) { out[f.it.id] = f.s.part }
+            return out
+        }
+        XCTAssertNotEqual(parts(next), parts(t), "自己加的站會換時段")
+        XCTAssertEqual(Set<String>(parts(next).keys), Set<String>(parts(t).keys), "只換順序，站沒有增減")
+        XCTAssertEqual(dayHeldAI(t, 2, [:]).count, 3, "請 AI 排，自己加的都不動")
+
+        var locked: Trip = t
+        edit(&locked, 0) { (it: inout Stop) in it.lock = true }
+        let ids: [String] = dayStops(locked, 2).map { (x: Found) -> String in x.it.id }
+        XCTAssertEqual(dayHeld(locked, 2, [bookKey(ids[1]): true]), Set<String>(ids.prefix(2)), "鎖住、訂好的不動")
+
+        XCTAssertTrue(DAY_ASK_WHEN.contains("AI 都不會動"))
+        XCTAssertEqual(dayPhoneNote(pack: false)?.contains("自己加的站也可能換時段"), true)
+        XCTAssertNil(dayPhoneNote(pack: true), "首爾用手機排，自己加的也不動")
+    }
 }

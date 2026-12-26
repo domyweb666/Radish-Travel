@@ -82,6 +82,8 @@ struct AskGoBlock: View {
     var calm: Bool = false
     let prefix: String
     var onPhone: (() -> Void)? = nil
+    /// 「用手機排」下面的說明。沒有是 nil
+    var phoneNote: String? = nil
     var onOwn: (() -> Void)? = nil
     let onAsk: () -> Void
 
@@ -118,8 +120,14 @@ struct AskGoBlock: View {
             }
             if off != nil || stuck(run.stage) || !store.aiAgreedHere {
                 if let onPhone {
-                    DomyButton("用手機排", variant: .secondary, fullWidth: true, action: onPhone)
-                        .accessibilityIdentifier("\(prefix)-phone")
+                    VStack(spacing: T.Space.s2) {
+                        DomyButton("用手機排", variant: .secondary, fullWidth: true, action: onPhone)
+                            .accessibilityIdentifier("\(prefix)-phone")
+                        if let phoneNote {
+                            DomyText(phoneNote, .footnote, tone: .secondary, align: .center)
+                                .accessibilityIdentifier("\(prefix)-phone-note")
+                        }
+                    }
                 }
             }
             if off != nil, let onOwn {

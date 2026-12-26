@@ -329,6 +329,15 @@ private func dayWholeStop(_ p: DayPut, _ old: Trip) -> WholeStop? {
 /// AI 有回，但沒有能用的
 let DAY_ASK_NONE: String = "AI 這次沒有排出別的，這天沒有動。可以再試一次。"
 
+/// 問之前的說明。講的是請 AI 排的時候；手機排的另外寫在那一顆下面（dayPhoneNote）
+let DAY_ASK_WHEN: String = "請 AI 換掉這天的幾站，排好先給你看，按確定才換。別天、鎖住、訂好、自己加的站，AI 都不會動。"
+
+/// 「用手機排」那一顆下面的說明。首爾（pack）自己加的也不動，跟上面講的一樣，不用寫；
+/// 別的城市手機只換順序，自己加的站也會換時段（dayHeld）
+func dayPhoneNote(pack: Bool) -> String? {
+    return pack ? nil : "手機只換順序，自己加的站也可能換時段。鎖住、訂好的不會動。"
+}
+
 /// 確認那張的標題
 func dayAskTitle(_ day: Int, gone: Int, fresh: Int) -> String {
     if gone > 0 { return "第 \(day) 天會換掉 \(gone) 站" }
