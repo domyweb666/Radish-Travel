@@ -403,7 +403,7 @@ struct TripSettingsSheet: View {
             Banner("這趟已經有去過的站。天數現在不能改，改了會整趟重排，去過的紀錄會不見。其他欄位可以改。")
                 .accessibilityIdentifier("settings-blocked")
         } else if regen {
-            Banner("你改了天數。存了會整趟重排，\(keptWords(trip))會留著，放不下的放到下次再來。存完可以復原。")
+            Banner("你改了天數。存了會整趟重排，\(keptWords(trip))會留著，其中放不下的放到下次再來。存完可以復原。")
                 .accessibilityIdentifier("settings-regen")
         } else {
             if endsChanged(form, trip) {
@@ -420,8 +420,8 @@ struct TripSettingsSheet: View {
     /// 改了到離時間、不重排的話會怎樣
     private func endsText(_ moved: [String]) -> String {
         if moved.isEmpty {
-            return "你改了到離時間。只存起來的話，只動第一天和最後一天哪幾個時段在路上，排好的站都不動。"
+            return "你改了到離時間。不重排的話，只動第一天和最後一天哪幾個時段在路上，排好的站都不動。存完可以復原。"
         }
-        return "你改了到離時間。只存起來的話，第一天、最後一天新變成在路上的時段會關掉，排在那裡的\(quoted(moved))會放到下次再來，其他站不動。存完可以復原。"
+        return "你改了到離時間。不重排的話，第一天、最後一天新變成在路上的時段會關掉，排在那裡的\(quoted(moved))會放到下次再來，其他站不動。存完可以復原。"
     }
 }

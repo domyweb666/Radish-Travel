@@ -560,7 +560,7 @@ struct TripForm: View {
     private var tweakNotes: some View {
         let picked: [Tweak] = TWEAKS.filter { (k: Tweak) -> Bool in value.tweaks.contains(k) }
         return VStack(alignment: .leading, spacing: T.Space.s1) {
-            FieldLabel("這趟會改成")
+            FieldLabel("排這趟的時候會照")
             ForEach(picked, id: \.self) { (k: Tweak) in
                 let label: LabelText = TWEAK_TEXT[need: k]
                 DomyText("\(label.name)：\(label.note)。", .subheadline)
