@@ -149,15 +149,11 @@ final class TripAllDaysUITests: SceneUITestCase {
         seeAllRows(8)
         XCTAssertTrue(byId("all-day-2").label.contains("今天"), "今天那一列要寫今天：\(byId("all-day-2").label)")
         shot("旅途中")
-        // 天數那一排被狀態列蓋到一半時點某一天：要捲回看得到的地方，不能停在蓋住的位置
-        drag(0.56, 0.5)
-        pause()
-        XCTAssertLessThan(tabsTop(), top - 16, "整趟沒有往下捲，後面量不到")
         tapId("all-day-3")
         see("day-head-3")
         pause(2)
-        tabsStay(top, "天數被蓋住一半，從整趟點第 3 天")
-        shot("旅途中-捲下去點第3天")
+        tabsStay(top, "從整趟點第 3 天")
+        shot("旅途中-點第3天")
         showDay(8)
         XCTAssertTrue(byId("day-tab-8").isSelected, "點了第 8 天，天數沒有標到")
         shot("旅途中-第8天")
@@ -165,10 +161,21 @@ final class TripAllDaysUITests: SceneUITestCase {
         // 剛排好那張卡東京本來就沒有，用首爾看出發之後收掉了沒
         openScene("seoul-trip")
         pause(2)
+        let seoulTop: CGFloat = tabsTop()
         showAllDays()
         seeAllRows(8)
         XCTAssertFalse(isThere("planned-card"), "出發之後不該有剛排好那張卡")
         shot("旅途中-首爾")
+        // 東京那趟的整趟一頁放得下，捲不動，這一段用首爾量。
+        // 天數那一排被狀態列蓋到一半時點某一天：要捲回看得到的地方，不能停在蓋住的位置
+        drag(0.56, 0.5)
+        pause()
+        XCTAssertLessThan(tabsTop(), seoulTop - 16, "整趟沒有往下捲，後面量不到")
+        tapId("all-day-3")
+        see("day-head-3")
+        pause(2)
+        tabsStay(seoulTop, "天數被蓋住一半，從整趟點第 3 天")
+        shot("旅途中-捲下去點第3天")
     }
 
     /* ---------- 一天一頁 ---------- */
