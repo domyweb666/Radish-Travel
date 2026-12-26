@@ -225,7 +225,9 @@ private struct RainSheet: View {
                 .accessibilityIdentifier("rain-go")
                 cancel
             }
-            if picks.isEmpty && run.stage == AskStage.idle && store.rainAllIndoor(day) {
+            // 剛講完不用換，下面那一顆就不再催他換，只留「再看一次」
+            let indoor: Bool = picks.isEmpty && run.stage == AskStage.idle && store.rainAllIndoor(day)
+            if indoor {
                 Card {
                     DomyText(RAIN_ASK_INDOOR)
                 }
@@ -235,8 +237,8 @@ private struct RainSheet: View {
             AskStatusCard(
                 stage: run.stage, none: RAIN_ASK_NONE, failed: "AI 沒有回好，這一天沒有動。", prefix: "rain-ask")
             AskGoBlock(
-                key: key, trip: trip, title: "請 AI 換成室內的", again: "都不要，再找一次", has: !picks.isEmpty,
-                prefix: "rain-ask", onPhone: trip.hasPack ? onPhone : nil  // city-ok: 多一顆用手機排，請 AI 換每個城市都有
+                key: key, trip: trip, title: indoor ? "再看一次" : "請 AI 換成室內的", again: "都不要，再找一次",
+                has: !picks.isEmpty, calm: indoor, prefix: "rain-ask", onPhone: trip.hasPack ? onPhone : nil  // city-ok: 多一顆用手機排，請 AI 換每個城市都有
             ) {
                 store.rainAsk(day)
             }

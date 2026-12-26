@@ -78,6 +78,8 @@ struct AskGoBlock: View {
     let again: String
     /// 已經有結果了：再按一次的那一顆退成次要的
     var has: Bool = false
+    /// 還沒有結果、但不該催他再按的時候（下雨那張講了都在室內），第一次按的那一顆改用次要的樣子
+    var calm: Bool = false
     let prefix: String
     var onPhone: (() -> Void)? = nil
     var onOwn: (() -> Void)? = nil
@@ -130,7 +132,8 @@ struct AskGoBlock: View {
 
     private func ask(_ run: AskRun, disabled: Bool) -> some View {
         let text: String = stuck(run.stage) ? "再試一次" : (has ? again : title)
-        return DomyButton(text, variant: has ? .plain : .primary, disabled: disabled, fullWidth: true, action: onAsk)
+        let look: ButtonVariant = has ? .plain : (calm ? .secondary : .primary)
+        return DomyButton(text, variant: look, disabled: disabled, fullWidth: true, action: onAsk)
             .accessibilityIdentifier("\(prefix)-go")
     }
 

@@ -47,6 +47,8 @@ final class RainAskUITests: SceneUITestCase {
         tapId("rain-ask-go", inSheet: true)
         XCTAssertTrue(see("rain-ask-indoor").label.contains("不用換"), byId("rain-ask-indoor").label)
         XCTAssertFalse(isThere("rain-ask-none"), "都在室內不是沒找到")
+        XCTAssertTrue(see("rain-ask-go").label.contains("再看一次"), byId("rain-ask-go").label)
+        XCTAssertTrue(see("rain-ask-cost").label.contains("會用掉一句"), byId("rain-ask-cost").label)
         shot("下雨請AI-都在室內")
 
         openRain(agreed + ["-uitest-ai", "fail"])
