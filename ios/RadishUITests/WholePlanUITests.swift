@@ -36,19 +36,32 @@ final class WholePlanUITests: SceneUITestCase {
     /* ---------- 共用的 ---------- */
 
     /// 點蓋滿整頁那一張上面的按鈕。那一張不在分頁頁面裡，不用 tapId（它會照分頁列的位置捲）；
-    /// 字很大、那一張變成可以捲的時候，往下捲到按得到
+    /// 字很大、那一張變成可以捲的時候，往下捲到整顆在畫面裡。
+    /// 等待頁上整顆看得到的按鈕，XCUITest 有時說 isHittable 是 false（run 51970952564），這時照它的位置真的點下去；
+    /// 有沒有點到由後面查畫面換了沒
     private func tapCover(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
         let button: XCUIElement = see(id, file: file, line: line)
         reachCover(button)
-        let ready: Bool = waitUntil(timeout: 8) { button.exists && self.placed(button.frame) && button.isHittable }
-        XCTAssertTrue(ready, "蓋滿整頁那一張上的 \(id) 點不到", file: file, line: line)
-        button.tap()
+        let ready: Bool = waitUntil(timeout: 8) { self.onCover(button) }
+        XCTAssertTrue(ready, "蓋滿整頁那一張上的 \(id) 不在畫面裡", file: file, line: line)
+        if button.isHittable {
+            button.tap()
+        } else {
+            button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
     }
 
-    /// 那一張上的東西不在畫面裡就往下捲，看得到就停
+    /// 整顆在畫面裡：上面不碰到狀態列，下面不碰到底部那一條。那一張蓋住分頁列，所以不看分頁列
+    private func onCover(_ element: XCUIElement) -> Bool {
+        if !element.exists { return false }
+        let box: CGRect = element.frame
+        return placed(box) && box.minY >= 64 && box.maxY <= app.frame.maxY - 34
+    }
+
+    /// 那一張上的東西不在畫面裡就往下捲，整顆進來就停
     private func reachCover(_ element: XCUIElement) {
         for _ in 0..<6 {
-            if element.exists && placed(element.frame) && element.isHittable { return }
+            if onCover(element) { return }
             drag(0.66, 0.3)
             pause(0.4)
         }
@@ -425,9 +438,12 @@ final class WholePlanUITests: SceneUITestCase {
         see("whole-wait-seconds")
         let stop: XCUIElement = see("whole-wait-stop")
         reachCover(stop)
-        XCTAssertTrue(placed(stop.frame) && stop.isHittable, "\(title)：等待畫面的先不排按不到")
+        XCTAssertTrue(onCover(stop), "\(title)：等待畫面的先不排不在畫面裡：\(stop.frame)")
         pause()
         shot("\(title)-等待")
+        // 按不按得到：真的按一次，回得到空的這趟
+        tapCover("whole-wait-stop")
+        seeBlank("\(title)：按了先不排")
     }
 
     private func lookDone(_ title: String, _ extra: [String]) {
@@ -456,7 +472,8 @@ final class WholePlanUITests: SceneUITestCase {
         see("whole-fail-title", timeout: 30)
         let retry: XCUIElement = see("whole-fail-retry")
         reachCover(retry)
-        XCTAssertTrue(placed(retry.frame) && retry.isHittable, "\(title)：沒排成那一頁的再試一次按不到")
+        let ready: Bool = waitUntil(timeout: 8) { self.placed(retry.frame) && retry.isHittable }
+        XCTAssertTrue(ready, "\(title)：沒排成那一頁的再試一次按不到")
         pause()
         shot("\(title)-沒排成")
     }

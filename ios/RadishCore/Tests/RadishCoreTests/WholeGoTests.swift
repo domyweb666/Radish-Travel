@@ -33,6 +33,12 @@ private func goBuilt(am: [WholeStop], pm: [WholeStop]) throws -> Trip {
 }
 
 final class WholeGoTests: XCTestCase {
+    /// 只有 UI 測試的假 AI 會放長，平常一定是 120 秒
+    func test排整趟平常等120秒() {
+        XCTAssertEqual(WHOLE_TIMEOUT, 120)
+        XCTAssertEqual(wholeTimeout(), WHOLE_TIMEOUT)
+    }
+
     /* ---------- 排好的時候記下從哪一站過來 ---------- */
 
     func test排好之後每一站記得是從哪一站過來的() throws {

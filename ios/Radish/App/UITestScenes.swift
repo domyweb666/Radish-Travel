@@ -39,6 +39,8 @@
                 UITestAIProtocol.mode = value("-uitest-ai", args) ?? "fail"
                 // 有帶的話，攔下來的請求一律當成排整趟來回（UITestScenes+Whole.swift）
                 UITestAIProtocol.plan = value("-uitest-plan", args)
+                // 一直不回的那一種：等待頁要停得住，不能測到一半就變成沒排成
+                if UITestAIProtocol.plan == "slow" { WHOLE_TIMEOUT_UITEST = 600 }
                 _ = URLProtocol.registerClass(UITestAIProtocol.self)
             }
             guard let name = value("-uitest-scene", args) else { return }

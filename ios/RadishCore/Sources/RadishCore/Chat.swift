@@ -1679,6 +1679,20 @@ let WHOLE_MAX_TOKENS: Int = 12000
 /// 等這麼久沒回就算沒排成（秒）。不自動重試
 let WHOLE_TIMEOUT: Double = 120
 
+#if DEBUG
+    /// UI 測試用：假的 AI 一直不回（-uitest-plan slow）時改等這麼久（秒）。慢的機器點到「先不排」之前就過了 120 秒，頁面會變成沒排成。
+    /// 只有 UITestScenes.prepare 會設；正式版沒有這個變數
+    nonisolated(unsafe) var WHOLE_TIMEOUT_UITEST: Double? = nil
+#endif
+
+/// 這一次排整趟等多久（秒）。正式版一定是 WHOLE_TIMEOUT
+func wholeTimeout() -> Double {
+    #if DEBUG
+        if let longer = WHOLE_TIMEOUT_UITEST { return longer }
+    #endif
+    return WHOLE_TIMEOUT
+}
+
 /// 跟 postJSON 一樣，只是等多久自己給
 private func postJSONTimed(
     _ url: URL, _ headers: [String: String], _ payload: [String: Any], _ timeout: Double
@@ -1750,7 +1764,7 @@ func askAIText(_ prompt: String, _ dest: AIDest) async throws -> String {
             "messages": [["role": "user", "content": prompt]],
         ]
         let got: (body: Data, status: Int?) = try await postJSONTimed(
-            url, claudeHeaders(key, fallback: false), payload, WHOLE_TIMEOUT)
+            url, claudeHeaders(key, fallback: false), payload, wholeTimeout())
         let status: Int = got.status ?? 0
         if !(status >= 200 && status < 300) { throw claudeError(status, got.body) }
         return try wholeTextFromClaude(got.body)
@@ -1760,7 +1774,7 @@ func askAIText(_ prompt: String, _ dest: AIDest) async throws -> String {
     case .bridge:
         guard let url = URL(string: route.url) else { throw AskError.badURL }
         let body: [String: Any] = ["prompt": prompt]
-        let got: (body: Data, status: Int?) = try await postJSONTimed(url, [:], body, WHOLE_TIMEOUT)
+        let got: (body: Data, status: Int?) = try await postJSONTimed(url, [:], body, wholeTimeout())
         if let status = got.status, !(status >= 200 && status < 300) {
             if status == 401 { throw AskError.bridgeAuth }
             throw AskError.http(status)
