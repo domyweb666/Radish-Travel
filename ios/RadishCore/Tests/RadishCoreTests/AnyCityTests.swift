@@ -360,6 +360,23 @@ final class AnyCityTests: XCTestCase {
         XCTAssertNil(homeSpot(d.settings, tripHidingStay(t, d.settings)))
     }
 
+    func test一站頁_沒填住的地方講要填_填了查不到才講距離不明() throws {
+        let d: AppState = try tokyoState()
+        var t: Trip = try XCTUnwrap(d.trip)
+        let day: Int = try XCTUnwrap(allItems(t).first).s.day
+        let first: Found = try XCTUnwrap(dayStops(t, day).first)
+        let unknown: String = "從住的地方過去的距離不明，到時候查地圖"
+        XCTAssertEqual(stopWays(t, d.settings, first).first?.line, "還沒填住的地方，填了才算得出來")
+        XCTAssertEqual(wayUnknownText(t, from: "淺草寺", to: first.it), "從淺草寺過去的距離不明，到時候查地圖")
+        var lost: Stop = first.it
+        lost.lat = nil
+        XCTAssertEqual(wayUnknownText(t, from: nil, to: lost), unknown, "這一站自己沒有位置，填了住處也算不出來")
+        t.stayName = "某飯店"
+        XCTAssertEqual(stopWays(t, d.settings, first).first?.line, unknown)
+        t.staySpot = StaySpot(name: "某飯店", kr: "", lat: 35.6909, lng: 139.7003)
+        XCTAssertEqual(stopWays(t, d.settings, first).first?.line.contains("（估）"), true)
+    }
+
     func test花費不標韓元() throws {
         let d: AppState = try tokyoState()
         var t: Trip = try XCTUnwrap(d.trip)

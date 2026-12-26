@@ -481,7 +481,7 @@ struct TripNextStop: View {
         if at < legs.count, let l = legs[at] {
             return "從\(from)・\(legBrief(l))"
         }
-        return "從\(from)過去的距離不明，到時候查地圖"
+        return wayUnknownText(trip, from: at == 0 ? nil : all[at - 1].it.n, to: next.it)
     }
 
     /// 下一站之後的那一站，點了進一站。左邊小字「之後」，中間站名，下面一行寫哪個時段、訂好了沒

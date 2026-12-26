@@ -28,6 +28,16 @@ private func stopWay(_ from: String, _ l: Leg, home: Bool, late: Bool) -> StopWa
     return StopWay(home: home, line: line, tips: tips, steps: steps)
 }
 
+/// 過來這一段算不出來時寫什麼。from 是上一站的名字，這天第一站是 nil。
+/// 只差沒填住的地方就講要填；填了但查不到位置、這一站自己沒有位置的，還是距離不明
+func wayUnknownText(_ t: Trip, from: String?, to: Stop) -> String {
+    if let from { return "從\(from)過去的距離不明，到時候查地圖" }
+    let named: Bool = !(t.stayName ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    let placed: Bool = to.lat != nil && to.lng != nil
+    if !t.hasPack && t.staySpot == nil && !named && placed { return "還沒填住的地方，填了才算得出來" }
+    return "從住的地方過去的距離不明，到時候查地圖"
+}
+
 /// 這一站的一段或兩段。這一站沒有位置（自己加的、還沒查它在哪）、不在那一天裡，是空的
 func stopWays(_ t: Trip, _ base: Settings, _ found: Found) -> [StopWay] {
     if found.it.lat == nil || found.it.lng == nil { return [] }
@@ -40,7 +50,8 @@ func stopWays(_ t: Trip, _ base: Settings, _ found: Found) -> [StopWay] {
     if at < legs.count, let l = legs[at] {
         out.append(stopWay("從" + from, l, home: false, late: found.s.part == .eve))
     } else {
-        out.append(StopWay(home: false, line: "從\(from)過去的距離不明，到時候查地圖", tips: [], steps: []))
+        let line: String = wayUnknownText(t, from: at == 0 ? nil : all[at - 1].it.n, to: found.it)
+        out.append(StopWay(home: false, line: line, tips: [], steps: []))
     }
     if at == all.count - 1, at + 1 < legs.count, let back = legs[at + 1], back.sub != nil {
         out.append(stopWay("回住的地方", back, home: true, late: true))
