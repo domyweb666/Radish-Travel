@@ -38,7 +38,7 @@ struct StopSwapAskPane: View {
 
     private var detents: Set<PresentationDetent> {
         if typeSize.isAccessibilitySize { return [.large] }
-        return [.fraction(0.84), .large]  // domy-ignore: 跟首爾的換一個（StopSwapPane）一樣高
+        return [.fraction(SWAP_SHEET_FRACTION), .large]
     }
 
     var body: some View {

@@ -367,7 +367,7 @@ private struct StopSwapElsePane: View {
 
     private var detents: Set<PresentationDetent> {
         if typeSize.isAccessibilitySize { return [.large] }
-        return [.fraction(0.84), .large]  // domy-ignore: 跟 StopSwapPane 一樣高，發牌之後半頁不會跳
+        return [.fraction(SWAP_SHEET_FRACTION), .large]
     }
 
     var body: some View {
@@ -459,12 +459,16 @@ private struct StopSwapElsePane: View {
         }
     }
 
-    /// 選中那張牌的說明：全名、離上一站多久、在哪一帶和停留多久
+    /// 選中那張牌的說明：全名、要先訂和花費、離上一站多久、在哪一帶和停留多久
     private func infoCard(_ p: Place) -> some View {
         return Card {
             VStack(alignment: .leading, spacing: T.Space.s1) {
                 DomyText(nameGlued(p.n), .headline)
                     .accessibilityLabel(p.n)
+                if let cost = swapCostLine(p) {
+                    DomyText(sentenceGlued(cost), .subheadline, tone: .strong)
+                        .accessibilityLabel(cost)
+                }
                 if let way = swapFromPrev(trip, store.s.settings, it.id, p) {
                     DomyText(legGlued(way), .subheadline)
                         .accessibilityLabel(way)
@@ -477,16 +481,9 @@ private struct StopSwapElsePane: View {
         .accessibilityIdentifier("stop-swap-info")
     }
 
-    /// 只寫資料裡有的，沒標要先訂的不寫成不用先訂
+    /// 在哪一帶、建議停留。要先訂和花費在 swapCostLine
     private func detail(_ p: Place) -> String {
-        var out: String = "在\(AREA[need: p.a])，建議停留\(suggestedStay(p))（估）。"
-        if p.b == true {
-            out += "要先訂。"
-        }
-        if let fee = p.fee, fee != 0 {
-            out += "花費約 " + money(fee) + "（估）。"
-        }
-        return out
+        return "在\(AREA[need: p.a])，建議停留\(suggestedStay(p))（估）。"
     }
 }
 

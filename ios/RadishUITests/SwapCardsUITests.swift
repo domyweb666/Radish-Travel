@@ -173,6 +173,17 @@ final class SwapCardsUITests: SceneUITestCase {
                 sawLong = true
                 tapId("stop-swap-p13c", inSheet: true)
                 mustPick("stop-swap-p13c", now)
+                pause()
+                // 說明卡整張都在按鈕上面，沒有被切掉；花費寫在離上一站多久的前面
+                let info: XCUIElement = byId("stop-swap-info")
+                XCTAssertLessThanOrEqual(
+                    info.frame.maxY, byId("stop-swap-confirm").frame.minY, "牌名很長時說明卡下緣被切掉了")
+                let told: String = info.label
+                if let cost = told.range(of: "花費約"), let way = told.range(of: "離上一站") {
+                    XCTAssertLessThan(cost.lowerBound, way.lowerBound, "花費要寫在站名下面：\(told)")
+                } else {
+                    XCTFail("說明卡少了花費或離上一站多久：\(told)")
+                }
                 shot("換一個-牌名很長")
             }
         }

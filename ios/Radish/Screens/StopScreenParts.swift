@@ -805,6 +805,19 @@ struct StopUnpullButton: View {
 
 // MARK: - 換一個（半頁）
 
+/// 換一個半頁平常的高度，佔整張的幾成。StopSwapPane、StopSwapElsePane、StopSwapAskPane 用同一個，換內容時半頁不會跳。
+/// 牌名三行、說明卡六行（站名兩行）加按鈕要不用捲就看完
+let SWAP_SHEET_FRACTION: CGFloat = 0.92  // domy-ignore: 402 × 874 的手機上 0.84 差大約 40，量截圖算的
+
+/// 選中那張牌要先知道的事：要不要先訂、花費。放在說明卡的站名下面，大字時才不會落到切口底下。
+/// 只寫資料裡有的：沒標要先訂的不寫成「不用先訂」（那是沒標，不是查過不用）。都沒有是 nil
+func swapCostLine(_ p: Place) -> String? {
+    var parts: [String] = []
+    if p.b == true { parts.append("要先訂") }
+    if let fee = p.fee, fee != 0 { parts.append("花費約 " + money(fee) + "（估）") }
+    return parts.isEmpty ? nil : parts.joined(separator: "・")
+}
+
 /// 發牌時的排法，StopSwapPane 和 StopSwapElsePane（Sheets/StopMenuSheet.swift）共用：牌和說明在上面，放不下就捲；
 /// 按鈕和「換了可以復原」接在下面、不跟著捲，牌名再長、字再大都看得到最下面那一行。放得下時按鈕緊接在說明下面，跟一般的排法一樣。
 /// 外面的 SheetScaffold 要給 scroll: false
@@ -813,6 +826,8 @@ struct SwapHandLayout<Cards: View, Actions: View>: View {
     @ViewBuilder var actions: Actions
     /// 上面那一塊全部攤開多高。捲動區最多這麼高，不會把按鈕推到半頁最底
     @State private var cardsH: CGFloat = 0
+    /// 下面還有沒露出來的。有的話捲動區下緣淡出，不會像卡片到那裡就沒了
+    @State private var hasMore: Bool = false
 
     init(@ViewBuilder cards: () -> Cards, @ViewBuilder actions: () -> Actions) {
         self.cards = cards()
@@ -834,7 +849,20 @@ struct SwapHandLayout<Cards: View, Actions: View>: View {
             // 放不下時捲軸閃一下，看得出可以捲
             .scrollIndicatorsFlash(onAppear: true)
             .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(for: Bool.self) { (g: ScrollGeometry) -> Bool in
+                g.contentSize.height - g.visibleRect.maxY > T.Space.s1
+            } action: { (_: Bool, now: Bool) in
+                hasMore = now
+            }
             .frame(maxHeight: cardsH > 0 ? cardsH : nil)
+            .overlay(alignment: .bottom) {
+                if hasMore {
+                    LinearGradient(colors: [C.canvas.opacity(0), C.canvas], startPoint: .top, endPoint: .bottom)
+                        .frame(height: T.Space.s8)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
             // 捲動區拉到半頁左右的邊，選中那張牌的陰影才不會被切掉
             .padding(.horizontal, -T.Size.screenMargin)
             VStack(spacing: T.Space.s1) {
@@ -872,7 +900,7 @@ struct StopSwapPane: View {
     /// 三張牌（牌名三行）、下面那張卡、兩顆按鈕要不用捲就看完。輔助使用的大字一開就是整張高
     private var detents: Set<PresentationDetent> {
         if typeSize.isAccessibilitySize { return [.large] }
-        return [.fraction(0.84), .large]  // domy-ignore: 規格約 560 高，牌名三行、說明四行加總約 660 高
+        return [.fraction(SWAP_SHEET_FRACTION), .large]
     }
 
     var body: some View {
@@ -981,12 +1009,16 @@ struct StopSwapPane: View {
         }
     }
 
-    /// 選中那張牌的說明：全名（牌面放不下的在這裡看得到）、離上一站多久、哪一帶和停留多久
+    /// 選中那張牌的說明：全名（牌面放不下的在這裡看得到）、要先訂和花費、離上一站多久、哪一帶和停留多久
     private func infoCard(_ p: Place) -> some View {
         return Card {
             VStack(alignment: .leading, spacing: T.Space.s1) {
                 DomyText(nameGlued(p.n), .headline)
                     .accessibilityLabel(p.n)
+                if let cost = swapCostLine(p) {
+                    DomyText(sentenceGlued(cost), .subheadline, tone: .strong)
+                        .accessibilityLabel(cost)
+                }
                 if let near = fromPrev(p) {
                     DomyText(legGlued(near), .subheadline)
                         .accessibilityLabel(near)
@@ -1015,7 +1047,7 @@ struct StopSwapPane: View {
         return "離\(origin)\(by)約 \(way.min) 分鐘（估）"
     }
 
-    /// 哪一帶、建議停留、要不要先訂、花費。只寫資料裡有的：沒標要先訂的不寫成「不用先訂」（那是沒標，不是查過不用）
+    /// 哪一帶、建議停留。要先訂和花費在 swapCostLine
     private func detail(_ p: Place) -> String {
         let name: String = AREA[need: p.a]
         var place: String = name
@@ -1024,14 +1056,7 @@ struct StopSwapPane: View {
             let same: String = name.contains("（") ? "同一帶\(name)" : "同一帶（\(name)）"
             place = p.a == mine ? same : "隔壁的\(name)"
         }
-        var out: String = "\(place)，建議停留\(suggestedStay(p))（估）。"
-        if p.b == true {
-            out += "要先訂。"
-        }
-        if let fee = p.fee, fee != 0 {
-            out += "花費約 " + money(fee) + "（估）。"
-        }
-        return out
+        return "\(place)，建議停留\(suggestedStay(p))（估）。"
     }
 }
 
