@@ -148,6 +148,8 @@ final class TripAllDaysUITests: SceneUITestCase {
         tabsStay(top, "旅途中從今天換到整趟")
         seeAllRows(8)
         XCTAssertTrue(byId("all-day-2").label.contains("今天"), "今天那一列要寫今天：\(byId("all-day-2").label)")
+        let note: String = see("trip-unchecked").label
+        XCTAssertTrue(note.contains("站是 AI 加的") && note.contains("營業時間還沒核對"), "整趟要講有幾站是 AI 加的：\(note)")
         shot("旅途中")
         tapId("all-day-3")
         see("day-head-3")

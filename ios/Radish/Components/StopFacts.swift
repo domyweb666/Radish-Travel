@@ -167,27 +167,6 @@ struct DayShutBanner: View {
     }
 }
 
-/* ---------- 還有幾站沒核對 ---------- */
-
-/// 這趟還沒去的站裡，沒核對的那幾站：沒有資料的、沒查到的。二手資料算核對過，自己加的不算
-func uncheckedStops(_ trip: Trip) -> [Found] {
-    var out: [Found] = []
-    for x in allItems(trip) {
-        if x.it.mine == true || x.it.status == .pulled { continue }
-        let status: FactStatus = factOf(x.it.id)?.status ?? FactStatus.none
-        if status == FactStatus.none { out.append(x) }
-    }
-    return out
-}
-
-/// 這趟最下面那行小字，講的是營業時間（須知另外算，在按天的須知下面）。只有一站就寫出第幾天的哪一站。都核對過就沒有
-func uncheckedLine(_ trip: Trip) -> String? {
-    let list: [Found] = uncheckedStops(trip)
-    if list.isEmpty { return nil }
-    if list.count == 1, let one = list.first { return "第 \(one.s.day) 天「\(one.it.n)」的營業時間還沒核對，要自己查。" }
-    return "這趟有 \(list.count) 站的營業時間還沒核對，要自己查。"
-}
-
 /// 按天的須知下面那行：這幾站的須知核對到哪裡。on 是那一天。都沒有須知就沒有這行。
 /// 沒核對的那幾句自己標了「（未核對）」（NoteRow），這裡只講看到標記要做什麼
 func tipsFooter(_ stops: [Stop], on: String) -> String? {
