@@ -115,9 +115,11 @@ final class TravelCardUITests: SceneUITestCase {
         onStart()
     }
 
-    /// 正式版的預設：不帶 -uitest（也就不帶 -uitest-travel），第一次打開就要跳出來。只看，不往下走
+    /// 正式版的預設：不帶 -uitest（也就不帶 -uitest-travel），第一次打開就要跳出來。只看，不往下走。
+    /// 牌扇一直呼吸、背景一直轉的時候，雲端機器問一次畫面超過 30 秒（別條帶 -uitest 停著，不到 2 秒），
+    /// 所以帶 -uitest-still 只停那些小動作。要不要跳出來（TravelGate）不看這個參數
     func test07正式版預設會跳() {
-        app.launchArguments = ["-uitest-reset"]
+        app.launchArguments = ["-uitest-reset", "-uitest-still"]
         app.launch()
         requireVisible(idQuery("travel-start"), "第一次打開的旅行牌", timeout: 40)
     }

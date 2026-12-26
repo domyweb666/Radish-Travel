@@ -33,10 +33,12 @@ struct TravelCardFlow: View {
         _d = State(initialValue: TarotDirector(picks: picks, startAtCard: startAtCard))
     }
 
-    /// 自動測試時不播一直重複的小動作，不然測試等不到畫面停下來。發牌、合成照演
+    /// 自動測試時不播一直重複的小動作，不然測試等不到畫面停下來。發牌、合成照演。
+    /// 測正式版預設的那一條不能帶 -uitest，改帶 -uitest-still：只停這些小動作，其他都照正式版
     private static var testing: Bool {
         #if DEBUG
-            return ProcessInfo.processInfo.arguments.contains("-uitest")
+            let args: [String] = ProcessInfo.processInfo.arguments
+            return args.contains("-uitest") || args.contains("-uitest-still")
         #else
             return false
         #endif
