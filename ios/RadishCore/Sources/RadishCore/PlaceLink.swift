@@ -555,8 +555,7 @@ func linkBadText(stay: Bool = false, city: CityInfo = SEOUL_CITY) -> String {
 }
 
 private func linkTail(_ stay: Bool, _ city: CityInfo) -> String {
-    if stay && !cityHasPack(city.key) { return "把住宿名稱或地址打進來。" }
-    return stay ? "把住宿名稱或韓文地址打進來。" : "把店名打進來，連結會幫你留著。"
+    return stay ? "把住宿名稱或當地地址打進來。" : "把店名打進來，連結會幫你留著。"
 }
 
 /// 讀完之後要跟使用者講的那句。名字、位置都清楚就是 nil。stay 是在查住宿

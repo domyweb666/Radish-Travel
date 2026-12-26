@@ -214,7 +214,7 @@ struct StartTrip: View {
         return store.s.settings.tuned
     }
 
-    /// 選的城市有沒有整理好的資料。沒有的從空白開始，不問挑地方才用得到的
+    /// 選的城市有沒有整理好的資料（還沒選也是沒有）。沒有的從空白開始，不問挑地方才用得到的
     private var pack: Bool {
         return form.hasPack
     }
@@ -245,8 +245,9 @@ struct StartTrip: View {
     }
 
     /// 沒資料的城市不問想怎麼玩，只有兩步。請 AI 排整趟的每個城市都有第三步
+    /// 還沒選城市先算三步，選了沒資料的才變兩步
     private var stepCount: Int {
-        return (pack || whole) ? 3 : 2
+        return (form.city == nil || pack || whole) ? 3 : 2
     }
 
     /// 現在在第幾步。草稿裡記的超過這個城市的步數（第三步之後換成沒資料的城市）就停在最後一步
@@ -277,6 +278,8 @@ struct StartTrip: View {
     private func note(_ now: Int) -> String {
         switch now {
         case 1:
+            // 叫不到 AI 時，兩題還是三題要看選了哪裡
+            if form.city == nil && !whole { return "先選去哪和日期。開好隨時能改。" }
             return (pack || whole) ? "回答三題，幫你把整趟排好。排完隨時能改。" : "回答兩題就開好。開好隨時能改。"
         case 2:
             return "不確定的先不用改，之後在「\(SETTINGS_NAME)」補。"
@@ -537,14 +540,14 @@ struct StartTrip: View {
 
     /// 選到哪了，連前兩步填的一起放進存檔。這不是行程，所以不留復原
     private func saveCards() {
-        guard let deal = store.startDraft.cards, let start = form.start, let days = form.days,
+        guard let deal = store.startDraft.cards, let city = form.city, let start = form.start, let days = form.days,
             let arrive = form.arrive, let leave = form.leave, let people = form.people
         else { return }
         var draft: TripDraft = TripDraft(
             tweaks: form.cleanTweaks, base: form.base, stayName: form.cleanStayName,
             start: start, days: days, arrive: arrive, leave: leave, people: people,
             kind: form.kind, staySpot: form.cleanStaySpot)
-        draft.setCity(form.city)
+        draft.setCity(city)
         let saved: StartCards = StartCards(
             draft: draft, wish: form.wish, arriveGuess: form.arriveGuess, leaveGuess: form.leaveGuess,
             peopleGuess: form.peopleGuess, deal: deal)
@@ -557,7 +560,8 @@ struct StartTrip: View {
 
     /// app 被關掉再開：上次選到一半的接著選。這次已經開始填了就不蓋掉；出發日過了的不接，清掉
     private func resumeCards() {
-        guard cardsOn, let saved = store.s.startCards else { return }
+        // 不能問 cardsOn：這時還沒選城市，永遠是 false。只有首爾有牌，存著的一定是首爾
+        guard startCardsOn, !whole, let saved = store.s.startCards else { return }
         let now: StartDraft = store.startDraft
         if now.step != 1 || now.cards != nil || now.from != nil || now.expired != nil || now.form != blankForm() {
             return
@@ -571,6 +575,7 @@ struct StartTrip: View {
             return
         }
         var f: TripFormValue = blankForm()
+        f.city = SEOUL_CITY
         f.start = saved.draft.start
         f.days = saved.draft.days
         f.arrive = saved.draft.arrive
@@ -605,7 +610,8 @@ struct StartTrip: View {
             backTo(2)
             return
         }
-        guard let start = form.start, !start.isEmpty,
+        guard let city = form.city,
+            let start = form.start, !start.isEmpty,
             let days = form.days, days != 0,
             let arrive = form.arrive,
             let leave = form.leave,
@@ -616,7 +622,7 @@ struct StartTrip: View {
             return
         }
         if whole {
-            goWhole(start: start, days: days, arrive: arrive, leave: leave, people: picked)
+            goWhole(city: city, start: start, days: days, arrive: arrive, leave: leave, people: picked)
             return
         }
         Haptic.notify(.success)
@@ -684,7 +690,7 @@ struct StartTrip: View {
                 start: start, days: days, arrive: arrive, leave: leave, people: people,
                 kind: filled.kind ?? d.kind, staySpot: filled.cleanStaySpot
             )
-            draft.setCity(filled.city)
+            draft.setCity(city)
             // 以前收起來的旅行裡去過的，這趟往後排；一個都沒有就是第一次來，熱門的先排
             // 放在「下次再來」的先排；選牌留下來的放在畫面上講的那一格
             let want: Set<String> = wantedIds(d, sameTrip: from != nil)
@@ -728,7 +734,9 @@ struct StartTrip: View {
 
     /// 請 AI 排整趟：先開一趟空的（到離時間該在路上的時段已經關好），跟誰去、想要的都記在這趟上，再交給 AI。
     /// 排好是另一步可以復原的動作，按復原回到這趟空的樣子；沒網路、沒排成時這趟就是空的，自己加站照樣能用
-    private func goWhole(start: String, days: Int, arrive: Part, leave: Part, people: Int) {
+    private func goWhole(
+        city: CityInfo, start: String, days: Int, arrive: Part, leave: Part, people: Int
+    ) {
         Haptic.select()
         let filled: TripFormValue = form
         let hasPack: Bool = pack
@@ -743,7 +751,7 @@ struct StartTrip: View {
                 start: start, days: days, arrive: arrive, leave: leave, people: people,
                 kind: d.kind, staySpot: filled.cleanStaySpot
             )
-            draft.setCity(filled.city)
+            draft.setCity(city)
             draft.who = who.who
             draft.kidAge = who.kidAge
             draft.wish = wish

@@ -178,9 +178,9 @@ struct AddSheet: View {
         return locateId == nil
     }
 
-    /// 這趟在哪個城市
+    /// 這趟在哪個城市。沒有這趟就是不知道在哪
     private var city: CityInfo {
-        return store.s.trip?.cityNow ?? SEOUL_CITY
+        return store.s.trip?.cityNow ?? NO_CITY
     }
 
     /// 這個城市有沒有整理好的資料
@@ -221,7 +221,7 @@ struct AddSheet: View {
             DomyTextField(
                 adding ? "想去哪" : "它叫什麼、在哪",
                 text: $name,
-                placeholder: adding ? "打店名，或貼地圖連結" : (pack ? "店名、韓文地址，或貼連結" : "店名、地址，或貼連結"),
+                placeholder: adding ? "打店名，或貼地圖連結" : "店名、當地地址，或貼連結",
                 helper: fieldHelper,
                 error: error,
                 onSubmit: { submitted() }
@@ -246,7 +246,7 @@ struct AddSheet: View {
     }
 
     private var fieldHelper: String? {
-        if !adding { return pack ? "查到了只補位置和韓文，其他不動。" : "查到了只補位置和地址，其他不動。" }
+        if !adding { return "查到了只補位置和地址，其他不動。" }
         if !n.isEmpty || paste.read != nil { return nil }
         return pack ? "Google、Naver、Kakao、Apple 地圖的連結都可以貼。" : "Google、Apple 地圖的連結都可以貼。"
     }
@@ -364,7 +364,7 @@ struct AddSheet: View {
         case .empty:
             if !noKnown { return nil }
             if adding { return "查不到它在哪，先記名字，之後可以補。" }
-            return "查不到它在哪。換個寫法再試，例如貼上\(pack ? "韓文" : "當地的")店名或地址。"
+            return "查不到它在哪。換個寫法再試，例如貼上當地的店名或地址。"
         case .failed:
             let head: String = "現在查不了位置，可能是沒有網路。"
             return head + (adding ? "先記名字，之後可以補。" : "等有網路再試。")
@@ -489,11 +489,11 @@ struct AddSheet: View {
         case .known(let p):
             return "app 裡有資料・\(AREA[need: p.a])"
         case .found(let f):
-            if f.kr.isEmpty { return "位置是 Apple 地圖查的，沒有核對過。\(pack ? "韓文地址" : "地址")沒查到" }
+            if f.kr.isEmpty { return "位置是 Apple 地圖查的，沒有核對過。當地地址沒查到" }
             return "\(f.kr)（Apple 地圖查的，沒有核對過）"
         case .linked(let f):
             let from: String = "位置是你貼的連結給的，沒有核對過"
-            return f.kr.isEmpty ? "\(from)。\(pack ? "韓文地址" : "地址")沒查到" : "\(f.kr)（\(from)）"
+            return f.kr.isEmpty ? "\(from)。當地地址沒查到" : "\(f.kr)（\(from)）"
         case .name:
             return "只記名字，還不知道它在哪。地圖上不會有它，之後可以補"
         }

@@ -129,9 +129,9 @@ struct PasteTripSheet: View {
         #endif
     }
 
-    /// 這趟在哪個城市
+    /// 這趟在哪個城市。沒有這趟就是不知道在哪
     private var city: CityInfo {
-        return store.s.trip?.cityNow ?? SEOUL_CITY
+        return store.s.trip?.cityNow ?? NO_CITY
     }
 
     private func look() {

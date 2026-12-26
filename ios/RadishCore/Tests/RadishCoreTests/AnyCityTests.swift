@@ -134,6 +134,21 @@ final class AnyCityTests: XCTestCase {
         XCTAssertTrue(inCityReach(c, 35, 135), "不知道在哪就不擋")
     }
 
+    /// 還沒有這趟時不拿首爾頂替；舊檔沒寫城市還是首爾
+    func test不知道在哪個城市_不是首爾_也不擋地點() {
+        XCTAssertFalse(cityHasPack(NO_CITY.key))
+        XCTAssertFalse(NO_CITY.isLocated)
+        XCTAssertTrue(placesOf(NO_CITY.key).isEmpty)
+        XCTAssertTrue(inCityReach(NO_CITY, 35.6812, 139.7671))
+        XCTAssertEqual(localNameWord("경복궁", NO_CITY), "名稱")
+        XCTAssertTrue(cityHasPack(nil), "舊檔沒寫城市就是首爾")
+    }
+
+    func test查住宿的提示_首爾也寫當地地址() {
+        XCTAssertTrue(linkBadText(stay: true, city: SEOUL_CITY).contains("當地地址"))
+        XCTAssertFalse(linkBadText(stay: true, city: SEOUL_CITY).contains("韓文"))
+    }
+
     func test離城市多遠才收() throws {
         let c: CityInfo = try tokyo()
         XCTAssertTrue(inCityReach(c, 36.7581, 139.5988), "日光")

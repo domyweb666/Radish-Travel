@@ -67,18 +67,23 @@ final class FirstOpenUITests: SceneUITestCase {
             shot("第一次打開-往下捲\(index)")
         }
 
-        // 沒選日期就按下一步：不走，下面那一條講還沒選什麼，捲回月曆
+        // 什麼都沒選就按下一步：不走，下面那一條講還沒選什麼，捲回第一個沒選的（去哪）
         tapStartBar("start-next")
         let missing: XCUIElement = requireVisible(idQuery("start-missing"), "還沒選那一行")
+        XCTAssertTrue(missing.label.contains("去哪"), missing.label)
         XCTAssertTrue(missing.label.contains("出發日"), missing.label)
         XCTAssertTrue(byId("start-step-1").exists, "日期還沒選，不該走到下一步")
         XCTAssertFalse(isThere("start-step-2"), "日期還沒選，不該走到下一步")
         checkBarAboveTabs()
         settle(1.5)
-        requireVisible(idQuery("trip-range"), "按了下一步之後的月曆")
-        shot("沒選日期按下一步")
+        requireVisible(idQuery("city-other"), "按了下一步之後的去哪那一列")
+        shot("什麼都沒選按下一步")
 
-        // 點「還沒選」那一行：捲回第一個沒選的（月曆）
+        // 城市選好了：只剩日期，點「還沒選」那一行捲回月曆
+        pickSeoul()
+        let dates: XCUIElement = requireVisible(idQuery("start-missing"), "還沒選那一行")
+        XCTAssertFalse(dates.label.contains("去哪"), dates.label)
+        XCTAssertTrue(dates.label.contains("出發日"), dates.label)
         scrollDown()
         requireVisible(idQuery("start-missing"), "還沒選那一行").tap()
         settle(1.5)

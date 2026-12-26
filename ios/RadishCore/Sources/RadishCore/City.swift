@@ -25,6 +25,10 @@ struct CityInfo: Codable, Hashable, Sendable {
 let SEOUL_CITY: CityInfo = CityInfo(
     key: "seoul", name: "首爾", country: "韓國", lat: 37.5665, lng: 126.9780, cc: "KR", zone: "Asia/Seoul")
 
+/// 還沒有這趟、不知道在哪個城市時用的。不能拿首爾頂替。
+/// 沒有座標，查地點不限範圍；代號不是空的，cityHasPack 才會回沒有資料
+let NO_CITY: CityInfo = CityInfo(key: "none", name: "", country: "", lat: 0, lng: 0)
+
 /// 有整理好資料的城市。座標是市中心，地圖上那個城市的蘿蔔放這裡
 let CITY: [String: CityInfo] = ["seoul": SEOUL_CITY]
 
@@ -338,12 +342,10 @@ func localText(_ text: String, _ c: CityInfo) -> Bool {
 
 /// 給司機看的那個名稱前面怎麼標。看不出是當地文字就只寫「名稱」
 func localNameWord(_ text: String, _ c: CityInfo) -> String {
-    if cityHasPack(c.key) { return "韓文名稱" }
     return localText(text, c) ? "當地名稱" : "名稱"
 }
 
 /// 地址前面怎麼標
 func localAddrWord(_ text: String, _ c: CityInfo) -> String {
-    if cityHasPack(c.key) { return "韓文地址" }
     return localText(text, c) ? "當地地址" : "地址"
 }

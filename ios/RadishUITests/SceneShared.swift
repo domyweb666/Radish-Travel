@@ -498,7 +498,25 @@ extension SceneUITestCase {
         }
     }
 
-    /// 開一趟：第一步點出發日（今天往後 from 天）、回來那天（往後 to 天），按下一步；第二步照順序點 picks 那幾格。
+    /// 開一趟第一步選首爾：打開搜尋半頁，點最上面那一列（還沒打字才有）
+    func pickSeoul(file: StaticString = #filePath, line: UInt = #line) {
+        tapId("city-other", file: file, line: line)
+        see("city-search", file: file, line: line)
+        tapId("city-seoul", inSheet: true, file: file, line: line)
+        let closed: Bool = waitUntil(timeout: 10) { !self.isThere("city-search") }
+        XCTAssertTrue(closed, "點了首爾，搜尋的半頁沒有收掉", file: file, line: line)
+        let city: String = see("city-other", file: file, line: line).label
+        XCTAssertTrue(city.contains("首爾"), "選了首爾，去哪那一列沒有換：\(city)", file: file, line: line)
+    }
+
+    /// 城市沒有預選（2026-12-26 起），不選不能下一步。還沒選就選首爾，選過的（例如東京）不動
+    func pickCityIfNone(file: StaticString = #filePath, line: UInt = #line) {
+        if see("city-other", file: file, line: line).label.contains("還沒選") {
+            pickSeoul(file: file, line: line)
+        }
+    }
+
+    /// 開一趟：還沒選城市就先選首爾，第一步點出發日（今天往後 from 天）、回來那天（往後 to 天），按下一步；第二步照順序點 picks 那幾格。
     /// 2026-12-24（介面重新規劃片 6）起開一趟拆成三步：toLast 是 true（預設）就再走到最後一步。
     /// 首爾的最後一步是第三步（選牌），停在第一輪，只是要排出一趟就接著叫 skipCards()；
     /// 東京只有兩步，第二步就是最後一步，下面那顆是 start-go。
@@ -509,6 +527,7 @@ extension SceneUITestCase {
         from: Int, to: Int, picks: [String] = ["arrive-am", "leave-pm", "base-C", "people-2"],
         toLast: Bool = true, tap: ((String) -> Void)? = nil, file: StaticString = #filePath, line: UInt = #line
     ) {
+        pickCityIfNone(file: file, line: line)
         tapDay(dayISO(from), tap: tap, file: file, line: line)
         tapDay(dayISO(to), tap: tap, file: file, line: line)
         startNext(to: 2, file: file, line: line)

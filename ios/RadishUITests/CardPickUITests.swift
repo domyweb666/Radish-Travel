@@ -414,6 +414,7 @@ final class CardPickUITests: SceneUITestCase {
             XCTAssertTrue(see(id).isSelected, "重開之後，第二步的 \(id) 沒有留著")
         }
         startBack(to: 1)
+        XCTAssertTrue(see("city-other").label.contains("首爾"), "重開之後，城市變成沒選：\(byId("city-other").label)")
         XCTAssertTrue(see("trip-range").label.contains("共 5 天"), byId("trip-range").label)
     }
 

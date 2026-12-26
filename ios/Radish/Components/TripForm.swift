@@ -39,8 +39,8 @@ struct TripFormValue: Equatable {
     var peopleGuess: Bool = false
     /// 住的地方查到的位置。沒查到是 nil，照住哪一帶算
     var staySpot: StaySpot?
-    /// 去哪個城市。開一趟才能選，排好之後不能換
-    var city: CityInfo = SEOUL_CITY
+    /// 去哪個城市。開一趟才能選，排好之後不能換。還沒選是 nil，不先當成哪一個
+    var city: CityInfo?
     /// 第一天幾點到是開一趟先幫忙選的（下午），旁邊要寫。自己點過就不是了
     var arriveGuess: Bool = false
     /// 最後一天幾點走是開一趟先幫忙選的（下午）
@@ -87,8 +87,9 @@ func tripPeopleLine(_ n: Int) -> String {
 }
 
 extension TripFormValue {
-    /// 這個城市有沒有整理好的資料
+    /// 這個城市有沒有整理好的資料。還沒選城市就是沒有：不能直接問 cityHasPack(nil)，那是舊檔沒寫城市，會回有
     var hasPack: Bool {
+        guard let city else { return false }
         return cityHasPack(city.key)
     }
 
@@ -141,6 +142,7 @@ func formOf(_ t: Trip) -> TripFormValue {
 /// 去哪、哪幾天那一段還沒選的
 func missingDates(_ v: TripFormValue) -> [String] {
     var out: [String] = []
+    if v.city == nil { out.append("去哪") }
     if (v.start ?? "").isEmpty { out.append("出發日") }
     if (v.days ?? 0) == 0 { out.append("回來那天") }
     return out
@@ -164,6 +166,7 @@ func missingOf(_ v: TripFormValue) -> [String] {
 
 /// 必填欄位在頁面上的代號（.id）。開一趟釘在下面的「還沒填」點了捲到這裡；行程設定也掛著，要捲可以用
 enum FormSpot {
+    static let city: String = "form-city"
     static let range: String = "form-range"
     static let arrive: String = "form-arrive"
     static let leave: String = "form-leave"
@@ -173,6 +176,7 @@ enum FormSpot {
 
 /// 第一個還沒填的必填欄位在哪（FormSpot）。都填了是 nil。順序照開一趟畫面上由上到下
 func missingSpot(_ v: TripFormValue) -> String? {
+    if v.city == nil { return FormSpot.city }
     if (v.start ?? "").isEmpty || (v.days ?? 0) == 0 { return FormSpot.range }
     if v.arrive == nil { return FormSpot.arrive }
     if v.leave == nil { return FormSpot.leave }
@@ -287,7 +291,7 @@ struct TripForm: View {
 
     /// 選城市。住的地方是上一個城市的，一起拿掉；住哪一帶、想怎麼玩先留著，換回首爾還在
     private func pickCity(_ c: CityInfo) {
-        if c.key == value.city.key { return }
+        if c.key == value.city?.key { return }
         Haptic.select()
         stayGone = nil
         stayRenamed = nil
@@ -362,6 +366,7 @@ struct TripForm: View {
         VStack(alignment: .leading, spacing: T.Space.s5) {
             if parts.contains(.dates) {
                 whereField
+                    .id(FormSpot.city)
                 rangeField
                     .id(FormSpot.range)
             }
@@ -417,8 +422,10 @@ struct TripForm: View {
             }
         } else {
             FormField("去哪") {
-                ChipRow {
-                    Chip(value.city.name, selected: true)
+                if let city = value.city {
+                    ChipRow {
+                        Chip(city.name, selected: true)
+                    }
                 }
                 DomyText("要去別的城市，開新的一趟。", .footnote, tone: .secondary)
             }
@@ -633,11 +640,13 @@ struct TripForm: View {
     }
 
     private var nameField: some View {
-        DomyTextField(
+        // 這一格只有行程設定有，城市一定有了；沒有就只講「旅行」
+        let place: String = value.city?.name ?? "旅行"
+        return DomyTextField(
             "幫這趟取個名字（可以不填）",
             text: nameText,
-            placeholder: "例如：跟媽媽的\(value.city.name)",
-            helper: "不填的話就叫「\(value.city.name)幾天」。"
+            placeholder: "例如：跟媽媽的\(place)",
+            helper: "不填的話就叫「\(place)幾天」。"
         )
     }
 

@@ -35,8 +35,9 @@ final class StartStepsUITests: SceneUITestCase {
         seeStartStep(1, timeout: 20)
     }
 
-    /// 第一步點出發日和回來那天：三天後去，共 5 天
+    /// 第一步選首爾（選過就不動）、點出發日和回來那天：三天後去，共 5 天
     private func pickDates(file: StaticString = #filePath, line: UInt = #line) {
+        pickCityIfNone(file: file, line: line)
         tapDay(dayISO(3), file: file, line: line)
         tapDay(dayISO(7), file: file, line: line)
         let picked: Bool = waitUntil(timeout: 5) { self.byId("trip-range").label.contains("共 5 天") }
@@ -65,12 +66,13 @@ final class StartStepsUITests: SceneUITestCase {
         openFirst()
         // 第一步：去哪、哪幾天
         XCTAssertTrue(see("start-title").label.contains("哪幾天"), byId("start-title").label)
-        XCTAssertTrue(see("start-note").label.contains("三題"), byId("start-note").label)
-        XCTAssertTrue(see("city-other").label.contains("首爾"), byId("city-other").label)
+        XCTAssertTrue(see("city-other").label.contains("還沒選"), "城市不該有預選：\(byId("city-other").label)")
         XCTAssertFalse(isThere("start-back"), "第一步沒有返回")
         XCTAssertFalse(isThere("start-go"), "第一步不該有幫我排")
         XCTAssertFalse(isThere("start-missing"), "還沒按下一步，不該先講還沒選什麼")
         pickDates()
+        XCTAssertTrue(see("city-other").label.contains("首爾"), byId("city-other").label)
+        XCTAssertTrue(see("start-note").label.contains("三題"), byId("start-note").label)
         pause()
         shot("第一步-選好日期")
 

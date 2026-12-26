@@ -53,7 +53,7 @@ struct StayPickRow: View {
 
     /// 這趟的城市有沒有整理好的資料。沒有的不分哪一帶
     private var pack: Bool {
-        return cityHasPack(value.city.key)
+        return value.hasPack
     }
 
     private var title: String {
@@ -64,7 +64,7 @@ struct StayPickRow: View {
 
     private var meta: String {
         if value.staySpot != nil { return "會從這裡算每天的頭尾（估）" }
-        if value.cleanStayName != nil { return stayNameNote(value.city, baseName) }
+        if value.cleanStayName != nil { return stayNameNote(pack, baseName) }
         return "訂好住宿的話，打名稱或貼連結"
     }
 
@@ -89,18 +89,21 @@ struct StayPickRow: View {
             }
         }
         .sheet(isPresented: $showing) {
-            StayPickSheet(
-                name: value.cleanStayName ?? "", baseName: baseName, city: value.city,
-                onPick: { (name: String, spot: StaySpot?) in
-                    picked(name, spot)
-                    showing = false
-                },
-                onClose: { showing = false }
-            )
-            .environment(store)
-            .environment(sheets)
-            .environment(nav)
-            .tint(C.accent)
+            // 住宿在選好城市的下一步才問，一定有城市
+            if let city = value.city {
+                StayPickSheet(
+                    name: value.cleanStayName ?? "", baseName: baseName, city: city,
+                    onPick: { (name: String, spot: StaySpot?) in
+                        picked(name, spot)
+                        showing = false
+                    },
+                    onClose: { showing = false }
+                )
+                .environment(store)
+                .environment(sheets)
+                .environment(nav)
+                .tint(C.accent)
+            }
         }
     }
 
@@ -125,8 +128,8 @@ struct StayPickRow: View {
 }
 
 /// 只記名字時講的那句。別的城市不知道在哪就不算頭尾兩段
-private func stayNameNote(_ city: CityInfo, _ baseName: String) -> String {
-    if !cityHasPack(city.key) { return "先記著名字，還不知道它在哪" }
+private func stayNameNote(_ pack: Bool, _ baseName: String) -> String {
+    if !pack { return "先記著名字，還不知道它在哪" }
     return "先記著名字，路線照\(baseName)一帶估"
 }
 
@@ -147,7 +150,7 @@ struct StayPickSheet: View {
     @State private var resolving: String?
 
     init(
-        name: String, baseName: String, city: CityInfo = SEOUL_CITY, onPick: @escaping (String, StaySpot?) -> Void,
+        name: String, baseName: String, city: CityInfo, onPick: @escaping (String, StaySpot?) -> Void,
         onClose: @escaping () -> Void
     ) {
         self.startName = name
@@ -169,7 +172,7 @@ struct StayPickSheet: View {
         let holds: Bool = holdsLink(name)
         return SheetScaffold("查住的地方在哪", onClose: onClose) {
             DomyTextField(
-                "住宿名稱", text: $name, placeholder: pack ? "名稱、韓文地址，或貼連結" : "名稱、地址，或貼連結",
+                "住宿名稱", text: $name, placeholder: "名稱、當地地址，或貼連結",
                 helper: n.isEmpty ? "地圖和訂房網站的連結都可以貼。" : nil, error: error,
                 onSubmit: { submitted() }
             )
@@ -210,7 +213,7 @@ struct StayPickSheet: View {
             ForEach(Array(hits.enumerated()), id: \.element.id) { index, hit in
                 hitRow(index, hit)
             }
-            DomyListRow(meta: stayNameNote(city, baseName), title: "只記名字「\(n)」") {
+            DomyListRow(meta: stayNameNote(pack, baseName), title: "只記名字「\(n)」") {
                 onPick(n, nil)
             }
             .accessibilityIdentifier("stay-name-only")
@@ -233,7 +236,7 @@ struct StayPickSheet: View {
         switch lookup.stage {
         case .idle, .listed: return nil
         case .searching: return "查位置中…"
-        case .empty: return "查不到它在哪。換個寫法再試，例如貼上\(pack ? "韓文" : "當地的")名稱或地址。"
+        case .empty: return "查不到它在哪。換個寫法再試，例如貼上當地名稱或當地地址。"
         case .failed: return "現在查不了位置，可能是沒有網路。先記名字，之後再查它在哪。"
         }
     }

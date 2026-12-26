@@ -478,9 +478,9 @@ struct StopVisitBlock: View {
     }
 }
 
-// MARK: - 韓文名、找路
+// MARK: - 當地名稱、找路
 
-/// 有韓文名：韓文名大字，下面給司機看、用 Naver 找路。沒有韓文名（挑一間、自己加的）就講清楚為什麼沒有，也不出現給司機看。
+/// 有當地名稱：當地名稱大字，下面給司機看、用 Naver 找路。沒有當地名稱（挑一間、自己加的）就講清楚為什麼沒有，也不出現給司機看。
 /// 去過的站、不在這趟裡的地方用這張；還沒去的站當地名稱寫在標題下面，找路兩顆（StopRouteButtons）
 /// 排在今天的放「今天這站」、其他天的接在第一屏「怎麼去」下面
 struct StopPlaceCard: View {
@@ -488,10 +488,9 @@ struct StopPlaceCard: View {
     let it: Stop
     let onDriver: () -> Void
 
-    /// 別的城市看得出是當地文字才寫「當地名稱」
+    /// 看得出是當地文字才寫「當地名稱」。沒有這趟就不知道是哪裡的字，只寫「名稱」
     private var nameWord: String {
-        guard let trip = store.s.trip, !trip.hasPack else { return "韓文名" }
-        return localNameWord(it.kr, trip.cityNow)
+        return localNameWord(it.kr, store.s.trip?.cityNow ?? NO_CITY)
     }
 
     var body: some View {
@@ -541,7 +540,7 @@ struct StopRouteButtons: View {
     let onDriver: () -> Void
 
     var body: some View {
-        let pack: Bool = store.s.trip?.hasPack ?? true
+        let pack: Bool = store.s.trip?.hasPack ?? false
         if it.kr.isEmpty {
             // 有位置、沒查到韓文地址的站（自己加的）：沒有韓文可以給司機看，只留找路，目的地的名稱用站名
             FindRouteButton(it: it, pack: pack, naverId: "stop-naver")
@@ -555,7 +554,7 @@ struct StopRouteButtons: View {
     }
 }
 
-/// 沒有韓文名的站，找路和給司機看用不了。自己加的站給一顆「查它在哪」，開自己加一站那張半頁替它補位置（Sheets 的 .locate）；
+/// 沒有當地名稱的站，找路和給司機看用不了。自己加的站給一顆「查它在哪」，開自己加一站那張半頁替它補位置（Sheets 的 .locate）；
 /// 只排到哪一帶、還沒指定店家的講一句
 struct StopNoPlace: View {
     @Environment(AppStore.self) private var store
@@ -577,27 +576,26 @@ struct StopNoPlace: View {
     }
 }
 
-/// 最下面一列「用別的地圖開」，點了跳選單：複製韓文名、Google 地圖、Apple 地圖。線框 A5 只畫了 Naver，這三個收在這裡
+/// 最下面一列「用別的地圖開」，點了跳選單：複製當地名稱、Google 地圖、Apple 地圖。線框 A5 只畫了 Naver，這三個收在這裡
 struct StopOtherMaps: View {
     @Environment(AppStore.self) private var store
     let it: Stop
     @State private var copied: Bool = false
 
     private var pack: Bool {
-        return store.s.trip?.hasPack ?? true
+        return store.s.trip?.hasPack ?? false
     }
 
-    /// 別的城市看得出是當地文字才寫「當地名稱」
+    /// 看得出是當地文字才寫「當地名稱」。沒有這趟就不知道是哪裡的字，只寫「名稱」
     private var nameWord: String {
-        guard let trip = store.s.trip, !trip.hasPack else { return "韓文名" }
-        return localNameWord(it.kr, trip.cityNow)
+        return localNameWord(it.kr, store.s.trip?.cityNow ?? NO_CITY)
     }
 
     /// 查到韓文地址的站，地址在「給司機看」
     private var footer: String? {
         if !pack { return nil }
         if factOf(it.id)?.addr != nil { return nil }
-        return "這一站只有韓文名稱，沒有門牌地址。"
+        return "這一站只有當地名稱，沒有門牌地址。"
     }
 
     var body: some View {

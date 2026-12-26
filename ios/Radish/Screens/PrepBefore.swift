@@ -29,7 +29,7 @@ struct PrepBefore: View {
 
     /// 這趟的城市有沒有整理好的資料。沒有的不講入境卡、K-ETA、不能帶進韓國的
     private var pack: Bool {
-        return trip?.hasPack ?? true
+        return trip?.hasPack ?? false
     }
 
     /// 檢查表的字跟著哪一天走。跟日期走的那幾條是韓國的，別的城市照原句
@@ -38,7 +38,7 @@ struct PrepBefore: View {
     }
 
     private var list: [CheckItem] {
-        return trip.map { (t: Trip) -> [CheckItem] in checklistOf(t) } ?? CHECKLIST
+        return trip.map { (t: Trip) -> [CheckItem] in checklistOf(t) } ?? CHECKLIST_ANY
     }
 
     /// 這趟下一則還沒到的提醒。照這趟的今天算（假裝第幾天時也是），已經過了的不算；都過了或沒有要提醒的就是 nil，不給開關

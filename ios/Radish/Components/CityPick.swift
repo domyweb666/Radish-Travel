@@ -1,6 +1,6 @@
 // 去哪個城市：開一趟第一步最上面那一列（去哪、現在選的城市、換城市），和點了打開的搜尋半頁。
-// 沒動過就是首爾。查城市在 IO/CitySearch.swift，選到的交給 TripForm 放進表單，按「開一趟」才寫進行程。
-// 2026-12-24（介面重新規劃片 6）：原本是兩顆膠囊（首爾、其他城市），改成一列；要換回首爾，在半頁最上面那一列。
+// 一開始沒有選，沒選不能下一步。查城市在 IO/CitySearch.swift，選到的交給 TripForm 放進表單，按「開一趟」才寫進行程。
+// 2026-12-24（介面重新規劃片 6）：原本是兩顆膠囊（首爾、其他城市），改成一列；首爾在半頁最上面那一列，沒有預選。
 import SwiftUI
 
 /// 沒資料的城市接下來會怎樣。叫得到 AI 是請 AI 排，叫不到才從空白開始（跟 StartTrip 的 whole 同一個條件）
@@ -8,15 +8,29 @@ private func cityBlankNote(_ aiOn: Bool) -> String {
     return aiOn ? "AI 會幫你排，排好隨時能改。" : "會從空白開始，站由你自己加。"
 }
 
-/// 開一趟「去哪」：一列白卡，寫現在選的城市，點了打開搜尋半頁換城市
+/// 開一趟「去哪」：一列白卡，寫現在選的城市（還沒選就寫還沒選），點了打開搜尋半頁
 struct CityChoice: View {
     @Environment(AppStore.self) private var store
-    let city: CityInfo
+    /// 還沒選是 nil
+    let city: CityInfo?
     let onPick: (CityInfo) -> Void
     @State private var open: Bool = false
 
+    /// 選了，而且那裡沒有整理好的資料。還沒選不算（cityHasPack(nil) 是舊檔的意思，會回有）
+    private var noPack: Bool {
+        guard let city else { return false }
+        return !cityHasPack(city.key)
+    }
+
+    private var cityName: String {
+        return city?.name ?? "還沒選"
+    }
+
+    private var actionName: String {
+        return city == nil ? "選城市" : "換城市"
+    }
+
     var body: some View {
-        let pack: Bool = cityHasPack(city.key)
         VStack(alignment: .leading, spacing: T.Space.s2) {
             Button {
                 open = true
@@ -25,12 +39,12 @@ struct CityChoice: View {
             }
             .buttonStyle(PressStyle())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("去哪，\(city.name)")
-            .accessibilityHint("換城市")
+            .accessibilityLabel("去哪，\(cityName)")
+            .accessibilityHint(actionName)
             .accessibilityAddTraits(.isButton)
             // 識別碼沿用原本「其他城市」那一顆：點了一樣是打開搜尋
             .accessibilityIdentifier("city-other")
-            if !pack {
+            if noPack {
                 DomyText("\(NO_PACK_TEXT)，\(cityBlankNote(store.wholeOn))", .footnote, tone: .secondary)
                     .accessibilityIdentifier("city-note")
             }
@@ -53,11 +67,11 @@ struct CityChoice: View {
         HStack(spacing: T.Space.s3) {
             VStack(alignment: .leading, spacing: T.Space.s1) {
                 DomyText("去哪", .caption, tone: .secondary)
-                DomyText(city.name, .headline)
+                DomyText(cityName, .headline, tone: city == nil ? .secondary : .primary)
             }
             .fillLeading()
             // 產品色的字，跟其他點得下去的小字同一個樣子（原本是灰字，看不出能按）
-            DomyText("換城市", .subheadline, tone: .strong, weight: .semibold, lines: 1)
+            DomyText(actionName, .subheadline, tone: .strong, weight: .semibold, lines: 1)
             Chevron()
         }
         .padding(.horizontal, T.Space.s4)
@@ -70,8 +84,8 @@ struct CityChoice: View {
 
 /// 搜尋半頁：最上面是有整理好資料的城市，下面打字查別的，一列一個城市
 private struct CityPickSheet: View {
-    /// 現在選的城市
-    let current: CityInfo
+    /// 現在選的城市。還沒選是 nil，哪一列都不打勾
+    let current: CityInfo?
     /// 叫不叫得到 AI 排整趟，決定別的城市那句怎麼寫
     let aiOn: Bool
     let onPick: (CityInfo) -> Void
@@ -85,6 +99,10 @@ private struct CityPickSheet: View {
         return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    private var onSeoul: Bool {
+        return current?.key == SEOUL_CITY.key
+    }
+
     var body: some View {
         SheetScaffold("去哪個城市", onClose: onClose) {
             DomyTextField(
@@ -94,8 +112,8 @@ private struct CityPickSheet: View {
             if blank {
                 DomySection(footer: "其他城市還沒有整理好的資料，\(cityBlankNote(aiOn))") {
                     DomyListRow(
-                        meta: "資料整理好了，可以幫你排", title: SEOUL_CITY.name,
-                        selected: cityHasPack(current.key), pick: true
+                        meta: "多了休館日和地鐵班表", title: SEOUL_CITY.name,
+                        selected: onSeoul, pick: true
                     ) {
                         onPick(SEOUL_CITY)
                     }

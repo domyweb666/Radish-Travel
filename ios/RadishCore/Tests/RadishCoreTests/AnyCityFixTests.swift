@@ -224,8 +224,10 @@ final class AnyCityFixTests: XCTestCase {
             XCTAssertEqual(localNameWord(x.text, c), x.local ? "當地名稱" : "名稱")
             XCTAssertEqual(localAddrWord(x.text, c), x.local ? "當地地址" : "地址")
         }
-        XCTAssertEqual(localNameWord("경복궁", SEOUL_CITY), "韓文名稱")
-        XCTAssertEqual(localAddrWord("", SEOUL_CITY), "韓文地址")
+        // 首爾跟別的城市同一套字
+        XCTAssertEqual(localNameWord("경복궁", SEOUL_CITY), "當地名稱")
+        XCTAssertEqual(localAddrWord("서울특별시 중구 명동길 14", SEOUL_CITY), "當地地址")
+        XCTAssertEqual(localAddrWord("", SEOUL_CITY), "地址")
     }
 
     /* ---------- 5. 下次再來記住城市 ---------- */

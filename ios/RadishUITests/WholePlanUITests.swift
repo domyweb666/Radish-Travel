@@ -68,6 +68,7 @@ final class WholePlanUITests: SceneUITestCase {
 
     /// 開一趟走到第三步：第二步不改，用先幫忙選的（大字、深色那幾條用，跟 StartStepsUITests 的 walk 同一個走法）
     private func toStepThree(file: StaticString = #filePath, line: UInt = #line) {
+        pickCityIfNone(file: file, line: line)
         tapDay(dayISO(3), file: file, line: line)
         tapDay(dayISO(7), file: file, line: line)
         startNext(to: 2, file: file, line: line)

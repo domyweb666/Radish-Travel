@@ -103,19 +103,40 @@ final class AnyCityUITests: SceneUITestCase {
         }
     }
 
-    /* ---------- 首爾照舊 ---------- */
+    /* ---------- 沒有預選，首爾要自己選 ---------- */
 
-    func test01不碰城市直接開首爾() {
+    func test01沒選城市不能下一步_選首爾照舊排() {
         openScene("start")
         // 2026-12-24 起「去哪」是一整列（識別碼沿用 city-other），上面寫現在選的城市
         let city: String = see("city-other").label
-        XCTAssertTrue(city.contains("首爾"), "沒動過，去哪那一列要寫首爾：\(city)")
-        XCTAssertFalse(isThere("city-note"), "首爾不該說沒有資料")
+        XCTAssertTrue(city.contains("還沒選"), "沒動過，去哪那一列要寫還沒選：\(city)")
+        XCTAssertFalse(city.contains("首爾"), "首爾不該預選：\(city)")
+        XCTAssertFalse(isThere("city-note"), "還沒選城市，不該說沒有資料")
         pause()
-        shot("開一趟-沒動過就是首爾")
-        // 首爾三步：fillStart 走到第三步（選牌），一張都不選，直接排
-        fillStart(from: 3, to: 7)
-        see("start-step-3")
+        shot("開一趟-還沒選城市")
+        // 只選日期不夠：講缺去哪，停在第一步
+        tapDay(dayISO(3))
+        tapDay(dayISO(7))
+        tapStartBar("start-next")
+        let missing: String = see("start-missing").label
+        XCTAssertTrue(missing.contains("去哪"), missing)
+        XCTAssertFalse(missing.contains("出發日"), "日期選好了，不該還說缺：\(missing)")
+        XCTAssertFalse(isThere("start-step-2"), "城市還沒選，不該走到下一步")
+        pause()
+        shot("開一趟-沒選城市按下一步")
+        // 半頁裡首爾那一列也沒有打勾
+        tapId("city-other")
+        see("city-search")
+        XCTAssertFalse(see("city-seoul").isSelected, "還沒選，首爾那一列不該是選著的")
+        tapId("city-seoul", inSheet: true)
+        XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("city-search") }, "點了首爾，搜尋的半頁沒有收掉")
+        XCTAssertTrue(see("city-other").label.contains("首爾"), "去哪那一列要換成首爾")
+        XCTAssertFalse(isThere("city-note"), "首爾不該說沒有資料")
+        let gone: Bool = waitUntil(timeout: 5) { !self.isThere("start-missing") }
+        XCTAssertTrue(gone, "都選好了，還沒選那一行還在")
+        // 首爾三步：走到第三步（選牌），一張都不選，直接排
+        startNext(to: 2)
+        startNext(to: 3)
         skipCards()
         see("planned-card")
         XCTAssertTrue(app.staticTexts.matching(named("首爾 5 天")).firstMatch.exists, "標題不是首爾 5 天")
