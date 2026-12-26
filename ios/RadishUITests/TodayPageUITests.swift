@@ -250,7 +250,7 @@ final class TodayPageUITests: SceneUITestCase {
 
     /// 首爾資料包的站：從今日按這站不去，會先問只這次還是以後不排；選只是這次不想才拿掉，按復原回來
     func test20首爾旅途中_這站不去先問_復原() {
-        openScene("seoul-trip")
+        openScene("seoul-trip", ["-uitest-notice-keep"])
         openTab("today")
         let before: String = see("next-detail").label
         XCTAssertTrue(before.contains("廣藏市場"), "場景的下一站應該是廣藏市場：\(before)")
@@ -279,7 +279,7 @@ final class TodayPageUITests: SceneUITestCase {
 
     /// 拔起來之後下一站卡換成下一站，按復原回來
     func test12旅途中_拔起來_復原() {
-        openScene("trip")
+        openScene("trip", ["-uitest-notice-keep"])
         openTab("today")
         let before: String = see("next-detail").label
         tapId("next-pull")

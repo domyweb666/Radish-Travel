@@ -134,7 +134,7 @@ final class StopQCUITests: SceneUITestCase {
     }
 
     func test02在這裡花的_韓元台幣_刪掉再復原() {
-        openScene("seoul-checked")
+        openScene("seoul-checked", ["-uitest-notice-keep"])
         openPalace()
         // 在這裡花的 2026-12-24（片 7）起在第二層。收起半頁之後也還在第二層
         openStopDetail()
