@@ -269,7 +269,7 @@ final class PassStore {
             if case .userCancelled = e { return nil }
             if case .networkError = e { return .offline }
             if case .notAvailableInStorefront = e { return .noProduct }
-            return .busy
+            return .down
         }
         if let e = error as? Product.PurchaseError {
             if case .purchaseNotAllowed = e { return .notAllowed }
@@ -277,7 +277,7 @@ final class PassStore {
             return .rejected
         }
         if error is URLError { return .offline }
-        return .busy
+        return .down
     }
 
     private func dropIntent(token: String?, tx: String?) {
@@ -368,10 +368,11 @@ final class PassStore {
         if let e = error as? AskError {
             if e == AskError.notServed { return .unsupported }
             if e == AskError.attest || e == AskError.clock { return .verify }
-            return .busy
+            if case .busy = e { return .busy }
+            return .down
         }
         if error is URLError { return .offline }
-        return .busy
+        return .down
     }
 
     /* ---------- 查狀態 ---------- */

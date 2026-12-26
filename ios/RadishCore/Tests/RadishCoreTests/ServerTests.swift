@@ -536,16 +536,21 @@ final class ServerTests: XCTestCase {
         XCTAssertEqual(fail(409, "pass_used", "other_trip"), PassFail.otherTrip)
         XCTAssertEqual(fail(409, "pass_used", "other_phone"), PassFail.otherPhone)
         XCTAssertEqual(fail(401, "attest_failed", ""), PassFail.verify)
-        XCTAssertEqual(fail(503, "not_ready", ""), PassFail.busy)
-        XCTAssertEqual(passFailOf(500, json("")), PassFail.busy)
+        XCTAssertEqual(fail(503, "not_ready", ""), PassFail.down)
+        XCTAssertEqual(passFailOf(500, json("")), PassFail.down, "後端壞掉不能講成太多人在用")
+        XCTAssertEqual(fail(503, "ai_down", ""), PassFail.down)
+        XCTAssertEqual(fail(429, "busy", ""), PassFail.busy)
+        XCTAssertEqual(fail(429, "too_many", ""), PassFail.busy)
+        XCTAssertEqual(passFailOf(429, json("")), PassFail.busy)
         // 東西給了、退款了才結；其他留著下次再綁，付了錢不能拿不到
         XCTAssertTrue(passFailFinishes(.otherTrip))
         XCTAssertTrue(passFailFinishes(.refunded))
-        for f in [PassFail.offline, .busy, .verify, .unsupported, .rejected, .otherPhone, .noTrip] {
+        for f in [PassFail.offline, .busy, .down, .verify, .unsupported, .rejected, .otherPhone, .noTrip] {
             XCTAssertFalse(passFailFinishes(f), f.rawValue)
         }
         XCTAssertTrue(passFailCanRetry(.offline))
         XCTAssertTrue(passFailCanRetry(.busy))
+        XCTAssertTrue(passFailCanRetry(.down))
         XCTAssertFalse(passFailCanRetry(.otherPhone))
         XCTAssertFalse(passFailCanRetry(.refunded))
     }

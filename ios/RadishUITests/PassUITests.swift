@@ -269,6 +269,8 @@ final class PassUITests: SceneUITestCase {
         tapPinned("pass-main")
         let stopped: Bool = waitUntil(timeout: 30) { self.mainTitle() == "再試一次" }
         XCTAssertTrue(stopped, "後端壞掉沒有停下來，主要按鈕是：\(mainTitle())")
+        let line: String = see("pass-line").label
+        XCTAssertTrue(line.contains("現在連不上"), "後端壞掉的原因寫錯了：\(line)")
         // 沒接上測試商店的時候，走到付款會停在「付款中…」和登入框，上面那一條就會紅
         XCTAssertTrue(session.allTransactions().isEmpty, "後端壞掉還是付了款")
         pause()

@@ -860,8 +860,10 @@ func passIntentDone(_ x: inout PassIntents, token: String?, tx: String?) {
 enum PassFail: String, Equatable, Sendable {
     /// 沒連上
     case offline
-    /// 後端忙、出錯、今天送太多次：等一下再試
+    /// 後端說現在太多人在用、送太快、今天送太多次：等一下再試
     case busy
+    /// 後端壞掉、還沒準備好、回了認不得的東西，或 Apple 那邊不明的錯：等一下再試
+    case down
     /// 這支手機驗證沒過
     case verify
     /// 這支手機沒有 App Attest，後端認不得
@@ -892,15 +894,18 @@ func passFailOf(_ status: Int, _ body: Data) -> PassFail {
         return got.reason == "other_phone" ? PassFail.otherPhone : PassFail.otherTrip
     case "not_registered", "attest_failed", "clock":
         return .verify
-    default:
+    case "busy", "too_fast", "too_many", "rate_limited", "ai_busy":
         return .busy
+    default:
+        // 沒有代號也可能是前面那一層擋下來的，看狀態碼
+        return status == 429 || status == 529 ? PassFail.busy : PassFail.down
     }
 }
 
 /// 這個原因再試一次有沒有機會成
 func passFailCanRetry(_ f: PassFail) -> Bool {
     switch f {
-    case .offline, .busy, .verify, .noProduct, .rejected:
+    case .offline, .busy, .down, .verify, .noProduct, .rejected:
         return true
     case .unsupported, .notAllowed, .refunded, .otherTrip, .otherPhone, .noTrip:
         return false
