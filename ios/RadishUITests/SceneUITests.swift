@@ -99,6 +99,7 @@ final class SceneUITests: SceneUITestCase {
         see("me-row-usual")
         XCTAssertFalse(isThere("me-row-achievements"), "成就那一列先不放")
         tapId("me-row-usual")
+        seeText("原本那套還在")
         scrollToSee(idQuery("me-kind-family"), "旅遊類型的親子遊").tap()
         seeText("親子遊那一套")
         pause()

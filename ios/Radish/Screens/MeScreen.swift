@@ -353,7 +353,10 @@ struct MeScreen: View {
     private var kindSection: some View {
         let now: TripKind = store.s.kind
         let tripKind: String? = store.s.trip.flatMap { (t: Trip) -> String? in tripKindNote(now, t) }
-        return DomySection("旅遊類型", footer: tripKind) {
+        // 換一種整頁的值都跟著換，新手會以為設定被洗掉：先講清楚原本那套還在（多米 2026-12-26 定維持四套）
+        let keeps: String = "每一種各記一套。換了之後，原本那套還在，點回來就是原樣。"
+        let note: String = keeps + (tripKind ?? "")
+        return DomySection("旅遊類型", footer: note) {
             ChipRow {
                 ForEach(TripKind.allCases, id: \.self) { (k: TripKind) in
                     Chip(TRIP_KIND[need: k], selected: now == k, onSurface: true) {
