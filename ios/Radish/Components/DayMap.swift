@@ -55,6 +55,7 @@ private let MAP_EM_CAP: CGFloat = 16  // domy-ignore: caption 在 xxLarge 的字
 struct NumDot: View {
     let label: String
     var onMap: Bool = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(_ label: String, onMap: Bool = false) {
         self.label = label
@@ -62,10 +63,13 @@ struct NumDot: View {
     }
 
     var body: some View {
+        // 輔助大字級的字會頂滿底色，上下留空、底跟著放寬。地圖上的字最大到 MAP_TYPE_CAP，不會進這一支
+        let big: Bool = typeSize.isAccessibilitySize
         DomyText(label, .caption, tone: onMap ? .onAccent : .primary, weight: .bold, lines: 1)
             .fixedSize()
             .padding(.horizontal, T.Space.s1 + T.Space.s1 / 2)
-            .frame(minWidth: T.Space.s6, minHeight: T.Space.s6)
+            .padding(.vertical, big ? T.Space.s1 : 0)
+            .frame(minWidth: big ? T.Space.s8 : T.Space.s6, minHeight: T.Space.s6)
             .background(onMap ? C.accent : C.surfaceMuted, in: Capsule())
             .overlay(Capsule().strokeBorder(C.surface, lineWidth: T.Size.hairline * 2))
             .accessibilityHidden(true)
