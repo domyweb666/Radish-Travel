@@ -9,7 +9,7 @@ import SwiftUI
 @MainActor
 func prepStepsNow(_ store: AppStore, _ trip: Trip) -> [PrepStep] {
     guard case .plan? = store.phase else { return [] }
-    if trip.hasPack {
+    if trip.hasPack {  // city-ok: 核對資料只有首爾有，別的城市照樣列要先辦的
         return prepSteps(trip, store.s.checks, store.tripToday, now: store.tripNowDate)
     }
     return prepSteps(

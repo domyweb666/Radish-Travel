@@ -95,7 +95,7 @@ struct ReplanDayRow: View {
         let at: TripNow? = store.dayNow
         var next: AppState = store.s
         let said: String? = replanDay(&next, day, at).map { (text: String) -> String in
-            return dayPhoneSaid(text, pack: before.hasPack)
+            return dayPhoneSaid(text, pack: before.hasPack)  // city-ok: 只換手機排好那句怎麼寫
         }
         guard let trip = next.trip, trip != before else {
             if let said { store.say(said) }

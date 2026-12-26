@@ -29,7 +29,7 @@ struct PrepBefore: View {
 
     /// 這趟的城市有沒有整理好的資料。沒有的不講入境卡、K-ETA、不能帶進韓國的
     private var pack: Bool {
-        return trip?.hasPack ?? false
+        return trip?.hasPack ?? false  // city-ok: 入境卡、K-ETA 這些只有韓國的
     }
 
     /// 檢查表的字跟著哪一天走。跟日期走的那幾條是韓國的，別的城市照原句

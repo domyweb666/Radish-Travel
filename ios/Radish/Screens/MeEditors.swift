@@ -342,7 +342,7 @@ private struct MeAvoidSheet: View {
 
     /// 告知卡只有韓文的，這趟有整理好資料（首爾）才講；沒有這趟、在別的城市都不講
     private var pack: Bool {
-        return store.s.trip?.hasPack ?? false
+        return store.s.trip?.hasPack ?? false  // city-ok: 告知卡只有韓文的，只決定要不要提
     }
 
     private var allergyBlock: some View {

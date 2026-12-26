@@ -16,10 +16,10 @@ struct DriverView: View {
     private let city: CityInfo
 
     private var pack: Bool {
-        return cityHasPack(city.key)
+        return cityHasPack(city.key)  // city-ok: 首爾多一句韓文，別的城市照樣給司機看
     }
 
-    init(name: String, kr: String, addr: String? = nil, city: CityInfo = SEOUL_CITY) {
+    init(name: String, kr: String, addr: String? = nil, city: CityInfo = SEOUL_CITY) {  // city-ok: 沒給城市的只有首爾資料包的地點（StopPreview）
         self.name = name
         self.kr = kr
         self.addr = addr

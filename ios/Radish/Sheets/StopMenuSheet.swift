@@ -190,7 +190,7 @@ struct StopMenuSheet: View {
 
     /// 換一個下面那一行灰字。首爾叫不到 AI 時打開是牌，照牌的寫；沒有記在哪一帶的不寫
     private func swapNote(_ trip: Trip, _ it: Stop) -> String? {
-        if trip.hasPack && store.askOff(trip) != nil { return it.a == nil ? nil : "挑一張這一帶或隔壁的" }
+        if trip.hasPack && store.askOff(trip) != nil { return it.a == nil ? nil : "挑一張這一帶或隔壁的" }  // city-ok: 只換那一行字，換一個每個城市都有
         return "請 AI 找三個附近的"
     }
 
@@ -259,7 +259,7 @@ struct StopSwapSheet: View {
 
     /// 現在要不要發牌
     private func byPhone(_ trip: Trip) -> Bool {
-        if !trip.hasPack { return false }
+        if !trip.hasPack { return false }  // city-ok: 發牌要有資料包，別的城市留在請 AI 那張
         if phone { return true }
         if store.askOff(trip) == nil { return false }
         let run: AskRun = store.askRun(store.swapKey(id))
@@ -273,7 +273,7 @@ struct StopSwapSheet: View {
 
     /// 打開的時候就叫不到 AI。句數用完的不記住：買了通行證要換回請 AI 找
     private func opened(_ trip: Trip) {
-        guard trip.hasPack, let off = store.askOff(trip), off != AskOff.quota else { return }
+        guard trip.hasPack, let off = store.askOff(trip), off != AskOff.quota else { return }  // city-ok: 同上，叫不到 AI 時只有首爾能發牌
         let run: AskRun = store.askRun(store.swapKey(id))
         if case .waiting = run.stage { return }
         if run.ideas.isEmpty { phone = true }
@@ -298,8 +298,8 @@ struct StopSwapSheet: View {
                         // 查地圖的時候半頁可能已經關掉、開了別張，只收自己這一張
                         if sheets.req == SheetReq.stopSwap(id: id) { sheets.close() }
                     },
-                    onPhone: live.trip.hasPack ? { () -> Void in phone = true } : nil,
-                    onOwn: live.trip.hasPack
+                    onPhone: live.trip.hasPack ? { () -> Void in phone = true } : nil,  // city-ok: 多一顆用手機排，請 AI 找每個城市都有
+                    onOwn: live.trip.hasPack  // city-ok: 沒有牌可以發的才附自己加一站
                         ? nil
                         : { () -> Void in
                             sheets.open(.add(day: live.found.s.day, part: live.found.s.part))

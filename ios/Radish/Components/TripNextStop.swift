@@ -196,11 +196,11 @@ struct TripNextStop: View {
                     driver = it
                 }
                 .accessibilityIdentifier("next-driver")
-                FindRouteButton(it: it, pack: trip.hasPack, naverId: "next-naver")
+                FindRouteButton(it: it, pack: trip.hasPack, naverId: "next-naver")  // city-ok: 找路都有，只差開 Naver 還是 Apple 地圖
             }
         } else if it.lat != nil && it.lng != nil {
             // 有位置、沒查到韓文地址的站（自己加的）：沒有韓文可以給司機看，只留找路（整合補的）
-            FindRouteButton(it: it, pack: trip.hasPack, naverId: "next-naver")
+            FindRouteButton(it: it, pack: trip.hasPack, naverId: "next-naver")  // city-ok: 找路都有，只差開 Naver 還是 Apple 地圖
         }
         if let fix {
             fixBlock(next, fix)

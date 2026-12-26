@@ -117,7 +117,7 @@ struct TripSettingsSheet: View {
     /// 照新的重排那一顆能不能放。去過的站會不見的不放；叫得到 AI 是請 AI 重排，叫不到的只有首爾能用手機排
     private func canRegen(_ trip: Trip, visited: Bool) -> Bool {
         if visited { return false }
-        return store.wholeOn ? store.wholeCanRedo : trip.hasPack
+        return store.wholeOn ? store.wholeCanRedo : trip.hasPack  // city-ok: 接了 AI 每個城市都能重排，沒接只有首爾手機排得了
     }
 
     /// 按了照新的重排
@@ -247,7 +247,7 @@ struct TripSettingsSheet: View {
             let after: ReplanSaid = settleReplan(&d, ready.before, ready.next)
             d.settingsDirty = false
             // 沒資料的城市：站都在原位就不說重排了
-            if !ready.before.hasPack && sameSpots(ready.before, ready.next) {
+            if !ready.before.hasPack && sameSpots(ready.before, ready.next) {  // city-ok: 只換提示條那句
                 return "這趟的設定改好了，站都沒有動。" + after.lost
             }
             return "這趟的設定改了，整趟重排了。" + after.kept + after.lost
@@ -366,7 +366,7 @@ struct TripSettingsSheet: View {
     /// 整趟重排留著哪些站，跟 dayHeld（RadishCore/ReplanDay.swift）同一套
     /// 沒資料的城市每一站都是自己挑的，照樣會換位置，不能講成留著
     private func keptWords(_ trip: Trip) -> String {
-        if !trip.hasPack { return "訂好的、名字寫了幾點的、有照片或寫過一句的、鎖住的站" }
+        if !trip.hasPack { return "訂好的、名字寫了幾點的、有照片或寫過一句的、鎖住的站" }  // city-ok: 只換哪些站會留著那句
         return "訂好的、自己挑的、有照片或寫過一句的、鎖住的站"
     }
 

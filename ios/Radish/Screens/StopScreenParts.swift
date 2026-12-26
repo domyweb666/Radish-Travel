@@ -235,7 +235,7 @@ struct StopTodayBlock: View {
             if !it.kr.isEmpty || (it.lat != nil && it.lng != nil) {
                 StopRouteButtons(it: it, onDriver: onDriver)
             }
-            if eats && !allergy.isEmpty && trip.hasPack {
+            if eats && !allergy.isEmpty && trip.hasPack {  // city-ok: 告知卡只有韓文的
                 DomyButton("過敏告知卡", variant: .secondary, size: .compact, fullWidth: true, action: onAllergy)
                     .accessibilityIdentifier("stop-allergy")
             }
@@ -417,7 +417,7 @@ struct StopAllergyEntry: View {
         if eats && !allergy.isEmpty {
             Card {
                 FieldLabel("你有過敏：\(allergy.joined(separator: "、"))")
-                if trip.hasPack {
+                if trip.hasPack {  // city-ok: 告知卡只有韓文的，別的城市寫自己問店員
                     DomyText("這一站我不知道店裡用了哪些食材，沒辦法幫你排除。點餐前把告知卡拿給店員看，自己確認。")
                     DomyButton("打開過敏告知卡", variant: .secondary, size: .compact, action: onOpen)
                         .accessibilityIdentifier("stop-allergy")
@@ -540,7 +540,7 @@ struct StopRouteButtons: View {
     let onDriver: () -> Void
 
     var body: some View {
-        let pack: Bool = store.s.trip?.hasPack ?? false
+        let pack: Bool = store.s.trip?.hasPack ?? false  // city-ok: 找路都有，只差開 Naver 還是 Apple 地圖
         if it.kr.isEmpty {
             // 有位置、沒查到韓文地址的站（自己加的）：沒有韓文可以給司機看，只留找路，目的地的名稱用站名
             FindRouteButton(it: it, pack: pack, naverId: "stop-naver")
@@ -562,8 +562,8 @@ struct StopNoPlace: View {
     let it: Stop
 
     var body: some View {
-        // 沒資料的城市，AI 加的站也可以查
-        if it.mine == true || store.s.trip?.hasPack == false {
+        // AI 加的站也可以查，每個城市都一樣
+        if it.mine == true || it.ai == true || store.s.trip?.hasPack == false {  // city-ok: 只多放給別的城市，沒有擋
             DomyButton("查它在哪", variant: .secondary, size: .compact, fullWidth: true) {
                 sheets.open(.locate(id: it.id))
             }
@@ -583,7 +583,7 @@ struct StopOtherMaps: View {
     @State private var copied: Bool = false
 
     private var pack: Bool {
-        return store.s.trip?.hasPack ?? false
+        return store.s.trip?.hasPack ?? false  // city-ok: 只多一句沒有門牌地址，選單每個城市都有
     }
 
     /// 看得出是當地文字才寫「當地名稱」。沒有這趟就不知道是哪裡的字，只寫「名稱」

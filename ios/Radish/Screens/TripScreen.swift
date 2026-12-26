@@ -139,7 +139,7 @@ struct TripScreen: View {
     /// 剛排好的這趟（出發前、這一版還沒動過，剛排好那張卡還在）第一眼停在整趟（介面重新規劃片 5）。
     /// 沒資料的城市從空白開始，沒有那張卡，照舊看第 1 天
     private func landsOnAll() -> Bool {
-        guard let trip = store.s.trip, trip.hasPack, case .plan? = store.phase else { return false }
+        guard let trip = store.s.trip, trip.hasPack, case .plan? = store.phase else { return false }  // city-ok: 剛排好那張卡只有手機排的才有，手機只排得了首爾
         // AI 排的那一版最上面有自己的幾塊，從第 1 天看起；還沒有站的也沒有剛排好那張卡
         if trip.planNotes != nil || allItems(trip).isEmpty { return false }
         return PlannedSeen.fresh(trip)
@@ -246,7 +246,7 @@ struct TripScreen: View {
             // 沒資料的城市從空白開始，沒有剛排好的那一版；卡自己會看是不是出發前、這一版動過沒
             VStack(alignment: .leading, spacing: T.Space.s3) {
                 // AI 排的那一版最上面有自己的幾塊（WholeNotesBlock），不放這張；還沒有站的也不放
-                if trip.hasPack && trip.planNotes == nil && !allItems(trip).isEmpty {
+                if trip.hasPack && trip.planNotes == nil && !allItems(trip).isEmpty {  // city-ok: 剛排好那張卡只有手機排的才有
                     PlannedCard(trip: trip)
                 }
                 TripAllDays(trip: trip, today: today) { (d: Int) in
@@ -389,7 +389,7 @@ struct TripScreen: View {
         // 這天現在一樣都調整不了（已經回來、過去的天、整天在路上又沒別的可以動）就不放那顆
         let canAdjust: Bool = !dayAdjust(store.s, store.phase, d, canRedo: store.wholeCanRedo).isEmpty
         // 別的城市空白的那天沒有路線可看，不放「地圖」。已經回來、過去的天照樣看得到那天的路線
-        let canMap: Bool = trip.hasPack || !dayStops(trip, d).isEmpty
+        let canMap: Bool = trip.hasPack || !dayStops(trip, d).isEmpty  // city-ok: 首爾沒有站也看得到住的那一帶
         return VStack(alignment: .leading, spacing: T.Space.s3) {
             if canMap || canAdjust {
                 // 放得下就一行：標題在左，「地圖」「調整這天」在右。字級大、日期長到放不下，按鈕換到標題下面
@@ -484,7 +484,7 @@ struct TripScreen: View {
             return "\(dates)・已經回來"
         }
         // 住哪一帶只有首爾有
-        guard trip.hasPack else { return dates }
+        guard trip.hasPack else { return dates }  // city-ok: 住哪一帶只有首爾有分區
         let hotel: HotelPt = HOTEL[need: baseOf(trip, store.s.settings)]
         return "\(dates)・住\(hotel.n)一帶"
     }
@@ -519,7 +519,7 @@ struct TripScreen: View {
         var from: String? = nil
         switch phase {
         case .plan:
-            if trip.hasPack && trip.planNotes == nil && PlannedSeen.fresh(trip) { return 0 }
+            if trip.hasPack && trip.planNotes == nil && PlannedSeen.fresh(trip) { return 0 }  // city-ok: 剛排好那張卡只有手機排的才有
         case .trip(let d):
             from = addDays(trip.start, d - 1)
         case .done:
@@ -544,7 +544,7 @@ struct TripScreen: View {
     /// 天數切換上面的幾條：過了期限要再查的事（各一列能點的，點了到行李箱那一頁），再來是平常的我改過了。整趟和單天都一樣
     @ViewBuilder
     private func banners(_ trip: Trip, _ phase: Phase) -> some View {
-        let late: [String] = phase == Phase.done || !trip.hasPack ? [] : lateCheckLines(trip.start, store.s.checks)
+        let late: [String] = phase == Phase.done || !trip.hasPack ? [] : lateCheckLines(trip.start, store.s.checks)  // city-ok: 要再查一次期限的那幾條是韓國的
         if !late.isEmpty {
             VStack(alignment: .leading, spacing: T.Space.s2) {
                 ForEach(late, id: \.self) { (line: String) in
@@ -566,7 +566,7 @@ struct TripScreen: View {
             ) {
                 clearDirty()
             }
-        } else if dirty && !store.wholeOn && !trip.hasPack {
+        } else if dirty && !store.wholeOn && !trip.hasPack {  // city-ok: 沒接 AI 又沒資料才講原因，接了 AI 每個城市都能重排
             // 手機沒有這個城市的資料，沒接 AI 就重排不了，不放一顆按了沒用的
             Banner("「平常的我」改過了，這趟還是照舊的排。現在沒接 AI，沒辦法照新的重排。", actionTitle: "知道了") {
                 clearDirty()

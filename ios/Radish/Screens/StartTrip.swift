@@ -149,7 +149,7 @@ struct StartTrip: View {
 
     /// 選的城市有沒有整理好的資料（還沒選也是沒有）。叫不到 AI 時，有的手機能排，沒有的從空白開始
     private var pack: Bool {
-        return form.hasPack
+        return form.hasPack  // city-ok: 叫不到 AI 時手機排不排得了，三步每個城市都一樣
     }
 
     /* ---------- 旅行牌 ---------- */
@@ -261,7 +261,7 @@ struct StartTrip: View {
             f.leave = Part.pm
             f.leaveGuess = true
         }
-        if f.hasPack && !f.baseDone {
+        if f.hasPack && !f.baseDone {  // city-ok: 住哪一帶只有首爾有分區
             f.baseDone = true
         }
         if f.people == nil {
@@ -345,7 +345,7 @@ struct StartTrip: View {
         if now.step == 1 && now.from == nil && now.expired == nil && now.form == blankForm() {
             let past: Bool = saved.draft.start < store.today
             var f: TripFormValue = blankForm()
-            f.city = SEOUL_CITY
+            f.city = SEOUL_CITY  // city-ok: 選牌只有首爾有過，舊檔一定是首爾
             f.start = past ? nil : saved.draft.start
             f.days = saved.draft.days
             f.arrive = saved.draft.arrive

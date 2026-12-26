@@ -85,10 +85,10 @@ struct NearbySheet: View {
         let origin: NearbyOrigin = nearbyOrigin(trip, store.s.settings, day)
         let part: Part? = nearbyPart(trip, day, origin, now)
         DomyText(
-            trip.hasPack ? originLine(trip, origin) : nearbyAskOrigin(trip, day, origin), .footnote, tone: .secondary
+            trip.hasPack ? originLine(trip, origin) : nearbyAskOrigin(trip, day, origin), .footnote, tone: .secondary  // city-ok: 只換從哪裡算那一行怎麼寫
         )
         .accessibilityIdentifier("nearby-origin")
-        if trip.hasPack {
+        if trip.hasPack {  // city-ok: 首爾多列手機算的，下面請 AI 找每個城市都有
             phonePicks(trip, origin, part)
         }
         aiBlock(trip, run, key, origin, part)
@@ -136,7 +136,7 @@ struct NearbySheet: View {
                     stage: run.stage, none: NEARBY_ASK_NONE, failed: "AI 沒有回好，這趟沒有動。", prefix: "nearby-ai")
                 AskGoBlock(
                     key: key, trip: trip, title: "請 AI 找三個", again: "都不要，再找三個", has: !ideas.isEmpty,
-                    prefix: "nearby-ai", onOwn: trip.hasPack ? nil : { () -> Void in sheets.open(.add(day: day, part: nil)) }
+                    prefix: "nearby-ai", onOwn: trip.hasPack ? nil : { () -> Void in sheets.open(.add(day: day, part: nil)) }  // city-ok: 沒有手機算的才附自己加一站
                 ) {
                     store.nearbyAsk(day)
                 }

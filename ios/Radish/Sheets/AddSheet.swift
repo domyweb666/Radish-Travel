@@ -59,7 +59,7 @@ final class AddPlaceLookup: NSObject, MKLocalSearchCompleterDelegate {
     /// 現在在查的字。一樣的字不重查
     @ObservationIgnored private var asked: String = ""
     /// 現在只查哪個城市附近
-    @ObservationIgnored private var here: CityInfo = SEOUL_CITY
+    @ObservationIgnored private var here: CityInfo = SEOUL_CITY  // city-ok: 還沒查之前的初值，ask 會換成這趟的城市
 
     override init() {
         super.init()
@@ -70,7 +70,7 @@ final class AddPlaceLookup: NSObject, MKLocalSearchCompleterDelegate {
         completer.regionPriority = .required
     }
 
-    func ask(_ text: String, city: CityInfo = SEOUL_CITY) {
+    func ask(_ text: String, city: CityInfo = SEOUL_CITY) {  // city-ok: 叫的地方有給城市，只有清空時沒給
         let query: String = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if query.isEmpty {
             if asked.isEmpty { return }
@@ -185,7 +185,7 @@ struct AddSheet: View {
 
     /// 這個城市有沒有整理好的資料
     private var pack: Bool {
-        return cityHasPack(city.key)
+        return cityHasPack(city.key)  // city-ok: 只多先找資料包、多寫幾種連結，查地圖每個城市都有
     }
 
     var body: some View {
@@ -717,7 +717,7 @@ struct AddSheet: View {
         }
         stop.link = paste.link
         // 分區是首爾的，別的城市不歸
-        if !trip.hasPack { stop.a = nil }
+        if !trip.hasPack { stop.a = nil }  // city-ok: 分區只有首爾有
         var seeds: [Seed] = store.s.seeds
         let before: Int = seeds.count
         let message: String = keepForLater(&seeds, stop, city: trip.cityNow.key)

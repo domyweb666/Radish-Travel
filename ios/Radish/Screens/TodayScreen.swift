@@ -143,7 +143,7 @@ struct TodayScreen: View {
     /// 這一站排得出來的開賣提醒：還沒開賣、知道哪天開賣才有（Remind.swift 的 openReminder，編號 0 開頭是現在這趟）。
     /// 提醒的開關沒開時也算得出來，開了才真的會通知。沒有整理好資料的城市沒有開賣日，不講提醒
     private func openRemind(_ trip: Trip, _ stop: Stop?, _ now: Date) -> Reminder? {
-        guard let stop, trip.hasPack else { return nil }
+        guard let stop, trip.hasPack else { return nil }  // city-ok: 開賣日只有核對過的資料有
         let tail: String = "-\(stop.id)"
         return remindersOf(remindState(store.s), store.today, now: now).first { (r: Reminder) -> Bool in
             r.id.hasPrefix("0-open-") && r.id.hasSuffix(tail)
@@ -155,8 +155,8 @@ struct TodayScreen: View {
     private func nextCard(_ trip: Trip, _ step: PrepStep, _ now: Date) -> some View {
         let stop: Stop? = bookStop(trip, step)
         // 有日期的那一句是照核對資料算的，旁邊寫核對到哪裡、哪一天；沒有整理好資料的城市不查
-        let fact: PlaceFact? = trip.hasPack ? stop.flatMap { (it: Stop) -> PlaceFact? in factOf(it.id) } : nil
-        let source: String? = (stop != nil && step.on != nil && trip.hasPack) ? factLabel(fact) : nil
+        let fact: PlaceFact? = trip.hasPack ? stop.flatMap { (it: Stop) -> PlaceFact? in factOf(it.id) } : nil  // city-ok: 核對到哪裡只有首爾有資料
+        let source: String? = (stop != nil && step.on != nil && trip.hasPack) ? factLabel(fact) : nil  // city-ok: 核對到哪裡只有首爾有資料
         let remind: Reminder? = openRemind(trip, stop, now)
         return Card(tone: .tint) {
             VStack(alignment: .leading, spacing: T.Space.s1) {
@@ -333,7 +333,7 @@ struct TodayScreen: View {
                             .accessibilityIdentifier("today-home-bag")
                     }
                     // 回程和退稅講的是從韓國回來。按鈕跟點進去的標題、準備那一列同名（2026-12-25 多米定）
-                    if trip.hasPack {
+                    if trip.hasPack {  // city-ok: 回程和退稅講的是韓國
                         DomyButton("看回程和退稅", variant: .secondary, fullWidth: true) {
                             nav.push(.back)
                         }

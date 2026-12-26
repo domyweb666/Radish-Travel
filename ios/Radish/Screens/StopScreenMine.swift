@@ -361,7 +361,7 @@ struct StopSpendBlock: View {
             }
             .accessibilityIdentifier("stop-spend-add")
             // DomyButton 的字左右自帶 s4 內距、整顆有 touch 高：左邊縮回去對齊上面的框，下面縮掉多出來的留白（按得到的範圍不變）
-            DomyButton(trip.hasPack ? "換算和整趟花費" : "整趟花費", variant: .plain, size: .compact) {
+            DomyButton(trip.hasPack ? "換算和整趟花費" : "整趟花費", variant: .plain, size: .compact) {  // city-ok: 換算只有韓元，花費每個城市都能記
                 if let onCost {
                     onCost()
                 } else {

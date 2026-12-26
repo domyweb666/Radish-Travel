@@ -19,7 +19,7 @@ struct CityChoice: View {
     /// 選了，而且那裡沒有整理好的資料。還沒選不算（cityHasPack(nil) 是舊檔的意思，會回有）
     private var noPack: Bool {
         guard let city else { return false }
-        return !cityHasPack(city.key)
+        return !cityHasPack(city.key)  // city-ok: 只決定要不要寫那句「沒有整理好的資料」
     }
 
     private var cityName: String {
@@ -100,7 +100,7 @@ private struct CityPickSheet: View {
     }
 
     private var onSeoul: Bool {
-        return current?.key == SEOUL_CITY.key
+        return current?.key == SEOUL_CITY.key  // city-ok: 首爾那一列打不打勾
     }
 
     var body: some View {
@@ -112,10 +112,10 @@ private struct CityPickSheet: View {
             if blank {
                 DomySection(footer: "其他城市還沒有整理好的資料，\(cityBlankNote(aiOn))") {
                     DomyListRow(
-                        meta: "多了休館日和地鐵班表", title: SEOUL_CITY.name,
+                        meta: "多了休館日和地鐵班表", title: SEOUL_CITY.name,  // city-ok: 首爾多了休館日和班表，放在搜尋最上面，沒有預選
                         selected: onSeoul, pick: true
                     ) {
-                        onPick(SEOUL_CITY)
+                        onPick(SEOUL_CITY)  // city-ok: 點了首爾那一列
                     }
                     .accessibilityIdentifier("city-seoul")
                 }

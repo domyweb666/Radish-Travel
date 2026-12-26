@@ -53,7 +53,7 @@ struct StayPickRow: View {
 
     /// 這趟的城市有沒有整理好的資料。沒有的不分哪一帶
     private var pack: Bool {
-        return value.hasPack
+        return value.hasPack  // city-ok: 首爾多幫忙選最近的那一帶，別的城市只記位置
     }
 
     private var title: String {
@@ -161,7 +161,7 @@ struct StayPickSheet: View {
     }
 
     private var pack: Bool {
-        return cityHasPack(city.key)
+        return cityHasPack(city.key)  // city-ok: 只換說明的字，查住宿每個城市都有
     }
 
     private var n: String {

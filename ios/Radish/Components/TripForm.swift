@@ -87,9 +87,9 @@ func tripPeopleLine(_ n: Int) -> String {
 
 extension TripFormValue {
     /// 這個城市有沒有整理好的資料。還沒選城市就是沒有：不能直接問 cityHasPack(nil)，那是舊檔沒寫城市，會回有
-    var hasPack: Bool {
+    var hasPack: Bool {  // city-ok: 這裡是表單自己的 hasPack
         guard let city else { return false }
-        return cityHasPack(city.key)
+        return cityHasPack(city.key)  // city-ok: 同上，只回有沒有資料
     }
 
     /// TS 的 form.stayName.trim() || undefined
@@ -152,7 +152,7 @@ func missingBasics(_ v: TripFormValue) -> [String] {
     if v.arrive == nil { out.append("第一天幾點到") }
     if v.leave == nil { out.append("最後一天幾點走") }
     // 住哪一帶只有首爾有
-    if v.hasPack && !v.baseDone { out.append("住哪一帶") }
+    if v.hasPack && !v.baseDone { out.append("住哪一帶") }  // city-ok: 住哪一帶只有首爾有分區
     if (v.people ?? 0) == 0 { out.append("幾個人") }
     return out
 }
@@ -178,7 +178,7 @@ func missingSpot(_ v: TripFormValue) -> String? {
     if (v.start ?? "").isEmpty || (v.days ?? 0) == 0 { return FormSpot.range }
     if v.arrive == nil { return FormSpot.arrive }
     if v.leave == nil { return FormSpot.leave }
-    if v.hasPack && !v.baseDone { return FormSpot.base }
+    if v.hasPack && !v.baseDone { return FormSpot.base }  // city-ok: 住哪一帶只有首爾有分區
     if (v.people ?? 0) == 0 { return FormSpot.people }
     return nil
 }
@@ -372,7 +372,7 @@ struct TripForm: View {
                     .id(FormSpot.leave)
             }
             if parts.contains(.stay) {
-                if value.hasPack {
+                if value.hasPack {  // city-ok: 首爾多四個區可以快選，別的城市查住宿
                     baseField
                         .id(FormSpot.base)
                 } else if starting {
@@ -574,7 +574,7 @@ struct TripForm: View {
             DomyTextField(
                 "住宿名稱（可以不填）",
                 text: stayNameText,
-                placeholder: value.hasPack ? "例如：明洞某某飯店" : "例如：某某飯店"
+                placeholder: value.hasPack ? "例如：明洞某某飯店" : "例如：某某飯店"  // city-ok: 只換提示字的例子
             )
             if value.staySpot == nil, let renamed = stayRenamed, renamed == value.stayName {
                 DomyText("名稱改了，之前查到的位置拿掉了。要從新的住處算，點下面的「查它在哪」再查一次。", .footnote, tone: .secondary)

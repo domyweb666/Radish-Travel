@@ -30,7 +30,7 @@ struct StopScreen: View {
         let trip: Trip? = store.s.trip
         let found: Found? = trip.flatMap { (t: Trip) -> Found? in findItem(t, id) }
         // 別的城市那一趟不會查到首爾的地點
-        let place: Place? = found == nil ? placesOf(trip?.city).first(where: { (p: Place) -> Bool in p.id == id }) : nil
+        let place: Place? = found == nil ? placesOf(trip?.city).first(where: { (p: Place) -> Bool in p.id == id }) : nil  // city-ok: 不在這趟裡的地方只查得到資料包的
         Group {
             if let trip, let found {
                 StopPage(id: id, trip: trip, found: found)
@@ -343,7 +343,7 @@ private struct StopPage: View {
                     onPull: { pull() }
                 )
                 // 沒資料的城市沒有告知卡，今天那塊沒有那顆，當天要看的提醒照樣放這裡
-                if !trip.hasPack {
+                if !trip.hasPack {  // city-ok: 告知卡只有韓文的，別的城市放提醒
                     StopAllergyEntry(it: it, trip: trip) {
                         allergy = true
                     }

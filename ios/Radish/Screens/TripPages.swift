@@ -85,7 +85,7 @@ struct NotesScreen: View {
 
     var body: some View {
         Screen("當地須知") {
-            if let trip = store.s.trip, !trip.hasPack {
+            if let trip = store.s.trip, !trip.hasPack {  // city-ok: 在當地、回程的內容是韓國的，別的城市列自己的須知
                 ownNotes(trip)
             } else {
                 packNotes
@@ -245,7 +245,7 @@ struct BackScreen: View {
 
     var body: some View {
         Screen("回程和退稅") {
-            if let trip = store.s.trip, !trip.hasPack {
+            if let trip = store.s.trip, !trip.hasPack {  // city-ok: 退稅講的是韓國，別的城市直說沒有
                 DomyText("\(NO_PACK_TEXT)。", .body, tone: .secondary)
                     .accessibilityIdentifier("back-no-pack")
             } else {
@@ -449,7 +449,7 @@ struct GuideScreen: View {
     /// 「每人約 NT$ 32,000（估）」。沒有整理好資料的城市只算得出吃喝和機票，照實寫只算了什麼
     private func costValue(_ trip: Trip) -> String {
         let total: Double = cost(trip, store.s.settings).total
-        if trip.hasPack {
+        if trip.hasPack {  // city-ok: 只換花費那句，寫清楚只算了什麼
             return "每人約 \(money(total))（估）"
         }
         return trip.flight != 0 ? "吃喝和機票約 \(money(total))（估）" : "吃喝約 \(money(total))（估）"

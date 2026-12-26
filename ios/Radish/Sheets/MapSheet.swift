@@ -166,11 +166,11 @@ struct MapSheet: View {
         let _: Bool = store.subwayReady
         // 哪一帶只有首爾有
         let area: String = hotelPt(store.s.settings, trip).n
-        let home: String = trip.hasPack ? "\(area)（住的地方）" : "住的地方"
+        let home: String = trip.hasPack ? "\(area)（住的地方）" : "住的地方"  // city-ok: 住哪一帶只有首爾有分區，只換字
         let date: String = fmtDay(addDays(trip.start, day - 1))
         let stops: [Stop] = stopsOf(trip)
         let legs: [Leg?] = dayLegs(trip, store.s.settings, day)
-        DomyText(trip.hasPack ? "\(date)・從\(area)出發，回到\(area)" : date, .footnote, tone: .secondary)
+        DomyText(trip.hasPack ? "\(date)・從\(area)出發，回到\(area)" : date, .footnote, tone: .secondary)  // city-ok: 住哪一帶只有首爾有分區，只換字
         if stops.isEmpty {
             DomyText("這天沒有排站。", .body, tone: .secondary)
         } else {
@@ -178,14 +178,14 @@ struct MapSheet: View {
                 noteCard(note)
             }
             DayMap(points: dayMapPoints(trip, store.s.settings, stops), compact: true, city: trip.cityNow)
-            legSection(routeLegs(home, stops, legs), trip.hasPack)
+            legSection(routeLegs(home, stops, legs), trip.hasPack)  // city-ok: 班表只有首爾有，路線每個城市都有
         }
     }
 
     @ViewBuilder
     private func routeFooter(_ trip: Trip) -> some View {
         let _: Bool = store.subwayReady
-        DomyText(routeTotal(dayLegs(trip, store.s.settings, day), pack: trip.hasPack), .subheadline, weight: .semibold, numeric: true)
+        DomyText(routeTotal(dayLegs(trip, store.s.settings, day), pack: trip.hasPack), .subheadline, weight: .semibold, numeric: true)  // city-ok: 班表只有首爾有，合計每個城市都有
             .accessibilityIdentifier("route-total")
         askButton
     }

@@ -49,7 +49,7 @@ func dayAdjust(_ s: AppState, _ phase: Phase?, _ day: Int, canRedo: Bool) -> Day
     out.others = swapDayChoices(trip, day, now)
     out.replan = canReplanDay(trip, day, now)
     // 有去過的站，整趟重排會把去過的紀錄洗掉（reshuffleCurrent 會擋），這一列就不放
-    out.shuffle = trip.hasPack && !tripVisited(trip) && !canRedo
+    out.shuffle = trip.hasPack && !tripVisited(trip) && !canRedo  // city-ok: 手機換一版要有資料包，別的城市用請 AI 重排
     return out
 }
 

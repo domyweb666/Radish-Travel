@@ -23,11 +23,13 @@ struct RainRow: View {
 
     var body: some View {
         if let trip = store.s.trip, store.phase != Phase.done {
-            let plan: [RainPick] = byPhone(trip) || phone ? rainPlan(store.s, day, store.rainNow) : []
+            // 先讀出來：只在半頁的內容裡讀，SwiftUI 不會記得要跟著它重畫，第一次打開會拿到按之前的值
+            let byHand: Bool = phone
+            let plan: [RainPick] = byHand || byPhone(trip) ? rainPlan(store.s, day, store.rainNow) : []
             row(trip, plan)
                 .sheet(isPresented: $asking, onDismiss: { swap() }) {
                     RainSheet(
-                        day: day, trip: trip, phone: phone, plan: plan, none: phoneWhy,
+                        day: day, trip: trip, phone: byHand, plan: plan, none: phoneWhy,
                         onPhone: { phone = true }, close: { asking = false },
                         goPhone: {
                             going = plan
@@ -46,7 +48,7 @@ struct RainRow: View {
 
     /// 首爾現在叫不到 AI。之前找到的還在就留著看；剛剛沒回好的先講清楚，由他自己按「用手機排」
     private func byPhone(_ trip: Trip) -> Bool {
-        if !trip.hasPack || store.askOff(trip) == nil || !store.rainPicks(day).isEmpty { return false }
+        if !trip.hasPack || store.askOff(trip) == nil || !store.rainPicks(day).isEmpty { return false }  // city-ok: 手機規則只有首爾有資料，別的城市請 AI 換
         switch store.askRun(store.rainKey(day)).stage {
         case .waiting, .failed: return false
         case .idle, .consent, .empty, .changed: return true
@@ -234,7 +236,7 @@ private struct RainSheet: View {
                 stage: run.stage, none: RAIN_ASK_NONE, failed: "AI 沒有回好，這一天沒有動。", prefix: "rain-ask")
             AskGoBlock(
                 key: key, trip: trip, title: "請 AI 換成室內的", again: "都不要，再找一次", has: !picks.isEmpty,
-                prefix: "rain-ask", onPhone: trip.hasPack ? onPhone : nil
+                prefix: "rain-ask", onPhone: trip.hasPack ? onPhone : nil  // city-ok: 多一顆用手機排，請 AI 換每個城市都有
             ) {
                 store.rainAsk(day)
             }

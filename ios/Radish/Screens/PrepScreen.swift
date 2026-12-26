@@ -84,7 +84,7 @@ struct PrepLateBanners: View {
     let trip: Trip
 
     var body: some View {
-        ForEach(trip.hasPack ? lateChecks(trip.start, store.s.checks) : [], id: \.id) { (x: LateCheck) in
+        ForEach(trip.hasPack ? lateChecks(trip.start, store.s.checks) : [], id: \.id) { (x: LateCheck) in  // city-ok: 要再查一次期限的那幾條是韓國的
             banner(x)
         }
     }
