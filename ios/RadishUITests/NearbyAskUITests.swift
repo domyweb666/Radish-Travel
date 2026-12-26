@@ -105,6 +105,7 @@ final class NearbyAskUITests: SceneUITestCase {
         XCTAssertTrue(see("nearby-phone").label.contains("沒有問 AI"), byId("nearby-phone").label)
         tapId("nearby-ai-go", inSheet: true)
         bring("nearby-idea-0", inSheet: true)
+        XCTAssertFalse(hasText("東京國立博物館"), "首爾的附近列出東京的地方，假的 AI 認錯城市")
         shot("首爾附近-AI找的")
         XCTAssertTrue(isThere("nearby-pick-0"), "請 AI 找了之後，手機算的不見了")
     }

@@ -6,7 +6,7 @@
 //            第一個能排的時段 add 一個、最後一個能排的時段再 add 一個；另外故意多一個排在別天的 add、一個 remove，app 都要丟掉
 //   rain     在看的那天、訊息裡寫了 [代號] 而且沒鎖住的站，各給一個 replace。東京第一個給的是室內的，最後多一個公園散步的，app 要丟掉
 //   nearby   三個 add，第三個沒有座標；day、part 亂填的（第 1 天上午），app 不能照它排
-// 首爾（欄位裡沒有 city）的候選寫代號，從送來的 candidates 裡挑；最後一個是清單裡沒有的地方。
+// 首爾（city 的名字是首爾，或沒送 city）的候選寫代號，從送來的 candidates 裡挑；最後一個是清單裡沒有的地方。
 // 在看第幾天讀 looking.day，所以 AskJob.look 要給 .day(第幾天)
 #if DEBUG
     import Foundation
@@ -152,7 +152,9 @@
             else { return nil }
             message = input["message"] as? String ?? ""
             self.day = day
-            seoul = trip["city"] == nil
+            // 每個城市都會送 city，首爾也是。看名字，不看有沒有這一欄
+            let city: [String: Any]? = trip["city"] as? [String: Any]
+            seoul = city == nil || city?["name"] as? String == SEOUL_CITY.name
             var parts: [String] = []
             var free: [String] = []
             for slot in trip["slots"] as? [[String: Any]] ?? [] {

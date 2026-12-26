@@ -65,6 +65,8 @@ final class DayAskUITests: SceneUITestCase {
         see("replan-go")
         XCTAssertTrue(isThere("replan-move-p28"), "換時段的要列出來")
         XCTAssertTrue(isThere("replan-gone-p10") && isThere("replan-gone-p29"), "拿掉的要列出來")
+        XCTAssertFalse(hasText("東京國立博物館"), "首爾的行程列出東京的地方，假的 AI 認錯城市")
+        XCTAssertTrue(hasText("測試用的展覽館"), "清單裡沒有的地方沒有列出來")
         shot("重排這一天-首爾-先列出來")
         tapId("replan-cancel", inSheet: true)
         XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("replan-go") }, "按了先不要，那一張沒有收掉")
