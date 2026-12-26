@@ -37,6 +37,7 @@ final class SceneLockUITests: SceneUITestCase {
         tapId("day-replan", inSheet: true)
         // 先列出會換掉哪幾站，按確定才換
         see("replan-go")
+        XCTAssertTrue(see("replan-note").label.contains("沒有問 AI"), "手機排的要寫沒有問 AI")
         XCTAssertFalse(isThere("replan-gone-p10"), "鎖住的站不該列在會換掉的裡面")
         tapId("replan-go", inSheet: true)
         see("notice-undo")
@@ -50,5 +51,33 @@ final class SceneLockUITests: SceneUITestCase {
         see("stop-row-p28")
         see("stop-row-p29")
         XCTAssertTrue(byId("stop-row-p10").label.contains("鎖住"), "復原只退重排那一步，鎖還在")
+    }
+
+    /// 叫得到 AI：鎖住的站一樣不動，也不列在會換掉的裡面
+    func test02鎖住一站_請AI重排這一天() {
+        openScene("lock", ["-uitest-dest", "endpoint", "-uitest-ai", "day", "-uitest-agreed"])
+        showDay(2)
+        tapId("stop-more-p10")
+        see("stop-menu-when")
+        bring("stop-menu-lock", inSheet: true)
+        let toggle: XCUIElement = app.switches["stop-menu-lock"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "改這一站半頁沒看到鎖住的開關")
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertTrue(waitUntil(timeout: 5) { (toggle.value as? String) == "1" }, "點了要打開")
+        closeSheetAndWait()
+
+        openDaySheet(2)
+        tapId("day-replan", inSheet: true)
+        tapId("day-ask-go", inSheet: true)
+        see("replan-go")
+        XCTAssertFalse(isThere("replan-gone-p10"), "鎖住的站不該列在會換掉的裡面")
+        XCTAssertTrue(isThere("replan-gone-p29"), "AI 沒寫到的站要列在拿掉的裡面")
+        shot("鎖住-AI排好了")
+        tapId("replan-go", inSheet: true)
+        see("notice-undo")
+        pause()
+        XCTAssertTrue(bring("stop-row-p10").label.contains("鎖住"), "鎖住的站要留著，鎖也還在")
+        undoFromTitle()
+        see("stop-row-p29")
     }
 }

@@ -531,4 +531,18 @@ final class ReplanDayTests: XCTestCase {
         changed.trip?.people = 3
         XCTAssertFalse(replanStill(changed, ready, now))
     }
+
+    /// 換上誰：新的一版有、原本沒有的，都在那一天
+    func test重排這一天_換上的也列得出來() throws {
+        let start: AppState = state()
+        let old: Trip = try XCTUnwrap(start.trip)
+        for seed in 1...6 {
+            var d: AppState = start
+            _ = replanDay(&d, 3, nil, rnd: seeded(UInt64(seed)))
+            let next: Trip = try XCTUnwrap(d.trip)
+            let fresh: [Found] = replanFresh(old, next)
+            XCTAssertEqual(Set(fresh.map { (x: Found) -> String in x.it.id }), usedIds(next).subtracting(usedIds(old)))
+            XCTAssertTrue(fresh.allSatisfy { (x: Found) -> Bool in x.s.day == 3 })
+        }
+    }
 }

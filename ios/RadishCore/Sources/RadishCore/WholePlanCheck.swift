@@ -103,6 +103,17 @@ private func wholeReach(_ c: CityInfo) -> Double {
     return max(WHOLE_REACH_KM, cityReachKm(c))
 }
 
+/// 資料包的地點那天那個時段不開的原因，有開、沒資料是 nil
+func wholeShut(
+    _ start: String, _ day: Int, _ part: Part, _ id: String, _ closed: ClosedCheck, _ parts: PartCheck
+) -> String? {
+    return closedOnTripDay(start, day, id, closed) ?? closedAtTripPart(start, day, part, id, parts)
+}
+
+func wholeShutText(_ name: String, _ day: Int, _ part: Part, _ why: String) -> String {
+    return "「\(name)」：第 \(day) 天\(PART[need: part])不開（\(why)），沒有排。"
+}
+
 /// AI 排的那一份加原本的這一趟 → 排好的新一趟和註記。old 是原本的（新開的給 blankTrip(draft)）；
 /// base 是平常的我；held 是不能動的站（沒給就是鎖住的和去過的，要跟叫 wholePlanPrompt 時給的一樣）；
 /// now 有給（旅途中）時已經過了的時段整段不動；on 是今天，記在 planAt。
@@ -111,13 +122,14 @@ private func wholeReach(_ c: CityInfo) -> Double {
 /// - 一天超過 2 個主要景點：多的改成小地方，站留著
 /// - 一段超過上限：多的移到同一天還有位子的時段（先看隔壁，順序才不會亂），都滿了就拿掉記在 cut
 /// - 離市中心超過 150 公里：拿掉
+/// - 資料包的地點那天、那個時段不開：拿掉，記在 cut
 /// - 同一個地方排了兩次：留第一次
 /// - 鎖住、去過的站不在原本那一天那一段：回 .redo
 /// - 一站都沒有：回 .fail(.empty)
 /// 這趟的其他東西（花費、清單、代號、問了幾句）都照 old 留著
 func buildWholeTrip(
     _ out: WholePlanOut, _ old: Trip, _ base: Settings, held: Set<String>? = nil, now: TripNow? = nil,
-    on: String = todayISO()
+    on: String = todayISO(), closed: ClosedCheck = closedByFacts, parts: PartCheck = partClosedByFacts
 ) -> WholeBuilt {
     let st: Settings = tripSettings(base, old.tweaks)
     let cap: Int = wholePartMax(st)
@@ -228,6 +240,10 @@ func buildWholeTrip(
             notes.fixed.append("「\(name)」排了兩次，留第一次")
             continue
         }
+        if let p = place, let why = wholeShut(old.start, e.day, e.part, p.id, closed, parts) {
+            notes.cut.append(wholeShutText(p.n, e.day, e.part, why))
+            continue
+        }
         // 資料包的位置是查過的，不用看；AI 給的位置太遠就不收
         if place == nil, city.isLocated, let lat = e.stop.lat, let lng = e.stop.lng {
             let far: Double = linkKm((lat: city.lat, lng: city.lng), (lat: lat, lng: lng))
@@ -283,6 +299,16 @@ func buildWholeTrip(
                     notes.cut.append("「\(it.n)」：第 \(day) 天排太滿，放不下，沒有排。")
                 }
             }
+        }
+    }
+
+    /* 移到別段之後才碰到不開的：拿掉 */
+    for i in frame.indices where open[i] {
+        for it in grid[i] where fresh.contains(it.id) && it.ai != true {
+            guard let why = wholeShut(old.start, frame[i].day, frame[i].part, it.id, closed, parts) else { continue }
+            grid[i].removeAll { (x: Stop) -> Bool in x.id == it.id }
+            fresh.remove(it.id)
+            notes.cut.append(wholeShutText(it.n, frame[i].day, frame[i].part, why))
         }
     }
 

@@ -259,7 +259,7 @@ func dayHeldAI(_ t: Trip, _ day: Int, _ checks: [String: Bool]) -> Set<String> {
 }
 
 /// 這一天可以重排的時段（t.slots 的位置）：不在路上、還沒過
-private func replanOpen(_ t: Trip, _ day: Int, _ now: TripNow?) -> [Int] {
+func replanOpen(_ t: Trip, _ day: Int, _ now: TripNow?) -> [Int] {
     return t.slots.indices.filter { (i: Int) -> Bool in
         let s: Slot = t.slots[i]
         return s.day == day && s.off != true && !slotPast(now, day, s.part)
@@ -467,6 +467,26 @@ struct ReplanReady: Identifiable {
     let gone: [Found]
     /// 換好之後提示條那一句。整趟重排的話是 settleReplan 換的時候才講，這裡是 nil
     let said: String?
+    /// 換上的站，在 next 裡的位置
+    var fresh: [Found] = []
+    /// 留著、換了時段的。手機排的不列
+    var moved: [ReplanMove] = []
+    /// AI 提了、手機沒排的，和為什麼
+    var cut: [String] = []
+}
+
+/// 留在同一天、換了時段的一站
+struct ReplanMove: Identifiable, Hashable, Sendable {
+    let id: String
+    let n: String
+    let from: Part
+    let to: Part
+}
+
+/// next 裡有、old 裡沒有的站，照行程順序
+func replanFresh(_ old: Trip, _ next: Trip) -> [Found] {
+    let had: Set<String> = usedIds(old)
+    return allItems(next).filter { (x: Found) -> Bool in !had.contains(x.it.id) }
 }
 
 /// 重排之後不在這趟裡的站，照行程順序。收進下次再來的不算（那幾站 settleReplan 會講）；
