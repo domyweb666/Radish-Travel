@@ -134,6 +134,30 @@ final class HintsTests: XCTestCase {
         XCTAssertNil(nightHint(t, st, 2, hour: 18, minute: 0, none), "沒有資料就沒有這一行")
     }
 
+    /// 「蠶室、江南回弘大」只有住弘大的看得到。其他幾條大家都用得到，照列
+    func test末班_只列跟住處對得上的() throws {
+        let st: Settings = defaultSettings()
+        let toHongdae: String = "蠶室、江南回弘大"
+        XCTAssertTrue((file.night ?? []).contains { (x: NightLine) -> Bool in x.name == toHongdae }, "資料改名了")
+        func names(_ t: Trip) throws -> [String] {
+            return try XCTUnwrap(nightHint(t, st, 2, hour: 20)).lines.map { (x: NightLine) -> String in x.name }
+        }
+        var t: Trip = try itaewonTrip()
+        XCTAssertEqual(try names(t), ["地鐵", toHongdae, "貓頭鷹公車", "螢火蟲公車"], "住弘大")
+        let rest: [String] = ["地鐵", "貓頭鷹公車", "螢火蟲公車"]
+        t.base = .C
+        XCTAssertEqual(try names(t), rest, "住明洞")
+        t.base = nil
+        XCTAssertEqual(try names(t), rest, "沒填住處")
+        // 查到位置的照位置看，不照選的那一帶
+        t.base = .C
+        t.staySpot = StaySpot(name: "測試旅館", kr: "", lat: 37.5563, lng: 126.9236)
+        XCTAssertTrue(try names(t).contains(toHongdae), "旅館在弘大")
+        t.base = .D
+        t.staySpot = StaySpot(name: "測試旅館", kr: "", lat: 37.5636, lng: 126.985)
+        XCTAssertEqual(try names(t), rest, "旅館在明洞")
+    }
+
     func test末班_今日頁和一站頁同一句() throws {
         let st: Settings = defaultSettings()
         let t: Trip = try itaewonTrip()

@@ -67,6 +67,23 @@ let NIGHT_TEXT: String = "地鐵末班多半在午夜前後，每站不同，回
 private let NIGHT_AIR: String = "機場"
 private let NIGHT_AIR_IN: String = "進市區"
 
+/// 查到位置的住處，離那一帶多近才算住那裡（公里，km() 算的）。跟地鐵走到站的上限一樣
+private let NIGHT_HOME_KM: Double = 2
+
+/// 「蠶室、江南回弘大」這種講回哪一帶的，要跟這趟住的地方對得上才列。名字沒有「回」的是大家都用得到的，照列。
+/// 住處沒填（沒選哪一帶、也沒查到位置）就不知道對不對得上，不列
+private func nightFitsHome(_ x: NightLine, _ t: Trip) -> Bool {
+    guard let cut = x.name.range(of: "回", options: .backwards) else { return true }
+    let to: String = String(x.name[cut.upperBound...])
+    if let spot = t.staySpot {
+        guard let area = HOTEL.values.first(where: { (h: HotelPt) -> Bool in h.n == to }) else { return false }
+        guard let far = km(GeoPt(lat: spot.lat, lng: spot.lng), GeoPt(area)) else { return false }
+        return far <= NIGHT_HOME_KM
+    }
+    guard let base = t.base, let home = HOTEL[base] else { return false }
+    return home.n == to
+}
+
 /// 今日頁的末班：tops 是直接看得到的那幾行，lines 是點開看的全部
 struct NightHint: Hashable, Sendable {
     var tops: [String]
@@ -86,7 +103,9 @@ func nightHint(
     if day < 1 { return nil }
     let now: Int = (late ? hour + 24 : hour) * 60 + minute
     let all: [NightLine] = c.night ?? []
-    var lines: [NightLine] = all.filter { (x: NightLine) -> Bool in !x.name.contains(NIGHT_AIR) }
+    var lines: [NightLine] = all.filter { (x: NightLine) -> Bool in
+        return !x.name.contains(NIGHT_AIR) && nightFitsHome(x, t)
+    }
     let landing: Bool = day == 1 && t.arrive == .eve
     let leaving: Bool = day == t.days && t.leave == .eve
     let out: Bool = dayStops(t, day).contains { (x: Found) -> Bool in x.s.part == .eve }

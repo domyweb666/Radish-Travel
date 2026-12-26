@@ -48,6 +48,7 @@ final class SceneHintsUITests: SceneUITestCase {
         tapId("today-night")
         let row: XCUIElement = anyElements(containing: "末班越早").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8), "半頁打開了，裡面沒有末班那句")
+        XCTAssertFalse(anyElements(containing: "回弘大").firstMatch.exists, "住明洞，不該列回弘大的末班")
         pause()
         shot("晚上怎麼回去")
     }
