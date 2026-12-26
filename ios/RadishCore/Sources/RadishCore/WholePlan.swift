@@ -168,7 +168,7 @@ func wholePlanPrompt(
     lines.append("- 每天哪幾段可以排（am 上午、pm 下午、eve 晚上）：")
     lines.append(contentsOf: wholeDayLines(t, frame, now))
     if let area = wholeHomeArea(trip, st) {
-        lines.append("- 住\(area)一帶。每天第一站和最後一站盡量排得順路。這是大概的位置，回覆裡不要寫座標。")
+        lines.append("- 住\(area)一帶。先想清楚這是城市的哪一帶，不要當成他住在市中心或大車站旁邊。每天從這裡出發、回到這裡：最後一站（通常是晚餐）優先挑這一帶或回來路上的，不要離開了又繞回遠的地方；住處附近值得去的也排進去。使用者指定要去的地方照排，遠的集中在同一天。這是大概的位置，回覆裡不要寫座標。")
     }
     let who: String = whoText(t.who, t.kidAge)
     if !who.isEmpty {

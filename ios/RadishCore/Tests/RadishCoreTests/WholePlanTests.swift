@@ -546,6 +546,7 @@ final class WholePlanTests: XCTestCase {
         XCTAssertFalse(text.contains("33.587"))
         XCTAssertFalse(text.contains("130.421"))
         XCTAssertTrue(text.contains("- 住緯度 33.59、經度 130.42 附近一帶。"), text)
+        XCTAssertTrue(text.contains("每天從這裡出發、回到這裡"), text)
         XCTAssertTrue(text.contains("這趟想要的（使用者自己打的）：住\(STAY_WORD)，從那裡走得到的優先。媽媽不吃牛"), text)
         XCTAssertTrue(text.contains("[s-stay] \(STAY_WORD)（鎖住）"), text)
     }
