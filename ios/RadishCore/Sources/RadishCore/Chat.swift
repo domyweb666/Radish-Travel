@@ -888,6 +888,9 @@ var BRIDGE_URL: String = ""
 
 /// 直接問 Claude 用的模型
 let CLAUDE_MODEL: String = "claude-opus-5-5"
+/// 跟 tools/claude-bridge 的 SYSTEM 同一句。沒有這句，AI 偶爾會在 JSON 前面自言自語，或整段不是 JSON
+let CLAUDE_SYSTEM: String =
+    "You are the backend of a travel planning app. The user message is the full request built by the app itself. Follow it and output exactly the JSON object it asks for, with no other text."
 let CLAUDE_URL: String = "https://api.anthropic.com/v1/messages"
 let CLAUDE_VERSION: String = "2026-10-21"
 /// 被安全檢查擋下來時，由 Anthropic 那邊自動換一個模型再答一次
@@ -1594,6 +1597,7 @@ func askClaude(_ prompt: String, _ key: String, images: [String] = []) async thr
         "max_tokens": 16000,
         "output_config": ["effort": "low"],
         "fallbacks": "default",
+        "system": CLAUDE_SYSTEM,
         "messages": [["role": "user", "content": claudeContent(prompt, images)]],
     ]
     let got: (body: Data, status: Int?) = try await postJSON(url, claudeHeaders(key, fallback: true), payload)
