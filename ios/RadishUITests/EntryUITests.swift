@@ -4,7 +4,7 @@ import XCTest
 ///   這趟每一站右邊的「改」（stop-more-<站代號>，原本是沒有字的「⋯」；Screens/TripScreenParts.swift 的 TripStopRow）
 ///   我的旅行「其他排好的」每一列的「收起來」（trip-archive-<那一趟在其他排好的代號>；Screens/TripsScreen.swift）
 /// 改這一站半頁裡每一列怎麼走在 StopMenuUITests；這趟的設定最下面那一列的收起來在 TripSettingsUITests。
-/// 場景 lock：第 2 天下午明洞逛街（p10）。場景 trips：其他排好的有「跟媽媽的首爾」（還在排）和「不去了的那趟」（已經收起來）
+/// 場景 lock：東京，第 2 天下午澀谷逛街（tk-shibuya）。場景 trips：其他排好的有「跟媽媽的首爾」（還在排）和「不去了的那趟」（已經收起來）
 final class EntryUITests: SceneUITestCase {
     override var shotPrefix: String {
         let last: String = name.components(separatedBy: " ").last ?? name
@@ -33,7 +33,7 @@ final class EntryUITests: SceneUITestCase {
     func test01站列右邊的改_開改這一站() {
         openScene("lock")
         showDay(2)
-        let button: XCUIElement = checkMore("p10")
+        let button: XCUIElement = checkMore("tk-shibuya")
         pause()
         shot("站列右邊的改")
         button.tap()
@@ -48,9 +48,9 @@ final class EntryUITests: SceneUITestCase {
     func test02最大字_改還在_站名沒有被擠掉() {
         openScene("lock", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         showDay(2)
-        let button: XCUIElement = checkMore("p10")
+        let button: XCUIElement = checkMore("tk-shibuya")
         XCTAssertTrue(button.isHittable, "最大字時「改」點不到")
-        let row: CGRect = byId("stop-row-p10").frame
+        let row: CGRect = byId("stop-row-tk-shibuya").frame
         XCTAssertGreaterThanOrEqual(row.width, app.frame.width * 0.5, "最大字時站名那邊被「改」擠到不到半個畫面")
         pause()
         shot("最大字-站列右邊的改")

@@ -38,7 +38,7 @@ final class FeelUITests: SceneUITestCase {
 
     /// 整趟換一版：開第 day 天的調整這天，按最下面那一列（trip-shuffle；2026-12-24 片 3 從剛排好那張卡搬過去）。
     /// 半頁先收掉，約 0.4 秒後清單才翻、提示條才換成這一次的。上一次的提示條可能還在（測試時停 30 秒），
-    /// 只等 notice-undo 出現會等到舊的，所以多停一下
+    /// 只等 notice-undo 出現會等到舊的，所以多停一下。這一列只有首爾有，場景用 seoul-plan
     private func shuffleTrip(_ day: Int, shotName: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
         openDaySheet(day, file: file, line: line)
         tapId("trip-shuffle", inSheet: true, file: file, line: line)
@@ -50,7 +50,7 @@ final class FeelUITests: SceneUITestCase {
     }
 
     func test01換一版標出換了哪幾站_復原就收掉() {
-        openScene("plan")
+        openScene("seoul-plan")
         // 半頁一收掉就截：清單翻到一半的樣子
         shuffleTrip(1, shotName: "換一版-半頁剛收掉")
         see("notice-undo", timeout: 10)
@@ -76,7 +76,7 @@ final class FeelUITests: SceneUITestCase {
 
     /// 連著換兩版：按了半頁就收，所以開兩次各按一次。第二次要接得住，之後「調整這天」還按得到
     func test02連著換兩版() {
-        openScene("plan")
+        openScene("seoul-plan")
         shuffleTrip(1)
         shuffleTrip(1)
         see("notice-undo", timeout: 10)
@@ -106,7 +106,7 @@ final class FeelUITests: SceneUITestCase {
     /* ---------- 4. 有站不開 ---------- */
 
     func test04有站不開的那一塊() {
-        openScene("closed")
+        openScene("seoul-closed")
         tapId("day-tab-2")
         see("day-closed-2")
         pause()
@@ -117,7 +117,7 @@ final class FeelUITests: SceneUITestCase {
     /* ---------- 2. 行李箱 ---------- */
 
     func test05行李箱_打勾就放進去_取消就拿出來() {
-        openScene("book")
+        openScene("seoul-book")
         openGuide("行李箱")
         see("suitcase")
         // 頁標題已經是「行李箱」，箱子上面那行不重複
@@ -137,7 +137,7 @@ final class FeelUITests: SceneUITestCase {
 
     /// 要先訂的都標訂好：標題換一句。其他的還沒做，不說可以出發了
     func test15行李箱_要先訂的都訂好了() {
-        openScene("book-booked")
+        openScene("seoul-book-booked")
         openGuide("行李箱")
         XCTAssertEqual(see("suitcase-title").label, "要先訂的都訂好了")
         pause()
@@ -146,7 +146,7 @@ final class FeelUITests: SceneUITestCase {
 
     /// 全部做完寫可以出發了；取消一項就回到平常的樣子
     func test16行李箱_可以出發了_取消一項就收回() {
-        openScene("book-ready")
+        openScene("seoul-book-ready")
         openGuide("行李箱")
         XCTAssertEqual(see("suitcase-title").label, "可以出發了")
         pause()
@@ -159,7 +159,7 @@ final class FeelUITests: SceneUITestCase {
 
     /// 全部做完，但上面還有一條再查一次：不能同時寫可以出發了
     func test18行李箱_還有站要再查_不寫可以出發了() {
-        openScene("book-recheck")
+        openScene("seoul-book-recheck")
         openGuide("行李箱")
         XCTAssertEqual(see("suitcase-title").label, "清單上的都做完了")
         pause()
@@ -167,7 +167,7 @@ final class FeelUITests: SceneUITestCase {
     }
 
     func test17深色大字_可以出發了() {
-        openScene("book-ready", bigDark)
+        openScene("seoul-book-ready", bigDark)
         openGuide("行李箱")
         bring("suitcase")
         pause()
@@ -185,7 +185,7 @@ final class FeelUITests: SceneUITestCase {
         drag(0.66, 0.3)
         pause()
         shot("今日的小路-往下")
-        tapId("today-path-p10")
+        tapId("today-path-tk-shibuya")
         see("stop-title")
         pause()
         shot("今日的小路-點進那一站")
@@ -255,7 +255,7 @@ final class FeelUITests: SceneUITestCase {
         openScene("trips")
         openTab("me")
         tapId("me-row-world")
-        see("world-radish-seoul")
+        see(TOKYO_RADISH)
         tapId("world-trip-uitest")
         tapId("visited-harvest")
         see("harvest-done", timeout: 10)
@@ -272,7 +272,7 @@ final class FeelUITests: SceneUITestCase {
         openScene("world")
         openTab("me")
         tapId("me-row-world")
-        let radish: XCUIElement = see("world-radish-seoul")
+        let radish: XCUIElement = see(TOKYO_RADISH)
         XCTAssertTrue(radish.label.contains("去過 3 趟"), "VoiceOver 沒有念去過幾趟：\(radish.label)")
         pause(2)
         shot("世界地圖-三趟")
@@ -281,7 +281,7 @@ final class FeelUITests: SceneUITestCase {
     /* ---------- 深色、大字 ---------- */
 
     func test10深色大字_這趟() {
-        openScene("plan", bigDark)
+        openScene("seoul-plan", bigDark)
         // 剛排好那張卡只在整趟那一格（2026-12-24 片 5）
         showAllDays()
         see("planned-card")
@@ -294,7 +294,7 @@ final class FeelUITests: SceneUITestCase {
     }
 
     func test11深色大字_行李箱() {
-        openScene("book", bigDark)
+        openScene("seoul-book", bigDark)
         openGuide("行李箱")
         tapId("book-mark-p6")
         pause()
@@ -306,7 +306,7 @@ final class FeelUITests: SceneUITestCase {
     func test12深色大字_小路() {
         openScene("path", bigDark)
         openTab("today")
-        tapId("today-path-p10")
+        tapId("today-path-tk-shibuya")
         goBack()
         pause()
         shot("深色大字-小路")
@@ -323,7 +323,7 @@ final class FeelUITests: SceneUITestCase {
         gone("harvest-done")
         openTab("me")
         tapId("me-row-world")
-        see("world-radish-seoul")
+        see(TOKYO_RADISH)
         pause(2)
         shot("深色大字-世界地圖")
     }

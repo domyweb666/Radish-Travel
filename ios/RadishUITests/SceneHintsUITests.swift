@@ -5,7 +5,7 @@ import XCTest
 /// 請 AI 換的在 RainAskUITests
 final class SceneHintsUITests: SceneUITestCase {
     func test01下雨換成室內的() {
-        openScene("rain")
+        openScene("seoul-rain")
         tapId("day-tab-2")
         pause()
         see("stop-row-p29")
@@ -37,7 +37,7 @@ final class SceneHintsUITests: SceneUITestCase {
 
     /// 末班那一行點開，半頁第一次打開就要有字（以前內容和打開分兩個 @State，會拿到空的）
     func test02末班點開有內容() {
-        openScene("night", ["-uitest-hour", "20"])
+        openScene("seoul-night", ["-uitest-hour", "20"])
         openTab("today")
         bring("today-night")
         XCTAssertTrue(

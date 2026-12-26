@@ -42,6 +42,14 @@ final class SceneMoveUITests: SceneUITestCase {
         tapId("next-nearby")
         see("nearby-origin")
         pause()
+        shot("附近-東京沒接AI")
+
+        // 手機算的那一串只有首爾有，往下捲用首爾看
+        openScene("seoul-trip")
+        openTab("today")
+        tapId("next-nearby")
+        see("nearby-origin")
+        pause()
         shot("附近")
         for index in 1...2 {
             drag(0.75, 0.3)
@@ -139,15 +147,15 @@ final class SceneMoveUITests: SceneUITestCase {
 
     /* ---------- 移站的格子寫站名（2026-12-25 新手走查） ---------- */
 
-    /// 場景 day-adjust 第 2 天：上午景福宮、下午首爾林（p25）、晚上弘大的夜晚（p21）。
-    /// 一站的格子念站名；把首爾林移到上午，再從弘大的夜晚打開，那一格兩站都念得到
+    /// 場景 day-adjust 第 2 天：上午淺草寺、下午上野公園（tk-ueno）、晚上新宿黃金街（tk-golden）。
+    /// 一站的格子念站名；把上野公園移到上午，再從新宿黃金街打開，那一格兩站都念得到
     func test42移站的格子寫站名() {
         openScene("day-adjust")
         showDay(2)
-        tapId("stop-row-p25")
+        tapId("stop-row-tk-ueno")
         openMove()
         let one: String = see("move-2-am").label
-        XCTAssertTrue(one.contains("景福宮"), "格子沒有寫那格是哪一站：\(one)")
+        XCTAssertTrue(one.contains("淺草寺"), "格子沒有寫那格是哪一站：\(one)")
         XCTAssertTrue(byId("move-2-pm").label.contains("現在在這"), byId("move-2-pm").label)
         shot("移站-格子寫站名")
         pickCell("move-2-am")
@@ -156,10 +164,10 @@ final class SceneMoveUITests: SceneUITestCase {
         XCTAssertTrue(closed, "按了移過去，半頁沒有收掉")
         pause()
         goBack()
-        tapId("stop-row-p21")
+        tapId("stop-row-tk-golden")
         openMove()
         let two: String = see("move-2-am").label
-        XCTAssertTrue(two.contains("景福宮") && two.contains("首爾林"), "兩站的格子要兩站都念到：\(two)")
+        XCTAssertTrue(two.contains("淺草寺") && two.contains("上野公園"), "兩站的格子要兩站都念到：\(two)")
         XCTAssertTrue(two.contains("共 2 站"), "兩站的格子沒有講共幾站：\(two)")
         XCTAssertTrue(byId("move-2-pm").label.contains("空著"), byId("move-2-pm").label)
         shot("移站-格子寫站名-兩站")
@@ -168,7 +176,7 @@ final class SceneMoveUITests: SceneUITestCase {
     /* ---------- 移站碰到休館、時段不開 ---------- */
 
     func test32移到休館那天() {
-        openScene("closed")
+        openScene("seoul-closed")
         tapId("day-tab-2")
         pause()
         tapId("stop-row-p0")
@@ -182,7 +190,7 @@ final class SceneMoveUITests: SceneUITestCase {
     }
 
     func test35這個時段不開() {
-        openScene("part")
+        openScene("seoul-part")
         tapId("day-tab-2")
         pause()
         let rowText: String = bring("stop-row-p30c").label
@@ -205,7 +213,7 @@ final class SceneMoveUITests: SceneUITestCase {
 
     func test40輔助大字的移站() {
         openScene(
-            "part", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"])
+            "seoul-part", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"])
         tapId("day-tab-2")
         pause()
         tapId("stop-row-p30c")
@@ -232,7 +240,7 @@ final class SceneMoveUITests: SceneUITestCase {
     /* ---------- 附近：不開的、在路上的不能按 ---------- */
 
     func test38附近不開的不能按與看那站() {
-        openScene("nearby-shut")
+        openScene("seoul-nearby-shut")
         openTab("today")
         tapId("next-nearby")
         see("nearby-origin")
@@ -256,7 +264,7 @@ final class SceneMoveUITests: SceneUITestCase {
     }
 
     func test41整天在路上的附近() {
-        openScene("nearby-road")
+        openScene("seoul-nearby-road")
         openTab("today")
         see("next-nearby")
         pause()

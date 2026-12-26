@@ -60,7 +60,7 @@ final class DayAskUITests: SceneUITestCase {
 
     /// 先不要什麼都不變，再按要重新問；確定才換，一次復原
     func test02首爾_先不要_再確定_復原() {
-        openAsk("lock", ["-uitest-dest", "endpoint", "-uitest-ai", "day", "-uitest-agreed"])
+        openAsk("seoul-lock", ["-uitest-dest", "endpoint", "-uitest-ai", "day", "-uitest-agreed"])
         tapId("day-ask-go", inSheet: true)
         see("replan-go")
         XCTAssertTrue(isThere("replan-move-p28"), "換時段的要列出來")
@@ -91,7 +91,7 @@ final class DayAskUITests: SceneUITestCase {
         see("day-ask-none")
         shot("重排這一天-沒找到")
 
-        openAsk("lock", ["-uitest-dest", "endpoint", "-uitest-ai", "fail", "-uitest-agreed"])
+        openAsk("seoul-lock", ["-uitest-dest", "endpoint", "-uitest-ai", "fail", "-uitest-agreed"])
         tapId("day-ask-go", inSheet: true)
         see("day-ask-failed")
         XCTAssertTrue(byId("day-ask-go").label.contains("再試一次"), byId("day-ask-go").label)

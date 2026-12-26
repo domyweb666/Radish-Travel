@@ -8,7 +8,8 @@ final class SceneStartUITests: SceneUITestCase {
     /* ---------- 剛排好、回來後 ---------- */
 
     func test05剛排好那張卡() {
-        openScene("plan")
+        // 剛排好那張卡、整趟換一版只有手機排的才有，用首爾看
+        openScene("seoul-plan")
         see("day-head-1")
         XCTAssertFalse(isThere("planned-card"), "看一天的時候不放剛排好那張卡")
         showAllDays()
@@ -28,8 +29,8 @@ final class SceneStartUITests: SceneUITestCase {
         see("planned-card")
         shot("剛排好那張卡-換一版")
 
-        // 場景 book 有還沒標訂好的站：卡上多一行和「去看」，去的是準備的行李箱那一頁
-        openScene("book")
+        // 場景 seoul-book 有還沒標訂好的站：卡上多一行和「去看」，去的是準備的行李箱那一頁
+        openScene("seoul-book")
         showAllDays()
         let book: String = see("planned-book-line").label
         XCTAssertTrue(book.contains("站要先訂"), book)

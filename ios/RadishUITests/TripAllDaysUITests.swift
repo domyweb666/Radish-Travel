@@ -3,7 +3,7 @@ import XCTest
 /// 整趟一覽、一天一頁瘦身（介面重新規劃片 5，2026-12-24）。
 /// app 在 Screens/TripScreen.swift、TripScreenParts.swift（TripDayTabs、TripAllDays）、Components/TripCards.swift（剛排好那張卡）。
 /// 點天數換天、旅途中打開就是今天、排太滿和休館的那幾天在 SceneTripUITests；開一趟三步的欄位在 StartStepsUITests。
-/// 進法（showAllDays、showDay、openDayMap、undoFromTitle）在 SceneShared.swift；場景 day-adjust 在 App/UITestScenes+Trip.swift
+/// 進法（showAllDays、showDay、openDayMap、undoFromTitle）在 SceneShared.swift；場景 seoul-day-adjust 在 App/UITestScenes+Trip.swift
 final class TripAllDaysUITests: SceneUITestCase {
     override var shotPrefix: String {
         let last: String = name.components(separatedBy: " ").last ?? name
@@ -90,7 +90,7 @@ final class TripAllDaysUITests: SceneUITestCase {
 
     /// 要先訂的：卡上一行、一天一列各有小膠囊，兩邊的數字要對得起來；去看是準備的行李箱那一頁
     func test02要先訂的站_去看() {
-        openScene("book")
+        openScene("seoul-book")
         showAllDays()
         let card: Int = bookCount(see("planned-book-line").label)
         XCTAssertGreaterThan(card, 0, byId("planned-book-line").label)
@@ -111,7 +111,7 @@ final class TripAllDaysUITests: SceneUITestCase {
 
     /// 動過之後剛排好那張卡就收掉，復原回到剛排好的樣子又出現；標題那一排有得復原才多一顆
     func test03動過就收掉那張卡_標題旁的復原() {
-        openScene("day-adjust")
+        openScene("seoul-day-adjust")
         XCTAssertFalse(isThere("trip-undo"), "還沒動過，不該有復原")
         besideTitle("open-settings")
         // 卡要先出現過一次，app 才記得住這一版的樣子
@@ -148,7 +148,6 @@ final class TripAllDaysUITests: SceneUITestCase {
         tabsStay(top, "旅途中從今天換到整趟")
         seeAllRows(8)
         XCTAssertTrue(byId("all-day-2").label.contains("今天"), "今天那一列要寫今天：\(byId("all-day-2").label)")
-        XCTAssertFalse(isThere("planned-card"), "出發之後不該有剛排好那張卡")
         shot("旅途中")
         // 天數那一排被狀態列蓋到一半時點某一天：要捲回看得到的地方，不能停在蓋住的位置
         drag(0.56, 0.5)
@@ -162,6 +161,14 @@ final class TripAllDaysUITests: SceneUITestCase {
         showDay(8)
         XCTAssertTrue(byId("day-tab-8").isSelected, "點了第 8 天，天數沒有標到")
         shot("旅途中-第8天")
+
+        // 剛排好那張卡東京本來就沒有，用首爾看出發之後收掉了沒
+        openScene("seoul-trip")
+        pause(2)
+        showAllDays()
+        seeAllRows(8)
+        XCTAssertFalse(isThere("planned-card"), "出發之後不該有剛排好那張卡")
+        shot("旅途中-首爾")
     }
 
     /* ---------- 一天一頁 ---------- */
@@ -195,12 +202,18 @@ final class TripAllDaysUITests: SceneUITestCase {
         closeSheetAndWait()
         showAllDays()
         seeAllRows(5)
+        shot("回來後")
+
+        // 剛排好那張卡、要先訂，東京本來就沒有，用首爾看回來後收掉了沒
+        openScene("seoul-done")
+        showAllDays()
+        seeAllRows(5)
         XCTAssertFalse(isThere("planned-card"), "回來後不該有剛排好那張卡")
         // 來不及訂了，不再提
         for d in 1...5 {
             XCTAssertEqual(bookCount(byId("all-day-\(d)").label), 0, byId("all-day-\(d)").label)
         }
-        shot("回來後")
+        shot("回來後-首爾")
     }
 
     /// 東京第 2 天有站，第 1、3 天空著：空的那天沒有路線可看，整趟照實寫沒有排站
@@ -221,7 +234,7 @@ final class TripAllDaysUITests: SceneUITestCase {
 
     /// 「N 站要先訂」在天數下面；整趟和單天來回換，天數那一排完全不動。在頁頂、捲到頂兩種都量
     func test09要先訂那一條在天數下面_換天天數不動() {
-        openScene("book-trip")
+        openScene("seoul-book-trip")
         let note: XCUIElement = see("trip-unbooked")
         XCTAssertTrue(note.label.contains("站要先訂"), note.label)
         XCTAssertGreaterThanOrEqual(note.frame.minY, byId("day-tab-all").frame.maxY, "要先訂那一條要在天數下面")
@@ -251,7 +264,7 @@ final class TripAllDaysUITests: SceneUITestCase {
     /* ---------- 大字 ---------- */
 
     func test08深色大字() {
-        openScene("book", bigDark)
+        openScene("seoul-book", bigDark)
         showAllDays()
         bring("planned-card")
         pause()

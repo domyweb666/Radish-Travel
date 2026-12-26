@@ -69,9 +69,9 @@ final class TripSettingsUITests: SceneUITestCase {
     func test01每一列開自己那一段() {
         openScene("plan")
         openTripSettings()
-        waitRow("set-row-look", "首爾 5 天", "沒取名字，要寫首爾幾天")
+        waitRow("set-row-look", "東京 5 天", "沒取名字，要寫東京幾天")
         waitRow("set-row-ends", "中午前到、下午走", "幾點到、幾點走那一列沒有寫現在的")
-        waitRow("set-row-stay", "明洞一帶", "沒填住宿名稱，要寫住哪一帶")
+        waitRow("set-row-stay", "還沒填", "沒填住宿名稱，要寫還沒填")
         waitRow("set-row-people", "兩個人", "幾個人那一列沒有寫兩個人")
         waitRow("set-row-style", "跟平常一樣", "沒選調整，要寫跟平常一樣")
         // inside 是那一段才有的；outside 是別段的，不該一起出來
@@ -83,15 +83,15 @@ final class TripSettingsUITests: SceneUITestCase {
             ),
             (
                 id: "set-row-ends", title: "幾點到、幾點走", inside: ["arrive-am", "leave-pm"],
-                outside: ["trip-range", "base-C", "people-2", "tweak-easy"]
+                outside: ["trip-range", "stay-pick", "people-2", "tweak-easy"]
             ),
             (
-                id: "set-row-stay", title: "住的地方", inside: ["base-C", "stay-pick"],
+                id: "set-row-stay", title: "住的地方", inside: ["stay-pick"],
                 outside: ["trip-range", "arrive-am", "people-2", "tweak-easy"]
             ),
             (
                 id: "set-row-people", title: "幾個人", inside: ["people-2", "people-4"],
-                outside: ["trip-range", "arrive-am", "base-C", "tweak-easy"]
+                outside: ["trip-range", "arrive-am", "stay-pick", "tweak-easy"]
             ),
             (id: "set-row-style", title: "想怎麼玩", inside: ["tweak-easy"], outside: ["trip-range", "people-2"]),
         ]
@@ -151,11 +151,27 @@ final class TripSettingsUITests: SceneUITestCase {
         waitRow("set-row-ends", "中午前到、下午走", "復原之後沒有回到下午走")
     }
 
-    /// 住的地方自己一列：改住哪一帶照樣給「這趟不動」和「照新的重排」兩顆，存了能復原
+    /// 住的地方自己一列：改住哪一帶照樣給「這趟不動」和「照新的重排」兩顆，存了能復原。
+    /// 住哪一帶只有首爾有。test01 用東京，那幾格只出現在住的地方這一段，在這裡查
     func test14改住哪一帶再復原() {
-        openScene("plan")
+        openScene("seoul-plan")
         openTripSettings()
+        waitRow("set-row-look", "首爾 5 天", "沒取名字，要寫首爾幾天")
+        waitRow("set-row-stay", "明洞一帶", "沒填住宿名稱，要寫住哪一帶")
+        for (row, inside) in [("set-row-ends", "arrive-am"), ("set-row-people", "people-2")] {
+            tapId(row)
+            see(inside)
+            XCTAssertFalse(isThere("base-C"), "\(row) 那一段不該有住哪一帶")
+            closeSheetAndWait()
+        }
         tapId("set-row-stay")
+        see("base-C")
+        see("stay-pick")
+        for id in ["trip-range", "arrive-am", "people-2", "tweak-easy"] {
+            XCTAssertFalse(isThere(id), "住的地方那一段不該有 \(id)")
+        }
+        pause()
+        shot("首爾-住的地方")
         tapId("base-D", inSheet: true)
         see("settings-choice")
         see("settings-save-regen")
@@ -168,9 +184,9 @@ final class TripSettingsUITests: SceneUITestCase {
         waitRow("set-row-stay", "明洞一帶", "復原之後沒有回到明洞")
     }
 
-    /// 改了這趟有什麼不一樣：給兩顆，存起來這趟不動、或照新的重排
+    /// 改了這趟有什麼不一樣：給兩顆，存起來這趟不動、或照新的重排。沒接 AI 時只有首爾有第二顆（東京在 test08）
     func test03想怎麼玩_只存起來() {
-        openScene("plan")
+        openScene("seoul-plan")
         openTripSettings()
         tapId("set-row-style")
         tapId("tweak-easy", inSheet: true)
@@ -187,9 +203,10 @@ final class TripSettingsUITests: SceneUITestCase {
         waitRow("set-row-style", "跟平常一樣", "復原之後，選的還在")
     }
 
-    /// 五天改成三天：先列出會換掉哪幾站。按先不要，改的還在表單上、行程沒動；按確定才存，一步復原
+    /// 五天改成三天：先列出會換掉哪幾站。按先不要，改的還在表單上、行程沒動；按確定才存，一步復原。
+    /// 用首爾看：東京放不下的會放進下次再來，不會列出來
     func test16改天數_先列出會換掉的站() {
-        openScene("plan")
+        openScene("seoul-plan")
         openTripSettings()
         tapId("set-row-dates")
         see("settings-save")
@@ -238,7 +255,7 @@ final class TripSettingsUITests: SceneUITestCase {
         seeTitle("Kimchi")
         shot("標題換了")
         undoFromTitle()
-        seeTitle("首爾 5 天")
+        seeTitle("東京 5 天")
     }
 
     /* ---------- 傳出去、貼進來、換一趟 ---------- */
@@ -295,7 +312,7 @@ final class TripSettingsUITests: SceneUITestCase {
         see("day-tab-5")
         let back: Bool = waitUntil(timeout: 8) { !self.isThere("start-bar") }
         XCTAssertTrue(back, "復原了，還停在開一趟")
-        seeTitle("首爾 5 天")
+        seeTitle("東京 5 天")
         shot("復原")
     }
 
@@ -338,7 +355,7 @@ final class TripSettingsUITests: SceneUITestCase {
         tapId("start-return")
         see("open-settings")
         see("day-tab-5")
-        seeTitle("首爾 5 天")
+        seeTitle("東京 5 天")
     }
 
     /* ---------- 東京、回來後 ---------- */
@@ -455,5 +472,16 @@ final class TripSettingsUITests: SceneUITestCase {
             shot("深色大字-\(id)-最下面")
             closeSheetAndWait()
         }
+        // 住哪一帶那幾格只有首爾有，大字也要看一次
+        openScene("seoul-plan", bigDark)
+        openTripSettings()
+        tapId("set-row-stay")
+        see("base-C")
+        pause()
+        shot("深色大字-首爾-住的地方")
+        bring("settings-save", inSheet: true)
+        pause()
+        shot("深色大字-首爾-住的地方-最下面")
+        closeSheetAndWait()
     }
 }

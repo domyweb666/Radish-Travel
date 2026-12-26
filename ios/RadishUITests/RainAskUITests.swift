@@ -2,7 +2,7 @@ import XCTest
 
 /// 下雨請 AI 換成室內的（2026-12-26，Components/RainRow.swift、RadishCore/RainAsk.swift）。
 /// 假的 AI 在 App/UITestScenes+AskOnce.swift 的 rainOps。沒接 AI、手機自己排的在 SceneHintsUITests test01。
-/// 場景 rain：首爾第 2 天上午石村湖（p29）、下午首爾林（p25）、晚上弘大的夜晚（p21）。
+/// 場景 seoul-rain：首爾第 2 天上午石村湖（p29）、下午首爾林（p25）、晚上弘大的夜晚（p21）。
 /// 場景 tokyo-ai：東京第 2 天三站都是 AI 提的（tokyo 的每一站是自己加的，不能換）。
 /// 超過 10 公里、重複這些在 RadishCoreTests/RainAskTests.swift
 final class RainAskUITests: SceneUITestCase {
@@ -10,7 +10,7 @@ final class RainAskUITests: SceneUITestCase {
 
     /// 開場景、開第 2 天的調整這天、按下雨那一列
     private func openRain(_ extra: [String], file: StaticString = #filePath, line: UInt = #line) {
-        openScene("rain", extra)
+        openScene("seoul-rain", extra)
         openDaySheet(2, file: file, line: line)
         tapId("day-rain", inSheet: true, file: file, line: line)
         pause()

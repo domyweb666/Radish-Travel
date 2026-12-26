@@ -4,7 +4,8 @@ import XCTest
 /// 重排這一天先列出會換掉誰、排順序在 test03、test10、test11。
 /// 六個動作各按一次、每次用標題旁的復原退回；下雨沒得換；訂好的站不拿；東京、回來後、過去的天各少哪幾樣。
 /// 每一種改法的規則在 RadishCore 的 PlanEditsTests、ReplanDayTests、RainSwapTests，換了哪幾站的標記在 FeelUITests。
-/// 進法（openDaySheet、showDay、undoFromTitle）在 SceneShared.swift；場景 day-adjust、day-booked、day-indoor 在 App/UITestScenes+Trip.swift
+/// 進法（openDaySheet、showDay、undoFromTitle）在 SceneShared.swift；場景 day-adjust、day-booked 是東京的，在 App/UITestScenes+Tokyo.swift；
+/// 手機換室內、手機重排會換掉站、整趟換一版只有首爾有，用 seoul-day-adjust、seoul-day-indoor（App/UITestScenes+Trip.swift）
 final class DaySheetUITests: SceneUITestCase {
     override var shotPrefix: String {
         let last: String = name.components(separatedBy: " ").last ?? name
@@ -19,8 +20,8 @@ final class DaySheetUITests: SceneUITestCase {
         "-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
     ]
 
-    /// 場景 day-adjust 第 2 天的三站，照順序
-    private let dayTwo: [String] = ["stop-row-p0", "stop-row-p25", "stop-row-p21"]
+    /// 現在開的場景第 2 天原本的三站，照順序。openAdjust、openSeoulAdjust 會換
+    private var dayTwo: [String] = []
 
     /* ---------- 小工具 ---------- */
 
@@ -70,9 +71,20 @@ final class DaySheetUITests: SceneUITestCase {
         noUndo("\(what)只做了一次，復原之後不該還有下一步", file: file, line: line)
     }
 
-    /// 開場景 day-adjust，切到第 2 天，還沒動過
+    /// 東京，場景 day-adjust：第 2 天淺草寺、上野公園、新宿黃金街，還沒動過
     private func openAdjust(_ extra: [String] = []) {
-        openScene("day-adjust", extra)
+        dayTwo = ["stop-row-tk-asakusa", "stop-row-tk-ueno", "stop-row-tk-golden"]
+        openDayTwo("day-adjust", extra)
+    }
+
+    /// 首爾，場景 seoul-day-adjust：第 2 天景福宮、首爾林、弘大的夜晚，還沒動過
+    private func openSeoulAdjust(_ extra: [String] = []) {
+        dayTwo = ["stop-row-p0", "stop-row-p25", "stop-row-p21"]
+        openDayTwo("seoul-day-adjust", extra)
+    }
+
+    private func openDayTwo(_ scene: String, _ extra: [String]) {
+        openScene(scene, extra)
         showDay(2)
         waitStops(dayTwo, "場景的第 2 天不是固定的那三站")
         noUndo("還沒動過，標題旁邊不該有復原")
@@ -83,6 +95,17 @@ final class DaySheetUITests: SceneUITestCase {
         bring("day-swap-day", inSheet: true, file: file, line: line)
         tapButton("整天跟別天對調：選一天", file: file, line: line)
         pause()
+    }
+
+    /// 半頁那幾列由上到下照這個順序
+    private func inOrder(_ ids: [String], file: StaticString = #filePath, line: UInt = #line) {
+        var last: CGFloat = -1
+        for id in ids {
+            let box: CGRect = see(id, file: file, line: line).frame
+            if !placed(box) { continue }
+            XCTAssertGreaterThan(box.minY, last, "\(id) 排的位置不對", file: file, line: line)
+            last = box.minY
+        }
     }
 
     /// 重排之前列出來會換掉的站，換成清單那一列的識別碼（stop-row-站代號）
@@ -108,24 +131,27 @@ final class DaySheetUITests: SceneUITestCase {
         let when: String = see("day-sheet-when").label
         XCTAssertTrue(when.contains("3 站"), "副標沒有寫這天幾站：\(when)")
         XCTAssertTrue(see("day-sheet-tip").label.contains("右邊的「改」"), "沒有講刪一站、換一站要去哪裡按")
-        // 由上到下：只動這天的五列、重排這一天、整趟換一版
-        let ids: [String] = [
-            "day-light", "day-rain", "day-order", "day-swap-half", "day-swap-day", "day-replan", "trip-shuffle",
-        ]
-        var last: CGFloat = -1
-        for id in ids {
-            let box: CGRect = see(id).frame
-            if !placed(box) { continue }
-            XCTAssertGreaterThan(box.minY, last, "\(id) 排的位置不對")
-            last = box.minY
-        }
+        // 由上到下：只動這天的五列、重排這一天
+        let rows: [String] = ["day-light", "day-rain", "day-order", "day-swap-half", "day-swap-day", "day-replan"]
+        inOrder(rows)
+        XCTAssertTrue(byId("day-light").label.contains("淺草寺"), "排輕一點要先講是哪一站：\(byId("day-light").label)")
+        XCTAssertFalse(isThere("trip-shuffle"), "東京沒有哪一版可以換，不該有整趟換一版")
+        pause()
+        shot("出發前")
+        closeSheetAndWait()
+        noUndo("只是打開看，不該多一步復原")
+
+        // 首爾最下面多一列整趟換一版，下雨那一列先講會換掉幾站
+        openSeoulAdjust()
+        openDaySheet(2)
+        inOrder(rows + ["trip-shuffle"])
         XCTAssertTrue(byId("day-light").label.contains("景福宮"), "排輕一點要先講是哪一站：\(byId("day-light").label)")
         // 景福宮（露天名單上的）和首爾林（戶外）兩站
         XCTAssertTrue(byId("day-rain").label.contains("會換掉 2 站"), "下雨那一列要先講換幾站：\(byId("day-rain").label)")
         XCTAssertTrue(
             byId("trip-shuffle").label.contains("鎖住、訂好的站不會動"), byId("trip-shuffle").label)
         pause()
-        shot("出發前")
+        shot("出發前-首爾")
         closeSheetAndWait()
         noUndo("只是打開看，不該多一步復原")
     }
@@ -139,11 +165,21 @@ final class DaySheetUITests: SceneUITestCase {
         openDaySheet(2)
         tapId("day-light", inSheet: true)
         daySheetGone()
-        seeSaid("第 2 天的主要景點「景福宮」先放到下次再來")
-        waitStops(["stop-row-p25", "stop-row-p21"], "排輕一點要拿掉景福宮，其他兩站不動")
+        seeSaid("第 2 天的主要景點「淺草寺」先放到下次再來")
+        waitStops(["stop-row-tk-ueno", "stop-row-tk-golden"], "排輕一點要拿掉淺草寺，其他兩站不動")
         shot("排輕一點-第2天")
         undoToStart("排輕一點")
 
+        openDaySheet(2)
+        tapId("day-swap-half", inSheet: true)
+        daySheetGone()
+        seeSaid("第 2 天上午和下午對調了")
+        waitStops(["stop-row-tk-ueno", "stop-row-tk-asakusa", "stop-row-tk-golden"], "上午和下午沒有對調，或動到晚上了")
+        shot("上午下午對調")
+        undoToStart("上午下午對調")
+
+        // 沒接 AI、手機自己換室內的只有首爾
+        openSeoulAdjust()
         openDaySheet(2)
         tapId("day-rain", inSheet: true)
         see("rain-go")
@@ -160,14 +196,6 @@ final class DaySheetUITests: SceneUITestCase {
         XCTAssertEqual(dry.count, 3, "一站換一站，站數不該變：\(dry)")
         shot("下雨-換好了")
         undoToStart("下雨換室內")
-
-        openDaySheet(2)
-        tapId("day-swap-half", inSheet: true)
-        daySheetGone()
-        seeSaid("第 2 天上午和下午對調了")
-        waitStops(["stop-row-p25", "stop-row-p0", "stop-row-p21"], "上午和下午沒有對調，或動到晚上了")
-        shot("上午下午對調")
-        undoToStart("上午下午對調")
     }
 
     func test03整天對調_重排這天_整趟換一版_各自復原() {
@@ -181,12 +209,15 @@ final class DaySheetUITests: SceneUITestCase {
         daySheetGone()
         seeSaid("第 2 天跟第 3 天對調了")
         pause()
-        XCTAssertFalse(stopIds().contains("stop-row-p0"), "整天對調之後，景福宮還在第 2 天")
+        XCTAssertFalse(stopIds().contains("stop-row-tk-asakusa"), "整天對調之後，淺草寺還在第 2 天")
         showDay(3)
-        see("stop-row-p0")
+        see("stop-row-tk-asakusa")
         shot("整天對調-第3天")
         showDay(2)
         undoToStart("整天對調")
+
+        // 沒接 AI 時，重排會換掉站、整趟換一版都只有首爾有
+        openSeoulAdjust()
 
         openDaySheet(2)
         tapId("day-replan", inSheet: true)
@@ -254,7 +285,7 @@ final class DaySheetUITests: SceneUITestCase {
         pause()
     }
 
-    /// 首爾林從下午拖到上午、排在景福宮前面，按好才套上去，一步復原
+    /// 上野公園從下午拖到上午、排在淺草寺前面，按好才套上去，一步復原
     func test10排順序_拖到別的時段再復原() {
         openAdjust()
         openDaySheet(2)
@@ -263,17 +294,17 @@ final class DaySheetUITests: SceneUITestCase {
         for part in ["am", "pm", "eve"] { see("order-head-\(part)") }
         pause()
         shot("排順序")
-        dragHandle("order-stop-p25", above: "order-stop-p0")
+        dragHandle("order-stop-tk-ueno", above: "order-stop-tk-asakusa")
         let moved: Bool = waitUntil(timeout: 10) {
-            self.byId("order-stop-p25").frame.minY < self.byId("order-stop-p0").frame.minY
+            self.byId("order-stop-tk-ueno").frame.minY < self.byId("order-stop-tk-asakusa").frame.minY
         }
-        XCTAssertTrue(moved, "首爾林沒有排到景福宮前面")
+        XCTAssertTrue(moved, "上野公園沒有排到淺草寺前面")
         XCTAssertTrue(byId("order-head-pm").label.contains("空著"), "下午搬空了：\(byId("order-head-pm").label)")
         shot("排順序-拖好了")
         byId("order-go").tap()
         XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("order-go") }, "按了好，半頁沒有收掉")
         seeSaid("第 2 天的順序排好了")
-        waitStops(["stop-row-p25", "stop-row-p0", "stop-row-p21"], "清單沒有照排好的順序")
+        waitStops(["stop-row-tk-ueno", "stop-row-tk-asakusa", "stop-row-tk-golden"], "清單沒有照排好的順序")
         undoToStart("排順序")
     }
 
@@ -295,7 +326,7 @@ final class DaySheetUITests: SceneUITestCase {
 
     /// 第 2 天是美術館、星空圖書館、南大門市場（吃的），沒有下雨會想換掉的站：按了只講原因，半頁留著，不多一步復原
     func test04下雨沒得換_只講原因() {
-        openScene("day-indoor")
+        openScene("seoul-day-indoor")
         showDay(2)
         let before: [String] = stopIds()
         openDaySheet(2)
@@ -312,27 +343,27 @@ final class DaySheetUITests: SceneUITestCase {
         XCTAssertEqual(stopIds(), before, "沒得換，行程不該動")
     }
 
-    /// 第 2 天上午昌德宮（標訂好了）、下午景福宮：先不去的是景福宮；只剩訂好的主要景點，那一列就不出現
+    /// 東京第 2 天上午澀谷天空（標訂好了）、下午淺草寺，都是主要景點：先不去的是淺草寺；只剩訂好的主要景點，那一列就不出現
     func test05排輕一點不拿訂好的站() {
         openScene("day-booked")
         showDay(2)
-        waitStops(["stop-row-p6", "stop-row-p0"], "場景的第 2 天不是昌德宮、景福宮")
+        waitStops(["stop-row-tk-sky", "stop-row-tk-asakusa"], "場景的第 2 天不是澀谷天空、淺草寺")
         openDaySheet(2)
         let light: String = see("day-light").label
-        XCTAssertTrue(light.contains("景福宮"), "要先不去的應該是景福宮：\(light)")
-        XCTAssertFalse(light.contains("昌德宮"), "昌德宮訂好了，不能拿：\(light)")
+        XCTAssertTrue(light.contains("淺草寺"), "要先不去的應該是淺草寺：\(light)")
+        XCTAssertFalse(light.contains("澀谷天空"), "澀谷天空訂好了，不能拿：\(light)")
         pause()
         shot("訂好的在前面")
         tapId("day-light", inSheet: true)
         daySheetGone()
-        waitStops(["stop-row-p6"], "排輕一點之後，要剩下訂好的昌德宮")
+        waitStops(["stop-row-tk-sky"], "排輕一點之後，要剩下訂好的澀谷天空")
         openDaySheet(2)
         XCTAssertFalse(isThere("day-light"), "只剩訂好的那一站，不該還有排輕一點")
         pause()
         shot("只剩訂好的")
         closeSheetAndWait()
         undoFromTitle()
-        waitStops(["stop-row-p6", "stop-row-p0"], "復原之後景福宮沒有回來")
+        waitStops(["stop-row-tk-sky", "stop-row-tk-asakusa"], "復原之後淺草寺沒有回來")
     }
 
     /* ---------- 哪些城市、哪些天沒有 ---------- */
@@ -363,6 +394,13 @@ final class DaySheetUITests: SceneUITestCase {
         XCTAssertFalse(isThere("trip-shuffle"), "有請 AI 重排了，不該再有整趟換一版")
         pause()
         shot("AI排的")
+
+        // 東京本來就沒有整趟換一版。首爾沒接 AI 時有，接了要收掉
+        openScene("seoul-plan", ["-uitest-dest", "key", "-uitest-agreed"])
+        openDaySheet(2)
+        see("day-replan")
+        XCTAssertFalse(isThere("trip-shuffle"), "首爾接了 AI，不該再有整趟換一版")
+        shot("首爾接了AI")
     }
 
     func test07回來後沒有調整這天() {
@@ -381,8 +419,6 @@ final class DaySheetUITests: SceneUITestCase {
         // 旅途中打開會自己把天數捲到頂，等它捲完
         pause(2)
         openDaySheet(2)
-        // 有去過的站：整趟重排會把去過的紀錄洗掉，不給換
-        XCTAssertFalse(isThere("trip-shuffle"), "有去過的站，不該有整趟換一版")
         pause()
         shot("旅途中的今天")
         closeSheetAndWait()
@@ -392,6 +428,13 @@ final class DaySheetUITests: SceneUITestCase {
         XCTAssertFalse(isThere("day-adjust-1"), "第 1 天過了，不該有調整這天")
         pause()
         shot("旅途中-過去的天")
+
+        // 有去過的站：整趟重排會把去過的紀錄洗掉，不給換。東京本來就沒有這一列，用首爾看
+        openScene("seoul-trip")
+        pause(2)
+        openDaySheet(2)
+        see("day-replan")
+        XCTAssertFalse(isThere("trip-shuffle"), "有去過的站，不該有整趟換一版")
     }
 
     /* ---------- 大字 ---------- */
@@ -409,8 +452,15 @@ final class DaySheetUITests: SceneUITestCase {
         bring("day-swap-day", inSheet: true)
         pause()
         shot("深色大字-半頁-對調")
-        bring("trip-shuffle", inSheet: true)
+        bring("day-replan", inSheet: true)
         pause()
         shot("深色大字-半頁-最下面")
+
+        // 首爾最下面多一列整趟換一版
+        openSeoulAdjust(bigDark)
+        openDaySheet(2)
+        bring("trip-shuffle", inSheet: true)
+        pause()
+        shot("深色大字-半頁-首爾-最下面")
     }
 }

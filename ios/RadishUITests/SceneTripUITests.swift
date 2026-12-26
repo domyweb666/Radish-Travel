@@ -61,7 +61,7 @@ final class SceneTripUITests: SceneUITestCase {
         XCTAssertFalse(byId("day-tab-all").isSelected, "一打開標的是第 1 天，不是整趟")
         XCTAssertFalse(isThere("day-head-2"), "一次只看一天，第 2 天不該排在下面")
         // 標題和右上角的這趟的設定同一排
-        let title: XCUIElement = app.staticTexts.matching(named("首爾 5 天")).firstMatch
+        let title: XCUIElement = app.staticTexts.matching(named("東京 5 天")).firstMatch
         let settings: XCUIElement = see("open-settings")
         if title.exists && placed(title.frame) {
             let gap: CGFloat = abs(title.frame.midY - settings.frame.midY)
@@ -85,10 +85,10 @@ final class SceneTripUITests: SceneUITestCase {
         shot("按下一天到第5天")
         // 最後一天在路上的時段在站的後面，那一列要排在下面
         let road: XCUIElement = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "在路上")).firstMatch
-        if road.exists && byId("leg-5-0").exists {
-            XCTAssertGreaterThan(road.frame.minY, byId("leg-5-0").frame.minY, "下午、晚上在路上要排在上午那站後面")
-        }
-        // 整趟：剛排好那張卡，下面一天一列；沒有某一天的地圖和加一站
+        XCTAssertTrue(road.exists, "最後一天下午起在路上，清單沒有寫")
+        XCTAssertGreaterThan(
+            road.frame.minY, see("stop-row-tk-station").frame.minY, "下午、晚上在路上要排在上午那站後面")
+        // 整趟：一天一列；沒有某一天的地圖和加一站
         tapDayTab("day-tab-all", toLeft: false)
         see("all-day-1")
         pause(2)
@@ -97,9 +97,8 @@ final class SceneTripUITests: SceneUITestCase {
         XCTAssertNil(selectedDay(5), "看整趟的時候，不該還標著某一天")
         XCTAssertFalse(isThere("day-map-5"), "看整趟的時候不放某一天的地圖")
         XCTAssertFalse(isThere("day-add-5"), "看整趟的時候不放在這天加一站")
-        let planned: CGRect = see("planned-card").frame
-        XCTAssertGreaterThan(planned.minY, byId("day-tab-all").frame.minY, "剛排好那張卡要在天數切換下面")
-        XCTAssertLessThan(planned.minY, byId("all-day-1").frame.minY, "剛排好那張卡要在一天一列的上面")
+        XCTAssertGreaterThan(
+            byId("all-day-1").frame.minY, byId("day-tab-all").frame.minY, "一天一列要在天數切換下面")
         XCTAssertFalse(isThere("day-head-5"), "看整趟的時候，不該還排著某一天的清單")
         XCTAssertTrue(byId("all-day-5").exists, "整趟要一天一列，少了第 5 天")
         // 點那一列切到那一天
@@ -117,6 +116,17 @@ final class SceneTripUITests: SceneUITestCase {
         shot("點回第1天")
         XCTAssertEqual(selectedDay(5), 1, "點了第 1 天，分頁沒有標回第 1 天")
         XCTAssertTrue(see("day-head-1").exists, "點回第 1 天，沒看到第 1 天")
+
+        // 剛排好那張卡只有手機排的才有，用首爾看：在天數切換下面、一天一列的上面
+        openScene("seoul-plan")
+        see("day-head-1")
+        tapDayTab("day-tab-all", toLeft: false)
+        see("all-day-1")
+        pause(2)
+        let planned: CGRect = see("planned-card").frame
+        XCTAssertGreaterThan(planned.minY, byId("day-tab-all").frame.minY, "剛排好那張卡要在天數切換下面")
+        XCTAssertLessThan(planned.minY, byId("all-day-1").frame.minY, "剛排好那張卡要在一天一列的上面")
+        shot("整趟-首爾剛排好那張卡")
     }
 
     /// 標題下面的日期點了直接開「日期和天數」那一張
@@ -160,7 +170,7 @@ final class SceneTripUITests: SceneUITestCase {
     /* ---------- 核對過的資料：這天休館 ---------- */
 
     func test25這天休館() {
-        openScene("closed")
+        openScene("seoul-closed")
         tapId("day-tab-2")
         see("day-closed-2")
         bring("day-closed-2")
@@ -180,7 +190,7 @@ final class SceneTripUITests: SceneUITestCase {
 
     /// 手機算得出移到哪裡，按了直接移過去、可以復原。算不出（按鈕是「移到別的時段」）就只拍一張，不往下按
     func test46這天休館照手機算的移() {
-        openScene("closed")
+        openScene("seoul-closed")
         tapId("day-tab-2")
         see("day-closed-2")
         let fix: XCUIElement = bring("day-fix-p0")
