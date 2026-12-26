@@ -153,6 +153,7 @@ enum ButtonSize {
 /// 一個畫面最多一顆 primary。危險操作用 destructive，不用產品色。
 /// 停用時請換字（例：「整理中…」），不要只靠顏色變淡。
 struct DomyButton: View {
+    @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
     let title: String
     var variant: ButtonVariant = .primary
     var size: ButtonSize = .regular
@@ -212,7 +213,9 @@ struct DomyButton: View {
             Text(title)
                 .font(style.font)
                 .foregroundStyle(foreground)
-                .lineLimit(1)
+                // 輔助大字時一行放不下「都不要，再找三個」，讓它折成兩行，不截成「…」；一般字級照舊一行
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                .multilineTextAlignment(.center)
                 .padding(.horizontal, size == .compact ? T.Space.s4 : T.Space.s6)
                 .frame(maxWidth: fullWidth ? .infinity : nil)
                 .controlPad()
