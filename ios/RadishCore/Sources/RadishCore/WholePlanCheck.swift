@@ -10,6 +10,8 @@ let WHOLE_REACH_KM: Double = 150
 
 /// AI 沒寫為什麼排這一站時放的那一句（跟聊天加的站同一句）
 let WHOLE_AI_WHY: String = "AI 提的，還沒核對過"
+/// AI 從資料包挑的、沒說為什麼
+let WHOLE_PACK_WHY: String = "AI 從查過的地點裡挑的"
 
 /// 沒排成時畫面上講的那一句（規格第 8 節）。原本中間有「沒有扣次數」：新手沒聽過有次數，2026-12-25 拿掉
 let WHOLE_FAIL_TEXT: String = "這次沒排成。再試一次"
@@ -68,7 +70,7 @@ private struct WholeEntry {
 
 /// 資料包的地點：名字、位置、須知都用查過的那一份，AI 寫的須知另外放（沒核對）
 private func wholePackStop(_ p: Place, _ s: WholeStop) -> Stop {
-    var it: Stop = planToStop(p, s.why.isEmpty ? "AI 從查過的地點裡挑的" : wholeClip(s.why, WHOLE_WHY_MAX))
+    var it: Stop = planToStop(p, s.why.isEmpty ? WHOLE_PACK_WHY : wholeClip(s.why, WHOLE_WHY_MAX))
     it.go = s.go.isEmpty ? nil : wholeClip(s.go, WHOLE_GO_MAX)
     it.aiTip = s.tip.isEmpty ? nil : wholeClip(s.tip, WHOLE_TIP_MAX)
     return it

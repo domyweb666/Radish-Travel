@@ -493,6 +493,8 @@ final class ServerTests: XCTestCase {
             }
         }
         d.trip = trip
+        d.trip?.base = .C
+        trip.base = .C
         let held: Set<String> = [lockId, pulledId, keepId]
         let clock: ChatClock = ChatClock(phase: .trip(day: 2), hour: 14, minute: 5)
         let input: [String: Any] = serverPlanInput(

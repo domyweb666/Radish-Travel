@@ -59,6 +59,8 @@ func wholeHomeArea(_ trip: Trip, _ st: Settings) -> String? {
         return "緯度 \(wholeRough(spot.lat))、經度 \(wholeRough(spot.lng)) 附近"
     }
     if !trip.hasPack { return nil }
+    // 沒選過就不送：app 先當作住明洞是拿來算路程的，不是他說的
+    if trip.base == nil && !toldOf(st).contains(.base) { return nil }
     let name: String = hotelPt(st, trip).n.trimmingCharacters(in: .whitespacesAndNewlines)
     return name.isEmpty ? nil : name
 }

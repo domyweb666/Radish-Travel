@@ -196,23 +196,23 @@ struct MeEditorSheet: View {
         case .pace:
             MePickSheet<Pace>(
                 "一天排多滿", options: MeOptions.pace, value: st.pace, footer: MeOptions.paceExamples,
-                onPick: { (v: Pace) in store.setSettings { (s: inout Settings) in s.pace = v } },
+                onPick: { (v: Pace) in store.setSettings([.pace]) { (s: inout Settings) in s.pace = v } },
                 onClose: close)
         case .wake:
             MePickSheet<Wake>(
                 "早上", options: MeOptions.wake, value: st.wake,
-                onPick: { (v: Wake) in store.setSettings { (s: inout Settings) in s.wake = v } },
+                onPick: { (v: Wake) in store.setSettings([.wake]) { (s: inout Settings) in s.wake = v } },
                 onClose: close)
         case .walk:
             MePickSheet<Walk>(
                 "一天能走多少", options: MeOptions.walk, value: st.walk,
                 footer: "站和站之間要不要用走的，是照直線距離估的；逛一個景點裡面要走多少，這裡算不到。",
-                onPick: { (v: Walk) in store.setSettings { (s: inout Settings) in s.walk = v } },
+                onPick: { (v: Walk) in store.setSettings([.walk]) { (s: inout Settings) in s.walk = v } },
                 onClose: close)
         case .move:
             MePickSheet<Move>(
                 "怎麼移動", options: MeOptions.move, value: st.move,
-                onPick: { (v: Move) in store.setSettings { (s: inout Settings) in s.move = v } },
+                onPick: { (v: Move) in store.setSettings([.move]) { (s: inout Settings) in s.move = v } },
                 onClose: close)
         default:
             EmptyView()
@@ -224,18 +224,18 @@ struct MeEditorSheet: View {
         case .base:
             MePickSheet<BaseKey>(
                 "通常住哪一帶", options: MeOptions.base, value: st.base,
-                onPick: { (v: BaseKey) in store.setSettings { (s: inout Settings) in s.base = v } },
+                onPick: { (v: BaseKey) in store.setSettings([.base]) { (s: inout Settings) in s.base = v } },
                 onClose: close)
         case .stay:
             MePickSheet<StayKind>(
                 "住宿偏好", options: MeOptions.stays, value: st.stay,
                 footer: "手機自己排的時候不看這個。它拿來估住宿花費；接了 AI 的話，問住哪裡時也照這個推薦。一晚多少是估的，沒核對。",
-                onPick: { (v: StayKind) in store.setSettings { (s: inout Settings) in s.stay = v } },
+                onPick: { (v: StayKind) in store.setSettings([.stay]) { (s: inout Settings) in s.stay = v } },
                 onClose: close)
         case .budget:
             MePickSheet<Double>(
                 "一天吃喝（每人）", options: MeOptions.budget, value: st.budget,
-                onPick: { (v: Double) in store.setSettings { (s: inout Settings) in s.budget = v } },
+                onPick: { (v: Double) in store.setSettings([.budget]) { (s: inout Settings) in s.budget = v } },
                 onClose: close)
         default:
             EmptyView()
@@ -309,7 +309,7 @@ private struct MeFoodSheet: View {
                 DomyText(text.desc, .footnote, tone: .secondary)
             }
             Segmented(value: level, options: levels) { (v: Int) in
-                store.setSettings { (s: inout Settings) in
+                store.setSettings([.food]) { (s: inout Settings) in
                     s.food[k] = v
                 }
             }
@@ -470,7 +470,7 @@ private struct MePlaySheet: View {
     let close: () -> Void
     @State private var wish: String
 
-    private static let wishMax: Int = 80
+    private static let wishMax: Int = TRAVEL_SAID_MAX
 
     init(wish: String, close: @escaping () -> Void) {
         self.close = close

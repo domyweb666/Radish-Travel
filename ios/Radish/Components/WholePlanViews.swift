@@ -2,7 +2,7 @@
 //   WholeCover       蓋滿整頁的那一張：等同意、等待（已經等了幾秒、先不排）、沒排成（再試一次）
 //   WholeStartCard   這趟還是空的時候，最上面那張「幫我排」；沒網路的那一句寫在按鈕下面
 //   WholeNotesBlock  排好之後行程最上面：地圖查到哪的那一行、「這趟要先知道的事」「排不進去的」「手機幫你調過的」
-//                    三列（只寫標題和幾條，點了才展開，2026-12-26 多米定），再一顆請 AI 重排
+//                    「為什麼排這幾站」四列（只寫標題和幾條，點了才展開，2026-12-26 多米定），再一顆請 AI 重排
 //   WholeRedoSheet   按「請 AI 重排」先開的半頁：這次想改什麼，可以不填
 // 等待畫面不放假的進度步驟：只有轉圈和真的秒數。
 import SwiftUI
@@ -311,6 +311,7 @@ struct WholeNotesBlock: View {
         let warn: [String] = notes?.warn ?? []
         let left: [String] = notes.map { (n: WholeNotes) -> [String] in wholeLeftLines(n) } ?? []
         let fixed: [String] = (notes?.fixed ?? []).filter { (x: String) -> Bool in !x.isEmpty }
+        let why: [String] = whyLines(notes)
         let vet: String? = vetRunLine(store.vetRun)
         if notes != nil || vet != nil {
             VStack(alignment: .leading, spacing: T.Space.s3) {
@@ -318,8 +319,8 @@ struct WholeNotesBlock: View {
                     DomyText(vet, .footnote, tone: .secondary)
                         .accessibilityIdentifier("whole-vet-line")
                 }
-                if !warn.isEmpty || !left.isEmpty || !fixed.isEmpty {
-                    folds(warn, left, fixed)
+                if !warn.isEmpty || !left.isEmpty || !fixed.isEmpty || !why.isEmpty {
+                    folds(warn, left, fixed, why)
                 }
                 if notes != nil && store.wholeCanRedo {
                     DomyButton("請 AI 重排", variant: .secondary, size: .compact) {
@@ -343,7 +344,14 @@ struct WholeNotesBlock: View {
         }
     }
 
-    private func folds(_ warn: [String], _ left: [String], _ fixed: [String]) -> some View {
+    /// 「為什麼排這幾站」那一列：AI 回的那段話，再一站一行它說的原因。看得出是照他的需求排的
+    private func whyLines(_ notes: WholeNotes?) -> [String] {
+        guard let notes else { return [] }
+        let reply: String = oneLine(notes.reply)
+        return (reply.isEmpty ? [] : ["AI 說：\(reply)"]) + wholeWhyLines(trip)
+    }
+
+    private func folds(_ warn: [String], _ left: [String], _ fixed: [String], _ why: [String]) -> some View {
         return DomySection {
             if !warn.isEmpty {
                 WholeFold("這趟要先知道的事", count: warn.count, key: "whole-warn", open: $open) {
@@ -359,6 +367,12 @@ struct WholeNotesBlock: View {
             if !fixed.isEmpty {
                 WholeFold("手機幫你調過的", count: fixed.count, key: "whole-fixed", open: $open) {
                     lines(fixed)
+                }
+            }
+            if !why.isEmpty {
+                WholeFold("為什麼排這幾站", count: why.count, key: "whole-why", open: $open) {
+                    lines(why)
+                    DomyText("原因是 AI 自己寫的。它看的是你的旅行牌、平常的我，和這趟寫的。", .footnote, tone: .secondary)
                 }
             }
         }

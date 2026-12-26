@@ -849,6 +849,8 @@ struct UndoSnap: Sendable {
     var kind: TripKind? = nil
     /// 還沒答「下次要記得什麼」時，那一種旅行的平常的我。退掉答案時一起退（NextTime.swift）
     var nextWas: NextTimeWas? = nil
+    /// 這一步改了旅行牌：改之前和之後的平常的我（TravelCard.swift 的 undoTravel）。nil 是不是這種步
+    var travel: TravelWas? = nil
 }
 
 /// 這一步有沒有換掉現在這趟，或動到其他排好的。兩份都要先補好代號（syncAIUsed）。
@@ -878,7 +880,7 @@ func undoSnap(_ prev: AppState, swap: Bool, mark: String? = nil) -> UndoSnap {
 @discardableResult
 func applyUndo(_ d: inout AppState, _ snap: UndoSnap) -> String {
     // 那一步之後才改的「平常的我」還沒套到這趟，這件事不能跟著退掉
-    let dirty: Bool = snap.settingsDirty || d.settingsDirty
+    var dirty: Bool = snap.settingsDirty || d.settingsDirty
     let open: String? = d.trip?.id
     // 講的那一列不在復原的範圍：那句拿掉了、改過才講，也不能跟著退掉
     let offs: [(id: String, off: WishOff?)] = wishOffs(d)
@@ -906,6 +908,7 @@ func applyUndo(_ d: inout AppState, _ snap: UndoSnap) -> String {
     d.errands = snap.errands
     keepErrandsOnce(&d, snap)
     d.baskets = snap.baskets
+    if let x = snap.travel, undoTravel(&d, x) { dirty = snap.settingsDirty }
     d.settings.learned = snap.learned
     d.settingsDirty = dirty && d.trip != nil
     keepWishOffs(&d, offs)

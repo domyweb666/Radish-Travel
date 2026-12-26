@@ -15,6 +15,8 @@
 // 2026-12-25（.vibe/排整趟規格.md 第 2、3 節）：叫得到 AI 的時候（store.wholeOn）第三步換成「這趟的事」：跟誰去（可複選）、
 // 這趟特別想要的，所有城市都問；按「幫我排」先開一趟空的，再請 AI 排整趟（AppStore+WholePlan.swift）。
 // 叫不到 AI 整個照舊：首爾走選牌和手機規則排，別的城市開空白的。選牌那幾段一行都沒動。
+// 2026-12-26：第一趟之前先蓋滿整頁做一張旅行牌（Components/TravelDoor.swift、TravelCard/），跳過就直接開一趟、不再自動問；
+// 第一步最上面一直放那張小牌，點了改。答案寫進平常的我，叫不叫得到 AI、哪個城市都一樣。
 // 對應 mobile/src/screens/StartTrip.tsx。
 import SwiftUI
 import UIKit
@@ -171,11 +173,14 @@ private struct WishField: View {
 struct StartTrip: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
+    @Environment(Nav.self) private var nav
     let goSettings: () -> Void
     /// 還沒選的那一格要捲到哪（FormSpot）。捲完放掉，下次點同一格還會捲
     @State private var scrollTarget: String? = nil
     /// 按了下一步但這一步還有沒選的：下面那一條寫缺什麼。選好了就收掉
     @State private var nagged: Bool = false
+    /// 旅行牌開著的那一次
+    @State private var travel: TravelOpen? = nil
 
     init(goSettings: @escaping () -> Void) {
         self.goSettings = goSettings
@@ -210,6 +215,23 @@ struct StartTrip: View {
     /// 選的城市有沒有整理好的資料。沒有的從空白開始，不問挑地方才用得到的
     private var pack: Bool {
         return form.hasPack
+    }
+
+    /* ---------- 旅行牌 ---------- */
+
+    /// 第一趟之前該自動跳出來了。要真的看著這一頁、沒有別的半頁開著才跳，不然會蓋到別的分頁上
+    private var asksTravel: Bool {
+        return TravelGate.auto && nav.tab == .trip && nav.trip.isEmpty && sheets.req == nil && needsTravelCard(store.s)
+    }
+
+    /// 自動跳的那一次不演滑上來：一打開看到的就是它，不會先閃一下月曆
+    private func askTravel() {
+        guard asksTravel, travel == nil else { return }
+        var quick: Transaction = Transaction()
+        quick.disablesAnimations = true
+        withTransaction(quick) {
+            travel = TravelOpen(store)
+        }
     }
 
     /* ---------- 第幾步 ---------- */
@@ -638,6 +660,7 @@ struct StartTrip: View {
                 switchKind(&d, k)
             }
             if asked {
+                let was: Settings = d.settings
                 var play: [Cat: Int] = [:]
                 for k in likes {
                     play[k] = wasTuned ? (d.settings.play[k] ?? 1) : 1
@@ -647,6 +670,11 @@ struct StartTrip: View {
                 if let lean { d.settings.food = LEAN[need: lean].food }
                 d.settings.play = play
                 d.settings.tuned = true
+                // 只有他真的點過的算答過。沒動過的是先幫他選的，喜歡做什麼、想怎樣這裡根本沒問
+                var said: Set<ToldKey> = []
+                if prefs.pace != nil { said.insert(.pace) }
+                if prefs.lean != nil { said.insert(.food) }
+                tell(&d.settings, said, was: was)
             }
             var draft: TripDraft = TripDraft(
                 tweaks: hasPack ? filled.cleanTweaks : nil, base: filled.base,
@@ -666,7 +694,8 @@ struct StartTrip: View {
             trip.planTweaks = draft.tweaks ?? []
             trip.wish = wish
             // 沒選跟誰去：照現在那一套排，但不講成使用者選的（TripKind.swift 的 saidKind）
-            trip.kindUnsaid = filled.kind == nil ? true : nil
+            // 旅行牌上答過平常跟誰去的，就是他說的
+            trip.kindUnsaid = filled.kind == nil && !kindSaid(d) ? true : nil
             // 回去改條件再排的是同一趟，打的勾帶過來（要先訂的只帶去的日期沒變的）；開新的一趟是空的
             giveChecks(&d, to: trip, from: from, visits: visits)
             d.trip = trip
@@ -718,8 +747,8 @@ struct StartTrip: View {
             draft.wish = wish
             var trip: Trip = blankTrip(draft)
             trip.planTweaks = draft.tweaks ?? []
-            // 這一版沒問照哪一套平常的我，不講成使用者選的
-            trip.kindUnsaid = true
+            // 這一版沒問照哪一套平常的我：旅行牌上答過的才算他說的。這趟另外選了跟誰去，就只講這趟的
+            trip.kindUnsaid = who.who == nil && kindSaid(d) ? nil : true
             giveChecks(&d, to: trip, from: from, visits: visits)
             d.startCards = nil
             d.trip = trip
@@ -802,6 +831,10 @@ struct StartTrip: View {
         .onAppear {
             resumeCards()
         }
+        .modifier(TravelCover(open: $travel, onUsed: { store.startDraft.first = !tuned }))
+        .onChange(of: asksTravel, initial: true) { (_: Bool, _: Bool) in
+            askTravel()
+        }
         .onChange(of: cardWatch, initial: true) { (_: CardWatch?, watch: CardWatch?) in
             prepareCards(watch)
         }
@@ -852,6 +885,7 @@ struct StartTrip: View {
     /// 第一步：去哪、月曆。最下面是不常用的兩顆（拿回剛剛那一趟、回原本那一趟）
     private var datesStep: some View {
         VStack(alignment: .leading, spacing: T.Space.s5) {
+            TravelRow { travel = TravelOpen(store) }
             formParts([.dates])
             extras
         }
@@ -1045,7 +1079,7 @@ struct StartTrip: View {
                 fullWidth: true,
                 label: "復原，拿回「\(tripTitle(trip))・\(fmtDay(trip.start))出發」"
             ) {
-                store.undo()
+                store.undoToTrip()
             }
             .accessibilityIdentifier("start-undo")
         }

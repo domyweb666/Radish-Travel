@@ -392,14 +392,61 @@ final class AppStore {
     }
 
     /// 改「我」裡的偏好。有行程時會記下「設定改過、還沒套到這趟」
-    func setSettings(_ change: (inout Settings) -> Void) {
+    /// also 是他點的那一項：點了本來就選著的，值看不出變化，也要算他答過（Settings.told）
+    func setSettings(_ also: Set<ToldKey> = [], _ change: (inout Settings) -> Void) {
         mutate { draft in
+            let was: Settings = draft.settings
             change(&draft.settings)
+            noteTold(&draft.settings, was: was, also: also)
             draft.settings.tuned = true
             if draft.trip != nil {
                 draft.settingsDirty = true
             }
         }
+    }
+
+    /// 按了「用這張開一趟」：寫進平常的我，可以復原。shown 是牌打開時照平常的我算的樣子。
+    /// 答案跟原本一模一樣就不留一步，也不講
+    func useTravelCard(_ picks: TravelPicks, shown: TravelPicks) {
+        var made: AppState = s
+        putTravelCard(&made, picks, shown: shown)
+        if made.settings == s.settings && made.kind == s.kind && made.kindTold == s.kindTold {
+            act(animated: false) { (d: inout AppState) -> String? in
+                putTravelCard(&d, picks, shown: shown)
+                return nil
+            }
+            return
+        }
+        let before: AppState = s
+        act(undoable: true, animated: false) { (d: inout AppState) -> String? in
+            putTravelCard(&d, picks, shown: shown)
+            return "旅行牌存好了，以後每一趟都照它排。"
+        }
+        guard !undoStack.isEmpty else { return }
+        undoStack[undoStack.count - 1].travel = TravelWas(before: before, after: s)
+    }
+
+    /// 第一趟之前按了先跳過：之後不再自動跳出來。選到一半的留著，也不算答過
+    func skipTravelCard() {
+        act(animated: false) { (d: inout AppState) -> String? in
+            d.travelAsked = true
+            return nil
+        }
+    }
+
+    /// 旅行牌做到一半的，存起來，app 被關掉再開接得上。nil 是不留了。不是答案，不進復原
+    func keepTravelHalf(_ picks: TravelPicks?) {
+        if s.travelHalf == picks { return }
+        act(animated: false) { (d: inout AppState) -> String? in
+            d.travelHalf = picks
+            return nil
+        }
+    }
+
+    /// 開一趟那一頁的「復原，拿回那趟」。拿掉那趟之後改過旅行牌的話，先放掉改牌那幾步（牌留著現在的樣子），才拿得到那趟
+    func undoToTrip() {
+        while let top = undoStack.last, top.travel != nil { undoStack.removeLast() }
+        undo()
     }
 
     func undo() {
@@ -427,7 +474,8 @@ final class AppStore {
     /// 現在沒有這趟，而且按復原會拿回一趟、那趟又不在其他排好的（不要這一版、收進去過的旅行）：是哪一趟。
     /// 給開一趟那一頁放復原，提示條過了還按得到
     var undoTrip: Trip? {
-        guard s.trip == nil, canUndo, let snap = undoStack.last, let trip = snap.trip else { return nil }
+        guard s.trip == nil, canUndo,
+            let snap = undoStack.last(where: { (x: UndoSnap) -> Bool in x.travel == nil }), let trip = snap.trip else { return nil }
         let onShelf: Bool = s.shelf.contains { (x: Shelved) -> Bool in x.trip.id == trip.id }
         return onShelf ? nil : trip
     }

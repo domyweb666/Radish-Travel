@@ -1175,7 +1175,7 @@ func aiPrompt(
     var told: Settings = st
     // 「以後都不排」的首爾地點，跟別的城市沒有關係，不送
     if !pack { told.learned.removeAll { (l: Learned) -> Bool in l.kind == .place } }
-    let habit: String = settingsSummary(told, pack: pack)
+    let habit: String = settingsSummary(told, pack: pack, area: tripArea(trip, st))
     let people: Int = t.people == 0 ? 1 : t.people
     let tweakLine: String = tweak.isEmpty ? "" : "這趟特別的地方：" + tweak + "。"
     let now: TripNow? = tripNow(clock)

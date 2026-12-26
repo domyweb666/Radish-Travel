@@ -25,14 +25,21 @@ func nextTimeLabel(_ pick: NextTime) -> String {
 
 /// 照答案改那一套平常的我。本來就是那樣的不會變
 private func applyPick(_ st: inout Settings, _ pick: NextTime) {
+    let was: Settings = st
+    var key: ToldKey = .pace
     switch pick {
     case .pace: st.pace = st.pace == .fast ? Pace.mid : Pace.slow
-    case .walk: st.walk = .less
-    case .wake: st.wake = .late
+    case .walk:
+        st.walk = .less
+        key = .walk
+    case .wake:
+        st.wake = .late
+        key = .wake
     case .same: return
     }
     // 跟在「我」裡改一樣，算自己設過了：下次開一趟才會照這一套，不會用一般的排法蓋過去
     st.tuned = true
+    noteTold(&st, was: was, also: [key])
 }
 
 /// 這趟是哪一種旅行。舊檔沒記的當成個人遊
@@ -106,6 +113,27 @@ func nextTimeWas(_ s: AppState) -> NextTimeWas? {
     return NextTimeWas(kind: kind, settings: own ?? s.settings, copied: own == nil)
 }
 
+/// 復原答案時，那一項值也退得回去的，把「他答過」一起拿掉。答之前就答過的留著
+private func dropTold(_ now: inout Settings, _ pick: NextTime, _ was: Settings, _ applied: Settings) {
+    let key: ToldKey
+    let kept: Bool
+    switch pick {
+    case .pace:
+        key = .pace
+        kept = now.pace != applied.pace
+    case .walk:
+        key = .walk
+        kept = now.walk != applied.walk
+    case .wake:
+        key = .wake
+        kept = now.wake != applied.wake
+    case .same:
+        return
+    }
+    if kept || toldOf(was).contains(key) { return }
+    now.told = now.told?.filter { (x: String) -> Bool in x != key.rawValue }
+}
+
 /// 把答案改的那一項退回去。改「平常的我」不留復原，所以答完之後使用者自己又改過的要留著，只退還是那個答案的那一項
 func undoNextTime(_ d: inout AppState, _ was: NextTimeWas, _ pick: NextTime) {
     if pick == .same { return }
@@ -120,6 +148,10 @@ func undoNextTime(_ d: inout AppState, _ was: NextTimeWas, _ pick: NextTime) {
             return
         }
         now.tuned = was.settings.tuned
+        now.told = was.settings.told
+    } else {
+        // 之後又改過別的：這個答案那一項，退掉就不算他答過
+        dropTold(&now, pick, was.settings, applied)
     }
     switch pick {
     case .pace:

@@ -55,7 +55,7 @@ final class StayPrefTests: XCTestCase {
         st.base = .C
         let summary: String = settingsSummary(st)
         XCTAssertTrue(summary.contains("住宿偏好：舒服一點（四星）"), summary)
-        XCTAssertTrue(summary.contains("住\(HOTEL[need: .C].n)一帶"), summary)
+        XCTAssertFalse(summary.contains("一帶"), "住哪一帶跟預設一樣，不能講成他說的：\(summary)")
         let t: Trip = generate(stayDraft(), st)
         let prompt: String = aiPrompt("住哪裡比較好", t, st, [])
         XCTAssertTrue(prompt.contains("住宿偏好：舒服一點（四星）"))

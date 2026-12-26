@@ -24,6 +24,9 @@ func tripSettings(_ st: Settings, _ tweaks: [Tweak]?) -> Settings {
         out.stay = .cheap
         out.budget = min(out.budget, SAVE_BUDGET)
     }
+    // 他選了這趟特別的地方，因為那個改掉的也算他說的。一天吃喝壓到多少是 app 定的，不算
+    let changed: Set<ToldKey> = toldDiff(st, out).subtracting([.budget, .food])
+    if !changed.isEmpty { tell(&out, changed, was: st) }
     return out
 }
 

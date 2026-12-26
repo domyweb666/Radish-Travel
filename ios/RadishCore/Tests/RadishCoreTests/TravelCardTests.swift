@@ -1,0 +1,291 @@
+// 旅行牌和「哪幾項是他答過的」：送給 AI 的字、寫進哪一套、只加不刪、復原、舊存檔、第一趟之前要不要問。
+import XCTest
+
+@testable import RadishCore
+
+final class TravelCardTests: XCTestCase {
+    private func full(_ who: TripKind = .solo) -> TravelPicks {
+        return TravelPicks(who: who, why: .eat, food: .street, stay: .cheap, pace: .mid)
+    }
+
+    private func trip() -> Trip {
+        return blankTrip(TripDraft(start: "2027-03-18", days: 3, arrive: .am, leave: .pm, people: 2))
+    }
+
+    /* ---------- 送給 AI 的字 ---------- */
+
+    func test沒填過_不送預設值_過敏照送() {
+        var st: Settings = defaultSettings()
+        let plain: String = settingsSummary(st)
+        XCTAssertEqual(plain, "他沒填過平常的喜好，不要當成他有什麼習慣，照一般第一次去的人排")
+        st.allergy = ["花生"]
+        st.avoid = ["牛肉"]
+        let next: String = settingsSummary(st, pack: false)
+        XCTAssertTrue(next.hasPrefix("他沒填過"), next)
+        XCTAssertTrue(next.contains("過敏：花生"), next)
+        XCTAssertTrue(next.contains("絕對不吃牛肉"), next)
+        XCTAssertFalse(next.contains("NT$"), next)
+    }
+
+    func test五題答完_跟預設一樣的也算他說的_沒問的寫沒填() {
+        var st: Settings = defaultSettings()
+        applyTravelPicks(full(), to: &st)
+        XCTAssertTrue(st.tuned)
+        let text: String = settingsSummary(st)
+        XCTAssertTrue(text.contains("住宿偏好：\(STAY[need: .cheap].label)"), text)
+        XCTAssertTrue(text.contains("節奏剛好"), text)
+        XCTAssertTrue(text.contains("旅行想吃到爽"), text)
+        XCTAssertTrue(text.contains("其他沒填，不要當成他說的（一天吃喝多少錢、喜歡做什麼、幾點出門、怎麼移動）"), text)
+        XCTAssertFalse(text.contains("NT$"), text)
+        XCTAssertFalse(text.contains("最愛"), text)
+        XCTAssertFalse(text.contains("一帶"), text)
+    }
+
+    func test舊存檔_改過的算他說的_跟預設一樣的寫明() throws {
+        let raw: Data = Data("{\"tuned\":true,\"pace\":\"slow\"}".utf8)
+        let st: Settings = try JSONDecoder().decode(Settings.self, from: raw)
+        XCTAssertNil(st.told)
+        XCTAssertEqual(toldOf(st), [.pace])
+        let text: String = settingsSummary(st)
+        XCTAssertTrue(text.hasPrefix("節奏輕鬆；下面幾樣是 app 的預設值，他沒有特別改過"), text)
+        XCTAssertTrue(text.contains("不要當成他說的（住宿偏好："), text)
+    }
+
+    func test舊存檔_開始記之後_原本改過的不掉() {
+        var st: Settings = defaultSettings()
+        st.tuned = true
+        st.pace = .slow
+        let was: Settings = st
+        st.stay = .nice
+        noteTold(&st, was: was)
+        XCTAssertEqual(toldOf(st), [.pace, .stay])
+        // 點了本來就選著的也算
+        noteTold(&st, was: st, also: [.wake])
+        XCTAssertEqual(toldOf(st), [.pace, .stay, .wake])
+    }
+
+    func test每一條送給AI的路都沒有預設值() throws {
+        let st: Settings = defaultSettings()
+        let t: Trip = trip()
+        XCTAssertTrue(aiPrompt("換一站", t, st, []).contains("他沒填過平常的喜好"))
+        XCTAssertTrue(wholePlanPrompt(t, st).contains("他沒填過平常的喜好"))
+        let chat: String = try XCTUnwrap(serverChatInput("換一站", t, st, [])["habit"] as? String)
+        XCTAssertTrue(chat.hasPrefix("他沒填過"), chat)
+        let input: [String: Any] = serverPlanInput(t, st)
+        let habit: String = try XCTUnwrap(input["habit"] as? String)
+        XCTAssertTrue(habit.hasPrefix("他沒填過"), habit)
+        XCTAssertNil(input["base"], "沒選住哪一帶，不能送明洞")
+    }
+
+    func test這趟選過住哪一帶才送() {
+        var t: Trip = trip()
+        XCTAssertNil(tripArea(t, defaultSettings()))
+        t.base = .D
+        let text: String = aiPrompt("換一站", t, defaultSettings(), [])
+        XCTAssertTrue(text.contains("這趟住\(HOTEL[need: .D].n)一帶"), text)
+    }
+
+    /* ---------- 讀出來、寫回去 ---------- */
+
+    func test只帶他答過的() {
+        var st: Settings = defaultSettings()
+        XCTAssertEqual(travelPicks(from: st, kind: nil), TravelPicks())
+        st.told = ["pace"]
+        let picks: TravelPicks = travelPicks(from: st, kind: .couple)
+        XCTAssertEqual(picks.pace, .mid)
+        XCTAssertEqual(picks.who, .couple)
+        XCTAssertNil(picks.stay)
+        XCTAssertFalse(picks.done)
+    }
+
+    func test寫進去再讀出來一樣() {
+        for food in FoodKind.allCases {
+            var st: Settings = defaultSettings()
+            var p: TravelPicks = full(.family)
+            p.food = food
+            p.tags = Set<TravelTag>(TravelTag.allCases)
+            p.said = "不要住太貴"
+            applyTravelPicks(p, to: &st)
+            XCTAssertEqual(travelPicks(from: st, kind: .family), p)
+        }
+        // 標籤記的字，過敏和不吃的那一頁要認得
+        for x in ["蝦蟹", "貝類", "魚"] {
+            XCTAssertTrue(ALLERGENS.contains { (a: Allergen) -> Bool in a.n == x }, x)
+        }
+        XCTAssertTrue(AVOID.contains("牛肉") && AVOID.contains("辣"))
+    }
+
+    func test既有的清單只加不刪_取消的才拿掉() {
+        var st: Settings = defaultSettings()
+        st.allergy = ["花生"]
+        st.avoid = ["內臟", "辣"]
+        var shown: TravelPicks = travelPicks(from: st, kind: nil)
+        XCTAssertEqual(shown.tags, [.noSpicy])
+        var p: TravelPicks = shown
+        p.tags = [.noSpicy, .noBeef, .seafood]
+        applyTravelPicks(p, to: &st, shown: shown)
+        XCTAssertEqual(st.allergy, ["花生", "蝦蟹", "貝類", "魚"])
+        XCTAssertEqual(st.avoid, ["內臟", "辣", "牛肉"])
+
+        shown = travelPicks(from: st, kind: nil)
+        p = shown
+        p.tags = [.noBeef, .seafood]
+        applyTravelPicks(p, to: &st, shown: shown)
+        XCTAssertEqual(st.avoid, ["內臟", "牛肉"])
+        XCTAssertEqual(st.allergy, ["花生", "蝦蟹", "貝類", "魚"])
+    }
+
+    func test沒動過的題目_細的設定不被壓平() {
+        var st: Settings = defaultSettings()
+        st.purposes = [.rest, .eat]
+        st.food = [.street: 1, .local: 1, .famous: 2, .fine: 0]
+        st.tuned = true
+        let shown: TravelPicks = travelPicks(from: st, kind: .solo)
+        var p: TravelPicks = shown
+        p.stay = .lux
+        applyTravelPicks(p, to: &st, shown: shown)
+        XCTAssertEqual(st.purposes, [.rest, .eat])
+        XCTAssertEqual(st.food[.famous], 2)
+        XCTAssertEqual(st.stay, .lux)
+    }
+
+    func test取消走路和早上_回到沒答過() {
+        var st: Settings = defaultSettings()
+        var p: TravelPicks = full()
+        p.tags = [.lessWalk, .lateWake]
+        applyTravelPicks(p, to: &st)
+        XCTAssertTrue(settingsSummary(st).contains("睡到自然醒"))
+        let shown: TravelPicks = travelPicks(from: st, kind: .solo)
+        p.tags = []
+        applyTravelPicks(p, to: &st, shown: shown)
+        XCTAssertEqual(st.walk, .normal)
+        XCTAssertEqual(st.wake, .normal)
+        XCTAssertFalse(toldOf(st).contains(.wake))
+        XCTAssertFalse(toldOf(st).contains(.walk))
+    }
+
+    /* ---------- 四套平常的我 ---------- */
+
+    func test跟誰去決定寫進哪一套_其他不動() {
+        var d: AppState = AppState()
+        d.settings.pace = .slow
+        d.settings.tuned = true
+        var couple: Settings = defaultSettings()
+        couple.budget = 4000
+        d.kindSettings[.couple] = couple
+        var family: Settings = defaultSettings()
+        family.allergy = ["蛋"]
+        family.wish = "小孩怕黑"
+        d.kindSettings[.family] = family
+        let solo: Settings = d.settings
+        let shown: TravelPicks = travelPicks(d)
+        var p: TravelPicks = full(.family)
+        p.tags = [.noBeef]
+        putTravelCard(&d, p, shown: shown)
+        XCTAssertEqual(d.kind, .family)
+        XCTAssertEqual(d.settings.allergy, ["蛋"], "那一套自己的過敏不能不見")
+        XCTAssertEqual(d.settings.avoid, ["牛肉"])
+        XCTAssertEqual(d.settings.wish, "小孩怕黑")
+        XCTAssertEqual(d.kindSettings[.solo], solo)
+        XCTAssertEqual(d.kindSettings[.couple], couple)
+        XCTAssertNil(d.kindSettings[.friends])
+        XCTAssertEqual(d.travelAsked, true)
+        XCTAssertEqual(travelPicks(d).who, .family)
+    }
+
+    func test復原_整個退回去() {
+        for who in TripKind.allCases {
+            var d: AppState = AppState()
+            d.settings.allergy = ["花生"]
+            let before: AppState = d
+            var snap: UndoSnap = undoSnap(d, swap: false)
+            putTravelCard(&d, full(who), shown: travelPicks(d))
+            snap.travel = TravelWas(before: before, after: d)
+            applyUndo(&d, snap)
+            XCTAssertEqual(d.settings, before.settings, who.rawValue)
+            XCTAssertEqual(d.kind, before.kind)
+            XCTAssertEqual(d.kindSettings, before.kindSettings, who.rawValue)
+            XCTAssertNil(d.kindTold)
+            XCTAssertEqual(d.travelAsked, true, "退了也不再自動跳出來")
+        }
+    }
+
+    func test復原_之後自己又改過的留著() {
+        var d: AppState = AppState()
+        let before: AppState = d
+        var snap: UndoSnap = undoSnap(d, swap: false)
+        var p: TravelPicks = full()
+        p.stay = .lux
+        putTravelCard(&d, p, shown: travelPicks(d))
+        snap.travel = TravelWas(before: before, after: d)
+        let was: Settings = d.settings
+        d.settings.pace = .fast
+        noteTold(&d.settings, was: was)
+        applyUndo(&d, snap)
+        XCTAssertEqual(d.settings.pace, .fast)
+        XCTAssertEqual(d.settings.stay, before.settings.stay)
+        XCTAssertEqual(toldOf(d.settings), [.pace])
+    }
+
+    /* ---------- 要不要先問、做到一半 ---------- */
+
+    func test第一趟之前才問() {
+        XCTAssertTrue(needsTravelCard(AppState()))
+        var skipped: AppState = AppState()
+        skipped.travelAsked = true
+        XCTAssertFalse(needsTravelCard(skipped))
+        var tuned: AppState = AppState()
+        tuned.settings.tuned = true
+        XCTAssertFalse(needsTravelCard(tuned), "設過平常的我的舊使用者")
+        var had: AppState = AppState()
+        had.trip = trip()
+        XCTAssertFalse(needsTravelCard(had))
+        shelveCurrent(&had)
+        XCTAssertFalse(needsTravelCard(had), "排好的放在一邊也算有")
+    }
+
+    func test做到一半_存得住_不算答過() throws {
+        var d: AppState = AppState()
+        var half: TravelPicks = TravelPicks()
+        half.who = .friends
+        half.why = .see
+        half.tags = [.noBeef]
+        d.travelHalf = half
+        let data: Data = try JSONEncoder().encode(d)
+        let back: AppState = try JSONDecoder().decode(AppState.self, from: data)
+        XCTAssertEqual(travelOpening(back), half)
+        XCTAssertTrue(needsTravelCard(back))
+        XCTAssertTrue(toldOf(back.settings).isEmpty)
+        XCTAssertTrue(settingsSummary(back.settings).hasPrefix("他沒填過"))
+    }
+
+    func test舊存檔沒有這幾欄讀得回來() throws {
+        let back: AppState = try JSONDecoder().decode(AppState.self, from: Data("{}".utf8))
+        XCTAssertNil(back.travelAsked)
+        XCTAssertNil(back.travelHalf)
+        XCTAssertNil(back.kindTold)
+        XCTAssertFalse(kindSaid(back))
+        XCTAssertNil(travelLines(travelPicks(back)))
+    }
+
+    func test下次要記得的那一題_也算他答過() {
+        var d: AppState = AppState()
+        var t: Trip = trip()
+        t.kind = .solo
+        d.trip = t
+        answerNextTime(&d, .walk)
+        XCTAssertEqual(toldOf(d.settings), [.walk])
+    }
+
+    func test為什麼排這幾站_沒說的不列() {
+        var t: Trip = trip()
+        var a: Stop = planToStop(PLACES[0], "你說想吃到爽")
+        a.id = "x1"
+        var b: Stop = planToStop(PLACES[1], WHOLE_PACK_WHY)
+        b.id = "x2"
+        t.slots[0].items = [a, b]
+        XCTAssertTrue(wholeWhyLines(t).isEmpty, "不是 AI 排的不講")
+        t.planNotes = WholeNotes()
+        XCTAssertEqual(wholeWhyLines(t), ["\(PLACES[0].n)：你說想吃到爽"])
+    }
+}

@@ -113,6 +113,8 @@ struct MeScreen: View {
     @State private var showDev: Bool = DEV_ALWAYS
     /// 按了開新的一趟、現在這趟還沒走完：先問一次
     @State private var askNewTrip: Bool = false
+    /// 旅行牌開著的那一次
+    @State private var travel: TravelOpen? = nil
     /// 多米回了幾則還沒讀，所有回報加起來（App 回到前景時問官網、清單頁撈到時加總，SupportChatUnread 存的）
     @AppStorage(SupportChatSetup.unreadKey) private var supportUnread: Int = 0
     /// App Store 有新版本時要不要提醒。關掉就不查、不提醒（Packages/UpdateNotice 讀同一個鍵）
@@ -158,6 +160,8 @@ struct MeScreen: View {
                 .tint(C.accent)
         }
         .modifier(NewTripAsk(asking: $askNewTrip, start: { startNewTrip() }))
+        // 牌上那顆寫「用這張開一趟」：先存好，再照開新的一趟那一套走，現在這趟還沒走完會先問
+        .modifier(TravelCover(open: $travel, onUsed: { newTrip() }))
         .task {
             if (root || only == .dev) && !showDev {
                 showDev = await fromTestFlight()
@@ -311,6 +315,7 @@ struct MeScreen: View {
 
     @ViewBuilder private var usualSections: some View {
         kindSection
+        TravelRow { travel = TravelOpen(store) }
         usualSection
         if !st.learned.isEmpty {
             learnedSection
@@ -360,10 +365,17 @@ struct MeScreen: View {
             ChipRow {
                 ForEach(TripKind.allCases, id: \.self) { (k: TripKind) in
                     Chip(TRIP_KIND[need: k], selected: now == k, onSurface: true) {
-                        if k == now { return }
+                        if k == now {
+                            // 點了本來就選著的：值沒變，記下是他自己選的
+                            if store.s.kindTold != true {
+                                store.mutate { (d: inout AppState) in d.kindTold = true }
+                            }
+                            return
+                        }
                         Haptic.select()
                         store.act(undoable: false) { (d: inout AppState) -> String? in
                             guard switchKind(&d, k) else { return nil }
+                            d.kindTold = true
                             return kindSwitchedText(k, d.trip)
                         }
                     }

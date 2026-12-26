@@ -671,13 +671,16 @@ final class WholePlanTests: XCTestCase {
 
     func test喜好摘要補上一餐上限_幾點出門_怎麼移動_排隊() {
         var st: Settings = defaultSettings()
+        st.told = ["budget", "wake", "move"]
         let plain: String = settingsSummary(st)
         // 一餐上限、排隊能等多久等於預設值：iPhone 版沒有地方改，當成沒選過，不送
         XCTAssertFalse(plain.contains("一餐最多"), plain)
         XCTAssertFalse(plain.contains("排一下隊"), plain)
         XCTAssertTrue(plain.contains("；出門不特別早也不特別晚；移動習慣搭地鐵公車"), plain)
+        st.told = ["budget", "wake", "move", "mealMax", "queue"]
         st.mealMax = 800
-        XCTAssertTrue(settingsSummary(st).contains("一天吃喝 NT$ 1,500，一餐最多 NT$ 800；"), settingsSummary(st))
+        XCTAssertTrue(settingsSummary(st).contains("一天吃喝 NT$ 1,500；"), settingsSummary(st))
+        XCTAssertTrue(settingsSummary(st).contains("；一餐最多 NT$ 800；"), settingsSummary(st))
         st.mealMax = 0
         st.wake = .late
         st.move = .taxi
@@ -692,6 +695,6 @@ final class WholePlanTests: XCTestCase {
         XCTAssertTrue(third.contains("；習慣早起出門；移動習慣搭大眾運輸；排隊久一點沒關係"), third)
         // 聊天的提示詞用同一份，接起來還是一句話
         let prompt: String = aiPrompt("第 2 天想輕鬆一點", seoulTrip(), defaultSettings(), [])
-        XCTAssertTrue(prompt.contains("移動習慣搭地鐵公車。這趟 2 人"), prompt)
+        XCTAssertTrue(prompt.contains("照一般第一次去的人排。這趟 2 人"), prompt)
     }
 }

@@ -279,6 +279,7 @@ struct Settings: Codable, Hashable, Sendable {
     var wake: Wake = .normal
     var move: Move = .transit
     var tuned: Bool = false  // 使用者自己回答過偏好了嗎
+    var told: [String]? = nil  // 哪幾項是他自己答過的（TravelCard.swift 的 ToldKey）。2026-12-26 加的，舊檔是 nil：分不出來，照 toldOf 的保守做法
 }
 
 /// 這趟跟誰去，開一趟時選的，可以選好幾個（.vibe/排整趟規格.md 第 3 節）。只送給 AI 排整趟，不決定照哪一套平常的我
@@ -317,6 +318,9 @@ extension Settings {
         out.wake = try box.decodeIfPresent(Wake.self, forKey: .wake) ?? out.wake
         out.move = try box.decodeIfPresent(Move.self, forKey: .move) ?? out.move
         out.tuned = try box.decodeIfPresent(Bool.self, forKey: .tuned) ?? out.tuned
+        // 讀不懂就當成沒記過，不要讓整包讀不回來
+        let told: [String]? = try? box.decodeIfPresent([String].self, forKey: .told)
+        out.told = told
         self = out
     }
 }
@@ -465,6 +469,10 @@ struct AppState: Codable, Hashable, Sendable {
     // 2026-12-24 加的，舊檔沒有
     var tryToday: TryToday?  // 今天試試看：今天翻過哪幾張（TryCards.swift）。只記當天，不累積；不進復原紀錄
     var startCards: StartCards?  // 開一趟選牌選到一半的（CardDeal.swift）。有了現在這趟就清掉（dropStartCards）；不進復原紀錄
+    // 2026-12-26 加的旅行牌（TravelCard.swift），舊檔沒有。三個都不進一般的復原紀錄
+    var kindTold: Bool?  // 平常跟誰去（kind）是他自己選過的
+    var travelAsked: Bool?  // 第一趟之前的旅行牌問過了，做完或跳過都算。之後不再自動跳出來
+    var travelHalf: TravelPicks?  // 旅行牌做到一半的。只給下次打開接著做，不算答過、不送給 AI
 }
 
 extension AppState {
@@ -500,6 +508,10 @@ extension AppState {
         // 選到一半的牌讀不懂就當成還沒選，不要讓整包讀不回來
         let half: StartCards? = try? box.decodeIfPresent(StartCards.self, forKey: .startCards)
         out.startCards = half
+        out.kindTold = (try? box.decodeIfPresent(Bool.self, forKey: .kindTold)) ?? nil
+        out.travelAsked = (try? box.decodeIfPresent(Bool.self, forKey: .travelAsked)) ?? nil
+        let picks: TravelPicks? = try? box.decodeIfPresent(TravelPicks.self, forKey: .travelHalf)
+        out.travelHalf = picks
         // 舊檔的順路清單不分趟：有現在這趟就放進這趟，沒有就先留著
         movePool(&out)
         moveErrands(&out)

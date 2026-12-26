@@ -222,7 +222,7 @@ func serverChatInput(
     var input: [String: Any] = [
         "message": serverCut(textHidingStay(msg, trip), SERVER_MSG_MAX),
         "history": history,
-        "habit": serverCut(settingsSummary(told, pack: pack), SERVER_HABIT_MAX),
+        "habit": serverCut(settingsSummary(told, pack: pack, area: tripArea(trip, st)), SERVER_HABIT_MAX),
         "trip": tripObj,
         "candidates": serverCandidates(t, st, visited),
     ]

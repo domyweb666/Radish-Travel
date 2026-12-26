@@ -1327,68 +1327,115 @@ private func queueWord(_ k: QueueKind) -> String {
     }
 }
 
-/// 喜好摘要，給 AI 看。2026-12-25 補了四樣：一餐上限、幾點出門、習慣怎麼移動、排隊能等多久。
-/// 一餐上限、排隊能等多久在 iPhone 版還沒有地方改，等於預設值就是沒選過，不送（免得 AI 當成他說的）。
-/// pack 是 false（沒有整理好資料的城市）就不講住明洞那一帶，那是首爾的
-func settingsSummary(_ st: Settings, pack: Bool = true) -> String {
-    let fp: [FoodKind: Int] = foodPct(st)
-    let liked: [Cat] = CATS.filter { (k: Cat) -> Bool in (st.play[k] ?? 0) != 0 }
-    let likedSorted: [Cat] = planStableSorted(liked) { (a: Cat, b: Cat) -> Bool in
-        return (st.play[a] ?? 0) > (st.play[b] ?? 0)
+/// 沒答過的那幾樣送給 AI 時叫什麼。只有這七樣有預設值會讓 AI 誤會；其他的沒填就是空的，本來就不會寫
+private let HABIT_NAMES: [(key: ToldKey, name: String)] = [
+    (.stay, "住宿"), (.food, "吃哪一種"), (.budget, "一天吃喝多少錢"), (.play, "喜歡做什麼"),
+    (.pace, "步調"), (.wake, "幾點出門"), (.move, "怎麼移動"),
+]
+
+/// 有預設值的那幾樣，照現在的值寫成一句
+private func habitLine(_ k: ToldKey, _ st: Settings, pack: Bool) -> String {
+    switch k {
+    case .stay:
+        return "住宿偏好：\(STAY[need: st.stay].label)"
+    case .food:
+        let fp: [FoodKind: Int] = foodPct(st)
+        let kinds: [FoodKind] = FOOD_KINDS.filter { (f: FoodKind) -> Bool in (fp[f] ?? 0) != 0 }
+        let bits: [String] = kinds.map { (f: FoodKind) -> String in "\(FOOD[need: f].name) \(fp[f] ?? 0)%" }
+        return "吃的是" + bits.joined(separator: "、")
+    case .budget:
+        return "一天吃喝 \(money(st.budget))"
+    case .play:
+        let liked: [Cat] = CATS.filter { (c: Cat) -> Bool in (st.play[c] ?? 0) != 0 }
+        let sorted: [Cat] = planStableSorted(liked) { (a: Cat, b: Cat) -> Bool in
+            return (st.play[a] ?? 0) > (st.play[b] ?? 0)
+        }
+        let names: [String] = sorted.map { (c: Cat) -> String in CAT[need: c] + (st.play[c] == 2 ? "（最愛）" : "") }
+        return "喜歡" + (names.isEmpty ? "什麼都可以" : names.joined(separator: "、"))
+    case .pace:
+        switch st.pace {
+        case .slow: return "節奏輕鬆"
+        case .mid: return "節奏剛好"
+        case .fast: return "節奏排滿"
+        }
+    case .wake:
+        return wakeWord(st.wake)
+    case .move:
+        return moveWord(st.move, pack: pack)
+    default:
+        return ""
     }
-    let likes: [String] = likedSorted.map { (k: Cat) -> String in
-        return CAT[need: k] + (st.play[k] == 2 ? "（最愛）" : "")
-    }
-    let foodKinds: [FoodKind] = FOOD_KINDS.filter { (k: FoodKind) -> Bool in (fp[k] ?? 0) != 0 }
-    let foodBits: [String] = foodKinds.map { (k: FoodKind) -> String in
-        return "\(FOOD[need: k].name) \(fp[k] ?? 0)%"
-    }
-    let food: String = foodBits.joined(separator: "、")
-    var pace: String = ""
-    switch st.pace {
-    case .slow: pace = "輕鬆"
-    case .mid: pace = "剛好"
-    case .fast: pace = "排滿"
-    }
-    var want: String = ""
-    if !st.purposes.isEmpty {
-        let wants: [String] = st.purposes.map { (k: Purpose) -> String in PURPOSE[need: k] }
-        want = "；旅行想" + wants.joined(separator: "、")
-    }
-    let moreBits: [String] = (st.tags + [st.wish]).filter { (s: String) -> Bool in !s.isEmpty }
-    let more: String = moreBits.joined(separator: "、")
-    var eatBits: [String] = []
-    if !st.allergy.isEmpty { eatBits.append("過敏：" + st.allergy.joined(separator: "、")) }
-    if !st.avoid.isEmpty { eatBits.append("絕對不吃" + st.avoid.joined(separator: "、")) }
-    if !st.meh.isEmpty { eatBits.append("不愛吃" + st.meh.joined(separator: "、")) }
-    let eat: String = eatBits.joined(separator: "，")
+}
+
+/// 喜好摘要，給 AI 看。排整趟、聊天、換一站、後端的 habit 欄位都用這一份。
+/// 只送他自己答過的（toldOf）；沒答過的寫明沒填，不把 app 的預設值講成他的習慣（2026-12-26）：
+/// - 一樣都沒答：寫沒填過
+/// - 有記哪幾項（told）：只送答過的，最後寫哪幾樣沒填
+/// - 舊存檔（tuned、沒有 told）：跟預設不同的當成他說的；跟預設一樣的分不出來，另外寫明是預設值
+/// 過敏、不吃的、以後不排的、身體上要避開的、自己打的，有就一定送。
+/// pack 是 false（沒有整理好資料的城市）不講住哪一帶。area 是這趟選過的那一帶（tripArea），沒給就看平常的我有沒有選過
+func settingsSummary(_ st: Settings, pack: Bool = true, area: String? = nil) -> String {
+    let told: Set<ToldKey> = toldOf(st)
+    var out: [String] = []
+    for x in HABIT_NAMES where told.contains(x.key) { out.append(habitLine(x.key, st, pack: pack)) }
+    // 0 是不限，不講
+    if st.mealMax > 0 && told.contains(.mealMax) { out.append("一餐最多 \(money(st.mealMax))") }
+    if told.contains(.queue) { out.append(queueWord(st.queue)) }
+    let answered: Bool = !out.isEmpty || !st.purposes.isEmpty
+
+    // 「過敏：」後端會找這三個字（radish-ai 的 prompt.ts），不要改
+    if !st.allergy.isEmpty { out.append("過敏：" + st.allergy.joined(separator: "、")) }
+    if !st.avoid.isEmpty { out.append("絕對不吃" + st.avoid.joined(separator: "、")) }
+    if !st.meh.isEmpty { out.append("不愛吃" + st.meh.joined(separator: "、")) }
     var bodyBits: [String] = []
     if st.walk != .normal { bodyBits.append(WALK_TEXT[need: st.walk].name) }
     for k in st.body { bodyBits.append(BODY_TEXT[need: k]) }
     bodyBits = bodyBits.filter { (s: String) -> Bool in !s.isEmpty }
-    let body: String = bodyBits.joined(separator: "、")
-    let neverBits: [String] = st.learned.map { (l: Learned) -> String in learnedText(l) }
-    let never: String = neverBits.joined(separator: "、")
-    let likeText: String = likes.isEmpty ? "什麼都可以" : likes.joined(separator: "、")
+    if !bodyBits.isEmpty { out.append("體力：" + bodyBits.joined(separator: "、")) }
+    if !st.purposes.isEmpty {
+        let wants: [String] = st.purposes.map { (k: Purpose) -> String in PURPOSE[need: k] }
+        out.append("旅行想" + wants.joined(separator: "、"))
+    }
+    if !st.learned.isEmpty {
+        let never: [String] = st.learned.map { (l: Learned) -> String in learnedText(l) }
+        out.append("以後都" + never.joined(separator: "、"))
+    }
+    let tags: [String] = st.tags.filter { (s: String) -> Bool in !s.isEmpty }
+    if !tags.isEmpty { out.append("還想：" + tags.joined(separator: "、")) }
+    // 這一句可能是想做的，也可能是不吃的、怕累的，不替他分類
+    let wish: String = oneLine(st.wish)
+    if !wish.isEmpty { out.append("他自己寫的：" + wish) }
 
-    // 住宿偏好也送給 AI，問到住哪時照這個推薦（QC-0013 #105）
-    let area: String = pack ? "住\(HOTEL[need: st.base].n)一帶，" : ""
-    var out: String = "\(area)住宿偏好：\(STAY[need: st.stay].label)"
-    out += "；吃的是\(food)，一天吃喝 \(money(st.budget))"
-    let usual: Settings = defaultSettings()
-    // 0 是不限，不講；跟預設值一樣是沒選過，也不講
-    if st.mealMax > 0 && st.mealMax != usual.mealMax { out += "，一餐最多 \(money(st.mealMax))" }
-    if !eat.isEmpty { out += "，" + eat }
-    out += "；喜歡\(likeText)"
-    out += "；節奏\(pace)"
-    out += "；" + wakeWord(st.wake)
-    out += "；" + moveWord(st.move, pack: pack)
-    if st.queue != usual.queue { out += "；" + queueWord(st.queue) }
-    if !body.isEmpty { out += "；體力：" + body }
-    out += want
-    if !never.isEmpty { out += "；以後都" + never }
-    if !more.isEmpty { out += "；還想：" + more }
-    return out
+    let blank: [(key: ToldKey, name: String)] = HABIT_NAMES.filter { (x: (key: ToldKey, name: String)) -> Bool in
+        return !told.contains(x.key)
+    }
+    if st.told == nil && st.tuned {
+        let same: [String] = blank.map { (x: (key: ToldKey, name: String)) -> String in habitLine(x.key, st, pack: pack) }
+        if !same.isEmpty {
+            out.append("下面幾樣是 app 的預設值，他沒有特別改過，不要當成他說的（" + same.joined(separator: "、") + "）")
+        }
+    } else if !answered {
+        out.insert("他沒填過平常的喜好，不要當成他有什麼習慣，照一般第一次去的人排", at: 0)
+    } else if !blank.isEmpty {
+        let names: [String] = blank.map { (x: (key: ToldKey, name: String)) -> String in x.name }
+        out.append("其他沒填，不要當成他說的（" + names.joined(separator: "、") + "）")
+    }
+
+    if pack {
+        if let area {
+            out.insert("這趟住\(area)一帶", at: 0)
+        } else if told.contains(.base) {
+            out.insert("住\(HOTEL[need: st.base].n)一帶", at: 0)
+        }
+    }
+    return out.joined(separator: "；")
+}
+
+/// 這趟自己選過住哪一帶、或查到住宿位置的，是哪一帶。都沒有是 nil：那時是拿平常的我的預設值算路程，不是他說的。
+/// trip 要給原本那一份，藏過住處的（tripHidingStay）沒有位置
+func tripArea(_ trip: Trip, _ st: Settings) -> String? {
+    if !trip.hasPack || (trip.base == nil && trip.staySpot == nil) { return nil }
+    return hotelPt(st, trip).n
 }
 
 private func tweakLine(_ tweaks: [Tweak]?) -> String {

@@ -426,8 +426,9 @@ final class AnyCityTests: XCTestCase {
     }
 
     func test給AI的習慣不寫明洞() {
-        let st: Settings = defaultSettings()
-        XCTAssertTrue(settingsSummary(st).hasPrefix("住\(HOTEL[need: st.base].n)一帶，住宿偏好："))
+        var st: Settings = defaultSettings()
+        st.told = ["base", "stay"]
+        XCTAssertTrue(settingsSummary(st).hasPrefix("住\(HOTEL[need: st.base].n)一帶；住宿偏好："))
         XCTAssertTrue(settingsSummary(st, pack: false).hasPrefix("住宿偏好："))
     }
 }
