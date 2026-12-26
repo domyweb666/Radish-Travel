@@ -1,41 +1,44 @@
-# Handoff：旅行牌寫進 app 了，等畫面測試；接著每個城市拉齊
+# Handoff：每個城市拉齊第 1～7b 段寫完，等 Mac 編譯
 
-## 🔜 2026-12-26 旅行牌會話交接（先讀這段）
+## 🔜 2026-12-26 每個城市拉齊：第 1～7b 段寫完（先讀這段）
 
-分支 `work/whole-plan-1225`，程式最新 `01b2fc9`，已推。`ios/` 現在歸接手的會話，沒有別人在改。
+分支 `work/whole-plan-1225`，全部已推。規則測試全過（1237 條，run 51893728073）。**畫面從旅行牌那批起，一行都沒在 Mac 上編譯過**，這是第一件要收的事。
 
-**產品核心（多米重申）**：先填好自己的需求，之後每趟只講去哪、幾天、住哪，AI 照需求排。城市只是每趟換一個，別以首爾為中心。
+**產品核心**：先填好自己的需求，之後每趟只講去哪、幾天、住哪，AI 照需求排。城市只是每趟換一個，別以首爾為中心。
 
-### 先做：看測試
-畫面部分**從沒編譯過**，規則測試全過（01b2fc9）。抓結果 `bash .claude/tmp/shots/ghget.sh <run id>`。
-- **旅行牌**：51885681692（TravelCard、FirstOpen、StartSteps），在排隊。
-- **前一批 UX 修改**（d7cfed7，旅行牌之前的程式）：51880295525（WholePlan、AnyCity、SwapCards，已開跑）、51880298615（DaySheet、SceneMove、SceneLock、TripSettings、SceneStart、Entry）、51880301422（SceneStopOnePage、SceneStop、StopQC、StopMenu、SceneBackup）、51880304148（Feel、TodayPage、SceneToday）、51880306985（Scene、SceneTrip、TripAllDays、StartSteps）。走查第二批要測的類別已併進來。
-- 編譯最可能出錯：`TravelCard/TarotEffects.swift` 的 TextRenderer、`TravelCardFlow.swift` 的 keyframeAnimator。
-- 截圖要看：第 1 題四張牌、選中、身份牌、開一趟的小牌、最大字級、收掉後深淺色有沒有回來、「新功能」半頁和旅行牌同時要出現時誰先。另外看排好後第一屏看不看得到第一站、拖拉排順序、`TravelCard test09` 的捲動。
+### 先做：看編譯與畫面測試
+抓結果 `bash .claude/tmp/shots/ghget.sh <run id>`。舊的五輪（51885681692、51880298615、51880301422、51880304148、51880306985）沒開跑就取消了，測的是舊程式。
+- 51892218121：1c05bf5，TravelCard、StartSteps、AnyCity（macos-15 機器）。
+- 51888734895：f047115，TravelCard、StopMenu（macos-15）。
+- 51880295525：d7cfed7，WholePlan、AnyCity、SwapCards，是改之前的程式，只供參考。
+- 編過之後要補跑（一次兩組以內）：DayAsk、SceneLock、DaySheet｜RainAsk、SceneHints｜NearbyAsk、TodayPage｜WholePlan、TripSettings｜SceneStart、Flow、TripAllDays、FirstOpen、Feel。StopMenu 也要用新程式重跑（a37ff8e 改過）。前一批 UX 修改的類別：SceneMove、Entry、SceneStopOnePage、SceneStop、StopQC、SceneBackup、SceneToday、Scene、SceneTrip。
+- 最可能出錯：`TravelCard/TarotEffects.swift`、`TravelCardFlow.swift`、`ReplanDayRow.swift`（同一列兩張半頁）、`StopSwapAskPane.swift` 的 AnyLayout、`AppStore+SwapAsk`／`+RainAsk`／`+NearbyAsk` 的兩層閉包、`AppStore.act` 的 rescueBefore、`StartTrip.stepContent`。
+- 截圖要看：旅行牌（四張牌、選中、身份牌、小牌、最大字級、收掉後深淺色）、「新功能」半頁和旅行牌同時出現誰先、半頁疊半頁換完有沒有都收掉、附近等待時會不會閃一下。
 
-### 再做：每個城市拉齊
-照 `.vibe/每個城市拉齊-施工規格.md`。0a、0b（旅行牌）寫完了，從第 1 段開始：1 → 2 →（3、4、5 可平行）→ 6 → 7b → 8。第 3 段先補「別的城市自己加的站，重排時不能動」。
-- 7a 後端提示詞併成一套已提交在 `E:\app-servers` 的 `work/radish-plan-1225`（69b7b54），**沒推沒部署**。考 132 次過 126。部署前先修：「這趟想省一點」巴黎那題 3 次都錯；2 次整句回簡體（打算用程式擋）。鎖住的站 10 次有 1 次嘴巴說移好了。
-- 自己填金鑰的人用的是 app 裡 `Chat.swift` 的 `aiPrompt`，還分兩套，7b 要一起併。
+### 再做：第 8 段後半
+`UITestScenes` 主場景改東京，首爾加 `seoul-` 前綴（規格第 3 節第六步）。**等現有畫面測試跑綠再動**，不然分不出是誰的錯。前半（`check-hardcoded` 的 `// city-ok:`）做完了。
+
+### 後端
+`E:\app-servers` 的 `work/radish-plan-1225`，最新 c6a08b7，沒推沒部署。沒送 `v` 的跟線上逐字一樣（簡體轉繁體、鎖住的站照實講兩樣除外）；`v: 2` 是合併版，考 132 題過 129。
+- 順序：部署 → 實測 → app 的 `SERVER_ONE_PROMPT` 改 true。送 `v: 2` 的 app 發出去後，後端不能退回 2dea5bb。說明 `.vibe/7b-接後端v2.md`。
 
 ### 多米定案，別再問
 - 都走 AI，首爾也一樣算句數。
-- 旅行牌照樣張做，動畫要細。樣張 `.uiux/14-身份卡-2026-12-26/index.html`，線上 https://claude.ai/artifact/PK9jt6wS3sn4DSonLyDrcS 。
-- 過敏和絕對不吃四套共用（01b2fc9）；不愛吃、走路、其他偏好各套分開。維持四套平常的我。
+- 旅行牌照樣張做（`.uiux/14-身份卡-2026-12-26/index.html`）；過敏和絕對不吃四套共用；維持四套平常的我。
 - TestFlight 先不要出。
 
-### 跟多米說過、他沒反對的（不算點頭）
-- 首爾句數用完，退回手機規則排，寫明沒有問 AI。
-- 地點資料（Google 之類）先不買。
-
 ### 等多米
-- 「排到哪、查到哪」要不要接著試省錢版加一個小城市。東京 15 站的結果在 `.vibe/排到哪查到哪-東京實驗.md`：沒有會撲空的站，4 站要調整，查一輪抓到 3 站，一趟約 US$1.37、3 分鐘。建議做，查過的存後端共用。
-- 後端部署、每月 10 美元上限要不要調（首爾改走 AI 會多花）、TestFlight、真機買一次。
-- 只能真機看的：旅行牌順不順、震動、舊手機會不會卡。
+- 後端部署；同時一起問 `MAX_OUTPUT` 4,000 改 6,000（試排 222 次超過 7 次，預扣會變大）、每月 10 美元上限。
+- 「排到哪、查到哪」要不要試省錢版加一個小城市（`.vibe/排到哪查到哪-東京實驗.md`，建議做）。
+- 真機：旅行牌順不順、震動、舊手機卡不卡、買一次。
 
-### 不用管的
-- 「App 介面易用性與上手度」那個會話已交接完，`ios/` 不再動。
-- 今日頁「之後」查過不是重複，留著。
+### 我們自己定的（跟多米報告過的打 ✓）
+- ✓ 重排一天被拿掉的站不進下次再來，確認前會列出來；按「先不要」就丟掉，再問再算一句。
+- ✓ 首爾下雨不換要先訂的地方。
+- 首爾句數用完退回手機規則，寫明沒有問 AI。
+- 請 AI 重排整趟不送「下次再來」，免得剛拿掉的又排回來。
+- 看路線時，自己加的站只送大概位置（同意頁本來就寫大概座標）；地圖查到的站照送精準座標。
+- 「先用手機排一版」旅途第 2 天起不給。
 
 ---
 
