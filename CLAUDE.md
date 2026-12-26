@@ -1,6 +1,6 @@
 # 蘿蔔旅行
 
-AI 行程規劃 iPhone app。第一版只做首爾。開工依據是 `HANDOFF.md`，產品定稿在 `.vibe/產品定稿.md`，UIUX 設計檔在 `.uiux/`。
+AI 行程規劃 iPhone app，通用型，任何城市都能排；首爾只是一開始的示範。開工依據是 `HANDOFF.md`，產品定稿在 `.vibe/產品定稿.md`，UIUX 設計檔在 `.uiux/`。
 
 - `mobile/`：Expo app（React Native）。怎麼跑、怎麼檢查看 `mobile/README.md`。
 - `prototype/index.html`：手感原型第三版，單檔。GitHub Pages 用，不要改。
