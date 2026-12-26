@@ -1073,7 +1073,7 @@ struct TripLegRow: View {
     var body: some View {
         HStack(spacing: T.Space.s3) {
             LegLine()
-                .stroke(C.soft, style: StrokeStyle(lineWidth: T.Size.hairline * 2, lineCap: .round, dash: [T.Space.s1, T.Space.s1]))
+                .stroke(C.fieldBorder, style: StrokeStyle(lineWidth: T.Size.hairline * 2, lineCap: .round, dash: [T.Space.s1, T.Space.s1]))
                 .frame(width: T.Size.iconButton)
                 .frame(minHeight: T.Space.s8, maxHeight: .infinity)
                 .accessibilityHidden(true)
