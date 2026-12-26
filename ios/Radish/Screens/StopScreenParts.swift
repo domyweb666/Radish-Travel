@@ -888,12 +888,18 @@ struct StopSwapPane: View {
     let it: Stop
     let trip: Trip
     let onPick: (Place) -> Void
+    /// 「自己加一站」：換過三輪、不再發牌的時候放
+    let onOwn: () -> Void
     let onClose: () -> Void
 
-    init(it: Stop, trip: Trip, onPick: @escaping (Place) -> Void, onClose: @escaping () -> Void) {
+    init(
+        it: Stop, trip: Trip, onPick: @escaping (Place) -> Void, onOwn: @escaping () -> Void,
+        onClose: @escaping () -> Void
+    ) {
         self.it = it
         self.trip = trip
         self.onPick = onPick
+        self.onOwn = onOwn
         self.onClose = onClose
     }
 
@@ -912,10 +918,12 @@ struct StopSwapPane: View {
         SheetScaffold("換掉\(it.n)", scroll: it.swaps >= 3 || chosen == nil, onClose: onClose) {
             if it.swaps >= 3 {
                 Card {
-                    DomyText("這一站已經換過三輪了。前面那幾個都合你的條件，挑一個就好。想要完全不同的，回「這趟」自己加一站。")
+                    DomyText("這一站已經換過三輪了，不能再換。想去別的地方，可以自己加一站。")
                 }
                 .accessibilityIdentifier("stop-swap-limit")
                 SwapPhoneLine(cards: false)
+                DomyButton("自己加一站", variant: .secondary, fullWidth: true, action: onOwn)
+                    .accessibilityIdentifier("stop-swap-own")
             } else if let chosen {
                 SwapHandLayout {
                     DomyText(whenGlued, .subheadline, tone: .secondary)

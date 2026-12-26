@@ -314,6 +314,9 @@ struct StopSwapSheet: View {
                 StopSwapPane(
                     it: live.found.it, trip: live.trip,
                     onPick: { (place: Place) -> Void in swap(live, place) },
+                    onOwn: { () -> Void in
+                        sheets.open(.add(day: live.found.s.day, part: live.found.s.part))
+                    },
                     onClose: { sheets.close() })
             }
         }

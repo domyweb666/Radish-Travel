@@ -304,7 +304,14 @@ final class SwapCardsUITests: SceneUITestCase {
         openSwap("p10")
         seeText("已經換過三輪了")
         XCTAssertTrue(hand().isEmpty, "換過三輪，不該再發牌：\(hand())")
+        XCTAssertTrue(hasText("不能再換"), "換過三輪，要照實寫不能再換")
+        XCTAssertFalse(hasText("挑一個就好"), "沒有牌，不該叫人挑一個")
+        see("stop-swap-own")
         shot("換一個-換過三輪")
+        // 不是死路：按了開自己加一站
+        tapId("stop-swap-own", inSheet: true)
+        waitGone("stop-swap-limit", "按了自己加一站，換一個的半頁還在")
+        see("add-name")
         closeSheetAndWait()
 
         openSwap("p29")
