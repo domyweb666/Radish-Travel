@@ -67,7 +67,10 @@ extension AppStore {
                 if !askStill(self.s, trip, checks, at, self.rainNow) { return .changed }
                 let picks: [RainAskPick] = rainAskPicks(list, self.s, day, ids, seen: seen)
                 // 再找一次沒找到，前面那幾個留著
-                if picks.isEmpty { return .empty }
+                if picks.isEmpty {
+                    self.askSet(key) { (r: inout AskRun) -> Void in r.lost = askAllMissing(list) }
+                    return .empty
+                }
                 RainDesk.shared.picks[key] = picks
                 self.askSet(key) { (r: inout AskRun) -> Void in
                     r.seen += picks.map { (p: RainAskPick) -> String in p.idea.place.n }

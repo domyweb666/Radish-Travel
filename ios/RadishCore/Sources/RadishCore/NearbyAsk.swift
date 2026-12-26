@@ -160,18 +160,21 @@ func nearbyAllergyText(_ ideas: [SwapIdea], _ st: Settings) -> String? {
     return "你有過敏：\(st.allergy.joined(separator: "、"))。這幾家用什麼食材沒有核對過，點餐前先問店家。"
 }
 
-/// 沒有資料包的城市，最上面那一行：從哪裡算
-func nearbyAskOrigin(_ t: Trip, _ day: Int, _ o: NearbyOrigin) -> String {
+/// 沒有資料包的城市，最上面那一行：從哪裡算。ideas 是下面列著的候選：
+/// 每一個都不知道多遠的話，5 公里根本沒有擋過，不能寫成都在 5 公里內
+func nearbyAskOrigin(_ t: Trip, _ day: Int, _ o: NearbyOrigin, _ ideas: [SwapIdea] = []) -> String {
+    let blind: Bool = !ideas.isEmpty && ideas.allSatisfy { (i: SwapIdea) -> Bool in i.away == nil }
+    let reach: String = blind ? "但這幾個不知道多遠，可能超過 5 公里" : "找 5 公里內的"
     switch o.from {
     case .next, .pulled:
         if !o.known { return "「\(o.name)」沒有位置資料，找到的算不出多遠" }
         let head: String = o.from == .pulled ? "這天的站都拔完了，從最後拔起來的" : "從"
-        return "\(head)\(o.name)算，找 5 公里內的"
+        return "\(head)\(o.name)算，\(reach)"
     case .home:
         // 一個能放東西的時段都沒有
         let road: Bool = PARTS.allSatisfy { (p: Part) -> Bool in slotAt(t, day, p) == nil }
         let head: String = road ? "這天都在路上" : "這天還沒排站"
         if !o.known { return "\(head)，也還沒填住哪，先在市中心找，算不出多遠" }
-        return "\(head)，從\(o.name)算，找 5 公里內的"
+        return "\(head)，從\(o.name)算，\(reach)"
     }
 }

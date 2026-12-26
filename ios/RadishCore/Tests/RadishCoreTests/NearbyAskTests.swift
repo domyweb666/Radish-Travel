@@ -226,4 +226,25 @@ final class NearbyAskTests: XCTestCase {
         let t: Trip = try XCTUnwrap(d.trip)
         XCTAssertTrue(nearbyAskOrigin(t, 2, nearbyOrigin(t, d.settings, 2)).contains("還沒填住哪"))
     }
+
+    func test候選都不知道多遠_不寫成5公里內() throws {
+        let d: AppState = try tokyoState()
+        let t: Trip = try XCTUnwrap(d.trip)
+        let from: NearbyOrigin = nearbyOrigin(t, d.settings, 2)
+        let blind: AskVetOp = found("說不準的店", nil, nil, .unsure)
+        let near: AskVetOp = found("今戶神社", 35.7190, 139.8030)
+        XCTAssertTrue(nearbyAskOrigin(t, 2, from).hasSuffix("找 5 公里內的"), "還沒找")
+        XCTAssertTrue(
+            nearbyAskOrigin(t, 2, from, nearbyIdeas([blind], t, d.settings, 2)).hasSuffix("不知道多遠，可能超過 5 公里"))
+        XCTAssertTrue(
+            nearbyAskOrigin(t, 2, from, nearbyIdeas([blind, near], t, d.settings, 2)).hasSuffix("找 5 公里內的"))
+    }
+
+    func test地圖都查不到_跟AI沒給分得開() {
+        let gone: AskVetOp = found("地圖上沒有", nil, nil, .missing)
+        XCTAssertTrue(askAllMissing([gone, gone]))
+        XCTAssertFalse(askAllMissing([]))
+        XCTAssertFalse(askAllMissing([gone, found("說不準的店", nil, nil, .unsure)]))
+        XCTAssertFalse(askAllMissing([gone, found("太遠的店", 35.6590, 139.7005)]))
+    }
 }

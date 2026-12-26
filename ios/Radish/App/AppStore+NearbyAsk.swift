@@ -30,7 +30,10 @@ extension AppStore {
                 let ideas: [SwapIdea] = nearbyIdeas(
                     list, now, self.s.settings, day, tripNow(self.askClock()), seen: seen)
                 // 再找一次沒找到，前面那幾個留著
-                if ideas.isEmpty { return .empty }
+                if ideas.isEmpty {
+                    self.askSet(key) { (r: inout AskRun) -> Void in r.lost = askAllMissing(list) }
+                    return .empty
+                }
                 self.askSet(key) { (r: inout AskRun) -> Void in
                     r.ideas = ideas
                     r.seen += ideas.map { (i: SwapIdea) -> String in i.place.n }

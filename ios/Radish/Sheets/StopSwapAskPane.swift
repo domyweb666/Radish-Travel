@@ -68,7 +68,7 @@ struct StopSwapAskPane: View {
         guard case .waiting = old else { return }
         var text: String = "找好了"
         switch now {
-        case .empty: text = SWAP_ASK_NONE
+        case .empty: text = store.askRun(key).lost ? ASK_MAP_NONE : SWAP_ASK_NONE
         case .failed: text = "AI 沒有回好，這一站沒有動。"
         case .changed: text = ASK_CHANGED
         case .idle, .consent, .waiting: break
@@ -99,7 +99,8 @@ struct StopSwapAskPane: View {
             AskWaitCard(since: since, prefix: "swap-ask")
         } else {
             AskStatusCard(
-                stage: run.stage, none: SWAP_ASK_NONE, failed: "AI 沒有回好，這一站沒有動。", prefix: "swap-ask")
+                stage: run.stage, none: run.lost ? ASK_MAP_NONE : SWAP_ASK_NONE, failed: "AI 沒有回好，這一站沒有動。",
+                prefix: "swap-ask")
             AskGoBlock(
                 key: key, trip: trip, title: "請 AI 找三個", again: "都不要，再找三個", has: !run.ideas.isEmpty,
                 prefix: "swap-ask", onPhone: onPhone, onOwn: onOwn

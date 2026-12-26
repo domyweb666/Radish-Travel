@@ -235,7 +235,8 @@ private struct RainSheet: View {
                 .accessibilityIdentifier("rain-ask-indoor")
             }
             AskStatusCard(
-                stage: run.stage, none: RAIN_ASK_NONE, failed: "AI 沒有回好，這一天沒有動。", prefix: "rain-ask")
+                stage: run.stage, none: run.lost ? ASK_MAP_NONE : RAIN_ASK_NONE, failed: "AI 沒有回好，這一天沒有動。",
+                prefix: "rain-ask")
             AskGoBlock(
                 key: key, trip: trip, title: indoor ? "再看一次" : "請 AI 換成室內的", again: "都不要，再找一次",
                 has: !picks.isEmpty, calm: indoor, prefix: "rain-ask", onPhone: trip.hasPack ? onPhone : nil  // city-ok: 多一顆用手機排，請 AI 換每個城市都有
@@ -278,7 +279,7 @@ private struct RainSheet: View {
         guard case .waiting = old else { return }
         var text: String = "找好了"
         switch now {
-        case .empty: text = RAIN_ASK_NONE
+        case .empty: text = store.askRun(key).lost ? ASK_MAP_NONE : RAIN_ASK_NONE
         case .failed: text = "AI 沒有回好，這一天沒有動。"
         case .changed: text = ASK_CHANGED
         case .waiting: return

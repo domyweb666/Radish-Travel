@@ -417,7 +417,7 @@ final class StopMenuUITests: SceneUITestCase {
         // -uitest-places 的假地圖沒有這個地方
         openTokyoSwap(["-uitest-dest", "endpoint", "-uitest-ai", "swap", "-uitest-agreed", "-uitest-places"])
         tapId("swap-ask-go", inSheet: true)
-        see("swap-ask-none")
+        XCTAssertTrue(see("swap-ask-none").label.contains("地圖上都查不到"), byId("swap-ask-none").label)
         XCTAssertFalse(isThere("swap-ask-row-0"), "地圖上沒有的不該列出來")
         shot("東京換一個-地圖查不到")
         closeSheetAndWait()

@@ -85,6 +85,14 @@ func askVetted(_ list: [AskVetOp], unsure: Bool, missing: Bool = false) -> [Any]
     }
 }
 
+/// AI 有給，但每一個在地圖上都查不到。這時候不能講成沒找到
+func askAllMissing(_ list: [AskVetOp]) -> Bool {
+    return !list.isEmpty && list.allSatisfy { (x: AskVetOp) -> Bool in x.look == .missing }
+}
+
+/// 上面那種情況寫的那一句，換一站、下雨、附近共用
+let ASK_MAP_NONE: String = "AI 找的在地圖上都查不到，所以沒有列出來。不代表那裡沒有地方，可以再試一次。"
+
 /// AI 給的這個地方，是不是已經在行程裡：名字和當地名稱都比，日文的簡化漢字、分店寫法也認得（vetMatch）。
 /// 中文名 AI 會翻錯，所以當地名稱對上就算。自己加的站當地名稱那格可能是地址，不比
 func askTwin(_ place: AiPlace, _ t: Trip) -> Bool {

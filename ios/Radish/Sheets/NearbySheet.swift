@@ -56,7 +56,7 @@ struct NearbySheet: View {
         guard case .waiting = old else { return }
         var text: String = "找好了"
         switch now {
-        case .empty: text = NEARBY_ASK_NONE
+        case .empty: text = store.askRun(key).lost ? ASK_MAP_NONE : NEARBY_ASK_NONE
         case .failed: text = "AI 沒有回好，這趟沒有動。"
         case .changed: text = ASK_CHANGED
         case .idle, .consent, .waiting: break
@@ -84,9 +84,10 @@ struct NearbySheet: View {
         let _: Bool = store.subwayReady
         let origin: NearbyOrigin = nearbyOrigin(trip, store.s.settings, day)
         let part: Part? = nearbyPart(trip, day, origin, now)
-        DomyText(
-            trip.hasPack ? originLine(trip, origin) : nearbyAskOrigin(trip, day, origin), .footnote, tone: .secondary  // city-ok: 只換從哪裡算那一行怎麼寫
-        )
+        // 排不進去的時候下面不列候選，這一行也就不講它們
+        let shown: [SwapIdea] = part == nil ? [] : nearbyShown(run.ideas, trip, origin, part)
+        let from: String = trip.hasPack ? originLine(trip, origin) : nearbyAskOrigin(trip, day, origin, shown)  // city-ok: 只換從哪裡算那一行怎麼寫
+        DomyText(from, .footnote, tone: .secondary)
         .accessibilityIdentifier("nearby-origin")
         if trip.hasPack {  // city-ok: 首爾多列手機算的，下面請 AI 找每個城市都有
             phonePicks(trip, origin, part)
@@ -133,7 +134,8 @@ struct NearbySheet: View {
                 AskWaitCard(since: since, prefix: "nearby-ai")
             } else {
                 AskStatusCard(
-                    stage: run.stage, none: NEARBY_ASK_NONE, failed: "AI 沒有回好，這趟沒有動。", prefix: "nearby-ai")
+                    stage: run.stage, none: run.lost ? ASK_MAP_NONE : NEARBY_ASK_NONE, failed: "AI 沒有回好，這趟沒有動。",
+                    prefix: "nearby-ai")
                 AskGoBlock(
                     key: key, trip: trip, title: "請 AI 找三個", again: "都不要，再找三個", has: !ideas.isEmpty,
                     prefix: "nearby-ai", onOwn: trip.hasPack ? nil : { () -> Void in sheets.open(.add(day: day, part: nil)) }  // city-ok: 沒有手機算的才附自己加一站

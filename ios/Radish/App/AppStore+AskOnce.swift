@@ -45,6 +45,8 @@ struct AskRun: Equatable {
     var ideas: [SwapIdea] = []
     /// 給過的名字，再找的時候請 AI 不要重複
     var seen: [String] = []
+    /// 這次沒有能列的，是因為 AI 找的在地圖上都查不到（askAllMissing）。stage 是 .empty 時才看
+    var lost: Bool = false
     /// 正在查地圖、要排上去的那一個（SwapIdea.id）
     var taking: String?
     /// 剛剛挑的那個排不上去，為什麼
@@ -155,6 +157,7 @@ extension AppStore {
             r.stage = .waiting(since: Date())
             r.sent = sent
             r.note = nil
+            r.lost = false
         }
         Task { @MainActor in
             do {

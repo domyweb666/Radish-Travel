@@ -36,6 +36,7 @@ final class NearbyAskUITests: SceneUITestCase {
         see("nearby-idea-2")
         let line: String = see("nearby-idea-line-0").label
         XCTAssertTrue(line.contains("不知道多遠") && line.contains("未核對"), line)
+        XCTAssertTrue(byId("nearby-origin").label.contains("可能超過 5 公里"), byId("nearby-origin").label)
         XCTAssertFalse(isThere("nearby-idea-3"), "最多列三個")
         XCTAssertFalse(hasText("找好了，你看一下。"), "不該顯示 AI 的回話")
         pause()
@@ -66,13 +67,13 @@ final class NearbyAskUITests: SceneUITestCase {
     func test02東京附近_沒找到_查不到_沒回好_沒網路() {
         openNear("tokyo-day", ai + ["nearby-none"])
         tapId("nearby-ai-go", inSheet: true)
-        see("nearby-ai-none")
+        XCTAssertTrue(see("nearby-ai-none").label.contains("這次沒找到"), byId("nearby-ai-none").label)
         XCTAssertTrue(see("nearby-ai-go").label.contains("再試一次"), byId("nearby-ai-go").label)
         shot("東京附近-沒找到")
 
         openNear("tokyo-day", ai + ["nearby", "-uitest-places"])
         tapId("nearby-ai-go", inSheet: true)
-        see("nearby-ai-none")
+        XCTAssertTrue(see("nearby-ai-none").label.contains("地圖上都查不到"), byId("nearby-ai-none").label)
         XCTAssertFalse(isThere("nearby-idea-0"), "地圖上沒有的不該列")
 
         openNear("tokyo-day", ai + ["fail"])
