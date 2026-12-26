@@ -191,9 +191,17 @@ final class CheckRedesignTests: XCTestCase {
 
     /* ---------- 標訂好了可以復原 ---------- */
 
+    func test標訂好了_提醒沒開就不講不再提醒() {
+        var d: AppState = AppState()
+        d.trip = cTrip()
+        XCTAssertFalse(d.remind)
+        XCTAssertEqual(toggleBooked(&d, "g", "昌德宮與後苑"), "昌德宮與後苑標成訂好了。")
+    }
+
     func test標訂好了_復原只退那一個勾_後來打的勾不動() {
         var d: AppState = AppState()
         d.trip = cTrip()
+        d.remind = true
         d.checks["c1"] = true
         syncAIUsed(&d)
         var snap: UndoSnap = undoSnap(d, swap: false)

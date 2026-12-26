@@ -411,7 +411,9 @@ func toggleBooked(_ d: inout AppState, _ stopId: String, _ name: String) -> Stri
     let key: String = bookKey(stopId)
     let was: Bool = d.checks[key] == true
     d.checks[key] = !was
-    return was ? "\(name)改回還沒標訂好。" : "\(name)標成訂好了，不再提醒。"
+    if was { return "\(name)改回還沒標訂好。" }
+    // 提醒沒開的本來就不會提醒，不講「不再提醒」
+    return d.remind ? "\(name)標成訂好了，不再提醒。" : "\(name)標成訂好了。"
 }
 
 /* ---------- 訂好的站自己記的時間 ---------- */
