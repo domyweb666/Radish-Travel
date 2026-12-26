@@ -199,7 +199,7 @@ struct StayPickSheet: View {
         let check: String = pack ? "位置沒有核對過，選好之後看一下那一帶對不對。" : "位置沒有核對過，選好之後看一下地圖對不對。"
         DomySection(listed ? "是這裡嗎？" : nil, footer: listed ? check : nil) {
             if let found {
-                DomyListRow(meta: found.kr.isEmpty ? "Apple 地圖查到的" : found.kr, title: found.name) {
+                DomyListRow(meta: otherName(found.kr, than: found.name) ?? "Apple 地圖查到的", title: found.name) {
                     pick(found)
                 }
                 .accessibilityIdentifier("stay-link-found")

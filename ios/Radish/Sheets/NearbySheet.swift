@@ -409,7 +409,7 @@ private struct NearbyIdeaCard: View {
             VStack(alignment: .leading, spacing: T.Space.s1) {
                 DomyText(nameGlued(idea.place.n), .headline)
                     .accessibilityLabel(idea.place.n)
-                if let kr = idea.place.kr, !kr.isEmpty, kr != idea.place.n {
+                if let kr = otherName(idea.place.kr, than: idea.place.n) {
                     DomyText(kr, .footnote, tone: .secondary)
                 }
                 if let about, !about.isEmpty {

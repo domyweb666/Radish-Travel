@@ -196,7 +196,7 @@ func albumHtml(_ a: Album) -> String {
         }
 
         var kr: String = ""
-        if let v = s.kr, !v.isEmpty {
+        if let v = otherName(s.kr, than: s.n) {
             kr = #"<p class="kr">"# + albumEsc(v) + "</p>"
         }
         var say: String = ""

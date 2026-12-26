@@ -127,4 +127,15 @@ final class TripLinesTests: XCTestCase {
         let t: Trip = blankTrip(TripDraft(base: .C, start: "2027-03-18", days: 4, arrive: .am, leave: .pm, people: 2))
         XCTAssertFalse(stayMissing(t))
     }
+
+    /* ---------- 當地名 ---------- */
+
+    func test當地名跟站名一樣就不再寫一次() {
+        XCTAssertNil(otherName("築地場外市場", than: "築地場外市場"))
+        XCTAssertNil(otherName(" 築地 場外市場　", than: "築地場外市場"))
+        XCTAssertNil(otherName("TOKYO tower", than: "Tokyo Tower"))
+        XCTAssertNil(otherName("", than: "築地場外市場"))
+        XCTAssertNil(otherName(nil, than: "築地場外市場"))
+        XCTAssertEqual(otherName("浅草寺", than: "淺草寺"), "浅草寺")
+    }
 }

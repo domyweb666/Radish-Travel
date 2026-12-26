@@ -261,7 +261,7 @@ private func shareCard(_ s: ShareStop) -> String {
     if let ai = s.ai { tags += "<span class=\"tag ai\">" + shareEsc(ai) + "</span>" }
     var out: String = s.way.isEmpty ? "" : shareP("way", s.way)
     out += "<article><div class=\"num\">\(s.num)</div><div class=\"body\"><h4>" + shareEsc(s.name) + "</h4>"
-    if !s.kr.isEmpty { out += "<p class=\"kr\" lang=\"ko\">" + shareEsc(s.kr) + "</p>" }
+    if let kr = otherName(s.kr, than: s.name) { out += "<p class=\"kr\" lang=\"ko\">" + shareEsc(kr) + "</p>" }
     if !tags.isEmpty { out += "<p class=\"tags\">" + tags + "</p>" }
     if let at = s.bookAt { out += shareP("booked", shareBookLine(at)) }
     if let shut = s.shut { out += shareP("shut", shut) }

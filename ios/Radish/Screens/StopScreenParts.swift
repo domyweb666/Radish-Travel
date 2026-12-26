@@ -47,8 +47,7 @@ struct StopHeader: View {
 
     /// 當地名稱（韓文名）。沒有、或跟站名一樣就不寫
     private var localName: String? {
-        if it.kr.isEmpty || it.kr == it.n { return nil }
-        return it.kr
+        return otherName(it.kr, than: it.n)
     }
 
     /// 哪天哪個時段一行，哪一帶、哪一種一行：擠在同一行會從地名中間斷開

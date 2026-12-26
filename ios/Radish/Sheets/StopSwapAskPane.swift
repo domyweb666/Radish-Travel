@@ -131,7 +131,7 @@ struct StopSwapAskPane: View {
         let about: String? = idea.packId == nil ? p.tip : askPackLine(idea, trip)
         let last: String = facts.joined(separator: "・")
         let mine: Bool = run.taking == idea.id
-        let spoken: String = [p.n, p.kr ?? "", about ?? "", last].filter { (x: String) -> Bool in !x.isEmpty }
+        let spoken: String = [p.n, otherName(p.kr, than: p.n) ?? "", about ?? "", last].filter { (x: String) -> Bool in !x.isEmpty }
             .joined(separator: "，")
         var busy: Bool = run.taking != nil
         if case .waiting = run.stage { busy = true }
@@ -141,7 +141,7 @@ struct StopSwapAskPane: View {
             HStack(spacing: T.Space.s3) {
                 VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
                     DomyText(nameGlued(p.n), .headline)
-                    if let kr = p.kr, kr != p.n {
+                    if let kr = otherName(p.kr, than: p.n) {
                         DomyText(kr, .footnote, tone: .secondary)
                     }
                     if let about {

@@ -468,8 +468,8 @@ struct TripNextStop: View {
             HStack(spacing: T.Space.s3) {
                 VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
                     DomyText(nameGlued(it.n), .title1)
-                    if !it.kr.isEmpty {
-                        DomyText(it.kr, .body, tone: .secondary)
+                    if let local = otherName(it.kr, than: it.n) {
+                        DomyText(local, .body, tone: .secondary)
                     }
                 }
                 .fillLeading()

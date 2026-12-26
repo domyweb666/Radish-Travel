@@ -256,7 +256,7 @@ private struct RainSheet: View {
         let about: String? = p.idea.packId == nil ? place.tip : askPackLine(p.idea, trip)
         return VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
             DomyText(nameGlued(place.n), .headline)
-            if let kr = place.kr, kr != place.n {
+            if let kr = otherName(place.kr, than: place.n) {
                 DomyText(kr, .footnote, tone: .secondary)
             }
             if let about {

@@ -303,7 +303,7 @@ struct AddSheet: View {
 
     /// 拿連結裡的店名問 Apple 地圖查到的
     private func foundRow(_ place: AddFound) -> some View {
-        DomyListRow(meta: place.kr.isEmpty ? "Apple 地圖查到的" : place.kr, title: place.name) {
+        DomyListRow(meta: otherName(place.kr, than: place.name) ?? "Apple 地圖查到的", title: place.name) {
             error = nil
             pick = .found(place)
         }

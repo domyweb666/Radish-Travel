@@ -268,7 +268,7 @@ struct PrepPickList: View {
     }
 
     private func name(_ p: Tip) -> String {
-        if let kr = p.kr, !kr.isEmpty {
+        if let kr = otherName(p.kr, than: p.n) {
             return "\(p.n)　\(kr)"
         }
         return p.n

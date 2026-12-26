@@ -83,3 +83,15 @@ func routeTotalText(_ legs: [Leg?], pack: Bool, noStay: Bool) -> String {
     if unknown > 0 { out += "。有 \(unknown) 段距離不明，沒算進去" }
     return out + tail
 }
+
+/* ---------- 當地名 ---------- */
+
+/// 站名下面要不要再寫當地名：沒有、或去掉空白不分大小寫後跟站名一樣，就是 nil（日本的地名常常一樣）
+func otherName(_ local: String?, than name: String) -> String? {
+    guard let local else { return nil }
+    func key(_ s: String) -> String {
+        return s.components(separatedBy: .whitespacesAndNewlines).joined().lowercased()
+    }
+    let mine: String = key(local)
+    return mine.isEmpty || mine == key(name) ? nil : local
+}
