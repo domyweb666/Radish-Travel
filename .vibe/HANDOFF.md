@@ -8,10 +8,11 @@
 
 ### 先做：看編譯與畫面測試
 抓結果 `bash .claude/tmp/shots/ghget.sh <run id>`。舊的五輪（51885681692、51880298615、51880301422、51880304148、51880306985）沒開跑就取消了，測的是舊程式。
-- 51892218121：1c05bf5，TravelCard、StartSteps、AnyCity（macos-15 機器）。
-- 51888734895：f047115，TravelCard、StopMenu（macos-15）。
-- 51880295525：d7cfed7，WholePlan、AnyCity、SwapCards，是改之前的程式，只供參考。
-- 編過之後要補跑（一次兩組以內）：DayAsk、SceneLock、DaySheet｜RainAsk、SceneHints｜NearbyAsk、TodayPage｜WholePlan、TripSettings｜SceneStart、Flow、TripAllDays、FirstOpen、Feel。StopMenu 也要用新程式重跑（a37ff8e 改過）。前一批 UX 修改的類別：SceneMove、Entry、SceneStopOnePage、SceneStop、StopQC、SceneBackup、SceneToday、Scene、SceneTrip。
+- 51902318703：ad0c36d，TravelCard、StartSteps、AnyCity（Intel）。
+- 51902330238：ad0c36d，StopMenu、DayAsk、RainAsk、NearbyAsk、SceneLock（Intel）。
+- 51880295525：d7cfed7（旅行牌之前），WholePlan、AnyCity、SwapCards 44 條全過，所以編不過的話問題在這之後。
+- Mac 機器用預設的 macos-26-intel，別用 macos-15，排兩個多小時沒開跑。只跑規則測試就加 `-f runner=ubuntu-latest`。
+- 編過之後要補跑（一次兩組以內）：DaySheet、SceneHints、TodayPage｜WholePlan、TripSettings｜SceneStart、Flow、TripAllDays、FirstOpen、Feel。前一批 UX 修改的類別：SceneMove、Entry、SceneStopOnePage、SceneStop、StopQC、SceneBackup、SceneToday、Scene、SceneTrip。
 - 最可能出錯：`TravelCard/TarotEffects.swift`、`TravelCardFlow.swift`、`ReplanDayRow.swift`（同一列兩張半頁）、`StopSwapAskPane.swift` 的 AnyLayout、`AppStore+SwapAsk`／`+RainAsk`／`+NearbyAsk` 的兩層閉包、`AppStore.act` 的 rescueBefore、`StartTrip.stepContent`。
 - 截圖要看：旅行牌（四張牌、選中、身份牌、小牌、最大字級、收掉後深淺色）、「新功能」半頁和旅行牌同時出現誰先、半頁疊半頁換完有沒有都收掉、附近等待時會不會閃一下。
 
