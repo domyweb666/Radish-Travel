@@ -343,15 +343,17 @@ final class TripSettingsUITests: SceneUITestCase {
 
     /* ---------- 東京、回來後 ---------- */
 
-    func test08東京沒有想怎麼玩() {
+    /// 2026-12-26 起想怎麼玩每個城市都有。沒接 AI 時別的城市沒有東西能照著重排，只給存起來
+    func test08東京也有想怎麼玩() {
         openScene("tokyo", ["-uitest-places"])
         openTripSettings()
         for id in [
-            "set-row-look", "set-row-dates", "set-row-ends", "set-row-stay", "set-row-people", "set-share", "set-archive",
+            "set-row-look", "set-row-dates", "set-row-ends", "set-row-stay", "set-row-people", "set-row-style",
+            "set-share", "set-archive",
         ] {
             see(id)
         }
-        XCTAssertFalse(isThere("set-row-style"), "東京不挑地方，不該有想怎麼玩")
+        waitRow("set-row-style", "跟平常一樣", "沒選調整，要寫跟平常一樣")
         XCTAssertEqual(byId("set-row-stay").label, "住的地方", "東京沒填住宿，右邊不該寫哪一帶")
         pause()
         shot("東京")
@@ -361,6 +363,15 @@ final class TripSettingsUITests: SceneUITestCase {
         XCTAssertFalse(isThere("base-C"), "東京沒有哪一帶可以選")
         pause()
         shot("東京-住的地方")
+        closeSheetAndWait()
+        tapId("set-row-style")
+        tapId("tweak-easy", inSheet: true)
+        see("settings-save")
+        XCTAssertFalse(isThere("settings-save-regen"), "東京沒接 AI，不該有照新的重排")
+        pause()
+        shot("東京-想怎麼玩")
+        saveSheet()
+        waitRow("set-row-style", "想輕鬆一點", "存了，那一列沒有寫選了什麼")
     }
 
     /// 回來後沒有在這天加一站，順路清單改從這裡看、拿掉；不給排進第幾天

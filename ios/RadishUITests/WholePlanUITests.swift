@@ -75,15 +75,14 @@ final class WholePlanUITests: SceneUITestCase {
         startNext(to: 3, file: file, line: line)
     }
 
-    /// 第三步是請 AI 排的那一版：有跟誰去、有這趟特別想要的，沒有牌
+    /// 第三步是請 AI 排的那一版：有跟誰去、有這趟特別想要的，下面那顆是幫我排
     private func seeWholeStep(file: StaticString = #filePath, line: UInt = #line) {
         seeStartStep(3, file: file, line: line)
         see("who-elders", file: file, line: line)
         see("who-kids", file: file, line: line)
         see("start-wish", file: file, line: line)
         see("start-go", file: file, line: line)
-        XCTAssertFalse(isThere("card-keep"), "叫得到 AI 的時候第三步不該是選牌", file: file, line: line)
-        XCTAssertFalse(isThere("start-skip"), "兩樣本來就可以跳過，不該再有一顆都不選", file: file, line: line)
+        XCTAssertFalse(isThere("start-next"), "第三步是最後一步", file: file, line: line)
     }
 
     /// 空的這趟按「幫我排」
@@ -374,20 +373,22 @@ final class WholePlanUITests: SceneUITestCase {
         seeBlank("按了先不排")
     }
 
-    /* ---------- 叫不到 AI：照舊 ---------- */
+    /* ---------- 叫不到 AI ---------- */
 
-    func test09叫不到AI_第三步照舊是選牌() {
+    /// 首爾用手機裡的資料排，第三步和排好那張卡都寫明。東京開空白的在 AnyCityUITests 的 test10
+    func test09叫不到AI_首爾用手機排_寫明沒有問AI() {
         openScene("start")
         fillStart(from: 3, to: 7)
-        seeStartStep(3)
-        see("card-keep")
-        see("start-skip")
-        for id in ["who-elders", "who-kids", "who-kid-age"] {
-            XCTAssertFalse(isThere(id), "叫不到 AI，第三步不該有 \(id)")
-        }
+        seeWholeStep()
+        let note: String = see("start-note").label
+        XCTAssertTrue(note.contains("現在沒接 AI") && note.contains("手機"), "沒有先講會用手機排：\(note)")
         pause()
-        shot("叫不到AI-第三步照舊選牌")
-        skipCards()
+        shot("叫不到AI-第三步")
+        startGo()
+        let title: String = see("planned-title").label
+        XCTAssertTrue(title.contains("排好了，5 天"), title)
+        let by: String = see("planned-by").label
+        XCTAssertTrue(by.contains("手機排的") && by.contains("沒有問 AI"), "卡上沒有寫明是手機排的：\(by)")
         // 手機排的這趟：沒有幫我排那張，也沒有 AI 排好之後的那幾塊
         for id in ["whole-start-card", "whole-notes", "whole-cover"] {
             XCTAssertFalse(isThere(id), "叫不到 AI，不該有 \(id)")
