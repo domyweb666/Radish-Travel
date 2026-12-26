@@ -204,6 +204,9 @@ final class TripAllDaysUITests: SceneUITestCase {
         openDayMap(3)
         let total: String = byId("route-total").label
         XCTAssertTrue(total.contains(missing) && !total.contains("距離不明"), "地圖講的跟清單不一樣：\(total)")
+        // 分隔線在合計上面 12，「看整條路線」離分隔線也要有 12（各留 1 點誤差）
+        let gap: CGFloat = byId("route-total").frame.minY - byId("map-fit").frame.maxY
+        XCTAssertGreaterThanOrEqual(gap, 22, "看整條路線貼到分隔線了")
         shot("第3天的地圖")
         closeSheetAndWait()
         see("day-head-3")
