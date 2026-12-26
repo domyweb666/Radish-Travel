@@ -278,9 +278,9 @@ final class AnyCityUITests: SceneUITestCase {
         scan("整趟", drags: 1)
         tapId("day-tab-2")
 
-        // 調整這天：沒有室內點的資料，也沒有哪一版可以換
+        // 調整這天：下雨每個城市都有；沒有哪一版可以換
         openDaySheet(2)
-        XCTAssertFalse(isThere("day-rain"), "東京沒有下雨換室內")
+        see("day-rain")
         XCTAssertFalse(isThere("trip-shuffle"), "東京從空白開始，沒有整趟換一版")
         scan("調整這天")
         closeSheet("day-sheet-when")

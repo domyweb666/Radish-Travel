@@ -1,5 +1,6 @@
 // 下雨換室內（2026-12-23，docs/競品研究-2026-12-22/07-實作分工.md 第 8 節）。
 // 使用者自己按的，app 不查天氣。先用 rainPlan 列出會換掉哪幾站，按了確認才 applyRain。
+// 2026-12-26 起先請 AI 換（RainAsk.swift，每個城市都有），這裡是首爾叫不到 AI、或按了「用手機排」才用的規則。
 // 純函式，不碰畫面。SwiftUI 版才有，mobile/ 沒有對應的 TS。
 import Foundation
 
@@ -30,6 +31,14 @@ struct RainPick: Hashable, Sendable {
 
 func rainIndoor(_ p: Place) -> Bool {
     return RAIN_INDOOR.contains(p.id) && !outdoor(p)
+}
+
+/// 知道是露天商圈的：下雨不幫他換掉，但也不能拿來當室內的換上去
+private let RAIN_OPEN_STREET: Set<String> = ["p10", "p17", "p23", "p32"]
+
+/// 資料包的這個地方知道是露天的，AI 說在室內也不收
+func rainOpenAir(_ p: Place) -> Bool {
+    return outdoor(p) || RAIN_OPEN_AIR.contains(p.id) || RAIN_OPEN_STREET.contains(p.id)
 }
 
 /// 下雨會想換掉的那一種站：大部分時間在戶外的（outdoor），或列在 RAIN_OPEN_AIR 的宮殿、老街。

@@ -1,7 +1,8 @@
 import XCTest
 
 /// 場景測試：調整這天的「下雨，換成室內的」，和今日頁晚上的末班。找、捲、點在 SceneShared.swift。
-/// 換成哪裡、哪些不換在 RadishCoreTests/RainSwapTests.swift 測；這裡走一次畫面：先列出來、換、復原
+/// 換成哪裡、哪些不換在 RadishCoreTests/RainSwapTests.swift 測；這裡沒接 AI，走一次手機自己排的：先列出來、換、復原。
+/// 請 AI 換的在 RainAskUITests
 final class SceneHintsUITests: SceneUITestCase {
     func test01下雨換成室內的() {
         openScene("rain")
@@ -16,6 +17,8 @@ final class SceneHintsUITests: SceneUITestCase {
         shot("調整這天-下雨換室內")
         tapId("day-rain", inSheet: true)
         see("rain-go")
+        XCTAssertTrue(see("rain-phone").label.contains("沒有問 AI"), "沒接 AI，要寫是手機自己排的")
+        XCTAssertFalse(isThere("rain-ask-go"), "問不到 AI，不該有請 AI 換")
         pause()
         shot("下雨換室內-先列出來")
         byId("rain-go").tap()

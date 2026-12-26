@@ -4,8 +4,8 @@
 // 再隔一段小標「整趟」，下面「整趟換一版」（原本在剛排好那張卡上，叫「換一版」）。
 // 這幾列原本在「更多」半頁（片 4 退場了），引擎函式沒換，照舊走 store.act(undoable: true)，這趟標題旁的「復原」退得回來。
 // 副標下面一句講刪一站、換一站要去哪裡按（2026-12-25 新手走查：在這張找不到）。
-// 做不了的列不出現；只有下雨那一列每天都在，沒得換時按了講原因（Components/RainRow.swift）。
-// 別的城市（trip.hasPack 是 false）沒有下雨那一列，也沒有整趟換一版（從空白開始，沒有哪一版可以換）。
+// 做不了的列不出現；只有下雨那一列每個城市、每天都在，沒得換時按了講原因（Components/RainRow.swift）。
+// 別的城市（trip.hasPack 是 false）沒有整趟換一版（從空白開始，沒有哪一版可以換）。
 // AI 排的行程、現在叫得到 AI：有「請 AI 重排」了，也不放整趟換一版。
 import SwiftUI
 
@@ -43,7 +43,7 @@ func dayAdjust(_ s: AppState, _ phase: Phase?, _ day: Int, canRedo: Bool) -> Day
     // 有已經過了的時段、有拔起來的站就不能對調
     let hasHalves: Bool = slotAt(trip, day, .am) != nil && slotAt(trip, day, .pm) != nil
     out.light = lightenPick(trip, day, s.checks)
-    out.rain = trip.hasPack
+    out.rain = true
     out.order = canOrderDay(trip, day, now)
     out.swapHalf = hasHalves && !dayFrozen(trip, now, day)
     out.others = swapDayChoices(trip, day, now)

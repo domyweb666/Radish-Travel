@@ -332,15 +332,22 @@ final class DaySheetUITests: SceneUITestCase {
 
     /* ---------- 哪些城市、哪些天沒有 ---------- */
 
-    func test06東京沒有下雨和整趟換一版() {
+    func test06東京有下雨_沒有整趟換一版() {
         openScene("tokyo", ["-uitest-places"])
         openDaySheet(2)
         see("day-swap-half")
         see("day-replan")
-        XCTAssertFalse(isThere("day-rain"), "東京沒有室內點的資料，不該有下雨那一列")
+        see("day-rain")
         XCTAssertFalse(isThere("trip-shuffle"), "東京沒有哪一版可以換，不該有整趟換一版")
         pause()
         shot("東京")
+        // 三站都是自己加的，不能換：按了只講原因，行程不動，也不多一步復原
+        tapId("day-rain", inSheet: true)
+        seeSaid("這天的站都換不動")
+        XCTAssertFalse(isThere("rain-ask-go"), "沒有站可以換，不該開請 AI 換的那一張")
+        shot("東京-下雨換不動")
+        closeSheetAndWait()
+        noUndo("什麼都沒換，不該多出一步復原")
     }
 
     /// AI 排的行程、叫得到 AI：已經有「請 AI 重排」，不放整趟換一版；別列照舊
