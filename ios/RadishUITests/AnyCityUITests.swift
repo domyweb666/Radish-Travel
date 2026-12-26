@@ -305,6 +305,7 @@ final class AnyCityUITests: SceneUITestCase {
         // 東京只算得出吃喝（和機票），花費那一列照實寫只算了什麼、是估的
         let cost: String = see("prep-row-cost").label
         XCTAssertTrue(cost.contains("吃喝"), "花費那一列沒有寫只算了吃喝：\(cost)")
+        XCTAssertTrue(cost.contains("每人"), "花費那一列沒有寫是每人的：\(cost)")
         XCTAssertTrue(cost.contains("估"), "花費那一列沒有寫是估的：\(cost)")
         // openGuide 每次都先回準備最上層，不用自己捲回去
         for part in ["行李箱", "代購", "須知", "回程", "花費"] {

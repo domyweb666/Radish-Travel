@@ -452,6 +452,6 @@ struct GuideScreen: View {
         if trip.hasPack {  // city-ok: 只換花費那句，寫清楚只算了什麼
             return "每人約 \(money(total))（估）"
         }
-        return trip.flight != 0 ? "吃喝和機票約 \(money(total))（估）" : "吃喝約 \(money(total))（估）"
+        return trip.flight != 0 ? "吃喝和機票每人約 \(money(total))（估）" : "吃喝每人約 \(money(total))（估）"
     }
 }
