@@ -359,8 +359,8 @@ struct GuideScreen: View {
                 PrepNextList(trip: trip)
                 tripRows(trip)
             } else {
+                // 還不知道要去哪：當地須知、回程和退稅的內容是韓國的，不先擺出來（2026-12-27）
                 startBanner
-                looseRows
             }
         }
     }
@@ -403,20 +403,6 @@ struct GuideScreen: View {
                 nav.push(.cost)
             }
             .accessibilityIdentifier("prep-row-cost")
-        }
-    }
-
-    /// 沒有這趟：行李箱、代購、花費都要有這趟才有內容，只留不用這趟也看得到的兩列
-    private var looseRows: some View {
-        DomySection {
-            PrepHomeRow("info.circle", "當地須知") {
-                nav.push(.notes)
-            }
-            .accessibilityIdentifier("prep-row-notes")
-            PrepHomeRow("airplane.arrival", "回程和退稅") {
-                nav.push(.back)
-            }
-            .accessibilityIdentifier("prep-row-back")
         }
     }
 

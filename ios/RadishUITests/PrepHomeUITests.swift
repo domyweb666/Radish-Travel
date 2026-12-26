@@ -135,32 +135,18 @@ final class PrepHomeUITests: SceneUITestCase {
         shot("深色大字-五列-最下面")
     }
 
-    /// 沒有這趟：行李箱、代購、花費要有這趟才有內容，只留當地須知、回程和退稅兩列，上面一顆開一趟
-    func test05沒有這趟_只有兩列() {
+    /// 沒有這趟：五列都不在，只有一顆開一趟。當地須知、回程和退稅寫的是韓國，還不知道要去哪不能先擺
+    func test05沒有這趟_只有開一趟() {
         openScene("start")
-        openPrep()
+        openTab("guide")
         see("prep-start")
         XCTAssertFalse(isThere("prep-head"), "沒有這趟，不該寫還有幾天")
         XCTAssertFalse(isThere("check-next"), "沒有這趟，不該有先辦這幾件")
-        for id in ["prep-row-bag", "prep-row-errands", "prep-row-cost"] {
+        for id in ["prep-row-bag", "prep-row-errands", "prep-row-notes", "prep-row-back", "prep-row-cost"] {
             XCTAssertFalse(isThere(id), "沒有這趟，不該有 \(id)")
         }
-        see("prep-row-notes")
-        see("prep-row-back")
         pause()
         shot("沒有這趟")
-
-        // 當地須知：在當地照樣看得到，上面講排好之後會多一段；沒有按天
-        openGuide("須知")
-        see("notes-start")
-        XCTAssertFalse(app.buttons.matching(named("按天")).firstMatch.exists, "沒有這趟，當地須知不該有按天")
-        pause()
-        shot("沒有這趟-當地須知")
-        openGuide("回程")
-        see("back-refund")
-        pause()
-        shot("沒有這趟-回程和退稅")
-        goBack()
 
         // 開一趟：切到這趟分頁，那裡就是開一趟
         see("prep-start")

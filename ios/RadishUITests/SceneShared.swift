@@ -406,7 +406,7 @@ extension SceneUITestCase {
     /// 切到準備分頁的最上層。已經在裡面某一頁的話，再點一次分頁會退回最上層（Nav.select）
     func openPrep(file: StaticString = #filePath, line: UInt = #line) {
         openTab("guide", file: file, line: line)
-        // 當地須知那一列有沒有這趟都在
+        // 有這趟才有這幾列；沒有這趟用 openTab("guide")
         see("prep-row-notes", file: file, line: line)
         pause(0.6)
     }
@@ -425,7 +425,7 @@ extension SceneUITestCase {
     }
 
     /// 準備分頁點某一列進去，等那一頁的大標題出來。原本是切旅程須知上面的四段，呼叫的寫法照舊（openGuide("行李箱")）。
-    /// 每次都先回準備最上層，連叫兩次不用自己返回。沒有這趟時只有當地須知、回程兩列
+    /// 每次都先回準備最上層，連叫兩次不用自己返回。沒有這趟時一列都沒有
     func openGuide(_ part: String, file: StaticString = #filePath, line: UInt = #line) {
         guard let page = prepPage(part) else {
             XCTFail("準備沒有「\(part)」這一列", file: file, line: line)
