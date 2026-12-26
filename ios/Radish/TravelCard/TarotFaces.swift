@@ -1,0 +1,343 @@
+// 旅行牌的長相：牌背、十九張牌面、合成的身份牌。每張都畫在 160×236 的格子裡，外面給多寬就縮放到多寬。
+// 牌框和字是靜的，只畫一次；會動的插畫自己一層，牌正面朝上、在畫面上時才照時間重畫。
+import SwiftUI
+
+/// 插畫的時鐘。nil 或 paused 就是靜態
+struct TarotClock: Equatable {
+    var born: TimeInterval
+    /// 被留下的那一刻：過一下插畫加快、火箭升空
+    var picked: TimeInterval? = nil
+    var paused: Bool = false
+
+    private func after(_ now: TimeInterval, _ since: TimeInterval) -> Double {
+        let e: Double = max(0, now - since)
+        return min(e, TarotTime.riseFlash) + max(0, e - TarotTime.riseFlash) * TarotTime.hurry
+    }
+
+    func seconds(_ now: TimeInterval) -> Double {
+        guard let picked, now > picked else { return max(0, now - born) }
+        return max(0, picked - born) + after(now, picked)
+    }
+
+    func launch(_ now: TimeInterval) -> Double? {
+        guard let picked, now > picked else { return nil }
+        return min(1, after(now, picked) / TarotTime.launch)
+    }
+}
+
+/// 牌的外形：圓角跟著牌寬
+struct TarotCorner: Shape {
+    func path(in rect: CGRect) -> Path {
+        let round: CGFloat = rect.width * TarotSize.corner
+        return Path(roundedRect: rect, cornerRadius: round)
+    }
+}
+
+/// 牌框裡那個拱形
+private let tarotArch: Path = svgPath("M16 194V72Q16 32 80 32Q144 32 144 72V194Z")
+
+private func tarotFrame(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ round: CGFloat) -> Path {
+    return Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: round)
+}
+
+/// 牌底、兩道框、上面的號碼、下面的名字
+private func tarotDrawFrame(_ g: GraphicsContext, number: String, name: String) {
+    g.fill(Path(CGRect(x: 0, y: 0, width: TarotSize.cardW, height: TarotSize.cardH)), with: .color(SceneInk.cream.color))
+    g.stroke(tarotFrame(6, 6, 148, 224, 6), with: .color(SceneInk.brown.color), style: StrokeStyle(lineWidth: 1.5))  // domy-ignore: 牌面的線
+    g.stroke(tarotFrame(9.5, 9.5, 141, 217, 4), with: .color(SceneInk.orange.color), style: StrokeStyle(lineWidth: 1))  // domy-ignore: 牌面的線
+    let ink: Color = SceneInk.brown.color
+    g.draw(Text(number).font(TarotFont.number).foregroundStyle(ink), at: CGPoint(x: 80, y: 20.5), anchor: .center)
+    g.fill(TarotDraw.starPath(58, 20.5, 4), with: .color(SceneInk.orange.color))
+    g.fill(TarotDraw.starPath(102, 20.5, 4), with: .color(SceneInk.orange.color))
+    let font: Font = name.count > 7 ? TarotFont.longName : TarotFont.name
+    g.draw(Text(name).font(font).foregroundStyle(ink), at: CGPoint(x: 80, y: 210), anchor: .center)
+}
+
+/// 把 160×236 的格子放大到畫布大小
+private func tarotScaled(_ g: GraphicsContext, _ size: CGSize) -> GraphicsContext {
+    var out: GraphicsContext = g
+    out.scaleBy(x: size.width / TarotSize.cardW, y: size.height / TarotSize.cardH)
+    return out
+}
+
+/// 牌背：磚紅底、太陽、一根蘿蔔
+struct TarotBack: View {
+    private static let leaf: Path = svgPath(
+        "M80 100Q70 82 62 88Q66 98 78 102ZM80 100Q90 82 98 88Q94 98 82 102ZM80 101Q73 84 80 78Q87 84 80 101Z")
+    private static let root: Path = svgPath("M64 106Q80 94 96 106Q98 122 80 146Q62 122 64 106Z")
+    private static let marks: Path = svgPath("M68 112H77M84 119H92M73 126H80")
+    private static let sun: TarotPaint = TarotDraw.ray(80, 118, 38, 62, 24, .orange)
+    private static let disc: Path = TarotDraw.ovalPath(80, 118, 35, 35)
+    private static let stars: [Path] = [
+        TarotDraw.starPath(30, 32, 9), TarotDraw.starPath(130, 32, 9),
+        TarotDraw.starPath(30, 204, 9), TarotDraw.starPath(130, 204, 9),
+    ]
+    private static let small: [Path] = [TarotDraw.starPath(80, 38, 7), TarotDraw.starPath(80, 198, 7)]
+
+    var body: some View {
+        let leaf: Path = TarotBack.leaf
+        let root: Path = TarotBack.root
+        let marks: Path = TarotBack.marks
+        let sun: TarotPaint = TarotBack.sun
+        let disc: Path = TarotBack.disc
+        let stars: [Path] = TarotBack.stars
+        let small: [Path] = TarotBack.small
+        Canvas { (context: inout GraphicsContext, size: CGSize) in
+            let g: GraphicsContext = tarotScaled(context, size)
+            let gold: Color = SceneInk.yellow.color
+            g.fill(Path(CGRect(x: 0, y: 0, width: TarotSize.cardW, height: TarotSize.cardH)), with: .color(SceneInk.brick.color))
+            g.stroke(tarotFrame(7, 7, 146, 222, 6), with: .color(gold), style: StrokeStyle(lineWidth: 2))  // domy-ignore: 牌面的線
+            g.stroke(tarotFrame(12, 12, 136, 212, 4), with: .color(SceneInk.orange.color), style: StrokeStyle(lineWidth: 1))  // domy-ignore: 牌面的線
+            g.fill(sun.path, with: .color(sun.color))
+            g.fill(disc, with: .color(SceneInk.night.color))
+            g.stroke(disc, with: .color(gold), style: StrokeStyle(lineWidth: 2))  // domy-ignore: 牌面的線
+            g.fill(leaf, with: .color(SceneInk.leaf.color))
+            g.fill(root, with: .color(SceneInk.orange.color))
+            g.stroke(marks, with: .color(SceneInk.brick.color), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))  // domy-ignore: 牌面的線
+            for s in stars { g.fill(s, with: .color(gold)) }
+            for s in small { g.fill(s, with: .color(SceneInk.cream.color)) }
+        }
+        .clipShape(TarotCorner())
+        .accessibilityHidden(true)
+    }
+}
+
+/// 只在該動的時候才照時間重畫的畫布。t 是動了幾秒，靜態是 nil
+private struct TarotLive: View {
+    let clock: TarotClock?
+    let draw: (GraphicsContext, CGSize, Double?, Double?) -> Void
+
+    var body: some View {
+        if let clock, !clock.paused {
+            // 平常一秒 30 格就夠；被留下的那張插畫加快，照螢幕的速度畫
+            let gap: Double? = clock.picked == nil ? TarotTime.artFrame : nil
+            TimelineView(.animation(minimumInterval: gap, paused: false)) { timeline in
+                let now: TimeInterval = timeline.date.timeIntervalSinceReferenceDate
+                canvas(clock.seconds(now), clock.launch(now))
+            }
+        } else {
+            canvas(nil, nil)
+        }
+    }
+
+    private func canvas(_ t: Double?, _ launch: Double?) -> some View {
+        let draw: (GraphicsContext, CGSize, Double?, Double?) -> Void = self.draw
+        return Canvas { (context: inout GraphicsContext, size: CGSize) in
+            draw(context, size, t, launch)
+        }
+    }
+}
+
+/// 一張牌面
+struct TarotFace: View {
+    let art: TarotArtKey
+    var clock: TarotClock? = nil
+
+    var body: some View {
+        let number: String = art.numeral
+        let name: String = art.name
+        let marks: [TarotMark] = TarotShelf.marks(art)
+        ZStack {
+            Canvas { (context: inout GraphicsContext, size: CGSize) in
+                tarotDrawFrame(tarotScaled(context, size), number: number, name: name)
+            }
+            TarotLive(clock: clock) { (context: GraphicsContext, size: CGSize, t: Double?, launch: Double?) in
+                let card: GraphicsContext = tarotScaled(context, size)
+                var g: GraphicsContext = card
+                g.clip(to: tarotArch)
+                g.translateBy(x: 16, y: 32)
+                g.scaleBy(x: 1.0667, y: 1.08)
+                TarotDraw.draw(marks, in: g, t: t, launch: launch)
+                card.stroke(tarotArch, with: .color(SceneInk.brown.color), style: StrokeStyle(lineWidth: 2))  // domy-ignore: 牌面的線
+            }
+        }
+        .clipShape(TarotCorner())
+        .accessibilityHidden(true)
+    }
+}
+
+/// 身份牌上的一枚小圖：半徑、插畫縮多小都在牌的格子裡
+private struct TarotSeal: View {
+    let art: TarotArtKey
+    let radius: CGFloat
+    let zoom: CGFloat
+    let big: Bool
+    let clock: TarotClock?
+    /// 牌現在多寬
+    let width: CGFloat
+
+    /// 框線會凸出圓外，畫布留大一點
+    private static let room: CGFloat = 4
+
+    var body: some View {
+        let marks: [TarotMark] = TarotShelf.marks(art)
+        let r: CGFloat = radius
+        let zoom: CGFloat = self.zoom
+        let big: Bool = self.big
+        let half: CGFloat = r + TarotSeal.room
+        let k: CGFloat = width / TarotSize.cardW
+        TarotLive(clock: clock) { (context: GraphicsContext, size: CGSize, t: Double?, launch: Double?) in
+            var g: GraphicsContext = context
+            g.scaleBy(x: size.width / (half * 2), y: size.height / (half * 2))
+            g.translateBy(x: half, y: half)
+            let disc: Path = TarotDraw.ovalPath(0, 0, Double(r), Double(r))
+            var inner: GraphicsContext = g
+            inner.clip(to: disc)
+            // 樣張：大圖從圓心左 54、上 71 開始畫，小圖左 24、上 34
+            inner.translateBy(x: big ? -54 : -24, y: big ? -71 : -34)
+            inner.scaleBy(x: zoom, y: zoom)
+            TarotDraw.draw(marks, in: inner, t: t, launch: launch)
+            let rim: Color = big ? SceneInk.yellow.color : SceneInk.cream.color
+            g.stroke(disc, with: .color(rim), style: StrokeStyle(lineWidth: 4))  // domy-ignore: 牌面的線
+            if !big {
+                let edge: Path = TarotDraw.ovalPath(0, 0, Double(r) + 1.5, Double(r) + 1.5)
+                g.stroke(edge, with: .color(SceneInk.brown.color), style: StrokeStyle(lineWidth: 1.5))  // domy-ignore: 牌面的線
+            }
+        }
+        .frame(width: half * 2 * k, height: half * 2 * k)
+    }
+}
+
+/// 身份牌：中間大圖是「最想做什麼」，四角是其他四張。stamped 變成 true 時小圖一個一個蓋上去
+struct TarotIdFace: View {
+    let picks: TravelPicks
+    var stamped: Bool = true
+    var still: Bool = true
+    var clock: TarotClock? = nil
+
+    private struct Spot: Identifiable {
+        let id: TravelQ
+        let art: TarotArtKey
+        let center: CGPoint
+        let late: Double
+    }
+
+    private var spots: [Spot] {
+        let plan: [(TravelQ, CGFloat, CGFloat, Double)] = [
+            (.why, 80, 113, 0), (.who, 38, 66, 0.14), (.food, 122, 66, 0.26), (.stay, 38, 168, 0.38), (.pace, 122, 168, 0.5),
+        ]
+        var out: [Spot] = []
+        for p in plan {
+            guard let art = TarotBook.picked(p.0, picks) else { continue }
+            out.append(Spot(id: p.0, art: art, center: CGPoint(x: p.1, y: p.2), late: p.3))
+        }
+        return out
+    }
+
+    var body: some View {
+        let name: String = TarotBook.idTitle(picks) ?? ""
+        let list: [Spot] = spots
+        GeometryReader { (geo: GeometryProxy) in
+            let k: CGFloat = geo.size.width / TarotSize.cardW
+            ZStack(alignment: .topLeading) {
+                Canvas { (context: inout GraphicsContext, size: CGSize) in
+                    let card: GraphicsContext = tarotScaled(context, size)
+                    tarotDrawFrame(card, number: "0", name: name)
+                    var g: GraphicsContext = card
+                    g.clip(to: tarotArch)
+                    g.fill(Path(CGRect(x: 16, y: 32, width: 128, height: 162)), with: .color(SceneInk.night.color))
+                    let rays: TarotPaint = TarotDraw.ray(80, 112, 40, 150, 24, .purple)
+                    g.fill(rays.path, with: .color(rays.color))
+                    g.fill(TarotDraw.starPath(80, 46, 8), with: .color(SceneInk.yellow.color))
+                    g.fill(TarotDraw.starPath(80, 182, 7), with: .color(SceneInk.yellow.color))
+                    card.stroke(tarotArch, with: .color(SceneInk.brown.color), style: StrokeStyle(lineWidth: 2))  // domy-ignore: 牌面的線
+                }
+                ForEach(list) { (s: Spot) in
+                    let big: Bool = s.id == TravelQ.why
+                    TarotSeal(
+                        art: s.art, radius: big ? 45 : 21, zoom: big ? 0.9 : 0.4, big: big,
+                        clock: clock, width: geo.size.width
+                    )
+                    .scaleEffect(stamped ? 1 : 0.001)
+                    .animation(still ? nil : TarotMotion.stamp.delay(s.late), value: stamped)
+                    .position(x: s.center.x * k, y: s.center.y * k)
+                }
+            }
+        }
+        .clipShape(TarotCorner())
+        .accessibilityHidden(true)
+    }
+}
+
+/// 小張的旅行牌，靜態。五題沒答完是牌背。寬由外面給
+struct TravelMiniCard: View {
+    let picks: TravelPicks
+
+    init(picks: TravelPicks) {
+        self.picks = picks
+    }
+
+    var body: some View {
+        Group {
+            if picks.done {
+                TarotIdFace(picks: picks)
+            } else {
+                TarotBack()
+            }
+        }
+        .aspectRatio(TarotSize.cardW / TarotSize.cardH, contentMode: .fit)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(TarotBook.idTitle(picks, "，").map { (t: String) -> String in "旅行牌，" + t } ?? "還沒做好的旅行牌")
+        .accessibilityAddTraits(.isImage)
+    }
+}
+
+/// 一張能翻的牌：正反兩面疊著，照角度露出一面。angle 0 是背面、180 是正面
+struct TarotCard<Front: View>: View {
+    let angle: Double
+    /// 反光走到哪：-1.3 在左邊外面，1.3 在右邊外面。nil 沒有反光
+    let sheen: Double?
+    let lifted: Bool
+    let front: Front
+
+    init(angle: Double, sheen: Double? = nil, lifted: Bool = false, @ViewBuilder front: () -> Front) {
+        self.angle = angle
+        self.sheen = sheen
+        self.lifted = lifted
+        self.front = front()
+    }
+
+    var body: some View {
+        let up: Bool = angle >= 90
+        ZStack {
+            TarotBack()
+                .opacity(up ? 0 : 1)
+            front
+                .overlay { glint }
+                .clipShape(TarotCorner())
+                .opacity(up ? 1 : 0)
+        }
+        .rotation3DEffect(
+            Angle.degrees(up ? angle - 180 : angle), axis: (x: 0, y: 1, z: 0), perspective: TarotSize.perspective
+        )
+        .background {
+            // 影子只要一塊形狀，不用整張牌去算
+            TarotCorner()
+                .fill(TarotInk.shade.opacity(lifted ? TarotSize.shadowLiftedAlpha : TarotSize.shadowAlpha))
+                .scaleEffect(x: max(0.05, abs(cos(angle * Double.pi / 180))), y: 0.97)
+                .blur(radius: TarotSize.shadow)
+                .offset(y: lifted ? TarotSize.shadowLifted : TarotSize.shadowDrop)
+        }
+    }
+
+    @ViewBuilder
+    private var glint: some View {
+        if let sheen, abs(sheen) < 1.3 {
+            GeometryReader { (geo: GeometryProxy) in
+                let w: CGFloat = geo.size.width * 1.4
+                LinearGradient(
+                    stops: [
+                        Gradient.Stop(color: TarotInk.glint.opacity(0), location: 0.38),
+                        Gradient.Stop(color: TarotInk.glint.opacity(0.6), location: 0.49),
+                        Gradient.Stop(color: TarotInk.glintWarm.opacity(0.67), location: 0.52),
+                        Gradient.Stop(color: TarotInk.glintWarm.opacity(0), location: 0.62),
+                    ],
+                    startPoint: UnitPoint(x: 0, y: 0.4), endPoint: UnitPoint(x: 1, y: 0.6)
+                )
+                .frame(width: w, height: geo.size.height)
+                .offset(x: -geo.size.width * 0.2 + w * CGFloat(sheen))
+            }
+            .allowsHitTesting(false)
+        }
+    }
+}
