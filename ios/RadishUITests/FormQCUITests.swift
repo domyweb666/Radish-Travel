@@ -77,6 +77,8 @@ final class FormQCUITests: SceneUITestCase {
         scrollToSee(idQuery("me-row-usual"), "平常的我那一列").tap()
         let row: XCUIElement = scrollToSee(idQuery("me-row-stay"), "住宿偏好那一列")
         XCTAssertTrue(hasText("住宿偏好"), "那一列的字不是住宿偏好")
+        // 這趟在東京：住哪一帶（明洞那幾個）只有首爾有
+        XCTAssertFalse(idQuery("me-row-base").firstMatch.exists, "東京這趟不該列住哪一帶")
         shot("平常的我-住宿偏好")
         row.tap()
         seeText("五星級飯店")
@@ -86,5 +88,11 @@ final class FormQCUITests: SceneUITestCase {
         let picked: Int = options.allElementsBoundByIndex.filter { (x: XCUIElement) -> Bool in x.isSelected }.count
         XCTAssertEqual(picked, 1, "住宿偏好應該剛好一列是選中的")
         shot("住宿偏好-選項")
+
+        launch(reset: true, ["-uitest-scene", "seoul-plan"])
+        seeTabBar(timeout: 40)
+        openTab("me")
+        scrollToSee(idQuery("me-row-usual"), "平常的我那一列").tap()
+        scrollToSee(idQuery("me-row-base"), "首爾的住哪一帶那一列")
     }
 }
