@@ -80,18 +80,6 @@ func wholeLeftLines(_ notes: WholeNotes) -> [String] {
     return out
 }
 
-/// 這一份註記的內容，用來認「看過了沒」：看過的下次打開 app 先收起來，內容變了再打開
-func wholeNotesMark(_ notes: WholeNotes) -> String {
-    return (notes.warn + ["—"] + wholeLeftLines(notes)).joined(separator: "\n")
-}
-
-/// 「排不進去的」下面那行小字：手機調過什麼。沒有是 nil
-func wholeFixedLine(_ notes: WholeNotes) -> String? {
-    let list: [String] = notes.fixed.filter { (s: String) -> Bool in !s.isEmpty }
-    if list.isEmpty { return nil }
-    return "手機幫你調過：" + list.joined(separator: "；")
-}
-
 /// 排好之後提示條那一句
 func wholeDoneText(_ trip: Trip, redo: Bool) -> String {
     let stops: Int = allItems(trip).count

@@ -216,7 +216,7 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { (_: Notification) in
             KeyboardStage.shared.willHide()
         }
-        .sheet(item: $sheets.req) { req in
+        .sheet(item: $sheets.req, onDismiss: { sheets.dismissed() }) { req in
             SheetRouter(req: req)
                 // 半頁開著的時候（在半頁裡講了「幫我排」）也要蓋得到
                 .overlay { WholeCover() }

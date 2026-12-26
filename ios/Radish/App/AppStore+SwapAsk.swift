@@ -186,13 +186,17 @@ extension AppStore {
         swapSet(key) { (r: inout SwapAskRun) -> Void in r.taking = nil }
         // 查的時候換到別趟了：不換
         guard s.trip?.id == trip.id else { return false }
+        // 候選留了一陣子，這個地方可能已經從別的地方排進來了：不排兩次
+        let twice: Bool = s.trip.map { (t: Trip) -> Bool in swapHas(t, idea) } ?? false
         // 先試一次，換得成才留復原
         var probe: AppState = s
-        guard !out.ops.isEmpty, swapTakeIdea(&probe, stopId, out.ops) != nil else {
-            let why: String = out.reply.isEmpty ? "「\(idea.place.n)」換不上去，挑別的。" : out.reply
+        guard !twice, !out.ops.isEmpty, swapTakeIdea(&probe, stopId, out.ops) != nil else {
+            var why: String = out.reply.isEmpty ? "「\(idea.place.n)」換不上去，挑別的。" : out.reply
+            if twice { why = "「\(idea.place.n)」已經在行程裡了，挑別的。" }
+            let note: String = why
             swapSet(key) { (r: inout SwapAskRun) -> Void in
                 r.ideas.removeAll { (i: SwapIdea) -> Bool in i.id == idea.id }
-                r.note = why
+                r.note = note
             }
             Haptic.notify(.error)
             return false

@@ -90,8 +90,11 @@ final class Sheets {
     /// 調整這天按了幾次「整趟換一版」。這趟那一頁（TripScreen）看到數字變了才換：
     /// 清單要翻一下再攤開的那份（PlanFlip）在它手上，而且要等半頁收起來才看得到翻
     private(set) var shuffleAsk: Int = 0
+    /// 按了「整趟換一版」，等半頁收完
+    @ObservationIgnored private var shuffleWaits: Bool = false
 
     func open(_ next: SheetReq) {
+        shuffleWaits = false
         req = next
     }
 
@@ -99,9 +102,16 @@ final class Sheets {
         req = nil
     }
 
-    /// 「整趟換一版」：先收掉半頁，交給這趟那一頁去換
+    /// 「整趟換一版」：先收掉半頁，收完（dismissed）才交給這趟那一頁去換
     func askShuffle() {
+        shuffleWaits = true
         req = nil
+    }
+
+    /// 半頁收完了，外殼的 .sheet 叫的（RadishApp.swift）。這時候再開一張確認才開得出來，不用猜要等多久
+    func dismissed() {
+        guard shuffleWaits, req == nil else { return }
+        shuffleWaits = false
         shuffleAsk += 1
     }
 }

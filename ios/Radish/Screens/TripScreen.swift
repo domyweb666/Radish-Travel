@@ -31,9 +31,6 @@ private let scrollClear: Double = 0.6  // 等捲動跑完的時間，不是動�
 /// 旅途中打開這趟，等版面排好多久才捲（準則 4-9：太早指定位置，上面幾塊的高度還沒定）
 private let openBeat: Double = 0.4  // 等版面排好的時間，不是動畫
 
-/// 調整這天按了「整趟換一版」，等半頁收起來多久才換。半頁還蓋著就換，清單翻的那一下看不到
-private let sheetBeat: Double = 0.4  // 等半頁收完的時間，不是動畫
-
 /// 天數切換下面那一塊至少要多高：看得到的高度扣掉這些（天數那一排和它上下的空、頁底留的空）。
 /// 這樣天數那一排捲到頂的時候，換到內容短的那一頁也撐得住，不會被拉回來往下跳
 private let belowTabsTrim: CGFloat = T.Space.s4 + T.Size.touch + T.Space.s6 + tabBarClearance
@@ -269,17 +266,12 @@ struct TripScreen: View {
         }
     }
 
-    /// 調整這天按了「整趟換一版」（Sheets 的 askShuffle）：等半頁收完再換，清單翻的那一下才看得到
+    /// 調整這天按了「整趟換一版」，半頁已經收完（Sheets 的 dismissed）：清單翻的那一下看得到，確認那張也開得出來
     private func shuffleAfterSheet() {
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(sheetBeat))
-            let plan: WholeReplan = wholeReplan(store.s, shuffled: true)
-            if plan.gone.isEmpty {
-                shuffle(plan)
-                return
-            }
-            // 調整這天還在收的時候，再開一張會開不出來：多等一下
-            try? await Task.sleep(for: .seconds(sheetBeat))
+        let plan: WholeReplan = wholeReplan(store.s, shuffled: true)
+        if plan.gone.isEmpty {
+            shuffle(plan)
+        } else {
             asking = plan
         }
     }

@@ -132,6 +132,15 @@ func swapIdeas(_ ops: [Any], _ t: Trip, _ stopId: String, seen: [String] = []) -
 
 /* ---------- 換上去 ---------- */
 
+/// 這個候選是不是已經在行程裡了。找到之後才從別站換上來、自己加的，列的時候擋不到
+func swapHas(_ t: Trip, _ idea: SwapIdea) -> Bool {
+    let keys: [String] = swapKeys(idea.place.n) + swapKeys(idea.place.kr ?? "")
+    return allItems(t).contains { (x: Found) -> Bool in
+        let here: [String] = swapKeys(x.it.n) + swapKeys(x.it.kr)
+        return here.contains { (k: String) -> Bool in keys.contains(k) }
+    }
+}
+
 /// 挑了的那一個寫成一步，拿去查地圖（IO/PlaceVet.swift 的 vetPlaces），跟聊天的 replace 同一種
 func swapIdeaOp(_ idea: SwapIdea, _ stopId: String) -> [String: Any] {
     return opJSON(Op.replace(id: stopId, with: OpPlace.place(idea.place)))

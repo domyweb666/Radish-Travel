@@ -116,6 +116,17 @@ final class SwapAskTests: XCTestCase {
         XCTAssertNil(findItem(try XCTUnwrap(d.trip), id))
     }
 
+    func test候選後來排進行程了_認得出來() throws {
+        var d: AppState = try tokyoState()
+        let id: String = try stop(d, "淺草寺").id
+        let other: String = try stop(d, "上野公園").id
+        let t: Trip = try XCTUnwrap(d.trip)
+        let idea: SwapIdea = try XCTUnwrap(swapIdeas([swap(id, place("今戶神社", "今戸神社"))], t, id).first)
+        XCTAssertFalse(swapHas(t, idea))
+        XCTAssertNotNil(swapTakeIdea(&d, other, [swapIdeaOp(idea, other)]))
+        XCTAssertTrue(swapHas(try XCTUnwrap(d.trip), idea))
+    }
+
     func test去過的_首爾的不給換_換不成就不動() throws {
         var d: AppState = try tokyoState()
         var it: Stop = try stop(d, "淺草寺")
