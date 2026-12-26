@@ -529,7 +529,7 @@ final class SubwayNet: @unchecked Sendable {
 
     /* ---------- 對外 ---------- */
 
-    /// 從這裡到那裡搭地鐵怎麼走。走路更快、附近 2 公里內沒有站、沒有座標，都回 nil。
+    /// 從這裡到那裡搭地鐵怎麼走。走路更快、附近 2 公里內沒有站、沒有座標，都回 nil。跟走路一樣久的照寫地鐵。
     /// minute 是當地幾點幾分（0 到 1439），凌晨 3 點前算前一天的末班車，day 也要給前一天的。
     /// day 不知道就給 nil，照平日算，結果的 dayGuessed 會是 true。
     /// exit 是核對過的出口那句（PlaceFact.exit），有給就盡量在那一站下車；到不了、多花太多時間就照最省的走
@@ -566,12 +566,12 @@ final class SubwayNet: @unchecked Sendable {
         let dst: [SubwayNear] = near(ask.to, EXIT_SEC)
         if src.isEmpty || dst.isEmpty { return nil }
         let onFoot: Int = SubwayNet.minutes(Int(straight * WALK_SEC_KM))
-        guard let best = solve(ask, src, dst), best.total < onFoot else { return nil }
+        guard let best = solve(ask, src, dst), best.total <= onFoot else { return nil }
         guard let name = ask.exit, let end = best.legs.last?.to, !subwayNamed(end, name),
             let pin = pinned(ask.to, name), let other = solve(ask, src, [pin])
         else { return best }
         let fine: Bool =
-            other.running == best.running && other.total < onFoot && other.total <= best.total + PIN_MAX_MIN
+            other.running == best.running && other.total <= onFoot && other.total <= best.total + PIN_MAX_MIN
         return fine ? other : best
     }
 

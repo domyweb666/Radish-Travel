@@ -242,12 +242,12 @@ class Net:
             return None
         on_foot = (int(km(a, b) * 780) + 30) // 60
         best = self.solve(src, dst, day, minute)
-        if not best or on_foot <= best["total"]:
+        if not best or on_foot < best["total"]:
             return None
         want = self.pin(b, exit_)
         if want and self.kr(want[0]) != best["legs"][-1][3]:
             other = self.solve(src, dict([want]), day, minute)
-            if other and other["running"] == best["running"] and other["total"] < on_foot \
+            if other and other["running"] == best["running"] and other["total"] <= on_foot \
                     and other["total"] <= best["total"] + PIN_MAX:
                 return other
         return best

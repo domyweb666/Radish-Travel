@@ -65,6 +65,19 @@ final class SubwayLegTests: XCTestCase {
         XCTAssertNil(taxi.sub)
     }
 
+    /// 明洞到現代美術館搭地鐵和走路剛好都是 29 分。以前當成不用搭，退回直線估的 16 分，
+    /// 比更遠一點的景福宮（31 分）少一半
+    func test跟走路一樣久_照班表寫_不退回直線估() throws {
+        let home: GeoPt = GeoPt(try XCTUnwrap(HOTEL[.C]))
+        let st: Settings = defaultSettings()
+        func way(_ id: String) throws -> Leg {
+            let p: Place = try XCTUnwrap(PLACES.first { (x: Place) -> Bool in x.id == id })
+            return try XCTUnwrap(leg(home, GeoPt(p), st, minute: 600, day: .weekday))
+        }
+        XCTAssertEqual(legText(try way("p1")), "3 號線 2 站，約 29 分（估）")
+        XCTAssertEqual(legText(try way("p0")), "3 號線 3 站，約 31 分（估）")
+    }
+
     /// 開 app 時班表還沒讀好：先照直線，不等它。讀好了才換
     func test班表還沒讀好先照直線估() throws {
         let st: Settings = defaultSettings()
