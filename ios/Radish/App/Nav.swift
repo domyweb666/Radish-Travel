@@ -176,6 +176,7 @@ extension View {
 /// 推進進來的那一頁。導覽列只放系統的返回，返回寫的是上一層的標題（例：首爾 5 天）；大標題在頁面裡
 struct PushPage: View {
     @Environment(Nav.self) private var nav
+    @Environment(\.colorScheme) private var scheme
     let page: Push
 
     var body: some View {
@@ -220,6 +221,8 @@ struct PushPage: View {
             }
         }
         .toolbarBackground(C.canvas, for: .navigationBar)
+        // 不指定的話，深橘色的東西捲到導覽列底下，系統會自己把時鐘和電池換成白字，米白底上看不到（2026-12-27）
+        .toolbarColorScheme(scheme, for: .navigationBar)
     }
 }
 
