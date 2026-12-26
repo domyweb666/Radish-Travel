@@ -195,7 +195,16 @@ struct PrepSpent: View {
                 if won {
                     rateSection(trip)
                 }
-                amountField(won)
+                if won {
+                    amountField(won)
+                } else {
+                    // 沒有匯率那一段擋在中間，上面緊接著機票，所以要有標題
+                    VStack(alignment: .leading, spacing: T.Space.s3) {
+                        DomyText("記一筆", .headline)
+                            .accessibilityAddTraits(.isHeader)
+                        amountField(won)
+                    }
+                }
                 if won {
                     convertedCard(trip)
                 }
