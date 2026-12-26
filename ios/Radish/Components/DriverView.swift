@@ -1,4 +1,4 @@
-// 給司機看（S09，線框 .uiux/03-線框/線框/A11-Driver）：全螢幕，把韓文名稱放到最大，下面是韓文地址（有查到才有）和一句「請到這裡」。
+// 給司機看（S09，線框 .uiux/03-線框/線框/A11-Driver）：全螢幕，把韓文名稱放到最大，下面是韓文地址（有查到才有）和一句當地話的「請到這裡」。
 // 從一站（StopScreen）和下一站卡（TripScreenParts.swift）用 .fullScreenCover 開。沒有韓文名稱的站不會出現入口。
 // 原本是 mobile/src/sheets/StopSheet.tsx 的 show 那一面。
 import SwiftUI
@@ -12,12 +12,8 @@ struct DriverView: View {
     /// 韓文地址，有查到才有
     private let addr: String?
 
-    /// 這趟的城市。首爾是韓文；其他城市看得出是當地文字才標「當地」，下面那句韓文不放
+    /// 這趟的城市。看得出是當地文字才標「當地」；下面請司機去的那句照國家換（driverAsk）
     private let city: CityInfo
-
-    private var pack: Bool {
-        return cityHasPack(city.key)  // city-ok: 首爾多一句韓文，別的城市照樣給司機看
-    }
 
     init(name: String, kr: String, addr: String? = nil, city: CityInfo = SEOUL_CITY) {  // city-ok: 沒給城市的只有首爾資料包的地點（StopPreview）
         self.name = name
@@ -64,7 +60,10 @@ struct DriverView: View {
 
     private var words: some View {
         VStack(spacing: T.Space.s3) {
-            DomyText(name, .subheadline, tone: .secondary, align: .center)
+            // 跟大字一樣就不再寫一次
+            if otherName(kr, than: name) != nil {
+                DomyText(name, .subheadline, tone: .secondary, align: .center)
+            }
             Text(kr)
                 .font(.system(size: krSize, weight: .bold))  // domy-ignore: 給司機看的大字，T.TypeScale 最大是 34
                 .foregroundStyle(C.textPrimary)
@@ -78,10 +77,13 @@ struct DriverView: View {
                     .accessibilityIdentifier("driver-addr")
             }
             VStack(spacing: T.Space.s2) {
-                if pack {
-                    DomyText("여기로 가 주세요", .largeTitle, align: .center)
+                if let ask = driverAsk(city) {
+                    DomyText(ask, .largeTitle, align: .center)
+                        .accessibilityIdentifier("driver-ask")
+                    DomyText("（請到這裡）", .body, tone: .secondary, align: .center)
+                } else {
+                    DomyText("請到這裡", .body, tone: .secondary, align: .center)
                 }
-                DomyText(pack ? "（請到這裡）" : "請到這裡", .body, tone: .secondary, align: .center)
             }
             .padding(.top, T.Space.s6)
         }

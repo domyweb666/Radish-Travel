@@ -349,3 +349,14 @@ func localNameWord(_ text: String, _ c: CityInfo) -> String {
 func localAddrWord(_ text: String, _ c: CityInfo) -> String {
     return localText(text, c) ? "當地地址" : "地址"
 }
+
+/// 「給司機看」請司機去的那一句，照國碼換當地話，中文由畫面寫在下面。
+/// 台灣、香港、澳門、中國看得懂中文，回 nil 就只寫中文；其他國家、不知道哪一國的用英文
+func driverAsk(_ c: CityInfo) -> String? {
+    switch (c.cc ?? "").uppercased() {
+    case "KR": return "여기로 가 주세요"
+    case "JP": return "ここまでお願いします"
+    case "TW", "HK", "MO", "CN": return nil
+    default: return "Please take me here"
+    }
+}

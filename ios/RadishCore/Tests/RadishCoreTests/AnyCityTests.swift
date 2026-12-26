@@ -464,3 +464,18 @@ final class AnyCityTests: XCTestCase {
         XCTAssertTrue(settingsSummary(st, pack: false).hasPrefix("住宿偏好："))
     }
 }
+
+final class DriverAskTests: XCTestCase {
+    func test給司機看的那一句照國家換() {
+        func ask(_ cc: String?) -> String? {
+            return driverAsk(CityInfo(key: "x", name: "某城", country: "", lat: 1, lng: 1, cc: cc))
+        }
+        XCTAssertEqual(driverAsk(SEOUL_CITY), "여기로 가 주세요")
+        XCTAssertEqual(ask("JP"), "ここまでお願いします")
+        XCTAssertEqual(ask("jp"), "ここまでお願いします")
+        for cc in ["TW", "HK", "MO", "CN"] { XCTAssertNil(ask(cc), cc) }
+        XCTAssertEqual(ask("FR"), "Please take me here")
+        XCTAssertEqual(ask(nil), "Please take me here", "不知道哪一國用英文")
+        XCTAssertEqual(driverAsk(NO_CITY), "Please take me here")
+    }
+}

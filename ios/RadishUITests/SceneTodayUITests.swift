@@ -13,6 +13,9 @@ final class SceneTodayUITests: SceneUITestCase {
         openTab("today")
         tapId("next-driver")
         see("driver-close")
+        // 東京放日文，中文留在下面給自己看
+        XCTAssertEqual(see("driver-ask").label, "ここまでお願いします")
+        seeText("請到這裡")
         pause()
         shot("給司機看")
         byId("driver-close").tap()
