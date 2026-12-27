@@ -235,7 +235,9 @@ struct TalkAnswer: View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
             head
             if !talkBodyHidden(m) {
-                DomyText(m.t, .body)
+                // 話裡的站名和詞不從中間斷，AI 的回答也走這裡。念的照原字
+                DomyText(cardNameGlued(m.t), .body)
+                    .accessibilityLabel(m.t)
             }
             if !changes.isEmpty {
                 TalkChanges(changes: changes)

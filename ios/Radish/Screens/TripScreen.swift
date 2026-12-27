@@ -366,7 +366,8 @@ struct TripScreen: View {
     @ViewBuilder
     private func uncheckedNote(_ trip: Trip, _ phase: Phase) -> some View {
         if phase != Phase.done, let line = uncheckedLine(trip) {
-            DomyText(line, .footnote, tone: .secondary, align: .center)
+            DomyText(sentenceGlued(line), .footnote, tone: .secondary, align: .center)
+                .accessibilityLabel(line)
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("trip-unchecked")
         }
