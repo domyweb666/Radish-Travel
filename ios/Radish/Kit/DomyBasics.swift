@@ -37,6 +37,25 @@ enum TextTone {
     }
 }
 
+/// 「不」「沒」「未」跟後面的字一起換行，「不會」「沒有」這種連同再後面一個字，
+/// 免得單看下一行意思相反（「用了就不／能換到別趟」）。沒有這幾個字就回 nil。
+/// 放在 DomyText 裡，每一頁的字都有，不用一句一句補
+private func heldNegatives(_ text: String) -> String? {
+    guard text.contains(where: { (ch: Character) -> Bool in ch == "不" || ch == "沒" || ch == "未" }) else { return nil }
+    return text
+        .replacingOccurrences(
+            of: "([不沒未])\u{2060}?([會能用要有])\u{2060}?(?=\\p{Han})", with: "$1\u{2060}$2\u{2060}",
+            options: .regularExpression)
+        .replacingOccurrences(of: "([不沒未])(?=\\p{Han})", with: "$1\u{2060}", options: .regularExpression)
+}
+
+/// 拿掉黏字用的 U+2060、U+00A0，念給 VoiceOver 的用
+private func unglued(_ text: String) -> String {
+    return text
+        .replacingOccurrences(of: "\u{2060}", with: "")
+        .replacingOccurrences(of: "\u{00A0}", with: " ")
+}
+
 /// 所有畫面上的字都用這個。用法：`DomyText("標題", .title2)`、`DomyText("說明", .footnote, tone: .secondary)`
 struct DomyText: View {
     let text: String
@@ -70,7 +89,16 @@ struct DomyText: View {
     }
 
     var body: some View {
-        Text(text)
+        if let held = heldNegatives(text) {
+            // 黏字只給畫面用，念的照原字
+            words(held).accessibilityLabel(unglued(text))
+        } else {
+            words(text)
+        }
+    }
+
+    private func words(_ shown: String) -> some View {
+        Text(shown)
             .contentTransition(numeric ? .numericText() : .identity)
             .font(variant.style.font.weight(weight ?? variant.style.weight))
             .lineSpacing(variant.style.lineSpacing)
