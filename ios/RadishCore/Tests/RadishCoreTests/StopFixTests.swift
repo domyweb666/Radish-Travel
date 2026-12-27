@@ -96,6 +96,36 @@ final class StopFixTests: XCTestCase {
         XCTAssertEqual(fix?.day, 3)
         XCTAssertEqual(fix?.part, Part.pm)
         XCTAssertEqual(fix?.empty, true)
+        XCTAssertEqual(fix?.why, "明天有開，下午還空著，但那天是最後一天，時間比較趕")
+    }
+
+    /// 最後一天要走。排在它後面的只有最後一天放得下才用；小站不受影響
+    func test主要景點先找別天_最後一天放最後() {
+        var t: Trip = Trip(start: "2027-04-13", days: 4, arrive: .am, leave: .eve, people: 2, slots: [])
+        // 時段故意倒著放，確認順序是照規則排的，不是照存檔的順序
+        for day in (1...4).reversed() {
+            for part in PARTS {
+                t.slots.append(Slot(day: day, part: part, items: []))
+            }
+        }
+        fixPut(&t, 2, .am, fixStop("g", "景福宮", size: .L, c: .sight))
+        fixPut(&t, 3, .am, fixStop("w", "樂天世界", size: .L, c: .fun))
+        fixPut(&t, 3, .pm, fixStop("a", "下午一"))
+        fixPut(&t, 3, .pm, fixStop("b", "下午二"))
+        let shut: ClosedCheck = { (id: String, iso: String) -> String? in
+            return id == "g" && iso == "2027-04-14" ? "每週三公休" : nil
+        }
+        let now: TripNow = TripNow(day: 2, part: .am, clock: "09:30")
+        let mid: StopFix? = stopFix(t, "g", now, closed: shut, parts: noPartShut)
+        XCTAssertEqual(mid?.day, 3)
+        XCTAssertEqual(mid?.part, Part.eve)
+        XCTAssertEqual(mid?.why, "明天有開，晚上還空著")
+        fixPut(&t, 3, .eve, fixStop("c", "晚上一"))
+        fixPut(&t, 3, .eve, fixStop("d", "晚上二"))
+        let last: StopFix? = stopFix(t, "g", now, closed: shut, parts: noPartShut)
+        XCTAssertEqual(last?.day, 4)
+        XCTAssertEqual(last?.part, Part.am)
+        XCTAssertEqual(last?.why, "第 4 天有開，上午還空著，但那天是最後一天，時間比較趕")
     }
 
     func test過了的時段不放_今天晚上滿了就排明天() {

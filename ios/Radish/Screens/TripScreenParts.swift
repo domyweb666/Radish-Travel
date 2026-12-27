@@ -1163,7 +1163,7 @@ private func shortHead(_ chars: [Character], _ space: Int) -> Bool {
 /// 常出現在長句裡、拆開會讀錯的詞（截圖看到「你自／己記的」「整趟排／好」「標成訂／好了」「多一／顆蘿蔔」）。
 /// 長的排前面，先黏了短的就對不到長的
 private let GLUED_WORDS: [String] = [
-    "還沒標訂好的", "標成訂好了", "後苑英文末場", "多一顆蘿蔔", "沒有加密", "自己記的", "平常的我", "伺服器", "自己", "排好",
+    "還沒標訂好的", "標成訂好了", "後苑英文末場", "多一顆蘿蔔", "沒有加密", "自己記的", "平常的我", "伺服器", "自己", "排好", "當地",
 ]
 
 /// 一整句話用的（須知、開放、怎麼訂）：照標點和空格切成小段，五個字以內的各自黏住，不會斷成「中／文場」。
@@ -1515,7 +1515,7 @@ struct TripNextDayRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: T.Space.s3) {
-                DomyText("下一天：第 \(day + 1) 天・\(tripDayLabel(trip, day + 1))", .subheadline)
+                DomyText(prepGlued("下一天：第 \(day + 1) 天・\(tripDayLabel(trip, day + 1))"), .subheadline)
                     .fillLeading()
                 Chevron()
             }

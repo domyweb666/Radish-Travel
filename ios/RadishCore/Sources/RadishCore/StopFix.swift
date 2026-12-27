@@ -30,6 +30,7 @@ private func fixPartIndex(_ p: Part) -> Int {
 
 /// 這一站排的那天不開、或排的時段不開時，從它那天起往後找第一個能放的時段：
 /// 那站那天有開、那個時段也有開；時段空著或只有一站（兩個主要景點不擠同一個時段），而且移過去那天主要景點不超過 2 個。
+/// 主要景點先找別天，都放不下才放最後一天（那天要走，排行程時也只排小地方），理由多講一句比較趕。
 /// 已經過了的時段（now 有給）、在路上的時段、它現在在的那一格不算。那天整天不開的，同一天的其他時段也不算。
 /// 沒出狀況、去過了、鎖住了、天天不開（歇業）、找不到，都是 nil。只算，不改行程
 func stopFix(
@@ -41,10 +42,15 @@ func stopFix(
     let dayShut: Bool = closedOnTripDay(t.start, x.s.day, id, closed) != nil
     let partShut: Bool = !dayShut && closedAtTripPart(t.start, x.s.day, x.s.part, id, parts) != nil
     if !dayShut && !partShut { return nil }
+    // 主要景點換到最後一天的排到最後才看。本來就在最後一天的不算換過去
+    let rushed: (Int) -> Bool = { (day: Int) -> Bool in
+        return isBig(x.it) && day == t.days && day != x.s.day
+    }
     // 照天、照上午下午晚上排，先找得到的先用
     let order: [Int] = t.slots.indices.sorted { (a: Int, b: Int) -> Bool in
         let sa: Slot = t.slots[a]
         let sb: Slot = t.slots[b]
+        if rushed(sa.day) != rushed(sb.day) { return rushed(sb.day) }
         if sa.day != sb.day { return sa.day < sb.day }
         return fixPartIndex(sa.part) < fixPartIndex(sb.part)
     }
@@ -66,7 +72,7 @@ func stopFix(
         let p: String = PART[need: s.part]
         let dw: String = fixDayWord(s.day, now)
         let room: String = empty ? "還空著" : "還放得下"
-        let why: String
+        var why: String
         if dayShut {
             why = "\(dw)有開，\(p)\(room)"
         } else if s.day == x.s.day {
@@ -74,6 +80,7 @@ func stopFix(
         } else {
             why = "\(dw)\(p)有開，\(room)"
         }
+        if rushed(s.day) { why += "，但那天是最後一天，時間比較趕" }
         return StopFix(day: s.day, part: s.part, empty: empty, title: "移到\(dw)\(p)", why: why)
     }
     return nil
