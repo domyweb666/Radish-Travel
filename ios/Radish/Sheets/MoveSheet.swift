@@ -466,7 +466,7 @@ private struct MoveCell: View {
                             .accessibilityHidden(true)
                     }
                     DomyText(
-                        title, enabled && names.isEmpty ? .subheadline : .footnote, tone: tone,
+                        nameGlued(title), enabled && names.isEmpty ? .subheadline : .footnote, tone: tone,
                         weight: picked ? .bold : nil, lines: titleLines, align: .center)
                 }
                 if names.count > 1 {

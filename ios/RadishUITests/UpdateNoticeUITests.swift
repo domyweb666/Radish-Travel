@@ -35,6 +35,8 @@ final class UpdateNoticeUITests: SceneUITestCase {
         XCTAssertTrue(byId("whatsNewVersion").label.contains("蘿蔔旅行"), "要寫是哪個 app 的哪一版")
         XCTAssertTrue(byId("whatsNewLine").exists, "至少有一條新功能")
         settledShot("新功能頁")
+        app.swipeUp()
+        settledShot("新功能頁下半")
         byId("whatsNewDone").tap()
         gone("whatsNewTitle")
 

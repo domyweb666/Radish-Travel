@@ -327,7 +327,9 @@ struct WarnTag: View {
     }
 
     var body: some View {
-        DomyText(label, .caption, tone: .destructive)
+        // 「公布」這種詞不從中間斷。念的照原字
+        DomyText(sentenceGlued(label), .caption, tone: .destructive)
+            .accessibilityLabel(label)
             .padding(.horizontal, T.Space.s2)
             .padding(.vertical, T.Space.s1)
             .background(C.destructiveSoft, in: RoundedRectangle(cornerRadius: T.Radius.sm, style: .continuous))

@@ -650,6 +650,8 @@ struct StopBriefCard: View {
     let shut: StopShut?
     /// 這站排的那天，YYYY-MM-DD
     let visit: String
+    /// 標題下面有「這天要注意」（例：展望台限制使用）。開放那一列查到的是平常的時間，要講清楚
+    var cautioned: Bool = false
     /// 放「怎麼去」那一列。排在今天的站，交通寫在上面「今天這站」那一塊，這裡不再放
     var withWay: Bool = true
 
@@ -667,7 +669,10 @@ struct StopBriefCard: View {
         if open != nil || stay != nil || way {
             DomySection {
                 if let open {
-                    StopInfoRow(label: open.label, text: open.text, muted: open.muted)
+                    let usual: Bool = cautioned && !open.muted
+                    StopInfoRow(
+                        label: open.label, text: usual ? "這是平常的時間，這天先看上面的提醒。\n\(open.text)" : open.text,
+                        muted: open.muted)
                         .accessibilityIdentifier("stop-open")
                 }
                 if let stay {

@@ -351,7 +351,7 @@ private struct StopPage: View {
             }
             // 一頁只留一顆實心主鈕：上面有拔起來、修法的時候，打開訂票頁退成次要樣子
             StopBookCard(it: it, shut: shut, visit: visit, primary: !todayBlock && fix == nil)
-            StopBriefCard(trip: trip, found: found, shut: shut, visit: visit, withWay: !todayBlock)
+            StopBriefCard(trip: trip, found: found, shut: shut, visit: visit, cautioned: caution != nil, withWay: !todayBlock)
             // 不是今天的站也會臨時想先去：給司機看、找路接在「怎麼去」下面，不用進第二層找。
             // 排在今天的站這兩顆在上面「今天這站」那一塊，這裡不再放一次
             if !todayBlock && (!it.kr.isEmpty || (it.lat != nil && it.lng != nil)) {

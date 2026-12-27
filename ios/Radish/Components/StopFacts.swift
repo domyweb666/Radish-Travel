@@ -649,7 +649,9 @@ struct StopBookCard: View {
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("stop-book-title")
                 ForEach(Array(lead.enumerated()), id: \.offset) { (_: Int, line: String) in
-                    DomyText(line, .subheadline)
+                    // 「（台灣時間）」「註冊」不從中間斷。念的照原字
+                    DomyText(prepGlued(line), .subheadline)
+                        .accessibilityLabel(line)
                 }
                 if !canAct {
                     StopCheckedLine(it: it)
@@ -675,7 +677,8 @@ struct StopBookCard: View {
             if canAct {
                 VStack(alignment: .leading, spacing: T.Space.s1) {
                     ForEach(Array(rest.enumerated()), id: \.offset) { (_: Int, line: String) in
-                        DomyText(line, .subheadline)
+                        DomyText(prepGlued(line), .subheadline)
+                            .accessibilityLabel(line)
                     }
                     StopCheckedLine(it: it)
                 }

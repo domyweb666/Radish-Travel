@@ -173,7 +173,8 @@ struct MapSheet: View {
         let _: Bool = store.subwayReady
         let legs: [RoadLeg] = roadLegs(trip, store.s.settings, day)
         let total: String = routeTotalText(legs, pack: trip.hasPack, noStay: stayMissing(trip))  // city-ok: 班表只有首爾有，合計每個城市都有
-        DomyText(total, .subheadline, weight: .semibold, numeric: true)
+        DomyText(sentenceGlued(total), .subheadline, weight: .semibold, numeric: true)
+            .accessibilityLabel(total)
             .accessibilityIdentifier("route-total")
         askButton
     }

@@ -116,6 +116,7 @@ final class SceneCheckUITests: SceneUITestCase {
         XCTAssertTrue(has("stop-caution"), "N 首爾塔沒有寫這天要注意")
         shot("期限後-N首爾塔")
         bring("stop-open")
+        XCTAssertTrue(byId("stop-open").label.contains("平常的時間"), "展望台限制使用那天，開放時間沒寫是平常的：\(byId("stop-open").label)")
         shot("期限後-N首爾塔-開放")
         goBack()
         openGuide("行李箱")
