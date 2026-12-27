@@ -177,6 +177,8 @@ final class SceneStopOnePageUITests: SceneUITestCase {
     func test73這站不去從一站頁走再復原() {
         openGarden()
         openStopMenu()
+        let dropText: String = see("stop-menu-drop").label
+        XCTAssertTrue(dropText.contains("以後都不排"), "下一步還要選，沒有先講：\(dropText)")
         tapId("stop-menu-drop", inSheet: true)
         // 資料包的站可以選以後不排：先問只這次還是以後不排
         see("stop-drop-once")

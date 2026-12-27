@@ -1473,11 +1473,12 @@ struct TripAllDays: View {
                     if let full {
                         DomyText(full, .footnote, tone: .secondary)
                     }
+                    // 整句黏成一段的話，大字一行放不下，會在「N 首爾塔」的空格先斷
                     ForEach(troubles, id: \.self) { (text: String) in
-                        DomyText(nameGlued(text), .footnote, tone: .destructive)
+                        DomyText(sentenceGlued(text), .footnote, tone: .destructive)
                     }
                     ForEach(cautions, id: \.self) { (text: String) in
-                        DomyText(nameGlued(text), .footnote, tone: .secondary)
+                        DomyText(sentenceGlued(text), .footnote, tone: .secondary)
                     }
                 }
                 .fillLeading()

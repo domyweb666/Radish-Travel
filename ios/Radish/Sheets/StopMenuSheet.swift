@@ -175,7 +175,7 @@ struct StopMenuSheet: View {
                     StopLockRow(it: it, inCard: true, identifier: "stop-menu-lock")
                 }
                 DomySection {
-                    StopMenuRow(title: "這站不去", note: "會放進下次再來，可以復原", destructive: true) {
+                    StopMenuRow(title: "這站不去", note: dropNote(it), destructive: true) {
                         drop(trip, found)
                     }
                     .accessibilityIdentifier("stop-menu-drop")
@@ -186,6 +186,12 @@ struct StopMenuSheet: View {
                 DomyText("去過的站、已經回來的這趟，這裡沒有可以改的。", .body, tone: .secondary)
             }
         }
+    }
+
+    /// 這站不去下面那一行灰字。有「以後不排」可以選的，按了會再問一次（drop），選了就不會放進下次再來
+    private func dropNote(_ it: Stop) -> String {
+        if learnChoices(it, store.s.settings).isEmpty { return "會放進下次再來，可以復原" }
+        return "下一步選只是這次，還是以後都不排，可以復原"
     }
 
     /// 換一個下面那一行灰字。首爾叫不到 AI 時打開是牌，照牌的寫；沒有記在哪一帶的不寫
