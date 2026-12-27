@@ -85,7 +85,7 @@ struct PasteTripSheet: View {
                 DomyText(error, .footnote, tone: .destructive)
                     .accessibilityIdentifier("paste-error")
             }
-            DomyText("只在這支手機上看，不會傳出去。", .footnote, tone: .secondary)
+            sentenceText("只在這支手機上看，不會傳出去。", .footnote, tone: .secondary)
         }
         .onChange(of: text) { (_: String, _: String) in
             error = nil
@@ -185,7 +185,7 @@ struct PasteTripSheet: View {
         unsureSection(read)
         offSection(read)
         VStack(alignment: .leading, spacing: T.Space.s3) {
-            DomyText("會加進這趟，原本排的不動。站名和時刻會記下來，後面的說明不會，原文自己留一份。", .footnote, tone: .secondary)
+            sentenceText("會加進這趟，原本排的不動。站名和時刻會記下來，後面的說明不會，原文自己留一份。", .footnote, tone: .secondary)
             DomyButton(goTitle(open, done), disabled: open > 0 || !pasteAdds(done), fullWidth: true) {
                 put()
             }

@@ -1165,7 +1165,7 @@ private func shortHead(_ chars: [Character], _ space: Int) -> Bool {
 /// 長的排前面，先黏了短的就對不到長的
 private let GLUED_WORDS: [String] = [
     "還沒標訂好的", "標成訂好了", "後苑英文末場", "多一顆蘿蔔", "順路清單", "沒有加密", "自己記的", "平常的我", "伺服器", "自己", "排好", "當地", "公布",
-    "地圖", "現在", "上午", "下午", "晚上", "展望台", "資訊", "都市", "都不排", "附近", "來源", "不能", "不會", "不要", "沒有",
+    "地圖", "現在", "上午", "下午", "晚上", "展望台", "資訊", "都市", "都不排", "附近", "來源", "收不回來", "不經過", "核對", "不能", "不會", "不要", "沒有",
 ]
 
 /// 一整句話用的（須知、開放、怎麼訂）：照標點和空格切成小段，五個字以內的各自黏住，不會斷成「中／文場」。
@@ -1207,6 +1207,13 @@ func sentenceGlued(_ text: String) -> String {
         .replacingOccurrences(of: "換\u{2060}掉\u{2060}(?!了)", with: "換\u{2060}掉", options: .regularExpression)
         // 「第 1 天跟第 2 天對調」整句會黏成一條，放不下反而從「2／天」硬拆。「跟」前面留一個換行的地方
         .replacingOccurrences(of: "天\u{2060}跟", with: "天跟")
+}
+
+/// 一整句說明（「照片只存在這支手機裡，不會上傳。」）：照 sentenceGlued 換行，念的照原字
+@MainActor
+func sentenceText(_ text: String, _ variant: TextVariant, tone: TextTone = .primary) -> some View {
+    return DomyText(sentenceGlued(text), variant, tone: tone)
+        .accessibilityLabel(text)
 }
 
 /// 路線那一塊前面的小圖：走路、地鐵、計程車、火車或巴士。認不出來的用一般的路線圖

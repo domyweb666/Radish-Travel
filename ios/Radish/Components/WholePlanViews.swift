@@ -293,7 +293,7 @@ private struct WholeRedoSheet: View {
             )
             .accessibilityIdentifier("whole-redo-note")
             VStack(alignment: .leading, spacing: T.Space.s1) {
-                DomyText("鎖住、去過、訂好的站不會動，排完可以復原。", .footnote, tone: .secondary)
+                sentenceText("鎖住、去過、訂好的站不會動，排完可以復原。", .footnote, tone: .secondary)
                 if let times {
                     DomyText(times, .footnote, tone: .secondary)
                         .accessibilityIdentifier("whole-redo-times")
@@ -384,7 +384,7 @@ struct WholeNotesBlock: View {
             if !warn.isEmpty {
                 WholeFold("這趟要先知道的事", count: warn.count, key: "whole-warn", open: $open) {
                     lines(warn)
-                    DomyText("這些是 AI 照日期想的，沒有核對過，出發前自己再查一次。", .footnote, tone: .secondary)
+                    sentenceText("這些是 AI 照日期想的，沒有核對過，出發前自己再查一次。", .footnote, tone: .secondary)
                 }
             }
             if !left.isEmpty {

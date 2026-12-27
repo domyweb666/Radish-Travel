@@ -108,7 +108,7 @@ struct NearbySheet: View {
         } else {
             picks(trip, nearbyPage(ranked, page), origin, part != nil)
             moreRow(ranked.count)
-            DomyText("手機算的，沒有問 AI。距離和星星都是估的。", .footnote, tone: .secondary)
+            sentenceText("手機算的，沒有問 AI。距離和星星都是估的。", .footnote, tone: .secondary)
                 .accessibilityIdentifier("nearby-phone")
         }
     }

@@ -376,7 +376,7 @@ struct TalkConsent: View {
                 .accessibilityLabel("送出之前，先講清楚")
                 .accessibilityAddTraits(.isHeader)
             if ask.wish {
-                DomyText("這趟已經照你選的排好了。按「先不要」這趟一樣在，只是你寫的那句不會送。", .body)
+                sentenceText("這趟已經照你選的排好了。按「先不要」這趟一樣在，只是你寫的那句不會送。", .body)
                     .accessibilityIdentifier("chat-consent-wish")
             }
             if let line = why(ask) {
@@ -404,7 +404,7 @@ struct TalkConsent: View {
                 }
                 .accessibilityIdentifier("chat-consent")
             }
-            DomyText("同意過的地方不再問。要收回，到「我」的「AI 和資料」，點「送給 AI 的資料」。先不要的話，你講的都留著。", .footnote, tone: .secondary)
+            sentenceText("同意過的地方不再問。要收回，到「我」的「AI 和資料」，點「送給 AI 的資料」。先不要的話，你講的都留著。", .footnote, tone: .secondary)
         }
     }
 

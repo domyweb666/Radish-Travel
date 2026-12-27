@@ -68,7 +68,7 @@ struct StopPhotoBlock: View {
         Card {
             FieldLabel(photos.isEmpty ? "照片" : "照片（\(photos.count) 張）")
             strip(photos)
-            DomyText("照片只存在這支手機裡，不會上傳。", .footnote, tone: .secondary)
+            sentenceText("照片只存在這支手機裡，不會上傳。", .footnote, tone: .secondary)
         }
         .sheet(item: $viewing) { (v: StopPhotoPick) in
             viewer(v)

@@ -553,7 +553,7 @@ struct TripForm: View {
             if !value.tweaks.isEmpty {
                 tweakNotes
             }
-            DomyText("只改這一趟，不會動到「平常的我」裡存好的偏好。", .footnote, tone: .secondary)
+            sentenceText("只改這一趟，不會動到「平常的我」裡存好的偏好。", .footnote, tone: .secondary)
         }
     }
 
@@ -612,7 +612,7 @@ struct TripForm: View {
                     }
                 }
             }
-            DomyText("會顯示在「我」的我的旅行，這一趟旁邊。照片存在這支手機裡，不會上傳。", .footnote, tone: .secondary)
+            sentenceText("會顯示在「我」的我的旅行，這一趟旁邊。照片存在這支手機裡，不會上傳。", .footnote, tone: .secondary)
         }
     }
 }

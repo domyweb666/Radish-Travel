@@ -95,7 +95,7 @@ struct VisitNote: View {
                 }
             )
             .accessibilityIdentifier("visit-add-photo")
-            DomyText("照片只存在這支手機裡，不會上傳。", .footnote, tone: .secondary)
+            sentenceText("照片只存在這支手機裡，不會上傳。", .footnote, tone: .secondary)
         }
     }
 }

@@ -622,8 +622,8 @@ private struct MeResetSheet: View {
         SheetScaffold("全部清掉？", onClose: close) {
             DomyText("所有的旅行、下次再來、設定、跟 AI 的對話、送給 AI 的同意都會清掉，回到一開始的樣子，救不回來。", .body)
             DomyText("你填的 Claude API 金鑰、連電腦的 Claude CLI 也會從這支手機清掉，要用再填一次、再連一次。", .body)
-            DomyText("想留著每一趟和照片的話，先不要清，到「我」的「備份」按「存一份備份檔」。備份檔裡沒有金鑰和電腦連線。", .body)
-            DomyText("照片檔不會清，還留在手機裡，之後換回備份看得到。要連照片一起清，把 app 刪掉。", .footnote, tone: .secondary)
+            sentenceText("想留著每一趟和照片的話，先不要清，到「我」的「備份」按「存一份備份檔」。備份檔裡沒有金鑰和電腦連線。", .body)
+            sentenceText("照片檔不會清，還留在手機裡，之後換回備份看得到。要連照片一起清，把 app 刪掉。", .footnote, tone: .secondary)
             DomyButton("清掉", variant: .destructive, fullWidth: true) {
                 // 金鑰和電腦連線在鑰匙圈，不在存檔裡，刪 app 也可能還在，要另外清
                 store.setClaudeKey(nil)
@@ -688,7 +688,7 @@ private struct MeAiSheet: View {
                 store.say("全部收回了。下次要送給 AI 之前，會再問你一次。")
             }
             .accessibilityIdentifier("me-ai-revoke")
-            DomyText("上面這些地方會一起收回。之後的句子不會再送出去；已經送過的，這裡收不回來。", .footnote, tone: .secondary)
+            sentenceText("上面這些地方會一起收回。之後的句子不會再送出去；已經送過的，這裡收不回來。", .footnote, tone: .secondary)
         }
     }
 
@@ -704,7 +704,7 @@ private struct MeAiSheet: View {
                 }
             }
             DomyText(AI_NOT_SENT, .body)
-            DomyText("手機自己答得出的（例如還剩幾站、有哪些要先訂），不會送出去。", .footnote, tone: .secondary)
+            sentenceText("手機自己答得出的（例如還剩幾站、有哪些要先訂），不會送出去。", .footnote, tone: .secondary)
             agreedSection
         }
     }
@@ -739,8 +739,8 @@ private struct MeClaudeSheet: View {
 
     var body: some View {
         SheetScaffold("Claude API 金鑰", onClose: close) {
-            DomyText("填了之後，要 AI 幫忙的句子會用這把金鑰直接問 Anthropic 的 Claude（\(CLAUDE_MODEL)），不經過蘿蔔旅行。費用算在這把金鑰的 Anthropic 帳號，app 不另外收錢。", .body)
-            DomyText("金鑰只存在這支手機的鑰匙圈裡，不會進備份；換手機要重新填。金鑰到 console.anthropic.com 的 API Keys 建一把。", .footnote, tone: .secondary)
+            sentenceText("填了之後，要 AI 幫忙的句子會用這把金鑰直接問 Anthropic 的 Claude（\(CLAUDE_MODEL)），不經過蘿蔔旅行。費用算在這把金鑰的 Anthropic 帳號，app 不另外收錢。", .body)
+            sentenceText("金鑰只存在這支手機的鑰匙圈裡，不會進備份；換手機要重新填。金鑰到 console.anthropic.com 的 API Keys 建一把。", .footnote, tone: .secondary)
             if store.bridgeSet {
                 DomyText("現在連著電腦，要 AI 的句子會先送到那台電腦。跟電腦斷開之後，才會用這把金鑰。", .footnote, tone: .strong)
                     .accessibilityIdentifier("me-claude-bridge-first")
@@ -845,7 +845,7 @@ private struct MeBridgeSheet: View {
     var body: some View {
         SheetScaffold("連電腦的 Claude CLI", onClose: close) {
             DomyText("在電腦上跑 ios/tools/claude-bridge（npm start），螢幕會出現一個 QR code，用這裡掃。連上之後，要 AI 的句子會交給那台電腦的 Claude CLI 回答，用那台電腦登入的 Claude 帳號，不另外花 API 費用。", .body)
-            DomyText("手機跟電腦要連同一個 Wi-Fi，電腦要開著。第一次連的時候 iPhone 會問要不要讓蘿蔔旅行找區網裝置，要按允許。有連電腦的時候，會先用電腦，不用你填的 Claude API 金鑰。", .footnote, tone: .secondary)
+            sentenceText("手機跟電腦要連同一個 Wi-Fi，電腦要開著。第一次連的時候 iPhone 會問要不要讓蘿蔔旅行找區網裝置，要按允許。有連電腦的時候，會先用電腦，不用你填的 Claude API 金鑰。", .footnote, tone: .secondary)
             if store.bridgeSet {
                 DomySection {
                     SettingsRow("現在連的", value: maskedBridge(BRIDGE_URL))
@@ -857,7 +857,7 @@ private struct MeBridgeSheet: View {
                 }
                 .accessibilityIdentifier("me-bridge-scan")
             } else {
-                DomyText("這支手機（或模擬器）不能掃，把電腦上印的網址貼在下面。", .footnote, tone: .secondary)
+                sentenceText("這支手機（或模擬器）不能掃，把電腦上印的網址貼在下面。", .footnote, tone: .secondary)
             }
             VStack(alignment: .leading, spacing: T.Space.s2) {
                 DomyText("或貼上網址", .subheadline, weight: .semibold)
