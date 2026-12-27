@@ -234,6 +234,13 @@ final class CheckedTests: XCTestCase {
         XCTAssertNil(tipOf(ckStop("p23"))?.extra)
     }
 
+    /// 排在晚上時只講銅錢便當下午就收，會看成市場也收了
+    func test通仁市場_須知也講市場開到幾點() throws {
+        let f: PlaceFact = try XCTUnwrap(factOf("p3"))
+        XCTAssertTrue(try XCTUnwrap(f.tip).hasPrefix("市場開到 21:00"), f.tip ?? "")
+        XCTAssertTrue((f.hours ?? "").contains("到 21:00"), "須知和開放時間要同一個數字")
+    }
+
     func test須知_過了期限的不再講() throws {
         // 石村湖的燈飾到 2027/2/28：最後那天還講，隔天起不講
         let lake: Stop = ckStop("p29")
