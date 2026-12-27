@@ -126,7 +126,8 @@ final class SceneAskUITests: SceneUITestCase {
     }
 
     /// 旅途中、沒接 AI：「附近還有什麼」那張不送成一句話，直接開附近半頁
-    private func nearbyCard(_ scene: String, _ title: String) {
+    /// ready 是那張半頁裡一定有的東西
+    private func nearbyCard(_ scene: String, _ title: String, ready: String) {
         openScene(scene)
         openAsk()
         see("chat-hint-0")
@@ -139,24 +140,24 @@ final class SceneAskUITests: SceneUITestCase {
             pause()
         }
         card.tap()
-        // 附近半頁右上有「關閉」，最上面一行寫從哪裡算
+        // 附近半頁右上有「關閉」
         seeText("關閉")
-        see("nearby-origin")
+        see(ready)
         pause()
         shot("\(title)-附近半頁")
     }
 
     /// 東京沒有資料包：半頁裡沒有手機算的，叫不到 AI 就講原因、附自己加一站（2026-12-26 起東京也有這張卡）
     func test47旅途中的附近卡開半頁() {
-        nearbyCard("trip", "旅途中")
-        see("nearby-ai-off")
+        nearbyCard("trip", "旅途中", ready: "nearby-ai-off")
         see("nearby-ai-own")
+        XCTAssertFalse(isThere("nearby-origin"), "找不了，不該寫找 5 公里內的")
         XCTAssertFalse(isThere("nearby-pick-0"), "東京沒有手機算的")
     }
 
     /// 首爾：開的半頁上面是手機算的
     func test51首爾旅途中的附近卡開半頁() {
-        nearbyCard("seoul-trip", "首爾旅途中")
+        nearbyCard("seoul-trip", "首爾旅途中", ready: "nearby-origin")
         see("nearby-pick-0")
     }
 

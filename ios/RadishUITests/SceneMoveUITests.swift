@@ -40,7 +40,8 @@ final class SceneMoveUITests: SceneUITestCase {
         openScene("trip")
         openTab("today")
         tapId("next-nearby")
-        see("nearby-origin")
+        see("nearby-ai-off")
+        XCTAssertFalse(isThere("nearby-origin"), "找不了，不該寫找 5 公里內的")
         pause()
         shot("附近-東京沒接AI")
 
@@ -157,6 +158,7 @@ final class SceneMoveUITests: SceneUITestCase {
         let one: String = see("move-2-am").label
         XCTAssertTrue(one.contains("淺草寺"), "格子沒有寫那格是哪一站：\(one)")
         XCTAssertTrue(byId("move-2-pm").label.contains("現在在這"), byId("move-2-pm").label)
+        XCTAssertFalse(isThere("move-shut-note"), "沒有一格不開，不該有講紅字的那一行")
         shot("移站-格子寫站名")
         pickCell("move-2-am")
         see("move-go").tap()
@@ -205,6 +207,11 @@ final class SceneMoveUITests: SceneUITestCase {
         let hint: XCUIElement = anyElements(containing: "手機建議這一格").firstMatch
         XCTAssertTrue(hint.waitForExistence(timeout: 5), "移站半頁沒有標出手機建議的那一格")
         XCTAssertTrue(byId("move-go").isEnabled, "建議的那一格沒有先選好，移過去還不能按")
+        // 「不開」寫在別站的名字下面：上面一行、念出來的字都要講是要移的這一站
+        let note: String = see("move-shut-note").label
+        XCTAssertTrue(note.contains("古都食"), "沒有講紅字說的是哪一站：\(note)")
+        let shutCell: String = byId("move-3-am").label
+        XCTAssertTrue(shutCell.contains("「古都食"), "格子念的不開沒有講是哪一站：\(shutCell)")
         shot("時段不開-移站")
         pickCell("move-3-am")
         see("move-part-closed")

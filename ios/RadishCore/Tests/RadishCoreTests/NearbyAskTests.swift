@@ -227,6 +227,22 @@ final class NearbyAskTests: XCTestCase {
         XCTAssertTrue(nearbyAskOrigin(t, 2, nearbyOrigin(t, d.settings, 2)).contains("還沒填住哪"))
     }
 
+    func test問不到AI又沒有候選_不寫從哪裡算() throws {
+        let d: AppState = try tokyoState()
+        let t: Trip = try XCTUnwrap(d.trip)
+        let ideas: [SwapIdea] = nearbyIdeas([found("今戶神社", 35.7190, 139.8030)], t, d.settings, 2)
+        XCTAssertFalse(ideas.isEmpty)
+        for off in [AskOff.noAI, AskOff.notServed] {
+            XCTAssertFalse(nearbyOriginShown(t, off, []))
+            XCTAssertTrue(nearbyOriginShown(t, off, ideas), "找過的還列著，要講從哪裡算")
+        }
+        XCTAssertTrue(nearbyOriginShown(t, nil, []))
+        XCTAssertTrue(nearbyOriginShown(t, .offline, []))
+        XCTAssertTrue(nearbyOriginShown(t, .quota, []))
+        let s: Trip = try XCTUnwrap(try seoulState().trip)
+        XCTAssertTrue(nearbyOriginShown(s, .noAI, []), "首爾下面有手機算的")
+    }
+
     func test候選都不知道多遠_不寫成5公里內() throws {
         let d: AppState = try tokyoState()
         let t: Trip = try XCTUnwrap(d.trip)

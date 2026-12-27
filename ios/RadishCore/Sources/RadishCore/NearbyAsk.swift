@@ -160,6 +160,13 @@ func nearbyAllergyText(_ ideas: [SwapIdea], _ st: Settings) -> String? {
     return "你有過敏：\(st.allergy.joined(separator: "、"))。這幾家用什麼食材沒有核對過，點餐前先問店家。"
 }
 
+/// 最上面從哪裡算那一行放不放。沒有資料包、又問不到 AI、下面也沒有找過的：下一行就講找不了，不先寫要找 5 公里內的。
+/// 沒網路、句數用完是等一下還能找，照舊放
+func nearbyOriginShown(_ t: Trip, _ off: AskOff?, _ ideas: [SwapIdea]) -> Bool {
+    if t.hasPack || !ideas.isEmpty { return true }
+    return off != .noAI && off != .notServed
+}
+
 /// 沒有資料包的城市，最上面那一行：從哪裡算。ideas 是下面列著的候選：
 /// 每一個都不知道多遠的話，5 公里根本沒有擋過，不能寫成都在 5 公里內
 func nearbyAskOrigin(_ t: Trip, _ day: Int, _ o: NearbyOrigin, _ ideas: [SwapIdea] = []) -> String {

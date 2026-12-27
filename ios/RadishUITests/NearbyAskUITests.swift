@@ -94,6 +94,7 @@ final class NearbyAskUITests: SceneUITestCase {
         tapId("day-nearby-2")
         see("nearby-ai-off")
         XCTAssertFalse(isThere("nearby-ai-go"), "問不到 AI，不該有請 AI 找")
+        XCTAssertFalse(isThere("nearby-origin"), "找不了，不該寫找 5 公里內的")
         shot("東京附近-叫不到AI")
         tapId("nearby-ai-own", inSheet: true)
         see("add-name")
