@@ -227,8 +227,10 @@ final class AnyCityInputTests: XCTestCase {
         let now: TripNow = TripNow(day: 2, part: .am, clock: "09:00")
         let cards: [SayCard] = localSayCards(d, Phase.trip(day: 2), now, day: 2)
         let near: SayCard = try XCTUnwrap(cards.first { (c: SayCard) -> Bool in c.say == SAY_NEARBY }, "附近那張")
-        XCTAssertEqual(near.nearbyDay, 2, "按了開今天的附近半頁，不送成一句話")
-        XCTAssertTrue(near.does.contains("AI"), "東京手機沒有清單，要講是請 AI 找：\(near.does)")
+        XCTAssertEqual(near.addDay, 2, "問不到 AI 才列這幾張：按了開今天的自己加一站")
+        XCTAssertNil(near.nearbyDay, "附近半頁要請 AI 找，這時候找不了")
+        XCTAssertTrue(near.does.contains("自己加一站"), near.does)
+        XCTAssertFalse(near.does.contains("AI"), "問不到 AI，不能寫請 AI 找：\(near.does)")
         for c in cards { noSeoul(c.say + c.does, "說法卡 ") }
 
         // 最後一天晚上在路上、白天過了：排不進去，不放這張

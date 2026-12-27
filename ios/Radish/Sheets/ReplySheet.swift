@@ -472,7 +472,12 @@ struct SayCardRow: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .accessibilityLabel("\(card.say)，\(card.does)")
-        .accessibilityHint(card.nearbyDay == nil ? "點了直接送出" : "點了打開附近的清單")
+        .accessibilityHint(hint)
+    }
+
+    private var hint: String {
+        if card.addDay != nil { return "點了打開自己加一站" }
+        return card.nearbyDay == nil ? "點了直接送出" : "點了打開附近的清單"
     }
 }
 

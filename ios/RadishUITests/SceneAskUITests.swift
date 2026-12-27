@@ -125,7 +125,7 @@ final class SceneAskUITests: SceneUITestCase {
         shot("沒接AI-點了第一張")
     }
 
-    /// 旅途中、沒接 AI：「附近還有什麼」那張不送成一句話，直接開附近半頁
+    /// 旅途中、沒接 AI：「附近還有什麼」那張不送成一句話，直接開半頁（首爾是附近，東京是自己加一站）。
     /// ready 是那張半頁裡一定有的東西
     private func nearbyCard(_ scene: String, _ title: String, ready: String) {
         openScene(scene)
@@ -133,6 +133,7 @@ final class SceneAskUITests: SceneUITestCase {
         see("chat-hint-0")
         let card: XCUIElement = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "附近還有什麼")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 15), "旅途中沒有「附近還有什麼」那張卡")
+        XCTAssertFalse(card.label.contains("請 AI"), "沒接 AI，不能寫請 AI 找：\(card.label)")
         pause()
         shot("\(title)-說法卡")
         if !card.isHittable {
@@ -140,19 +141,17 @@ final class SceneAskUITests: SceneUITestCase {
             pause()
         }
         card.tap()
-        // 附近半頁右上有「關閉」
+        // 半頁右上有「關閉」
         seeText("關閉")
         see(ready)
         pause()
-        shot("\(title)-附近半頁")
+        shot("\(title)-點了附近卡")
     }
 
-    /// 東京沒有資料包：半頁裡沒有手機算的，叫不到 AI 就講原因、附自己加一站（2026-12-26 起東京也有這張卡）
-    func test47旅途中的附近卡開半頁() {
-        nearbyCard("trip", "旅途中", ready: "nearby-ai-off")
-        see("nearby-ai-own")
-        XCTAssertFalse(isThere("nearby-origin"), "找不了，不該寫找 5 公里內的")
-        XCTAssertFalse(isThere("nearby-pick-0"), "東京沒有手機算的")
+    /// 東京沒有資料包、又叫不到 AI：附近半頁找不了，這張卡直接開自己加一站
+    func test47旅途中的附近卡開自己加一站() {
+        nearbyCard("trip", "旅途中", ready: "add-name")
+        XCTAssertFalse(isThere("nearby-ai-off"), "不該先開找不了的附近半頁")
     }
 
     /// 首爾：開的半頁上面是手機算的

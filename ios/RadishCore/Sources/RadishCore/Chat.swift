@@ -2197,7 +2197,7 @@ private func talkFairNote(_ before: [RoadLeg], _ after: [RoadLeg]) -> String {
 }
 
 /// 改完之後每一天差多少：「第 3 天：6 站 → 4 站，路上大約 138 → 90 分鐘（估）」。沒變的天不寫，最多寫 3 天。
-/// 分鐘跟那一天清單最下面寫的一樣
+/// 分鐘跟那一天清單最下面寫的一樣。有一邊有站、但一段路都算不出來（沒填住哪又只剩一站）就只寫站數，不寫成 0 分鐘
 func dayDeltas(_ before: Trip, _ after: Trip, _ base: Settings) -> [String] {
     var out: [String] = []
     let days: Int = max(before.days, after.days)
@@ -2210,6 +2210,15 @@ func dayDeltas(_ before: Trip, _ after: Trip, _ base: Settings) -> [String] {
         let ma: Int = roadTotal(ra)
         let mb: Int = roadTotal(rb)
         if a == b && ma == mb { continue }
+        let blind: Bool = [(a, ra), (b, rb)].contains { (n: Int, roads: [RoadLeg]) -> Bool in
+            return n > 0 && !roads.contains { (r: RoadLeg) -> Bool in r.min != nil }
+        }
+        if blind {
+            if a == b { continue }
+            out.append("第 \(day) 天：\(a) 站 → \(b) 站")
+            if out.count >= 3 { break }
+            continue
+        }
         out.append("第 \(day) 天：\(a) 站 → \(b) 站，路上大約 \(ma) → \(mb) 分鐘（估）\(talkFairNote(ra, rb))")
         if out.count >= 3 { break }
     }
@@ -2386,6 +2395,8 @@ struct SayCard: Equatable, Sendable {
     var does: String
     /// 有值：按了不送成一句話，直接打開那一天的附近半頁（在那裡可以排進來）。其他卡是 nil
     var nearbyDay: Int? = nil
+    /// 有值：按了直接打開那一天的自己加一站，也不送成一句話
+    var addDay: Int? = nil
 }
 
 /// 只回答的那幾張，第二行都寫這句
@@ -2451,8 +2462,8 @@ func localSayCards(_ d: AppState, _ phase: Phase?, _ now: TripNow?, day: Int) ->
                 out.append(SayCard(say: SAY_NEARBY, does: "打開附近的清單，可以排進今天", nearbyDay: n.day))
             }
         } else if nearbyPart(t, n.day, nearbyOrigin(t, d.settings, n.day), n) != nil {
-            // 沒有資料的城市手機沒有清單，半頁裡是請 AI 找。今天沒有能排的時段就不放
-            out.append(SayCard(say: SAY_NEARBY, does: "請 AI 找三個，或自己加一站", nearbyDay: n.day))
+            // 沒有資料的城市手機沒有清單，附近半頁要請 AI 找，這裡列的時候正好問不到：直接開自己加一站。今天沒有能排的時段就不放
+            out.append(SayCard(say: SAY_NEARBY, does: "自己加一站，排進今天", addDay: n.day))
         }
         if !today.isEmpty {
             out.append(SayCard(say: "今天要注意什麼", does: SAY_ONLY_ANSWER))

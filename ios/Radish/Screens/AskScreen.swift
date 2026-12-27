@@ -1,7 +1,8 @@
 // 「問 AI」分頁（S04，線框 A14，改版研究 2026-11-28 5-4、5-5、5-6）：這趟的整段對話，最新的在最下面。
 // 最上面一行「這句問：第 3 天・12/18（五）」點了換天（只影響下一句），旁邊「到這趟看這天」切到這趟分頁那一天。
 // 說法是對話裡的兩行卡（第一行那句話、第二行按了會怎樣、右邊送出圓），點了直接送出。沒接 AI、或接了但現在送不出去時，
-// 列手機真的做得成的幾句（照這趟走到哪換，Chat.swift 的 localSayCards）；「附近還有什麼」那張直接開附近半頁。
+// 列手機真的做得成的幾句（照這趟走到哪換，Chat.swift 的 localSayCards）；「附近還有什麼」那張直接開附近半頁，
+// 沒有資料的城市開自己加一站。
 // 頂上那行小字和「填 Claude API 金鑰」淡橘卡只在對話是空的時候出現。
 // 沒收到回覆的那句寫白話原因（金鑰、額度、太忙、電腦重開、沒連上），再送有機會成的才放「再送一次」。
 // 手機答的那則標「手機算的，沒有問 AI」。輸入列在最下面、分頁列上面，跟這一天最下面那一列是同一串對話。
@@ -86,16 +87,20 @@ struct AskScreen: View {
         }
     }
 
-    /// 這張卡現在能不能按。開附近半頁的那張不用送，一直能按
+    /// 這張卡現在能不能按。開附近半頁、自己加一站的那張不用送，一直能按
     private func canTap(_ card: SayCard, _ target: TalkTarget) -> Bool {
-        if card.nearbyDay != nil { return true }
+        if card.nearbyDay != nil || card.addDay != nil { return true }
         return canSay(card.say, target)
     }
 
-    /// 點了說法卡：「附近還有什麼」直接開那一天的附近半頁（在那裡可以排進來），其他的送出那句
+    /// 點了說法卡：「附近還有什麼」直接開那一天的附近半頁（在那裡可以排進來）或自己加一站，其他的送出那句
     private func tap(_ card: SayCard, _ target: TalkTarget) {
         if let day = card.nearbyDay {
             sheets.open(.nearby(day: day))
+            return
+        }
+        if let day = card.addDay {
+            sheets.open(.add(day: day, part: nil))
             return
         }
         say(card.say, target)

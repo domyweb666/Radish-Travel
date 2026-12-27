@@ -66,6 +66,27 @@ final class TalkTests: XCTestCase {
         XCTAssertEqual(dayDeltas(before, before, defaultSettings()), [])
     }
 
+    /// 沒填住哪、只剩一站：來回算不出來，不是真的 0 分鐘
+    func test剩一站沒有路段可算_只寫站數() throws {
+        let city: CityInfo = try XCTUnwrap(newCity("東京", cc: "JP", country: "日本", lat: 35.6812, lng: 139.7671))
+        var draft: TripDraft = TripDraft(start: "2027-04-13", days: 3, arrive: .am, leave: .eve, people: 2)
+        draft.setCity(city)
+        var before: Trip = generate(draft, defaultSettings())
+        var seeds: [Seed] = []
+        _ = addPlaced(&before, &seeds, "淺草寺", kr: "", lat: 35.7148, lng: 139.7967, c: .sight, 2, part: .am)
+        _ = addPlaced(&before, &seeds, "上野公園", kr: "", lat: 35.7156, lng: 139.7745, c: .nature, 2, part: .pm)
+        XCTAssertEqual(dayStops(before, 2).count, 2)
+        var one: Trip = before
+        let first: Found = try XCTUnwrap(dayStops(before, 2).first)
+        one.slots[first.si].items.remove(at: first.ii)
+        XCTAssertEqual(dayDeltas(before, one, defaultSettings()), ["第 2 天：2 站 → 1 站"])
+        // 一站都不剩：真的不用走，照寫 0
+        var none: Trip = before
+        for si in none.slots.indices where none.slots[si].day == 2 { none.slots[si].items = [] }
+        let gone: String = try XCTUnwrap(dayDeltas(before, none, defaultSettings()).first)
+        XCTAssertTrue(gone.contains("→ 0 分鐘（估）"), gone)
+    }
+
     func test提示詞帶上在看哪裡() {
         let t: Trip = trip()
         let focus: String = talkFocus(t, 3, nil)
