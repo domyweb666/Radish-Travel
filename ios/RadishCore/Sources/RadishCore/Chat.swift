@@ -2489,7 +2489,10 @@ func localSayCards(_ d: AppState, _ phase: Phase?, _ now: TripNow?, day: Int) ->
         let a: Int = min(k, other)
         let b: Int = max(k, other)
         let fallback: String = "第 \(a) 天的站換到第 \(b) 天，第 \(b) 天的換過來"
-        if let c = sayEdit("第 \(a) 天跟第 \(b) 天對調", t, seeds, nil, fallback) {
+        if var c = sayEdit("第 \(a) 天跟第 \(b) 天對調", t, seeds, nil, fallback) {
+            // 另一天那個時段在路上，換不過去的也要講，不然以為整天都換了
+            let left: [String] = swapLeft(t, a, b)
+            if !left.isEmpty { c.does += "，\(left.joined(separator: "、"))的站不動" }
             out.append(c)
         }
     }

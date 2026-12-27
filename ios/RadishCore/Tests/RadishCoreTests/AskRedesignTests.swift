@@ -248,6 +248,18 @@ final class AskRedesignTests: XCTestCase {
         XCTAssertTrue(cards.contains { (c: SayCard) -> Bool in c.say == "第 4 天跟第 5 天對調" })
     }
 
+    func test兩天對調那張_換不過去的時段要講() throws {
+        let t: Trip = trip()
+        // 第 1 天上午在路上，第 2 天上午的站換不過去
+        XCTAssertNil(slotAt(t, 1, .am))
+        XCTAssertTrue(dayStops(t, 2).contains { (x: Found) -> Bool in x.s.part == .am })
+        XCTAssertTrue(swapLeft(t, 1, 2).contains("第 2 天上午"))
+        XCTAssertTrue(swapLeft(t, 2, 3).isEmpty)
+        let cards: [SayCard] = localSayCards(state(t), nil, nil, day: 1)
+        let swap: SayCard = try XCTUnwrap(cards.first { (c: SayCard) -> Bool in c.say == "第 1 天跟第 2 天對調" })
+        XCTAssertTrue(swap.does.hasSuffix("第 2 天上午的站不動"), swap.does)
+    }
+
     func test上午下午對調那張_第二行寫哪一站改到哪() throws {
         let t: Trip = trip()
         let day: Int = try fullDay(t)

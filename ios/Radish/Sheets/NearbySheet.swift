@@ -88,7 +88,7 @@ struct NearbySheet: View {
         let shown: [SwapIdea] = part == nil ? [] : nearbyShown(run.ideas, trip, origin, part)
         let from: String = trip.hasPack ? originLine(trip, origin) : nearbyAskOrigin(trip, day, origin, shown)  // city-ok: 只換從哪裡算那一行怎麼寫
         if nearbyOriginShown(trip, store.askOff(trip), shown) {
-            DomyText(from, .footnote, tone: .secondary)
+            placeText(from, .footnote, tone: .secondary)
                 .accessibilityIdentifier("nearby-origin")
         }
         if trip.hasPack {  // city-ok: 首爾多列手機算的，下面請 AI 找每個城市都有
@@ -419,7 +419,7 @@ private struct NearbyIdeaCard: View {
                 if let about, !about.isEmpty {
                     DomyText(about, .subheadline)
                 }
-                DomyText(line, .footnote, tone: .secondary)
+                placeText(line, .footnote, tone: .secondary)
                     .accessibilityIdentifier("nearby-idea-line-\(index)")
             }
             NearbyAddControl(

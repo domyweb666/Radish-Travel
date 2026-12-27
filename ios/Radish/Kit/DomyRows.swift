@@ -37,7 +37,8 @@ struct DomySection<Content: View>: View {
             .background(C.surface)
             .clipShape(RoundedRectangle(cornerRadius: T.Radius.xl, style: .continuous))
             if let footer {
-                DomyText(footer, .footnote, tone: .secondary)
+                DomyText(sentenceGlued(footer), .footnote, tone: .secondary)
+                    .accessibilityLabel(footer)
                     .padding(.horizontal, T.Space.s4)
             }
         }

@@ -128,12 +128,8 @@ func swapDayChoices(_ t: Trip, _ day: Int, _ now: TripNow? = nil) -> [Int] {
     return out
 }
 
-/// 整天對調，回提示條那一句。有一天不能搬（dayFrozen）就不動，回原因。
-/// 只有一邊有的時段（另一天那時候在路上）不會跟著換，那裡有站就講出來
-func swapWholeDays(_ t: inout Trip, _ a: Int, _ b: Int, _ now: TripNow? = nil) -> String {
-    for d in [a, b] where dayFrozen(t, now, d) {
-        return "第 \(d) 天有已經過了的時段或拔起來的站，不能整天對調"
-    }
+/// 兩天整天對調時會留在原地的時段（另一天那個時段在路上，換不過去），例如「第 2 天晚上」。空的時段不列
+func swapLeft(_ t: Trip, _ a: Int, _ b: Int) -> [String] {
     var left: [String] = []
     for d in [a, b] {
         let other: Int = d == a ? b : a
@@ -142,6 +138,16 @@ func swapWholeDays(_ t: inout Trip, _ a: Int, _ b: Int, _ now: TripNow? = nil) -
             if !t.slots[si].items.isEmpty { left.append("第 \(d) 天\(PART[need: p])") }
         }
     }
+    return left
+}
+
+/// 整天對調，回提示條那一句。有一天不能搬（dayFrozen）就不動，回原因。
+/// 只有一邊有的時段（另一天那時候在路上）不會跟著換，那裡有站就講出來
+func swapWholeDays(_ t: inout Trip, _ a: Int, _ b: Int, _ now: TripNow? = nil) -> String {
+    for d in [a, b] where dayFrozen(t, now, d) {
+        return "第 \(d) 天有已經過了的時段或拔起來的站，不能整天對調"
+    }
+    let left: [String] = swapLeft(t, a, b)
     if let err = swapDays(&t, a, b) { return err }
     var done: String = "第 \(a) 天跟第 \(b) 天對調了。"
     if !left.isEmpty {

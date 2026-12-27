@@ -249,7 +249,7 @@ struct SheetScaffold<Content: View>: View {
         VStack(spacing: 0) {
             HStack(spacing: T.Space.s3) {
                 // 大字換行時斷在「、」和空格，不會斷成「幾／點走」。念的照原字
-                DomyText(sentenceGlued(title), .title2, lines: 2)
+                DomyText(cardNameGlued(title), .title2, lines: 2)
                     .accessibilityLabel(title)
                     .fillLeading()
                     .accessibilityAddTraits(.isHeader)

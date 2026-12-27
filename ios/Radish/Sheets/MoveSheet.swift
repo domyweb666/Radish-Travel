@@ -207,7 +207,7 @@ private struct MoveGrid: View {
     var body: some View {
         VStack(alignment: .leading, spacing: big ? T.Space.s5 : T.Space.s2) {
             if anyShut {
-                DomyText("紅字說的是「\(from.it.n)」那時候不開。", .footnote, tone: .secondary)
+                placeText("紅字說的是「\(from.it.n)」那時候不開。", .footnote, tone: .secondary)
                     .accessibilityIdentifier("move-shut-note")
             }
             if !big {
@@ -466,7 +466,7 @@ private struct MoveCell: View {
                             .accessibilityHidden(true)
                     }
                     DomyText(
-                        nameGlued(title), enabled && names.isEmpty ? .subheadline : .footnote, tone: tone,
+                        cardNameGlued(title), enabled && names.isEmpty ? .subheadline : .footnote, tone: tone,
                         weight: picked ? .bold : nil, lines: titleLines, align: .center)
                 }
                 if names.count > 1 {
@@ -534,23 +534,23 @@ private struct MoveSummary: View {
             if let to {
                 // 輔助使用的大字標題沒寫站名：打開就先選好建議那一格的時候，這裡也要看得到是哪一站
                 if named {
-                    DomyText(hereLine, .footnote, tone: .secondary)
+                    placeText(hereLine, .footnote, tone: .secondary)
                 }
-                DomyText(whoLine(to), .subheadline)
-                DomyText(moveFromText(moveFrom(trip, base, it.id, to.day, to.part)), .footnote, tone: .secondary)
+                placeText(whoLine(to), .subheadline)
+                placeText(moveFromText(moveFrom(trip, base, it.id, to.day, to.part)), .footnote, tone: .secondary)
                 if let fix, fix.day == to.day, fix.part == to.part {
-                    DomyText("建議這一格：\(fix.why)（手機算的）", .footnote, tone: .secondary)
+                    placeText("建議這一格：\(fix.why)（手機算的）", .footnote, tone: .secondary)
                 }
                 if let why = moveClosed(trip, it.id, to.day) {
-                    DomyText("這天\(kindWords(it.c).shut)：\(why)", .subheadline, tone: .destructive)
+                    placeText("這天\(kindWords(it.c).shut)：\(why)", .subheadline, tone: .destructive)
                 } else if let why = tripPartShut(trip, it.id, to.day, to.part) {
-                    DomyText(why, .subheadline, tone: .destructive)
+                    placeText(why, .subheadline, tone: .destructive)
                 }
                 if let warn = tooMany(to) {
-                    DomyText(warn, .subheadline, tone: .destructive)
+                    placeText(warn, .subheadline, tone: .destructive)
                 }
             } else {
-                DomyText(hereLine, .subheadline, tone: .secondary)
+                placeText(hereLine, .subheadline, tone: .secondary)
             }
         }
         .padding(.vertical, T.Space.s2 + T.Space.s1 / 2)

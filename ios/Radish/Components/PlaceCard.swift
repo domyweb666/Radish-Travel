@@ -17,7 +17,7 @@ private let CARD_NAME_WORDS: [String] = [
 ]
 
 /// 牌名：照 sentenceGlued 黏，CARD_NAME_WORDS 列的長段改成只在詞和詞中間換行。只給畫面用，整張牌念的是原字
-private func cardNameGlued(_ name: String) -> String {
+func cardNameGlued(_ name: String) -> String {
     var out: String = sentenceGlued(name)
     for entry in CARD_NAME_WORDS {
         let words: [String] = entry.components(separatedBy: "|")
@@ -29,6 +29,13 @@ private func cardNameGlued(_ name: String) -> String {
             .replacingOccurrences(of: nameGlued(whole), with: split)
     }
     return out
+}
+
+/// 句子裡有站名的一行（「把「古都食（松理團路烤豬肉）」移到」）：照 cardNameGlued 換行，念的照原字
+@MainActor
+func placeText(_ text: String, _ variant: TextVariant, tone: TextTone = .primary) -> some View {
+    return DomyText(cardNameGlued(text), variant, tone: tone)
+        .accessibilityLabel(text)
 }
 
 struct PlaceCard: View {
