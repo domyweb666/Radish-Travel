@@ -29,7 +29,7 @@ private func fixPartIndex(_ p: Part) -> Int {
 }
 
 /// 這一站排的那天不開、或排的時段不開時，從它那天起往後找第一個能放的時段：
-/// 那站那天有開、那個時段也有開；時段空著或只有一站，而且移過去那天主要景點不超過 2 個。
+/// 那站那天有開、那個時段也有開；時段空著或只有一站（兩個主要景點不擠同一個時段），而且移過去那天主要景點不超過 2 個。
 /// 已經過了的時段（now 有給）、在路上的時段、它現在在的那一格不算。那天整天不開的，同一天的其他時段也不算。
 /// 沒出狀況、去過了、鎖住了、天天不開（歇業）、找不到，都是 nil。只算，不改行程
 func stopFix(
@@ -58,6 +58,8 @@ func stopFix(
         if closedAtTripPart(t.start, s.day, s.part, id, parts) != nil { continue }
         let empty: Bool = s.items.isEmpty
         if s.items.count >= 2 { continue }
+        // 半天裝不下兩個主要景點：樂天世界要玩 5 小時，同一個上午再去景福宮就太趕
+        if isBig(x.it) && s.items.contains(where: { (o: Stop) -> Bool in isBig(o) }) { continue }
         // 自己加的站不算主要景點（isBig），跟 bigCount 同一個算法
         let adds: Int = isBig(x.it) && s.day != x.s.day ? 1 : 0
         if bigCount(t, s.day) + adds > 2 { continue }

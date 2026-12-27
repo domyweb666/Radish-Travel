@@ -84,6 +84,20 @@ final class StopFixTests: XCTestCase {
         XCTAssertEqual(fix?.why, "下午有開，今天下午還放得下")
     }
 
+    func test主要景點不跟另一個主要景點擠同一個時段() {
+        var t: Trip = fixTrip()
+        fixPut(&t, 2, .am, fixStop("g", "景福宮", size: .L, c: .sight))
+        fixPut(&t, 3, .am, fixStop("w", "樂天世界", size: .L, c: .fun))
+        let shut: ClosedCheck = { (id: String, iso: String) -> String? in
+            return id == "g" && iso == "2027-04-14" ? "每週三公休" : nil
+        }
+        let now: TripNow = TripNow(day: 2, part: .am, clock: "09:30")
+        let fix: StopFix? = stopFix(t, "g", now, closed: shut, parts: noPartShut)
+        XCTAssertEqual(fix?.day, 3)
+        XCTAssertEqual(fix?.part, Part.pm)
+        XCTAssertEqual(fix?.empty, true)
+    }
+
     func test過了的時段不放_今天晚上滿了就排明天() {
         var t: Trip = fixTrip()
         fixPut(&t, 2, .am, fixStop("g", "古都食"))
