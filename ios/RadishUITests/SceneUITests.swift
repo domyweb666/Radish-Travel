@@ -252,6 +252,10 @@ final class SceneUITests: SceneUITestCase {
         openTab("me")
         tapId("me-row-data")
         see("me-row-ai")
+        // 這一趟是東京：資料日期和班表講的是首爾，要寫明
+        XCTAssertTrue(see("me-row-pack").label.contains("首爾的地點資料"), byId("me-row-pack").label)
+        see("me-subway-sources")
+        XCTAssertTrue(hasText("首爾地鐵班表的出處"), "班表的出處沒有寫明是首爾")
         XCTAssertFalse(isThere("me-row-claude"), "金鑰那一列收進開發測試用")
         XCTAssertFalse(isThere("me-row-bridge"), "連電腦那一列收進開發測試用")
         pause()

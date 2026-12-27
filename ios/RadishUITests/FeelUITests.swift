@@ -162,6 +162,8 @@ final class FeelUITests: SceneUITestCase {
         openScene("seoul-book-recheck")
         openGuide("行李箱")
         XCTAssertEqual(see("suitcase-title").label, "清單上的都做完了")
+        XCTAssertTrue(hasText("再查一次"), "沒有講哪幾站要再查")
+        XCTAssertFalse(see("check-summary").label.contains("都好了"), "還有站要再查，不該寫都好了")
         pause()
         shot("行李箱-還有站要再查")
     }

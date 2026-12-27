@@ -100,6 +100,10 @@ final class SceneCheckUITests: SceneUITestCase {
 
     func test30期限後的KETA與塔不開() {
         openScene("seoul-late")
+        // 整趟那頁也要講哪一站要留意，不用點進那一天才知道
+        showAllDays()
+        let wholeText: String = byId("all-day-2").label
+        XCTAssertTrue(wholeText.contains("首爾塔這天要留意"), "整趟第 2 天沒有講 N 首爾塔要留意：\(wholeText)")
         tapId("day-tab-2")
         pause()
         shot("期限後-這趟")

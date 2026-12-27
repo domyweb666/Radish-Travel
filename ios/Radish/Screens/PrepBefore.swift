@@ -225,9 +225,9 @@ struct PrepBefore: View {
         if traveling {
             return left.stops > 0 ? "還沒標訂好 \(left.stops) 站" : "要訂的都好了"
         }
-        // 上面還有要再查一次的（PrepLateBanners），就不講都好了
+        // 上面還有要再查一次的（PrepLateBanners、出發前七天內的 recheckLine），就不講都好了
         let late: Bool = trip.hasPack && !lateChecks(trip.start, store.s.checks).isEmpty  // city-ok: 要再查一次期限的那幾條是韓國的
-        let clear: Bool = left.stops == 0 && left.todo == 0 && left.pack == 0 && !late
+        let clear: Bool = left.stops == 0 && left.todo == 0 && left.pack == 0 && !late && recheckLine == nil
         return clear ? "要訂的、要辦的都好了" : nil
     }
 
