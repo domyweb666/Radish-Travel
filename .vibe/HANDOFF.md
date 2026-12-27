@@ -1,36 +1,31 @@
-# Handoff：第 8 段後半寫完，等畫面測試分組跑綠
+# Handoff：東京版測試全部跑過，截圖找到的小問題改完，等多米決定要不要出版
 
-## 🔜 2026-12-26 晚：測試主場景改東京（先讀這段）
+## 🔜 2026-12-27：先讀這段
 
-分支 `work/whole-plan-1225`，全部已推，最新程式 c1f04c9。規則測試 1269 條全過（51955397053）。舊交接備份 `.vibe/handoff/archive/2026-12-26-第8段後半寫完前.md`。
+分支 `work/whole-plan-1225`，全部已推，沒併 main，沒出 TestFlight。版本號已改 0.14.0。舊交接備份 `.vibe/handoff/archive/2026-12-27-測試收尾前.md`。
 
 **產品核心**：先填好自己的需求，之後每趟只講去哪、幾天、住哪，AI 照需求排。別以首爾為中心。
 
-### 2026-12-27 進度（先看這段，下面「先做／再做」是舊的）
-- 分組與派測試的腳本在 `.claude/tmp/shots/`：`groups.txt` 分組、`sent.txt` 派出紀錄（組、run id、版本）、`next.sh <組>` 有空位才派、`w.sh <組>` 等結果並印摘要。
-- 全過：TravelCard、B 組、C 組、G1、G12、G14、G4。51955787375 紅 TripAllDays test05（已修，在 G11 重跑），G3 紅 ScenePicture test94（系統相簿載入慢，改了等法，在 G7 重跑）。
-- 還要收：G5～G11、G13。沒在 `sent.txt` 的就自己派。
-- 看截圖修了十多處，各輪的 `看圖.md` 有清單。
-- **出下一版時**：`WhatsNew.swift:17` 還寫首爾以外的城市「會從空白開始，站由你自己加」，現在接了 AI 會幫忙排。換版本號、另寫一段新的。
+### 測試結果
+- 東京版分組 G1～G15 全過。看截圖修完後，用新程式再跑 H1～H4，140 條一次全過（H1 52064854716、H2 52065960420、H3 52074331202、H4 52078430330）。
+- 又照 H 的截圖改了一批，用最新程式重跑四組：J1 52092678852（SceneTrip SceneStop）、J2 52095407175（SceneMove NearbyAsk StopMenu UpdateNotice）、J3（SceneAsk SceneCheck SceneStopOnePage）、J4（AnyCity PrepHome Scene）。**J 結果：還在跑**，run id 看 `.claude/tmp/shots/sent.txt`。
+- 每輪截圖都看過，清單在 `.claude/tmp/shots/<run id>/看圖.md`。
+- 腳本在 `.claude/tmp/shots/`：`groups.txt` 分組、`sent.txt` 派出紀錄、`next.sh <組>` 有空位才派、`w.sh <組>` 等結果並印摘要。一組控制在 90 分鐘內，上限 180 分鐘。
+- 已知：Pass test10 沒接上測試商店會跳過，真的買一次只能真機驗。模擬器偶爾整個卡住，重試會過。推送觸發的那種 run 幾秒就紅，是 macOS 工作沒跑，看 Linux 那個工作就好。
 
-### 先做：收還在跑的兩輪
-抓結果 `bash .claude/tmp/shots/ghget.sh <run id>`（下載斷線就再跑一次）。
-- ✅ 51947776190（05d9511）：TravelCard 11 條全過，test10 重試才過（查畫面逾時）。命名的三張截圖看過、傳給多米了；12 個字在小牌上、大字級還沒看過。
-- ✅ 51944843601（fab92c8）：東京 B 組，StopMenu、SwapCards、SceneStop、StopQC，43 條全過；StopQC 02 重試才過（找不到提示條）。113 張截圖下載好了，**還沒看**。
-- 51955787375（312e4e8）：TripAllDays、DayAsk、FormQC、FirstOpen、SceneAsk，剛派出，第一次編譯那六個畫面提交。
-- 51954505855（05d9511）：東京 C 組，TodayPage、SceneToday、TryCard、NearbyAsk、RainAsk、SceneHints、Entry。
+### 2026-12-27 改了什麼
+- 休館的修法：主要景點先找最後一天以外的天，都放不下才建議最後一天，並寫時間比較趕（`StopFix.swift`）。
+- 移到別天：有不開的格子時，上面多一行講紅字是什麼意思。
+- 問不到 AI 時：附近、換一個、問 AI 都不再叫人去請 AI，改講可以自己加。
+- 沒資料的城市：須知、回程和退稅寫「還沒有資料」。
+- 展望台限制使用那種日子，「開放」寫明是平常的時間。
+- 兩天對調的卡會講哪個時段的站不動（`swapLeft`）。
+- 要先訂的餐廳停留改約 2 小時（估），只影響顯示。
+- 斷行：`sentenceGlued`／`prepGlued`／`cardNameGlued` 三個函式管，新詞加進 `GLUED_WORDS`、`PREP_WORDS`、`CARD_NAME_WORDS`。畫面用黏過的字，要另外給 `.accessibilityLabel(原字)`。AI 給的站名沒有詞表，太長還是會從中間斷。
 
-### 再做：用最新程式跑剩下的
-一次最多兩組，用預設的 macos-26-intel。A 組 49 條跑了 138 分鐘就撞 180 分鐘上限，**每組比計畫再拆小**。分組底稿在 `.claude/tmp/stage8/計畫.md` 第 6 節。
-- 還沒跑過東京版：WholePlan｜TripSettings、Feel、SceneStart｜SceneStopOnePage、ScenePicture、PrepHome、JourneyPrep、SceneCheck、ScenePaste、SceneShare、SceneLink、SceneBackup、Errands、AddStop｜StartSteps、AnyCity｜Pass、Scene、Flow、UpdateNotice。
-- 要重跑：TodayPage（加了斷言）、SceneTrip、SceneMove、DaySheet。
-- 紅了先分是測試寫法還是 app。換東京之前的對照：51917645149（46 條）、51932613249（38 條）、51922352075（18 條）、51902330238（35／36，紅的已修）全過。
-- 特別留意：SceneAsk 11、15，WholePlan 10，SceneToday 50，SceneStop 02、60，ScenePicture 96，TripAllDays 05。
-- 已知偶發：模擬器整個卡住（StartSteps 03、SceneTrip 43、AnyCity 09）。再停在點「我」，要對 Radish 程序跑 `sample` 才知道是不是 app。
-- Pass test10 沒接上測試商店會跳過，已知。
-- 每輪截圖派子代理看，清單寫在各輪的 `看圖.md`。
-
-全綠之後「每個城市拉齊」就做完了：更新這份、跟多米報告。併 main、TestFlight 都先問。
+### 出下一版時（先問多米）
+1. `WhatsNew.swift` 的 0.14.0 已寫好八條。
+2. `.github/workflows/ios.yml:39` 的 `TESTFLIGHT_NOTES` 還是 0.13.0 的，要換，不能有 ★☆ 這類符號。
 
 ### 這次做完的
 - 第 8 段後半：`UITestScenes+Tokyo.swift` 東京固定行程 17 站（`tk-…`，標成 AI 加的），首爾場景加 `seoul-`，場景名打錯直接停掉。對照表 `.claude/tmp/stage8/場景對照.md`。
