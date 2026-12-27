@@ -5,6 +5,7 @@
 // 在路上的時段不能選；旅途中已經過了的時段也不能選（格子寫「已經過了」，規則在 moveItem 也擋），這一站現在在的那一格寫「現在在這」。
 // 排了站的格子寫站名，放不下就截短；不只一站的下面加「等 N 站」（2026-12-25 新手走查：只寫「2 站」看不出是哪幾站）。
 // 這一站那天不開、那個時段不開，格子裡都寫「不開」，選了下面寫為什麼，不擋。
+// 「不開」寫在別站的名字下面，會看成別站不開：有這種格子時，最上面一行講明說的是要移的這一站。
 // 這一站現在排的時候不開、手機算得出修法（stopFix）：打開就先選好那一格，格子寫「建議」，下面寫為什麼（手機算的）。
 // 選好一格，下面寫那格現在排了誰、從前一站或住的地方過去多遠（估）；移過去那天會太滿就先講。
 // 選的那格剛好一站，多一顆「跟某站對調」（RadishCore/PlanEdits.swift 的 swapStops）。
@@ -205,11 +206,26 @@ private struct MoveGrid: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: big ? T.Space.s5 : T.Space.s2) {
+            if anyShut {
+                DomyText("紅字說的是「\(from.it.n)」那時候不開。", .footnote, tone: .secondary)
+                    .accessibilityIdentifier("move-shut-note")
+            }
             if !big {
                 header
             }
             ForEach(days, id: \.self) { (d: Int) in
                 dayRow(d)
+            }
+        }
+    }
+
+    /// 有沒有哪一格寫著「不開」。在路上、已經過了的格子不寫，不算
+    private var anyShut: Bool {
+        return days.contains { (d: Int) -> Bool in
+            PARTS.contains { (p: Part) -> Bool in
+                let cell: MoveCellState = state(d, p)
+                if cell == .off || cell == .past { return false }
+                return shutText(d) != nil || tripPartShut(trip, from.it.id, d, p) != nil
             }
         }
     }
@@ -253,7 +269,7 @@ private struct MoveGrid: View {
     private func cells(_ d: Int) -> some View {
         return ForEach(PARTS, id: \.self) { (p: Part) in
             MoveCell(
-                state: state(d, p), day: d, part: p, shut: shutText(d),
+                state: state(d, p), day: d, part: p, name: from.it.n, shut: shutText(d),
                 partShut: tripPartShut(trip, from.it.id, d, p),
                 suggested: hint == MoveTarget(day: d, part: p)
             ) {
@@ -354,6 +370,8 @@ private struct MoveCell: View {
     let state: MoveCellState
     let day: Int
     let part: Part
+    /// 要移的那一站的站名。念「不開」的時候要講是它
+    let name: String
     /// 這一站那天整天不開。那一列前面寫了，格子裡也多一行「不開」；格子照樣能選
     let shut: String?
     /// 只有這個時段不開。格子裡多一行「不開」，選了下面寫為什麼
@@ -422,7 +440,7 @@ private struct MoveCell: View {
 
     private var a11y: String {
         let at: String = "第 \(day) 天\(PART[need: part])"
-        let why: String = (shut ?? partShut).map { (x: String) -> String in "，" + x } ?? ""
+        let why: String = (shut ?? partShut).map { (x: String) -> String in "，「\(name)」\(x)" } ?? ""
         switch state {
         case .off: return "\(at)，在路上，不能選"
         case .here: return "\(at)，這一站現在在這" + why
