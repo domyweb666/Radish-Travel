@@ -1526,6 +1526,7 @@ struct TripNextDayRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
+        .accessibilityLabel("下一天：第 \(day + 1) 天・\(tripDayLabel(trip, day + 1))")
         .accessibilityIdentifier("day-next-\(day)")
     }
 }
