@@ -150,12 +150,12 @@ struct PrepNextList: View {
         store.markCheck(x.id, x.title)
     }
 
-    /// 點右邊：要先訂的站進那一站（怎麼訂在那裡），其他的進行李箱那一頁（整張清單和官方頁在那裡）
+    /// 點右邊：要先訂的站進那一站（怎麼訂在那裡），其他的進行李箱那一頁，捲到那一條（整張清單和官方頁在那裡）
     private func open(_ x: PrepStep) {
         if let stop = bookStop(x) {
             nav.push(.stop(id: stop.id))
         } else {
-            nav.push(.check)
+            nav.push(.checkItem(id: x.id))
         }
     }
 }

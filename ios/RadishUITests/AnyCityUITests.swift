@@ -307,11 +307,19 @@ final class AnyCityUITests: SceneUITestCase {
         XCTAssertTrue(cost.contains("吃喝"), "花費那一列沒有寫只算了吃喝：\(cost)")
         XCTAssertTrue(cost.contains("每人"), "花費那一列沒有寫是每人的：\(cost)")
         XCTAssertTrue(cost.contains("估"), "花費那一列沒有寫是估的：\(cost)")
+        // 點進去只有一句還沒有資料的，在外面就先講
+        for id in ["prep-row-notes", "prep-row-back"] {
+            XCTAssertTrue(byId(id).label.contains("還沒有資料"), "\(id) 沒有先講還沒有資料：\(byId(id).label)")
+        }
         // openGuide 每次都先回準備最上層，不用自己捲回去
         for part in ["行李箱", "代購", "須知", "回程", "花費"] {
             openGuide(part)
             scan("準備-\(part)", drags: part == "代購" || part == "回程" ? 0 : 2)
         }
+        // 東京的檢查表每一條都還沒有來源，不放「看每一條的來源」
+        openGuide("行李箱")
+        see("check-c3")
+        XCTAssertFalse(isThere("prep-sources"), "一條來源都沒有，不該有看每一條的來源")
         // 回程和退稅是從韓國回來的，東京直說沒有，不放韓國的退稅單
         openGuide("回程")
         see("back-no-pack")

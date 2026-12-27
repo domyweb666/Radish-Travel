@@ -389,6 +389,30 @@ final class AnyCityTests: XCTestCase {
         XCTAssertNotNil(costGap(t))
     }
 
+    /// 準備的「當地須知」那一列：一句須知都沒有才寫還沒有資料
+    func test整趟有沒有須知_看排的那幾站() throws {
+        let d: AppState = try tokyoState()
+        var t: Trip = try XCTUnwrap(d.trip)
+        XCTAssertFalse(tripHasTip(t), "自己加的站沒有須知")
+        let x: Found = try XCTUnwrap(allItems(t).first)
+        t.slots[x.si].items[x.ii].tip = "帶一點現金"
+        XCTAssertTrue(dayHasTip(t, x.s.day))
+        XCTAssertTrue(tripHasTip(t))
+        XCTAssertTrue(tripHasTip(generate(seoulDraft("seoul"), d.settings)), "首爾一定有")
+    }
+
+    /// 行李箱的「看每一條的來源」：至少一條有來源才放
+    func test檢查表有沒有來源() {
+        func facts(_ list: [CheckItem]) -> [Fact] {
+            return list.map { (r: CheckItem) -> Fact in
+                Fact(text: r.text, status: r.status, checked: r.checked, source: r.source)
+            }
+        }
+        XCTAssertFalse(facts(CHECKLIST_ANY).contains(where: factHasSource), "別的城市那幾條都還沒有來源")
+        XCTAssertTrue(facts(CHECKLIST).contains(where: factHasSource))
+        XCTAssertFalse(factHasSource(Fact(text: "x", status: "未核對", checked: "", source: "媒體")))
+    }
+
     func test檢查表提醒沒有韓國的() throws {
         let d: AppState = try tokyoState()
         let t: Trip = try XCTUnwrap(d.trip)

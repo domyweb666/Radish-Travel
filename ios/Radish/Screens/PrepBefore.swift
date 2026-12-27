@@ -10,6 +10,11 @@
 // 這裡那張白卡只剩還有幾天、提醒的開關；過期要再查的那幾條跟準備最上層共用（PrepScreen.swift 的 PrepLateBanners）。
 import SwiftUI
 
+/// 檢查表那一條在頁面上的位置，捲過去用
+func prepCheckAnchor(_ id: String) -> String {
+    return "check-row-\(id)"
+}
+
 /// 出發前：還剩什麼、要先訂的、要辦的事、行李要帶的、不能帶進韓國的
 struct PrepBefore: View {
     @Environment(AppStore.self) private var store
@@ -17,11 +22,16 @@ struct PrepBefore: View {
     /// 剛標訂好、提示條還在的站（stop.id）：留在原位，提示條收掉才排到下面
     @State private var hold: Set<String> = []
     /// 旅途中把出發前的事展開了
-    @State private var openBefore: Bool = false
+    @State private var openBefore: Bool
     /// 旅途中把過了那天、沒標訂好的站展開了
     @State private var openPast: Bool = false
     /// 「到時候提醒我」開關畫面上的樣子。通知沒開時要彈回去，所以不直接綁存檔的那個值
     @State private var remindShown: Bool = false
+
+    /// focus 是打開時要捲到的那一條：它可能收在「出發前的事」裡，先展開才捲得到
+    init(focus: String? = nil) {
+        _openBefore = State(initialValue: focus != nil)
+    }
 
     private var trip: Trip? {
         return store.s.trip
@@ -334,7 +344,10 @@ struct PrepBefore: View {
             if pack {
                 PrepFactList(title: "不能帶進韓國的", facts: NO_BRING, footer: "規定會改。出發前到韓國檢疫機關的官方頁再看一次。")
             }
-            PrepSourcesButton(title: "出發前這一段的來源", facts: allFacts)
+            // 一條來源都沒有的（別的城市），點進去每一條都是未核對，不放
+            if allFacts.contains(where: factHasSource) {
+                PrepSourcesButton(title: "出發前這一段的來源", facts: allFacts)
+            }
         }
     }
 
@@ -377,12 +390,16 @@ struct PrepBefore: View {
         let start: String? = datedStart
         let fact: Fact = prepFact(r, start)
         let late: Bool = datedLate(r.id, start)
-        return CheckRow(
-            checked: isChecked(r.id), title: fact.text, note: prepRowNote(fact), warn: late
-        ) {
-            toggle(r.id)
+        // 代號掛在裡面那一層：DomySection 會把每一列拆開重排，掛在最外層怕捲的時候找不到
+        return VStack(spacing: 0) {
+            CheckRow(
+                checked: isChecked(r.id), title: fact.text, note: prepRowNote(fact), warn: late
+            ) {
+                toggle(r.id)
+            }
+            .accessibilityIdentifier("check-\(r.id)")
+            .id(prepCheckAnchor(r.id))
         }
-        .accessibilityIdentifier("check-\(r.id)")
     }
 
     /// 這一條有官方頁（電子入境卡、過期要再查的 K-ETA）：下面接一列，點了就是官網。

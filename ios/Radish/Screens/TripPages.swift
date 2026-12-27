@@ -30,16 +30,35 @@ struct NoTrip: View {
 /// 標題 2026-12-25 從「檢查這趟」改成「行李箱」，跟那一列同一個字（多米定）
 struct CheckScreen: View {
     @Environment(AppStore.self) private var store
+    /// 打開時捲到哪一條。nil 是停在頁頂
+    private let focus: String?
+    /// 外框（Screen）在這個值變了才捲，所以進來之後才放
+    @State private var target: String? = nil
+
+    init(focus: String? = nil) {
+        self.focus = focus
+    }
 
     var body: some View {
-        Screen("行李箱") {
+        Screen("行李箱", scrollTo: target) {
             // 還有幾天出發、要不要提醒，寫在 PrepBefore 最上面那張卡
             if store.s.trip != nil {
-                PrepBefore()
+                PrepBefore(focus: focus)
             } else {
                 NoTrip(message: "排好一趟之後，這裡會列出要先訂的、要辦的事和行李。")
             }
         }
+        .task {
+            await jump()
+        }
+    }
+
+    /// 只捲一次：從官方頁、別頁回來時留在原本看的地方
+    private func jump() async {
+        guard let focus, target == nil else { return }
+        try? await Task.sleep(for: .seconds(T.Motion.transition))
+        if Task.isCancelled { return }
+        target = prepCheckAnchor(focus)
     }
 }
 
@@ -98,10 +117,7 @@ struct NotesScreen: View {
     private func ownNotes(_ trip: Trip) -> some View {
         DomyText("\(NO_PACK_TEXT)。", .body, tone: .secondary)
             .accessibilityIdentifier("notes-no-pack")
-        let days: [Int] = dayOrder(trip).filter { (d: Int) -> Bool in
-            let date: String = addDays(trip.start, d - 1)
-            return dayStops(trip, d).contains { (x: Found) -> Bool in tipOf(x.it, on: date) != nil }
-        }
+        let days: [Int] = dayOrder(trip).filter { (d: Int) -> Bool in dayHasTip(trip, d) }
         ForEach(days, id: \.self) { (d: Int) in
             daySection(trip, d)
         }
@@ -274,6 +290,9 @@ struct CostScreen: View {
 
 /* ---------- 準備（分頁） ---------- */
 
+/// 準備那幾列右邊的字：點進去沒有內容可以看
+private let PREP_ROW_BLANK: String = "還沒有資料"
+
 /// 準備最上層的一列：左邊圖示、標題、右邊一小段現在的值、箭頭。
 /// 值在右邊一行放不下（字放大）就放到標題下面，不在右邊折成兩行（做法同 SettingsRow）
 private struct PrepHomeRow: View {
@@ -391,11 +410,11 @@ struct GuideScreen: View {
                 nav.push(.errands)
             }
             .accessibilityIdentifier("prep-row-errands")
-            PrepHomeRow("info.circle", "當地須知") {
+            PrepHomeRow("info.circle", "當地須知", value: notesValue(trip)) {
                 nav.push(.notes)
             }
             .accessibilityIdentifier("prep-row-notes")
-            PrepHomeRow("airplane.arrival", "回程和退稅") {
+            PrepHomeRow("airplane.arrival", "回程和退稅", value: backValue(trip)) {
                 nav.push(.back)
             }
             .accessibilityIdentifier("prep-row-back")
@@ -430,6 +449,16 @@ struct GuideScreen: View {
         let list: [Errand] = trip.errands ?? []
         if list.isEmpty { return nil }
         return errandsLeft(list) == 0 ? "都買到了" : "\(list.count) 樣"
+    }
+
+    /// 點進去只有「還沒有整理好的資料」那一句的，在外面就先講。哪一站有須知就照舊不寫
+    private func notesValue(_ trip: Trip) -> String? {
+        if trip.hasPack || tripHasTip(trip) { return nil }  // city-ok: 只多寫還沒有資料，點進去照舊
+        return PREP_ROW_BLANK
+    }
+
+    private func backValue(_ trip: Trip) -> String? {
+        return trip.hasPack ? nil : PREP_ROW_BLANK  // city-ok: 只多寫還沒有資料，點進去照舊
     }
 
     /// 「每人約 NT$ 32,000（估）」。沒有整理好資料的城市只算得出吃喝和機票，照實寫只算了什麼

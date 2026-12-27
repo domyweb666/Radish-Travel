@@ -86,6 +86,9 @@ final class PrepHomeUITests: SceneUITestCase {
         XCTAssertFalse(bag.contains("放進"), "還沒放東西，行李箱那一列不該寫放進幾件：\(bag)")
         let cost: String = byId("prep-row-cost").label
         XCTAssertTrue(cost.contains("估"), "花費那一列沒有寫是估的：\(cost)")
+        for id in ["prep-row-notes", "prep-row-back"] {
+            XCTAssertFalse(byId(id).label.contains("還沒有資料"), "首爾有整理好的資料：\(byId(id).label)")
+        }
         pause()
         shot("出發前")
         noCounting()
@@ -259,10 +262,16 @@ final class PrepHomeUITests: SceneUITestCase {
 
         tapId("check-next-\(stepId)")
         see("check-summary")
-        see("check-\(stepId)")
+        let rowId: String = "check-\(stepId)"
+        see(rowId)
+        // 前面還有六站訂好的：打開就捲到那一條，不用自己往下找
+        let isShown: Bool = waitUntil(timeout: 8) {
+            let box: CGRect = self.byId(rowId).frame
+            return self.placed(box) && box.minY >= 64 && box.maxY <= self.bottomLimit(false)
+        }
+        XCTAssertTrue(isShown, "進行李箱沒有捲到點的那一條：\(byId(rowId).frame)")
         pause()
         shot("要辦的事-點右邊進行李箱")
-        let rowId: String = "check-\(stepId)"
         XCTAssertEqual(markValue(rowId), "還沒打勾", "剛剛退回去了，這裡也要是還沒打勾")
         // 上一條提示條可能還在，貼著下緣的列會被它蓋住：先往上捲一點
         if bring(rowId).frame.maxY > app.frame.height * 0.7 { drag(0.66, 0.4) }

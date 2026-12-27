@@ -420,6 +420,17 @@ func tipOf(_ it: Stop, on: String? = nil) -> (text: String, status: FactStatus, 
     return nil
 }
 
+/// 這一天有沒有哪一站寫得出須知
+func dayHasTip(_ t: Trip, _ day: Int) -> Bool {
+    let date: String = addDays(t.start, day - 1)
+    return dayStops(t, day).contains { (x: Found) -> Bool in tipOf(x.it, on: date) != nil }
+}
+
+/// 整趟有沒有哪一站寫得出須知
+func tripHasTip(_ t: Trip) -> Bool {
+    return stride(from: 1, through: t.days, by: 1).contains { (d: Int) -> Bool in dayHasTip(t, d) }
+}
+
 /// 核對過的須知，on 那天還成立的那句。過期又沒有 tipAfter 是 nil
 func factTip(_ f: PlaceFact, _ on: String?) -> String? {
     // ISO 日期照字排就是照時間排
@@ -522,6 +533,11 @@ func datedFact(
     return Fact(
         text: datedText(id, plain.text, start, c), status: rule.status ?? plain.status,
         checked: rule.checked ?? plain.checked, source: rule.source ?? plain.source)
+}
+
+/// 這一條寫得出來源：有核對日期，來源也不是空的或「—」
+func factHasSource(_ f: Fact) -> Bool {
+    return !f.checked.isEmpty && !f.source.isEmpty && f.source != "—"
 }
 
 /* ---------- 緊急電話 ---------- */

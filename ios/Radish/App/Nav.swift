@@ -15,6 +15,8 @@ enum TabKey: String, CaseIterable {
 enum Push: Hashable {
     /// 行李箱那一頁：行李箱、全部要先訂的、要辦的事、行李。準備的「行李箱」那一列進來，今日、這趟的提醒也跳到這裡
     case check
+    /// 同一頁，打開時捲到那一條（要辦的事、行李的代號，例：c3）。準備的「先辦這幾件」點右邊進來
+    case checkItem(id: String)
     /// 當地須知：在當地、按天。準備的「當地須知」那一列進來
     case notes
     /// 回程和退稅：行李怎麼裝、退稅單怎麼分、伴手禮。準備的那一列進來，最後一天的今日也從這裡進
@@ -184,6 +186,8 @@ struct PushPage: View {
             switch page {
             case .check:
                 CheckScreen()
+            case .checkItem(let id):
+                CheckScreen(focus: id)
             case .notes:
                 NotesScreen()
             case .back:

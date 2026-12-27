@@ -52,6 +52,7 @@ final class SceneCheckUITests: SceneUITestCase {
         bring("check-c2")
         pause()
         shot("行李箱-KETA在期限內")
+        see("prep-sources")
     }
 
     /// 改版研究 5-7（R02、R11）：旅途中出發前的事收成一行；左邊圓圈只管標訂好了，跳可以復原的提示條，
