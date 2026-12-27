@@ -55,6 +55,7 @@ final class SceneMoveUITests: SceneUITestCase {
         for index in 1...2 {
             drag(0.75, 0.3)
             shot("附近-往下捲\(index)")
+            XCTAssertTrue(isThere("nearby-origin"), "只是往上拉，半頁就收掉了：手指底下的按鈕被按到")
         }
     }
 
@@ -72,6 +73,7 @@ final class SceneMoveUITests: SceneUITestCase {
         for index in 1...2 {
             drag(0.68, 0.4)
             shot("移到別的時段-往下捲\(index)")
+            XCTAssertFalse(byId("move-go").isEnabled, "只是往上拉，就選了一格：手指底下的格子被按到")
         }
     }
 
