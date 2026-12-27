@@ -6,20 +6,23 @@ import Foundation
 /// 一站建議待多久，例如「約 2 小時」。自己加的站不知道是什麼地方，回 nil
 func suggestedStay(_ stop: Stop) -> String? {
     if stop.mine == true { return nil }
-    return stayGuess(stop.s, stop.c, stop.ic, stop.a)
+    return stayGuess(stop.s, stop.c, stop.ic, stop.a, book: needsBook(stop))
 }
 
 /// 首爾資料包裡的地點（不在這趟裡的那一頁用）
 func suggestedStay(_ p: Place) -> String {
-    return stayGuess(p.s, p.c, p.ic, p.a)
+    return stayGuess(p.s, p.c, p.ic, p.a, book: p.b == true)
 }
 
-private func stayGuess(_ s: StopSize, _ c: Cat, _ ic: IconKey?, _ a: AreaKey?) -> String {
-    let base: String = iconStay(ic) ?? (s == .L ? bigStay(c) : smallStay(c))
+private func stayGuess(_ s: StopSize, _ c: Cat, _ ic: IconKey?, _ a: AreaKey?, book: Bool) -> String {
+    let base: String = iconStay(ic) ?? (book && c == .eat ? BOOKED_MEAL : s == .L ? bigStay(c) : smallStay(c))
     // 近郊（愛寶樂園、南怡島、水原華城那一帶）光來回就要好幾個小時
     if a == AreaKey.J { return base + "，來回車程另外算" }
     return base
 }
+
+/// 要先訂的餐廳多半是一道一道上的，比一般吃一餐久。只寫給人看，沒有拿去排順序
+private let BOOKED_MEAL: String = "約 2 小時"
 
 /// 有指定圖示的，比種類更準一點
 private func iconStay(_ ic: IconKey?) -> String? {

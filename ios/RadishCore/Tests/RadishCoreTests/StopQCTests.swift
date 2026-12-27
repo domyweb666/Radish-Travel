@@ -24,6 +24,12 @@ final class StopQCTests: XCTestCase {
         XCTAssertTrue(far.hasSuffix("來回車程另外算"), far)
     }
 
+    func test建議停留_要先訂的餐廳久一點_一般吃的照舊() throws {
+        XCTAssertEqual(suggestedStay(try place("p33c")), "約 2 小時")  // Restaurant Allen
+        XCTAssertEqual(suggestedStay(planToStop(try place("p33c"), "")), "約 2 小時", "排進這趟之後要一樣")
+        XCTAssertEqual(suggestedStay(try place("p30c")), "約 1 小時")  // 古都食，不用先訂
+    }
+
     func test建議停留_每個地點都有_都寫約() {
         for p in PLACES {
             XCTAssertTrue(suggestedStay(p).hasPrefix("約 "), "\(p.n)：\(suggestedStay(p))")
