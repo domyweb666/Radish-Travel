@@ -722,7 +722,7 @@ struct StopActionPair: View {
     var body: some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
             if canSwap {
-                PairLayout(spacing: T.Space.s3) {
+                PairLayout(spacing: T.Space.s2) {
                     DomyButton("換一個", variant: .secondary, size: .compact, fullWidth: true) {
                         sheets.open(.stopSwap(id: id))
                     }
