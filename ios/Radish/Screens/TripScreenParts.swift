@@ -1430,6 +1430,14 @@ struct TripAllDays: View {
         }
     }
 
+    /// 那天開著、但要留意的站（例：展望台那幾天限制使用）。原因點進那一天就有，這裡只講是哪一站
+    private func cautionLines(_ d: Int) -> [String] {
+        return dayStops(trip, d).compactMap { (x: Found) -> String? in
+            guard stopCaution(trip, x.it, d, store.phase) != nil else { return nil }
+            return "\(x.it.n)這天要留意，點進去看"
+        }
+    }
+
     private func spoken(_ d: Int, _ book: Int, _ full: String?, _ troubles: [String]) -> String {
         var out: [String] = [head(d)]
         let list: [String] = names(d)
@@ -1445,6 +1453,7 @@ struct TripAllDays: View {
         let line: (text: String, quiet: Bool) = stopsLine(d)
         let book: Int = toBook(d)
         let troubles: [String] = troubleLines(d)
+        let cautions: [String] = cautionLines(d)
         let full: String? = dayFullLine(trip, d, store.phase)
         let weight: Font.Weight? = line.quiet ? Font.Weight.regular : nil
         return Button {
@@ -1467,6 +1476,9 @@ struct TripAllDays: View {
                     ForEach(troubles, id: \.self) { (text: String) in
                         DomyText(nameGlued(text), .footnote, tone: .destructive)
                     }
+                    ForEach(cautions, id: \.self) { (text: String) in
+                        DomyText(nameGlued(text), .footnote, tone: .secondary)
+                    }
                 }
                 .fillLeading()
                 Chevron()
@@ -1478,7 +1490,7 @@ struct TripAllDays: View {
         }
         .buttonStyle(RowPressStyle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken(d, book, full, troubles))
+        .accessibilityLabel(spoken(d, book, full, troubles + cautions))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("all-day-\(d)")
     }
