@@ -59,7 +59,7 @@ struct OutLinkRow: View {
                         DomyText(breakable(host), .footnote, tone: .secondary)
                     }
                     if let note, !note.isEmpty {
-                        DomyText(breakable(note), .footnote, tone: .secondary)
+                        DomyText(note.contains("@") ? breakable(note) : prepGlued(note), .footnote, tone: .secondary)
                     }
                 }
                 .fillLeading()

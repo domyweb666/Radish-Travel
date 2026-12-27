@@ -82,8 +82,10 @@ struct StopSwapAskPane: View {
 
     @ViewBuilder
     private func page(_ run: AskRun) -> some View {
-        DomyText(whenLine, .subheadline, tone: .secondary)
-            .accessibilityIdentifier("swap-ask-when")
+        if !whenLine.isEmpty {
+            DomyText(whenLine, .subheadline, tone: .secondary)
+                .accessibilityIdentifier("swap-ask-when")
+        }
         if !run.ideas.isEmpty {
             DomySection(footer: footer(run.ideas)) {
                 ForEach(Array(run.ideas.enumerated()), id: \.element.id) { i, idea in
@@ -111,9 +113,12 @@ struct StopSwapAskPane: View {
     }
 
     private var whenLine: String {
-        let how: String = "請 AI 找三個附近、同類的，點一個就換"
-        guard let at = findItem(trip, it.id)?.s else { return how }
-        return "第 \(at.day) 天\(PART[need: at.part])・\(how)"
+        var out: [String] = []
+        if let at = findItem(trip, it.id)?.s { out.append("第 \(at.day) 天\(PART[need: at.part])") }
+        // 這支手機問不到、或 AI 答不了這一趟：下面那張卡會講找不了，這裡不叫人去請 AI
+        let off: AskOff? = store.askOff(trip)
+        if off != AskOff.noAI && off != AskOff.notServed { out.append("請 AI 找三個附近、同類的，點一個就換") }
+        return out.joined(separator: "・")
     }
 
     /// 有查過的、有沒查過的，分開講

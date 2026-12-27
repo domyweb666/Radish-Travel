@@ -448,6 +448,7 @@ final class StopMenuUITests: SceneUITestCase {
         openTokyoSwap([])
         see("swap-ask-off")
         XCTAssertFalse(isThere("swap-ask-go"), "問不到 AI，不該有請 AI 找")
+        XCTAssertFalse(byId("swap-ask-when").label.contains("請 AI"), byId("swap-ask-when").label)
         shot("東京換一個-叫不到AI")
         tapId("swap-ask-own", inSheet: true)
         waitGone("swap-ask-when", "按了自己加一站，換一個的半頁還在")

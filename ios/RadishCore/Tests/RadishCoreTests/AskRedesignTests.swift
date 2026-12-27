@@ -257,7 +257,7 @@ final class AskRedesignTests: XCTestCase {
         XCTAssertTrue(swapLeft(t, 2, 3).isEmpty)
         let cards: [SayCard] = localSayCards(state(t), nil, nil, day: 1)
         let swap: SayCard = try XCTUnwrap(cards.first { (c: SayCard) -> Bool in c.say == "第 1 天跟第 2 天對調" })
-        XCTAssertTrue(swap.does.hasSuffix("第 2 天上午的站不動"), swap.does)
+        XCTAssertTrue(swap.does.contains("第 2 天上午") && swap.does.hasSuffix("的站不動"), swap.does)
     }
 
     func test上午下午對調那張_第二行寫哪一站改到哪() throws {

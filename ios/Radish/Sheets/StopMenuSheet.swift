@@ -75,7 +75,7 @@ struct StopMenuRow: View {
                         title, .body, tone: destructive ? .destructive : .primary,
                         weight: destructive ? .semibold : nil)
                     if let note {
-                        DomyText(note, .footnote, tone: .secondary)
+                        DomyText(sentenceGlued(note), .footnote, tone: .secondary)
                     }
                 }
                 .fillLeading()
@@ -197,6 +197,8 @@ struct StopMenuSheet: View {
     /// 換一個下面那一行灰字。首爾叫不到 AI 時打開是牌，照牌的寫；沒有記在哪一帶的不寫
     private func swapNote(_ trip: Trip, _ it: Stop) -> String? {
         if trip.hasPack && store.askOff(trip) != nil { return it.a == nil ? nil : "挑一張這一帶或隔壁的" }  // city-ok: 只換那一行字，換一個每個城市都有
+        // 這支手機問不到、或 AI 答不了這一趟：不叫人去請 AI。沒網路和句數用完是一時的，照寫
+        if let off = store.askOff(trip), off == .noAI || off == .notServed { return "現在問不到 AI，可以自己加" }
         return "請 AI 找三個附近的"
     }
 

@@ -1109,6 +1109,7 @@ func wayGlued(_ text: String) -> String {
 private func legHeadGlued(_ text: String) -> String {
     let out: String = text
         .replacingOccurrences(of: "約 ", with: "約\u{00A0}")
+        .replacingOccurrences(of: "就在旁邊", with: nameGlued("就在旁邊"))
         .replacingOccurrences(of: " 號線", with: "\u{00A0}號\u{2060}線")
         .replacingOccurrences(of: "([0-9]) (站|次|公里)", with: "$1\u{00A0}$2", options: .regularExpression)
     guard out.hasPrefix("從"), let dot = out.firstIndex(of: "・") else { return out }
@@ -1164,7 +1165,7 @@ private func shortHead(_ chars: [Character], _ space: Int) -> Bool {
 /// 長的排前面，先黏了短的就對不到長的
 private let GLUED_WORDS: [String] = [
     "還沒標訂好的", "標成訂好了", "後苑英文末場", "多一顆蘿蔔", "順路清單", "沒有加密", "自己記的", "平常的我", "伺服器", "自己", "排好", "當地", "公布",
-    "地圖", "現在", "上午", "下午", "晚上",
+    "地圖", "現在", "上午", "下午", "晚上", "展望台", "資訊", "都市", "都不排", "附近",
 ]
 
 /// 一整句話用的（須知、開放、怎麼訂）：照標點和空格切成小段，五個字以內的各自黏住，不會斷成「中／文場」。
@@ -1202,6 +1203,8 @@ func sentenceGlued(_ text: String) -> String {
             of: "(?<![0-9,:])([0-9]{1,2}\u{00A0}到) (?=[0-9]{1,2}(?![0-9,:]))", with: "$1\u{00A0}",
             options: .regularExpression)
         .replacingOccurrences(of: "AI 加", with: "AI\u{00A0}加")
+        // 「換掉淺草寺」剛好五個字，會整段黏住，放不下反而從站名中間斷。「換掉」後面留一個換行的地方
+        .replacingOccurrences(of: "換\u{2060}掉\u{2060}(?!了)", with: "換\u{2060}掉", options: .regularExpression)
         // 「第 1 天跟第 2 天對調」整句會黏成一條，放不下反而從「2／天」硬拆。「跟」前面留一個換行的地方
         .replacingOccurrences(of: "天\u{2060}跟", with: "天跟")
 }

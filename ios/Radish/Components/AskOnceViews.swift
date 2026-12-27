@@ -212,7 +212,8 @@ struct AskConsentBlock: View {
     }
 
     private func sendLine(_ text: String) -> some View {
-        DomyText(text, .subheadline)
+        DomyText(sentenceGlued(text), .subheadline)
+            .accessibilityLabel(text)
             .fillLeading()
             .padding(.vertical, T.Space.s3)
     }

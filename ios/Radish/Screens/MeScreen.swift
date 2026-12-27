@@ -530,9 +530,9 @@ struct MeScreen: View {
     @ViewBuilder private var subwaySection: some View {
         let _: Bool = store.subwayReady
         if let net = SubwayGate.net {
-            DomySection("首爾地鐵班表的出處", footer: "\(net.checked) 整理。走路、等車是手機估的。") {
+            DomySection("首爾地鐵班表的出處", footer: "\(factYearDay(net.checked)) 整理。走路、等車是手機估的。") {
                 ForEach(net.sources, id: \.self) { (source: String) in
-                    TextRow(source)
+                    prepTextRow(source)
                 }
             }
             .accessibilityElement(children: .contain)

@@ -389,7 +389,8 @@ struct VisitedScreen: View {
                 makeShare(v)
             }
             .accessibilityIdentifier("album-share")
-            DomyText(shareNote(v), .footnote, tone: .secondary)
+            DomyText(sentenceGlued(shareNote(v)), .footnote, tone: .secondary)
+                .accessibilityLabel(shareNote(v))
         }
     }
 
