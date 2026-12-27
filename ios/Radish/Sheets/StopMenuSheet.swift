@@ -65,7 +65,7 @@ struct StopMenuRow: View {
     }
 
     var body: some View {
-        Button(action: onTap) {
+        Button(action: steady(onTap)) {
             HStack(spacing: T.Space.s3) {
                 if let icon {
                     MenuRowIcon(icon)

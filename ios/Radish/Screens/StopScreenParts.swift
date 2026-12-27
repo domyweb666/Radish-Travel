@@ -186,6 +186,7 @@ struct StopWayRow: View {
 
     private var head: some View {
         Button {
+            if TouchTravel.dragged { return }
             withAnimation(Motion.expand) {
                 open.toggle()
             }

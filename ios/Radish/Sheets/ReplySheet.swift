@@ -411,6 +411,7 @@ struct TalkConsent: View {
     /// 送什麼、不送什麼，收在這裡，點了展開
     @ViewBuilder private var sends: some View {
         Button {
+            if TouchTravel.dragged { return }
             withAnimation(Motion.transition) {
                 open.toggle()
             }
@@ -452,7 +453,7 @@ struct SayCardRow: View {
     }
 
     var body: some View {
-        Button(action: action) {
+        Button(action: steady(action)) {
             HStack(alignment: .center, spacing: T.Space.s3) {
                 VStack(alignment: .leading, spacing: T.Space.s1) {
                     // 「第 2 天晚上」不從中間斷。念的是整張卡的原字

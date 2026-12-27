@@ -207,6 +207,7 @@ struct DomyButton: View {
         let height: CGFloat = size == .compact ? T.Size.buttonCompact : T.Size.button
         let style: DomyTypeStyle = size == .compact ? T.TypeScale.callout : T.TypeScale.headline
         Button {
+            if TouchTravel.dragged { return }
             if haptic ?? false { Haptic.select() }
             action()
         } label: {
@@ -258,7 +259,7 @@ struct DomyIconButton: View {
 
     var body: some View {
         let color: Color = neutral ? C.textPrimary : (title == nil ? C.accent : C.strong)
-        Button(action: action) {
+        Button(action: steady(action)) {
             Group {
                 if let title {
                     Text(title).font(T.TypeScale.callout.font).foregroundStyle(color)

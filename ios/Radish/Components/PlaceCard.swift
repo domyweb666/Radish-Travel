@@ -71,7 +71,7 @@ struct PlaceCard: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: T.Radius.lg, style: .continuous)
         let lifted: Bool = selected && lifts
-        Button(action: onTap) {
+        Button(action: steady(onTap)) {
             face
                 .padding(T.Space.s1)
                 .frame(maxWidth: .infinity, alignment: .leading)

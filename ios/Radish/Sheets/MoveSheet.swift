@@ -453,7 +453,7 @@ private struct MoveCell: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous)
-        Button(action: action) {
+        Button(action: steady(action)) {
             VStack(spacing: 0) {
                 if showsPart {
                     DomyText(PART[need: part], .caption, tone: dimmed ? .disabled : .secondary, lines: 1)

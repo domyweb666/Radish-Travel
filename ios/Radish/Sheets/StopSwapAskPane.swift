@@ -142,6 +142,7 @@ struct StopSwapAskPane: View {
         var busy: Bool = run.taking != nil
         if case .waiting = run.stage { busy = true }
         return Button {
+            if TouchTravel.dragged { return }
             take(idea)
         } label: {
             HStack(spacing: T.Space.s3) {

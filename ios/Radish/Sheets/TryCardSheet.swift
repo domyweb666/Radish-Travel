@@ -177,6 +177,7 @@ struct TryCardSheet: View {
     /// 蓋著那一面：橘底、裡面一圈白框，不放蘿蔔人。整張能點
     private func back(_ trip: Trip) -> some View {
         return Button {
+            if TouchTravel.dragged { return }
             flip(trip)
         } label: {
             DomyText("點一下翻開", .headline, color: C.onBright)

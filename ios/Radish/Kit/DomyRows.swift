@@ -117,7 +117,7 @@ struct SettingsRow: View {
     var body: some View {
         Group {
             if let action {
-                Button(action: action) { row }
+                Button(action: steady(action)) { row }
                     .buttonStyle(RowPressStyle())
             } else {
                 row
@@ -267,7 +267,7 @@ struct DomyListRow: View {
     var body: some View {
         Group {
             if let action {
-                Button(action: action) { row }
+                Button(action: steady(action)) { row }
                     .buttonStyle(RowPressStyle(selected: selected))
             } else {
                 row.background(selected ? C.soft : Color.clear)

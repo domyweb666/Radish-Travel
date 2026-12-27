@@ -46,6 +46,7 @@ struct Segmented<K: Hashable>: View {
                 let option: (K, String) = options[index]
                 let isOn: Bool = option.0 == value
                 Button {
+                    if TouchTravel.dragged { return }
                     onChange(option.0)
                 } label: {
                     // 字放大時排兩行、格子跟著長高，不截成「檢查...」
@@ -107,6 +108,7 @@ struct Chip: View {
         let half: CGFloat = (mark + T.Space.s1) / 2
         let side: CGFloat = max(T.Space.s4, T.Space.s2 + half)
         Button {
+            if TouchTravel.dragged { return }
             action?()
         } label: {
             HStack(spacing: T.Space.s1) {
@@ -153,7 +155,7 @@ struct EntryChip: View {
     }
 
     var body: some View {
-        Button(action: action) {
+        Button(action: steady(action)) {
             HStack(spacing: T.Space.s1 + T.Space.s1 / 2) {
                 LineIcon(icon, size: IconPaths.chipSize)
                 DomyText(label, .subheadline, weight: .semibold, lines: 1)
@@ -424,7 +426,7 @@ struct CheckRow: View {
     }
 
     var body: some View {
-        Button(action: action) {
+        Button(action: steady(action)) {
             HStack(alignment: .top, spacing: T.Space.s3) {
                 CheckCircle(checked: checked)
                 VStack(alignment: .leading, spacing: T.Space.s1) {

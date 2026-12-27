@@ -487,6 +487,7 @@ struct StopBookLink: View {
 
     var body: some View {
         Button {
+            if TouchTravel.dragged { return }
             openURL(url)
         } label: {
             HStack(spacing: T.Space.s3) {
@@ -820,6 +821,7 @@ private struct StopSourceRow: View {
     var body: some View {
         if let url = webURL(source.url) {
             Button {
+                if TouchTravel.dragged { return }
                 openURL(url)
             } label: {
                 row

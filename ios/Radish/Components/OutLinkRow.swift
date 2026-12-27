@@ -50,6 +50,7 @@ struct OutLinkRow: View {
 
     var body: some View {
         Button {
+            if TouchTravel.dragged { return }
             openWeb(link)
         } label: {
             HStack(spacing: T.Space.s3) {
