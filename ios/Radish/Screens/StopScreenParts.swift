@@ -420,12 +420,12 @@ struct StopAllergyEntry: View {
             Card {
                 FieldLabel("你有過敏：\(allergy.joined(separator: "、"))")
                 if trip.hasPack {  // city-ok: 告知卡只有韓文的，別的城市寫自己問店員
-                    DomyText("這一站我不知道店裡用了哪些食材，沒辦法幫你排除。點餐前把告知卡拿給店員看，自己確認。")
+                    sentenceText("這一站我不知道店裡用了哪些食材，沒辦法幫你排除。點餐前把告知卡拿給店員看，自己確認。", .body)
                     DomyButton("打開過敏告知卡", variant: .secondary, size: .compact, action: onOpen)
                         .accessibilityIdentifier("stop-allergy")
                 } else {
                     // 告知卡只有韓文的
-                    DomyText("這一站我不知道店裡用了哪些食材，沒辦法幫你排除。點餐前自己跟店員確認。")
+                    sentenceText("這一站我不知道店裡用了哪些食材，沒辦法幫你排除。點餐前自己跟店員確認。", .body)
                 }
             }
         }

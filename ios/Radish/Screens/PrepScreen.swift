@@ -213,7 +213,7 @@ struct PrepFoldRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: T.Space.s3) {
-                DomyText(line, .body).fillLeading()
+                DomyText(prepGlued(line), .body).fillLeading()
                 DomyText(open ? "收起" : "展開", .body, tone: .strong, lines: 1)
                     .fixedSize()
             }
