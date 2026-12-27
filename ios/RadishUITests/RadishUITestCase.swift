@@ -243,9 +243,9 @@ extension RadishUITestCase {
         let query: XCUIElementQuery = app.descendants(matching: .any).matching(rule)
         var top: CGFloat?
         for element in query.allElementsBoundByIndex {
-            // 抓完之後可能剛好收掉了，先確認還在才讀位置
-            guard element.exists else { continue }
-            let frame: CGRect = element.frame
+            // 抓完之後可能剛好收掉了：先問在不在、再讀位置，中間還是會收掉，讀不到就直接判失敗。
+            // snapshot 一次抓完，不在是丟錯，跳過這一個就好
+            guard let frame: CGRect = try? element.snapshot().frame else { continue }
             guard !frame.isEmpty, frame.minY.isFinite else { continue }
             top = min(top ?? frame.minY, frame.minY)
         }

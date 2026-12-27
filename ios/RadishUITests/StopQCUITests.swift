@@ -30,9 +30,11 @@ final class StopQCUITests: SceneUITestCase {
     /// 半頁裡看得到、不會被蓋住的最下緣：螢幕、提示條、鍵盤
     private func sheetBottom() -> CGFloat {
         var limit: CGFloat = app.frame.maxY - 34
-        if let notice = idQuery("notice-bar").allElementsBoundByIndex.first, notice.exists {
-            let box: CGRect = notice.frame
-            if placed(box) { limit = min(limit, box.minY - 8) }
+        // 先問在不在、再讀位置，中間剛好收掉會直接判失敗。snapshot 一次抓完，不在就當沒有（同 topEdge）
+        if let notice = idQuery("notice-bar").allElementsBoundByIndex.first,
+            let box: CGRect = try? notice.snapshot().frame, placed(box)
+        {
+            limit = min(limit, box.minY - 8)
         }
         let keyboard: XCUIElement = app.keyboards.firstMatch
         if keyboard.exists && !keyboard.frame.isEmpty {

@@ -293,7 +293,8 @@ final class StopMenuUITests: SceneUITestCase {
 
     /// 標題旁的復原：還沒改過不出現，改了才有，一步一步退到底又不見。中間那一步要先問只這次還是以後，用首爾
     func test10標題旁的復原_退到底就不見() {
-        openDayTwo("seoul-lock")
+        // 改完還要查好幾樣才復原，提示條停久一點，中間不會收掉
+        openDayTwo("seoul-lock", ["-uitest-notice-keep"])
         toTop()
         see("open-settings")
         XCTAssertFalse(isThere("trip-undo"), "還沒改過，不該有復原")
