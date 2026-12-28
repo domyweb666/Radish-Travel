@@ -169,6 +169,12 @@ struct MoreStays: View {
         return value.cleanStays ?? []
     }
 
+    /// 前面有一間了，「後面還沒決定」才看得懂是哪一段。一間都沒填的不放
+    private func hasFirst(_ list: [TripStay]) -> Bool {
+        return !list.isEmpty || value.staySpot != nil || value.base != nil
+            || !value.stayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var body: some View {
         if days >= 3 {
             let list: [TripStay] = stays
@@ -183,7 +189,7 @@ struct MoreStays: View {
                         }
                         .accessibilityIdentifier("more-stay-add")
                         // 已經有還沒決定的那一段，就改它是哪天起，不用再加一段
-                        if !list.contains(where: { (x: TripStay) -> Bool in stayOpen(x) }) {
+                        if hasFirst(list) && !list.contains(where: { (x: TripStay) -> Bool in stayOpen(x) }) {
                             DomyButton("後面還沒決定", variant: .plain, size: .compact, label: "後面幾晚還沒決定住哪") {
                                 addOpen()
                             }
@@ -264,6 +270,8 @@ struct MoreStays: View {
                     .labelsHidden()
                     .tint(C.strong)
                     .frame(minHeight: T.Size.row)
+                    // 系統的選單按鈕左邊自己留 12，縮回去才跟上面的名字對齊
+                    .padding(.leading, -T.Space.s3)
                     .accessibilityLabel("從哪天晚上起")
                     .accessibilityValue(nightText(stay.from))
                     .accessibilityIdentifier("more-stay-day-\(i)")

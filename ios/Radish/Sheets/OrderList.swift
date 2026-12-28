@@ -70,13 +70,13 @@ final class OrderListCoordinator: NSObject, UITableViewDataSource, UITableViewDe
         }
         .margins(.all, 0)
         .minSize(height: 0)
-        // 站的白底卡片畫在整格後面，連把手那一塊；標題沒有底
+        // 站的白底卡片畫在整格後面，連把手那一塊；標題沒有底。上下各縮 4，兩張中間隔 8
         var back: UIBackgroundConfiguration = UIBackgroundConfiguration.clear()
         if !isHead {
             back.backgroundColor = UIColor(C.surface)
             back.cornerRadius = T.Radius.md
             back.backgroundInsets = NSDirectionalEdgeInsets(
-                top: T.Space.s1 / 2, leading: 0, bottom: T.Space.s1 / 2, trailing: 0)
+                top: T.Space.s1, leading: 0, bottom: T.Space.s1, trailing: 0)
         }
         cell.backgroundConfiguration = back
         return cell

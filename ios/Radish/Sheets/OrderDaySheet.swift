@@ -100,7 +100,7 @@ struct OrderDaySheet: View {
                     down: fixed || at + 1 >= list.count ? nil : { step(trip, list, at, forward: true) }
                 )
                     .accessibilityIdentifier(row.id)
-                    .padding(.vertical, T.Space.s3)
+                    .padding(.vertical, T.Space.s4)
                     .padding(.horizontal, T.Space.s4)
             }
         }

@@ -89,6 +89,11 @@ struct DriverView: View {
 
     private var words: some View {
         VStack(spacing: T.Space.s3) {
+            // 上車前就要問，字開到最大時排在下面會跑出第一屏
+            if wheelchair {
+                chair
+                    .padding(.bottom, T.Space.s5)
+            }
             // 跟大字一樣就不再寫一次
             if otherName(kr, than: name) != nil {
                 DomyText(name, .subheadline, tone: .secondary, align: .center)
@@ -119,10 +124,6 @@ struct DriverView: View {
                 }
             }
             .padding(.top, T.Space.s6)
-            if wheelchair {
-                chair
-                    .padding(.top, T.Space.s5)
-            }
             if needsMap {
                 VStack(spacing: T.Space.s2) {
                     DomyButton("在地圖上打開", variant: .secondary, size: .compact) {

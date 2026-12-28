@@ -499,7 +499,7 @@ struct MeScreen: View {
 
     /// 從哪裡出發：四種旅行共用一份，所以不放在上面那一組。沒選過照手機的地區猜（homeOfPhone）
     private var homeSection: some View {
-        DomySection(footer: "每一種旅行都算數。沒選過先當台灣，手機地區設在香港、澳門、馬來西亞、新加坡的就照那裡。入境、插座、駕照照這裡講。") {
+        DomySection(footer: "每一種旅行都算數。沒選過先當台灣，手機地區設在香港、澳門、馬來西亞、新加坡的就照那裡。入境、插座、駕照都照這裡講。") {
             row("從哪裡出發", MeOptions.label(MeOptions.homes, MeOptions.home), .home)
         }
     }

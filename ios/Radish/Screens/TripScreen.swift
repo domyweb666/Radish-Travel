@@ -487,7 +487,8 @@ struct TripScreen: View {
         // 住哪一帶只有首爾有
         guard trip.hasPack else { return dates }  // city-ok: 住哪一帶只有首爾有分區
         let hotel: HotelPt = HOTEL[need: baseOf(trip, store.s.settings)]
-        return "\(dates)・住\(hotel.n)一帶"
+        // 還沒決定住哪的，路程先照平常的我那一帶算，不能講成已經住那裡（跟開一趟那句同一個講法）
+        return "\(dates)・\(trip.base == nil ? "先當作住" : "住")\(hotel.n)一帶"
     }
 
     /// 標題下面只留日期那一行，點了直接開「日期和天數」（跟這趟的設定那一列同一張）。行李箱那一頁、須知、代購在準備分頁
