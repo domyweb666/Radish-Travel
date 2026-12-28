@@ -67,42 +67,71 @@ private func tarotScaled(_ g: GraphicsContext, _ size: CGSize) -> GraphicsContex
     return out
 }
 
-/// 牌背：磚紅底、太陽、一根蘿蔔
+/// 牌背：磚紅底、滿版小星星、中間一只牌做的行李箱，跟 app 圖示同一只。
+/// 樣張在 .uiux/15-改名Deckaway-2026-12-28/（C 組），數值照它的 draw.py 搬
 struct TarotBack: View {
-    private static let leaf: Path = svgPath(
-        "M80 100Q70 82 62 88Q66 98 78 102ZM80 100Q90 82 98 88Q94 98 82 102ZM80 101Q73 84 80 78Q87 84 80 101Z")
-    private static let root: Path = svgPath("M64 106Q80 94 96 106Q98 122 80 146Q62 122 64 106Z")
-    private static let marks: Path = svgPath("M68 112H77M84 119H92M73 126H80")
-    private static let sun: TarotPaint = TarotDraw.ray(80, 118, 38, 62, 24, .orange)
-    private static let disc: Path = TarotDraw.ovalPath(80, 118, 35, 35)
-    private static let stars: [Path] = [
-        TarotDraw.starPath(30, 32, 9), TarotDraw.starPath(130, 32, 9),
-        TarotDraw.starPath(30, 204, 9), TarotDraw.starPath(130, 204, 9),
-    ]
-    private static let small: [Path] = [TarotDraw.starPath(80, 38, 7), TarotDraw.starPath(80, 198, 7)]
+    /// 直邊的四角星，跟圖示上那顆一樣
+    private static func star(_ x: Double, _ y: Double, _ r: Double, _ waist: Double = 0.3) -> Path {
+        var path: Path = Path()
+        for i in 0..<8 {
+            let turn: Double = Double(i) * Double.pi / 4 - Double.pi / 2
+            let far: Double = i % 2 == 0 ? r : r * waist
+            let at: CGPoint = CGPoint(x: x + far * cos(turn), y: y + far * sin(turn))
+            if i == 0 { path.move(to: at) } else { path.addLine(to: at) }
+        }
+        path.closeSubpath()
+        return path
+    }
+
+    /// 一格一格錯開的小星星，中間圓框那塊空著
+    private static let dots: [Path] = {
+        var out: [Path] = []
+        for row in 0..<9 {
+            let y: Double = 118 + Double(row - 4) * 23.5
+            for col in 0..<6 {
+                let shift: Double = row % 2 == 0 ? 10.5 : 0
+                let x: Double = 80 + (Double(col) - 2.5) * 21 + shift
+                let dx: Double = (x - 80) / 46
+                let dy: Double = (y - 118) / 52
+                if x > 24, x < 136, dx * dx + dy * dy > 1 { out.append(star(x, y, 5.5)) }
+            }
+        }
+        return out
+    }()
+    private static let disc: Path = TarotDraw.ovalPath(80, 118, 42, 42)
+    // 行李箱畫在自己的大格子裡，中心是 0,0
+    private static let handle: Path = svgPath("M-120 -270V-372Q-120 -416 -76 -416H76Q120 -416 120 -372V-270")
+    private static let wheels: [Path] = [tarotFrame(-190, 270, 96, 96, 40), tarotFrame(94, 270, 96, 96, 40)]
+    private static let trunk: Path = tarotFrame(-270, -290, 540, 610, 76)
+    private static let marks: [Path] = [star(0, 15, 196, 0.32), star(-188, -208, 44), star(188, 238, 44)]
 
     var body: some View {
-        let leaf: Path = TarotBack.leaf
-        let root: Path = TarotBack.root
-        let marks: Path = TarotBack.marks
-        let sun: TarotPaint = TarotBack.sun
+        let dots: [Path] = TarotBack.dots
         let disc: Path = TarotBack.disc
-        let stars: [Path] = TarotBack.stars
-        let small: [Path] = TarotBack.small
+        let handle: Path = TarotBack.handle
+        let wheels: [Path] = TarotBack.wheels
+        let trunk: Path = TarotBack.trunk
+        let marks: [Path] = TarotBack.marks
         Canvas { (context: inout GraphicsContext, size: CGSize) in
             let g: GraphicsContext = tarotScaled(context, size)
             let gold: Color = SceneInk.yellow.color
-            g.fill(Path(CGRect(x: 0, y: 0, width: TarotSize.cardW, height: TarotSize.cardH)), with: .color(SceneInk.brick.color))
-            g.stroke(tarotFrame(7, 7, 146, 222, 6), with: .color(gold), style: StrokeStyle(lineWidth: 2))  // domy-ignore: 牌面的線
-            g.stroke(tarotFrame(12, 12, 136, 212, 4), with: .color(SceneInk.orange.color), style: StrokeStyle(lineWidth: 1))  // domy-ignore: 牌面的線
-            g.fill(sun.path, with: .color(sun.color))
+            let cream: Color = SceneInk.cream.color
+            let brick: Color = SceneInk.brick.color
+            // 外面一圈米色，放在深藍底上邊緣才清楚
+            g.fill(Path(CGRect(x: 0, y: 0, width: TarotSize.cardW, height: TarotSize.cardH)), with: .color(cream))
+            g.fill(tarotFrame(6, 6, 148, 224, 7), with: .color(brick))
+            g.stroke(tarotFrame(11, 11, 138, 214, 4), with: .color(gold), style: StrokeStyle(lineWidth: 2))  // domy-ignore: 牌面的線
+            g.stroke(tarotFrame(15.5, 15.5, 129, 205, 2), with: .color(SceneInk.orange.color), style: StrokeStyle(lineWidth: 1))  // domy-ignore: 牌面的線
+            for dot in dots { g.fill(dot, with: .color(SceneInk.orange.color)) }
             g.fill(disc, with: .color(SceneInk.night.color))
-            g.stroke(disc, with: .color(gold), style: StrokeStyle(lineWidth: 2))  // domy-ignore: 牌面的線
-            g.fill(leaf, with: .color(SceneInk.leaf.color))
-            g.fill(root, with: .color(SceneInk.orange.color))
-            g.stroke(marks, with: .color(SceneInk.brick.color), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))  // domy-ignore: 牌面的線
-            for s in stars { g.fill(s, with: .color(gold)) }
-            for s in small { g.fill(s, with: .color(SceneInk.cream.color)) }
+            g.stroke(disc, with: .color(gold), style: StrokeStyle(lineWidth: 2.5))  // domy-ignore: 牌面的線
+            var bag: GraphicsContext = g
+            bag.translateBy(x: 80, y: 120)
+            bag.scaleBy(x: 0.074, y: 0.074)
+            bag.stroke(handle, with: .color(gold), style: StrokeStyle(lineWidth: 58))  // domy-ignore: 牌面的線
+            for wheel in wheels { bag.fill(wheel, with: .color(gold)) }
+            bag.fill(trunk, with: .color(cream))
+            for mark in marks { bag.fill(mark, with: .color(brick)) }
         }
         .clipShape(TarotCorner())
         .accessibilityHidden(true)

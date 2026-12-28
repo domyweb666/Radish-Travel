@@ -209,7 +209,7 @@ struct TodayScreen: View {
                     return "好，到時候會提醒你。"
                 }
             } else {
-                store.say("通知沒有開。到 iPhone 的「設定」打開蘿蔔旅行的通知，再回來開一次。")
+                store.say("通知沒有開。到 iPhone 的「設定」打開 Deckaway 的通知，再回來開一次。")
             }
         }
     }

@@ -56,7 +56,7 @@ targets:
     info:
       path: Radish/Info.plist
       properties:
-        CFBundleDisplayName: 蘿蔔旅行
+        CFBundleDisplayName: Deckaway
         CFBundleDevelopmentRegion: zh-Hant
         CFBundleLocalizations: [zh-Hant]
         CFBundleShortVersionString: $(MARKETING_VERSION)

@@ -32,7 +32,7 @@ final class UpdateNoticeUITests: SceneUITestCase {
         // 不先切分頁：新功能頁升起來會蓋住分頁列
         launch(reset: true, ["-uitest-scene", "plan", "-uitest-updates"], toTrip: false)
         see("whatsNewTitle", timeout: 30)
-        XCTAssertTrue(byId("whatsNewVersion").label.contains("蘿蔔旅行"), "要寫是哪個 app 的哪一版")
+        XCTAssertTrue(byId("whatsNewVersion").label.contains("Deckaway"), "要寫是哪個 app 的哪一版")
         XCTAssertTrue(byId("whatsNewLine").exists, "至少有一條新功能")
         settledShot("新功能頁")
         app.swipeUp()

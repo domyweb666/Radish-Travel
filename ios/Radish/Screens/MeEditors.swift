@@ -598,7 +598,7 @@ private struct MeImportSheet: View {
             importErr = "這份是比較新的版本存的，先更新 app 再換。"
             return
         case .broken, .bad:
-            importErr = "這段不是蘿蔔旅行的備份，或沒有複製完整。請回備忘錄把整段重新複製一次。"
+            importErr = "這段不是 Deckaway 的備份，或沒有複製完整。請回備忘錄把整段重新複製一次。"
             return
         }
         // 先把現在的留一份再換，「換回剛才那份」拿得回來
@@ -723,7 +723,7 @@ private func aiNextText(_ store: AppStore) -> String {
     case .key:
         return "之後要 AI 的句子會用你填的金鑰直接問 Claude。" + ask
     case .server:
-        return "之後要 AI 的句子會送到蘿蔔旅行的伺服器。" + ask
+        return "之後要 AI 的句子會送到 Deckaway 的伺服器。" + ask
     }
 }
 
@@ -739,7 +739,7 @@ private struct MeClaudeSheet: View {
 
     var body: some View {
         SheetScaffold("Claude API 金鑰", onClose: close) {
-            sentenceText("填了之後，要 AI 幫忙的句子會用這把金鑰直接問 Anthropic 的 Claude（\(CLAUDE_MODEL)），不經過蘿蔔旅行。費用算在這把金鑰的 Anthropic 帳號，app 不另外收錢。", .body)
+            sentenceText("填了之後，要 AI 幫忙的句子會用這把金鑰直接問 Anthropic 的 Claude（\(CLAUDE_MODEL)），不經過 Deckaway。費用算在這把金鑰的 Anthropic 帳號，app 不另外收錢。", .body)
             sentenceText("金鑰只存在這支手機的鑰匙圈裡，不會進備份；換手機要重新填。金鑰到 console.anthropic.com 的 API Keys 建一把。", .footnote, tone: .secondary)
             if store.bridgeSet {
                 DomyText("現在連著電腦，要 AI 的句子會先送到那台電腦。跟電腦斷開之後，才會用這把金鑰。", .footnote, tone: .strong)
@@ -845,7 +845,7 @@ private struct MeBridgeSheet: View {
     var body: some View {
         SheetScaffold("連電腦的 Claude CLI", onClose: close) {
             DomyText("在電腦上跑 ios/tools/claude-bridge（npm start），螢幕會出現一個 QR code，用這裡掃。連上之後，要 AI 的句子會交給那台電腦的 Claude CLI 回答，用那台電腦登入的 Claude 帳號，不另外花 API 費用。", .body)
-            sentenceText("手機跟電腦要連同一個 Wi-Fi，電腦要開著。第一次連的時候 iPhone 會問要不要讓蘿蔔旅行找區網裝置，要按允許。有連電腦的時候，會先用電腦，不用你填的 Claude API 金鑰。", .footnote, tone: .secondary)
+            sentenceText("手機跟電腦要連同一個 Wi-Fi，電腦要開著。第一次連的時候 iPhone 會問要不要讓 Deckaway 找區網裝置，要按允許。有連電腦的時候，會先用電腦，不用你填的 Claude API 金鑰。", .footnote, tone: .secondary)
             if store.bridgeSet {
                 DomySection {
                     SettingsRow("現在連的", value: maskedBridge(BRIDGE_URL))
@@ -940,7 +940,7 @@ private struct MeBridgeSheet: View {
                 }
             } catch {
                 checking = false
-                err = "連不到電腦。確認手機跟電腦連同一個 Wi-Fi、轉接程式有在跑、iPhone 設定裡蘿蔔旅行的「區域網路」有打開。"
+                err = "連不到電腦。確認手機跟電腦連同一個 Wi-Fi、轉接程式有在跑、iPhone 設定裡 Deckaway 的「區域網路」有打開。"
             }
         }
     }

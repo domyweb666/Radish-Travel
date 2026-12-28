@@ -390,7 +390,7 @@ function lanIps() {
 function printBanner() {
   const ips = lanIps();
   console.log('');
-  console.log('蘿蔔旅行 × Claude CLI 轉接（開發測試用）');
+  console.log('Deckaway × Claude CLI 轉接（開發測試用）');
   console.log(`叫 CLI 的方式：${CLAUDE.how}`);
   console.log(`Claude CLI：${CLI_VERSION || '（取不到版本，確認 claude 有裝好、有登入）'}`);
   console.log(`模型：${MODEL || 'CLI 預設'}`);
@@ -404,7 +404,7 @@ function printBanner() {
   qrcode.generate(urls[0], { small: true }, (q) => console.log(q));
   ips.forEach((x, i) => console.log(`${urls[i]}   （${x.name}）`));
   console.log('');
-  console.log('iPhone 跟這台電腦要連同一個 Wi-Fi；第一次會問要不要讓蘿蔔旅行找區網裝置，要按允許');
+  console.log('iPhone 跟這台電腦要連同一個 Wi-Fi；第一次會問要不要讓 Deckaway 找區網裝置，要按允許');
   console.log('按 Ctrl+C 結束');
   console.log('');
 }

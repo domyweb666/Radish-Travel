@@ -13,7 +13,7 @@ enum UpdateNoticeSetup {
     static let config = UpdateNoticeConfig(
         bundleID: "org.domyweb.radish",
         country: "tw",
-        appName: "蘿蔔旅行",
+        appName: "Deckaway",
         keyPrefix: keyPrefix,
         whatsNew: notes
     )

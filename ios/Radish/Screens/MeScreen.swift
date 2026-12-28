@@ -308,7 +308,7 @@ struct MeScreen: View {
         let info: [String: Any] = Bundle.main.infoDictionary ?? [:]
         let version: String = info["CFBundleShortVersionString"] as? String ?? ""
         let build: String = info["CFBundleVersion"] as? String ?? ""
-        return build.isEmpty ? "蘿蔔旅行 \(version)" : "蘿蔔旅行 \(version)（\(build)）"
+        return build.isEmpty ? "Deckaway \(version)" : "Deckaway \(version)（\(build)）"
     }
 
     /* ---------- 平常的我 ---------- */
@@ -549,7 +549,7 @@ struct MeScreen: View {
         switch dest.kind {
         case .bridge: name = "你連的電腦"
         case .key: name = "Anthropic"
-        case .server: name = "蘿蔔旅行伺服器"
+        case .server: name = "Deckaway 伺服器"
         }
         return store.aiAgreedHere ? "\(name)・已同意" : "\(name)・還沒同意"
     }

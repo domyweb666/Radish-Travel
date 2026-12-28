@@ -305,7 +305,7 @@ footer{margin:36px 4px 0;color:var(--muted);font-size:13px}
 </header>
 \#(mapBlock)
 \#(cards)
-<footer>用「蘿蔔旅行」做的。</footer>
+<footer>用「Deckaway」做的。</footer>
 </div>
 <div id="big"><img alt=""></div>
 <script>

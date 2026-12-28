@@ -99,7 +99,7 @@ struct PassSheet: View {
         case .busy: return "現在太多人在用，等一下再試。"
         case .down: return "現在連不上，等一下再試。"
         case .verify: return "這支手機沒有通過檢查，等一下再試。"
-        case .unsupported: return "這支手機不能用蘿蔔旅行的 AI，所以用不了通行證。"
+        case .unsupported: return "這支手機不能用 Deckaway 的 AI，所以用不了通行證。"
         case .noProduct: return "現在買不到通行證，等一下再試。"
         case .notAllowed: return "這支手機關掉了 App 內購買。要到「設定」的「螢幕使用時間」打開。"
         case .rejected: return "付款沒有完成。"

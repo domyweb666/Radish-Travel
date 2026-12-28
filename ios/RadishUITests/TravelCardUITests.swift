@@ -45,6 +45,9 @@ final class TravelCardUITests: SceneUITestCase {
 
     func test01走完五題_小牌寫得出來_重開不再問() {
         launch(on, toTrip: false)
+        requireVisible(idQuery("travel-start"), "travel-start", timeout: 30)
+        pause(2)
+        shot("開場-牌背")
         toCard()
         see("travel-card")
         shot("旅行牌")
