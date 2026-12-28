@@ -857,6 +857,13 @@ struct UndoSnap: Sendable {
     var nextWas: NextTimeWas? = nil
     /// 這一步改了旅行牌：改之前和之後的平常的我（TravelCard.swift 的 undoTravel）。nil 是不是這種步
     var travel: TravelWas? = nil
+    /// 這一步只改了從哪裡出發：改之前選的。nil 是不是這種步
+    var homeWas: HomeWas? = nil
+}
+
+/// 改從哪裡出發之前選的國碼。code 是 nil 是那時還沒選過、照手機的地區
+struct HomeWas: Hashable, Sendable {
+    var code: String?
 }
 
 /// 這一步有沒有換掉現在這趟，或動到其他排好的。兩份都要先補好代號（syncAIUsed）。
@@ -921,6 +928,7 @@ func applyUndo(_ d: inout AppState, _ snap: UndoSnap) -> String {
     if let key = snap.checkKey {
         d.checks[key] = snap.checkWas
     }
+    if let x = snap.homeWas { d.home = x.code }
     dropStartCards(&d)
     return text
 }

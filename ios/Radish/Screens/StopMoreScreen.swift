@@ -90,7 +90,7 @@ private struct StopMorePage: View {
             StopBookDetail(it: it, shut: shut, visit: visit)
         }
         .sheet(isPresented: $allergy) {
-            SheetScaffold("過敏告知卡", onClose: { allergy = false }) {
+            SheetScaffold(foodCardTitle(trip, store.s.settings), onClose: { allergy = false }) {
                 AllergyCardView(list: tripSettings(store.s.settings, trip.tweaks).allergy)
             }
             .sheetHeights([.fraction(0.75), .large])  // domy-ignore: 半頁高度照 A13

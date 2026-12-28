@@ -126,7 +126,7 @@ private struct StopPreview: View {
             StopOtherMaps(it: it)
         }
         .sheet(isPresented: $allergy) {
-            SheetScaffold("過敏告知卡", onClose: { allergy = false }) {
+            SheetScaffold(foodCardTitle(store.s.trip, store.s.settings), onClose: { allergy = false }) {
                 AllergyCardView(list: tripSettings(store.s.settings, store.s.trip?.tweaks).allergy)
             }
             .sheetHeights([.fraction(0.75), .large])  // domy-ignore: 半頁高度照 A13
@@ -136,7 +136,9 @@ private struct StopPreview: View {
             .tint(C.accent)
         }
         .fullScreenCover(isPresented: $driver) {
-            DriverView(name: place.n, kr: place.kr, addr: factOf(place.id)?.addr)
+            DriverView(
+                name: place.n, kr: place.kr, addr: factOf(place.id)?.addr,
+                wheelchair: store.s.settings.body.contains(.wheelchair))
         }
     }
 
@@ -233,7 +235,7 @@ private struct StopPage: View {
             }
         }
         .sheet(isPresented: $allergy) {
-            SheetScaffold("過敏告知卡", onClose: { allergy = false }) {
+            SheetScaffold(foodCardTitle(trip, store.s.settings), onClose: { allergy = false }) {
                 AllergyCardView(list: tripSettings(store.s.settings, trip.tweaks).allergy)
             }
             // 半頁，上面還看得到這一站（線框 A13）。韓文五行要一次看完，比系統的半頁高一點
@@ -244,7 +246,9 @@ private struct StopPage: View {
             .tint(C.accent)
         }
         .fullScreenCover(isPresented: $driver) {
-            DriverView(name: it.n, kr: it.kr, addr: factOf(it.id)?.addr, city: trip.cityNow)
+            DriverView(
+                name: it.n, kr: it.kr, addr: factOf(it.id)?.addr, city: trip.cityNow,
+                wheelchair: store.s.settings.body.contains(.wheelchair))
         }
     }
 

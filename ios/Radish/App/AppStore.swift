@@ -210,6 +210,7 @@ final class AppStore {
     func load() {
         guard !ready else { return }
         let manager = FileManager.default
+        var moved: Bool = false
         if manager.fileExists(atPath: fileURL.path) {
             let data: Data? = try? Data(contentsOf: fileURL)
             if let data, var state = AppState.hydrate(data) {
@@ -217,6 +218,8 @@ final class AppStore {
                 syncAIUsed(&state)
                 // 等回覆的時候 app 被結束的那句，不會再有回覆了
                 markUnanswered(&state)
+                moved = takeOldEggs(&state)
+                syncHome(state)
                 s = state
                 refillWishes()
             } else {
@@ -230,9 +233,39 @@ final class AppStore {
         // 更新上來的人、換過規則的：已經達成的安靜補記，不跳出來講
         syncStickers(&s, today: today, quiet: true, lost: &lostStickers)
         ready = true
+        if moved { dropOldEggs() }
         syncReminderList()
         // 先開始盯網路，第一次要送給 AI 時才知道有沒有網路
         _ = NetWatch.shared
+    }
+
+    /// 從哪裡出發只有一個來源：存檔裡的 AppState.home。換掉 s 的每一條路（讀檔、act、復原、還原備份）都先叫這個，HomeFrom 不會跟存檔不一樣
+    private func syncHome(_ d: AppState) {
+        HomeFrom.picked = d.home
+    }
+
+    /// 0.14 以前，吃素的卡上選的蛋奶記在 UserDefaults，不在存檔裡
+    private static let oldEggsKey: String = "vegEggs"
+
+    /// 舊的蛋奶搬進設定，只搬一次。存檔裡已經選過的不蓋掉。回 true 是真的搬了，要存檔
+    private func takeOldEggs(_ d: inout AppState) -> Bool {
+        guard d.settings.vegEggs == nil,
+            let raw = UserDefaults.standard.string(forKey: AppStore.oldEggsKey),
+            let old = VegEggs(rawValue: raw), old != .unsaid
+        else { return false }
+        d.settings.vegEggs = old
+        syncEats(&d)
+        return true
+    }
+
+    /// 搬過來的現在就存，檔案裡真的有了才刪舊的那一格。沒存成就留著，下次開 app 再搬
+    private func dropOldEggs() {
+        dirty = true
+        flush(wait: true)
+        guard let data = try? Data(contentsOf: fileURL), let saved = AppState.hydrate(data),
+            saved.settings.vegEggs == s.settings.vegEggs
+        else { return }
+        UserDefaults.standard.removeObject(forKey: AppStore.oldEggsKey)
     }
 
     /// 讀完存檔之後叫一次：在背景讀地鐵班表、把這趟每一段先算好，第一個畫面不等它（Plan.swift 的 subwayWarm）。
@@ -374,6 +407,7 @@ final class AppStore {
         if marks != nil || marking != nil {
             marks = nextMarks(marks, before: prev.trip, after: draft.trip, source: marking, joined: joined)
         }
+        syncHome(draft)
         // 資料變了要看得出哪裡動了：列表增減、數字換值都用同一條曲線
         // animated 傳 false 的情況：同一下還要開全螢幕的東西（收一張牌那一下），兩個動畫撞在一起那張會開不出來
         if animated {
@@ -424,7 +458,9 @@ final class AppStore {
     func useTravelCard(_ picks: TravelPicks, shown: TravelPicks) {
         var made: AppState = s
         putTravelCard(&made, picks, shown: shown)
-        if made.settings == s.settings && made.kind == s.kind && made.kindTold == s.kindTold {
+        // 懷孕只記在下一趟（nextTweaks），不在平常的我裡，要另外比
+        let same: Bool = made.settings == s.settings && made.nextTweaks == s.nextTweaks
+        if same && made.kind == s.kind && made.kindTold == s.kindTold {
             act(animated: false) { (d: inout AppState) -> String? in
                 putTravelCard(&d, picks, shown: shown)
                 return nil
@@ -457,9 +493,21 @@ final class AppStore {
         }
     }
 
-    /// 開一趟那一頁的「復原，拿回那趟」。拿掉那趟之後改過旅行牌的話，先放掉改牌那幾步（牌留著現在的樣子），才拿得到那趟
+    /// 平常的我改了從哪裡出發，可以復原，復原只退這一項（UndoSnap.homeWas）。選了本來就選著的不留一步
+    func setHome(_ code: String) {
+        let was: String? = s.home
+        if was == code { return }
+        act(undoable: true) { (d: inout AppState) -> String? in
+            d.home = code
+            return code == HOME_OTHER ? "改成從其他地方出發。" : "改成從\(homeLand(code))出發。"
+        }
+        guard !undoStack.isEmpty else { return }
+        undoStack[undoStack.count - 1].homeWas = HomeWas(code: was)
+    }
+
+    /// 開一趟那一頁的「復原，拿回那趟」。拿掉那趟之後改過旅行牌、從哪裡出發的話，先放掉那幾步（留著現在的樣子），才拿得到那趟
     func undoToTrip() {
-        while let top = undoStack.last, top.travel != nil { undoStack.removeLast() }
+        while let top = undoStack.last, top.travel != nil || top.homeWas != nil { undoStack.removeLast() }
         undo()
     }
 
@@ -481,6 +529,7 @@ final class AppStore {
         if !talkBusy { markUnanswered(&next) }
         leaveTrip(next.trip?.id)
         marks = nextMarks(marks, before: s.trip, after: next.trip)
+        syncHome(next)
         withAnimation(Motion.change) {
             s = next
         }
@@ -494,7 +543,9 @@ final class AppStore {
     /// 給開一趟那一頁放復原，提示條過了還按得到
     var undoTrip: Trip? {
         guard s.trip == nil, canUndo,
-            let snap = undoStack.last(where: { (x: UndoSnap) -> Bool in x.travel == nil }), let trip = snap.trip else { return nil }
+            let snap = undoStack.last(where: { (x: UndoSnap) -> Bool in x.travel == nil && x.homeWas == nil }),
+            let trip = snap.trip
+        else { return nil }
         let onShelf: Bool = s.shelf.contains { (x: Shelved) -> Bool in x.trip.id == trip.id }
         return onShelf ? nil : trip
     }
@@ -632,6 +683,9 @@ final class AppStore {
         freshStickers = []
         syncStickers(&fresh, today: today, quiet: true, lost: &lostStickers)
         marks = nil
+        // 全部清掉：還沒搬成的舊蛋奶也不留
+        if !imported { UserDefaults.standard.removeObject(forKey: AppStore.oldEggsKey) }
+        syncHome(fresh)
         s = fresh
         refillWishes()
         save()

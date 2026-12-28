@@ -150,6 +150,10 @@ struct PasteTripSheet: View {
         error = nil
         picks = [:]
         read = got
+        // 整頁換掉了，焦點不會跟著走：用聽的講一聲換到哪、還有幾行要他選
+        let open: Int = pasteOpen(got.lines, [:]).count
+        let tail: String = open > 0 ? "有 \(open) 行看不懂，要你選是不是一站。" : "看過沒問題再排進去。"
+        sayAloud("分好了，下面照天列出來。" + tail)
     }
 
     /* ---------- 第二步：看分得對不對 ---------- */

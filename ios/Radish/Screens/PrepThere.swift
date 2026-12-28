@@ -115,7 +115,7 @@ struct PrepThere: View {
 
 /* ---------- 給店員看的卡（每個城市都有） ---------- */
 
-/// 過敏、吃素的卡。這趟那句寫到同行的人過敏也算。都沒有就不佔位置
+/// 過敏、吃素、坐輪椅、懷孕的卡。這趟那句寫到同行的人也算。都沒有就不佔位置
 struct FoodCardSection: View {
     @Environment(AppStore.self) private var store
 
@@ -126,20 +126,41 @@ struct FoodCardSection: View {
 
     private var title: String {
         let list: [String] = words
-        if list.isEmpty { return "你吃素" }
+        // 沒有人過敏：還有別的卡（同行的人吃素、坐輪椅、懷孕）就不能只寫你吃素
+        if list.isEmpty { return onlyVeg ? "你吃素" : "給店員看的卡" }
         let mine: [String] = store.s.settings.allergy
         let own: Bool = list.allSatisfy { (x: String) -> Bool in mine.contains(x) }
         return "\(own ? "你有過敏" : "這趟有人過敏")：\(allergyList(list))"
     }
 
+    private var chair: Bool {
+        return store.s.settings.body.contains(.wheelchair)
+    }
+
+    /// 只有自己吃素那一張
+    private var onlyVeg: Bool {
+        let pregnant: Bool = store.s.trip.map { (x: Trip) -> Bool in tripPregnant(x) } ?? false
+        return eatsVeg(store.s.settings) && !chair && !pregnant
+    }
+
+    /// 跟一站頁那張（StopAllergyEntry）同一個講法：吃的講食材，坐輪椅講階梯
+    private var footer: String {
+        var out: [String] = []
+        if eatWarnText(store.s.trip, store.s.settings) != nil {
+            out.append("我不知道每家店用了哪些食材，沒辦法幫你排除。點餐前拿給店員看，自己確認。")
+        }
+        if chair { out.append("入口有沒有階梯、有沒有電梯，app 沒查過。可以拿卡給店員看，先問。") }
+        return out.joined(separator: "\n")
+    }
+
     var body: some View {
-        if !words.isEmpty || eatsVeg(store.s.settings) {
+        if tripHasCards(store.s.trip, store.s.settings) {
             VStack(alignment: .leading, spacing: T.Space.s2) {
                 DomyText(title, .title3)
                     .padding(.horizontal, T.Space.s1)
                     .accessibilityAddTraits(.isHeader)
                 AllergyCardView(list: words)
-                PrepFooter(text: "我不知道每家店用了哪些食材，沒辦法幫你排除。點餐前拿給店員看，自己確認。")
+                PrepFooter(text: footer)
             }
         }
     }
@@ -150,15 +171,18 @@ struct FoodCardSection: View {
 /// 首爾以外：給店員看的卡、緊急電話、插座和錢、出發前要先填的、簽證去哪裡查（RadishCore/LocalFacts.swift）。
 /// 沒整理的國家只有第一塊，直說還沒有資料
 struct LocalNotes: View {
+    @Environment(AppStore.self) private var store
     let trip: Trip
 
     var body: some View {
+        // 插座、入境照從哪裡出發講（HomeFrom）。這裡讀一次，在「我」改了，開著的這一頁才會跟著換
+        let _: String? = store.s.home
         FoodCardSection()
         if let f = localFacts(trip.cityNow.cc) {
             sos(f)
             basics(f)
             entry(f)
-            PrepSourcesButton(title: "\(f.country)這一段的來源", facts: localSources(f))
+            PrepSourcesButton(title: "\(f.country)這一段的來源", facts: localSources(f, trip))
         } else {
             DomyText("\(NO_PACK_TEXT)。緊急電話、插座、要不要先填入境資料，出發前自己查。", .body, tone: .secondary)
                 .accessibilityIdentifier("notes-no-pack")
@@ -166,14 +190,15 @@ struct LocalNotes: View {
     }
 
     private func sos(_ f: LocalFacts) -> some View {
-        PrepSection("緊急電話", hint: f.cc == "TW" ? nil : "只能上網的 eSIM 打不了一般電話。") {
+        PrepSection("緊急電話", hint: f.cc == HomeFrom.now ? nil : "只能上網的 eSIM 打不了一般電話。") {
             ForEach(localSos(f), id: \.number) { (x: SosCall) in
                 LocalCallRow(label: x.label, number: x.number)
             }
             if let missing = localSosMissing(f) {
                 prepTextRow(missing)
             }
-            if f.cc != "TW" {
+            // 台灣外交部的專線，別的護照用不到
+            if f.cc != "TW" && HomeFrom.taiwan {
                 OutLinkRow(
                     "在國外出事找外交部", link: HELP_LINK, host: bookHost(HELP_LINK), note: "旅外國人急難救助的電話在這一頁，先存起來",
                     identifier: "sos-mofa")
@@ -185,19 +210,25 @@ struct LocalNotes: View {
         PrepSection("插座和錢") {
             prepTextRow(plugLine(f))
             prepTextRow(coinLine(f))
+            if let tax = stayTaxLine(f.cc) {
+                prepTextRow(tax.text)
+            }
         }
     }
 
     @ViewBuilder private func entry(_ f: LocalFacts) -> some View {
-        if f.cc != "TW" {
+        // 在自己住的地方玩就沒有入境；從香港、新加坡去台灣的有
+        if f.cc != HomeFrom.now {
             PrepSection("入境", footer: "規定會改，出發前到官方頁再看一次。") {
-                ForEach(localForms(f.cc), id: \.id) { (x: LocalForm) in
+                ForEach(localForms(trip), id: \.id) { (x: LocalForm) in
                     prepTextRow(x.text)
                 }
                 if let line = localFormsNote(f.cc) {
                     prepTextRow(line)
                 }
-                prepTextRow("要不要簽證、能待幾天會變，先查外交部領事事務局。")
+                if HomeFrom.taiwan {
+                    prepTextRow("要不要簽證、能待幾天會變，先查外交部領事事務局。")
+                }
             }
             EntryLinks(trip: trip)
         }
@@ -206,9 +237,12 @@ struct LocalNotes: View {
 
 /// 官方頁的連結，一條一列。沒有就不佔位置。當地須知和行李箱都用
 struct EntryLinks: View {
+    @Environment(AppStore.self) private var store
     let trip: Trip
 
     var body: some View {
+        // 列哪幾條照從哪裡出發，改了要跟著重畫（同 LocalNotes）
+        let _: String? = store.s.home
         let list: [(name: String, url: String)] = entryLinks(trip)
         if !list.isEmpty {
             DomySection("官方頁") {

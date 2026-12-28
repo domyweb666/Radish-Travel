@@ -7,6 +7,8 @@ enum MeEditing: String, Identifiable {
     case purposes, pace, wake, move, base, stay, budget, food, avoid, play, walk, body, learned
     case importBackup = "import"
     case reset
+    /// 從哪裡出發，四種旅行共用
+    case home
     /// 送給 AI 的資料：看送了什麼、收回同意
     case ai
     /// 自己填的 Claude API 金鑰
@@ -75,6 +77,20 @@ enum MeOptions {
         let amounts: [Double] = [1000, 1500, 2500, 4000]
         return amounts.map { (b: Double) -> MeOpt<Double> in MeOpt<Double>(b, money(b)) }
     }()
+
+    /// 從哪裡出發。手機設定的地區不在常用的那幾個裡、又叫得出名字的，多放一列，才選得到
+    static var homes: [MeOpt<String>] {
+        var codes: [String] = HOME_CHOICES
+        let phone: String = HomeFrom.phone.uppercased()
+        if !codes.contains(phone) && localFacts(phone) != nil { codes.append(phone) }
+        return (codes + [HOME_OTHER]).map { (code: String) -> MeOpt<String> in MeOpt<String>(code, homeLand(code)) }
+    }
+
+    /// 現在算哪一個：沒選過照手機的地區，上面沒有的算其他地方
+    static var home: String {
+        let now: String = HomeFrom.now
+        return homes.contains { (o: MeOpt<String>) -> Bool in o.v == now } ? now : HOME_OTHER
+    }
 
     static func label<V: Hashable>(_ opts: [MeOpt<V>], _ v: V) -> String {
         let found: MeOpt<V>? = opts.first { (o: MeOpt<V>) -> Bool in o.v == v }
@@ -184,6 +200,12 @@ struct MeEditorSheet: View {
             MeClaudeSheet(close: close)
         case .bridge:
             MeBridgeSheet(close: close)
+        case .home:
+            MePickSheet<String>(
+                "從哪裡出發", options: MeOptions.homes, value: MeOptions.home,
+                footer: "app 整理的入境、駕照資料大多是對台灣護照寫的。從別的地方出發，會請你先查那邊的外交單位和對方官網。",
+                onPick: { (v: String) in store.setHome(v) },
+                onClose: close)
         case .pace, .wake, .walk, .move:
             habitPick
         case .base, .stay, .budget:
@@ -334,7 +356,7 @@ private struct MeAvoidSheet: View {
             allergyBlock
             // 卡片照這趟的國家換文字，還沒有這趟就不知道要用哪一種
             if store.s.trip != nil {
-                AllergyCardView(list: st.allergy)
+                AllergyCardView(list: st.allergy, bodies: false)
             }
             avoidBlock
             mehBlock

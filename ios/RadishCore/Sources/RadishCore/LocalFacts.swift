@@ -565,8 +565,8 @@ func localSosMissing(_ f: LocalFacts) -> String? {
     return names.isEmpty ? nil : "\(names.joined(separator: "、"))電話\(LOCAL_UNKNOWN)"
 }
 
-/// 「看每一條的來源」列的那幾條
-func localSources(_ f: LocalFacts) -> [Fact] {
+/// 「看每一條的來源」列的那幾條。t 有給就連峇里島觀光稅那一件，跟入境那一段列的一樣
+func localSources(_ f: LocalFacts, _ t: Trip? = nil) -> [Fact] {
     var out: [Fact] = []
     let calls: [String] = localSos(f).map { (c: SosCall) -> String in "\(c.label) \(c.number)" }
     out.append(
@@ -578,7 +578,8 @@ func localSources(_ f: LocalFacts) -> [Fact] {
     if let tax = stayTaxLine(f.cc) {
         out.append(Fact(text: tax.text, status: LOCAL_SECOND, checked: LOCAL_CHECKED, source: tax.source))
     }
-    for x in localForms(f.cc) {
+    let forms: [LocalForm] = t.map { (x: Trip) -> [LocalForm] in localForms(x) } ?? localForms(f.cc)
+    for x in forms {
         out.append(Fact(text: x.text, status: x.status, checked: LOCAL_CHECKED, source: x.source))
     }
     return out

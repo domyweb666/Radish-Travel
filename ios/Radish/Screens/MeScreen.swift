@@ -1,6 +1,6 @@
 // 「我」這一包五個畫面，同一個 MeScreen 照模式畫（2026-12-15 拆開，原本一頁七區要捲四個螢幕）：
 // 1. 我（分頁最上層，root）：我的旅行（現在這趟、開新的一趟）、平常的我那一組、備份那一組、外觀那一組、使用說明那一組，每列一個去處、右邊寫現在的值。最下面一行版本號。
-// 2. 平常的我（Push.me）：旅遊類型、每趟都沿用的十一列（住哪一帶只有首爾列）、從行程學到的（有才出現）、預算。每段灰字最多一行。
+// 2. 平常的我（Push.me）：旅遊類型、每趟都沿用的十一列（住哪一帶只有首爾列）、從哪裡出發、從行程學到的（有才出現）、預算。每段灰字最多一行。
 // 3. AI 和資料（Push.data，MeDataScreen）：送給 AI 的資料、資料包日期、地鐵班表的出處、開發測試用的入口，全部清掉重來單獨一塊在最下面。
 // 4. 備份（Push.backup，MeBackupScreen）：備份檔（BackupRows.swift）、文字備份。2026-12-24 從 AI 和資料搬出來，在「我」自己一列。
 // 5. 開發測試用（Push.dev，MeDevScreen）：Claude API 金鑰、連電腦的 Claude CLI，每一版都從「AI 和資料」進得來（2026-12-25 新手走查）；
@@ -351,6 +351,7 @@ struct MeScreen: View {
         kindSection
         TravelRow { travel = TravelOpen(store) }
         usualSection
+        homeSection
         if !st.learned.isEmpty {
             learnedSection
         }
@@ -493,6 +494,13 @@ struct MeScreen: View {
             }
             // QC-0013 #105：從預算那區搬上來，估花費和 AI 推薦旅館都照這個
             row("住宿偏好", MeOptions.label(MeOptions.stays, st.stay), .stay)
+        }
+    }
+
+    /// 從哪裡出發：四種旅行共用一份，所以不放在上面那一組。沒選過照手機設定的地區（HomeFrom）
+    private var homeSection: some View {
+        DomySection(footer: "每一種旅行都算數。沒選過就照手機設定的地區。入境、插座、駕照照這裡講。") {
+            row("從哪裡出發", MeOptions.label(MeOptions.homes, MeOptions.home), .home)
         }
     }
 

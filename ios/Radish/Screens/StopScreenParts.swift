@@ -229,7 +229,7 @@ struct StopTodayBlock: View {
 
     var body: some View {
         let it: Stop = found.it
-        let warned: Bool = !tripAllergyWords(trip, store.s.settings).isEmpty || eatsVeg(store.s.settings)
+        let warned: Bool = tripHasCards(trip, store.s.settings)
         let eats: Bool = it.c == .eat || it.c == .cafe
         Card {
             FieldLabel("今天這站")

@@ -525,10 +525,10 @@ struct AppState: Codable, Hashable, Sendable {
     var travelAsked: Bool?  // 第一趟之前的旅行牌問過了，做完或跳過都算。之後不再自動跳出來
     var eatShared: Bool = true  // 過敏和絕對不吃的已經併成四種共用一份（TripKind.swift 的 mergeEats）。舊檔沒有這一欄，讀進來時併一次
     var travelHalf: TravelPicks?  // 旅行牌做到一半的。只給下次打開接著做，不算答過、不送給 AI
-    // 2026-12-28 加的（成就的貼紙，Achievements.swift），舊檔沒有。不進復原紀錄，備份會帶著
-    // 2026-12-29 加的，舊檔沒有。不進復原紀錄
-    var home: String?  // 從哪裡出發，國碼。使用者自己選的才有，沒選照手機的地區（LocalFacts.swift 的 HomeFrom）
+    // 2026-12-29 加的，舊檔沒有
+    var home: String?  // 從哪裡出發，國碼。使用者自己選的才有，沒選照手機的地區（LocalFacts.swift 的 HomeFrom）。只有改它的那一步復原時退（UndoSnap.homeWas）
     var nextTweaks: [Tweak]?  // 旅行牌點了、只算下一趟的（懷孕）。開好下一趟就搬過去清掉（TravelCard.swift 的 takeNextTweaks）
+    // 2026-12-28 加的（成就的貼紙，Achievements.swift），舊檔沒有。不進復原紀錄，備份會帶著
     var stickers: [String: StickerMark]?  // 拿到的貼紙，用成就的代號記：哪天拿到、看過了沒。nil 是從來沒記過
 }
 

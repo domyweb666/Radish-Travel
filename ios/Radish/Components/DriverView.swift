@@ -14,12 +14,19 @@ struct DriverView: View {
 
     /// 這趟的城市。看得出是當地文字才標「當地」；下面請司機去的那句照國家換（driverAsk）
     private let city: CityInfo
+    /// 平常的我選了坐輪椅：多一句問車子放不放得下（driverWheelchair）
+    private let wheelchair: Bool
 
-    init(name: String, kr: String, addr: String? = nil, city: CityInfo = SEOUL_CITY) {  // city-ok: 沒給城市的只有首爾資料包的地點（StopPreview）
+    init(
+        name: String, kr: String, addr: String? = nil,
+        city: CityInfo = SEOUL_CITY,  // city-ok: 沒給城市的只有首爾資料包的地點（StopPreview）
+        wheelchair: Bool = false
+    ) {
         self.name = name
         self.kr = kr
         self.addr = addr
         self.city = city
+        self.wheelchair = wheelchair
     }
 
     var body: some View {
@@ -64,6 +71,22 @@ struct DriverView: View {
         return city.name.isEmpty ? place : "\(place) \(city.name)"
     }
 
+    /// 坐輪椅那一句。跟「請到這裡」同一套寫法：當地話，韓、日以外的多一行英文，最後中文意思；看得懂中文的地方只有一句
+    private var chair: some View {
+        let line: String = driverWheelchair(city)
+        let chinese: Bool = driverAsk(city) == nil
+        return VStack(spacing: T.Space.s2) {
+            DomyText(line, .title2, align: .center)
+                .accessibilityIdentifier("driver-wheelchair")
+            if !chinese {
+                if line != DRIVER_WHEELCHAIR_EN && !["KR", "JP"].contains((city.cc ?? "").uppercased()) {
+                    DomyText(DRIVER_WHEELCHAIR_EN, .title3, align: .center)
+                }
+                DomyText("（我坐輪椅，車子放得下嗎）", .body, tone: .secondary, align: .center)
+            }
+        }
+    }
+
     private var words: some View {
         VStack(spacing: T.Space.s3) {
             // 跟大字一樣就不再寫一次
@@ -96,6 +119,10 @@ struct DriverView: View {
                 }
             }
             .padding(.top, T.Space.s6)
+            if wheelchair {
+                chair
+                    .padding(.top, T.Space.s5)
+            }
             if needsMap {
                 VStack(spacing: T.Space.s2) {
                     DomyButton("在地圖上打開", variant: .secondary, size: .compact) {

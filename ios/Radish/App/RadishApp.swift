@@ -33,9 +33,13 @@ struct RadishApp: App {
         AI_SERVER_SEND = { (path: String, fields: Data) async throws -> (body: Data, status: Int) in
             return try await AIServer.shared.send(path, fields)
         }
+        // 從哪裡出發：沒在「平常的我」選過的，照手機設定的地區。選過的由 AppStore 讀完檔放進 HomeFrom.picked
+        HomeFrom.phone = Locale.current.region?.identifier ?? "TW"
         #if DEBUG
             // UI 測試不連真的後端：沒帶 -uitest-dest 的當成沒接 AI，帶了的由 UITestScenes 換成假的
             if args.contains("-uitest") {
+                // 雲端模擬器的地區多半是美國，測試一律當成從台灣出發
+                HomeFrom.phone = "TW"
                 AI_ENDPOINT = ""
                 UserDefaults.standard.removeObject(forKey: PassDisk.bookKey)
                 UserDefaults.standard.removeObject(forKey: PassDisk.intentsKey)

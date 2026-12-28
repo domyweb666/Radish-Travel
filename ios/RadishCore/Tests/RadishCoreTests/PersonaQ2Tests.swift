@@ -131,6 +131,27 @@ final class PersonaQ2Tests: XCTestCase {
         XCTAssertNotNil(bodyCard(.pregnant, cc: "TH").en)
     }
 
+    /// 卡片的入口：四種有一種就有，都沒有就沒有
+    func testWhoHasCards() {
+        let plain: Settings = defaultSettings()
+        XCTAssertFalse(tripHasCards(q2Trip("JP"), plain))
+        XCTAssertFalse(tripHasCards(nil, plain))
+        XCTAssertTrue(tripHasCards(q2Trip("JP", tweaks: [.pregnant]), plain))
+        XCTAssertTrue(tripHasCards(q2Trip("JP", wish: "同事有人吃素"), plain))
+        var chair: Settings = plain
+        chair.body = [.wheelchair]
+        XCTAssertTrue(tripHasCards(q2Trip("JP"), chair))
+        XCTAssertNil(eatWarnText(q2Trip("JP"), chair), "只有坐輪椅，不講食材")
+    }
+
+    /// 司機那一句每一國都有，沒準備的用英文
+    func testDriverWheelchair() {
+        for cc in ["KR", "JP", "TH", "ID", "MY", "TW", "CN"] {
+            XCTAssertNotEqual(driverWheelchair(q2Trip(cc).cityNow), DRIVER_WHEELCHAIR_EN, cc)
+        }
+        XCTAssertEqual(driverWheelchair(q2Trip("US").cityNow), DRIVER_WHEELCHAIR_EN)
+    }
+
     /* ---------- 從哪裡出發 ---------- */
 
     func testHongKongToTaiwan() {
@@ -159,7 +180,47 @@ final class PersonaQ2Tests: XCTestCase {
         XCTAssertFalse(seoul.contains { (r: CheckItem) -> Bool in r.text.contains("台灣") })
     }
 
+    /// 選了從哪裡出發：存檔帶著，舊檔沒有這一欄也讀得回來，復原只退這一項
+    func testHomeSavedAndUndone() throws {
+        var d: AppState = AppState()
+        XCTAssertNil(try JSONDecoder().decode(AppState.self, from: Data("{}".utf8)).home)
+        d.home = "HK"
+        let back: AppState = try JSONDecoder().decode(AppState.self, from: JSONEncoder().encode(d))
+        XCTAssertEqual(back.home, "HK")
+
+        var snap: UndoSnap = undoSnap(d, swap: false)
+        snap.homeWas = HomeWas(code: d.home)
+        d.home = "SG"
+        d.settings.allergy = ["蛋"]
+        applyUndo(&d, snap)
+        XCTAssertEqual(d.home, "HK")
+        XCTAssertEqual(d.settings.allergy, ["蛋"], "別的設定不動")
+
+        // 本來沒選過的，退回照手機
+        var first: UndoSnap = undoSnap(d, swap: false)
+        first.homeWas = HomeWas(code: nil)
+        applyUndo(&d, first)
+        XCTAssertNil(d.home)
+
+        // 別的步驟退回去，不動從哪裡出發
+        let other: UndoSnap = undoSnap(d, swap: false)
+        d.home = "MO"
+        applyUndo(&d, other)
+        XCTAssertEqual(d.home, "MO")
+    }
+
     /* ---------- 各國資料 ---------- */
+
+    /// 來源那一頁列的跟畫面上的一樣：馬來西亞觀光稅、峇里島觀光稅
+    func testSourcesCoverTaxes() throws {
+        let my: LocalFacts = try XCTUnwrap(localFacts("MY"))
+        XCTAssertNotNil(stayTaxLine("MY"))
+        XCTAssertTrue(localSources(my).contains { (x: Fact) -> Bool in x.text.contains("觀光稅") })
+        let id: LocalFacts = try XCTUnwrap(localFacts("ID"))
+        let bali: Trip = q2Trip("ID", lat: -8.5, lng: 115.26)
+        XCTAssertTrue(localSources(id, bali).contains { (x: Fact) -> Bool in x.text.contains("峇里島觀光稅") })
+        XCTAssertNil(stayTaxLine("JP"), "沒查的不講")
+    }
 
     func testIndonesiaAndBali() {
         XCTAssertEqual(localFacts("ID")?.fire, "113")

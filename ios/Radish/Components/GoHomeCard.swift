@@ -33,7 +33,8 @@ private struct HomeButtons: View {
         .fullScreenCover(isPresented: $driver) {
             DriverView(
                 name: place.name, kr: place.kr.isEmpty || isAddress ? place.name : place.kr,
-                addr: isAddress ? place.kr : nil, city: store.s.trip?.cityNow ?? NO_CITY)
+                addr: isAddress ? place.kr : nil, city: store.s.trip?.cityNow ?? NO_CITY,
+                wheelchair: store.s.settings.body.contains(.wheelchair))
         }
     }
 }

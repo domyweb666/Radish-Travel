@@ -119,7 +119,9 @@ struct TripNextStop: View {
                 }
             }
             .fullScreenCover(item: $driver) { (it: Stop) in
-                DriverView(name: it.n, kr: it.kr, addr: factOf(it.id)?.addr, city: trip.cityNow)
+                DriverView(
+                    name: it.n, kr: it.kr, addr: factOf(it.id)?.addr, city: trip.cityNow,
+                    wheelchair: store.s.settings.body.contains(.wheelchair))
             }
             if !past.isEmpty {
                 pastBlock(past)
