@@ -306,7 +306,7 @@ private struct WholeRedoSheet: View {
                     .accessibilityIdentifier("whole-redo-offline")
             }
         }
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .sheetHeights(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         // 沒網路那一句是按了才冒出來的字，用聽的也要知道
         .onChange(of: store.wholeOffline) { (_: Bool, now: Bool) in
             if now {

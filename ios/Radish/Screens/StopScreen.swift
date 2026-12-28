@@ -128,7 +128,7 @@ private struct StopPreview: View {
             SheetScaffold("過敏告知卡", onClose: { allergy = false }) {
                 AllergyCardView(list: tripSettings(store.s.settings, store.s.trip?.tweaks).allergy)
             }
-            .presentationDetents([.fraction(0.75), .large])  // domy-ignore: 半頁高度照 A13
+            .sheetHeights([.fraction(0.75), .large])  // domy-ignore: 半頁高度照 A13
             .environment(store)
             .environment(sheets)
             .environment(nav)
@@ -230,7 +230,7 @@ private struct StopPage: View {
                 AllergyCardView(list: tripSettings(store.s.settings, trip.tweaks).allergy)
             }
             // 半頁，上面還看得到這一站（線框 A13）。韓文五行要一次看完，比系統的半頁高一點
-            .presentationDetents([.fraction(0.75), .large])  // domy-ignore: 半頁高度照 A13
+            .sheetHeights([.fraction(0.75), .large])  // domy-ignore: 半頁高度照 A13
             .environment(store)
             .environment(sheets)
             .environment(nav)

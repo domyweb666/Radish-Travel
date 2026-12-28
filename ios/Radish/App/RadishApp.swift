@@ -205,8 +205,6 @@ struct RootView: View {
             }
         }
         .animation(Motion.transition, value: store.wholeCovering)
-        // 往上拉半頁時不誤按：聽手指走了多遠（Kit/TouchTravel.swift）
-        .background { TouchTravelProbe() }
         // 鍵盤出來、收起來：講的那一列和提示條看 KeyboardStage 貼著鍵盤
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { (note: Notification) in
             KeyboardStage.shared.willShow(note)

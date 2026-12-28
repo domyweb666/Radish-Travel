@@ -82,7 +82,7 @@ struct MapSheet: View {
                 toTop(proxy)
             }
         }
-        .presentationDetents([.medium, .large])
+        .sheetHeights([.medium, .large])
         .presentationDragIndicator(.visible)
     }
 

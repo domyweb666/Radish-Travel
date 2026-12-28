@@ -55,7 +55,7 @@ struct StopSwapAskPane: View {
                 page(run)
             }
         }
-        .presentationDetents(detents)
+        .sheetHeights(detents)
         // 沒按同意就滑掉：當成先不要
         .onDisappear { store.askDecline(key) }
         .onChange(of: run.stage) { (old: AskStage, now: AskStage) in

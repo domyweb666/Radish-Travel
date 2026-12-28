@@ -85,7 +85,7 @@ struct DaySheet: View {
                 }
             }
         }
-        .presentationDetents(detents)
+        .sheetHeights(detents)
     }
 
     /// 「1/10（日）・3 站，1 站鎖住」。鎖住的算法跟清單上那顆鎖的小標一樣：說過重排不動、還沒去的

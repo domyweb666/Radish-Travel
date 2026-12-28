@@ -518,7 +518,7 @@ struct ReplySheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(C.canvas.ignoresSafeArea())
-        .presentationDetents([.medium, .large], selection: $detent)
+        .sheetHeights([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
         .onChange(of: store.talkStage, initial: true) { (old: TalkStage, now: TalkStage) in
             fit(old, now)

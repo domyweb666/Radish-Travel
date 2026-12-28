@@ -37,6 +37,12 @@ final class TouchTravel {
     func ended() {
         endedAt = ProcessInfo.processInfo.systemUptime
     }
+
+    /// 沒有在聽了，前一次拉的不算
+    func clear() {
+        far = 0
+        endedAt = nil
+    }
 }
 
 /// 包住按鈕的動作：手指是在拉的時候放開，就不做
@@ -93,8 +99,9 @@ private final class TravelRecognizer: UIGestureRecognizer {
     }
 }
 
-/// 看不見的一塊，進到視窗時把旁聽的掛上去。外殼（RootView）放一個就好，半頁在同一個視窗裡
-struct TouchTravelProbe: UIViewRepresentable {
+/// 看不見的一塊。放在拉得動的半頁裡，半頁開著才在視窗上旁聽，收掉就拆。
+/// 不能整個 app 常開：排順序那張拖系統的把手時，會讓那一列卡在半空（2026-12-28，三次中兩次）
+private struct TouchTravelProbe: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let view: ProbeView = ProbeView()
         view.isUserInteractionEnabled = false
@@ -104,18 +111,36 @@ struct TouchTravelProbe: UIViewRepresentable {
     func updateUIView(_ uiView: UIView, context: Context) {}
 
     private final class ProbeView: UIView {
+        /// 每一張半頁掛自己的，兩張疊著時收掉上面那張，下面那張還在聽
+        private let ear: TravelRecognizer = TravelRecognizer()
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
+            ear.view?.removeGestureRecognizer(ear)
+            TouchTravel.shared.clear()
             guard let window else { return }
-            let there: Bool = (window.gestureRecognizers ?? []).contains { (r: UIGestureRecognizer) -> Bool in
-                return r is TravelRecognizer
-            }
-            if there { return }
-            let ear: TravelRecognizer = TravelRecognizer()
             ear.cancelsTouchesInView = false
             ear.delaysTouchesBegan = false
             ear.delaysTouchesEnded = false
             window.addGestureRecognizer(ear)
         }
+    }
+}
+
+extension View {
+    /// 半頁的高度。兩段以上、拉得動的，順便旁聽手指，往上拉時不誤按。
+    /// 只有一種高度的照舊寫 `.presentationDetents([.large])`
+    func sheetHeights(_ heights: Set<PresentationDetent>) -> some View {
+        presentationDetents(heights)
+            .background {
+                if heights.count > 1 { TouchTravelProbe() }
+            }
+    }
+
+    func sheetHeights(_ heights: Set<PresentationDetent>, selection: Binding<PresentationDetent>) -> some View {
+        presentationDetents(heights, selection: selection)
+            .background {
+                if heights.count > 1 { TouchTravelProbe() }
+            }
     }
 }

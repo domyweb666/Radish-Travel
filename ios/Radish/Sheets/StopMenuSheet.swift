@@ -133,7 +133,7 @@ struct StopMenuSheet: View {
                 StopSheetGone(title: "改這一站")
             }
         }
-        .presentationDetents(detents)
+        .sheetHeights(detents)
     }
 
     /// 「第 3 天・1/10（日）晚上」
@@ -423,7 +423,7 @@ private struct StopSwapElsePane: View {
                 }
             }
         }
-        .presentationDetents(detents)
+        .sheetHeights(detents)
     }
 
     /// 標題下面那一行：先講這幾張不在這一帶

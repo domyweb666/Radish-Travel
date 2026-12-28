@@ -104,7 +104,7 @@ struct TryCardSheet: View {
                 }
             }
         }
-        .presentationDetents(detents)
+        .sheetHeights(detents)
     }
 
     private func page(_ trip: Trip) -> some View {

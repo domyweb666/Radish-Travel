@@ -308,6 +308,28 @@ final class DaySheetUITests: SceneUITestCase {
         undoToStart("排順序")
     }
 
+    /// 同一站上下各拖四次，每次都要真的排過去，不能卡在半空（2026-12-28 三次中兩次）
+    func test13排順序_連拖八次() {
+        openAdjust()
+        openDaySheet(2)
+        tapId("day-order", inSheet: true)
+        see("order-go")
+        pause()
+        let isAbove: () -> Bool = {
+            self.byId("order-stop-tk-ueno").frame.minY < self.byId("order-stop-tk-asakusa").frame.minY
+        }
+        var stuck: [Int] = []
+        for n in 1...8 {
+            let up: Bool = !isAbove()
+            dragHandle("order-stop-tk-ueno", above: up ? "order-stop-tk-asakusa" : "order-head-eve")
+            if !waitUntil(timeout: 10, { isAbove() == up }) {
+                stuck.append(n)
+                shot("排順序-第\(n)次沒排過去")
+            }
+        }
+        XCTAssertTrue(stuck.isEmpty, "8 次裡第 \(stuck) 次沒排過去")
+    }
+
     /// 沒拖過就按好：只關掉，不多一步復原。順便拍深色大字
     func test11排順序_沒變就不動_深色大字() {
         openAdjust(bigDark)

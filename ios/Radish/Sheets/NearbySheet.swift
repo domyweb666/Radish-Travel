@@ -42,7 +42,7 @@ struct NearbySheet: View {
                 DomyText("現在沒有這趟。", .body, tone: .secondary)
             }
         }
-        .presentationDetents([.medium, .large])
+        .sheetHeights([.medium, .large])
         .presentationDragIndicator(.visible)
         // 沒按同意就滑掉：當成先不要
         .onDisappear { store.askDecline(key) }

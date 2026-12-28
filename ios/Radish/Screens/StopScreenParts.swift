@@ -955,7 +955,7 @@ struct StopSwapPane: View {
                 }
             }
         }
-        .presentationDetents(detents)
+        .sheetHeights(detents)
     }
 
     /// 標題下面那一行：「第 3 天下午・挑一張這一帶或隔壁的」。規格寫「挑一張順路的」，
@@ -1105,6 +1105,6 @@ struct StopDropPane: View {
                 .accessibilityIdentifier("stop-drop-cancel")
             DomyText("「以後不排」記在「平常的我」，隨時可以拿掉。", .footnote, tone: .secondary)
         }
-        .presentationDetents([.medium, .large])
+        .sheetHeights([.medium, .large])
     }
 }

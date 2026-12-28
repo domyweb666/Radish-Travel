@@ -471,7 +471,7 @@ private struct StopBookPane: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .sheetHeights([.medium, .large])
     }
 }
 
@@ -809,7 +809,7 @@ private struct StopSourcePane: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .sheetHeights([.medium, .large])
     }
 }
 

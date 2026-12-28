@@ -57,7 +57,7 @@ struct MoveSheet: View {
             // 半頁開著的時候換了一趟：選的那一格是上一趟的，重選
             to = nil
         }
-        .presentationDetents(detents)
+        .sheetHeights(detents)
     }
 
     /// 輔助使用的大字：一開就是整張高，格子才看得到幾列
