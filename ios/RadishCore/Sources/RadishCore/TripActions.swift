@@ -859,6 +859,8 @@ struct UndoSnap: Sendable {
     var travel: TravelWas? = nil
     /// 這一步只改了從哪裡出發：改之前選的。nil 是不是這種步
     var homeWas: HomeWas? = nil
+    /// 那一步之前，旅行牌上只算下一趟的（懷孕）。開一趟會搬進那趟，退回去時要放回來
+    var nextTweaks: [Tweak]? = nil
 }
 
 /// 改從哪裡出發之前選的國碼。code 是 nil 是那時還沒選過、照手機的地區
@@ -886,7 +888,7 @@ func undoSnap(_ prev: AppState, swap: Bool, mark: String? = nil) -> UndoSnap {
         settingsDirty: prev.settingsDirty, learned: prev.settings.learned,
         shelf: prev.shelf, chat: prev.chat, checks: prev.checks, checksOf: prev.checksOf,
         debugDay: prev.debugDay,
-        swap: swap, mark: mark, kind: prev.kind, nextWas: nextTimeWas(prev))
+        swap: swap, mark: mark, kind: prev.kind, nextWas: nextTimeWas(prev), nextTweaks: prev.nextTweaks)
 }
 
 /// 退回那一步之前。句數不跟著退（Chat.swift 的 restoreTrip、syncAIUsed）。回提示條要講的那一句
@@ -905,6 +907,8 @@ func applyUndo(_ d: inout AppState, _ snap: UndoSnap) -> String {
         let known: Bool = open == snap.trip?.id || snap.shelf.contains { (x: Shelved) -> Bool in x.trip.id == open }
         if open != nil && !known {
             text = "復原了上一步。剛剛那一趟放在「其他排好的」，沒有不見。"
+            // 開那一趟時搬走的（懷孕）放回來，再開一次還在
+            if d.nextTweaks == nil { d.nextTweaks = snap.nextTweaks }
         }
         // 換回別趟：平常的我也換回那一步之前的那一種（開新的一趟、切到別趟時跟著換過）
         followKind(&d, snap.kind ?? d.trip?.kind)

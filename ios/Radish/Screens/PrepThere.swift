@@ -217,8 +217,8 @@ struct LocalNotes: View {
     }
 
     @ViewBuilder private func entry(_ f: LocalFacts) -> some View {
-        // 在自己住的地方玩就沒有入境；從香港、新加坡去台灣的有
-        if f.cc != HomeFrom.now {
+        // 在自己住的地方玩就沒有入境；從香港、新加坡去台灣的有。人已經到了也不用再看
+        if f.cc != HomeFrom.now && !entryOver(trip, store.phase) {
             PrepSection("入境", footer: "規定會改，出發前到官方頁再看一次。") {
                 ForEach(localForms(trip), id: \.id) { (x: LocalForm) in
                     prepTextRow(x.text)

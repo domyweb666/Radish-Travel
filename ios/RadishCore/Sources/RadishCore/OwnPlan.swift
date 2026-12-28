@@ -11,7 +11,7 @@ func blankTrip(_ d: TripDraft) -> Trip {
         for part in PARTS {
             let on: Bool = open.contains(part)
             let rest: Bool = on && busyAt(d.busy, day, part)
-            slots.append(Slot(day: day, part: part, off: on ? nil : true, rest: rest, items: []))
+            slots.append(Slot(day: day, part: part, off: on ? nil : true, rest: rest, items: [], restSaid: rest ? false : nil))
         }
     }
     return Trip(
@@ -140,14 +140,14 @@ func ownReplan(
         }
         free.append(x.it)
     }
-    // 說了沒空的時段不排，留在原位的站照樣留著
+    // 說了沒空、要留白的時段不排，留在原位的站照樣留著
     func canUse(_ s: Slot) -> Bool {
-        return s.off != true && !busyAt(d.busy, s.day, s.part)
+        return s.off != true && !busyAt(d.busy, s.day, s.part) && !saidRest(old, s.day, s.part)
     }
     var slotsLeft: Int = next.slots.filter(canUse).count
     for day in stride(from: 1, through: next.days, by: 1) {
         let open: [Part] = PARTS.filter { (p: Part) -> Bool in
-            return slotAt(next, day, p) != nil && !busyAt(d.busy, day, p)
+            return slotAt(next, day, p) != nil && !busyAt(d.busy, day, p) && !saidRest(old, day, p)
         }
         if open.isEmpty || free.isEmpty { continue }
         // 照這天有幾個時段分，無條件進位；最後一天剛好拿完
@@ -171,7 +171,10 @@ func ownReplan(
         if busyAt(d.busy, next.slots[i].day, next.slots[i].part) { continue }
         if busyAt(old.busy, next.slots[i].day, next.slots[i].part) { continue }
         let was: Int? = slotAt(old, next.slots[i].day, next.slots[i].part)
-        if let j = was, old.slots[j].items.isEmpty { next.slots[i].rest = old.slots[j].rest }
+        if let j = was, old.slots[j].items.isEmpty {
+            next.slots[i].rest = old.slots[j].rest
+            next.slots[i].restSaid = old.slots[j].restSaid
+        }
     }
     return next
 }
@@ -258,9 +261,9 @@ func ownReplanDay(
     guard var done = best else { return "第 \(day) 天的順序已經算順，沒有動。" }
     for si in open {
         if done.slots[si].items.isEmpty {
-            if !old.slots[si].items.isEmpty { done.slots[si].rest = false }
-        } else if done.slots[si].part != .eve {
-            done.slots[si].rest = false
+            if !old.slots[si].items.isEmpty { done.slots[si].clearRest() }
+        } else {
+            done.slots[si].gotStop()
         }
     }
     d.trip = done

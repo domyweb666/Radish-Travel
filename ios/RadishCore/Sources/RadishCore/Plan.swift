@@ -221,8 +221,10 @@ func closedShort(_ f: PlaceFact) -> String? {
     return f.closed == nil ? nil : "沒有固定休"
 }
 
-/// 提示詞裡一個地方後面的休館：「,週二休,第 2、9 天不開」。國定假日、節日、整修都算在第幾天裡。沒有資料是空字串
-func closedTag(_ t: Trip, _ id: String, closed: ClosedCheck = closedByFacts) -> String {
+/// 提示詞裡一個地方後面的休館：「,週二休,第 2、9 天不開,上午、下午不開」。國定假日、節日、整修都算在第幾天裡。沒有資料是空字串
+func closedTag(
+    _ t: Trip, _ id: String, closed: ClosedCheck = closedByFacts, parts: PartCheck = partClosedByFacts
+) -> String {
     let fact: PlaceFact? = factOf(id)
     var out: String = ""
     if let f = fact, let s = closedShort(f) { out += "," + s }
@@ -231,9 +233,15 @@ func closedTag(_ t: Trip, _ id: String, closed: ClosedCheck = closedByFacts) -> 
     for d in stride(from: 1, through: t.days, by: 1) {
         if closedOnTripDay(t.start, d, id, closed) != nil { days.append(String(d)) }
     }
-    if days.isEmpty { return out }
-    if days.count == t.days { return out + ",這趟每天都不開" }
-    return out + ",第 " + days.joined(separator: "、") + " 天不開"
+    if !days.isEmpty && days.count == t.days { return out + ",這趟每天都不開" }
+    if !days.isEmpty { out += ",第 " + days.joined(separator: "、") + " 天不開" }
+    // 有開的那幾天，哪個時段每天都還沒開或已經關了（只有晚上開的）
+    let on: [Int] = (1...max(1, t.days)).filter { (d: Int) -> Bool in !days.contains(String(d)) }
+    let off: [Part] = PARTS.filter { (p: Part) -> Bool in
+        return on.allSatisfy { (d: Int) -> Bool in closedAtTripPart(t.start, d, p, id, parts) != nil }
+    }
+    if off.isEmpty { return out }
+    return out + "," + off.map { (p: Part) -> String in PART[need: p] }.joined(separator: "、") + "不開"
 }
 
 /// 須知那句核對到哪裡：「看過官方頁 2026/11/25」「二手資料 2026/11/25」「未核對」。資料包的那句一律未核對。
@@ -375,9 +383,9 @@ func moveItem(_ t: inout Trip, _ id: String, _ day: Int, _ part: Part, _ now: Tr
     if to == x.si { return nil }
     if let why = slotPastWhy(now, day, part) { return why }
     t.slots[x.si].items.remove(at: x.ii)
-    if t.slots[x.si].items.isEmpty { t.slots[x.si].rest = true }
+    if t.slots[x.si].items.isEmpty { t.slots[x.si].leftEmpty() }
     t.slots[to].items.append(withoutClock(x.it))
-    if part != .eve { t.slots[to].rest = false }
+    t.slots[to].gotStop()
     return nil
 }
 
@@ -385,13 +393,15 @@ func moveItem(_ t: inout Trip, _ id: String, _ day: Int, _ part: Part, _ now: Tr
 private func swapSlots(_ t: inout Trip, _ a: Int, _ b: Int) {
     if a == b { return }
     let itemsA: [Stop] = t.slots[a].items
-    let restA: Bool = t.slots[a].rest
+    let restA: (on: Bool, said: Bool?) = (on: t.slots[a].rest, said: t.slots[a].restSaid)
     let itemsB: [Stop] = t.slots[b].items
-    let restB: Bool = t.slots[b].rest
+    let restB: (on: Bool, said: Bool?) = (on: t.slots[b].rest, said: t.slots[b].restSaid)
     t.slots[a].items = itemsB.map(withoutClock)
-    t.slots[a].rest = restB
+    t.slots[a].rest = restB.on
+    t.slots[a].restSaid = restB.said
     t.slots[b].items = itemsA.map(withoutClock)
-    t.slots[b].rest = restA
+    t.slots[b].rest = restA.on
+    t.slots[b].restSaid = restA.said
 }
 
 func swapParts(_ t: inout Trip, _ day: Int, _ a: Part, _ b: Part) -> String? {
@@ -424,7 +434,7 @@ func seedOut(_ t: inout Trip, _ seeds: inout [Seed], _ id: String, _ why: String
     )
     seeds.insert(seed, at: 0)
     t.slots[x.si].items.remove(at: x.ii)
-    if t.slots[x.si].items.isEmpty { t.slots[x.si].rest = true }
+    if t.slots[x.si].items.isEmpty { t.slots[x.si].leftEmpty() }
     return x.it
 }
 
@@ -497,7 +507,7 @@ func restoreSeed(
     t.slots[to].items.append(stop)
     let toDay: Int = t.slots[to].day
     let toPart: Part = t.slots[to].part
-    if toPart != .eve { t.slots[to].rest = false }
+    t.slots[to].gotStop()
     seeds.remove(at: i)
     let at: String = "第 \(toDay) 天\(PART[need: toPart])"
     if let why = shut[toDay] {
@@ -622,7 +632,7 @@ private func ownPut(
     t.slots[to].items.append(it)
     let toDay: Int = t.slots[to].day
     let toPart: Part = t.slots[to].part
-    if toPart != .eve { t.slots[to].rest = false }
+    t.slots[to].gotStop()
     return "\(spot.miss)「\(name)」排在第 \(toDay) 天\(PART[need: toPart])"
 }
 
@@ -1041,7 +1051,7 @@ func addNearby(_ t: inout Trip, _ p: Place, _ day: Int, _ part: Part, _ afterId:
         if let i = hit { at = i + 1 }
     }
     t.slots[to].items.insert(it, at: at)
-    if part != .eve { t.slots[to].rest = false }
+    t.slots[to].gotStop()
     return nil
 }
 
@@ -1548,8 +1558,8 @@ func planText(_ t: Trip, _ withIds: Bool = false, _ fmtDate: ((Int) -> String)? 
                 }
             }
             var line: String = items.joined(separator: "、")
-            if line.isEmpty { line = busyAt(t.busy, d, p) ? "沒空" : (sl.rest ? "留白" : "空的") }
-            if withIds && sl.rest { line += "；留白" }
+            if line.isEmpty { line = busyAt(t.busy, d, p) ? "沒空" : (sl.restKept ? "留白" : "空的") }
+            if withIds && sl.restKept { line += "；留白" }
             if slotPast(now, d, p) { line += "；已經過了" }
             s += "  \(partName)：\(line)\n"
         }

@@ -181,6 +181,32 @@ struct Slot: Codable, Hashable, Sendable {
     var off: Bool?  // 在路上，不能排
     var rest: Bool = false  // 留白
     var items: [Stop] = []
+    // 2026-12-29 加的，舊檔沒有
+    var restSaid: Bool?  // 這個留白是誰說的：true 是使用者說要留白；false 是剛好空著（站移走、拿掉、沒空取消、手機沒排到），重排可以補。舊檔是 nil，分不出來，當成他說的
+
+    /// 使用者要留白的（舊檔分不出來的也算）。重排、送給 AI 的都看這個；畫面上照舊看 rest
+    var restKept: Bool {
+        return rest && restSaid != false
+    }
+
+    /// 沒有站了，剛好空著。他說過要留白的照舊留著
+    mutating func leftEmpty() {
+        if rest && restSaid == true { return }
+        rest = true
+        restSaid = false
+    }
+
+    /// 放了站進來：白天就不是留白了；晚上照舊記著（吃完飯那段），但不算他要留白
+    mutating func gotStop() {
+        if part != .eve { rest = false }
+        restSaid = rest ? false : nil
+    }
+
+    /// 打開、空出來，沒有留白
+    mutating func clearRest() {
+        rest = false
+        restSaid = nil
+    }
 }
 
 struct TripDraft: Codable, Hashable, Sendable {

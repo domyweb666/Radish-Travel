@@ -130,9 +130,9 @@ func putHeld(_ old: Trip, _ next: inout Trip, _ held: Set<String>) {
             let items: [Stop] = replanFill(mine?.s.items ?? [], held, next.slots[si].items, part, &room)
             next.slots[si].items = items
             if items.isEmpty {
-                next.slots[si].rest = true
-            } else if mine != nil && part != .eve {
-                next.slots[si].rest = false
+                next.slots[si].leftEmpty()
+            } else if mine != nil {
+                next.slots[si].gotStop()
             }
         }
     }
@@ -352,7 +352,8 @@ private func replanMerge(
         }
         // 這個時段的站沒變，留白也不動
         if next.slots[si].items != old.slots[si].items {
-            next.slots[si].rest = next.slots[si].items.isEmpty || rests[si] == true
+            next.slots[si].clearRest()
+            if next.slots[si].items.isEmpty || rests[si] == true { next.slots[si].leftEmpty() }
         }
     }
     return next
@@ -391,8 +392,10 @@ func replanDay(
     _ d: inout AppState, _ day: Int, _ now: TripNow?, rnd: () -> Double = { Double.random(in: 0..<1) }
 ) -> String? {
     guard let old = d.trip, day >= 1, day <= old.days else { return nil }
-    let open: [Int] = replanOpen(old, day, now)
-    if open.isEmpty { return "第 \(day) 天沒有還能排的時段，沒有動。" }
+    let all: [Int] = replanOpen(old, day, now)
+    if all.isEmpty { return "第 \(day) 天沒有還能排的時段，沒有動。" }
+    let open: [Int] = all.filter { (i: Int) -> Bool in !saidRest(old, day, old.slots[i].part) }
+    if open.isEmpty { return "第 \(day) 天你說過要留白，沒有動。" }
     var held: Set<String> = dayHeld(old, day, d.checks)
     for x in dayStops(old, day) where slotPast(now, day, x.s.part) || partBusy(old, day, x.s.part) {
         held.insert(x.it.id)

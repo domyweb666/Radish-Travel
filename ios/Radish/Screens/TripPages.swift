@@ -46,7 +46,9 @@ struct CheckScreen: View {
                 PrepBefore(focus: focus)
                 if store.phase != Phase.done, let trip = store.s.trip {
                     OwnCheckAdd()
-                    EntryLinks(trip: trip)
+                    if !entryOver(trip, store.phase) {
+                        EntryLinks(trip: trip)
+                    }
                 }
             } else {
                 NoTrip(message: "排好一趟之後，這裡會列出要先訂的、要辦的事和行李。")

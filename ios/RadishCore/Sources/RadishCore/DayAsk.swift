@@ -50,7 +50,7 @@ func dayAskOf(_ t: Trip, _ day: Int, _ checks: [String: Bool], _ now: TripNow?, 
     var room: [Part: Int] = [:]
     for si in replanOpen(t, day, now) {
         let slot: Slot = t.slots[si]
-        if slot.rest && slot.items.isEmpty { continue }
+        if slot.restKept && slot.items.isEmpty { continue }
         let here: Int = slot.items.filter { (it: Stop) -> Bool in held.contains(it.id) }.count
         room[slot.part] = max(0, cap - here)
     }
@@ -265,7 +265,7 @@ func dayAskBuild(
         let line: [DayPut] = dayLine(slot.items, ask.held, slot.part, picks)
         lines[si] = line
         // 裡面原本有站、標了留白的，這次算可以排（真的要留白的不在 ask.room）
-        base.slots[si].rest = false
+        base.slots[si].clearRest()
         base.slots[si].items = line.compactMap { (p: DayPut) -> Stop? in
             return p.id.flatMap { (id: String) -> Stop? in findItem(old, id)?.it }
         }
@@ -298,7 +298,8 @@ func dayAskBuild(
         let items: [Stop] = (at?.items ?? []).map { (it: Stop) -> Stop in findItem(old, it.id)?.it ?? it }
         if items == slot.items { continue }
         next.slots[si].items = items
-        next.slots[si].rest = items.isEmpty
+        next.slots[si].clearRest()
+        if items.isEmpty { next.slots[si].leftEmpty() }
     }
     if next.slots == old.slots { return nil }
 

@@ -45,7 +45,17 @@ func setBusy(_ t: inout Trip, _ list: [TripBusy]?) -> [String] {
         let after: Bool = busyAt(list, s.day, s.part)
         if before == after { continue }
         if s.items.isEmpty {
-            if after || own { t.slots[si].rest = after }
+            if after {
+                // 本來就留白的（他說的、舊檔分不出來的）不動
+                if !s.rest { t.slots[si].leftEmpty() }
+            } else if s.restSaid != true {
+                // 有空了：別的城市變回空著，首爾照舊寫留白，兩種重排都可以補。他自己說過要留白的留著
+                if own {
+                    t.slots[si].clearRest()
+                } else if s.rest {
+                    t.slots[si].restSaid = false
+                }
+            }
         } else if after {
             kept.append(contentsOf: s.items.map { (it: Stop) -> String in it.n })
         }

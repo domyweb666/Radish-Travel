@@ -59,8 +59,9 @@ func reslotEnds(
         if open {
             t.slots[si].off = nil
             // 沒有資料的城市先空著，不寫留白
-            t.slots[si].rest = t.hasPack
+            t.slots[si].clearRest()
             t.slots[si].items = []
+            if t.hasPack { t.slots[si].leftEmpty() }
             continue
         }
         let visited: Bool = s.items.contains { (it: Stop) -> Bool in it.status == .pulled }
@@ -74,7 +75,7 @@ func reslotEnds(
             out.append(it.n)
         }
         t.slots[si].items = []
-        t.slots[si].rest = false
+        t.slots[si].clearRest()
         t.slots[si].off = true
     }
     return out
@@ -356,9 +357,9 @@ func orderDay(_ t: inout Trip, _ day: Int, _ rows: [OrderRow], _ now: TripNow? =
         if items == t.slots[si].items { continue }
         t.slots[si].items = items
         if items.isEmpty {
-            t.slots[si].rest = true
-        } else if part != .eve {
-            t.slots[si].rest = false
+            t.slots[si].leftEmpty()
+        } else {
+            t.slots[si].gotStop()
         }
     }
     return nil
@@ -456,7 +457,7 @@ func resizeDays(
         for si in t.slots.indices where t.slots[si].day == was && t.slots[si].off == true {
             if !open.contains(t.slots[si].part) || slotPast(now, was, t.slots[si].part) { continue }
             t.slots[si].off = nil
-            t.slots[si].rest = false
+            t.slots[si].clearRest()
         }
         for day in stride(from: was + 1, through: days, by: 1) {
             let parts: [Part] = endsOpenParts(days, arrive, leave, day, early: early)

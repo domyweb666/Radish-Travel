@@ -380,7 +380,9 @@ struct TripSettingsSheet: View {
                 DomyText("還沒填：\(missing.joined(separator: "、"))", .footnote, tone: .secondary)
             }
             if choose {
-                chooseButtons(form, trip, off: !missing.isEmpty, movedAny: !moved.isEmpty, visited: visited)
+                chooseButtons(
+                    form, trip, off: !missing.isEmpty || blocked,
+                    movedAny: !moved.isEmpty || daysChanged(form, trip), visited: visited)
             } else {
                 DomyButton(
                     "存起來",

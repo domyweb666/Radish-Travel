@@ -700,7 +700,7 @@ private func chatApplyOne(_ t: inout Trip, _ seeds: inout [Seed], _ o: [String: 
         if let si = si, let day = chatWhole(dayRaw), let part = part {
             if let p = p {
                 t.slots[si].items.append(p)
-                if part != .eve { t.slots[si].rest = false }
+                t.slots[si].gotStop()
                 changes.append("加了「\(p.n)」在\(chatWhere(day, part))")
             } else {
                 err = t.hasPack ? "要加的地方不在候選裡" : "要加的地方不在\(t.cityNow.name)附近，沒有加"
@@ -733,6 +733,7 @@ private func chatApplyOne(_ t: inout Trip, _ seeds: inout [Seed], _ o: [String: 
         if let si = si, let day = chatWhole(dayRaw), let part = part {
             let on: Bool = chatTruthy(o["on"])
             t.slots[si].rest = on
+            t.slots[si].restSaid = on ? true : nil
             changes.append("\(chatWhere(day, part))\(on ? "改成留白" : "取消留白")")
         } else {
             err = "那個時段你在路上"
@@ -1210,7 +1211,7 @@ ops 可用的動作：
 {"op":"add","day":3,"part":"pm","place":{"n":"中文名","kr":"當地名稱","c":"eat|shop|fun|sight|art|nature|cafe|night|kpop","s":"L|S","tip":"一句須知","lat":緯度數字,"lng":經度數字}}
 {"op":"replace","id":"p3","with":{...}}            換成另一個地方（with 是上面那種 place 物件）
 {"op":"rest","day":3,"part":"pm","on":true}        把某個時段設成留白或取消留白
-{"op":"order","day":1,"part":"am","ids":["a","b"]}  同一個時段裡換先後：ids 是那段的站，照新的先後全部列出來
+{"op":"order","day":1,"part":"am","ids":["a","b"]}  同一個時段裡換先後：ids 照新的先後，只列要換的那幾站，至少兩站；沒列的留在原位
 """
 
 /// 有候選才寫
@@ -1256,7 +1257,7 @@ private func chatTripRules(_ trip: Trip, _ t: Trip, _ st: Settings, _ clock: Cha
         out.append("你沒有整趟重排的動作。只有使用者自己說要重排、重新安排時，才 ops 給空陣列，reply 請他只說「重排」兩個字，app 會處理。")
         out.append("行程還是空的要你幫忙排，或要你排還空著的某幾天、某個時段，這次就用 add 把站加進去，不要只說你會排，也不要叫他說「重排」。一次最多加 6 站。")
         let open: [Int] = t.slots.filter { (s: Slot) -> Bool in
-            return s.off != true && !s.rest && s.items.isEmpty && !partBusy(t, s.day, s.part)
+            return s.off != true && !s.restKept && s.items.isEmpty && !partBusy(t, s.day, s.part)
         }.map { (s: Slot) -> Int in s.day }
         if let first = open.min() {
             out.append("最前面還有空時段的是第 \(first) 天。他沒指定哪一天時，從這天排起，不要跳過。")
@@ -1278,7 +1279,7 @@ private func chatTripRules(_ trip: Trip, _ t: Trip, _ st: Settings, _ clock: Cha
     let stops: [Stop] = allItems(t).map { (x: Found) -> Stop in x.it }
     // 鎖住的站先講清楚，免得 AI 說改好了、app 又擋下來
     if stops.contains(where: { (i: Stop) -> Bool in stopLocked(i) && i.status != .pulled }) {
-        out.append("資料裡「使用者說過不要動這幾站」列的站，不能移、換、拿掉，它在的時段和那一天也不能整個對調。使用者現在開口要動它也一樣，ops 裡不能出現它的代號，請他先到那一站把「重排時不要動它」關掉。")
+        out.append("資料裡「使用者說過不要動這幾站」列的站，不能移、換、拿掉，它在的時段和那一天也不能整個對調；用 order 時不要列它，它會留在原位。使用者現在開口要動它也一樣，ops 裡不能出現它的代號，請他先到那一站把「重排時不要動它」關掉。")
     }
     let mine: [String] = stops.filter { (i: Stop) -> Bool in i.mine == true && i.status != .pulled }
         .map { (i: Stop) -> String in "[\(i.id)]" }
@@ -2379,11 +2380,12 @@ func tripDiff(_ before: Trip, _ after: Trip, seeds: [Seed] = []) -> TripDiff {
         guard let old = before.slots.first(where: { (o: Slot) -> Bool in o.day == s.day && o.part == s.part }) else {
             continue
         }
-        if old.rest == s.rest { continue }
+        // 剛好空著的改成他要留白的，也算有改
+        if old.rest == s.rest && old.restKept == s.restKept { continue }
         let oldIds: [String] = old.items.map { (it: Stop) -> String in it.id }
         let newIds: [String] = s.items.map { (it: Stop) -> String in it.id }
         if oldIds != newIds { continue }
-        out.rests.append("第 \(s.day) 天\(PART[need: s.part])\(s.rest ? "改成留白" : "取消留白")")
+        out.rests.append("第 \(s.day) 天\(PART[need: s.part])\(s.restKept ? "改成留白" : "取消留白")")
         if restDay == nil { restDay = s.day }
     }
     out.day = out.stops.first?.day ?? restDay

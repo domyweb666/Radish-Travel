@@ -444,7 +444,7 @@ private func generateBody(
             }
             // 使用者說這一段沒空：不排，記成留白
             if busyAt(d.busy, day, part) {
-                slots.append(Slot(day: day, part: part, off: nil, rest: true, items: []))
+                slots.append(Slot(day: day, part: part, off: nil, rest: true, items: [], restSaid: false))
                 continue
             }
             nowPart = part
@@ -603,7 +603,7 @@ private func generateBody(
                 if let x = fill { items.append(x) }
             }
             if items.isEmpty { restFlag = true }
-            slots.append(Slot(day: day, part: part, off: nil, rest: restFlag, items: items))
+            slots.append(Slot(day: day, part: part, off: nil, rest: restFlag, items: items, restSaid: restFlag ? false : nil))
         }
     }
     // 放掉的記在這一趟上，之後重排才避得開

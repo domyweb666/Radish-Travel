@@ -173,7 +173,7 @@ private func serverSlots(_ t: Trip, _ stays: Set<String>, only: Int?, chat: Bool
         var o: [String: Any] = ["day": s.day, "part": s.part.rawValue, "items": items]
         // 使用者沒空、又沒有站的時段當成不能排；有站的照送，不然那幾站 AI 看不到（沒空寫在 habit 裡）
         if s.off == true || (s.items.isEmpty && partBusy(t, s.day, s.part)) { o["off"] = true }
-        if s.rest { o["rest"] = true }
+        if s.restKept { o["rest"] = true }
         out.append(o)
     }
     return out
@@ -437,8 +437,10 @@ func serverPlanInput(
     var slots: [[String: Any]] = []
     // 使用者留白的時段照樣留白（wholeRests），寫在 habit 裡
     let frame: [Slot] = wholeFrame(t)
+    // 旅途中給現在：手機收回來時（buildWholeTrip）也是這樣算，兩邊要一樣
+    let now: TripNow? = tripNow(clock)
     let restKeys: Set<String> = Set<String>(
-        wholeRests(t, frame, nil).map { (i: Int) -> String in "\(frame[i].day)\(frame[i].part.rawValue)" })
+        wholeRests(t, frame, now).map { (i: Int) -> String in "\(frame[i].day)\(frame[i].part.rawValue)" })
     for s in frame {
         let items: [[String: Any]] = s.items.prefix(SERVER_PLAN_ITEMS_MAX).map { (it: Stop) -> [String: Any] in
             return serverPlanStop(it, held: keep.contains(it.id), stay: stays.contains(it.id))
@@ -448,7 +450,7 @@ func serverPlanInput(
         if s.off == true || partBusy(t, s.day, s.part) || restKeys.contains("\(s.day)\(s.part.rawValue)") {
             o["off"] = true
         }
-        if s.rest { o["rest"] = true }
+        if s.restKept { o["rest"] = true }
         slots.append(o)
     }
 
@@ -461,7 +463,7 @@ func serverPlanInput(
         "start": t.start,
         "days": t.days,
         "people": max(1, min(99, t.people)),
-        "habit": serverHabit(settingsSummary(told, pack: false), tripHabitText(trip, st, whole: true)),
+        "habit": serverHabit(settingsSummary(told, pack: false), tripHabitText(trip, st, whole: true, now: now)),
         "slots": slots,
     ]
     if let area = wholeBaseField(trip, st) { input["base"] = serverCut(area, WHOLE_BASE_MAX) }

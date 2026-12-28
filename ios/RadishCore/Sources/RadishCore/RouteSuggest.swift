@@ -296,7 +296,7 @@ private func routeDayText(_ t: Trip, _ day: Int, _ now: TripNow?) -> String {
             items.append("[\(i.id)] \(i.n)(\(size),\(CAT[need: i.c]),\(areaOf(i))\(at)\(mine)\(locked)\(pulled))")
         }
         var line: String = items.joined(separator: "、")
-        if line.isEmpty { line = sl.rest ? "留白" : "空的" }
+        if line.isEmpty { line = sl.restKept ? "留白" : "空的" }
         if slotPast(now, day, p) { line += "；已經過了" }
         s += "  \(partName)：\(line)\n"
     }

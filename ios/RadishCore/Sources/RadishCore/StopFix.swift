@@ -100,7 +100,7 @@ func dropStop(_ d: inout AppState, _ id: String, _ choice: LearnChoice?) -> Stri
     }
     trip.slots[x.si].items.remove(at: x.ii)
     if trip.slots[x.si].items.isEmpty {
-        trip.slots[x.si].rest = true
+        trip.slots[x.si].leftEmpty()
     }
     d.trip = trip
     var settings: Settings = d.settings

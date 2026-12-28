@@ -202,6 +202,17 @@ private let ARRIVAL_USES: [(id: String, use: String)] = [
     (id: "c8", use: "搭公車、地鐵用"),
 ]
 
+/// 人已經入境了：走完了、旅途中第 2 天起、第 1 天去過一站。入境要填的、官方頁那幾條用不到了。
+/// 第 1 天還沒去過任何一站的可能還在路上，留著
+func entryOver(_ t: Trip, _ phase: Phase?) -> Bool {
+    switch phase {
+    case .done?: return true
+    case .trip(let day)?:
+        return day > 1 || dayStops(t, day).contains { (x: Found) -> Bool in x.it.status == .pulled }
+    case .plan?, nil: return false
+    }
+}
+
 /// 最後一天收行李容易忘在房間的。行動電源另外講
 private let HOME_BAG: [String] = ["c4", "c12"]
 private let POWER_BANK_ID: String = "c9"

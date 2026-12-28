@@ -322,12 +322,12 @@ struct TodayScreen: View {
         let at: ChatClock = chatClock(Phase.trip(day: day), now)
         let landing: LandingHint? = landingNow(trip, day, at)
         // 過了半夜還算前一晚：換住處那天凌晨回的是舊的那一間
-        let home: ShareStay? = homePlace(trip, day, hour < 5 ? .start : .end)
+        let home: ShareStay? = homePlaceNow(trip, day, hour: hour)
         let stopsNow: [Found] = dayStops(trip, day)
         let allDone: Bool = !stopsNow.isEmpty && stopsNow.allSatisfy { (x: Found) -> Bool in x.it.status == .pulled }
         // 過了半夜、天還沒亮，人還在外面：先講怎麼回昨晚住的那間，退房和今天的第一站排在後面
         let late: Bool = stillLastNight(day, hour: hour)
-        let bigHome: Bool = late || (!last && landing == nil && (allDone || hour >= 18 || hour < 5))
+        let bigHome: Bool = late || (!last && landing == nil && (allDone || hour >= 18 || hour < LAST_NIGHT_UNTIL))
         let ready: [ReadyItem] = arrivalReady(trip, store.s.checks, Phase.trip(day: day), hour: hour)
         // 旅途中卡片之間隔 12（規格 TodayTrip），不照外框的 24；跟標題下面那一行隔 16
         VStack(alignment: .leading, spacing: T.Space.s3) {

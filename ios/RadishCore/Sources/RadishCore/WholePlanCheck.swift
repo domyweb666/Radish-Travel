@@ -282,6 +282,8 @@ func buildWholeTrip(
                 it.id = newId("ai")
                 if stopBareName(e.stop.n) != e.stop.n { it.n = name }  // 括號裡寫了這次去做什麼
                 packOf[it.id] = p.id
+                // 換了代號就對不到資料包的休館日，之後移去別天不會提醒，先講清楚
+                it.aiTip = wholeCut("第二次去。移到別天的話，休館日 app 沒辦法幫你查，要自己看。" + (it.aiTip ?? ""), WHOLE_TIP_MAX)
             }
         }
         usedNow.insert(it.id)
@@ -396,7 +398,7 @@ func buildWholeTrip(
     var slots: [Slot] = frame
     for i in slots.indices {
         slots[i].items = grid[i]
-        if open[i] { slots[i].rest = false }
+        if open[i] { slots[i].clearRest() }
         for it in grid[i] where fresh.contains(it.id) && it.lat == nil { notes.noSpot.append(it.n) }
     }
     next.slots = slots
@@ -412,7 +414,15 @@ func buildWholeTrip(
     return .ok(next, notes)
 }
 
-/// 重排時照樣留白的格子（wholeFrame 的位置）：標了留白、裡面沒有站。
+/// 第 day 天的 part 是不是他自己說要留白、還空著的。手機的重排看這個：只認說過的，
+/// 舊檔分不出來的照以前那樣排（手機排的那一版本來就常有空著的）
+func saidRest(_ t: Trip, _ day: Int, _ part: Part) -> Bool {
+    guard let si = slotAt(t, day, part) else { return false }
+    let s: Slot = t.slots[si]
+    return s.rest && s.restSaid == true && s.items.isEmpty
+}
+
+/// 重排時照樣留白的格子（wholeFrame 的位置）：他要留白的（Slot.restKept）、裡面沒有站。剛好空著的不算，要補。
 /// 能排的全部都是留白的話等於整趟空著，就都不算，不然一站都排不進去
 func wholeRests(_ t: Trip, _ frame: [Slot], _ now: TripNow?) -> Set<Int> {
     var out: Set<Int> = []
@@ -420,7 +430,7 @@ func wholeRests(_ t: Trip, _ frame: [Slot], _ now: TripNow?) -> Set<Int> {
     for i in frame.indices {
         let s: Slot = frame[i]
         if s.off == true || slotPast(now, s.day, s.part) || partBusy(t, s.day, s.part) { continue }
-        if s.rest && s.items.isEmpty {
+        if s.restKept && s.items.isEmpty {
             out.insert(i)
         } else {
             other = true

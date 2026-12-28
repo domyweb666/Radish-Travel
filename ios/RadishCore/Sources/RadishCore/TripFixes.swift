@@ -12,6 +12,12 @@ func stillLastNight(_ day: Int, hour: Int) -> Bool {
     return day > 1 && hour < LAST_NIGHT_UNTIL
 }
 
+/// 旅途中現在要回住的地方是哪一間：凌晨還算前一晚，換住處那天是昨晚那間；其他時候是今晚那間。
+/// 今日頁和這趟頁都用這個，兩邊才不會指到不同飯店
+func homePlaceNow(_ t: Trip, _ day: Int, hour: Int) -> ShareStay? {
+    return homePlace(t, day, stillLastNight(day, hour: hour) ? .start : .end)
+}
+
 /// 還有幾天。存的是抵達當地那天：晚上飛、隔天才到的，前一天寫「明天出發」會看成還沒要走，所以寫明天到
 func daysLeftText(_ days: Int) -> String {
     return days <= 1 ? "明天到" : "還有 \(days) 天出發"

@@ -86,7 +86,7 @@ enum MeOptions {
         return (codes + [HOME_OTHER]).map { (code: String) -> MeOpt<String> in MeOpt<String>(code, homeLand(code)) }
     }
 
-    /// 現在算哪一個：沒選過照手機的地區，上面沒有的算其他地方
+    /// 現在算哪一個：沒選過照手機的地區猜（homeOfPhone），上面沒有的算其他地方
     static var home: String {
         let now: String = HomeFrom.now
         return homes.contains { (o: MeOpt<String>) -> Bool in o.v == now } ? now : HOME_OTHER

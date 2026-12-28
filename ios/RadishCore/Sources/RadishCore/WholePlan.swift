@@ -114,8 +114,8 @@ func wholeEdgeFull(_ t: Trip, _ day: Int) -> Bool {
 
 /// 這趟的條件整理成一段，接在送給 AI 的習慣後面（線上的後端會丟掉不認得的欄位，habit 本來就會送）。都沒有是空字串。
 /// whole 是排整趟那條路：跟誰去、幾歲、想要的那句已經有自己的欄位，不重複；多講步調和頭尾兩天。
-/// trip 要給原本那一份（藏過住處的沒有位置），st 是套過這趟調整的
-func tripHabitText(_ trip: Trip, _ st: Settings, whole: Bool = false) -> String {
+/// trip 要給原本那一份（藏過住處的沒有位置），st 是套過這趟調整的；now 有給（旅途中）時已經過了的時段不算在留白裡
+func tripHabitText(_ trip: Trip, _ st: Settings, whole: Bool = false, now: TripNow? = nil) -> String {
     var out: [String] = []
     var head: [String] = []
     let who: String = whoText(trip.who, oneLine(trip.kidAge ?? ""))
@@ -138,7 +138,7 @@ func tripHabitText(_ trip: Trip, _ st: Settings, whole: Bool = false) -> String 
         out.append("住在\(area)。先想清楚這是城市的哪一帶，回覆講那一帶的名字，不要講成別的帶，也不要寫座標")
     }
     if whole {
-        let rest: String = tripRestText(trip)
+        let rest: String = tripRestText(trip, now)
         if !rest.isEmpty { out.append("\(rest)他要留白，不要排站") }
         if wholeBigMax(st) == WHOLE_BIG_MAX_SLOW {
             out.append("他要輕鬆的步調：一天最多 \(WHOLE_BIG_MAX_SLOW) 個主要景點（s 是 L），其他都排小地方（S）")

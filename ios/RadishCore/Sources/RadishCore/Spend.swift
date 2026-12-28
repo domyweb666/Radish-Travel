@@ -106,8 +106,21 @@ func replanTrip(
     next.ownChecks = old.ownChecks
     // 開一趟時沒選跟誰去的照樣記著；這次換成別種排的，就是使用者選過了
     next.kindUnsaid = d.kind == old.kind ? old.kindUnsaid : nil
-    if !own { putHeld(old, &next, held) }
+    if !own {
+        putHeld(old, &next, held)
+        keepSaidRests(old, &next)
+    }
     return next
+}
+
+/// 手機整趟重排（首爾）：他自己說要留白的時段照樣空著，排進去的拿掉。那一段本來就沒有站，不會拿到留著的站
+private func keepSaidRests(_ old: Trip, _ next: inout Trip) {
+    for si in next.slots.indices where next.slots[si].off != true {
+        if !saidRest(old, next.slots[si].day, next.slots[si].part) { continue }
+        next.slots[si].items = []
+        next.slots[si].rest = true
+        next.slots[si].restSaid = true
+    }
 }
 
 /// 使用者打的金額 → 韓元整數。打錯或空的是 0

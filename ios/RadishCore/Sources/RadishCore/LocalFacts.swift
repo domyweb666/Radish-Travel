@@ -30,14 +30,14 @@ let DRIVE_LINK: String = "https://www.thb.gov.tw/cp.aspx?n=302"
 
 /* ---------- 從哪裡出發 ---------- */
 
-/// 使用者從哪裡出發，國碼。picked 是他在「平常的我」選的（AppState.home），沒選照手機的地區（app 開起來時放進 phone）。
-/// 兩個都沒放就當台灣。只有主執行緒會改
+/// 使用者從哪裡出發，國碼。picked 是他在「平常的我」選的（AppState.home），永遠優先；沒選照手機的地區猜（homeOfPhone，
+/// app 開起來時放進 phone）。兩個都沒放就當台灣。只有主執行緒會改
 enum HomeFrom {
     static var phone: String = "TW"
     static var picked: String? = nil
 
     static var now: String {
-        let code: String = picked ?? phone
+        let code: String = picked ?? homeOfPhone(phone)
         return code.isEmpty ? "TW" : code.uppercased()
     }
 
@@ -48,6 +48,13 @@ enum HomeFrom {
 
 /// 「平常的我」可以選的
 let HOME_CHOICES: [String] = ["TW", "HK", "MO", "MY", "SG"]
+/// 沒選過的時候，照手機的地區猜從哪裡出發：香港、澳門、馬來西亞、新加坡照用，其他的一律當台灣。
+/// 手機設成日本、美國的多半還是台灣人，照地區算會把入境、護照那幾條藏掉
+func homeOfPhone(_ region: String) -> String {
+    let code: String = region.uppercased()
+    return HOME_CHOICES.contains(code) ? code : "TW"
+}
+
 /// 上面沒有的那一顆
 let HOME_OTHER: String = "XX"
 
