@@ -13,8 +13,9 @@
 - 第二輪 8 種新客群＋19 條驗收：`.uiux/18-客群模擬第二輪-2026-12-29/`（0-驗收、1～8）。**總表還沒寫**。
 - 第二批規格 `.claude/tmp/persona/修卡點-第二批規格.md`、`Q3-剩下.md`。進度：
   - Q1（不掉資料、重排、改天數）寫完。Q4（後端）寫完，132 條測試過，沒部署、沒提交。
-  - Q3 前半寫完。Q3a（站名、電話、相簿）、Q3b（步驟、念出來、新功能頁）的子代理在上一個對話還沒回報，直接改同一個資料夾。
-  - **Q2 只寫好規則，畫面還沒接**，要開一個子代理接手（Q3b 也會碰 PrepScreen、TravelCardFlow，等它做完或只小塊改）：
+  - Q3 前半寫完。Q3b（步驟、念出來、新功能頁）寫完。Q3a（站名、電話、相簿）的子代理在上一個對話還沒回報，直接改同一個資料夾。
+    - 小尾巴：貼行程按「看看分得對不對」換頁時補一行 `sayAloud`（`PasteTripSheet.swift`）；`WhatsNew.swift` 等給店員看的輪椅、懷孕卡和打電話、官網接好再決定要不要寫；出版時 `project.yml` 要改 0.15.0。
+  - **Q2 只寫好規則，畫面還沒接**，要開一個子代理接手：
     1. app 啟動和還原備份時設 `HomeFrom.phone`（手機地區）、`HomeFrom.picked = s.home`。沒設一律當台灣。
     2. `MeScreen` 加「從哪裡出發」一列：`HOME_CHOICES`、`HOME_OTHER`，在 act 裡同時改 `home` 和 `HomeFrom.picked`。
     3. `AllergyCardView`：蛋奶從 `@AppStorage` 改讀寫 `settings.vegEggs`，吃素改用 `tripVeg`，加 `bodyCard` 兩張（輪椅、懷孕），外文用 `cardSpeech` 設語言。
