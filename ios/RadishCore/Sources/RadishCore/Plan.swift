@@ -1480,7 +1480,7 @@ func planText(_ t: Trip, _ withIds: Bool = false, _ fmtDate: ((Int) -> String)? 
             for i in sl.items {
                 if withIds {
                     let size: String = isBig(i) ? "主要景點" : "小地方"
-                    let pulled: String = i.status == .pulled ? ",拔起來了" : ""
+                    let pulled: String = i.status == .pulled ? ",去過了" : ""
                     let shut: String = closedTag(t, i.id)
                     items.append("[\(i.id)] \(i.n)(\(size),\(CAT[need: i.c]),\(areaOf(i))\(shut)\(pulled))")
                 } else {

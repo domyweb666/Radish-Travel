@@ -1,81 +1,44 @@
-// 拔蘿蔔的那一下。按「去過了，拔起來」之後蓋滿整個畫面：
-// 蘿蔔埋在土裡 → 左右搖三下（每下一個輕震）→ 用力拔出來放大（一個重震）→ 土屑飛出去 → 出現那一句（成功的震動）。
-// 整段大約兩秒，點一下可以提早關掉。開著「減少動態效果」時不搖不彈、字不往上滑，直接淡入拔好的樣子。
+// 收一張牌的那一下。按「去過了，收起來」之後蓋滿整個畫面：
+// 牌背浮在打開的行李箱上面 → 拿起來（輕震）→ 翻面，變成這一站的牌（中震，站名和那一句出現）→
+// 掉進箱子（重震），箱子輕輕一沉 → 成功的震動。
+// 整段大約兩秒，點一下可以提早關掉。開著「減少動態效果」時不翻不掉、字不往上滑，直接淡入牌已經在箱子裡的樣子。
+// 2026-12-28 多米選的甲案，取代拔蘿蔔；樣張 .uiux/15-改名Deckaway-2026-12-28/取代蘿蔔-樣張.png。
 // 字的順序照線框 A10（S08）：站名、那一句、最下面「點一下關掉」；前後沒有 AI 的話。
-// 底下歡呼的蘿蔔人 2026-11-25 多米定拿掉（❓48），蘿蔔只留拔起來那一下。
-// 對應 mobile/src/components/PullMoment.tsx。
 // 用法：放在 `.fullScreenCover` 裡，外面加 `.presentationBackground(Color.clear)`，出現和收掉都關掉系統的滑入動畫
 // （淡入淡出這裡自己做）。底是不透明的畫布色，淡入完就看不到後面的畫面。
 import SwiftUI
 import UIKit
 
-private let PULL_W: CGFloat = T.Size.heroRing
-private let PULL_H: CGFloat = T.Size.heroRing * 1.25
-
-/// 這一段動畫自己的節奏（秒），只在這裡用
+/// 這一段動畫自己的節奏（秒），只在這裡用。加起來跟拔蘿蔔那時一樣約 2.2 秒
 private enum PullMS {
     static let fade: Double = 0.16  // domy-ignore: 這一段動畫自己的節奏，只在這裡用
-    static let tug: Double = 0.095  // domy-ignore: 同上
-    static let settle: Double = 0.22  // domy-ignore: 同上
+    static let lift: Double = 0.16  // domy-ignore: 同上
+    static let flip: Double = 0.36  // domy-ignore: 同上
+    static let look: Double = 0.1  // domy-ignore: 同上。翻開之後停一下，看清楚是哪一張
+    static let drop: Double = 0.24  // domy-ignore: 同上
+    static let sink: Double = 0.08  // domy-ignore: 同上
+    static let settle: Double = 0.16  // domy-ignore: 同上
     static let text: Double = 0.2  // domy-ignore: 同上
-    static let hold: Double = 1.1  // domy-ignore: 同上
+    static let hold: Double = 0.7  // domy-ignore: 同上
+    static let still: Double = 1.1  // domy-ignore: 減少動態效果時停多久
     static let out: Double = 0.22  // domy-ignore: 同上
 }
 
-/// 蘿蔔放大的倍數與拔出來那一下的大小，只在這裡用
-private enum PullSize {
-    static let radish: CGFloat = 6.5  // domy-ignore: 蘿蔔放大的倍數，只在這裡用
-    static let pop: CGFloat = 1.25  // domy-ignore: 拔出來那一下的大小
-    static let rest: CGFloat = 1.06  // domy-ignore: 拔出來之後停著的大小
+/// 牌和箱子的位置，單位是箱子自己的格子（CaseFront.arrival，寬 300）。高低從箱口的上緣算，負的在上面
+private enum PullSpot {
     static let scrim: Double = 1  // domy-ignore: 底的濃度。1 是完全不透明，後面的畫面不會透出來
-    static let mark: Double = 0.4  // domy-ignore: 土丘上那幾條紋的濃度
-    static let markLine: CGFloat = 3  // domy-ignore: 土丘上那幾條紋的粗細（土丘自己的座標）
-    static let swing: Double = 9  // domy-ignore: 搖到最旁邊是幾度
-    static let springStiffness: Double = 592.2  // domy-ignore: RN 的 tension 140 換算過來
-    static let springDamping: Double = 16  // domy-ignore: RN 的 friction 5 換算過來
+    static let head: CGFloat = 264  // domy-ignore: 箱口上面留多高，牌拿到最高也不出去
+    static let rest: CGFloat = -122  // domy-ignore: 牌一開始在哪，下緣剛好在箱口上面
+    static let up: CGFloat = -140  // domy-ignore: 拿起來之後在哪
+    static let inside: CGFloat = -15  // domy-ignore: 插進箱子之後在哪，下面四成在箱口後面
+    static let insideScale: CGFloat = 0.8  // domy-ignore: 插進箱子之後的大小
+    static let sink: CGFloat = 7  // domy-ignore: 牌掉進去，箱子往下沉多少
+    static let oldX: CGFloat = 54  // domy-ignore: 先前那兩張離中間多遠
+    static let oldY: CGFloat = -21  // domy-ignore: 先前那兩張在哪
+    static let oldScale: CGFloat = 0.62  // domy-ignore: 先前那兩張多大
+    static let oldTilt: Double = 14  // domy-ignore: 先前那兩張歪幾度
+    static let bigType: CGFloat = 0.8  // domy-ignore: 輔助大字時整塊縮小，留位置給字
 }
-
-/// 埋著的時候往下沉多少、拔出來之後往上到哪
-private let BURIED: CGFloat = PULL_H * 0.28
-private let OUT: CGFloat = -PULL_H * 0.2
-/// 蘿蔔和土屑的底離舞台底多高
-private let LIFT: CGFloat = PULL_H * 0.3
-private let MOUND_H: CGFloat = PULL_H * 0.34
-
-/// 土屑：往哪邊飛、飛多高、多大
-private struct Crumb {
-    let dx: CGFloat
-    let dy: CGFloat
-    let r: CGFloat
-}
-
-private let CRUMBS: [Crumb] = [
-    Crumb(dx: -70, dy: 60, r: 7),
-    Crumb(dx: -38, dy: 92, r: 5),
-    Crumb(dx: -8, dy: 70, r: 4),
-    Crumb(dx: 30, dy: 96, r: 6),
-    Crumb(dx: 66, dy: 58, r: 5),
-    Crumb(dx: 50, dy: 30, r: 4),
-    Crumb(dx: -56, dy: 26, r: 4),
-]
-
-/// 搖的每一下：歪到哪邊（-1 到 1）、往上鬆多少
-private struct Tug {
-    let deg: Double
-    let up: CGFloat
-}
-
-private let TUGS: [Tug] = [
-    Tug(deg: -1, up: 8),
-    Tug(deg: 1, up: 16),
-    Tug(deg: -0.7, up: 26),
-    Tug(deg: 0.7, up: 38),
-    Tug(deg: 0, up: 46),
-]
-
-private let MOUND: Path = svgPath("M0,92 L0,56 C24,22 70,6 108,6 C146,6 192,22 216,56 L216,92 Z")
-private let MOUND_MARKS: Path = svgPath("M56,40 h14 M132,30 h18 M96,58 h10 M160,60 h12")
-private let MOUND_BOX: CGRect = CGRect(x: 0, y: 0, width: 216, height: 92)
 
 /// 等幾秒。等的時候畫面收掉了就回 false
 private func pullPause(_ seconds: Double) async -> Bool {
@@ -84,85 +47,56 @@ private func pullPause(_ seconds: Double) async -> Bool {
     return !Task.isCancelled
 }
 
-/// 土丘畫在蘿蔔前面，蓋住埋著的那一截
-private struct PullMound: View {
-    var body: some View {
-        Canvas { (context: inout GraphicsContext, canvasSize: CGSize) in
-            var g: GraphicsContext = context
-            g.concatenate(svgFit(MOUND_BOX, canvasSize))
-            g.fill(MOUND, with: .color(RadishColors.soil))
-            g.stroke(
-                MOUND_MARKS, with: .color(RadishColors.smallLine.opacity(PullSize.mark)),
-                style: StrokeStyle(lineWidth: PullSize.markLine, lineCap: .round)
-            )
-        }
-        .frame(width: PULL_W, height: MOUND_H)
-        .accessibilityHidden(true)
-    }
-}
-
-/// 一粒土屑飛出去的路：t 從 0 到 1。先往上拋，再掉下來，最後淡掉
-private struct CrumbFly: ViewModifier, Animatable {
-    var t: Double
-    let dx: CGFloat
-    let dy: CGFloat
+/// 正在收的那張牌。翻面的途中每一格都要重算露出哪一面，所以角度自己跟著動畫走
+private struct PullCard: View, Animatable {
+    var angle: Double
+    let card: VisitedCard
+    let lifted: Bool
 
     var animatableData: Double {
-        get { return t }
-        set { t = newValue }
+        get { return angle }
+        set { angle = newValue }
     }
 
-    /// TS 的 [0, 0.05, 0.7, 1] → [0, 1, 1, 0]
-    private var alpha: Double {
-        if t <= 0 { return 0 }
-        if t < 0.05 { return t / 0.05 }
-        if t <= 0.7 { return 1 }
-        if t >= 1 { return 0 }
-        return (1 - t) / 0.3
-    }
-
-    /// TS 的 [0, 0.45, 1] → [0, -dy, dy * 0.4]
-    private var drop: CGFloat {
-        let k: CGFloat = CGFloat(min(1, max(0, t)))
-        if k < 0.45 { return -dy * (k / 0.45) }
-        let rest: CGFloat = (k - 0.45) / 0.55
-        return -dy + (dy * 0.4 + dy) * rest
-    }
-
-    func body(content: Content) -> some View {
-        let k: CGFloat = CGFloat(min(1, max(0, t)))
-        return content
-            .opacity(alpha)
-            .offset(x: dx * k, y: drop)
+    var body: some View {
+        TarotCard(angle: angle, lifted: lifted) {
+            StopFace(card: card)
+        }
     }
 }
 
 struct PullMoment: View {
     let name: String
-    let size: StopSize
     let line: String
+    /// 這一站的牌
+    let card: VisitedCard
+    /// 箱子裡先前就有的牌，最多畫兩張
+    let earlier: [VisitedCard]
     let onDone: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
     @State private var fade: Double = 0
-    @State private var y: CGFloat = BURIED
-    @State private var tilt: Double = 0
+    @State private var angle: Double = 0
+    @State private var y: CGFloat = PullSpot.rest
     @State private var scale: CGFloat = 1
-    @State private var crumb: Double = 0
+    @State private var lifted: Bool = false
+    @State private var sink: CGFloat = 0
     @State private var text: Double = 0
     @State private var closing: Bool = false
 
-    init(name: String, size: StopSize, line: String, onDone: @escaping () -> Void) {
+    init(name: String, line: String, card: VisitedCard, earlier: [VisitedCard] = [], onDone: @escaping () -> Void) {
         self.name = name
-        self.size = size
         self.line = line
+        self.card = card
+        self.earlier = Array(earlier.prefix(2))
         self.onDone = onDone
     }
 
     var body: some View {
         ZStack {
             C.canvas
-                .opacity(fade * PullSize.scrim)
+                .opacity(fade * PullSpot.scrim)
                 .ignoresSafeArea()
             VStack(spacing: T.Space.s5) {
                 stage
@@ -189,31 +123,41 @@ struct PullMoment: View {
         }
     }
 
-    /// 蘿蔔、土丘、土屑
+    /// 先前的牌、這一站的牌、箱子的正面，由後往前疊
     private var stage: some View {
-        ZStack(alignment: .bottom) {
-            Radish(size: size, scale: PullSize.radish)
-                .scaleEffect(scale)
-                .rotationEffect(Angle.degrees(tilt * PullSize.swing))
-                .padding(.bottom, LIFT)
-                .offset(y: y)
-            PullMound()
-            ForEach(Array(CRUMBS.enumerated()), id: \.offset) { _, c in
-                Circle()
-                    .fill(RadishColors.soil)
-                    .frame(width: c.r * 2, height: c.r * 2)
-                    .padding(.bottom, LIFT)
-                    .modifier(CrumbFly(t: crumb, dx: c.dx, dy: c.dy))
+        let front: CaseFront = CaseFront.arrival
+        let wide: CGFloat = T.Size.heroRing * (typeSize.isAccessibilitySize ? PullSpot.bigType : 1)
+        let k: CGFloat = wide / front.width
+        let mid: CGFloat = wide / 2
+        let cardW: CGFloat = TarotSize.cardW * k
+        return ZStack {
+            ForEach(Array(earlier.enumerated()), id: \.offset) { (i: Int, old: VisitedCard) in
+                oldCard(old, side: i == 0 ? -1 : 1, mid: mid, k: k)
             }
+            PullCard(angle: angle, card: card, lifted: lifted)
+                .frame(width: cardW, height: cardW * TarotSize.ratio)
+                .scaleEffect(scale)
+                .position(x: mid, y: (PullSpot.head + y) * k)
+            OpenCase(look: front, width: wide)
+                .position(x: mid, y: (PullSpot.head + front.tall / 2) * k)
         }
-        .frame(width: PULL_W, height: PULL_H, alignment: .bottom)
+        .frame(width: wide, height: (PullSpot.head + front.tall) * k)
+        .offset(y: sink * k)
+    }
+
+    private func oldCard(_ old: VisitedCard, side: CGFloat, mid: CGFloat, k: CGFloat) -> some View {
+        let w: CGFloat = TarotSize.cardW * PullSpot.oldScale * k
+        return StopFace(card: old, named: false)
+            .frame(width: w, height: w * TarotSize.ratio)
+            .rotationEffect(Angle.degrees(PullSpot.oldTilt * Double(side)))
+            .position(x: mid + side * PullSpot.oldX * k, y: (PullSpot.head + PullSpot.oldY) * k)
     }
 
     /// 站名、那一句、點一下關掉。照線框 A10 的順序
     private var words: some View {
         VStack(spacing: T.Space.s2) {
             DomyText(nameGlued(name), .title2, align: .center)
-            // 「多一顆蘿蔔」不從中間斷。念的是外面整塊的原字
+            // 「多一張牌」不從中間斷。念的是外面整塊的原字
             DomyText(sentenceGlued(line), .largeTitle, align: .center)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             DomyText("點一下關掉", .footnote, tone: .secondary, align: .center)
@@ -237,10 +181,17 @@ struct PullMoment: View {
         }
     }
 
+    /// 等幾秒再演下一步。畫面收掉了、或點一下關掉了就回 false，後面的震動也不再出來
+    private func step(_ seconds: Double) async -> Bool {
+        let here: Bool = await pullPause(seconds)
+        return here && !closing
+    }
+
     private func run() async {
         if reduceMotion {
-            y = OUT
-            scale = PullSize.rest
+            angle = 180
+            y = PullSpot.inside
+            scale = PullSpot.insideScale
             withAnimation(.easeOut(duration: PullMS.fade)) {
                 fade = 1
             }
@@ -248,7 +199,7 @@ struct PullMoment: View {
                 text = 1
             }
             Haptic.notify(.success)
-            guard await pullPause(PullMS.hold + PullMS.fade) else { return }
+            guard await step(PullMS.still + PullMS.fade) else { return }
             close()
             return
         }
@@ -256,51 +207,47 @@ struct PullMoment: View {
         withAnimation(.easeOut(duration: PullMS.fade)) {
             fade = 1
         }
-        guard await pullPause(PullMS.fade) else { return }
+        guard await step(PullMS.fade) else { return }
 
-        // 搖三下：每一下往上鬆一點。震動跟著搖的節奏走：前三下輕震，第四下中震
-        for k in 0..<TUGS.count {
-            let tug: Tug = TUGS[k]
-            withAnimation(.easeInOut(duration: PullMS.tug)) {
-                tilt = tug.deg
-            }
-            withAnimation(.easeOut(duration: PullMS.tug)) {
-                y = BURIED - tug.up
-            }
-            guard await pullPause(PullMS.tug) else { return }
-            if k < 3 {
-                Haptic.impact(.light)
-            } else if k == 3 {
-                Haptic.impact(.medium)
-            }
+        // 拿起來
+        Haptic.impact(.light)
+        withAnimation(.easeOut(duration: PullMS.lift)) {
+            y = PullSpot.up
+            lifted = true
         }
+        guard await step(PullMS.lift) else { return }
 
-        // 用力拔出來
-        Haptic.impact(.heavy)
-        let spring: Animation = .interpolatingSpring(
-            mass: 1, stiffness: PullSize.springStiffness, damping: PullSize.springDamping, initialVelocity: 0)
-        withAnimation(spring) {
-            y = OUT
+        // 翻面。翻到一半這一站的圖露出來，站名和那一句跟著出現
+        withAnimation(.easeInOut(duration: PullMS.flip)) {
+            angle = 180
         }
-        let popTime: Double = PullMS.tug * 1.4
-        withAnimation(.easeOut(duration: popTime)) {
-            scale = PullSize.pop
-        }
-        withAnimation(.linear(duration: PullMS.settle * 2.4)) {
-            crumb = 1
-        }
+        guard await step(PullMS.flip / 2) else { return }
+        Haptic.impact(.medium)
         withAnimation(.easeOut(duration: PullMS.text)) {
             text = 1
         }
-        guard await pullPause(popTime) else { return }
-        withAnimation(.easeInOut(duration: PullMS.settle)) {
-            scale = PullSize.rest
+        guard await step(PullMS.flip / 2 + PullMS.look) else { return }
+
+        // 掉進箱子
+        withAnimation(.easeIn(duration: PullMS.drop)) {
+            y = PullSpot.inside
+            scale = PullSpot.insideScale
+            lifted = false
         }
-        // 拔出來之後 settle + tug 秒：成功的震動
-        guard await pullPause(PullMS.settle + PullMS.tug - popTime) else { return }
+        guard await step(PullMS.drop) else { return }
+
+        // 箱子輕輕一沉，回到原位就停，不來回彈
+        Haptic.impact(.heavy)
+        withAnimation(.easeOut(duration: PullMS.sink)) {
+            sink = PullSpot.sink
+        }
+        guard await step(PullMS.sink) else { return }
+        withAnimation(.easeOut(duration: PullMS.settle)) {
+            sink = 0
+        }
+        guard await step(PullMS.settle) else { return }
         Haptic.notify(.success)
-        // 拔出來之後 settle + hold 秒：自己關掉
-        guard await pullPause(PullMS.hold - PullMS.tug) else { return }
+        guard await step(PullMS.hold) else { return }
         close()
     }
 }

@@ -3,7 +3,7 @@ import XCTest
 /// 場景測試：一站頁（過敏告知卡、寫一句、核對過的開放與來源、要先訂、深色大字、沒有核對資料）。歸 P4。
 /// 2026-12-15 從 SceneUITests.swift 拆出來。找、捲、點在 SceneShared.swift。
 /// 下一站卡只放今日（多米 2026-12-15 決定 2）：從下一站卡點進一站（next-detail）的，都先 openTab("today")。
-/// P4 補兩條：今天的站第一屏就按得到拔起來（test60）、今天的站出狀況時修法是主鈕（test61）
+/// P4 補兩條：今天的站第一屏就按得到收起來（test60）、今天的站出狀況時修法是主鈕（test61）
 /// 2026-12-24（介面重新規劃片 7）：還沒去的站收成一屏，來源、全年的開放、訂之前要知道的
 /// 搬到第二層，要先 openStopDetail()。新版面自己的測試在 SceneStopOnePageUITests。
 /// 2026-12-25：給司機看、找路不分是不是今天都在第一屏
@@ -11,7 +11,7 @@ import XCTest
 final class SceneStopUITests: SceneUITestCase {
     /* ---------- 旅途中 ---------- */
 
-    /// 首爾今天的站：過敏告知卡、用 Naver 找路都只有首爾有。多了告知卡那一顆，拔起來照樣不用捲就按得到
+    /// 首爾今天的站：過敏告知卡、用 Naver 找路都只有首爾有。多了告知卡那一顆，收起來照樣不用捲就按得到
     func test02過敏告知卡() {
         openScene("seoul-trip")
         openTab("today")
@@ -22,8 +22,8 @@ final class SceneStopUITests: SceneUITestCase {
         XCTAssertTrue(has("stop-show", 2), "今天這站沒有給司機看")
         XCTAssertTrue(has("stop-naver", 2), "今天這站沒有用 Naver 找路")
         XCTAssertFalse(isThere("apple-route"), "首爾找路用 Naver，不該放 Apple 地圖那一顆")
-        XCTAssertTrue(placed(pull.frame), "拔起來的位置讀不到")
-        XCTAssertLessThanOrEqual(pull.frame.maxY, bottomLimit(false), "今天的站，第一屏就要按得到拔起來")
+        XCTAssertTrue(placed(pull.frame), "收起來的位置讀不到")
+        XCTAssertLessThanOrEqual(pull.frame.maxY, bottomLimit(false), "今天的站，第一屏就要按得到收起來")
         // 今天的站：過敏告知卡在最上面「今天這站」那一塊
         tapId("stop-allergy")
         see("allergy-copy")
@@ -31,7 +31,7 @@ final class SceneStopUITests: SceneUITestCase {
         shot("過敏告知卡")
     }
 
-    /// 從下一站卡點進今天的站：不用捲，第一屏就有給司機看、找路、去過了拔起來；按了先出拔蘿蔔那一下。
+    /// 從下一站卡點進今天的站：不用捲，第一屏就有給司機看、找路、去過了收起來；按了先出收牌那一下。
     /// 東京找路用 Apple 地圖，沒有韓文的過敏告知卡（場景設了過敏）；首爾的在 test02
     func test60今天的站第一屏與拔起來() {
         openScene("trip")
@@ -44,11 +44,11 @@ final class SceneStopUITests: SceneUITestCase {
         XCTAssertTrue(has("apple-route", 2), "今天這站沒有用 Apple 地圖找路")
         XCTAssertFalse(isThere("stop-naver"), "東京的站不該有用 Naver 找路")
         XCTAssertFalse(isThere("stop-allergy"), "告知卡只有韓文的，東京的站不該有")
-        XCTAssertTrue(placed(pull.frame), "拔起來的位置讀不到")
-        XCTAssertLessThanOrEqual(pull.frame.maxY, bottomLimit(false), "今天的站，第一屏就要按得到拔起來")
+        XCTAssertTrue(placed(pull.frame), "收起來的位置讀不到")
+        XCTAssertLessThanOrEqual(pull.frame.maxY, bottomLimit(false), "今天的站，第一屏就要按得到收起來")
         pull.tap()
         see("pull-moment", timeout: 8)
-        shot("今天的站-拔蘿蔔")
+        shot("今天的站-收一張牌")
     }
 
     /// 今天的站排的時段不開、手機算得出移到哪：修法那一塊在最上面、是主鈕，按了移過去，那一塊就不見

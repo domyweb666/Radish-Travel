@@ -1,5 +1,5 @@
 // 用講的改行程時，AI 要知道「現在」：還沒出發、旅途中第幾天幾點、還是已經回來了。
-// 旅途中已經過去的時段、已經拔起來的站，AI 和本機指令都不准動。
+// 旅途中已經過去的時段、已經去過的站，AI 和本機指令都不准動。
 // 這個檔是 SwiftUI 版才有的，mobile/ 沒有對應的 TS。
 import Foundation
 
@@ -69,15 +69,15 @@ func slotPastWhy(_ now: TripNow?, _ day: Int, _ part: Part) -> String? {
     return nil
 }
 
-/// 這一天有沒有不能整天搬的東西：過去的時段，或拔起來的站
+/// 這一天有沒有不能整天搬的東西：過去的時段，或去過的站
 func dayFrozen(_ t: Trip, _ now: TripNow?, _ day: Int) -> Bool {
     for p in PARTS where slotPast(now, day, p) { return true }
     return dayStops(t, day).contains { (x: Found) -> Bool in x.it.status == .pulled }
 }
 
-/// 下一站是哪一站（站的 id）：今天（now 那一天）還沒拔起來、排的時段也還沒過的第一站。
-/// 時段已經過了的站（下午打開、上午那站沒拔）不當下一站，另外在 pastStops 裡。
-/// 不在旅途中（now 是 nil）、今天沒排站、都拔完了、剩下的時段都過了是 nil。
+/// 下一站是哪一站（站的 id）：今天（now 那一天）還沒去過、排的時段也還沒過的第一站。
+/// 時段已經過了的站（下午打開、上午那站沒按）不當下一站，另外在 pastStops 裡。
+/// 不在旅途中（now 是 nil）、今天沒排站、都去過了、剩下的時段都過了是 nil。
 /// 下一站卡（Components/TripNextStop.swift）和這趟清單的「下一站」小標只照這裡挑
 func nextStopId(_ t: Trip, _ now: TripNow?) -> String? {
     guard let n = now else { return nil }
@@ -87,7 +87,7 @@ func nextStopId(_ t: Trip, _ now: TripNow?) -> String? {
     return hit?.it.id
 }
 
-/// 今天排的時段已經過了、還沒拔起來的站，照清單的順序。不在旅途中是空的。
+/// 今天排的時段已經過了、還沒去過的站，照清單的順序。不在旅途中是空的。
 /// 下一站卡把它們收成一行「上午排的 1 站還沒標去過」，不當下一站
 func pastStops(_ t: Trip, _ now: TripNow?) -> [Found] {
     guard let n = now else { return [] }
@@ -96,8 +96,8 @@ func pastStops(_ t: Trip, _ now: TripNow?) -> [Found] {
     }
 }
 
-/// 剛去過的那一站：今天排在最後面的那個已經拔起來的站，而且還沒寫一句。
-/// 寫了一句、拔了更後面的站（換成那一站）、隔天（now 換了一天）都不再是它。不在旅途中是 nil
+/// 剛去過的那一站：今天排在最後面的那個已經去過的站，而且還沒寫一句。
+/// 寫了一句、去了更後面的站（換成那一站）、隔天（now 換了一天）都不再是它。不在旅途中是 nil
 func justVisited(_ t: Trip, _ now: TripNow?) -> Found? {
     guard let n = now else { return nil }
     let last: Found? = dayStops(t, n.day).last { (x: Found) -> Bool in x.it.status == .pulled }

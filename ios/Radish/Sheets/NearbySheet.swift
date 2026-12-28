@@ -197,7 +197,7 @@ struct NearbySheet: View {
         case .next:
             return "從\(o.name)算，這趟還沒排的，照距離排"
         case .pulled:
-            return "這天的站都拔完了，從最後拔起來的\(o.name)算，這趟還沒排的，照距離排"
+            return "這天的站都去過了，從最後去的\(o.name)算，這趟還沒排的，照距離排"
         case .home:
             let head: String = dayOnRoad(trip, day) ? "這天都在路上" : "這天還沒排站"
             return "\(head)，從\(o.name)算，這趟還沒排的，照距離排"

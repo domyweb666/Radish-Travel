@@ -141,6 +141,10 @@ func kindName(_ it: Place) -> String {
 struct CatIcon: View {
     let key: IconKey
 
+    init(key: IconKey) {
+        self.key = key
+    }
+
     init(_ it: Stop) {
         self.key = iconKeyOf(c: it.c, ic: it.ic, mine: it.mine)
     }

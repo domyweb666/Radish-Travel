@@ -1,5 +1,5 @@
 // 一站（StopScreen.swift）的每一塊：最上面那一行（下面一行講資料核對到哪裡，一頁只講這一次）、
-// 今天這站（從上一站怎麼來、找路、拔起來）、建議停留／須知／預估花費（沒資料的列不畫）、過敏、去過之後的那一句、
+// 今天這站（從上一站怎麼來、找路、收起來）、建議停留／須知／預估花費（沒資料的列不畫）、過敏、去過之後的那一句、
 // （照片和在這裡花的在 StopScreenMine.swift）
 // （開放、怎麼訂、來源在 Components/StopFacts.swift）
 // 韓文名、別的找路方式，還有換一個、不去這一站兩張半頁的內容（外框在 Sheets/StopMenuSheet.swift）。
@@ -211,9 +211,9 @@ struct StopWayRow: View {
     }
 }
 
-/// 排在今天、還沒拔的站，最上面那一行下面先放這一塊：一行交通、給司機看、用 Naver 找路、去過了拔起來、記一筆；
+/// 排在今天、還沒去的站，最上面那一行下面先放這一塊：一行交通、給司機看、用 Naver 找路、去過了收起來、記一筆；
 /// 吃的站有設過敏多一顆過敏告知卡。從下一站卡點進來，第一屏就按得到。
-/// 上面有修法那一塊（今天不開、這個時段不開）時，拔起來退成次要樣子，跟下一站卡同一條規則（多米 2026-12-09 決定 1）
+/// 上面有修法那一塊（今天不開、這個時段不開）時，收起來退成次要樣子，跟下一站卡同一條規則（多米 2026-12-09 決定 1）
 struct StopTodayBlock: View {
     @Environment(AppStore.self) private var store
     let trip: Trip
@@ -242,12 +242,12 @@ struct StopTodayBlock: View {
                     .accessibilityIdentifier("stop-allergy")
             }
             DomyButton(
-                "去過了，拔起來", variant: fixed ? .secondary : .primary, fullWidth: true, haptic: false, action: onPull
+                "去過了，收起來", variant: fixed ? .secondary : .primary, fullWidth: true, haptic: false, action: onPull
             )
             .accessibilityIdentifier("stop-pull")
             // 人在這一站的時候最常記花的，不用進第二層找（2026-12-25 新手走查）。能復原。
             // 今天的站第二層不再放同一個入口（2026-12-26）
-            // 排在拔起來下面：拔起來照舊不用捲就按得到
+            // 排在收起來下面：收起來照舊不用捲就按得到
             DomyButton("記一筆", variant: .secondary, size: .compact, fullWidth: true) {
                 spend = true
             }
@@ -698,8 +698,8 @@ struct StopBriefCard: View {
 
 /// 還沒去的站第一屏的兩顆並排：換一個、移到別天。開的是跟改這一站半頁同一張（Sheets 的 .stopSwap、.move），都能復原。
 /// 換一個每個城市都有，叫不到 AI 也在（打開講原因，首爾改發牌）；住的地方沒有。
-/// 出發之後、不是今天的站，下面多一顆「去過了，拔起來」：不照順序走、忘記按、回來才補，都從這裡
-/// （排在今天的站，拔起來是「今天這站」那一塊的實心主鈕）。拔起來那一下（PullMoment）由一站頁開，這裡只叫 onPull。
+/// 出發之後、不是今天的站，下面多一顆「去過了，收起來」：不照順序走、忘記按、回來才補，都從這裡
+/// （排在今天的站，收起來是「今天這站」那一塊的實心主鈕）。收一張牌那一下（PullMoment）由一站頁開，這裡只叫 onPull。
 /// 鎖住、這站不去在右上角「改」打開的改這一站
 struct StopActionPair: View {
     @Environment(AppStore.self) private var store
@@ -740,7 +740,7 @@ struct StopActionPair: View {
             }
             if started && !today {
                 DomyButton(
-                    "去過了，拔起來", variant: .secondary, size: .compact, fullWidth: true, haptic: false,
+                    "去過了，收起來", variant: .secondary, size: .compact, fullWidth: true, haptic: false,
                     action: onPull
                 )
                 .accessibilityIdentifier("stop-pull")

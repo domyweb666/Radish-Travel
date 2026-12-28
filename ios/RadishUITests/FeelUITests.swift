@@ -1,9 +1,9 @@
 import XCTest
 
 /// 手感修正七項（2026-12-20，.uiux/08-手感修正-2026-12-20/做法與分工.md）：
-/// 換一版、AI 改到的站、行李箱、有站不開、今日的小路、這趟的回顧、世界地圖的蘿蔔。
+/// 換一版、AI 改到的站、行李箱、有站不開、今日的小路、這趟的回顧、世界地圖的行李箱。
 /// 這裡看的是演完之後的結果和下一步按不按得到。動畫順不順、震動對不對要真機看。
-/// 規則（標哪幾站、放進幾件、回顧的數字、蘿蔔分幾級）在 RadishCore 的單元測試。
+/// 規則（標哪幾站、放進幾件、回顧的數字、行李箱分幾級）在 RadishCore 的單元測試。
 final class FeelUITests: SceneUITestCase {
     private let bigDark: [String] = [
         "-uitest-dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
@@ -205,10 +205,10 @@ final class FeelUITests: SceneUITestCase {
         XCTAssertTrue(byId("harvest-counts").exists, "沒有數字")
         XCTAssertTrue(byId("harvest-longest").exists, "寫過一句，要有寫最多字的那一站")
         shot("回顧-演完")
-        // 點一顆：升起那一站補一句的半頁
+        // 點一張牌：升起那一站補一句的半頁
         byId("harvest-stop-0").tap()
         pause()
-        shot("回顧-點一顆看那一站")
+        shot("回顧-點一張看那一站")
     }
 
     /// 回顧開著時按提示條的復原：回顧收掉，那一趟回來

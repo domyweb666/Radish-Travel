@@ -22,7 +22,8 @@ final class SceneTodayUITests: SceneUITestCase {
         pause()
         tapId("next-pull")
         see("pull-moment", timeout: 8)
-        shot("拔蘿蔔")
+        shot("到站-翻牌")
+        shot("到站-收進行李箱")
     }
 
     func test36下一站卡的時段不開() {
@@ -68,7 +69,7 @@ final class SceneTodayUITests: SceneUITestCase {
 
     /* ---------- 今日（2026-12-15 補的） ---------- */
 
-    /// 旅途中打開今日，不捲：預設字級時「去過了，拔起來」整顆在分頁列上面。
+    /// 旅途中打開今日，不捲：預設字級時「去過了，收起來」整顆在分頁列上面。
     /// 東京、首爾各看一次：首爾那張卡多一行須知，比東京高
     func test50今日第一屏拔得到() {
         for (scene, city) in [("trip", "東京"), ("seoul-trip", "首爾")] {
@@ -81,14 +82,14 @@ final class SceneTodayUITests: SceneUITestCase {
             pause()
             shot("旅途中的今日-\(city)")
             let box: CGRect = pull.frame
-            XCTAssertTrue(placed(box), "\(city)的今日，讀不到拔起來那一顆的位置")
+            XCTAssertTrue(placed(box), "\(city)的今日，讀不到收起來那一顆的位置")
             guard let top = tabBarTop() else {
                 XCTFail("沒看到分頁列")
                 return
             }
             XCTAssertLessThanOrEqual(
-                box.maxY, top, "預設字級下，\(city)的今日不捲就要看得到整顆拔起來。按鈕下緣 \(box.maxY)，分頁列上緣 \(top)")
-            XCTAssertTrue(pull.isHittable, "\(city)的今日，拔起來那一顆點不到")
+                box.maxY, top, "預設字級下，\(city)的今日不捲就要看得到整顆收起來。按鈕下緣 \(box.maxY)，分頁列上緣 \(top)")
+            XCTAssertTrue(pull.isHittable, "\(city)的今日，收起來那一顆點不到")
         }
     }
 
@@ -111,7 +112,7 @@ final class SceneTodayUITests: SceneUITestCase {
         shot("行李箱-提醒的開關")
     }
 
-    /// 下午打開，上午那站沒拔：它不當下一站，收成一行；展開後按「去過了」有拔蘿蔔那一下
+    /// 下午打開，上午那站沒按：它不當下一站，收成一行；展開後按「去過了」有收牌那一下
     func test51下午打開上午那站沒拔() {
         openScene("trip", ["-uitest-hour", "15"])
         openTab("today")

@@ -175,7 +175,7 @@ func nearbyAskOrigin(_ t: Trip, _ day: Int, _ o: NearbyOrigin, _ ideas: [SwapIde
     switch o.from {
     case .next, .pulled:
         if !o.known { return "「\(o.name)」沒有位置資料，找到的算不出多遠" }
-        let head: String = o.from == .pulled ? "這天的站都拔完了，從最後拔起來的" : "從"
+        let head: String = o.from == .pulled ? "這天的站都去過了，從最後去的" : "從"
         return "\(head)\(o.name)算，\(reach)"
     case .home:
         // 一個能放東西的時段都沒有

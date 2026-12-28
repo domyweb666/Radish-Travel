@@ -54,7 +54,7 @@ final class SceneStopOnePageUITests: SceneUITestCase {
                 "stop-book", "stop-checked", "stop-book-open", "stop-book-time", "stop-open", "stop-stay", "stop-leg",
                 "stop-show", "stop-naver", "stop-swap", "stop-move", "stop-detail", "stop-menu-open",
             ], "要先訂的站第一屏")
-        // 鎖住、這站不去搬到右上角；來源、花的、照片搬到第二層；還沒出發沒有拔起來；不是今天的站沒有卡上的記一筆
+        // 鎖住、這站不去搬到右上角；來源、花的、照片搬到第二層；還沒出發沒有收起來；不是今天的站沒有卡上的記一筆
         mustLack(
             [
                 "stop-lock", "stop-remove", "stop-open-year", "stop-book-opened", "stop-book-more",
@@ -221,7 +221,7 @@ final class SceneStopOnePageUITests: SceneUITestCase {
         XCTAssertTrue(fits, "不用先訂的站，第一屏要不用捲就看到最下面那一列：下緣在 \(moreBottom)")
     }
 
-    /// 排在今天的站：「今天這站」那一塊在第一屏（交通、找路、拔起來、記一筆），交通、找路和拔起來都只出現一次；第二層不再放找路和記一筆。
+    /// 排在今天的站：「今天這站」那一塊在第一屏（交通、找路、收起來、記一筆），交通、找路和收起來都只出現一次；第二層不再放找路和記一筆。
     /// 東京、首爾各走一次：找路東京是 Apple 地圖、首爾是 Naver
     func test75今天的站() {
         let cities: [(scene: String, name: String, route: String)] = [
@@ -239,7 +239,7 @@ final class SceneStopOnePageUITests: SceneUITestCase {
                 ["stop-pull", "stop-show", city.route, "stop-today-spend", "stop-move", "stop-detail", "stop-menu-open"],
                 "\(city.name)今天的站第一屏")
             XCTAssertEqual(idQuery("stop-leg").count, 1, "\(city.name)今天的站，交通只在「今天這站」那一塊寫一次")
-            XCTAssertEqual(idQuery("stop-pull").count, 1, "\(city.name)今天的站，拔起來只有一顆")
+            XCTAssertEqual(idQuery("stop-pull").count, 1, "\(city.name)今天的站，收起來只有一顆")
             XCTAssertEqual(idQuery("stop-show").count, 1, "\(city.name)今天的站，給司機看只有一顆")
             XCTAssertEqual(idQuery(city.route).count, 1, "\(city.name)今天的站，找路只有一顆")
             let detail: String = byId("stop-detail").label

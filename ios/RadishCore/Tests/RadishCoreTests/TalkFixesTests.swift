@@ -157,7 +157,7 @@ final class TalkFixesTests: XCTestCase {
         let x: Found = try XCTUnwrap(dayStops(t, 3).first)
         let out: BrainOut = localBrain("不要\(bare(x.it.n))", t)
         XCTAssertTrue(out.ops.isEmpty)
-        XCTAssertTrue(out.reply.contains("拔起來了"), out.reply)
+        XCTAssertTrue(out.reply.contains("去過了"), out.reply)
         let none: BrainOut = localBrain("第 3 天輕鬆一點", emptyDay(trip(), 3))
         XCTAssertTrue(none.ops.isEmpty)
         XCTAssertTrue(none.reply.contains("沒有還能拿掉的站"), none.reply)
@@ -221,7 +221,7 @@ final class TalkFixesTests: XCTestCase {
         d.trip = emptyDay(trip(), 3)
         XCTAssertEqual(phoneAnswer("下一站去哪", d, 3, nil, now), "今天沒有排站。")
         d.trip = eachStop(trip()) { (s: inout Stop) -> Void in s.status = .pulled }
-        XCTAssertEqual(phoneAnswer("下一站去哪", d, 3, nil, now), "今天排的都拔完了。")
+        XCTAssertEqual(phoneAnswer("下一站去哪", d, 3, nil, now), "今天排的都去過了。")
     }
 
     /* ---------- 5 重排由手機做 ---------- */

@@ -40,7 +40,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.domyweb.radish
         PRODUCT_NAME: Radish
-        # 模組名字不能叫 Radish：畫面裡有一個叫 Radish 的 View（蘿蔔），同名會擋到限定名
+        # 模組名字不能叫 Radish：以前有一個叫 Radish 的 View，同名會擋到限定名
         PRODUCT_MODULE_NAME: RadishTravel
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

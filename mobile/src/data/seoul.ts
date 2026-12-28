@@ -785,12 +785,12 @@ export const PART: Record<Part, string> = {
 };
 
 export const PULL_LINES = [
-  "拔起來了。",
-  "這顆是你的了。",
-  "收進籃子。",
-  "今天有收成。",
-  "好大一顆。",
-  "少一個坑，多一顆蘿蔔。"
+  "收起來了。",
+  "這張是你的了。",
+  "收進行李箱。",
+  "今天又多一張牌。",
+  "這張好漂亮。",
+  "行李箱又多一張牌。"
 ] as const;
 
 export const STAY: Record<'cheap' | 'mid' | 'nice', { name: string; perNight: number }> = {

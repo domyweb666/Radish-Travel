@@ -4,7 +4,7 @@ import Foundation
 
 /// 這一站現在是哪一種
 enum PathMark: Equatable, Sendable {
-    /// 拔起來了
+    /// 去過了
     case been
     /// 下一站（nextStopId 挑的那一站）
     case next

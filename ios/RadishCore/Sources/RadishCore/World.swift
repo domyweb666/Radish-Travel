@@ -1,7 +1,7 @@
-// 去過的地方：照國家、城市分組列每一趟，地圖上一個城市一顆蘿蔔。
+// 去過的地方：照國家、城市分組列每一趟，地圖上一個城市一只小行李箱。
 // 設計稿 QC-0013 C 組「去過 2」（地圖一張卡在上，下面照國家、城市分組）。2026-12-11 多米：先照預想的做。
 // 城市的名字、座標在 City.swift：有資料的列在 CITY，其他城市跟著行程存。
-// 算「去過」的：收起來的旅行（去過的旅行），加上現在這趟已經拔起來的站。
+// 算「去過」的：收起來的旅行（去過的旅行），加上現在這趟已經去過的站。
 import Foundation
 
 /// 去過的一趟。basketId 是收起來的那一趟；現在這趟是 nil。
@@ -83,7 +83,7 @@ func worldLine(_ list: [WorldCountry]) -> String {
     return "去過 \(list.count) 個國家、\(cities) 個城市，共 \(trips) 趟"
 }
 
-/// 地圖上那顆蘿蔔多大：去過 1 趟、2 趟、3 趟以上。只看去過幾趟，不看隔多久，所以放著不會變小。
+/// 地圖上那只行李箱多大：去過 1 趟、2 趟、3 趟以上。只看去過幾趟，不看隔多久，所以放著不會變小。
 /// 到 3 趟就是最大，再去也不會更大
 enum WorldRadishSize: Hashable, Sendable {
     case small
@@ -96,7 +96,7 @@ func worldRadishSize(_ trips: Int) -> WorldRadishSize {
     return trips == 2 ? .medium : .small
 }
 
-/// 地圖上那顆蘿蔔給 VoiceOver 念的。例：首爾，去過 2 趟
+/// 地圖上那只行李箱給 VoiceOver 念的。例：首爾，去過 2 趟
 func worldCityLine(_ c: WorldCity) -> String {
     return "\(c.info.name)，去過 \(c.trips.count) 趟"
 }

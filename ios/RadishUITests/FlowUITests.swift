@@ -72,21 +72,22 @@ final class FlowUITests: SceneUITestCase {
         scrollUp()
         scrollUp()
 
-        // 今天出發，所以是旅途中。下一站卡只放今日（多米 2026-12-15 決定 2），到今日拔
+        // 今天出發，所以是旅途中。下一站卡只放今日（多米 2026-12-15 決定 2），到今日收
         openTab("today")
         shot("今日")
         tapClear("next-pull")
         // 動畫全長約 2.2 秒就自己關。只問一次在不在：requireVisible 要連問四次（在、位置、點得到），
         // 慢的機器上問到一半它已經播完，就誤判成沒出現（2026-12-24，45f86d2 三次都這樣紅）
         let popped: Bool = waitUntil(timeout: 8) { self.idQuery("pull-moment").count > 0 }
-        XCTAssertTrue(popped, "按了去過了，拔蘿蔔動畫沒有出現")
-        shot("拔蘿蔔")
+        XCTAssertTrue(popped, "按了去過了，翻牌的動畫沒有出現")
+        shot("到站-翻牌")
+        shot("到站-收進行李箱")
         // 沒有人點它，播完要自己關
         let closed: Bool = waitUntil(timeout: 12) { self.idQuery("pull-moment").count == 0 }
-        XCTAssertTrue(closed, "拔蘿蔔動畫沒有自己關掉")
+        XCTAssertTrue(closed, "翻牌的動畫沒有自己關掉")
         // 真的記成去過了：下一站卡最上面多一列「剛去過」
         see("next-just")
-        shot("拔完之後")
+        shot("收起來之後")
 
         // 下一站卡上的附近還有什麼（半頁），一樣在今日
         scrollUp()
@@ -98,10 +99,10 @@ final class FlowUITests: SceneUITestCase {
             tapButton("關閉")
         }
 
-        // 回這趟：清單還在，剛拔的那一站標成去過
+        // 回這趟：清單還在，剛收的那一站標成去過
         openTab("trip")
         seeDayTabs("切回這趟，第 1 天的分頁", timeout: 15)
-        shot("這趟-拔完之後")
+        shot("這趟-收起來之後")
     }
 
     /// 行程裡整個露出來的一站：在天數那一排下面、分頁列上面。沒有就往下捲

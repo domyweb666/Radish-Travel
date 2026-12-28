@@ -29,7 +29,7 @@ let SEOUL_CITY: CityInfo = CityInfo(
 /// 沒有座標，查地點不限範圍；代號不是空的，cityHasPack 才會回沒有資料
 let NO_CITY: CityInfo = CityInfo(key: "none", name: "", country: "", lat: 0, lng: 0)
 
-/// 有整理好資料的城市。座標是市中心，地圖上那個城市的蘿蔔放這裡
+/// 有整理好資料的城市。座標是市中心，地圖上那個城市的行李箱放這裡
 let CITY: [String: CityInfo] = ["seoul": SEOUL_CITY]
 
 /// 沒有資料的城市要直說的那一句

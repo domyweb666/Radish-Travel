@@ -570,7 +570,7 @@ struct StopBookCard: View {
     let shut: StopShut?
     /// 這站排的那天，YYYY-MM-DD
     let visit: String
-    /// 打開訂票頁那顆可以用實心主鈕。上面已經有主鈕（今天這站的拔起來、出狀況的修法）就給 false，一頁只留一顆
+    /// 打開訂票頁那顆可以用實心主鈕。上面已經有主鈕（今天這站的收起來、出狀況的修法）就給 false，一頁只留一顆
     var primary: Bool = true
 
     var body: some View {

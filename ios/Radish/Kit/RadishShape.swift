@@ -1,6 +1,5 @@
-// 蘿蔔。它是角色，顏色用 Theme.swift 的角色色。
-// 現在是占位的向量圖，之後換成黏土插圖。照 mobile/src/components/Radish.tsx 搬。
-// 這個檔另外放了 svgPath：把 SVG 的 path 字串變成 SwiftUI 的 Path，蘿蔔人和地點種類圖示也用它。
+// svgPath：把 SVG 的 path 字串變成 SwiftUI 的 Path。牌面、行李箱、地點種類圖示都用它。
+// 檔名是舊的：原本畫蘿蔔的那個 View 2026-12-28 換成行李箱和牌（Components/CaseArt.swift）之後拿掉了。
 import SwiftUI
 
 // MARK: - SVG path 字串 → Path
@@ -357,63 +356,4 @@ func svgFit(_ box: CGRect, _ size: CGSize) -> CGAffineTransform {
     let dx: CGFloat = (size.width - box.width * k) / 2 - box.minX * k
     let dy: CGFloat = (size.height - box.height * k) / 2 - box.minY * k
     return CGAffineTransform(a: k, b: 0, c: 0, d: k, tx: dx, ty: dy)
-}
-
-// MARK: - 蘿蔔
-
-private let RADISH_LEAF: Path = svgPath("M12 12C9 9 6 6 5 2c4 1 6 4 7 8 1-4 3-7 7-8-1 4-4 7-7 10z")
-private let RADISH_BODY_L: Path = svgPath("M6 14c0-3 3-4 6-4s6 1 6 4c0 8-3 18-6 18S6 22 6 14z")
-private let RADISH_BODY_S: Path = svgPath("M7 15c0-2 2-3 5-3s5 1 5 3c0 6-3 16-5 16S7 21 7 15z")
-private let RADISH_MARKS_L: Path = svgPath("M9 17h3M13 22h2")
-private let RADISH_MARKS_S: Path = svgPath("M9.5 18h3M12 23h2.5")
-private let RADISH_BOX: CGRect = CGRect(x: 0, y: 0, width: 24, height: 34)
-
-/// 大站是白蘿蔔、比較大；小站是橘蘿蔔、比較小
-struct Radish: View {
-    let size: StopSize
-    let scale: CGFloat
-    let faded: Bool
-
-    init(size: StopSize, scale: CGFloat = 1, faded: Bool = false) {
-        self.size = size
-        self.scale = scale
-        self.faded = faded
-    }
-
-    /// TS 的 DIM
-    private var dim: CGSize {
-        switch size {
-        case .L: return CGSize(width: 26, height: 37)
-        case .S: return CGSize(width: 20, height: 28)
-        }
-    }
-
-    var body: some View {
-        let isBig: Bool = size == .L
-        return Canvas { (context: inout GraphicsContext, canvasSize: CGSize) in
-            var g: GraphicsContext = context
-            g.concatenate(svgFit(RADISH_BOX, canvasSize))
-            g.fill(RADISH_LEAF, with: .color(RadishColors.leaf))
-            if isBig {
-                g.fill(RADISH_BODY_L, with: .color(RadishColors.big))
-                g.stroke(
-                    RADISH_BODY_L, with: .color(RadishColors.bigLine),
-                    style: StrokeStyle(lineWidth: 1.2, lineCap: .butt, lineJoin: .miter, miterLimit: 4)
-                )
-                g.stroke(
-                    RADISH_MARKS_L, with: .color(RadishColors.bigLine),
-                    style: StrokeStyle(lineWidth: 1, lineCap: .round)
-                )
-            } else {
-                g.fill(RADISH_BODY_S, with: .color(RadishColors.small))
-                g.stroke(
-                    RADISH_MARKS_S, with: .color(RadishColors.smallLine),
-                    style: StrokeStyle(lineWidth: 1, lineCap: .round)
-                )
-            }
-        }
-        .frame(width: dim.width * scale, height: dim.height * scale)
-        .opacity(faded ? T.Motion.pressedOpacity : 1)
-        .accessibilityHidden(true)
-    }
 }

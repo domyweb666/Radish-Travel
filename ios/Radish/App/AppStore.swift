@@ -365,7 +365,7 @@ final class AppStore {
             marks = nextMarks(marks, before: prev.trip, after: draft.trip, source: marking, joined: joined)
         }
         // 資料變了要看得出哪裡動了：列表增減、數字換值都用同一條曲線
-        // animated 傳 false 的情況：同一下還要開全螢幕的東西（拔蘿蔔），兩個動畫撞在一起那張會開不出來
+        // animated 傳 false 的情況：同一下還要開全螢幕的東西（收一張牌那一下），兩個動畫撞在一起那張會開不出來
         if animated {
             withAnimation(Motion.change) {
                 s = draft

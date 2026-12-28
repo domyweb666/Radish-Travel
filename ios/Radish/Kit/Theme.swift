@@ -68,14 +68,12 @@ enum C {
     static let shadow = DomyTokens.Neutral.shadow
 }
 
-/// 角色色：蘿蔔本身。它是內容，不是介面，淺深色都用同一組。
+/// 內容色：不是介面，淺深色都用同一組。橘和綠現在只有蘿蔔人（RadishBuddy，畫面上沒有放）在用。
 enum RadishColors {
-    static let small = Color(domyLight: 0xFF9A3D, domyDark: 0xFF9A3D)  // 小站的橘蘿蔔
+    static let small = Color(domyLight: 0xFF9A3D, domyDark: 0xFF9A3D)  // 蘿蔔人的頭套
     static let smallLine = Color(domyLight: 0xD9741C, domyDark: 0xD9741C)
-    static let big = Color(domyLight: 0xFAFAF5, domyDark: 0xFAFAF5)  // 大站的白蘿蔔
-    static let bigLine = Color(domyLight: 0xCFCFC4, domyDark: 0xCFCFC4)
+    static let big = Color(domyLight: 0xFAFAF5, domyDark: 0xFAFAF5)  // 牌和行李箱外圈的白
     static let leaf = Color(domyLight: 0x4F9D5B, domyDark: 0x4F9D5B)  // 葉子
-    static let soil = Color(domyLight: 0xC9A27A, domyDark: 0xC9A27A)  // 土
 }
 
 /// 蘿蔔人：戴蘿蔔頭套的火柴人。頭套沿用上面的橘蘿蔔和葉子。

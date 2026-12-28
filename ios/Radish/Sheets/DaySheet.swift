@@ -190,7 +190,7 @@ struct DaySheet: View {
         store.act(undoable: true) { (d: inout AppState) -> String? in
             guard var trip = d.trip else { return nil }
             if dayFrozen(trip, at, which) {
-                return "第 \(which) 天有已經過了的時段或拔起來的站，上午和下午不能對調"
+                return "第 \(which) 天有已經過了的時段或去過的站，上午和下午不能對調"
             }
             let before: Trip = trip
             let err: String? = swapParts(&trip, which, .am, .pm)

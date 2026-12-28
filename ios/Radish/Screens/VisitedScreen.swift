@@ -133,9 +133,18 @@ private struct VisitedRow: View {
     }
 }
 
+/// 去過的這一站用哪張場景圖。那一趟還留著就照那一趟的站配，跟這趟的清單同一張；
+/// 舊檔沒有留整趟，只看站名（kr 可能是地址，不能拿來配）
+func visitedScene(_ it: BasketItem, _ trip: Trip?) -> String? {
+    if let trip, let id = it.id, let x = findItem(trip, id) {
+        return stopScene(x.it, trip)
+    }
+    return scenePick(id: it.id, names: [it.n], cat: it.c, city: trip?.cityNow)
+}
+
 /* ---------- 收起來的那一趟：補一句、加照片 ---------- */
 
-/// 收起來的那一趟正在補哪一站（在那一趟清單裡是第幾個）。這趟的回顧點一顆蘿蔔也用這一份
+/// 收起來的那一趟正在補哪一站（在那一趟清單裡是第幾個）。這趟的回顧點一張牌也用這一份
 struct BasketEdit: Identifiable {
     let index: Int
     var id: Int { index }
@@ -282,7 +291,7 @@ struct VisitedScreen: View {
             if v.items.isEmpty {
                 DomyEmptyState(
                     icon: IconPaths.tabTrips, title: "這趟還沒有去過的地方",
-                    message: "旅途中每去過一站，按「去過了，拔起來」，它就會出現在這裡。")
+                    message: "旅途中每去過一站，按「去過了，收起來」，它就會出現在這裡。")
             } else {
                 shareBlock(v)
                 harvestButton(v)
@@ -476,22 +485,12 @@ struct VisitedScreen: View {
             } else {
                 DomySection {
                     ForEach(rows, id: \.i) { (row: (i: Int, it: BasketItem)) in
-                        VisitedRow(it: row.it, scene: sceneFor(v, row.it), onTap: tapOf(v, row.i, row.it))
+                        VisitedRow(it: row.it, scene: visitedScene(row.it, v.basketId == nil ? store.s.trip : v.kept), onTap: tapOf(v, row.i, row.it))
                             .accessibilityIdentifier("album-item-\(row.i)")
                     }
                 }
             }
         }
-    }
-
-    /// 這一站用哪張場景圖。那一趟還留著就照那一趟的站配，跟這趟的清單同一張；
-    /// 舊檔沒有留整趟，只看站名（kr 可能是地址，不能拿來配）
-    private func sceneFor(_ v: VisitedTrip, _ it: BasketItem) -> String? {
-        let trip: Trip? = v.basketId == nil ? store.s.trip : v.kept
-        if let trip, let id = it.id, let x = findItem(trip, id) {
-            return stopScene(x.it, trip)
-        }
-        return scenePick(id: it.id, names: [it.n], cat: it.c, city: trip?.cityNow)
     }
 
     private func emptyDay(_ v: VisitedTrip) -> String {

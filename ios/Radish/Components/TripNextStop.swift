@@ -1,7 +1,7 @@
 // 旅途中的「下一站」卡：只放在今日分頁（多米 2026-12-15 決定 2；這趟分頁改成清單那一列掛小標「下一站」）。
 // 2026-12-15 從 Screens/TripScreenParts.swift 搬過來。挑哪一站問 Now.swift 的 nextStopId：照現在幾點挑，時段已經過了的站不當下一站，
 // 收成卡下面一行「上午排的 1 站還沒標去過」，點了才展開。卡最上面多一列剛去過的那一站；
-// 今天開放、要先訂那兩行有上限（快關了或有最後入場才寫開放；還沒標訂好才寫要先訂），拔起來才留在第一屏。
+// 今天開放、要先訂那兩行有上限（快關了或有最後入場才寫開放；還沒標訂好才寫要先訂），收起來才留在第一屏。
 // 對應 mobile/src/screens/TripScreen.tsx 裡的 NextStop。
 // 2026-12-24 介面重新規劃片 8（畫面規格的 TodayTrip）：右上角的「這站不去」換成「⋯」，開改這一站半頁（Sheets/StopMenuSheet.swift），
 // 這張卡自己不再開不去的半頁；站名放大；卡下面「之後」那一列寫訂好了沒，再下面並排「記一筆」「附近還有什麼」。
@@ -9,12 +9,13 @@
 // 2026-12-26（多米定）：右上角沒有字的「⋯」換成「改」，跟這趟站列右邊那顆一樣。
 import SwiftUI
 
-/// 剛拔起來的那一站
+/// 剛收起來的那一站
 private struct PulledStop: Identifiable {
     let id: UUID = UUID()
     let name: String
-    let size: StopSize
     let line: String
+    let card: VisitedCard
+    let earlier: [VisitedCard]
 }
 
 /// 記一筆要記在哪一站
@@ -32,10 +33,10 @@ private func sourceWord(_ s: FactStatus) -> String {
 }
 
 /// 旅途中的下一站卡（線框 A2，改版研究 2026-11-28 第 4 項）。右上角的「改」開改這一站，這站不去、換一個、移動都在那一張裡；
-/// 字放到輔助大小、沒有修法時，拔起來提到站名下面（2026-12-22）。
-/// 點站名進一站；再來是今天開放、要先訂（都是有才畫）、須知（帶核對狀態，沒有不畫）、交通、給司機看和找路兩顆，最下面是拔起來。
+/// 字放到輔助大小、沒有修法時，收起來提到站名下面（2026-12-22）。
+/// 點站名進一站；再來是今天開放、要先訂（都是有才畫）、須知（帶核對狀態，沒有不畫）、交通、給司機看和找路兩顆，最下面是收起來。
 /// 那天或那個時段不開、手機又算得出移到哪裡時，找路下面多一塊淡紅區（共用的 FixBlock）：狀況、修法為什麼可行、移過去那一顆當主鈕，
-/// 拔起來退成次要（多米 2026-12-09 決定 1）。卡外面是時段已過還沒標去過的站、之後那一站和附近還有什麼
+/// 收起來退成次要（多米 2026-12-09 決定 1）。卡外面是時段已過還沒標去過的站、之後那一站和附近還有什麼
 struct TripNextStop: View {
     let trip: Trip
     let day: Int
@@ -46,7 +47,7 @@ struct TripNextStop: View {
     @Environment(Sheets.self) private var sheets
     @Environment(Nav.self) private var nav
     @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
-    // 剛拔起來的那一站。有值的時候整個畫面是拔蘿蔔的那一下
+    // 剛收起來的那一站。有值的時候整個畫面是收一張牌的那一下
     @State private var pulled: PulledStop? = nil
     /// 給司機看的那一站。有值的時候是全螢幕的韓文名稱
     @State private var driver: Stop? = nil
@@ -85,7 +86,7 @@ struct TripNextStop: View {
         let next: Found? = at.map { (i: Int) -> Found in all[i] }
         let past: [Found] = pastStops(trip, now)
         let just: Found? = justVisited(trip, now)
-        // 卡外面「之後」那一列：下一站後面第一個還沒拔的
+        // 卡外面「之後」那一列：下一站後面第一個還沒去的
         let after: Found? = at.flatMap { (i: Int) -> Found? in
             all[(i + 1)...].first { (x: Found) -> Bool in x.it.status == .kept }
         }
@@ -104,7 +105,7 @@ struct TripNextStop: View {
                     DomyText("今天都在路上", .title2)
                     DomyText("抵達前、離開後的時段不排東西。", .body, tone: .secondary)
                 } else if all.isEmpty {
-                    // 一站都沒排，沒有東西可以拔，不能說都拔完了
+                    // 一站都沒排，沒有東西可以收，不能說都去過了
                     DomyText("今天沒有排站", .title2)
                     DomyText("時間是你的。想找地方，看看下面「附近還有什麼」。", .body, tone: .secondary)
                 } else if !past.isEmpty {
@@ -147,14 +148,14 @@ struct TripNextStop: View {
                 .tint(C.accent)
         }
         .fullScreenCover(item: $pulled) { (p: PulledStop) in
-            PullMoment(name: p.name, size: p.size, line: p.line) {
+            PullMoment(name: p.name, line: p.line, card: p.card, earlier: p.earlier) {
                 setPulled(nil)
             }
             .presentationBackground(Color.clear)
         }
     }
 
-    /// 拔蘿蔔那一下自己淡入淡出，所以開和關都不要系統的滑入動畫
+    /// 收一張牌那一下自己淡入淡出，所以開和關都不要系統的滑入動畫
     private func setPulled(_ next: PulledStop?) {
         var quiet: Transaction = Transaction()
         quiet.disablesAnimations = true
@@ -181,7 +182,7 @@ struct TripNextStop: View {
             .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -T.Space.s2)
             .accessibilityIdentifier("next-more")
         }
-        // 字放到輔助大小時，開放、須知、交通、找路加起來超過一屏，「去過了，拔起來」要捲才看得到。
+        // 字放到輔助大小時，開放、須知、交通、找路加起來超過一屏，「去過了，收起來」要捲才看得到。
         // 這時候把它提到站名下面，其他照原本的順序排在後面（多米 2026-12-22）。有修法的時候不提：移過去那一顆才是主鈕
         let pullFirst: Bool = typeSize.isAccessibilitySize && fix == nil
         titleButton(it)
@@ -218,7 +219,7 @@ struct TripNextStop: View {
     }
 
     private func pullButton(_ it: Stop, primary: Bool) -> some View {
-        return DomyButton("去過了，拔起來", variant: primary ? .primary : .secondary, fullWidth: true, haptic: false) {
+        return DomyButton("去過了，收起來", variant: primary ? .primary : .secondary, fullWidth: true, haptic: false) {
             pull(it)
         }
         .accessibilityIdentifier("next-pull")
@@ -368,7 +369,7 @@ struct TripNextStop: View {
     }
 
     /// 剛去過的那一站（justVisited，Now.swift），放在卡最上面：點了進那一站寫一句、加照片。
-    /// 寫了、拔了下一站、隔天就不出現
+    /// 寫了、收了下一站、隔天就不出現
     private func justRow(_ x: Found) -> some View {
         Button {
             nav.push(.stop(id: x.it.id))
@@ -575,13 +576,14 @@ struct TripNextStop: View {
         let id: String = it.id
         let name: String = it.n
         let line: String = PULL_LINES.randomElement() ?? ""
-        setPulled(PulledStop(name: name, size: it.s, line: line))
+        setPulled(
+            PulledStop(name: name, line: line, card: VisitedCard(it, trip), earlier: cardsInCase(trip, except: id)))
         store.act(undoable: true, animated: false) { (d: inout AppState) -> String? in
             if var trip = d.trip, let x = findItem(trip, id) {
                 trip.slots[x.si].items[x.ii].status = .pulled
                 d.trip = trip
             }
-            return "「\(name)」拔起來了。"
+            return "「\(name)」收起來了。"
         }
     }
 

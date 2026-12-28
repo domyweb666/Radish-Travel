@@ -1,6 +1,6 @@
 // 今日分頁、旅途中：今天的站排成一條彎的小路，放在下一站卡（TripNextStop.swift）下面。手感修正第 5 項（2026-12-20）。
-// 去過的畫拔起來的蘿蔔，下一站畫土裡冒葉子，還沒到的畫小土堆；旁邊是站名，點了進那一站。
-// 圖只用畫的：標題和念給 VoiceOver 的字都講平常的話，不寫小路、土堆（詞彙表：蘿蔔的比喻只留拔起來那一下）。
+// 去過的是翻開的牌（這一站的圖），下一站是牌背，還沒到的是小一點的牌背；旁邊是站名，點了進那一站。
+// 圖只用畫的：標題和念給 VoiceOver 的字都講平常的話，不寫小路、牌背。
 // 不寫第幾站、共幾站，也不寫時間和怎麼去，那些在下一站卡。
 // 時段過了、還沒標去過的站不畫在這裡：上面的下一站卡已經有一行「上午排的 1 站還沒標去過」，點開就能標，不會以為站不見了。
 // 哪一站畫成哪一種的規則在 RadishCore 的 TodaySteps.swift。
@@ -80,11 +80,14 @@ struct TodayPath: View {
     private func picture(_ step: PathStep) -> some View {
         switch step.mark {
         case .been:
-            Radish(size: step.stop.s)
+            StopFace(card: VisitedCard(step.stop, trip), named: false)
+                .frame(width: T.Size.touch / TarotSize.ratio, height: T.Size.touch)
         case .next:
-            PathMound(size: step.stop.s, leaf: true)
+            TarotBack()
+                .frame(width: T.Size.touch / TarotSize.ratio, height: T.Size.touch)
         case .ahead:
-            PathMound(size: step.stop.s, leaf: false)
+            TarotBack()
+                .frame(width: T.Space.s8 / TarotSize.ratio, height: T.Space.s8)
         }
     }
 
@@ -134,53 +137,5 @@ struct TodayPath: View {
         }
         path.addLine(to: CGPoint(x: last.x, y: height))
         return path
-    }
-}
-
-// MARK: - 土堆
-
-// 葉子和 RadishShape.swift 的蘿蔔同一片，往右下移到土堆頂上
-private let PATH_LEAF: Path = svgPath("M18 14c-3-3-6-6-7-10 4 1 6 4 7 8 1-4 3-7 7-8-1 4-4 7-7 10z")
-private let PATH_TOP: Path = svgPath("M11.5 21c0-5 3-7.5 6.5-7.5s6.5 2.5 6.5 7.5z")
-private let PATH_SOIL: Path = svgPath("M3 27C5 20 10 16 18 16s13 4 15 11c0 2-30 2-30 0z")
-private let PATH_SOIL_MARKS: Path = svgPath("M11 22.5h3M20 20.5h3.5M22 25h3")
-private let PATH_BOX: CGRect = CGRect(x: 0, y: 0, width: 36, height: 30)
-/// 沒有葉子時只框土堆那一截，土堆才會跟站名一樣高，不會偏下面
-private let PATH_BOX_BARE: CGRect = CGRect(x: 0, y: 11, width: 36, height: 22)
-
-/// 小站的土堆是大站的幾倍寬，跟蘿蔔大站小站的寬度比（20：26）差不多
-private let PATH_SMALL: CGFloat = 0.8
-/// 土堆上那幾條紋的濃度，跟拔蘿蔔那一下的土丘一樣
-private let PATH_MARK_OPACITY: Double = 0.4
-
-/// 還在土裡的一站。leaf 是下一站：冒出葉子和一點蘿蔔頭，大站白的、小站橘的
-private struct PathMound: View {
-    let size: StopSize
-    let leaf: Bool
-
-    var body: some View {
-        let isBig: Bool = size == .L
-        let box: CGRect = leaf ? PATH_BOX : PATH_BOX_BARE
-        let wide: CGFloat = isBig ? T.Size.touch : T.Size.touch * PATH_SMALL
-        let tall: CGFloat = wide * box.height / box.width
-        return Canvas { (context: inout GraphicsContext, canvasSize: CGSize) in
-            var g: GraphicsContext = context
-            g.concatenate(svgFit(box, canvasSize))
-            if leaf {
-                g.fill(PATH_LEAF, with: .color(RadishColors.leaf))
-                g.fill(PATH_TOP, with: .color(isBig ? RadishColors.big : RadishColors.small))
-                g.stroke(
-                    PATH_TOP, with: .color(isBig ? RadishColors.bigLine : RadishColors.smallLine),
-                    style: StrokeStyle(lineWidth: T.Size.hairline)
-                )
-            }
-            g.fill(PATH_SOIL, with: .color(RadishColors.soil))
-            g.stroke(
-                PATH_SOIL_MARKS, with: .color(RadishColors.smallLine.opacity(PATH_MARK_OPACITY)),
-                style: StrokeStyle(lineWidth: T.Size.hairline, lineCap: .round)
-            )
-        }
-        .frame(width: wide, height: tall)
-        .accessibilityHidden(true)
     }
 }

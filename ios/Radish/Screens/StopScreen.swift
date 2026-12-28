@@ -1,7 +1,7 @@
 // 一站（S06，線框 .uiux/03-線框/線框/A5-Stop）：推進頁。
 // 2026-12-24（介面重新規劃片 7，.uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 Stop）：還沒去的站收成一屏，五塊：
 // 標題（名字、當地名稱、第幾天哪個時段哪一帶）→ 要先訂的卡（有才有；排在今天的站，這個位置先放「今天這站」：
-// 怎麼來、給司機看、找路、去過了拔起來、記一筆）→ 三列（開放、建議停留、怎麼去）→ 不是今天的站，給司機看和找路接在這裡
+// 怎麼來、給司機看、找路、去過了收起來、記一筆）→ 三列（開放、建議停留、怎麼去）→ 不是今天的站，給司機看和找路接在這裡
 // （2026-12-25 新手走查：原本收在第二層，臨時想先去的人找不到）→ 兩顆並排（換一個、移到別天）
 // → 一列推進第二層（Screens/StopMoreScreen.swift：記一筆（今天的站上面已經有，不放）、照片、來源、你貼的連結、小提醒、其他地圖、全年的開放、訂之前要知道的）。
 // 出狀況的修法（FixBlock）留在標題下面。
@@ -73,7 +73,7 @@ private struct StopGone: View {
 
 /// 不在這趟裡的地方（首爾資料包 PLACES 裡的）：建議停留、須知、預估花費、韓文名、給司機看、Naver，
 /// 跟這趟裡的站一樣，開放／怎麼訂／來源排在要按的後面。
-/// 不給移時段、換一個、不想去、拔起來；要排進來在附近還有什麼那張半頁按
+/// 不給移時段、換一個、不想去、收起來；要排進來在附近還有什麼那張半頁按
 private struct StopPreview: View {
     @Environment(AppStore.self) private var store
     @Environment(Sheets.self) private var sheets
@@ -174,12 +174,13 @@ private struct StopPreview: View {
     }
 }
 
-/// 剛拔起來的那一站。有值的時候整個畫面是拔蘿蔔的那一下（跟下一站卡同一個做法）
+/// 剛收起來的那一站。有值的時候整個畫面是收一張牌的那一下（跟下一站卡同一個做法）
 private struct StopPulled: Identifiable {
     let id: UUID = UUID()
     let name: String
-    let size: StopSize
     let line: String
+    let card: VisitedCard
+    let earlier: [VisitedCard]
 }
 
 /// 找得到這一站時的整頁
@@ -194,7 +195,7 @@ private struct StopPage: View {
     /// 過敏告知卡（半頁）。這一頁自己開的半頁只剩這一張
     @State private var allergy: Bool = false
     @State private var driver: Bool = false
-    /// 剛拔起來的那一站。有值的時候整個畫面是拔蘿蔔的那一下
+    /// 剛收起來的那一站。有值的時候整個畫面是收一張牌的那一下
     @State private var pulled: StopPulled? = nil
 
     private var it: Stop { found.it }
@@ -261,7 +262,7 @@ private struct StopPage: View {
         addDays(trip.start, found.s.day - 1)
     }
 
-    /// 這站排在今天（旅途中）。只有今天的站，拔起來是實心主鈕（多米 2026-12-09 決定 2 甲）
+    /// 這站排在今天（旅途中）。只有今天的站，收起來是實心主鈕（多米 2026-12-09 決定 2 甲）
     private var today: Bool {
         guard case .trip(let now)? = store.phase else { return false }
         return found.s.day == now
@@ -287,9 +288,9 @@ private struct StopPage: View {
             fixed: plan != nil, booking: stopHasBookCard(it, shut)
         )
         .padding(.top, -T.Space.s4)
-        // 拔蘿蔔那一下掛在這一行上：這一行去沒去過都在，拔起來的同時下面換成去過的排法也不會跟著不見
+        // 收一張牌那一下掛在這一行上：這一行去沒去過都在，收起來的同時下面換成去過的排法也不會跟著不見
         .fullScreenCover(item: $pulled) { (p: StopPulled) in
-            PullMoment(name: p.name, size: p.size, line: p.line) {
+            PullMoment(name: p.name, line: p.line, card: p.card, earlier: p.earlier) {
                 setPulled(nil)
             }
             .presentationBackground(Color.clear)
@@ -325,7 +326,7 @@ private struct StopPage: View {
     }
 
     /// 還沒去：收成一屏，每塊隔 12（外框是每塊隔 24，所以自己包一欄）。
-    /// 出狀況的修法最先；排在今天的接著放「今天這站」（交通、找路、拔起來，第一屏就按得到）；
+    /// 出狀況的修法最先；排在今天的接著放「今天這站」（交通、找路、收起來，第一屏就按得到）；
     /// 再來要先訂的卡、三列、找路兩顆（不是今天的站）、兩顆並排、推進第二層的那一列。
     /// 須知、照片、花的、來源、其他地圖都在第二層
     private func keptContent(_ fix: StopFix?) -> some View {
@@ -349,7 +350,7 @@ private struct StopPage: View {
                     }
                 }
             }
-            // 一頁只留一顆實心主鈕：上面有拔起來、修法的時候，打開訂票頁退成次要樣子
+            // 一頁只留一顆實心主鈕：上面有收起來、修法的時候，打開訂票頁退成次要樣子
             StopBookCard(it: it, shut: shut, visit: visit, primary: !todayBlock && fix == nil)
             StopBriefCard(trip: trip, found: found, shut: shut, visit: visit, cautioned: caution != nil, withWay: !todayBlock)
             // 不是今天的站也會臨時想先去：給司機看、找路接在「怎麼去」下面，不用進第二層找。
@@ -391,7 +392,7 @@ private struct StopPage: View {
         .accessibilityIdentifier("stop-menu-open")
     }
 
-    /// 拔蘿蔔那一下自己淡入淡出，所以開和關都不要系統的滑入動畫
+    /// 收一張牌那一下自己淡入淡出，所以開和關都不要系統的滑入動畫
     private func setPulled(_ next: StopPulled?) {
         var quiet: Transaction = Transaction()
         quiet.disablesAnimations = true
@@ -400,19 +401,20 @@ private struct StopPage: View {
         }
     }
 
-    /// 去過了，拔起來：先開拔蘿蔔那一下，再改狀態（跟下一站卡同一個做法）。能復原
+    /// 去過了，收起來：先演收一張牌那一下，再改狀態（跟下一站卡同一個做法）。能復原
     private func pull() {
         let stopId: String = id
         let name: String = it.n
         let line: String = PULL_LINES.randomElement() ?? ""
-        setPulled(StopPulled(name: name, size: it.s, line: line))
-        // 同一下還開著全螢幕的拔蘿蔔，資料不帶動畫，兩個才不會撞在一起
+        setPulled(
+            StopPulled(name: name, line: line, card: VisitedCard(it, trip), earlier: cardsInCase(trip, except: stopId)))
+        // 同一下還開著全螢幕的收牌動畫，資料不帶動畫，兩個才不會撞在一起
         store.act(undoable: true, animated: false) { (d: inout AppState) -> String? in
             guard var trip = d.trip else { return nil }
             guard let x = findItem(trip, stopId) else { return nil }
             trip.slots[x.si].items[x.ii].status = .pulled
             d.trip = trip
-            return "「\(name)」拔起來了。"
+            return "「\(name)」收起來了。"
         }
     }
 

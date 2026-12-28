@@ -25,7 +25,7 @@ struct TodayReadyCard: View {
         .accessibilityIdentifier("today-ready")
     }
 
-    /// 字放到輔助大小時只列名稱，接成一段。一樣一列會把下一站卡和「去過了，拔起來」擠出第一屏（2026-12-22 多米選的）。
+    /// 字放到輔助大小時只列名稱，接成一段。一樣一列會把下一站卡和「去過了，收起來」擠出第一屏（2026-12-22 多米選的）。
     /// 用在哪裡不顯示，旁白照念
     private var brief: some View {
         let names: [String] = items.map { (x: ReadyItem) -> String in x.name }

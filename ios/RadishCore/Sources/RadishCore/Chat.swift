@@ -757,7 +757,7 @@ private func chatSlotPulled(_ t: Trip, _ day: Int, _ part: Part) -> Bool {
 /// 這一站能不能動。能動回 nil
 private func chatStopFrozen(_ t: Trip, _ id: Any?, _ now: TripNow?) -> String? {
     guard let id = id as? String, let x = findItem(t, id) else { return nil }
-    if x.it.status == .pulled { return "「\(x.it.n)」已經拔起來了，不動它" }
+    if x.it.status == .pulled { return "「\(x.it.n)」已經去過了，不動它" }
     if slotPast(now, x.s.day, x.s.part) { return "「\(x.it.n)」在已經過了的時段，不動它" }
     if stopLocked(x.it) { return chatLockedWhy(x.it) }
     return nil
@@ -786,7 +786,7 @@ private func chatFrozen(_ t: Trip, _ o: [String: Any], _ now: TripNow?) -> Strin
         for raw in [o["a"], o["b"]] {
             guard let part = chatPart(raw) else { continue }
             if slotPast(now, day, part) || chatSlotPulled(t, day, part) {
-                return "第 \(day) 天\(PART[need: part])已經過了或有拔起來的站，不能對調"
+                return "第 \(day) 天\(PART[need: part])已經過了或有去過的站，不能對調"
             }
             if let why = chatSlotLocked(t, day, part) { return why }
         }
@@ -796,7 +796,7 @@ private func chatFrozen(_ t: Trip, _ o: [String: Any], _ now: TripNow?) -> Strin
         for raw in [o["a"], o["b"]] {
             guard let day = chatWhole(chatNum(raw)) else { continue }
             if dayFrozen(t, now, day) {
-                return "第 \(day) 天有已經過了的時段或拔起來的站，不能整天對調"
+                return "第 \(day) 天有已經過了的時段或去過的站，不能整天對調"
             }
             for part in PARTS {
                 if let why = chatSlotLocked(t, day, part) { return why }
@@ -1207,9 +1207,9 @@ private func chatTripRules(_ trip: Trip, _ t: Trip, _ st: Settings, _ clock: Cha
         out.append("每一天後面是日期和星期幾。括號裡有寫休館日的（例如「週二休」「第 2 天不開」），照寫的對星期幾，不要排在不開的那天；使用者堅持就照做，在 reply 講那天休館。沒寫的，說去之前查。")
     }
     if tripNow(clock) != nil {
-        out.append("標「已經過了」的時段、標「拔起來了」的站不能動，也不能把東西排進已經過了的時段。")
+        out.append("標「已經過了」的時段、標「去過了」的站不能動，也不能把東西排進已經過了的時段。")
         out.append("使用者說累了、下雨、晚了、多出時間，只調今天還沒過的時段，除非他講的是別天。")
-        out.append("他說「下一站」，指今天還沒拔起來的第一站。")
+        out.append("他說「下一站」，指今天還沒去過的第一站。")
         out.append("旅途中不要整趟重排。")
     } else {
         // 一次 6 站跟 PlaceVetRules 一次查地圖的上限一樣，多的會整批變成未核對
@@ -2083,12 +2083,12 @@ private func phoneCount(_ t: Trip, _ base: Settings, _ day: Int, _ left: Bool, _
 private func phoneNext(_ t: Trip, _ base: Settings, _ now: TripNow?) -> String {
     guard let n = now else { return "現在不是旅途中。出發之後再問，手機會照那天排的告訴你下一站。" }
     let stops: [Found] = dayStops(t, n.day)
-    // 一站都沒排（留白、全部不去），沒有東西可以拔，不能說都拔完了
+    // 一站都沒排（留白、全部不去），沒有東西可以收，不能說都去過了
     if stops.isEmpty { return "今天沒有排站。" }
     // 下一站跟今日那張卡同一個挑法（Now.swift 的 nextStopId）：時段已經過了的不算
     guard let id = nextStopId(t, n), let i = stops.firstIndex(where: { (x: Found) -> Bool in x.it.id == id }) else {
         let late: Int = stops.filter { (x: Found) -> Bool in x.it.status == .kept }.count
-        if late == 0 { return "今天排的都拔完了。" }
+        if late == 0 { return "今天排的都去過了。" }
         return "今天接下來沒有排站了。前面的時段還有 \(late) 站沒標去過。"
     }
     let x: Found = stops[i]
@@ -2165,8 +2165,8 @@ private func phoneVisited(_ t: Trip) -> String {
     let pulled: [String] = allItems(t).filter { (x: Found) -> Bool in x.it.status == .pulled }.map {
         (x: Found) -> String in "「\(talkBare(x.it.n))」"
     }
-    if pulled.isEmpty { return "這趟還沒有拔起來的站。" }
-    return "這趟拔起來的有 \(pulled.count) 個：\(pulled.joined(separator: "、"))。有去過但沒按到的，點那一站可以補。"
+    if pulled.isEmpty { return "這趟還沒有去過的站。" }
+    return "這趟去過的有 \(pulled.count) 個：\(pulled.joined(separator: "、"))。有去過但沒按「去過了」的，點那一站可以補。"
 }
 
 private func phoneSeeds(_ seeds: [Seed]) -> String {

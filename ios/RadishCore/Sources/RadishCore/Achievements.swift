@@ -44,10 +44,10 @@ func milestones(_ s: AppState) -> [Milestone] {
     let world: [WorldCountry] = worldOf(s)
     let cities: Int = world.reduce(0) { (n: Int, c: WorldCountry) -> Int in n + c.cities.count }
 
-    // 名字講白話，比喻只留「拔起來」那一下（詞彙表）。「問 AI 20 句」2026-12-15 拿掉：那是在催人多問
+    // 名字講白話，比喻只留「收進行李箱」那一下（詞彙表）。「問 AI 20 句」2026-12-15 拿掉：那是在催人多問
     var list: [Milestone] = [
         Milestone(id: "plan-1", title: "排好第一趟", detail: "排出一趟行程", have: plannedCount(s), goal: 1),
-        Milestone(id: "pull-1", title: "去過第一站", detail: "旅途中去過一站，把它拔起來", have: pulled, goal: 1),
+        Milestone(id: "pull-1", title: "去過第一站", detail: "旅途中去過一站，把它收進行李箱", have: pulled, goal: 1),
         Milestone(id: "pull-30", title: "去過 30 站", detail: "去過的站加起來 30 站", have: pulled, goal: 30),
         Milestone(id: "say-10", title: "寫了 10 句", detail: "10 站寫了那一句", have: said, goal: 10),
         Milestone(id: "photo-1", title: "第一張照片", detail: "在一站加一張照片", have: photos, goal: 1),

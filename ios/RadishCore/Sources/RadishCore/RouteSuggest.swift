@@ -287,7 +287,7 @@ private func routeDayText(_ t: Trip, _ day: Int, _ now: TripNow?) -> String {
         var items: [String] = []
         for i in sl.items {
             let size: String = isBig(i) ? "主要景點" : "小地方"
-            let pulled: String = i.status == .pulled ? ",拔起來了" : ""
+            let pulled: String = i.status == .pulled ? ",去過了" : ""
             let mine: String = i.mine == true ? ",自己加的" : ""
             let locked: String = stopLocked(i) ? ",不要動" : ""
             var at: String = ",位置不明"
@@ -344,7 +344,7 @@ func routePrompt(_ trip: Trip, _ base: Settings, _ day: Int, _ clock: ChatClock?
 這次只做一件事：在第 \(day) 天裡調換時段，讓這天路上花的時間少一點。規則：
 - 只准動第 \(day) 天。只能用兩種動作：把這天的一站移到這天別的時段（move，day 一定是 \(day)），或把這天兩個時段整個對調（swapParts，day 一定是 \(day)）。
 - 不准加站、拿站、換成別的地方、整天對調、改留白、改這趟的調整，也不准動別天。
-- 標「在路上」的時段不能排東西。標「已經過了」的時段、標「拔起來了」「不要動」的站不能動，那個時段也不能跟別的時段對調。也不能把東西移進已經過了的時段。
+- 標「在路上」的時段不能排東西。標「已經過了」的時段、標「去過了」「不要動」的站不能動，那個時段也不能跟別的時段對調。也不能把東西移進已經過了的時段。
 - 主要景點不要移到晚上（多半關了），夜生活類的留在晚上。
 - 分鐘數是 app 照直線距離加三成估的，你也只能估。你不知道即時交通、營業時間，不要講成確定的事。
 - 真的會比較省才提。這天的順序已經算順、或你不確定，ops 給空陣列，reply 說這天已經算順。

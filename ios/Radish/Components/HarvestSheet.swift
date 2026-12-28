@@ -1,118 +1,163 @@
 // 這趟的回顧（2026-12-20 手感修正第 6 項）。回來後那張卡按「收起來，開新的一趟」，或去過的那一趟按「看這趟的回顧」升起來：
-// 蘿蔔一顆顆落進籃子，同一頁就是去過幾站、寫了幾句、幾張照片，和寫最多字的那一站。
-// 籃子和蘿蔔只用畫的，字照平常的話寫（詞彙表：蘿蔔的比喻只留拔起來那一下）。
+// 去過的站的牌一張張插進打開的行李箱，同一頁就是去過幾站、寫了幾句、幾張照片，和寫最多字的那一站。
+// 箱子和牌只用畫的（Components/CaseArt.swift），字照平常的話寫。2026-12-28 從一籃蘿蔔換成這個。
 // 掛在外殼的半頁（App/Sheets.swift 的 .harvest）：收起來之後這趟沒有了、那張卡會整個不見，掛在卡上會跟著關掉。
-// 這趟在打開之前就收好了，演到一半關掉 app 也不會掉。數什麼、排幾排的規則在 RadishCore/Harvest.swift；
+// 這趟在打開之前就收好了，演到一半關掉 app 也不會掉。數什麼、最多畫幾張的規則在 RadishCore/Harvest.swift；
 // 那個檔跟這個編在同一個模組，檔名不能一樣，所以這個叫 HarvestSheet。
 import SwiftUI
 
-/// 這張畫自己的尺寸，只在這裡用
+/// 這張畫自己的尺寸，只在這裡用。單位是箱子自己的格子（CaseFront.recap，寬 412），高低從箱口的上緣算
 private enum HarvestSize {
-    static let big: CGFloat = 1.4  // domy-ignore: 格子 44 點不變，蘿蔔畫大到上下排碰得到，才像堆在籃子裡，不是浮著
-    static let small: CGFloat = 1.7  // domy-ignore: 小的本來就矮，要再大一點才碰得到，還是比大的矮
+    static let span: CGFloat = 452  // domy-ignore: 整張畫多寬，最旁邊那兩張會斜出箱子外面
+    static let head: CGFloat = 124  // domy-ignore: 箱口上面留多高
+    static let empty: CGFloat = 12  // domy-ignore: 一張牌都沒有時，箱口上面留多高
+    static let few: Int = 3  // domy-ignore: 這麼多張以內，牌畫大一點
+    static let bigCard: CGFloat = 0.75  // domy-ignore: 三張以內的牌多大
+    static let card: CGFloat = 0.62  // domy-ignore: 四張以上的牌多大
+    static let gap: CGFloat = 90  // domy-ignore: 兩張牌的中心最多離多遠
+    static let reach: CGFloat = 152  // domy-ignore: 最旁邊那張的中心離正中間多遠
+    static let lean: Double = 20  // domy-ignore: 最旁邊那張歪幾度
+    static let seat: CGFloat = -30  // domy-ignore: 正中間那張的中心在哪
+    static let sag: CGFloat = 0.19  // domy-ignore: 越旁邊越低，才像一把扇子
+    static let tapTop: CGFloat = -104  // domy-ignore: 點得到的範圍從哪開始
+    static let tapBottom: CGFloat = 24  // domy-ignore: 到哪為止，剛好蓋過箱口
+    static let widest: CGFloat = 340  // domy-ignore: 大螢幕上最寬畫到多寬
     static let drop: CGFloat = 120  // domy-ignore: 從多高落下來
-    static let basket: CGFloat = 52  // domy-ignore: 籃子多高
-    static let inside: CGFloat = 20  // domy-ignore: 最下面那排有多少在籃子裡
-    static let weave: Double = 0.4  // domy-ignore: 籃子編紋的濃度，跟拔蘿蔔的土丘一樣
-    static let weaveLine: CGFloat = 2  // domy-ignore: 編紋的粗細
-    static let weaveDash: [CGFloat] = [12, 8]  // domy-ignore: 編紋一段多長、空多少
-    static let tilts: [Double] = [-8, 5, -3, 9, -6, 3, 7]  // domy-ignore: 每顆歪幾度，看起來是堆進去的
 }
 
-/// 等半頁升上來再開始落，不然前幾顆在看不到的地方就落完了
+/// 等半頁升上來再開始落，不然前幾張在看不到的地方就落完了
 private let harvestBeat: Double = 0.3  // 等半頁升上來的時間，不是動畫
 
-/* ---------- 籃子和蘿蔔 ---------- */
+/* ---------- 箱子和牌 ---------- */
 
-/// 籃子的正面，畫在最下面那排蘿蔔前面
-private struct HarvestBasket: View {
-    var body: some View {
-        UnevenRoundedRectangle(
-            topLeadingRadius: T.Radius.sm, bottomLeadingRadius: T.Radius.xxl,
-            bottomTrailingRadius: T.Radius.xxl, topTrailingRadius: T.Radius.sm, style: .continuous
-        )
-        .fill(RadishColors.soil)
-        .overlay {
-            Canvas { (context: inout GraphicsContext, size: CGSize) in
-                let style: StrokeStyle = StrokeStyle(
-                    lineWidth: HarvestSize.weaveLine, lineCap: .round, dash: HarvestSize.weaveDash)
-                let side: CGFloat = T.Space.s5
-                for k in 1...3 {
-                    let y: CGFloat = size.height * CGFloat(k) / 4
-                    // 中間那排錯開，才像編的
-                    let from: CGFloat = k == 2 ? side + T.Space.s2 : side
-                    var line: Path = Path()
-                    line.move(to: CGPoint(x: from, y: y))
-                    line.addLine(to: CGPoint(x: size.width - side, y: y))
-                    context.stroke(
-                        line, with: .color(RadishColors.smallLine.opacity(HarvestSize.weave)), style: style)
-                }
-            }
-        }
-        .frame(height: HarvestSize.basket)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+/// 一張牌插在哪、歪幾度。x 從正中間算，y 從箱口的上緣算
+private struct HarvestSpot {
+    let x: CGFloat
+    let y: CGFloat
+    let turn: Double
+
+    /// 露出來的那一截的正中間。牌斜著，上半截會往外偏
+    var top: CGFloat {
+        return x + CGFloat(sin(turn * Double.pi / 180)) * 36
     }
 }
 
-/// 一籃蘿蔔。每顆是一顆按鈕，點擊範圍 44 點
-private struct HarvestHeap: View {
-    let items: [BasketItem]
-    /// 落下來了沒。一開始就是 true 的話直接是堆好的樣子
+/// n 張牌排成一把扇子，先去的在左邊
+private func harvestSpots(_ n: Int) -> [HarvestSpot] {
+    guard n > 0 else { return [] }
+    let gap: CGFloat = n > 1 ? min(HarvestSize.gap, HarvestSize.reach * 2 / CGFloat(n - 1)) : 0
+    return (0..<n).map { (i: Int) -> HarvestSpot in
+        let x: CGFloat = (CGFloat(i) - CGFloat(n - 1) / 2) * gap
+        return HarvestSpot(
+            x: x, y: HarvestSize.seat + abs(x) * HarvestSize.sag,
+            turn: Double(x / HarvestSize.reach) * HarvestSize.lean)
+    }
+}
+
+/// 點牌的那一塊看不見，按著的時候告訴外面，讓那張牌往上抽一點
+private struct HarvestPress: ButtonStyle {
+    let onPress: (Bool) -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .onChange(of: configuration.isPressed) { (_: Bool, pressed: Bool) in
+                onPress(pressed)
+            }
+    }
+}
+
+/// 打開的行李箱，這趟去過的站的牌插在裡面。每張露出來的那一塊是一顆按鈕，彼此不重疊
+private struct HarvestCase: View {
+    /// 要畫的那幾張，已經照上限切好
+    let cards: [VisitedCard]
+    /// 落下來了沒。一開始就是 true 的話直接是插好的樣子
     let fallen: Bool
     let still: Bool
     let onTap: (Int) -> Void
+    /// 正按著哪一張
+    @State private var held: Int? = nil
 
-    private var rows: [[Int]] {
-        return harvestRows(items.count)
+    private var head: CGFloat {
+        return cards.isEmpty ? HarvestSize.empty : HarvestSize.head
     }
 
-    private var width: CGFloat {
-        return T.Size.touch * CGFloat(harvestColumns(items.count)) + T.Space.s4 * 2
+    private var cardScale: CGFloat {
+        return cards.count <= HarvestSize.few ? HarvestSize.bigCard : HarvestSize.card
     }
 
     var body: some View {
-        // 最下面那排先放，畫面上是由上往下，所以倒過來
-        let lines: [[Int]] = Array(rows.reversed())
-        ZStack(alignment: .bottom) {
-            VStack(spacing: 0) {
-                ForEach(lines, id: \.self) { (row: [Int]) in
-                    HStack(spacing: 0) {
-                        ForEach(row, id: \.self) { (i: Int) in
-                            radish(i)
-                        }
-                    }
+        let tall: CGFloat = head + CaseFront.recap.tall
+        Color.clear
+            .aspectRatio(HarvestSize.span / tall, contentMode: .fit)
+            .overlay {
+                GeometryReader { (geo: GeometryProxy) in
+                    fan(geo.size.width / HarvestSize.span)
                 }
             }
-            .padding(.bottom, HarvestSize.basket - HarvestSize.inside)
-            HarvestBasket()
-                .frame(width: width)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .contain)
+            .frame(maxWidth: HarvestSize.widest)
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .contain)
     }
 
-    private func radish(_ i: Int) -> some View {
-        let it: BasketItem = items[i]
-        let tilt: Double = HarvestSize.tilts[i % HarvestSize.tilts.count]
-        let wait: Double = harvestDelay(i, items.count, Motion.fallSpread)
+    private func fan(_ k: CGFloat) -> some View {
+        let spots: [HarvestSpot] = harvestSpots(cards.count)
+        let front: CaseFront = CaseFront.recap
+        return ZStack {
+            ForEach(0..<spots.count, id: \.self) { (i: Int) in
+                face(i, spots[i], k)
+            }
+            OpenCase(look: front, width: front.width * k)
+                .position(x: HarvestSize.span / 2 * k, y: (head + front.tall / 2) * k)
+            ForEach(0..<spots.count, id: \.self) { (i: Int) in
+                touch(i, spots, k)
+            }
+        }
+    }
+
+    private func face(_ i: Int, _ spot: HarvestSpot, _ k: CGFloat) -> some View {
+        let w: CGFloat = TarotSize.cardW * cardScale * k
+        let wait: Double = harvestDelay(i, cards.count, Motion.fallSpread)
+        return StopFace(card: cards[i], named: false)
+            .frame(width: w, height: w * TarotSize.ratio)
+            .rotationEffect(Angle.degrees(spot.turn))
+            .offset(y: held == i ? -T.Space.s2 : 0)
+            .animation(still ? nil : Motion.press, value: held)
+            .position(x: (HarvestSize.span / 2 + spot.x) * k, y: (head + spot.y) * k)
+            .offset(y: fallen ? 0 : -HarvestSize.drop)
+            .opacity(fallen ? 1 : 0)
+            .animation(still ? nil : Motion.fall.delay(wait), value: fallen)
+    }
+
+    /// 從這張的左邊到下一張的左邊，最後一張到它自己的右邊
+    private func touch(_ i: Int, _ spots: [HarvestSpot], _ k: CGFloat) -> some View {
+        let half: CGFloat = TarotSize.cardW * cardScale / 2
+        let left: CGFloat = spots[i].top - half
+        let right: CGFloat = i + 1 < spots.count ? spots[i + 1].top - half : spots[i].top + half
+        let high: CGFloat = HarvestSize.tapBottom - HarvestSize.tapTop
+        let midX: CGFloat = HarvestSize.span / 2 + (left + right) / 2
+        let midY: CGFloat = head + HarvestSize.tapTop + high / 2
         return Button {
             onTap(i)
         } label: {
-            Radish(size: it.s, scale: it.s == .L ? HarvestSize.big : HarvestSize.small)
-                .rotationEffect(Angle.degrees(tilt))
-                .frame(width: T.Size.touch, height: T.Size.touch)
+            Color.clear
                 .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle())
-        .offset(y: fallen ? 0 : -HarvestSize.drop)
-        .opacity(fallen ? 1 : 0)
-        .animation(still ? nil : Motion.fall.delay(wait), value: fallen)
-        .accessibilityLabel(it.n)
+        .buttonStyle(
+            HarvestPress { (pressed: Bool) -> Void in
+                if pressed {
+                    held = i
+                } else if held == i {
+                    held = nil
+                }
+            }
+        )
+        .frame(width: (right - left) * k, height: high * k)
+        .accessibilityLabel(cards[i].name)
         .accessibilityHint("看這一站")
-        // 念的順序照去的順序，不是由上往下
+        // 念的順序照去的順序
         .accessibilitySortPriority(Double(-i))
         .accessibilityIdentifier("harvest-stop-\(i)")
+        .position(x: midX * k, y: midY * k)
     }
 }
 
@@ -163,7 +208,7 @@ struct HarvestSheet: View {
     /// 剛按收起來打開的：關掉就是開一趟那一頁。從去過的那一趟打開的是 false
     private let fresh: Bool
     @State private var fallen: Bool = false
-    /// 點一下跳過了。換掉整籃的 id，正在落的那幾顆也直接到位
+    /// 點一下跳過了。換掉整個箱子的 id，正在落的那幾張也直接到位
     @State private var skipped: Bool = false
     /// 演完或跳過了。震動只在變成 true 的那一下
     @State private var settled: Bool = false
@@ -252,9 +297,9 @@ struct HarvestSheet: View {
 
     private func heap(_ v: VisitedTrip) -> some View {
         return Card(tone: .tint) {
-            HarvestHeap(
-                items: v.items, fallen: fallen || reduceMotion, still: reduceMotion,
-                onTap: { (i: Int) -> Void in tapRadish(i) }
+            HarvestCase(
+                cards: cards(v), fallen: fallen || reduceMotion, still: reduceMotion,
+                onTap: { (i: Int) -> Void in tapCard(i) }
             )
             .id(skipped)
             .padding(.top, T.Space.s2)
@@ -263,9 +308,16 @@ struct HarvestSheet: View {
         }
     }
 
+    private func cards(_ v: VisitedTrip) -> [VisitedCard] {
+        return v.items.prefix(HARVEST_MAX).map { (it: BasketItem) -> VisitedCard in
+            VisitedCard(it, scene: visitedScene(it, v.kept))
+        }
+    }
+
     private func hint(_ count: Int) -> String {
-        if count > HARVEST_MAX { return "點一顆看那一站。圖上只畫前 \(HARVEST_MAX) 站。" }
-        return "點一顆看那一站。"
+        if count == 0 { return "這趟沒有去過的站。" }
+        if count > HARVEST_MAX { return "點一張牌看那一站。圖上只畫前 \(HARVEST_MAX) 站。" }
+        return "點一張牌看那一站。"
     }
 
     /// 是 0 的那格不畫
@@ -310,7 +362,7 @@ struct HarvestSheet: View {
 
     /* ---------- 落下來 ---------- */
 
-    /// 等半頁升上來，一顆顆落，全部落完震一次。減少動態效果時直接是堆好的樣子，不震
+    /// 等半頁升上來，一張張落，全部落完震一次。減少動態效果時直接是插好的樣子，不震
     private func play(_ count: Int) async {
         if settled { return }
         if reduceMotion {
@@ -344,7 +396,7 @@ struct HarvestSheet: View {
     }
 
     /// 跟在去過的那一趟點那一站一樣：升起補一句、加照片的半頁。還在落的時候先當成跳過
-    private func tapRadish(_ index: Int) {
+    private func tapCard(_ index: Int) {
         if !settled && !reduceMotion {
             skip()
             return

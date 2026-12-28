@@ -74,7 +74,7 @@ final class NowTests: XCTestCase {
         t.slots[x.si].items[x.ii].status = .pulled
         let r: (changes: [String], notes: [String]) = applyOps(&t, &seeds, [opJSON(.remove(id: x.it.id))])
         XCTAssertEqual(r.changes.count, 0)
-        XCTAssertTrue(r.notes.first?.contains("拔起來了") == true)
+        XCTAssertTrue(r.notes.first?.contains("去過了") == true)
         XCTAssertTrue(applyOps(&t, &seeds, [opJSON(.swapDays(a: 4, b: 5))]).notes.first?.contains("不能整天對調") == true)
     }
 
@@ -106,7 +106,7 @@ final class NowTests: XCTestCase {
         XCTAssertTrue(p.contains("第 1 天 12/4（五）"))
         XCTAssertTrue(p.contains("第 3 天 12/6（日）（今天）"))
         XCTAssertTrue(p.contains("；已經過了"))
-        XCTAssertTrue(p.contains(",拔起來了"))
+        XCTAssertTrue(p.contains(",去過了"))
         XCTAssertTrue(p.contains("旅途中不要整趟重排"))
 
         let plan: String = aiPrompt("下一站去哪", t, st, [], ChatClock(phase: .plan(daysToGo: 12), hour: 9, minute: 0))

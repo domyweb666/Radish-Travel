@@ -1,6 +1,6 @@
 // 動作代號表：全 app 的動畫曲線只從這裡取值，不准在畫面裡自己寫 .easeInOut(duration:)。
 // 照 ios/手感指南.md 第四節：曲線用系統內建的 .snappy、.smooth、.bouncy。
-// 拔蘿蔔那一段（PullMoment.swift）的節奏是逐毫秒照 Expo 版搬的，不走這張表。
+// 收一張牌那一段（PullMoment.swift）的節奏自己定，不走這張表。
 //
 // | 情境                                     | 動畫       | 震動                    |
 // |------------------------------------------|------------|-------------------------|
@@ -17,7 +17,7 @@
 // | 換一版：換掉的站翻一下再攤開             | flip       | Haptic.select() 一次    |
 // | AI 改到的站亮一下再退掉                  | glowIn、glowOut | 無                 |
 // | 東西放進行李箱，箱子彈一下               | settle     | 沿用打勾原本的，不多加  |
-// | 收成：蘿蔔一顆顆落進籃子                 | fall       | 全部落完 Haptic.notify(.success) 一次 |
+// | 回顧：牌一張張插進行李箱                 | fall       | 全部落完 Haptic.notify(.success) 一次 |
 //
 // 最下面四列是 2026-12-20 手感修正加的。開著「減少動態效果」時都不演，直接換成最後的樣子，也不多震；
 // 畫面上的結果（小標、箱子裡的東西、回顧的數字）照樣看得到。
@@ -49,9 +49,9 @@ enum Motion {
     static let glowOut = Animation.smooth(duration: 0.6)
     /// 行李箱彈一下。0.3 秒
     static let settle = Animation.bouncy(duration: 0.3)
-    /// 收成：一顆蘿蔔落進籃子。0.35 秒
+    /// 回顧：一張牌插進行李箱。0.35 秒
     static let fall = Animation.bouncy(duration: fallSeconds)
     static let fallSeconds: Double = 0.35
-    /// 第一顆到最後一顆開始落，前後差多久。加上 fallSeconds 在 1 秒內
+    /// 第一張到最後一張開始落，前後差多久。加上 fallSeconds 在 1 秒內
     static let fallSpread: Double = 0.55
 }

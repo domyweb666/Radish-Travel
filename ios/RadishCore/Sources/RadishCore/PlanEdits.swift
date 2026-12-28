@@ -145,7 +145,7 @@ func swapLeft(_ t: Trip, _ a: Int, _ b: Int) -> [String] {
 /// 只有一邊有的時段（另一天那時候在路上）不會跟著換，那裡有站就講出來
 func swapWholeDays(_ t: inout Trip, _ a: Int, _ b: Int, _ now: TripNow? = nil) -> String {
     for d in [a, b] where dayFrozen(t, now, d) {
-        return "第 \(d) 天有已經過了的時段或拔起來的站，不能整天對調"
+        return "第 \(d) 天有已經過了的時段或去過的站，不能整天對調"
     }
     let left: [String] = swapLeft(t, a, b)
     if let err = swapDays(&t, a, b) { return err }

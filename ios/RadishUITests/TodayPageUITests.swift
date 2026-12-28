@@ -5,7 +5,7 @@ import XCTest
 ///   出發前：標題下一行今天幾號、還有幾天出發；淡底卡「下一件要辦的」；「之後」最多兩列；「這趟」一列
 ///   旅途中：下一站卡右上的「改」開改這一站；卡下面「之後」那一列寫訂好了沒；再下面並排「記一筆」「附近還有什麼」
 /// 別的檔已經走過的不在這裡重複：
-///   給司機看、拔起來、第一屏拔得到、下午打開、時段不開的修法 → SceneTodayUITests
+///   給司機看、收起來、第一屏按得到、下午打開、時段不開的修法 → SceneTodayUITests
 ///   明天出發的入境卡、抵達那天、最後一天、回來後 → JourneyPrepUITests
 ///   今晚那一張點開 → SceneHintsUITests；小路 → FeelUITests
 /// 平常用東京的場景；要先訂、開賣、K-ETA、末班車、韓元只有首爾有，用 seoul- 開頭的。
@@ -52,7 +52,7 @@ final class TodayPageUITests: SceneUITestCase {
             !self.isThere("stop-menu-when") && !self.isThere("stop-drop-once")
                 && !self.isThere("pull-moment")
         }
-        XCTAssertTrue(closed, "半頁、拔蘿蔔那一下沒有收起來", file: file, line: line)
+        XCTAssertTrue(closed, "半頁、收牌那一下沒有收起來", file: file, line: line)
         pause()
         requireVisible(idQuery("notice-undo"), "提示條的復原", timeout: 10, file: file, line: line).tap()
     }
@@ -277,7 +277,7 @@ final class TodayPageUITests: SceneUITestCase {
         shot("首爾-這站不去-復原之後")
     }
 
-    /// 拔起來之後下一站卡換成下一站，按復原回來
+    /// 收起來之後下一站卡換成下一站，按復原回來
     func test12旅途中_拔起來_復原() {
         openScene("trip", ["-uitest-notice-keep"])
         openTab("today")
@@ -285,16 +285,16 @@ final class TodayPageUITests: SceneUITestCase {
         tapId("next-pull")
         see("pull-moment", timeout: 8)
         let closed: Bool = waitUntil(timeout: 12) { !self.isThere("pull-moment") }
-        XCTAssertTrue(closed, "拔蘿蔔那一下沒有自己關掉")
+        XCTAssertTrue(closed, "收牌那一下沒有自己關掉")
         let moved: Bool = waitUntil(timeout: 8) { self.nextLabel() != before }
-        XCTAssertTrue(moved, "拔起來了，下一站卡還是同一站：\(nextLabel())")
+        XCTAssertTrue(moved, "收起來了，下一站卡還是同一站：\(nextLabel())")
         pause()
-        shot("拔起來之後")
+        shot("收起來之後")
         undoOnPage()
         let back: Bool = waitUntil(timeout: 10) { self.nextLabel() == before }
         XCTAssertTrue(back, "按了復原，下一站沒有回來：\(nextLabel())")
         pause()
-        shot("拔起來-復原之後")
+        shot("收起來-復原之後")
     }
 
     /// 記一筆跟附近還有什麼並排；按了開一站頁那一張，記在下一站。東京只能記台幣；韓元在 StopQCUITests 的 test02
@@ -387,7 +387,7 @@ final class TodayPageUITests: SceneUITestCase {
         tapButton("關閉")
     }
 
-    /// 深色、輔助大字：「改」還按得到；沒有修法時拔起來提到站名下面（排在給司機看前面）
+    /// 深色、輔助大字：「改」還按得到；沒有修法時收起來提到站名下面（排在給司機看前面）
     func test17深色大字_旅途中() {
         openScene("trip", bigDark)
         openTab("today")
@@ -401,10 +401,10 @@ final class TodayPageUITests: SceneUITestCase {
         let pull: XCUIElement = bring("next-pull")
         let driver: XCUIElement = see("next-driver")
         if placed(pull.frame) && placed(driver.frame) {
-            XCTAssertLessThan(pull.frame.minY, driver.frame.minY, "輔助大字、沒有修法時，拔起來要排在站名下面")
+            XCTAssertLessThan(pull.frame.minY, driver.frame.minY, "輔助大字、沒有修法時，收起來要排在站名下面")
         }
         pause()
-        shot("深色大字-旅途中-拔起來")
+        shot("深色大字-旅途中-收起來")
         bring("next-spend")
         pause()
         shot("深色大字-旅途中-記一筆")

@@ -31,10 +31,10 @@ bash ios/tools/watch-check.sh
 | `RadishCore/Sources/RadishCore/Resources/seoul-checked.json` | 首爾的核對資料，疊在 `seoul.json` 上面，看下面「核對資料」 |
 | `RadishCore/Tests/` | 規則的測試。從 `mobile/tests/` 搬來的，加上 SwiftUI 版之後才有的（跟 AI 講、同意、句數、復原、開一趟寫的那句、核對資料、休館、要先訂、長行程） |
 | `Radish/App/` | 外殼、五個分頁（今日／這趟／旅程須知／問 AI 旅程／我）、推進頁總管（`Nav`）、狀態儲存（`AppStore`）、彈出卡總管（`Sheets`） |
-| `Radish/Kit/` | Domy Design 的 SwiftUI 元件、蘿蔔橘（`Theme.swift`）、圖示、蘿蔔和蘿蔔人 |
+| `Radish/Kit/` | Domy Design 的 SwiftUI 元件、蘿蔔橘（`Theme.swift`）、圖示、SVG 路徑（`RadishShape.swift`）、蘿蔔人（沒在畫面上） |
 | `Radish/Screens/` | 這趟、問 AI（`AskScreen`）、旅行、開一趟；推進頁：行李箱、須知、花費（`TripPages`）、平常的我（`MeScreen`）、一站（`StopScreen`）、去過的那一趟（`VisitedScreen`） |
 | `Radish/Sheets/` | 半頁：剛剛那一則、路線、附近、移到別的時段、自己加一站（打店名會比對 app 資料包、再問 Apple 地圖）、更多、行程設定 |
-| `Radish/Components/` | 講的那一列（`TalkBar`）、剛排好的卡（`TripCards`）、回來後的卡（`DoneCard`）、這趟的回顧（`HarvestSheet`）、行李箱（`SuitcaseCard`）、抵達那天用得到的（`TodayReadyCard`）、今日那條路（`TodayPath`）、表單、月曆、拔蘿蔔動畫、給司機看、過敏告知卡、一站頁的開放／怎麼訂／來源（`StopFacts`） |
+| `Radish/Components/` | 講的那一列（`TalkBar`）、剛排好的卡（`TripCards`）、回來後的卡（`DoneCard`）、這趟的回顧（`HarvestSheet`）、收一張牌那一下（`PullMoment`）、畫出來的行李箱和收進去的牌（`CaseArt`）、出發前的行李箱（`SuitcaseCard`）、抵達那天用得到的（`TodayReadyCard`）、今日那條路（`TodayPath`）、表單、月曆、拔蘿蔔動畫、給司機看、過敏告知卡、一站頁的開放／怎麼訂／來源（`StopFacts`） |
 | `Radish/IO/` | 照片、本機通知、外部地圖、分享、跟 Apple 地圖查一個地方在哪（`AppleMap`）、AI 提的地點先查證（`PlaceVet`） |
 | `Packages/UpdateNotice/` | 更新提示：App Store 有新版本時提醒、更新後的新功能頁。跟白菜記帳同一份，怎麼運作、怎麼搬到別款 app 看裡面的 README。蘿蔔旅行的接線在 `Radish/App/UpdateNoticeSetup.swift` |
 | `RadishUITests/` | 截圖的測試：主流程 `FlowUITests`、一個畫面一條的 `SceneUITests`、手感七項的 `FeelUITests`、出發前到回來每個時刻的 `JourneyPrepUITests` |
@@ -98,7 +98,7 @@ app 一天去 `https://domyweb666.github.io/Radish-Travel/pack/v1.json` 看一�
 
 ## 還沒驗的
 
-- 多米的手機上還沒一項一項驗過。震動、拔蘿蔔的節奏、通知會不會跳出來、定位、分享網頁檔，模擬器都驗不到。
+- 多米的手機上還沒一項一項驗過。震動、收一張牌的節奏、通知會不會跳出來、定位、分享網頁檔，模擬器都驗不到。
 - TestFlight 走得通（推 `tf-N` 標籤才出版，`.github/workflows/ios.yml`），出到 0.8.0（tf-10，2026-12-09）。
 - 真的 AI 沒有在 CI 上打過：UI 測試裡的 AI 全是假的，送出去的請求在手機裡就攔下來了。
 - 深色只截三個分頁，加上休館那天的這趟、一站和給司機看（大字），而且是用測試參數 `-uitest-dark` 指定深色；跟著系統切深淺、其他畫面的深色都還沒看過。
