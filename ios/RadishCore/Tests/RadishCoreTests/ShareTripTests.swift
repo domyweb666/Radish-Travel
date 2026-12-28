@@ -21,6 +21,8 @@ private func shareTrip() -> Trip {
     var ai: Stop = shareStop("ai1", "AI 說的咖啡", lat: 37.57, lng: 126.99)
     ai.mine = nil
     ai.ai = true
+    // AI 寫的須知會放進檔案，標明是 AI 寫的（2026-12-29）
+    ai.tip = "先查今天有沒有開"
     var book: Stop = shareStop("m2", "要訂的餐廳", lat: 37.56, lng: 127.01)
     book.b = true
     t.slots = [

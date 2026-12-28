@@ -42,9 +42,9 @@ func wholeBigMax(_ st: Settings) -> Int {
 /* ---------- 請 AI 重排之前那一句：哪些站不會動 ---------- */
 
 /// 有整理好資料的城市（首爾）：自己加的站也釘在原位（dayHeld）。畫面用 wholeRedoKeeps，會照城市挑對的那一句
-let WHOLE_REDO_KEEPS: String = "鎖住、去過、訂好、自己加的站都不會動，排完可以復原。想讓自己加的站換天，先自己移過去。"
+let WHOLE_REDO_KEEPS: String = "鎖住、去過、訂好、自己加的站，還有你寫過時間、備註、標了要先訂的站，都不會動。排完可以復原。想讓自己加的站換天，先自己移過去。"
 /// 其他城市：自己加的站沒有釘住（dayHeld），不能講成不會動
-let WHOLE_REDO_KEEPS_CITY: String = "鎖住、去過、訂好的站不會動，排完可以復原。自己加的站可能換掉，換掉的放進下次再來；想留著就先鎖住。"
+let WHOLE_REDO_KEEPS_CITY: String = "鎖住、去過、訂好的站，還有你寫過時間、備註、標了要先訂的站，都不會動。排完可以復原。其他自己加的站可能換掉，換掉的放進下次再來；想留著就先鎖住。"
 
 func wholeRedoKeeps(_ t: Trip) -> String {
     return t.hasPack ? WHOLE_REDO_KEEPS : WHOLE_REDO_KEEPS_CITY
@@ -66,11 +66,25 @@ func tripBusyText(_ t: Trip) -> String {
     return bits.joined(separator: "、")
 }
 
+/// 使用者留白、裡面沒有站的那幾段：「第 2 天上午」。wholeRests 同一條規則
+func tripRestText(_ t: Trip, _ now: TripNow? = nil) -> String {
+    let frame: [Slot] = wholeFrame(t)
+    let at: [Int] = wholeRests(t, frame, now).sorted()
+    return at.map { (i: Int) -> String in "第 \(frame[i].day) 天\(PART[need: frame[i].part])" }.joined(separator: "、")
+}
+
+/// 這一站自己記的時間，接在站名後面給 AI 看：「（19:30 訂好）」「（17:00）」。沒有是空字串
+func stopTimeTag(_ it: Stop) -> String {
+    let book: String = (it.bookAt ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    if !book.isEmpty { return "（訂 \(wholeClip(book, 20))）" }
+    let clock: String = (it.clock ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    return clock.isEmpty ? "" : "（\(wholeClip(clock, 20))）"
+}
+
 /// 「這趟特別想要的」那句有沒有講到誰過敏。「沒有過敏」這種不算
 func wishSaysAllergy(_ wish: String) -> Bool {
-    var rest: String = wish
-    for w in ["沒有過敏", "不會過敏", "沒過敏", "無過敏", "不過敏"] { rest = rest.replacingOccurrences(of: w, with: "") }
-    return rest.contains("過敏")
+    // 跟吃的站提醒用同一份規則（AllergyTalk.swift）
+    return saysAllergy(wish)
 }
 
 /// 「這趟特別想要的」送給 AI 的樣子：壓成一行、截到上限、住處的名字換掉。沒寫是空字串
@@ -106,7 +120,11 @@ func tripHabitText(_ trip: Trip, _ st: Settings, whole: Bool = false) -> String 
     var head: [String] = []
     let who: String = whoText(trip.who, oneLine(trip.kidAge ?? ""))
     if !whole && !who.isEmpty { head.append(who) }
-    if trip.drive == true { head.append("全程自己開車（站和站之間的交通寫開車，不要寫大眾運輸）") }
+    if trip.hired == true {
+        head.append("全程包車，有司機開（站和站之間的交通寫包車，不要寫大眾運輸，也不要叫他自己開車）")
+    } else if trip.drive == true {
+        head.append("全程自己開車（站和站之間的交通寫開車，不要寫大眾運輸）")
+    }
     if !head.isEmpty { out.append("這趟：" + head.joined(separator: "、")) }
     let busy: String = tripBusyText(trip)
     if !busy.isEmpty { out.append("\(busy)他有事、沒空，不要排站") }
@@ -116,8 +134,12 @@ func tripHabitText(_ trip: Trip, _ st: Settings, whole: Bool = false) -> String 
         if !whole, let area = wholeHomeArea(trip, st) { line += "一開始住\(area)、" }
         line += stays + "。換的那天早上從舊的出發、晚上回新的。位置都是大概的，回覆裡不要寫座標"
         out.append(line)
+    } else if !whole, let spot = trip.staySpot, let area = wholeSpotArea(spot) {
+        out.append("住在\(area)。先想清楚這是城市的哪一帶，回覆講那一帶的名字，不要講成別的帶，也不要寫座標")
     }
     if whole {
+        let rest: String = tripRestText(trip)
+        if !rest.isEmpty { out.append("\(rest)他要留白，不要排站") }
         if wholeBigMax(st) == WHOLE_BIG_MAX_SLOW {
             out.append("他要輕鬆的步調：一天最多 \(WHOLE_BIG_MAX_SLOW) 個主要景點（s 是 L），其他都排小地方（S）")
         }
@@ -196,6 +218,32 @@ func wholeHeld(_ t: Trip) -> Set<String> {
 
 /* ---------- 提示詞 ---------- */
 
+/// 給人看的一句話最多留 n 個字：太長就在標點處收尾，前半段都沒有標點才切掉加「…」
+func wholeCut(_ s: String, _ n: Int) -> String {
+    let text: String = s.trimmingCharacters(in: .whitespacesAndNewlines)
+    if text.count <= n || n < 2 { return text }
+    let head: [Character] = Array(text.prefix(n))
+    let half: Int = n / 2
+    if let i = head.lastIndex(where: { (ch: Character) -> Bool in "。！？!?".contains(ch) }), i >= half {
+        return String(head[...i])
+    }
+    if let i = head.lastIndex(where: { (ch: Character) -> Bool in "，；、,;".contains(ch) }), i >= half {
+        return String(head[..<i])
+    }
+    return String(head.prefix(n - 1)) + "…"
+}
+
+/// 站名去掉後面括號裡的補充：「某某巨蛋（看演唱會）」是「某某巨蛋」。比對是不是同一個地方、查地圖用，畫面照原本的寫。
+/// 去掉就沒有字的照原樣
+func stopBareName(_ n: String) -> String {
+    let bare: String = n.replacingOccurrences(of: "（[^（）]*）|\\([^()]*\\)", with: "", options: .regularExpression)
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+    return bare.isEmpty ? n : bare
+}
+
+/// 幾個人以上要挑坐得下的店（跟後端 planPrompt.ts 的 MANY 一樣）
+let WHOLE_MANY: Int = 8
+
 /// 去頭尾空白，最多留 n 個字
 func wholeClip(_ s: String, _ n: Int) -> String {
     return String(s.trimmingCharacters(in: .whitespacesAndNewlines).prefix(n))
@@ -228,6 +276,7 @@ private func wholePackLines(_ t: Trip, _ st: Settings, _ skip: Set<String>) -> [
 /// 每一天哪幾段可以排，直接告訴 AI，不讓它自己從幾點到算
 private func wholeDayLines(_ t: Trip, _ frame: [Slot], _ now: TripNow?) -> [String] {
     var out: [String] = []
+    let rests: Set<Int> = wholeRests(t, frame, now)
     for day in stride(from: 1, through: t.days, by: 1) {
         var bits: [String] = []
         for part in PARTS {
@@ -238,6 +287,8 @@ private func wholeDayLines(_ t: Trip, _ frame: [Slot], _ now: TripNow?) -> [Stri
                 bits.append("\(part.rawValue) 使用者沒空（標 off）")
             } else if slotPast(now, day, part) {
                 bits.append("\(part.rawValue) 已經過了（標 off）")
+            } else if rests.contains(where: { (i: Int) -> Bool in frame[i].day == day && frame[i].part == part }) {
+                bits.append("\(part.rawValue) 使用者要留白（標 off）")
             } else {
                 bits.append("\(part.rawValue) 可以排")
             }
@@ -254,7 +305,7 @@ private func wholeHeldLines(_ t: Trip, _ frame: [Slot], _ keep: Set<String>, _ n
     for s in frame where s.off != true && !slotPast(now, s.day, s.part) && !partBusy(t, s.day, s.part) {
         for it in s.items where keep.contains(it.id) {
             let why: String = it.status == .pulled ? "去過了" : (stopLocked(it) ? "鎖住" : "使用者要留著")
-            out.append("  第 \(s.day) 天\(PART[need: s.part])（\(s.part.rawValue)）：[\(it.id)] \(it.n)（\(why)）")
+            out.append("  第 \(s.day) 天\(PART[need: s.part])（\(s.part.rawValue)）：[\(it.id)] \(it.n)\(stopTimeTag(it))（\(why)）")
         }
     }
     return out
@@ -352,25 +403,37 @@ func wholePlanPrompt(
 
     /* 規則 */
     var goRule: String = "- 站和站之間怎麼去，寫在 go：用什麼交通、大概幾分鐘，都標「估」。"
-    if t.drive == true {
+    if t.hired == true {
+        goRule = "- 這趟全程包車，有司機開。站和站之間怎麼去，寫在 go：寫包車大概幾分鐘，標「估」，不要寫大眾運輸。"
+    } else if t.drive == true {
         goRule = "- 這趟全程自己開車。站和站之間怎麼去，寫在 go：寫開車大概幾分鐘，標「估」，不要寫大眾運輸。"
     }
     var rules: [String] = [
-        "- 每天分上午、下午、晚上三段。上面寫在路上、沒空、已經過了的時段標 off，不要排東西。",
+        "- 每天分上午、下午、晚上三段。上面寫在路上、沒空、留白、已經過了的時段標 off，不要排東西。",
         "- 一天最多 \(wholeBigMax(st)) 個主要景點（s 是 L），其他是小地方（S）。到的那天和走的那天，上午、下午都可以排的話照一般的天排；不是的話只排小地方。",
         "- 一段最多 \(cap) 站，吃飯也算。寧可少排，不要排滿。",
         "- 午餐、晚餐都要排，寫真實存在、有店名的店，或一個有名字的市場、美食街。不要排「某某站附近的藥妝店」這種沒有名字的站，也不要把一樣東西（伴手禮、一道菜）當成一站。",
         "- 同一段的站要在同一帶。每一站都要是真實存在的地點，店名和分店名要對，不確定有沒有這家分店就寫總店或換一家。不確定有沒有這家店就不要排。",
         "- n 寫中文名，當地文字寫在 local；沒有中文名的店才照原名。n 裡只放這一個店名或地名，說明、比較寫在 tip。",
+        "- 同一個地方整趟只排一次。真的要去兩次的（下午排隊買周邊、晚上看演唱會）可以排兩次，放在不同時段或不同天，n 在地名後面用括號寫這次去做什麼，例如「某某巨蛋（看演唱會）」。",
+        "- 要先訂位、買票才進得去，或人多要包場的，那一站加 \"book\":true，其他不用寫。",
         "- 每一站給大概的經緯度（lat、lng），要在\(city.name)附近，不要排到 150 公里以外。",
         "- 你不知道即時資訊。營業時間、休館、票價、班次都沒有核對過，不要講成確定的事。",
         "- 照日期想：那幾天是不是假日、節慶、店會不會休、人會不會多、天氣怎樣，該提醒的寫進 warn。",
         "- 習慣裡寫的過敏、絕對不吃，講的是使用者自己：主打那些食材的店不要排。寫「以後都不排」的也不要排。",
         "- 同行的人裡有人不吃、過敏的，那一站要在 tip 講他可以吃什麼或怎麼避開；其他人想吃的照樣可以排。",
-        "- 出國前要先辦的，例如那個國家要線上填的入境表、簽證或旅行許可、自己開車要的駕照譯本或國際駕照，你知道的就寫進 warn，並說要自己上官網確認。在台灣玩、或不確定有沒有這件事，就不要寫。",
+        "- 出國前要先辦的，例如那個國家要線上填的入境表、簽證或旅行許可、自己開車要的駕照譯本或國際駕照，你知道的就寫進 warn，並說要自己上官網確認。規定照他從哪裡出發看。在自己住的地方玩、或不確定有沒有這件事，就不要寫。",
         "- 點餐時要跟店員講的當地話（不吃什麼、不要辣），寫在那一站的 tip，後面附中文意思，不要只寫在 reply。",
         goRule,
     ]
+    rules.append("- 有的日子整個地方會停下來：店不開、不能出門、機場也可能關，像峇里島的寧靜日。碰到或很靠近這種日子，寫進 warn；不確定是哪一天就說日期不確定，並叫他查那幾天機場和店家有沒有開。")
+    rules.append("- 習慣裡寫了包車有司機、坐輪椅、有人懷孕的，照著排：包車的 go 寫包車；坐輪椅避開階梯、長坡、沒有電梯的樓層；懷孕不排生食、酒、刺激和顛簸的活動。有沒有階梯、電梯你沒核對過，在 tip 叫他先問。")
+    if t.days > 1 {
+        rules.append("- 第 \(t.days) 天要走：不要排離市區遠的一日遊，只排市區、住處附近或去機場、車站順路的。使用者指定那天要去的才照排，並在 warn 說時間很趕。")
+    }
+    if people >= WHOLE_MANY {
+        rules.append("- 這趟有 \(people) 個人一起吃：挑坐得下的店（有大桌、包廂的，或美食街、市場），tip 寫要先問店家坐不坐得下 \(people) 個人、能不能訂。")
+    }
     if (t.who ?? []).contains(TripWho.elders) {
         rules.append("- 這趟有長輩同行：少走路、少爬樓梯和坡，一站和一站之間留休息的時間。")
     }
@@ -385,14 +448,14 @@ func wholePlanPrompt(
     let stop: String =
         "{" + idField
         + "\"n\":\"中文名\",\"local\":\"當地名稱\",\"c\":\"eat|shop|fun|sight|art|nature|cafe|night\",\"s\":\"L|S\","
-        + at + ",\"go\":\"從上一站怎麼來（估）\",\"tip\":\"一句須知\",\"why\":\"對到使用者哪一條\"}"
+        + at + ",\"go\":\"從上一站怎麼來（估）\",\"tip\":\"一句須知\",\"why\":\"對到使用者哪一條\",\"book\":true}"
     let format: String =
         "{\"reply\":\"給使用者看的話，五句內\",\n"
         + " \"warn\":[\"這趟要先知道的事，一句一條，最多 \(WHOLE_WARN_MAX) 條\"],\n"
         + " \"days\":[{\"day\":1,\"am\":{\"off\":true},\"pm\":{\"stops\":[" + stop + "]},\"eve\":{\"stops\":[]}}],\n"
         + " \"left\":[\"排不進去的、為什麼\"]}"
 
-    var out: String = "你是旅遊行程 app「黑桃旅行」裡排行程的助手。照下面這位台灣使用者的資料，把整趟排好。\n\n"
+    var out: String = "你是旅遊行程 app「黑桃旅行」裡排行程的助手。照下面這位使用者的資料，把整趟排好。他從\(homeLand(HomeFrom.now))出發。\n\n"
     out += "這趟：\n" + lines.joined(separator: "\n") + "\n\n"
     out += mid + "\n\n"
     out += "規則：\n" + rules.joined(separator: "\n") + idRule + "\n\n"
@@ -414,6 +477,7 @@ struct WholeStop: Hashable, Sendable {
     var go: String  // 從上一站怎麼來（估）
     var tip: String
     var why: String
+    var book: Bool = false  // 要先訂位或買票。沒寫是 false
 }
 
 /// 一個時段。off 是 AI 說在路上；照不照它的看 app 自己算的（WholePlanCheck.swift）
@@ -485,7 +549,7 @@ private func wholeTexts(_ v: Any?, _ max: Int) -> [String] {
     }
     var out: [String] = []
     for x in list {
-        let s: String = wholeClip(wholeStr(x), WHOLE_LINE_MAX)
+        let s: String = wholeCut(wholeStr(x), WHOLE_LINE_MAX)
         if !s.isEmpty && out.count < max { out.append(s) }
     }
     return out
@@ -511,7 +575,7 @@ private func wholeReadStop(_ v: Any) -> WholeStop? {
     let id: String = wholeStr(obj["id"])
     return WholeStop(
         id: id.isEmpty ? nil : id, n: name, local: local, c: c, s: size, lat: lat, lng: lng,
-        go: wholeStr(obj["go"]), tip: wholeStr(obj["tip"]), why: wholeStr(obj["why"]))
+        go: wholeStr(obj["go"]), tip: wholeStr(obj["tip"]), why: wholeStr(obj["why"]), book: wholeFlag(obj["book"]))
 }
 
 /// 一個時段：{"off":true}、{"stops":[...]}，或直接就是一串站
@@ -562,7 +626,7 @@ func wholePlanFrom(_ dict: [String: Any]) -> WholePlanOut {
         days.append(day)
     }
     return WholePlanOut(
-        reply: wholeClip(wholeStr(dict["reply"]), WHOLE_REPLY_MAX),
+        reply: wholeCut(wholeStr(dict["reply"]), WHOLE_REPLY_MAX),
         warn: wholeTexts(dict["warn"], WHOLE_WARN_MAX),
         days: days,
         left: wholeTexts(dict["left"], WHOLE_LEFT_MAX),

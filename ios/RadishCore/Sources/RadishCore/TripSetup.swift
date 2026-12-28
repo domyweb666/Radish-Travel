@@ -65,14 +65,6 @@ func stayNextDay(_ stays: [TripStay], days: Int) -> Int? {
     return (2..<days).first { (d: Int) -> Bool in !used.contains(d) }
 }
 
-/// 第 index 個換住的地方可以改成哪幾天。stays 照先後排好，不能跟前後那兩個同一天、也不能跳過去
-func stayDayRange(_ stays: [TripStay], _ index: Int, days: Int) -> ClosedRange<Int> {
-    guard stays.indices.contains(index) else { return 2...2 }
-    let low: Int = index > 0 ? stays[index - 1].from + 1 : 2
-    let high: Int = index + 1 < stays.count ? stays[index + 1].from - 1 : days - 1
-    return low <= high ? low...high : stays[index].from...stays[index].from
-}
-
 /* ---------- 跟誰去、這趟特別想要的 ---------- */
 
 /// 排好之後改跟誰去。選了就只講這趟的，不再講平常的我是哪一種（跟開一趟同一個規則，Trip.kindUnsaid）

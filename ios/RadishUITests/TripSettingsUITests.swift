@@ -203,34 +203,22 @@ final class TripSettingsUITests: SceneUITestCase {
         waitRow("set-row-style", "跟平常一樣", "復原之後，選的還在")
     }
 
-    /// 五天改成三天：先列出會換掉哪幾站。按先不要，改的還在表單上、行程沒動；按確定才存，一步復原。
-    /// 用首爾看：東京放不下的會放進下次再來，不會列出來
-    func test16改天數_先列出會換掉的站() {
+    /// 五天改成三天：只拿掉後面兩天，先講哪幾站放進下次再來，不整趟重排；一步復原
+    func test16改天數_只動後面的天() {
         openScene("seoul-plan")
         openTripSettings()
         tapId("set-row-dates")
         see("settings-save")
         tapDay(dayISO(11), inSheet: true)
         tapDay(dayISO(13), inSheet: true)
-        bring("settings-regen", inSheet: true)
+        bring("settings-days", inSheet: true)
+        shot("改天數-先講會怎樣")
         tapId("settings-save", inSheet: true)
-        see("replan-go")
-        let rule: NSPredicate = NSPredicate(format: "identifier BEGINSWITH %@", "replan-gone-")
-        XCTAssertGreaterThan(app.descendants(matching: .any).matching(rule).count, 0, "沒有列出會換掉哪幾站")
-        XCTAssertTrue(see("replan-note").label.contains("不會放進下次再來"), byId("replan-note").label)
-        pause()
-        shot("改天數-先列出來")
-        tapId("replan-cancel", inSheet: true)
-        XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("replan-go") }, "按了先不要，那一張沒有收掉")
-        see("settings-regen")
-        tapId("settings-save", inSheet: true)
-        tapId("replan-go", inSheet: true)
-        XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("settings-save") }, "按了確定，半頁沒有收掉")
+        XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("settings-save") }, "存了，半頁沒有收掉")
         pause()
         goBack()
         see("day-tab-3")
         XCTAssertFalse(isThere("day-tab-4"), "改成三天，還有第 4 天")
-        shot("改天數-重排好了")
         undoFromTitle()
         see("day-tab-5")
     }

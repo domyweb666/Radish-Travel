@@ -106,7 +106,8 @@ func vetStops(_ stops: [Stop]) -> [VetStop] {
             lat = a
             lng = b
         }
-        out.append(VetStop(id: s.id, n: s.n, kr: s.kr, lat: lat, lng: lng))
+        // AI 會在站名後用括號寫去做什麼（看演唱會），查地圖時拿掉
+        out.append(VetStop(id: s.id, n: stopBareName(s.n), kr: s.kr, lat: lat, lng: lng))
     }
     return vetTripOrder(out)
 }

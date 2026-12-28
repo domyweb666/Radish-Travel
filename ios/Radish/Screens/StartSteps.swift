@@ -7,7 +7,12 @@ import SwiftUI
 /// 捲動內容最上面的代號：換一步時捲回這裡
 private let startTop: String = "start-top"
 
-/// 上面那排圓點：有幾步就幾顆，現在這一步是深的。不用主色，主色留給下面那顆按鈕
+/// 現在第幾步。圓點旁邊寫的、VoiceOver 念的是同一句
+private func startStepText(_ step: Int, _ count: Int) -> String {
+    return "第 \(step) 步，共 \(count) 步"
+}
+
+/// 上面那排圓點：有幾步就幾顆，現在這一步是深的，旁邊寫第幾步。不用主色，主色留給下面那顆按鈕
 struct StartDots: View {
     let step: Int
     let count: Int
@@ -19,10 +24,12 @@ struct StartDots: View {
                     .fill(n == step ? C.textPrimary : C.fieldBorder)
                     .frame(width: T.Space.s2, height: T.Space.s2)
             }
+            DomyText(startStepText(step, count), .footnote, tone: .secondary, numeric: true)
+                .padding(.leading, T.Space.s1)
         }
         .frame(minHeight: T.Size.touch)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("第 \(step) 步，共 \(count) 步")
+        .accessibilityLabel(startStepText(step, count))
         .accessibilityIdentifier("start-step-\(step)")
     }
 }
@@ -114,6 +121,8 @@ struct StartStepShell<Content: View, Bar: View>: View {
     @Environment(\.shellTab) private var shellTab: TabKey?
     /// 捲離頁頂了沒。頁頂時狀態列下緣不淡出
     @State private var scrolledDown: Bool = false
+    /// VoiceOver 的焦點在不在大標上。換步時移過去，不然焦點留在「下一步」，聽不出已經換頁了
+    @AccessibilityFocusState private var titleFocused: Bool
 
     init(
         step: Int, count: Int, title: String, note: String,
@@ -187,6 +196,7 @@ struct StartStepShell<Content: View, Bar: View>: View {
             .onChange(of: step) { (_: Int, _: Int) in
                 // 換了一步：從頭看起。不演動畫，上一步捲到哪跟這一步無關
                 proxy.scrollTo(startTop, anchor: .top)
+                focusTitle()
             }
             .onChange(of: scrollTo) { (_: String?, target: String?) in
                 guard let target else { return }
@@ -194,6 +204,15 @@ struct StartStepShell<Content: View, Bar: View>: View {
                     proxy.scrollTo(target, anchor: .center)
                 }
             }
+        }
+    }
+
+    /// 換了一步：等新的內容排好，焦點移到大標，VoiceOver 會念標題和第幾步
+    private func focusTitle() {
+        titleFocused = false
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(T.Motion.transition))
+            titleFocused = true
         }
     }
 
@@ -212,7 +231,9 @@ struct StartStepShell<Content: View, Bar: View>: View {
             DomyText(sentenceGlued(title), .largeTitle)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .accessibilityLabel(title)
+                .accessibilityValue(startStepText(step, count))
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($titleFocused)
                 .accessibilityIdentifier("start-title")
             DomyText(sentenceGlued(note), .body, tone: .secondary)
                 .accessibilityLabel(note)

@@ -653,9 +653,10 @@ struct TripStopRow: View {
         return "訂好了 \(bookAt)"
     }
 
-    /// 「下午 17:00」：自己寫了幾點到的接在時段後面。只拿來顯示，不影響排在哪
+    /// 「下午 17:00」：自己寫了幾點到的接在時段後面。只拿來顯示，不影響排在哪。
+    /// 標了訂好的，時間寫在「訂好了」後面（bookedAt），這裡不再寫一次
     private func partClock(_ part: String) -> String {
-        guard let clock = it.clock else { return part }
+        guard let clock = it.clock, !(booked && bookAt != nil) else { return part }
         return "\(part) \(clock)"
     }
 
@@ -1495,7 +1496,7 @@ struct TripAllDays: View {
         let book: Int = toBook(d)
         let troubles: [String] = troubleLines(d)
         let cautions: [String] = cautionLines(d)
-        let full: String? = dayFullLine(trip, d, store.phase)
+        let full: String? = dayFullLine(trip, d, store.phase, store.s.settings)
         let weight: Font.Weight? = line.quiet ? Font.Weight.regular : nil
         return Button {
             onPick(d)

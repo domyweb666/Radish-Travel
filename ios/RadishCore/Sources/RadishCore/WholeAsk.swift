@@ -61,12 +61,19 @@ func talkWantsPlan(_ raw: String) -> WholeAsk? {
 
 /// 等待畫面那一句
 let WHOLE_WAIT_TEXT: String = "正在排，通常不到一分鐘"
+/// 等超過 60 秒換成這一句：上面那句已經不對了
+let WHOLE_WAIT_LONG: String = "比平常久，還在排"
 /// 等待畫面退回去的那顆
 let WHOLE_WAIT_STOP: String = "先不排"
 /// 沒網路時按鈕下面那一句（規格第 8 節）
 let WHOLE_OFFLINE_TEXT: String = "現在沒有網路，排不了。可以先自己加站。"
 /// 旅途中重排，等待畫面多講的一句：去過的、已經過了的不動
 let WHOLE_WAIT_ON_TRIP: String = "去過的不動，只排還沒到的。"
+
+/// 等待畫面的大標，照已經等了幾秒
+func wholeWaitTitle(_ seconds: Int) -> String {
+    return seconds > 60 ? WHOLE_WAIT_LONG : WHOLE_WAIT_TEXT
+}
 
 /// 等待畫面下面那行：已經等了幾秒
 func wholeWaitedText(_ seconds: Int) -> String {

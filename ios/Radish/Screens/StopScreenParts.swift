@@ -414,31 +414,21 @@ struct StopAllergyEntry: View {
     let onOpen: () -> Void
 
     var body: some View {
-        let st: Settings = tripSettings(store.s.settings, trip.tweaks)
-        let words: [String] = tripAllergyWords(trip, store.s.settings)
-        let veg: Bool = eatsVeg(st)
         let eats: Bool = it.c == .eat || it.c == .cafe
-        if eats && (!words.isEmpty || veg) {
+        let warn: String? = eatWarnText(trip, store.s.settings)
+        if eats && tripHasCards(trip, store.s.settings) {
             Card {
-                FieldLabel(label(words, mine: st.allergy, veg: veg))
-                sentenceText("這一站我不知道店裡用了哪些食材，沒辦法幫你排除。點餐前把告知卡拿給店員看，自己確認。", .body)
+                FieldLabel(warn ?? "給店員看的卡")
+                sentenceText(
+                    warn == nil
+                        ? "入口有沒有階梯、有沒有電梯，app 沒查過。可以拿卡給店員看，先問。"
+                        : "這一站我不知道店裡用了哪些食材，沒辦法幫你排除。點餐前把卡拿給店員看，自己確認。", .body)
                 DomyButton(
-                    words.isEmpty ? "打開吃素的卡" : "打開過敏告知卡", variant: .secondary, size: .compact, action: onOpen
+                    tripAllergyWords(trip, store.s.settings).isEmpty ? "打開給店員看的卡" : "打開過敏告知卡", variant: .secondary, size: .compact, action: onOpen
                 )
                 .accessibilityIdentifier("stop-allergy")
             }
         }
-    }
-
-    /// 自己勾的寫「你有過敏」；開一趟那句寫到的可能是同行的人，寫「這趟有人過敏」
-    private func label(_ words: [String], mine: [String], veg: Bool) -> String {
-        var out: [String] = []
-        if !words.isEmpty {
-            let own: Bool = words.allSatisfy { (x: String) -> Bool in mine.contains(x) }
-            out.append("\(own ? "你有過敏" : "這趟有人過敏")：\(allergyList(words))")
-        }
-        if veg { out.append("你吃素") }
-        return out.joined(separator: "・")
     }
 }
 
@@ -550,13 +540,22 @@ struct FindRouteButton: View {
     }
 }
 
-/// 找路兩顆：給司機看在左、用 Naver 找路在右（跟下一站卡同一個順序）。字級放大時兩顆放不下，改成一顆一列
+/// 找路兩顆：給司機看在左、用 Naver 找路在右（跟下一站卡同一個順序）。字級放大時兩顆放不下，改成一顆一列。
+/// 下面接打電話、官網（StopContactButtons），Apple 地圖有給的才有
 struct StopRouteButtons: View {
     @Environment(AppStore.self) private var store
     let it: Stop
     let onDriver: () -> Void
 
     var body: some View {
+        VStack(alignment: .leading, spacing: T.Space.s2) {
+            routes
+            StopContactButtons(it: it)
+        }
+    }
+
+    @ViewBuilder
+    private var routes: some View {
         let pack: Bool = store.s.trip?.hasPack ?? false  // city-ok: 找路都有，只差開 Naver 還是 Apple 地圖
         if it.kr.isEmpty {
             // 有位置、沒查到韓文地址的站（自己加的）：沒有韓文可以給司機看，只留找路，目的地的名稱用站名
@@ -566,6 +565,35 @@ struct StopRouteButtons: View {
                 DomyButton("給司機看", variant: .secondary, size: .compact, fullWidth: true, action: onDriver)
                     .accessibilityIdentifier("stop-show")
                 FindRouteButton(it: it, pack: pack, naverId: "stop-naver")
+            }
+        }
+    }
+}
+
+/// 打電話、官網：Apple 地圖上這個地方有的才放，兩個都沒有就整塊不畫
+struct StopContactButtons: View {
+    let it: Stop
+
+    var body: some View {
+        let tel: URL? = telLink(it.phone).flatMap { (link: String) -> URL? in URL(string: link) }
+        let web: String? = bookHost(it.web) == nil ? nil : it.web
+        if tel != nil || web != nil {
+            VStack(alignment: .leading, spacing: T.Space.s1) {
+                PairLayout(spacing: T.Space.s2) {
+                    if let tel {
+                        DomyButton("打電話", variant: .secondary, size: .compact, fullWidth: true, label: "打電話給\(it.n)") {
+                            UIApplication.shared.open(tel)
+                        }
+                        .accessibilityIdentifier("stop-call")
+                    }
+                    if let web {
+                        DomyButton("官網", variant: .secondary, size: .compact, fullWidth: true, label: "開\(it.n)的官網") {
+                            openWeb(web)
+                        }
+                        .accessibilityIdentifier("stop-web")
+                    }
+                }
+                DomyText(tel != nil && web != nil ? "電話和官網是 Apple 地圖給的。" : "這是 Apple 地圖給的。", .footnote, tone: .secondary)
             }
         }
     }
@@ -1073,6 +1101,7 @@ struct StopSwapPane: View {
         guard let way = tripLeg(trip, st, at.day, at.part, from, GeoPt(p)) else { return nil }
         let origin: String = index == 0 ? "住的地方" : "上一站"
         if way.mode == LEG_BESIDE { return "就在\(origin)旁邊（估）" }
+        if way.mode == LEG_ROLL { return "離\(origin)\(rollText(way))" }
         // Leg.mode 是引擎寫的那幾個字（走路、地鐵、地鐵或公車、計程車、火車或巴士），走路、開車以外前面補「搭」
         let by: String = way.mode == "走路" || way.mode == LEG_DRIVE ? way.mode : "搭\(way.mode)"
         return "離\(origin)\(by)約 \(way.min) 分鐘（估）"

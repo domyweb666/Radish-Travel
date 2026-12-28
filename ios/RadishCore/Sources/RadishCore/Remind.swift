@@ -3,6 +3,7 @@
 import Foundation
 
 private let AHEAD: Int = 7  // 出發前幾天提醒
+private let AHEAD_FAR: Int = 30  // 標了要先訂、不知道哪天開放的，多提早提醒一次（人多的餐廳 7 天前才訂多半太晚）
 private let LEAD_MINUTES: Int = 15  // 開賣前幾分鐘提醒
 private let REMIND_HOUR: Int = 9  // 沒有幾點的，早上九點提醒
 private let REMIND_MAX: Int = 40  // 最多排幾則。系統的上限是 64
@@ -167,6 +168,7 @@ private func tripReminders(
     let clock: Double = bookNow(today, now)
     var out: [Reminder] = []
     var left: [String] = []
+    var early: [String] = []
     let rows: [BookRow] = bookPlan(trip, checks, today, now: now, fact: fact)
     for r in rows {
         if r.checked || r.stop.status != StopStatus.kept { continue }
@@ -176,6 +178,7 @@ private func tripReminders(
             openDay = open.on
         } else {
             left.append(r.stop.n)
+            if r.stage == BookStage.unknown { early.append(r.stop.n) }
         }
         // 同一天已經有開賣那則，就只留那則
         if let decide = decideReminder(r, key, today), remindSeconds(decide, zone) > clock, decide.on != openDay {
@@ -183,13 +186,25 @@ private func tripReminders(
         }
     }
     // 標題不寫幾站：自己有開賣提醒的站不算在這則裡，寫了會跟今日最上面的「還有 2 站要先訂」對不起來
+    // 不知道哪天開始訂的，30 天前先講一次。剩不到 30 天就只有後面 7 天前那則
+    let far: String = addDays(trip.start, -AHEAD_FAR)
+    if !early.isEmpty && far > today {
+        out.append(
+            Reminder(
+                id: "\(key)-far",
+                on: far,
+                at: nil,
+                title: "\(tripTitle(trip))・還有 \(AHEAD_FAR) 天，有要先訂的站",
+                body: "還沒標訂好：\(early.joined(separator: "、"))。哪天開始可以訂沒有資料，現在先問。"
+            ))
+    }
     if !left.isEmpty, let on = remindOn(trip.start, today) {
         out.append(
             Reminder(
                 id: "\(key)-all",
                 on: on,
                 at: nil,
-                title: "\(tripTitle(trip))・\(fmtDayFar(trip.start, today: today))出發，有要先訂的站",
+                title: "\(tripTitle(trip))・\(fmtDayFar(trip.start, today: today))到，有要先訂的站",
                 body: "還沒標訂好：\(left.joined(separator: "、"))。"
             ))
     }
@@ -208,7 +223,7 @@ private func checkReminders(
     // 入境卡、K-ETA 是韓國的
     if today > trip.start || !trip.hasPack { return [] }
     let clock: Double = bookNow(today, now)
-    let head: String = "\(tripTitle(trip))・\(fmtDayFar(trip.start, today: today))出發"
+    let head: String = "\(tripTitle(trip))・\(fmtDayFar(trip.start, today: today))到"
     var out: [Reminder] = []
     let card: String = datedText(CARD_ID, "", trip.start, c)
     let mode: CardMode = cardMode(trip.start, c)

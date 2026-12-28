@@ -1,7 +1,7 @@
 // 收一張牌的那一下。按「去過了，收起來」之後蓋滿整個畫面：
 // 牌背浮在打開的行李箱上面 → 拿起來（輕震）→ 翻面，變成這一站的牌（中震，站名和那一句出現）→
 // 掉進箱子（重震），箱子輕輕一沉 → 成功的震動。
-// 整段大約兩秒，點一下可以提早關掉。開著「減少動態效果」時不翻不掉、字不往上滑，直接淡入牌已經在箱子裡的樣子。
+// 整段大約兩秒，點一下可以提早關掉。開著 VoiceOver 時不自己關，等他按（2026-12-29：聽不完就關掉，焦點跳到下一站的「去過了」）。開著「減少動態效果」時不翻不掉、字不往上滑，直接淡入牌已經在箱子裡的樣子。
 // 2026-12-28 多米選的甲案，取代拔蘿蔔；樣張 .uiux/15-改名Deckaway-2026-12-28/取代蘿蔔-樣張.png。
 // 字的順序照線框 A10（S08）：站名、那一句、最下面「點一下關掉」；前後沒有 AI 的話。
 // 用法：放在 `.fullScreenCover` 裡，外面加 `.presentationBackground(Color.clear)`，出現和收掉都關掉系統的滑入動畫
@@ -76,6 +76,7 @@ struct PullMoment: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion: Bool
     @Environment(\.dynamicTypeSize) private var typeSize: DynamicTypeSize
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver: Bool
     @State private var fade: Double = 0
     @State private var angle: Double = 0
     @State private var y: CGFloat = PullSpot.rest
@@ -112,7 +113,7 @@ struct PullMoment: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name)，\(line)點一下關掉")
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits([.isButton, .isModal])
         .accessibilityAction {
             close()
         }
@@ -200,7 +201,7 @@ struct PullMoment: View {
             }
             Haptic.notify(.success)
             guard await step(PullMS.still + PullMS.fade) else { return }
-            close()
+            if !voiceOver { close() }
             return
         }
 
@@ -248,6 +249,6 @@ struct PullMoment: View {
         guard await step(PullMS.settle) else { return }
         Haptic.notify(.success)
         guard await step(PullMS.hold) else { return }
-        close()
+        if !voiceOver { close() }
     }
 }

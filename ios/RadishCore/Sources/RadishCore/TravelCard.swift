@@ -64,6 +64,8 @@ enum TravelQ: String, CaseIterable, Codable, Sendable {
 /// 最後一頁可以點的幾個
 enum TravelTag: String, CaseIterable, Codable, Sendable {
     case noBeef, noSpicy, seafood, lessWalk, lateWake
+    // 2026-12-29 加的。懷孕只算下一趟（AppState.nextTweaks），不寫進平常的我
+    case wheelchair, pregnant
 }
 
 func travelTagText(_ k: TravelTag) -> String {
@@ -73,6 +75,8 @@ func travelTagText(_ k: TravelTag) -> String {
     case .seafood: return "海鮮過敏"
     case .lessWalk: return "不想走太多路"
     case .lateWake: return "早上爬不起來"
+    case .wheelchair: return "坐輪椅"
+    case .pregnant: return "這趟有人懷孕"
     }
 }
 
@@ -187,6 +191,7 @@ private func travelTags(_ st: Settings) -> Set<TravelTag> {
     if SEAFOOD.allSatisfy({ (x: String) -> Bool in st.allergy.contains(x) }) { out.insert(.seafood) }
     if st.walk == .less { out.insert(.lessWalk) }
     if st.wake == .late { out.insert(.lateWake) }
+    if st.body.contains(.wheelchair) { out.insert(.wheelchair) }
     return out
 }
 
@@ -216,7 +221,9 @@ func kindSaid(_ d: AppState) -> Bool {
 
 /// 現在這一套平常的我，變成牌上選的
 func travelPicks(_ d: AppState) -> TravelPicks {
-    return travelPicks(from: d.settings, kind: kindSaid(d) ? d.kind : nil)
+    var out: TravelPicks = travelPicks(from: d.settings, kind: kindSaid(d) ? d.kind : nil)
+    if (d.nextTweaks ?? []).contains(.pregnant) { out.tags.insert(.pregnant) }
+    return out
 }
 
 /// 把牌上選的寫進一套平常的我。shown 是牌打開時的樣子。
@@ -278,6 +285,9 @@ private func addTag(_ st: inout Settings, _ k: TravelTag) {
         for x in SEAFOOD where !st.allergy.contains(x) { st.allergy.append(x) }
     case .lessWalk: st.walk = .less
     case .lateWake: st.wake = .late
+    case .wheelchair:
+        if !st.body.contains(.wheelchair) { st.body.append(.wheelchair) }
+    case .pregnant: break  // 只算下一趟，putTravelCard 記
     }
 }
 
@@ -294,6 +304,8 @@ private func dropTag(_ st: inout Settings, _ k: TravelTag) {
     case .seafood: st.allergy.removeAll { (x: String) -> Bool in SEAFOOD.contains(x) }
     case .lessWalk: st.walk = .normal
     case .lateWake: st.wake = .normal
+    case .wheelchair: st.body.removeAll { (x: BodyLimit) -> Bool in x == .wheelchair }
+    case .pregnant: break
     }
 }
 
@@ -372,10 +384,21 @@ func putTravelCard(_ d: inout AppState, _ p: TravelPicks, shown: TravelPicks) {
         _ = switchKind(&d, k)
         d.kindTold = true
     }
+    d.nextTweaks = p.tags.contains(.pregnant) ? [.pregnant] : nil
     let was: Settings = d.settings
     applyTravelPicks(p, to: &d.settings, shown: shown)
     d.settings.cardName = name
     if d.trip != nil && !toldDiff(was, d.settings).isEmpty { d.settingsDirty = true }
+}
+
+/// 開好新的一趟：旅行牌上只算這一趟的（懷孕）搬過來，之後的下一趟就沒有了
+func takeNextTweaks(_ d: inout AppState, _ t: inout Trip) {
+    guard let next = d.nextTweaks, !next.isEmpty else { return }
+    var list: [Tweak] = t.tweaks ?? []
+    for k in next where !list.contains(k) { list.append(k) }
+    t.tweaks = list
+    t.planTweaks = list
+    d.nextTweaks = nil
 }
 
 /* ---------- 復原 ---------- */
@@ -390,6 +413,7 @@ struct TravelWas: Sendable {
 /// 回 true 是之後平常的我都沒再動過、整個退乾淨
 @discardableResult
 func undoTravel(_ d: inout AppState, _ x: TravelWas) -> Bool {
+    if d.nextTweaks == x.after.nextTweaks { d.nextTweaks = x.before.nextTweaks }
     let to: TripKind = x.after.kind
     guard let now = settingsOf(d, to) else { return false }
     let old: Settings? = settingsOf(x.before, to)
@@ -439,6 +463,7 @@ private func rollBack(_ now: Settings, _ after: Settings, _ from: Settings) -> S
     out.avoid = backList(now.avoid, after.avoid, from.avoid)
     if !changed.contains(.meh) { out.meh = from.meh }
     if !changed.contains(.walk) { out.walk = from.walk }
+    if !changed.contains(.body) { out.body = from.body }
     if !changed.contains(.purposes) { out.purposes = from.purposes }
     if !changed.contains(.wish) { out.wish = from.wish }
     if !changed.contains(.pace) { out.pace = from.pace }

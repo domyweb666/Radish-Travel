@@ -188,7 +188,8 @@ final class PersonaP4Tests: XCTestCase {
     func test文字版帶著時間和備註_貼得回來() throws {
         var d: AppState = try state([own("m1", "羅浮宮"), own("m2", "奧賽")])
         _ = setStopNote(&d, "m1", clock: "10:00", memo: "帶學生證，週二休")
-        let text: String = sharePlanText(sharePlan(try XCTUnwrap(d.trip), d.settings, made: "2027-03-01", withStay: false))
+        let text: String = sharePlanText(
+            sharePlan(try XCTUnwrap(d.trip), d.settings, made: "2027-03-01", withStay: false, withMemo: true))
         let back: PasteRead = readPaste(text, start: "2027-03-05", days: 4)
         let one: PasteStop = try XCTUnwrap(stops(back).first { (s: PasteStop) -> Bool in s.name == "羅浮宮" }, text)
         XCTAssertEqual(one.clock, "10:00")

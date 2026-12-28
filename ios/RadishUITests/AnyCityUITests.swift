@@ -216,7 +216,7 @@ final class AnyCityUITests: SceneUITestCase {
         scan("這趟的設定-日期")
         tapDay(dayISO(3), inSheet: true)
         tapDay(dayISO(6), inSheet: true)
-        bring("settings-regen", inSheet: true)
+        bring("settings-days", inSheet: true)
         tapId("settings-save", inSheet: true)
         // 存完半頁收掉，人還在這趟的設定那一頁
         XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("settings-save") }, "存了，半頁沒有收掉")

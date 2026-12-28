@@ -124,9 +124,9 @@ final class CardPauseTests: XCTestCase {
             XCTAssertEqual(try cardReminder(x.start, "2026-12-01")?.on, x.on, x.start)
         }
         let plain: Reminder = try XCTUnwrap(cardReminder("2027-01-10", "2026-12-23"))
-        XCTAssertEqual(plain.title, "首爾 3 天・1/10（日）出發，電子入境卡可以填了")
+        XCTAssertEqual(plain.title, "首爾 3 天・1/10（日）到，電子入境卡可以填了")
         let again: Reminder = try XCTUnwrap(cardReminder("2027-01-09", "2026-12-23"))
-        XCTAssertEqual(again.title, "首爾 3 天・1/9（六）出發，電子入境卡再試一次線上填")
+        XCTAssertEqual(again.title, "首爾 3 天・1/9（六）到，電子入境卡再試一次線上填")
         XCTAssertEqual(again.body, retryText + "。官網 e-arrivalcard.go.kr。")
     }
 

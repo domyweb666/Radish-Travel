@@ -26,9 +26,18 @@ func homePtAt(_ st: Settings, _ t: Trip, _ day: Int, _ edge: StayEdge) -> GeoPt 
     return GeoPt(h)
 }
 
+/// 查到的住處離那一帶的中心直線超過這麼遠（公里），就不寫那一帶的名字：永登浦的飯店最近的是弘大，但人不在弘大
+let HOME_AREA_KM: Double = 2
+
+/// h 的位置真的在它寫的那一帶嗎。不是首爾那幾帶的（別的城市）一律算在
+func homeInArea(_ h: HotelPt) -> Bool {
+    guard let area = HOTEL.values.first(where: { (x: HotelPt) -> Bool in x.n == h.n }) else { return true }
+    return linkKm((lat: h.lat, lng: h.lng), (lat: area.lat, lng: area.lng)) <= HOME_AREA_KM
+}
+
 /// 給人看的：「住的地方（明洞）」。別的城市沒有分哪一帶、還不知道在哪的，只寫「住的地方」
 func homeNameAt(_ st: Settings, _ t: Trip, _ day: Int, _ edge: StayEdge) -> String {
-    guard t.hasPack, let h = homeSpotAt(st, t, day, edge) else { return "住的地方" }
+    guard t.hasPack, let h = homeSpotAt(st, t, day, edge), homeInArea(h) else { return "住的地方" }
     return "住的地方（\(h.n)）"
 }
 
@@ -79,9 +88,11 @@ func staysHidden(_ t: Trip) -> [TripStay]? {
 /// 「從哪出發，回到哪」要寫的兩個名字。首爾是哪一帶；其他城市只寫住的地方，換住處那天分得出是另一間
 func homeEndWords(_ st: Settings, _ t: Trip, _ day: Int) -> (from: String, to: String) {
     if t.hasPack {
-        return (
-            from: homeSpotAt(st, t, day, .start)?.n ?? "住的地方", to: homeSpotAt(st, t, day, .end)?.n ?? "住的地方"
-        )
+        func word(_ edge: StayEdge) -> String {
+            guard let h = homeSpotAt(st, t, day, edge), homeInArea(h) else { return "住的地方" }
+            return h.n
+        }
+        return (from: word(.start), to: word(.end))
     }
     return (from: "住的地方", to: stayMoves(t, day) ? "今晚換住的地方" : "住的地方")
 }
@@ -98,10 +109,8 @@ func homeGoText(_ go: String, day: Int) -> String {
     let lead: String = homeLead(day)
     if day != 1 { return goLegText(go, lead: lead) }
     var text: String = go.trimmingCharacters(in: .whitespacesAndNewlines)
-    for head in ["從住的地方", "從住處", "從飯店", "從旅館"] where text.hasPrefix(head) {
-        text = String(text.dropFirst(head.count))
-        break
-    }
+    let head: String = "^從(你|您)?(住的地方|住的那一帶|住的那邊|住的那區|住的|住處|住宿|飯店|酒店|旅館|旅店|旅社|民宿|青旅|青年旅館|公寓|那一帶|那邊)(那一帶|一帶|附近|那邊|門口|樓下)?(出發|過去)?"
+    if let hit = text.range(of: head, options: .regularExpression) { text.removeSubrange(hit) }
     while let first = text.first, "，,、・：: ".contains(first) { text.removeFirst() }
     return goLegText(text.isEmpty ? go : text, lead: lead)
 }

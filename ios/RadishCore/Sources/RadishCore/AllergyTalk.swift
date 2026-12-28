@@ -13,64 +13,254 @@ private let ALLERGY_WORDS: [(name: String, words: [String])] = [
     (name: "貝類", words: ["貝", "蛤", "牡蠣", "蚵", "蠔", "海鮮"]),
     (name: "魚", words: ["魚", "海鮮"]),
     (name: "蛋", words: ["蛋"]),
-    (name: "牛奶", words: ["牛奶", "奶製品", "乳製品", "鮮奶", "奶類"]),
+    (name: "牛奶", words: ["牛奶", "蛋奶", "奶蛋", "乳糖", "奶製品", "乳製品", "鮮奶", "奶類"]),
     (name: "小麥", words: ["小麥", "麩質", "麵粉", "麥麩"]),
     (name: "大豆", words: ["大豆", "黃豆", "豆漿", "豆製品"]),
     (name: "芝麻", words: ["芝麻"]),
     (name: "蕎麥", words: ["蕎麥"]),
 ]
 
-/// 說沒有過敏的寫法
-private let ALLERGY_NONE: [String] = ["沒有過敏", "沒過敏", "不過敏", "不會過敏", "無過敏", "沒有任何過敏", "沒有什麼過敏"]
-
 /// 這幾種過敏跟吃的沒關係，不往旁邊找吃的
-private let ALLERGY_OTHER: [String] = ["花粉", "塵", "皮膚", "鼻", "貓", "狗", "藥", "金屬", "蜂"]
+private let ALLERGY_OTHER: [String] = ["花粉", "塵", "皮膚", "肌膚", "鼻", "貓", "狗", "藥", "金屬", "蜂", "陽光", "價"]
+
+/// 講到過敏的幾種寫法。香港、馬來西亞說「敏感」
+private let ALLERGY_ASK: [String] = ["過敏", "敏感", "不能碰"]
+
+/// 這幾個字出現在旁邊那一小段，就不是在列過敏的東西（愛吃魚、蛋可以）
+private let ALLERGY_LIKE: [String] = [
+    "愛", "喜歡", "想", "可以", "能", "OK", "ok", "沒", "無", "不怕", "要", "買", "逛", "看", "去", "吃",
+]
+/// 這幾種是在講不能吃，比上面那一排先看
+private let ALLERGY_NOT_EAT: [String] = ["不可以吃", "不可以", "不能吃", "不敢吃", "不能", "不吃", "不要"]
+
+/// 列東西時中間的字，拿掉之後什麼都不剩，才算純粹在列名字
+private let ALLERGY_JOIN: [String] = [
+    "也不行", "也是", "也會", "還有", "以及", "和", "跟", "與", "及", "類", "也", "都", "等", " ",
+]
+
+private func allergyClean(_ part: String) -> String {
+    return part.replacingOccurrences(of: "寶貝", with: "")
+}
 
 private func allergyNames(_ part: String) -> Set<String> {
+    let text: String = allergyClean(part)
     var out: Set<String> = []
-    for row in ALLERGY_WORDS where row.words.contains(where: { (w: String) -> Bool in part.contains(w) }) {
+    for row in ALLERGY_WORDS where row.words.contains(where: { (w: String) -> Bool in text.contains(w) }) {
         out.insert(row.name)
     }
     return out
 }
 
-/// 一句話裡講到的過敏，照 ALLERGENS 的順序。過敏原的名字要跟「過敏」在同一小段才算；
-/// 那一小段只有「都過敏」的，往前找連著寫的（花生，蛋，都過敏），前面沒有就往後找（有過敏，花生和蛋）。
-/// 「不過敏」「沒有過敏」的不算
-func allergyWords(in text: String) -> [String] {
-    if !text.contains("過敏") { return [] }
+/// 這一小段像在列過敏的東西：有名字，沒有愛吃、可以這種字
+private func allergyListy(_ part: String) -> Bool {
+    if allergyNames(part).isEmpty { return false }
+    var text: String = part
+    for w in ALLERGY_NOT_EAT { text = text.replacingOccurrences(of: w, with: "") }
+    return !ALLERGY_LIKE.contains { (w: String) -> Bool in text.contains(w) }
+}
+
+/// 這一小段除了名字什麼都沒有（「蛋」「牛奶也是」）
+private func allergyPure(_ part: String) -> Bool {
+    if allergyNames(part).isEmpty { return false }
+    var text: String = part
+    for row in ALLERGY_WORDS {
+        for w in row.words.sorted(by: { (a: String, b: String) -> Bool in a.count > b.count }) {
+            text = text.replacingOccurrences(of: w, with: "")
+        }
+    }
+    for w in ALLERGY_JOIN { text = text.replacingOccurrences(of: w, with: "") }
+    return text.isEmpty
+}
+
+/// 「沒有過敏」「沒有人對花生過敏」「不過敏」。最後要剛好停在過敏那兩個字
+private let ALLERGY_NO: String = {
+    let names: [String] = ALLERGY_WORDS.flatMap { (r: (name: String, words: [String])) -> [String] in r.words }
+    let gap: String =
+        "有|任何|什麼|甚麼|人|誰|會|食物|飲食|特別|明顯|對|吃的|的|東西|大家|家人|小孩|和|跟|或|、|類|" + names.joined(separator: "|")
+    return "((沒有|沒|無|不會|不是)(\(gap))*(過敏|敏感|不能碰)|不(太|怎麼)?(過敏|敏感))$"
+}()
+
+/// 一小段。glued 是用頓號跟前一段連著的
+private struct AllergyPart {
+    var text: String
+    var glued: Bool
+}
+
+private func allergyParts(_ line: String) -> [AllergyPart] {
+    var flat: String = line
+    for w in ["但是", "可是", "但"] { flat = flat.replacingOccurrences(of: w, with: "，") }
+    var out: [AllergyPart] = []
+    for chunk in flat.components(separatedBy: CharacterSet(charactersIn: "，,")) {
+        for (i, x) in chunk.components(separatedBy: "、").enumerated() {
+            out.append(AllergyPart(text: x, glued: i > 0))
+        }
+    }
+    return out
+}
+
+/// 這一小段最後一次講到過敏的地方
+private func allergyAsk(_ text: String) -> Range<String.Index>? {
+    var best: Range<String.Index>? = nil
+    for w in ALLERGY_ASK {
+        guard let r = text.range(of: w, options: .backwards) else { continue }
+        if let b = best, b.lowerBound >= r.lowerBound { continue }
+        best = r
+    }
+    return best
+}
+
+/// 第 i 段旁邊連著列的。back 往前找；glued 只收頓號接的；pure 只收純粹的名字
+private func allergyNear(_ parts: [AllergyPart], _ i: Int, back: Bool, glued: Bool, pure: Bool) -> Set<String> {
+    var out: Set<String> = []
+    var j: Int = back ? i - 1 : i + 1
+    while parts.indices.contains(j) {
+        let joined: Bool = back ? parts[j + 1].glued : parts[j].glued
+        if glued && !joined { break }
+        let text: String = parts[j].text
+        if allergyAsk(text) != nil { break }
+        if !(pure ? allergyPure(text) : allergyListy(text)) { break }
+        out.formUnion(allergyNames(text))
+        j += back ? -1 : 1
+    }
+    return out
+}
+
+/// 一句話看完：認得出是哪幾種的，和有沒有講到有人過敏（沒講哪一種也算）
+private func allergyScan(_ text: String) -> (names: Set<String>, said: Bool) {
     var hit: Set<String> = []
+    var said: Bool = false
     for line in text.components(separatedBy: CharacterSet(charactersIn: "。！？!?；;\n")) {
-        let parts: [String] = line.components(separatedBy: CharacterSet(charactersIn: "，,"))
-        for (i, part) in parts.enumerated() where part.contains("過敏") {
-            if ALLERGY_NONE.contains(where: { (w: String) -> Bool in part.contains(w) }) { continue }
-            let here: Set<String> = allergyNames(part)
+        let parts: [AllergyPart] = allergyParts(line)
+        for i in parts.indices {
+            let part: String = parts[i].text
+            guard let at = allergyAsk(part) else { continue }
+            // 沒有花生、蛋過敏：頓號前面那段的「沒有」也管到這裡
+            var start: Int = i
+            while start > 0 && parts[start].glued { start -= 1 }
+            let lead: [String] = parts[start..<i].map { (x: AllergyPart) -> String in x.text }
+            let upTo: String = (lead + [String(part[..<at.upperBound])]).joined(separator: "、")
+            if upTo.range(of: ALLERGY_NO, options: .regularExpression) != nil { continue }
+            let word: String = String(part[at])
+            let pre: String = String(part[..<at.lowerBound])
+            let post: String = String(part[at.upperBound...])
+            let to: Range<String.Index>? = pre.range(of: "對", options: .backwards)
+            let head: String = to.map { (r: Range<String.Index>) -> String in String(pre[r.upperBound...]) } ?? pre
+            var here: Set<String> = allergyNames(head)
             if !here.isEmpty {
+                if to == nil { here.formUnion(allergyNear(parts, i, back: true, glued: true, pure: false)) }
+            } else if allergyListy(post) {
+                here = allergyNames(post)
+            }
+            if !here.isEmpty {
+                here.formUnion(allergyNear(parts, i, back: false, glued: true, pure: true))
                 hit.formUnion(here)
+                said = true
                 continue
             }
             if ALLERGY_OTHER.contains(where: { (w: String) -> Bool in part.contains(w) }) { continue }
-            var near: Set<String> = []
-            var j: Int = i - 1
-            while j >= 0 {
-                let names: Set<String> = allergyNames(parts[j])
-                if names.isEmpty || parts[j].contains("過敏") { break }
-                near.formUnion(names)
-                j -= 1
-            }
-            if near.isEmpty {
-                j = i + 1
-                while j < parts.count {
-                    let names: Set<String> = allergyNames(parts[j])
-                    if names.isEmpty || parts[j].contains("過敏") { break }
-                    near.formUnion(names)
-                    j += 1
-                }
-            }
+            // 「敏感」「不能碰」自己一段的，講的不一定是吃的
+            if word != "過敏" && !part.contains("食物") && !part.contains("都") { continue }
+            if word == "過敏" || part.contains("食物") { said = true }
+            var near: Set<String> = allergyNear(parts, i, back: true, glued: false, pure: false)
+            if near.isEmpty { near = allergyNear(parts, i, back: false, glued: false, pure: false) }
             hit.formUnion(near)
+            if !near.isEmpty { said = true }
         }
     }
+    return (names: hit, said: said)
+}
+
+/// 一句話裡講到的過敏，照 ALLERGENS 的順序。一小段一小段看：頓號接的同類才一起算（花生、蛋過敏）；
+/// 那一小段只有「都過敏」的，往前找連著寫的（花生，蛋，都過敏），前面沒有就往後找（有過敏，花生和蛋）。
+/// 「不過敏」「沒有人過敏」「喜歡吃海鮮」「蛋可以」不算
+func allergyWords(in text: String) -> [String] {
+    let hit: Set<String> = allergyScan(text).names
+    if hit.isEmpty { return [] }
     return ALLERGENS.map { (a: Allergen) -> String in a.n }.filter { (n: String) -> Bool in hit.contains(n) }
+}
+
+/// 這句有沒有講到誰過敏。沒寫哪一種也算，「沒有過敏」不算
+func saysAllergy(_ text: String) -> Bool {
+    return allergyScan(text).said
+}
+
+/* ---------- 同行的人：吃素、不吃牛、懷孕 ---------- */
+
+enum TripDiet: String, CaseIterable, Sendable {
+    case veg, noBeef, pregnant
+}
+
+private let DIET_WORDS: [(kind: TripDiet, words: [String])] = [
+    (kind: .veg, words: ["吃素", "素食", "茹素", "全素", "蛋奶素"]),
+    (kind: .noBeef, words: ["不吃牛", "不能吃牛", "不可以吃牛", "不敢吃牛", "不碰牛"]),
+    (kind: .pregnant, words: ["懷孕", "孕婦", "有孕", "孕期", "大肚子"]),
+]
+
+/// 前面剛好是這幾個字的，講的是沒有
+private let DIET_NO: [String] = ["沒有人是", "沒人是", "沒有人", "沒人", "沒有", "沒", "不是", "無", "不", "非"]
+
+/// 一句話裡寫到的吃素、不吃牛、懷孕
+func dietWords(in text: String) -> [TripDiet] {
+    let parts: [String] = text.components(separatedBy: CharacterSet(charactersIn: "。！？!?；;\n，,、"))
+    return DIET_WORDS.filter { (row: (kind: TripDiet, words: [String])) -> Bool in
+        return parts.contains { (part: String) -> Bool in
+            return row.words.contains { (w: String) -> Bool in
+                guard let r = part.range(of: w) else { return false }
+                let pre: String = String(part[..<r.lowerBound])
+                return !DIET_NO.contains { (no: String) -> Bool in pre.hasSuffix(no) }
+            }
+        }
+    }.map { (row: (kind: TripDiet, words: [String])) -> TripDiet in row.kind }
+}
+
+/// 這趟同行的人要注意的：「這趟特別想要的」那句寫到的，加上這趟記著有人懷孕。平常的我自己勾的不在這裡
+func tripDiets(_ t: Trip) -> [TripDiet] {
+    var out: [TripDiet] = dietWords(in: t.wish ?? "")
+    if tripPregnant(t) && !out.contains(.pregnant) { out.append(.pregnant) }
+    return out
+}
+
+/// 這趟有人懷孕：旅行牌點的（只記在這趟），或那句寫到的
+func tripPregnant(_ t: Trip) -> Bool {
+    return (t.tweaks ?? []).contains(.pregnant) || dietWords(in: t.wish ?? "").contains(.pregnant)
+}
+
+/// 吃的站提醒的那一句：「這趟有人：吃素、懷孕（生食、酒）」。沒有是 nil
+func tripDietLine(_ t: Trip) -> String? {
+    let bits: [String] = tripDiets(t).map { (k: TripDiet) -> String in
+        switch k {
+        case .veg: return "吃素"
+        case .noBeef: return "不吃牛"
+        case .pregnant: return "懷孕（生食、酒）"
+        }
+    }
+    return bits.isEmpty ? nil : "這趟有人：" + bits.joined(separator: "、")
+}
+
+/// 吃的站一句講完：「你有過敏：花生・這趟有人：吃素」。都沒有是 nil。
+/// 都是自己勾的寫「你有過敏」；那句寫到的可能是同行的人，寫「這趟有人過敏」
+func eatWarnText(_ t: Trip?, _ st: Settings) -> String? {
+    let words: [String] = t.map { (x: Trip) -> [String] in tripAllergyWords(x, st) } ?? st.allergy
+    var out: [String] = []
+    if !words.isEmpty {
+        let own: Bool = words.allSatisfy { (x: String) -> Bool in st.allergy.contains(x) }
+        out.append("\(own ? "你有過敏" : "這趟有人過敏")：\(allergyList(words))")
+    }
+    if eatsVeg(st) { out.append("你吃素") }
+    if let line = t.flatMap({ (x: Trip) -> String? in tripDietLine(x) }) { out.append(line) }
+    return out.isEmpty ? nil : out.joined(separator: "・")
+}
+
+/// 吃素的卡要不要出現：自己吃素，或這趟有人吃素
+func tripVeg(_ t: Trip?, _ st: Settings) -> Bool {
+    return eatsVeg(st) || (t.map { (x: Trip) -> Bool in tripDiets(x).contains(.veg) } ?? false)
+}
+
+/// 有沒有任何一張給店員看的卡：過敏、吃素、坐輪椅、懷孕
+func tripHasCards(_ t: Trip?, _ st: Settings) -> Bool {
+    if tripVeg(t, st) || st.body.contains(.wheelchair) { return true }
+    guard let t else { return !st.allergy.isEmpty }
+    return !tripAllergyWords(t, st).isEmpty || tripPregnant(t)
 }
 
 /// 「花生、蛋」
@@ -266,7 +456,7 @@ func foodAllergyCard(_ list: [String], cc: String?) -> FoodCard? {
 }
 
 /// 吃素的人吃不吃蛋奶。沒說的卡上就不寫那一行
-enum VegEggs: String, CaseIterable, Sendable {
+enum VegEggs: String, Codable, CaseIterable, Sendable {
     case unsaid, yes, no
 }
 
@@ -348,4 +538,85 @@ func vegCard(_ eggs: VegEggs, cc: String?) -> FoodCard {
     let zh: String = vegText(eggs, .hant).replacingOccurrences(of: "\n", with: "")
     let alone: Bool = lang == .en || lang.chinese
     return FoodCard(lang: lang, text: vegText(eggs, lang), zh: zh, en: alone ? nil : vegText(eggs, .en))
+}
+
+/* ---------- 坐輪椅、懷孕的卡 ---------- */
+
+enum BodyCard: String, CaseIterable, Sendable {
+    case wheelchair, pregnant
+}
+
+private func bodyCardText(_ kind: BodyCard, _ lang: CardLang) -> String {
+    let chair: Bool = kind == .wheelchair
+    switch lang {
+    case .ko:
+        return chair
+            ? "저는 휠체어를 사용합니다.\n계단이 없는 입구가 있나요?\n엘리베이터는 어디에 있나요?"
+            : "저는 임신 중입니다.\n날음식을 먹지 않습니다.\n술도 마시지 않습니다.\n이 음식은 완전히 익힌 것인가요?"
+    case .ja:
+        return chair
+            ? "車いすを使っています。\n段差のない入口はありますか？\nエレベーターはどこですか？"
+            : "妊娠中です。\n生ものは食べません。\nお酒も飲みません。\nこの料理は中まで火が通っていますか？"
+    case .en:
+        return chair
+            ? "I use a wheelchair.\nIs there an entrance without steps?\nWhere is the elevator?"
+            : "I am pregnant.\nI do not eat raw food.\nI do not drink alcohol.\nIs this dish fully cooked?"
+    case .th:
+        return chair
+            ? "ฉันใช้รถเข็นวีลแชร์\nมีทางเข้าที่ไม่มีบันไดไหม\nลิฟต์อยู่ที่ไหน"
+            : "ฉันกำลังตั้งครรภ์\nฉันไม่กินอาหารดิบ\nฉันไม่ดื่มแอลกอฮอล์\nอาหารจานนี้ปรุงสุกทั้งหมดไหม"
+    case .vi:
+        return chair
+            ? "Tôi đi xe lăn.\nCó lối vào không có bậc thang không?\nThang máy ở đâu?"
+            : "Tôi đang mang thai.\nTôi không ăn đồ sống.\nTôi không uống rượu bia.\nMón này đã nấu chín hẳn chưa?"
+    case .fr:
+        return chair
+            ? "Je suis en fauteuil roulant.\nY a-t-il une entrée sans marches ?\nOù est l'ascenseur ?"
+            : "Je suis enceinte.\nJe ne mange pas d'aliments crus.\nJe ne bois pas d'alcool.\nCe plat est-il bien cuit ?"
+    case .de:
+        return chair
+            ? "Ich sitze im Rollstuhl.\nGibt es einen Eingang ohne Stufen?\nWo ist der Aufzug?"
+            : "Ich bin schwanger.\nIch esse nichts Rohes.\nIch trinke keinen Alkohol.\nIst dieses Gericht ganz durchgegart?"
+    case .it:
+        return chair
+            ? "Sono in sedia a rotelle.\nC'è un ingresso senza gradini?\nDov'è l'ascensore?"
+            : "Sono incinta.\nNon mangio cibi crudi.\nNon bevo alcolici.\nQuesto piatto è ben cotto?"
+    case .es:
+        return chair
+            ? "Uso silla de ruedas.\n¿Hay una entrada sin escalones?\n¿Dónde está el ascensor?"
+            : "Estoy embarazada.\nNo como alimentos crudos.\nNo bebo alcohol.\n¿Este plato está bien cocido?"
+    case .hant:
+        return chair
+            ? "我坐輪椅。\n請問哪裡有不用爬階梯的入口？\n電梯在哪裡？"
+            : "我懷孕了。\n不吃生的，不喝酒。\n請問這道菜有全熟嗎？"
+    case .hans:
+        return chair
+            ? "我坐轮椅。\n请问哪里有不用爬台阶的入口？\n电梯在哪里？"
+            : "我怀孕了。\n不吃生的，不喝酒。\n请问这道菜全熟吗？"
+    }
+}
+
+/// 給店員看的輪椅、懷孕卡，照國家換文字
+func bodyCard(_ kind: BodyCard, cc: String?) -> FoodCard {
+    let lang: CardLang = cardLang(cc)
+    let zh: String = bodyCardText(kind, .hant).replacingOccurrences(of: "\n", with: "")
+    let alone: Bool = lang == .en || lang.chinese
+    return FoodCard(lang: lang, text: bodyCardText(kind, lang), zh: zh, en: alone ? nil : bodyCardText(kind, .en))
+}
+
+/// 這段字是哪一種語言，給 VoiceOver 換念法用（BCP 47）
+func cardSpeech(_ lang: CardLang) -> String {
+    switch lang {
+    case .ko: return "ko-KR"
+    case .ja: return "ja-JP"
+    case .en: return "en-US"
+    case .th: return "th-TH"
+    case .vi: return "vi-VN"
+    case .fr: return "fr-FR"
+    case .de: return "de-DE"
+    case .it: return "it-IT"
+    case .es: return "es-ES"
+    case .hant: return "zh-TW"
+    case .hans: return "zh-CN"
+    }
 }

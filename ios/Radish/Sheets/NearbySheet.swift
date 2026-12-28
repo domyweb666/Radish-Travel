@@ -170,7 +170,7 @@ struct NearbySheet: View {
             }
             DomyText(
                 "標「未核對」的，app 沒有查證過。去之前自己查一下有沒有開。排進去可以復原。", .footnote, tone: .secondary)
-            if let warn = nearbyAllergyText(ideas, store.s.settings) {
+            if let warn = nearbyAllergyText(ideas, store.s.settings, trip: store.s.trip) {
                 DomyText(warn, .footnote, tone: .destructive)
                     .accessibilityIdentifier("nearby-ai-allergy")
             }

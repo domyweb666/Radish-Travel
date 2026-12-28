@@ -41,6 +41,7 @@ struct StopPatch {
 // MARK: - 我的時間和備註
 
 /// 自己寫的幾點到和備註（Stop.clock、Stop.memo），一列，點了開半頁改。去沒去過都能寫。
+/// 自己加的、貼進來的站，同一張半頁也能改站名；站名黏著時間的（「一蘭 17:00」）下面多一列「把時間拆出來」。
 /// 去過之後那一句（Stop.say）是另一格，跟這個分開
 struct StopMineRow: View {
     @Environment(AppStore.self) private var store
@@ -60,10 +61,16 @@ struct StopMineRow: View {
 
     var body: some View {
         DomySection {
-            StopMenuRow(title: "我的時間和備註", note: note, side: note == nil ? "寫" : "改") {
+            StopMenuRow(title: mineTitle(it), note: note, side: note == nil && it.mine != true ? "寫" : "改") {
                 open = true
             }
             .accessibilityIdentifier("stop-mine")
+            if let cut = splitNameClock(it) {
+                StopMenuRow(title: "把時間拆出來", note: "站名改成「\(cut.name)」，我的時間寫 \(cut.clock)", side: "拆") {
+                    split()
+                }
+                .accessibilityIdentifier("stop-split-clock")
+            }
         }
         .sheet(isPresented: $open) {
             StopMineSheet(it: it, patch: StopPatch(store: store, id: id, tripId: tripId)) {
@@ -75,14 +82,30 @@ struct StopMineRow: View {
             .tint(C.accent)
         }
     }
+
+    /// 能復原。畫面畫出來之後換了一趟、這一站被拿掉就不動
+    private func split() {
+        if StopPatch(store: store, id: id, tripId: tripId).moved { return }
+        let stopId: String = id
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            return splitStopClock(&d, stopId)
+        }
+    }
 }
 
-/// 寫幾點到、備註。時間不一定要寫：按了「寫幾點到」滾輪才出來
+/// 那一列和半頁的標題。站名只有自己加的、貼進來的能改
+private func mineTitle(_ it: Stop) -> String {
+    return it.mine == true ? "站名、時間和備註" : "我的時間和備註"
+}
+
+/// 寫幾點到、備註，自己加的站還能改站名。時間不一定要寫：按了「寫幾點到」滾輪才出來
 private struct StopMineSheet: View {
     let it: Stop
     let patch: StopPatch
     let onClose: () -> Void
 
+    /// 站名。只有自己加的站能改
+    @State private var name: String
     @State private var memo: String
     /// 滾輪停在哪。只看幾點幾分
     @State private var picked: Date
@@ -98,6 +121,7 @@ private struct StopMineSheet: View {
         self.patch = patch
         self.onClose = onClose
         let minutes: Int? = it.clock.flatMap { (c: String) -> Int? in stopClockMinutes(c) }
+        self._name = State(initialValue: it.n)
         self._memo = State(initialValue: it.memo ?? "")
         self._picked = State(initialValue: StopMineSheet.wheelDate(minutes ?? StopMineSheet.noonMinutes))
         self._timed = State(initialValue: it.clock != nil)
@@ -123,10 +147,30 @@ private struct StopMineSheet: View {
         return bookClock(hour * 60 + minute)
     }
 
+    /// 自己加的站，站名清空了：不能存
+    private var nameless: Bool {
+        return it.mine == true && name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var nameField: some View {
+        DomyTextField(
+            "站名", text: $name, placeholder: "例如：巷口的麵店", error: nameless ? "站名不能空著。" : nil, showDone: true
+        )
+        .accessibilityIdentifier("stop-mine-name")
+        .onChange(of: name) { (_: String, now: String) in
+            // 貼進來的本來就比較長的，沒改就不截
+            if now != it.n && now.count > STOP_NAME_MAX { name = String(now.prefix(STOP_NAME_MAX)) }
+        }
+    }
+
     var body: some View {
-        SheetScaffold("我的時間和備註", onClose: onClose) {
-            DomyText(nameGlued(it.n), .subheadline, tone: .secondary)
-                .accessibilityLabel(it.n)
+        SheetScaffold(mineTitle(it), onClose: onClose) {
+            if it.mine == true {
+                nameField
+            } else {
+                DomyText(nameGlued(it.n), .subheadline, tone: .secondary)
+                    .accessibilityLabel(it.n)
+            }
             DomyTextField(
                 "備註", text: $memo, placeholder: "例如：梅花季到 3/8、只收現金", multiline: true, showDone: true
             )
@@ -138,7 +182,7 @@ private struct StopMineSheet: View {
             }
             clockPart
                 .padding(.top, T.Space.s2)
-            DomyButton("存起來", fullWidth: true) {
+            DomyButton("存起來", disabled: nameless, fullWidth: true) {
                 save()
             }
             .accessibilityIdentifier("stop-mine-save")
@@ -151,7 +195,7 @@ private struct StopMineSheet: View {
     private var clockPart: some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
             FieldLabel("幾點到")
-            sentenceText("只是給自己看的，不會改動順序。移到別的時段或別天，時間會清掉。", .footnote, tone: .secondary)
+            sentenceText("不會改動順序。標了訂好、又填了訂的時間，就寫訂的時間。傳給旅伴時，幾點到會放，備註要你打開才放。移到別的時段或別天，時間會清掉。", .footnote, tone: .secondary)
             if timed {
                 if !turned, let old = it.clock {
                     DomyText("現在寫的是 \(old)", .body)
@@ -191,11 +235,17 @@ private struct StopMineSheet: View {
             onClose()
             return
         }
-        // 沒有變就不留一步
-        if at != it.clock || text != (it.memo ?? "") {
+        let called: String = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let renamed: Bool = it.mine == true && !called.isEmpty && called != it.n
+        let noted: Bool = at != it.clock || text != (it.memo ?? "")
+        // 沒有變就不留一步；站名和時間、備註一起改的算同一步
+        if renamed || noted {
             let stopId: String = patch.id
             store.act(undoable: true) { (d: inout AppState) -> String? in
-                return setStopNote(&d, stopId, clock: at, memo: text)
+                let said: String? = renamed ? renameStop(&d, stopId, called) : nil
+                if !noted { return said }
+                let kept: String? = setStopNote(&d, stopId, clock: at, memo: text)
+                return kept ?? said
             }
         }
         onClose()

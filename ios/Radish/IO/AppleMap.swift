@@ -85,10 +85,24 @@ private func inCity(_ here: CLLocation, _ city: CityInfo) -> Bool {
     return linkInCity(city, here.coordinate.latitude, here.coordinate.longitude)
 }
 
-/// 地圖上的一筆變成 AddFound，再多問一次地址。語言照 cityLocale（首爾是韓文），不在表上的照手機。地址查不到就空著：位置已經有了，不擋
+/// 這次開 app 查到的電話和官網，照位置記著。那一站排進這趟、換掉位置時（AppStore 的 act）照同一個位置補上去，
+/// 聊天、排整趟、自己加的都走同一條，不用每一條路自己帶
+@MainActor
+enum MapContacts {
+    private(set) static var known: [ContactSpot: PlaceContact] = [:]
+
+    static func note(_ item: MKMapItem) {
+        guard let got = placeContact(phone: item.phoneNumber, web: item.url?.absoluteString) else { return }
+        let spot: CLLocationCoordinate2D = item.placemark.coordinate
+        known[ContactSpot(lat: spot.latitude, lng: spot.longitude)] = got
+    }
+}
+
+/// 地圖上的一筆變成 AddFound，電話和官網記進 MapContacts，再多問一次地址。語言照 cityLocale（首爾是韓文），不在表上的照手機。地址查不到就空著：位置已經有了，不擋
 @MainActor
 private func mapFound(_ item: MKMapItem, _ name: String, _ city: CityInfo) async -> AddFound {
     let here: CLLocation = mapSpot(item)
+    MapContacts.note(item)
     var kr: String = ""
     let speak: Locale? = cityLocale(city).map { (id: String) -> Locale in Locale(identifier: id) }
     if !Task.isCancelled,

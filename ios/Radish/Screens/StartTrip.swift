@@ -66,9 +66,11 @@ private func putBlankTrip(
     draft.stays = f.cleanStays
     draft.early = f.cleanEarly
     draft.drive = f.cleanDrive
+    draft.hired = f.cleanHired
     draft.busy = f.cleanBusy
     var trip: Trip = blankTrip(draft)
     trip.planTweaks = draft.tweaks ?? []
+    takeNextTweaks(&d, &trip)
     // 沒問照哪一套平常的我：旅行牌上答過的才算他說的。這趟另外選了跟誰去，就只講這趟的
     trip.kindUnsaid = who.who == nil && kindSaid(d) ? nil : true
     let wants: [String] = wantedSeeds(d, trip, sameTrip: from != nil).map { (x: Seed) -> String in x.id }

@@ -269,8 +269,19 @@ private func generateBody(
     // 留的牌在哪一帶，別天就先去別的地方
     var usedArea: Set<AreaKey> = Set<AreaKey>(cardAt.values.map { (p: Place) -> AreaKey in p.a })
     var slots: [Slot] = []
+    /// 那一帶有「下次再來」想去的站，可是今天全部不開，後面還有整天：先留著，不要今天就用掉那一帶
+    func keepForLater(_ a: AreaKey) -> Bool {
+        if today >= d.days - 1 { return false }
+        let want: [Place] = PLACES.filter { (p: Place) -> Bool in
+            return p.a == a && wantIds.contains(p.id) && !used.contains(p.id)
+        }
+        return !want.isEmpty && want.allSatisfy { (p: Place) -> Bool in
+            return closedOnTripDay(d.start, today, p.id, closed) != nil
+        }
+    }
     func nextArea() -> AreaKey {
-        let free: AreaKey? = order.first { (x: AreaKey) -> Bool in !usedArea.contains(x) }
+        let left: [AreaKey] = order.filter { (x: AreaKey) -> Bool in !usedArea.contains(x) }
+        let free: AreaKey? = left.first { (x: AreaKey) -> Bool in !keepForLater(x) } ?? left.first
         if let a = free {
             usedArea.insert(a)
             return a
@@ -283,7 +294,7 @@ private func generateBody(
     /// 下午去哪：隔壁還沒去過的那一帶，分數高的先。都去過了就留在同一帶
     func nextDoor(_ a: AreaKey) -> AreaKey {
         let adj: [AreaKey] = ADJ[a] ?? []
-        let free: [AreaKey] = adj.filter { (x: AreaKey) -> Bool in !usedArea.contains(x) }
+        let free: [AreaKey] = adj.filter { (x: AreaKey) -> Bool in !usedArea.contains(x) && !keepForLater(x) }
         let freeSorted: [AreaKey] = planStableSorted(free) { (x: AreaKey, y: AreaKey) -> Bool in
             let ix: Int = order.firstIndex(of: x) ?? -1
             let iy: Int = order.firstIndex(of: y) ?? -1
@@ -602,6 +613,6 @@ private func generateBody(
         start: d.start, days: d.days, arrive: d.arrive, leave: d.leave, people: d.people,
         slots: slots, flight: 0, spend: nil, rate: nil, wish: d.wish, kind: d.kind, staySpot: d.staySpot,
         unpicked: unpicked.isEmpty ? nil : unpicked, who: d.who, kidAge: d.kidAge,
-        stays: d.stays, early: d.early, drive: d.drive, busy: d.busy
+        stays: d.stays, early: d.early, drive: d.drive, busy: d.busy, hired: d.hired
     )
 }

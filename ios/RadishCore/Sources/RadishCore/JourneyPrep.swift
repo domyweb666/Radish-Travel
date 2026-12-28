@@ -48,7 +48,8 @@ func prepSteps(
     let todo: [CheckItem] = list.filter { (r: CheckItem) -> Bool in r.group == .todo }
     let pack: [CheckItem] = list.filter { (r: CheckItem) -> Bool in r.group == .pack }
     var card: PrepStep? = nil
-    for r in todo + pack where checks[r.id] != true {
+    // 可辦可不辦的不催
+    for r in todo + pack where checks[r.id] != true && r.opt != true {
         if late.contains(r.id) || checkInfoOnly(r.id, trip.start, c) { continue }
         if r.id == CARD_ID {
             card = cardStep(trip.start, today, c)

@@ -264,6 +264,8 @@ func dayAskBuild(
         let picks: [DayPut] = puts.filter { (p: DayPut) -> Bool in p.part == slot.part }
         let line: [DayPut] = dayLine(slot.items, ask.held, slot.part, picks)
         lines[si] = line
+        // 裡面原本有站、標了留白的，這次算可以排（真的要留白的不在 ask.room）
+        base.slots[si].rest = false
         base.slots[si].items = line.compactMap { (p: DayPut) -> Stop? in
             return p.id.flatMap { (id: String) -> Stop? in findItem(old, id)?.it }
         }
@@ -276,7 +278,7 @@ func dayAskBuild(
                 off: false, stops: line.compactMap { (p: DayPut) -> WholeStop? in dayWholeStop(p, old) })
         }
         let out: WholePlanOut = WholePlanOut(reply: "", warn: [], days: [day], left: [])
-        switch buildWholeTrip(out, base, st, held: keptIds, closed: closed, parts: parts) {
+        switch buildWholeTrip(out, base, st, held: keptIds, repeats: false, closed: closed, parts: parts) {
         case .ok(let trip, let notes):
             made = trip
             cut += notes.cut

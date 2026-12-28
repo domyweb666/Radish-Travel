@@ -53,6 +53,9 @@ struct AskCodes: Sendable {
     func back(_ ops: [Any]) -> [Any] {
         return ops.map { (raw: Any) -> Any in
             guard var o = raw as? [String: Any] else { return raw }
+            if let ids = o["ids"] as? [Any] {
+                o["ids"] = ids.map { (x: Any) -> Any in (x as? String).map { (c: String) -> String in real(c) } ?? x }
+            }
             for key in ["id", "with", "place"] {
                 if let code = o[key] as? String {
                     o[key] = real(code)

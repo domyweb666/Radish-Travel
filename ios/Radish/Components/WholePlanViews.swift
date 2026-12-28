@@ -1,7 +1,7 @@
 // 請 AI 排整趟的幾塊畫面（.vibe/排整趟規格.md 第 2、7、8 節）。狀態和動作在 App/AppStore+WholePlan.swift。
 //   WholeCover       蓋滿整頁的那一張：等同意、等待（已經等了幾秒、先不排）、沒排成（再試一次）
 //   WholeStartCard   這趟還是空的時候，最上面那張「幫我排」；沒網路的那一句寫在按鈕下面
-//   WholeNotesBlock  排好之後行程最上面：地圖查到哪的那一行、「這趟要先知道的事」「排不進去的」「手機幫你調過的」
+//   WholeNotesBlock  排好之後行程最上面：離住處很遠的那幾晚要不要加住的地方、地圖查到哪的那一行、「這趟要先知道的事」「排不進去的」「手機幫你調過的」
 //                    「為什麼排這幾站」四列（只寫標題和幾條，點了才展開，2026-12-26 多米定），再一顆請 AI 重排
 //   WholeRedoSheet   按「請 AI 重排」先開的半頁：這次想改什麼，可以不填
 // 等待畫面不放假的進度步驟：只有轉圈和真的秒數。
@@ -10,13 +10,30 @@ import UIKit
 
 /// 同意頁上講會送出什麼。跟 RadishCore 的 wholePlanPrompt 實際組的東西要對得上
 private let WHOLE_CONSENT_WHAT: String =
-    "要請 AI 排，會送出這趟的城市、日期、幾個人、住的大概位置、跟誰去、是不是自己開車、哪幾段沒空、你寫的想要的、「下次再來」裡這趟要先排的站名、現在排了哪些站，還有「平常的我」裡的習慣（包含過敏和不吃的）。住的地方叫什麼、地址不會送。"
+    "要請 AI 排，會送出這趟的城市、日期、幾個人、住的大概位置、跟誰去、自己開車還是包車、哪幾段沒空、你寫的想要的、「下次再來」裡這趟要先排的站名、現在排了哪些站，還有「平常的我」裡的習慣（包含過敏和不吃的）。住的地方叫什麼、地址不會送。"
 
 /// 等待頁那一句：走後端的才寫，離開再回來真的會接著問（Server.swift 的 waitServerPlan）
 private let WHOLE_WAIT_LEAVE: String = "可以先去用別的 app，回來會接著等。"
 
 /// 沒網路、沒排成時多的那一顆。只有手機裡有資料的城市、這趟還是空的才有（AppStore 的 wholeCanPhone）
 private let WHOLE_BY_PHONE: String = "先用手機排一版"
+
+/// 沒排成那一頁的大標。VoiceOver 也念這一句（AppStore+WholePlan.swift 的 wholeFinish）
+func wholeFailTitle(_ why: WholeFailWhy) -> String {
+    switch why {
+    case .still: return "還在排，等一下再試"
+    case .lost: return "連不上，沒收到結果"
+    case .failed, .offline: return WHOLE_FAIL_TEXT
+    }
+}
+
+/// still、lost 再試會用同一個代號接著問，後端不會多算次數（Server.swift 的 serverPlanKeep）
+func wholeFailNote(_ why: WholeFailWhy) -> String {
+    switch why {
+    case .still, .lost: return "這趟沒有動。行程沒改的話，再試會接著剛剛那一次，不會多算次數。"
+    case .failed, .offline: return "這趟沒有動。"
+    }
+}
 
 /* ---------- 蓋滿整頁的那一張 ---------- */
 
@@ -97,7 +114,7 @@ struct WholeCover: View {
         }
     }
 
-    /// 等待：一句「正在排，通常不到一分鐘」，下面是真的等了幾秒，再一顆「先不排」
+    /// 等待：一句「正在排，通常不到一分鐘」（超過 60 秒換成「比平常久，還在排」），下面是真的等了幾秒，再一顆「先不排」
     private func waiting(_ since: Date, _ onTrip: Bool) -> some View {
         VStack(spacing: T.Space.s5) {
             ProgressView()
@@ -105,9 +122,13 @@ struct WholeCover: View {
                 .tint(C.accent)
                 .accessibilityHidden(true)
             VStack(spacing: T.Space.s2) {
-                DomyText(WHOLE_WAIT_TEXT, .title2, align: .center)
+                TimelineView(.periodic(from: since, by: 1)) { context in
+                    DomyText(
+                        wholeWaitTitle(Int(context.date.timeIntervalSince(since))), .title2, align: .center
+                    )
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("whole-wait-title")
+                }
                 if onTrip {
                     DomyText(WHOLE_WAIT_ON_TRIP, .subheadline, tone: .secondary, align: .center)
                         .accessibilityIdentifier("whole-wait-on-trip")
@@ -164,30 +185,14 @@ struct WholeCover: View {
         }
     }
 
-    private func failTitle(_ why: WholeFailWhy) -> String {
-        switch why {
-        case .still: return "還在排，等一下再試"
-        case .lost: return "連不上，沒收到結果"
-        case .failed, .offline: return WHOLE_FAIL_TEXT
-        }
-    }
-
-    /// still、lost 再試會用同一個代號接著問，後端不會多算次數（Server.swift 的 serverPlanKeep）
-    private func failNote(_ why: WholeFailWhy) -> String {
-        switch why {
-        case .still, .lost: return "這趟沒有動。行程沒改的話，再試會接著剛剛那一次，不會多算次數。"
-        case .failed, .offline: return "這趟沒有動。"
-        }
-    }
-
     /// 沒排成：行程沒動，不自動重試
     private func failed(_ why: WholeFailWhy) -> some View {
         VStack(spacing: T.Space.s5) {
             VStack(spacing: T.Space.s2) {
-                DomyText(failTitle(why), .title2, align: .center)
+                DomyText(wholeFailTitle(why), .title2, align: .center)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("whole-fail-title")
-                DomyText(failNote(why), .subheadline, tone: .secondary, align: .center)
+                DomyText(wholeFailNote(why), .subheadline, tone: .secondary, align: .center)
             }
             VStack(spacing: T.Space.s2) {
                 DomyButton("再試一次", fullWidth: true) {
@@ -377,7 +382,83 @@ private struct WholeRedoSheet: View {
     }
 }
 
-/// 行程最上面：地圖查到哪的一行；一張卡三列「這趟要先知道的事」「排不進去的」「手機幫你調過的」，
+/// 排得離住的地方很遠的那幾晚：一列問要不要加那幾晚住的地方，點了查住宿；下面兩顆是還沒決定、不用加。
+/// 加了、說過不用，就不再問
+private struct FarStayBlock: View {
+    @Environment(AppStore.self) private var store
+    @Environment(Sheets.self) private var sheets
+    @Environment(Nav.self) private var nav
+    let trip: Trip
+    let far: FarNights
+    let onSkip: () -> Void
+
+    @State private var picking: Bool = false
+
+    init(trip: Trip, far: FarNights, onSkip: @escaping () -> Void) {
+        self.trip = trip
+        self.far = far
+        self.onSkip = onSkip
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.Space.s2) {
+            DomySection {
+                StopMenuRow(
+                    title: "\(farNightWord(far))離住的地方約 \(far.km) 公里（估）",
+                    note: "排到「\(far.near)」那邊了。要加\(nights)住的地方嗎？", side: "加"
+                ) {
+                    picking = true
+                }
+                .accessibilityIdentifier("far-stay")
+            }
+            ChipRow {
+                DomyButton("還沒決定住哪", variant: .plain, size: .compact, label: "\(farNightWord(far))還沒決定住哪") {
+                    add(nil, nil)
+                }
+                .accessibilityIdentifier("far-stay-open")
+                DomyButton("不用，會回來住", variant: .plain, size: .compact) {
+                    onSkip()
+                }
+                .accessibilityIdentifier("far-stay-skip")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sheet(isPresented: $picking) {
+            StayPickSheet(
+                name: "", baseName: "", city: trip.cityNow, extra: true,
+                onPick: { (name: String, spot: StaySpot?) in
+                    picking = false
+                    add(name, spot)
+                },
+                onClose: { picking = false }
+            )
+            .environment(store)
+            .environment(sheets)
+            .environment(nav)
+            .tint(C.accent)
+        }
+    }
+
+    private var nights: String {
+        return far.from == far.to ? "這一晚" : "這幾晚"
+    }
+
+    /// 能復原。查的時候換了一趟就不加。名字和位置都沒有就是還沒決定
+    private func add(_ name: String?, _ spot: StaySpot?) {
+        guard store.s.trip?.id == trip.id else { return }
+        let which: FarNights = far
+        let short: String? = name.map { (n: String) -> String in String(n.prefix(STAY_NAME_MAX)) }
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            guard var next = d.trip else { return nil }
+            addFarStay(&next, which, name: short, spot: spot)
+            d.trip = next
+            guard let called = short else { return "\(farNightWord(which))先記成還沒決定住哪。" }
+            return "\(farNightWord(which))住「\(called)」。"
+        }
+    }
+}
+
+/// 行程最上面：排得離住處很遠的那幾晚先問一句；再來地圖查到哪的一行；一張卡三列「這趟要先知道的事」「排不進去的」「手機幫你調過的」，
 /// 平常只寫標題和幾條，點了才展開，第一屏才看得到第 1 天的第一站；再一顆請 AI 重排。
 /// 不是 AI 排的這趟（手機排的、自己加站的）只有請 AI 重排那一顆；叫不到 AI 又沒有在查地圖的，什麼都不畫
 struct WholeNotesBlock: View {
@@ -390,6 +471,8 @@ struct WholeNotesBlock: View {
     @State private var note: String = ""
     /// 在半頁裡按了送：等半頁收完才送，等待、同意、付費頁才不會跟它搶著升
     @State private var sending: Bool = false
+    /// 說過「不用，會回來住」的那幾晚（farKey），一行一筆
+    @AppStorage("farStaySkipped") private var farSkipped: String = ""
 
     init(trip: Trip) {
         self.trip = trip
@@ -402,34 +485,78 @@ struct WholeNotesBlock: View {
         let fixed: [String] = (notes?.fixed ?? []).filter { (x: String) -> Bool in !x.isEmpty }
         let why: [String] = whyLines(notes)
         let vet: String? = vetRunLine(store.vetRun)
-        if notes != nil || vet != nil || store.wholeCanRedo {
-            VStack(alignment: .leading, spacing: T.Space.s3) {
-                if let vet {
-                    DomyText(vet, .footnote, tone: .secondary)
-                        .accessibilityIdentifier("whole-vet-line")
+        let far: FarNights? = farAsked
+        let noted: Bool = notes != nil || vet != nil || store.wholeCanRedo
+        if far != nil || noted {
+            VStack(alignment: .leading, spacing: T.Space.s5) {
+                if let far {
+                    FarStayBlock(trip: trip, far: far) { skipFar(far) }
                 }
-                if !warn.isEmpty || !left.isEmpty || !fixed.isEmpty || !why.isEmpty {
-                    folds(warn, left, fixed, why)
-                }
-                if store.wholeCanRedo {
-                    DomyButton("請 AI 重排", variant: .secondary, size: .compact) {
-                        askRedo()
-                    }
-                    .accessibilityIdentifier("whole-redo")
+                if noted {
+                    notesBlock(notes, vet, warn, left, fixed, why)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("whole-notes")
-            // 重排、復原換了一版：新的這一版也從收起來開始
-            .onChange(of: notes) { (_: WholeNotes?, _: WholeNotes?) in
-                open = []
+        }
+    }
+
+    /* ---------- 排得離住處很遠的那幾晚 ---------- */
+
+    /// 旅途中從今天晚上看起，之前的晚上已經過了
+    private var today: Int {
+        if case .trip(let day)? = store.phase { return day }
+        return 1
+    }
+
+    /// 要問的那幾晚。說過「不用」的跳過，往後找下一段
+    private var farAsked: FarNights? {
+        let done: [String] = farSkipped.components(separatedBy: "\n")
+        var from: Int = today
+        while let x = farNights(trip, store.s.settings, today: from) {
+            if !done.contains(farKey(x)) { return x }
+            from = x.to + 1
+        }
+        return nil
+    }
+
+    private func farKey(_ x: FarNights) -> String {
+        return "\(trip.id ?? "")-\(x.to)"
+    }
+
+    /// 只記最近幾筆：舊的那幾趟早就回來了
+    private func skipFar(_ x: FarNights) {
+        let old: [String] = farSkipped.components(separatedBy: "\n").filter { (k: String) -> Bool in !k.isEmpty }
+        farSkipped = (old + [farKey(x)]).suffix(20).joined(separator: "\n")
+    }
+
+    private func notesBlock(
+        _ notes: WholeNotes?, _ vet: String?, _ warn: [String], _ left: [String], _ fixed: [String], _ why: [String]
+    ) -> some View {
+        VStack(alignment: .leading, spacing: T.Space.s3) {
+            if let vet {
+                DomyText(vet, .footnote, tone: .secondary)
+                    .accessibilityIdentifier("whole-vet-line")
             }
-            .sheet(isPresented: $asking, onDismiss: afterAsk) {
-                WholeRedoSheet(note: $note, onSend: { send() }, onClose: { asking = false })
-                    .environment(store)
-                    .tint(C.accent)
+            if !warn.isEmpty || !left.isEmpty || !fixed.isEmpty || !why.isEmpty {
+                folds(warn, left, fixed, why)
             }
+            if store.wholeCanRedo {
+                DomyButton("請 AI 重排", variant: .secondary, size: .compact) {
+                    askRedo()
+                }
+                .accessibilityIdentifier("whole-redo")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("whole-notes")
+        // 重排、復原換了一版：新的這一版也從收起來開始
+        .onChange(of: notes) { (_: WholeNotes?, _: WholeNotes?) in
+            open = []
+        }
+        .sheet(isPresented: $asking, onDismiss: afterAsk) {
+            WholeRedoSheet(note: $note, onSend: { send() }, onClose: { asking = false })
+                .environment(store)
+                .tint(C.accent)
         }
     }
 

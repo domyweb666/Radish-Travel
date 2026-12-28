@@ -201,9 +201,9 @@ private struct StopPage: View {
 
     private var it: Stop { found.it }
 
-    /// 自己寫過幾點到或備註
+    /// 自己寫過幾點到或備註，或站名裡黏著時間、可以拆出來
     private var noted: Bool {
-        return it.clock != nil || it.memo != nil
+        return it.clock != nil || it.memo != nil || splitNameClock(it) != nil
     }
 
     /// 右上角放不放「改」。去過的站、已經回來的這趟，改這一站半頁裡沒有可以改的，就不放

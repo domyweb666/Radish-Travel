@@ -132,9 +132,16 @@ func serverNow(_ c: ChatClock?) -> [String: Any]? {
     }
 }
 
+/// 站名後面接自己記的時間（stopTimeTag）：後端的站沒有時間那一欄
+private func serverStopName(_ it: Stop) -> String {
+    let tag: String = stopTimeTag(it)
+    if tag.isEmpty { return serverName(it.n) }
+    return serverCut(serverName(it.n), max(1, SERVER_NAME_MAX - tag.utf16.count)) + tag
+}
+
 /// 一站。chat 是問 AI 旅程那一種（帶休館、是不是住處）；不是的話是看路線那一種（帶座標）
 private func serverStop(_ t: Trip, _ it: Stop, stay: Bool, chat: Bool) -> [String: Any] {
-    var o: [String: Any] = ["id": it.id, "n": serverName(it.n), "s": it.s.rawValue, "c": it.c.rawValue]
+    var o: [String: Any] = ["id": it.id, "n": serverStopName(it), "s": it.s.rawValue, "c": it.c.rawValue]
     if let a = it.a { o["area"] = AREA[need: a] }
     if it.mine == true { o["mine"] = true }
     if it.status == .pulled { o["pulled"] = true }
@@ -227,8 +234,9 @@ func serverChatInput(
         "slots": serverSlots(t, stays, only: nil, chat: true),
     ]
     if let k = saidKind(t) { tripObj["kind"] = k.rawValue }
-    if let tweaks = t.tweaks, !tweaks.isEmpty {
-        tripObj["tweaks"] = tweaks.map { (x: Tweak) -> String in x.rawValue }
+    let known: [Tweak] = (t.tweaks ?? []).filter { (x: Tweak) -> Bool in SERVER_TWEAKS.contains(x) }
+    if !known.isEmpty {
+        tripObj["tweaks"] = known.map { (x: Tweak) -> String in x.rawValue }
     }
     // 沒送城市後端會當成首爾；v: 2 一定要送
     if !pack || SERVER_ONE_PROMPT { tripObj["city"] = serverCity(t.cityNow) }
@@ -374,7 +382,7 @@ func serverPlans(_ t: Trip) -> Bool {
 
 /// 排整趟的一站。held 是這一站要留著；去過、鎖住的各自標，其他要留著的（訂好的、有照片的）標 keep
 private func serverPlanStop(_ it: Stop, held: Bool, stay: Bool) -> [String: Any] {
-    var o: [String: Any] = ["id": it.id, "n": serverName(it.n), "s": it.s.rawValue, "c": it.c.rawValue]
+    var o: [String: Any] = ["id": it.id, "n": serverStopName(it), "s": it.s.rawValue, "c": it.c.rawValue]
     if let a = it.a { o["area"] = AREA[need: a] }
     if it.mine == true { o["mine"] = true }
     let pulled: Bool = it.status == .pulled
@@ -427,13 +435,19 @@ func serverPlanInput(
     for x in allItems(trip) where stopIsStay(trip, x.it) { stays.insert(x.it.id) }
 
     var slots: [[String: Any]] = []
-    for s in wholeFrame(t) {
+    // 使用者留白的時段照樣留白（wholeRests），寫在 habit 裡
+    let frame: [Slot] = wholeFrame(t)
+    let restKeys: Set<String> = Set<String>(
+        wholeRests(t, frame, nil).map { (i: Int) -> String in "\(frame[i].day)\(frame[i].part.rawValue)" })
+    for s in frame {
         let items: [[String: Any]] = s.items.prefix(SERVER_PLAN_ITEMS_MAX).map { (it: Stop) -> [String: Any] in
             return serverPlanStop(it, held: keep.contains(it.id), stay: stays.contains(it.id))
         }
         var o: [String: Any] = ["day": s.day, "part": s.part.rawValue, "items": items]
         // 使用者沒空的時段也標 off：線上的後端只認得這個，為什麼寫在 habit 裡
-        if s.off == true || partBusy(t, s.day, s.part) { o["off"] = true }
+        if s.off == true || partBusy(t, s.day, s.part) || restKeys.contains("\(s.day)\(s.part.rawValue)") {
+            o["off"] = true
+        }
         if s.rest { o["rest"] = true }
         slots.append(o)
     }
@@ -459,7 +473,9 @@ func serverPlanInput(
     }
     // 沒選跟誰去的舊行程才會用到，照樣帶著
     if let k = saidKind(t) { input["kind"] = k.rawValue }
-    let tweaks: [Tweak] = Tweak.allCases.filter { (x: Tweak) -> Bool in (t.tweaks ?? []).contains(x) }
+    let tweaks: [Tweak] = Tweak.allCases.filter { (x: Tweak) -> Bool in
+        return SERVER_TWEAKS.contains(x) && (t.tweaks ?? []).contains(x)
+    }
     if !tweaks.isEmpty { input["tweaks"] = tweaks.map { (x: Tweak) -> String in x.rawValue } }
     if wholePartMax(st) == WHOLE_PART_MAX_SLOW { input["slow"] = true }
 

@@ -18,7 +18,7 @@ func blankTrip(_ d: TripDraft) -> Trip {
         tweaks: d.tweaks, city: d.city, base: d.base, stayName: d.stayName, name: d.name, cover: d.cover,
         start: d.start, days: d.days, arrive: d.arrive, leave: d.leave, people: d.people,
         slots: slots, wish: d.wish, kind: d.kind, staySpot: d.staySpot, cityInfo: d.cityInfo,
-        who: d.who, kidAge: d.kidAge, stays: d.stays, early: d.early, drive: d.drive, busy: d.busy
+        who: d.who, kidAge: d.kidAge, stays: d.stays, early: d.early, drive: d.drive, busy: d.busy, hired: d.hired
     )
 }
 

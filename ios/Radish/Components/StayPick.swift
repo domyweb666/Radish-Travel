@@ -144,10 +144,20 @@ struct MoreStays: View {
     @Environment(Sheets.self) private var sheets
     @Environment(Nav.self) private var nav
     @Binding var value: TripFormValue
+    /// 開一趟。那時手上的「現在第幾天」是別趟的，不能拿來當今晚
+    let starting: Bool
     @State private var editing: StayEdit?
 
-    init(value: Binding<TripFormValue>) {
+    init(value: Binding<TripFormValue>, starting: Bool) {
         self._value = value
+        self.starting = starting
+    }
+
+    /// 旅途中是第幾天。新加的先放今晚
+    private var today: Int? {
+        if starting { return nil }
+        if case .trip(let day)? = store.phase { return day }
+        return nil
     }
 
     private var days: Int {
@@ -166,11 +176,20 @@ struct MoreStays: View {
                 ForEach(list.indices, id: \.self) { (i: Int) in
                     stayCard(list, i)
                 }
-                if stayNextDay(list, days: days) != nil {
-                    DomyButton(list.isEmpty ? "中途會換地方住" : "再加一間", variant: .plain, size: .compact) {
-                        editing = StayEdit(index: nil)
+                if stayAddDay(list, days: days, today: today) != nil {
+                    ChipRow {
+                        DomyButton(addTitle(list), variant: .plain, size: .compact) {
+                            editing = StayEdit(index: nil)
+                        }
+                        .accessibilityIdentifier("more-stay-add")
+                        // 已經有還沒決定的那一段，就改它是哪天起，不用再加一段
+                        if !list.contains(where: { (x: TripStay) -> Bool in stayOpen(x) }) {
+                            DomyButton("後面還沒決定", variant: .plain, size: .compact, label: "後面幾晚還沒決定住哪") {
+                                addOpen()
+                            }
+                            .accessibilityIdentifier("more-stay-open")
+                        }
                     }
-                    .accessibilityIdentifier("more-stay-add")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -198,6 +217,20 @@ struct MoreStays: View {
         }
     }
 
+    private func addTitle(_ list: [TripStay]) -> String {
+        if today != nil { return "加換住的地方" }
+        return list.isEmpty ? "中途會換地方住" : "再加一間"
+    }
+
+    /// 加一段「還沒決定」：名字和位置都空著，那幾晚的路程寫距離不明，不拿前一間頂
+    private func addOpen() {
+        var list: [TripStay] = stays
+        guard let day = stayAddDay(list, days: days, today: today) else { return }
+        Haptic.select()
+        list.append(TripStay(from: day, name: nil, spot: nil))
+        value.stays = staysClean(list, days: days) ?? []
+    }
+
     private func startName(_ edit: StayEdit) -> String {
         let list: [TripStay] = stays
         guard let i = edit.index, list.indices.contains(i) else { return "" }
@@ -208,23 +241,34 @@ struct MoreStays: View {
     private func stayCard(_ list: [TripStay], _ i: Int) -> some View {
         if list.indices.contains(i) {
             let stay: TripStay = list[i]
-            let name: String = stay.name ?? "換住的地方"
+            let undecided: Bool = stayOpen(stay)
+            let name: String = undecided ? "還沒決定住哪" : stay.name ?? "換住的地方"
             VStack(alignment: .leading, spacing: T.Space.s2) {
                 DomySection {
                     DomyListRow(
-                        meta: stay.spot == nil ? stayNameNote(false, "") : "換過來之後，每天的頭尾從這裡算（估）", title: name
+                        meta: undecided
+                            ? "訂好了點這裡填。還沒填的晚上，回去多遠先寫不知道"
+                            : stay.spot == nil ? stayNameNote(false, "") : "換過來之後，每天的頭尾從這裡算（估）",
+                        title: name
                     ) {
                         editing = StayEdit(index: i)
                     }
                     .accessibilityIdentifier("more-stay-\(i)")
-                    Stepper(value: dayOf(i), in: stayDayRange(list, i, days: days)) {
-                        DomyText(nightText(stay.from), .body, numeric: true)
+                    // 哪一天都能選，插在別間中間也行；選完照先後重排
+                    Picker("從哪天晚上起", selection: dayOf(i)) {
+                        ForEach(stayFreeDays(list, i, days: days), id: \.self) { (day: Int) in
+                            Text(nightText(day)).tag(day)
+                        }
                     }
-                    .padding(.vertical, T.Space.s2)
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .tint(C.strong)
                     .frame(minHeight: T.Size.row)
+                    .accessibilityLabel("從哪天晚上起")
+                    .accessibilityValue(nightText(stay.from))
                     .accessibilityIdentifier("more-stay-day-\(i)")
                 }
-                DomyButton("拿掉這一間", variant: .plain, size: .compact, label: "拿掉\(name)") {
+                DomyButton("拿掉這一\(undecided ? "段" : "間")", variant: .plain, size: .compact, label: "拿掉\(name)") {
                     remove(i)
                 }
                 .accessibilityIdentifier("more-stay-remove-\(i)")
@@ -248,7 +292,7 @@ struct MoreStays: View {
                 var list: [TripStay] = stays
                 guard list.indices.contains(i) else { return }
                 list[i].from = day
-                value.stays = list
+                value.stays = staysClean(list, days: days) ?? []
             }
         )
     }
@@ -269,7 +313,7 @@ struct MoreStays: View {
             list[i].name = short
             list[i].spot = spot
         } else {
-            guard let day = stayNextDay(list, days: days) else { return }
+            guard let day = stayAddDay(list, days: days, today: today) else { return }
             list.append(TripStay(from: day, name: short, spot: spot))
         }
         value.stays = staysClean(list, days: days) ?? []
@@ -337,6 +381,13 @@ struct StayPickSheet: View {
         .onChange(of: name) { (before: String, next: String) in
             typed(before, next)
         }
+        // 查到了、查不到都要自己滑過去找：用聽的講一聲
+        .onChange(of: spokenStatus) { (_: String?, now: String?) in
+            if let now { AccessibilityNotification.Announcement(now).post() }
+        }
+        .onChange(of: error) { (_: String?, now: String?) in
+            if let now { AccessibilityNotification.Announcement(now).post() }
+        }
         .task {
             if name.isEmpty { name = startName }
         }
@@ -382,6 +433,15 @@ struct StayPickSheet: View {
             choose(hit)
         }
         .accessibilityIdentifier("stay-hit-\(index)")
+    }
+
+    /// 查好的那一刻念的。還在查、打字中不念
+    private var spokenStatus: String? {
+        switch lookup.stage {
+        case .listed: return lookup.hits.isEmpty ? nil : "查到 \(lookup.hits.count) 個，在輸入框下面"
+        case .empty, .failed: return statusLine
+        case .idle, .searching: return nil
+        }
     }
 
     private var statusLine: String? {

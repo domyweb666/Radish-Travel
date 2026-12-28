@@ -295,7 +295,8 @@ struct PrepPickList: View {
 
 /* ---------- 自己加一條 ---------- */
 
-/// 自己加一條要辦的事或行李。加了就排進上面「要辦的事」「行李要帶的」的最後面，打勾跟別條一樣；這裡列出加過的，可以拿掉
+/// 自己加一條要辦的事或行李。加了就排進上面「要辦的事」「行李要帶的」的最後面，下面「自己加的」也列出來，可以打勾、拿掉。
+/// 旅途中上面那兩段收在「出發前的事」裡，看得到的就是這裡（2026-12-29），兩邊是同一個勾
 struct OwnCheckAdd: View {
     @Environment(AppStore.self) private var store
     @State private var text: String = ""
@@ -339,7 +340,14 @@ struct OwnCheckAdd: View {
     }
 
     private func row(_ r: CheckItem) -> some View {
-        return TextRow(r.text, note: r.group == .todo ? "要辦的事" : "行李") {
+        let done: Bool = store.s.checks[r.id] == true
+        return HStack(spacing: 0) {
+            CheckRow(checked: done, title: r.text, note: r.group == .todo ? "要辦的事" : "行李") {
+                store.markCheck(r.id, r.text)
+            }
+            // CheckRow 左右各往外伸 s4，右邊收回來，不要伸到「拿掉」底下
+            .padding(.trailing, T.Space.s4)
+            .accessibilityIdentifier("own-check-\(r.id)")
             DomyButton("拿掉", variant: .plain, size: .compact, label: "拿掉：\(r.text)") {
                 drop(r)
             }
@@ -356,7 +364,7 @@ struct OwnCheckAdd: View {
             guard var trip = d.trip else { return nil }
             guard addOwnCheck(&trip, line, to) else { return "這一條已經加過了。" }
             d.trip = trip
-            return "加好了，在「\(to == .todo ? "要辦的事" : "行李要帶的")」最下面。"
+            return "加好了，在下面「自己加的」。"
         }
         text = ""
     }

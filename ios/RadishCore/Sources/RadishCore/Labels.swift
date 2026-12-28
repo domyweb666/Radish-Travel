@@ -28,22 +28,42 @@ let BODY_TEXT: [BodyLimit: String] = [
     .stairs: "不爬長階梯和陡坡",
     .heat: "怕熱",
     .cold: "怕冷",
+    .wheelchair: "坐輪椅",
+    .pregnant: "有人懷孕",
 ]
 let BODY_NOTE: [BodyLimit: String] = [
-    .stairs: "標了坡多或階梯多的站不排。這個標記是粗略標的，只標了幾個最明顯的。",
-    .heat: "6 到 9 月出發的話，少排整段在戶外的站。只看月份，不是天氣預報。",
-    .cold: "12 到 2 月出發的話，少排整段在戶外的站。只看月份，不是天氣預報。",
+    .stairs: "首爾標了坡多或階梯多的站不排，只標了幾個最明顯的。其他城市沒有標階梯，AI 會避，去之前自己確認。",
+    .heat: "會告訴 AI。手機自己排首爾的時候，6 到 9 月少排整段在戶外的站，只看月份，不是天氣預報。",
+    .cold: "會告訴 AI。手機自己排首爾的時候，12 到 2 月少排整段在戶外的站，只看月份，不是天氣預報。",
+    .wheelchair: "會請 AI 避開階梯、長坡，找有電梯的車站，換車多留時間。入口有沒有階梯 app 沒查過，去之前先問店家。",
+    .pregnant: "只算這一趟。會請 AI 不排生食、酒、刺激的活動，少坐顛簸的車，多留休息。",
 ]
-let BODIES: [BodyLimit] = [.stairs, .heat, .cold]
+/// 平常的我列的。懷孕只跟著一趟走，在旅行牌和這趟的設定裡點
+let BODIES: [BodyLimit] = [.stairs, .wheelchair, .heat, .cold]
+
+/// 送給 AI 的講法。輪椅、懷孕要講清楚是什麼意思
+func bodyAsk(_ k: BodyLimit) -> String {
+    switch k {
+    case .wheelchair:
+        return "坐輪椅（避開階梯、長坡、沒有電梯的樓層；搭車找有電梯的站，哪個出口有電梯不確定就寫要先問；換車多留時間）"
+    case .pregnant:
+        return "這趟有人懷孕（不排生食、酒、刺激的活動，少顛簸；怕熱，多留休息的時間）"
+    case .stairs, .heat, .cold:
+        return BODY_TEXT[need: k]
+    }
+}
 
 /// 這趟臨時調整。note 寫的是這趟實際會改成什麼
 let TWEAK_TEXT: [Tweak: LabelText] = [
     .elder: LabelText(name: "帶長輩", note: "少走路，不排坡多階梯多的站，不會排到最滿"),
     .easy: LabelText(name: "想輕鬆一點", note: "一天排得比平常鬆一級"),
     .save: LabelText(name: "想省一點", note: "晚餐不排精緻餐廳、少排名店；花費改用便宜住宿、一天吃喝 NT$ 1,000 來估"),
-    .treat: LabelText(name: "有要慶祝的事", note: "中間挑一天，晚餐排精緻餐廳"),
+    .treat: LabelText(name: "有要慶祝的事", note: "會跟 AI 說這趟有要慶祝的事，哪一天、怎麼排由它挑。要指定日期，寫在「這趟特別想要的」"),
+    .pregnant: LabelText(name: "有人懷孕", note: "會請 AI 不排生食、酒、刺激的活動，少坐顛簸的車，多留休息"),
 ]
-let TWEAKS: [Tweak] = [.elder, .easy, .save, .treat]
+let TWEAKS: [Tweak] = [.elder, .easy, .save, .treat, .pregnant]
+/// 後端認得的那幾個。沒列的送過去整包會被退回，它的意思寫在 habit 裡（bodyAsk）
+let SERVER_TWEAKS: Set<Tweak> = [.elder, .easy, .save, .treat]
 
 /// 節奏。不用「大站／小站」這種要先學才懂的詞，直接講一天會排多少
 let PACE_TEXT: [Pace: PaceLabel] = [

@@ -91,6 +91,11 @@ struct TravelCardFlow: View {
         .onChange(of: reduceMotion) { (_: Bool, _: Bool) in sync() }
         .onChange(of: typeSize) { (_: DynamicTypeSize, _: DynamicTypeSize) in sync() }
         .onChange(of: calm) { (_: Bool, _: Bool) in sync() }
+        // 牌翻好了：畫面上只有動畫，VoiceOver 要念是哪一張
+        .onChange(of: d.late) { (_: Bool, now: Bool) in
+            guard now, d.page == .card, let name = TarotBook.idSpoken(d.picks) else { return }
+            sayAloud("你的旅行牌，" + name)
+        }
         .onReceive(
             NotificationCenter.default.publisher(for: Notification.Name.NSProcessInfoPowerStateDidChange)
                 .receive(on: DispatchQueue.main)

@@ -391,7 +391,7 @@ struct GuideScreen: View {
     private var headLine: String? {
         switch store.phase {
         case .plan(let daysToGo)?:
-            return daysToGo <= 1 ? "明天就出發" : "還有 \(daysToGo) 天出發"
+            return daysLeftText(daysToGo)
         case .trip(let day)?:
             return "旅途中第 \(day) 天"
         case .done?:

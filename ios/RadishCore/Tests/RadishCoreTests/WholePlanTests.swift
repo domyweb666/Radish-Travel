@@ -143,22 +143,22 @@ final class WholePlanTests: XCTestCase {
         }
     }
 
-    func test首爾那份_帶id的對回資料包_排兩次的留第一次() throws {
+    func test首爾那份_帶id的對回資料包_不同天排兩次的都留() throws {
         let out: WholePlanOut = try XCTUnwrap(readWholePlan(try rawText("seoul")))
         XCTAssertEqual(out.stopCount, 20)
         XCTAssertEqual(out.warn.count, 8)
         XCTAssertEqual(out.left.count, 3)
         let r: (trip: Trip, notes: WholeNotes) = try done(buildWholeTrip(out, seoulTrip(), defaultSettings()))
         assertSound(r.trip)
-        // 20 站裡 p10 排了兩次，留 19 站；第 2 天下午 4 站，最後一站接到晚上最前面
-        XCTAssertEqual(counts(r.trip), [[0, 2, 2], [2, 3, 3], [2, 3, 1], [1, 0, 0]])
-        XCTAssertEqual(r.notes.fixed.filter { (s: String) -> Bool in s.contains("排了兩次") }.count, 1)
+        // 20 站裡 p10 第 1 天、第 4 天各一次，都留，第二次換代號；第 2 天下午 4 站，最後一站接到晚上最前面
+        XCTAssertEqual(counts(r.trip), [[0, 2, 2], [2, 3, 3], [2, 3, 1], [2, 0, 0]])
+        XCTAssertEqual(r.notes.fixed.filter { (s: String) -> Bool in s.contains("排了兩次") }.count, 0)
         XCTAssertEqual(r.notes.fixed.filter { (s: String) -> Bool in s.contains("移到晚上") }.count, 1)
         XCTAssertTrue(r.notes.cut.isEmpty, "\(r.notes.cut)")
         let all: [Stop] = allItems(r.trip).map { (x: Found) -> Stop in x.it }
         XCTAssertEqual(all.filter { (it: Stop) -> Bool in it.id == "p10" }.count, 1)
         // 帶 id 的 10 個裡 p5 現在的資料包沒有了，當一般 AI 加的站
-        XCTAssertEqual(all.filter { (it: Stop) -> Bool in it.ai != true }.count, 9)
+        XCTAssertEqual(all.filter { (it: Stop) -> Bool in it.ai != true }.count, 10)
         XCTAssertNil(findItem(r.trip, "p5"))
         // 對回資料包的站，名字、大小、位置用查過的那一份，不掛 AI 加的
         let palace: Found = try XCTUnwrap(findItem(r.trip, "p0"))
@@ -329,11 +329,10 @@ final class WholePlanTests: XCTestCase {
         XCTAssertTrue(r.notes.cut[0].contains("大阪城") && r.notes.cut[0].contains("超過 150 公里"), r.notes.cut[0])
     }
 
-    func test同一個地方排了兩次_留第一次() throws {
-        let out: WholePlanOut = plan([[.pm: [ws("淺草寺")]], [.am: [ws("淺草寺 "), ws("上野公園")]]])
+    func test同一段排了兩次_留第一次() throws {
+        let out: WholePlanOut = plan([[:], [.am: [ws("淺草寺"), ws("淺草寺 "), ws("上野公園")]]])
         let r: (trip: Trip, notes: WholeNotes) = try done(buildWholeTrip(out, try tokyoTrip(), defaultSettings()))
         XCTAssertEqual(names(r.trip), ["淺草寺", "上野公園"])
-        XCTAssertEqual(findItem(r.trip, allItems(r.trip)[0].it.id)?.s.day, 1)
         XCTAssertEqual(r.notes.fixed, ["「淺草寺」排了兩次，留第一次"])
     }
 

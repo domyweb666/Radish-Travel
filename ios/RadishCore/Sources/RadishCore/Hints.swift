@@ -158,6 +158,7 @@ private let LANDING_AIR: GeoPt = GeoPt(lat: 37.4475, lng: 126.4524)
 let LANDING_OWN: String = "這一段 app 沒有資料，出發前自己查好怎麼搭。"
 let LANDING_OWN_NO_STAY: String = "這一段 app 沒有資料，出發前自己查好怎麼搭。填了住的地方，這裡就能找路。"
 let LANDING_DRIVE: String = "自己開車過去，路上多久按找路看。"
+let LANDING_HIRED: String = "包車過去的話，先跟司機約好在哪裡碰面。路上多久按找路看。"
 
 /// 第 1 天、還沒標去過任何一站，要不要講怎麼到住的地方。不管選幾點到都講。
 /// 晚上到的常常過了半夜才落地，那時手機算第 2 天，照樣講。上午到的，到了晚上就收掉（沒有按去過了的，不會掛一整天）。
@@ -169,7 +170,7 @@ func landingHint(
     if today != 1 && !past { return nil }
     if t.arrive == .am && hour >= NIGHT_FROM { return nil }
     if dayStops(t, 1).contains(where: { (x: Found) -> Bool in x.it.status == .pulled }) { return nil }
-    if t.drive == true { return LandingHint(tops: [LANDING_DRIVE], lines: []) }
+    if t.drive == true { return LandingHint(tops: [t.hired == true ? LANDING_HIRED : LANDING_DRIVE], lines: []) }
     let own: String = stayMissing(t) ? LANDING_OWN_NO_STAY : LANDING_OWN
     if !t.hasPack { return LandingHint(tops: [own], lines: []) }
 
@@ -186,6 +187,33 @@ func landingHint(
     let area: String? = tripArea(t, base)
     let tops: [String] = order.map { (x: NightLine) -> String in landingText(x, area) }
     return LandingHint(tops: tops.isEmpty ? [own] : tops, lines: order)
+}
+
+/// 最後一天怎麼去機場，天亮就先講，不等到晚上六點（之後 nightHint 接著講末班）。
+/// 只有首爾有核對過的；自己開車的、機場已經排成一站的不講。沒選住哪、班表還沒讀好就只放核對過的那幾條
+func departHint(
+    _ t: Trip, _ base: Settings, _ today: Int, hour: Int, minute: Int = 0, _ c: SeoulChecked = SeoulChecked.shared
+) -> NightHint? {
+    if !t.hasPack || today != t.days || t.drive == true { return nil }
+    if hour < LAST_NIGHT_UNTIL || hour >= NIGHT_FROM { return nil }
+    if dayLasts(t, base, today).contains(where: { (x: DayLast) -> Bool in x.toAir }) { return nil }
+    let air: [NightLine] = (c.night ?? []).filter { (x: NightLine) -> Bool in
+        return x.name.contains(NIGHT_AIR) && !x.name.contains(NIGHT_AIR_IN)
+    }
+    guard let first = air.first else { return nil }
+    if let line = departRail(t, base, hour * 60 + minute) { return NightHint(tops: [line], lines: air) }
+    let mark: String = first.status == FactStatus.official ? "" : "（\(bookStatusWord(first.status))）"
+    return NightHint(tops: ["\(first.name)：\(first.text)\(mark)。"], lines: air)
+}
+
+/// 住的地方到仁川機場第一航廈那一行，照班表估，現在出發的話
+private func departRail(_ t: Trip, _ base: Settings, _ minute: Int) -> String? {
+    if t.base == nil && t.staySpot == nil { return nil }
+    var st: Settings = tripSettings(base, t.tweaks)
+    st.move = .transit
+    let home: GeoPt = homePtAt(st, t, t.days, .start)
+    guard let r = leg(home, LANDING_AIR, st, minute: minute, day: legDay(t, t.days))?.sub else { return nil }
+    return "到仁川機場第一航廈搭\(subwayShort(r))，可能少算 10 分鐘左右。"
 }
 
 /// 機場線到住的地方那一行，照班表估。沒選住哪、班表還沒讀好、那個時間沒有車是 nil

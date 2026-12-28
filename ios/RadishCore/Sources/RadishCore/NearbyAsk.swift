@@ -89,7 +89,7 @@ func nearbyIdeas(
     let st: Settings = tripSettings(base, t.tweaks)
     let origin: NearbyOrigin = nearbyOrigin(t, base, day)
     let noUp: Bool = st.body.contains(.stairs)
-    let bigFull: Bool = bigCount(t, day) >= 2
+    let bigFull: Bool = bigCount(t, day) >= wholeBigMax(st)
     // 後面擋掉的由後面遞補，所以先全收，排好再取三個
     var rule: AskIdeaRule = AskIdeaRule(op: "add", from: origin.pt, km: NEARBY_ASK_KM)
     rule.day = day
@@ -155,11 +155,12 @@ func nearbyIdeaTag(_ idea: SwapIdea) -> String {
 }
 
 /// 有過敏、又列了吃的：app 自己提醒，不靠 AI 講。沒有要提醒的是 nil
-func nearbyAllergyText(_ ideas: [SwapIdea], _ st: Settings) -> String? {
+/// trip 有給就連同行的人一起看（那句寫到的過敏、吃素、懷孕）
+func nearbyAllergyText(_ ideas: [SwapIdea], _ st: Settings, trip: Trip? = nil) -> String? {
     let food: Set<String> = [Cat.eat.rawValue, Cat.cafe.rawValue, Cat.night.rawValue]
     let any: Bool = ideas.contains { (i: SwapIdea) -> Bool in food.contains(i.place.c ?? "") }
-    if st.allergy.isEmpty || !any { return nil }
-    return "你有過敏：\(st.allergy.joined(separator: "、"))。這幾家用什麼食材沒有核對過，點餐前先問店家。"
+    guard any, let who = eatWarnText(trip, st) else { return nil }
+    return "\(who)。這幾家用什麼食材沒有核對過，點餐前先問店家。"
 }
 
 /// 最上面從哪裡算那一行放不放。沒有資料包、又問不到 AI、下面也沒有找過的：下一行就講找不了，不先寫要找 5 公里內的。

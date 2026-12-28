@@ -25,7 +25,10 @@ func visitedOf(_ t: Trip) -> [BasketItem] {
                 lat: it.lat,
                 lng: it.lng,
                 day: x.s.day,
-                photos: it.photos
+                photos: it.photos,
+                memo: it.memo,
+                clock: it.clock,
+                bookAt: it.bookAt
             ))
     }
     return out

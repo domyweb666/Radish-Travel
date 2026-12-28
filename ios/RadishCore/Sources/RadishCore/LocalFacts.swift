@@ -2,6 +2,7 @@
 // 每一筆都是 2026-12-29 查的，來源寫在旁邊。查不到的留 nil，畫面寫「還沒查到，出發前查」，不能憑記憶補。
 // 緊急電話看英國政府的旅遊頁（不是當地政府的，所以也標二手）；插座是維基百科的各國插座表（它引用 IEC），所以標二手；幣別是 ISO 4217；
 // 簽證和要不要先申請看外交部領事事務局 2026/12/17 那一版的表。能待幾天會變，不寫死，只給連結。
+// 入境、簽證、駕照這幾樣是對台灣護照寫的（localForms、VISA_LINK、DRIVE_LINK），不是從台灣出發的不能照抄，看 HomeFrom。
 // 檢查表（City.swift 的 checklistOf）和當地須知那一頁都從這裡拿。
 import Foundation
 
@@ -26,6 +27,65 @@ let VISA_LINK: String = "https://www.boca.gov.tw/cp-384-4485-149c7-1.html"
 let HELP_LINK: String = "https://www.boca.gov.tw/np-87-1.html"
 /// 各國認不認台灣的駕照、國際駕照：公路局的表
 let DRIVE_LINK: String = "https://www.thb.gov.tw/cp.aspx?n=302"
+
+/* ---------- 從哪裡出發 ---------- */
+
+/// 使用者從哪裡出發，國碼。picked 是他在「平常的我」選的（AppState.home），沒選照手機的地區（app 開起來時放進 phone）。
+/// 兩個都沒放就當台灣。只有主執行緒會改
+enum HomeFrom {
+    static var phone: String = "TW"
+    static var picked: String? = nil
+
+    static var now: String {
+        let code: String = picked ?? phone
+        return code.isEmpty ? "TW" : code.uppercased()
+    }
+
+    static var taiwan: Bool {
+        return now == "TW"
+    }
+}
+
+/// 「平常的我」可以選的
+let HOME_CHOICES: [String] = ["TW", "HK", "MO", "MY", "SG"]
+/// 上面沒有的那一顆
+let HOME_OTHER: String = "XX"
+
+/// 出發的地方叫什麼。沒整理的寫「其他地方」
+func homeLand(_ cc: String) -> String {
+    return localFacts(cc)?.country ?? "其他地方"
+}
+
+/// 送給 AI 的一句。台灣出發的不講，後端本來就這樣想
+func homeAsk() -> String? {
+    if HomeFrom.taiwan { return nil }
+    return "他從\(homeLand(HomeFrom.now))出發，不是台灣，入境、簽證、駕照、插頭不要照台灣的規定講"
+}
+
+private let ENTRY_CHECK: CheckItem = CheckItem(
+    id: "x_entry", group: .todo, text: "查入境規定：先查你那邊的外交單位和對方官網，看要不要簽證、要不要先在網路上填資料", status: "未核對",
+    checked: LOCAL_CHECKED, source: "—")
+private let PASSPORT_CHECK: String = "看一下護照到期日。要不要簽證、能待幾天，先查你那邊的外交單位和對方官網"
+
+/// 首爾那份檢查表是對台灣人寫的，別的地方出發的換掉那幾條
+func homeChecks(_ list: [CheckItem]) -> [CheckItem] {
+    if HomeFrom.taiwan { return list }
+    var out: [CheckItem] = []
+    for r in list {
+        var row: CheckItem = r
+        switch r.id {
+        case "c2":
+            row = ENTRY_CHECK
+        case "c3":
+            row.text = PASSPORT_CHECK
+        case "c14":
+            row.text = "叫計程車用的 Kakao T 出發前先註冊，要先有 KakaoTalk。你的信用卡不一定綁得進去，留點現金付車資"
+        default: break
+        }
+        out.append(row)
+    }
+    return out
+}
 
 /// 一個國家
 struct LocalFacts: Sendable {
@@ -54,6 +114,8 @@ struct LocalForm: Hashable, Sendable {
     var url: String
     var status: String
     var source: String
+    /// 選填的、到了再辦也行的：不打勾不算沒辦完
+    var opt: Bool = false
 }
 
 private let LOCAL_FACTS: [LocalFacts] = [
@@ -98,14 +160,14 @@ private let LOCAL_FACTS: [LocalFacts] = [
         sosSource: "https://www.gov.uk/foreign-travel-advice/singapore/getting-help",
         plug: "C、G、M", volts: 230, coin: "新加坡幣（SGD）"),
     LocalFacts(
-        cc: "MY", country: "馬來西亞", police: "999", ambulance: "999", fire: "994",
+        cc: "MY", country: "馬來西亞", police: "999", ambulance: "999", fire: "999",
         more: nil,
-        sosSource: "https://www.gov.uk/foreign-travel-advice/malaysia/getting-help",
+        sosSource: "https://www.gov.uk/foreign-travel-advice/malaysia/getting-help、馬來西亞政府（994 併進 999）https://www.malaysia.gov.my/en/topics/mers-999-emergency-line",
         plug: "C、G、M", volts: 230, coin: "馬來西亞令吉（MYR）"),
     LocalFacts(
-        cc: "ID", country: "印尼", police: "110", ambulance: "118", fire: "112",
-        more: nil,
-        sosSource: "https://www.gov.uk/foreign-travel-advice/indonesia/getting-help",
+        cc: "ID", country: "印尼", police: "110", ambulance: "118", fire: "113",
+        more: SosCall(label: "都可以打（有的地區不通）", number: "112", note: nil),
+        sosSource: "https://www.gov.uk/foreign-travel-advice/indonesia/getting-help、火警 Tempo https://en.tempo.co/amp/1765392/important-emergency-numbers-for-you-to-save-in-indonesia",
         plug: "C、F", volts: 230, coin: "印尼盾（IDR）"),
     LocalFacts(
         cc: "PH", country: "菲律賓", police: "911", ambulance: "911", fire: "911",
@@ -207,8 +269,89 @@ private func ukEntry(_ slug: String) -> String {
     return "英國政府的旅遊頁 https://www.gov.uk/foreign-travel-advice/\(slug)/entry-requirements"
 }
 
-/// 要先在網路上弄好的那幾件，照先辦的排。沒有的、沒查到的是空的（看 localFormsNote）
+private let TW_ENTRY: String = "內政部移民署 https://www.immigration.gov.tw/5385/7244/7250/7296/"
+private let TW_CARD: String = "內政部移民署 https://www.immigration.gov.tw/5385/7229/7238/398036/"
+
+/// 去台灣的人要先辦的。港澳跟外國護照不一樣
+private func taiwanForms(_ home: String) -> [LocalForm] {
+    let card: String = "https://www.immigration.gov.tw/5385/7229/7238/398036/"
+    if home == "HK" || home == "MO" {
+        return [
+            LocalForm(
+                id: "x_twhk", name: "港澳居民來台（移民署）",
+                text: "辦入台許可：香港、澳門居民來台要先辦。符合資格的可以在網路上辦臨時入境停留（網簽），不符合的改申請入出境許可證。資格看移民署",
+                url: "https://www.immigration.gov.tw/5385/7244/7250/7296/", status: LOCAL_OFFICIAL, source: TW_ENTRY),
+            LocalForm(
+                id: "x_twac", name: "TWAC 入國登記表（移民署）",
+                text: "看要不要填 TWAC 入國登記表：拿多次入出境許可證的要填，拿網簽的要不要填沒查到，出發前看移民署", url: card,
+                status: LOCAL_OFFICIAL, source: TW_CARD),
+        ]
+    }
+    return [
+        LocalForm(
+            id: "x_twac", name: "TWAC 入國登記表（移民署）",
+            text: "填台灣入國登記表 TWAC：免簽和拿停留簽證的外國人，抵達前 3 天內在網路上填，免費。你的護照要不要簽證另外查", url: card,
+            status: LOCAL_OFFICIAL, source: TW_CARD)
+    ]
+}
+
+/// 這趟在不在峇里島
+private func inBali(_ c: CityInfo) -> Bool {
+    return (c.cc ?? "").uppercased() == "ID" && c.lat > -8.95 && c.lat < -8.0 && c.lng > 114.4 && c.lng < 115.75
+}
+
+/// 峇里島多的那一件：觀光稅，每個外國人都要付，跟從哪裡出發沒關係
+private func baliForms(_ c: CityInfo) -> [LocalForm] {
+    if !inBali(c) || HomeFrom.now == "ID" { return [] }
+    return [
+        LocalForm(
+            id: "x_balitax", name: "峇里島觀光稅（Love Bali）",
+            text: "付峇里島觀光稅：外國人一人 15 萬印尼盾，一趟付一次，可以先在官網付。跟落地簽的錢是分開的",
+            url: "https://lovebali.baliprov.go.id/", status: LOCAL_OFFICIAL,
+            source: "峇里省政府 https://lovebali.baliprov.go.id/faq")
+    ]
+}
+
+/// 查過的寧靜日。機場當天早上 6 點起照往年關 24 小時
+private let NYEPI: [String] = ["2027-03-08"]
+
+/// 峇里島那趟多的幾條：觀光稅，寧靜日前後一個星期去的多一條
+func baliChecks(_ t: Trip) -> [CheckItem] {
+    let c: CityInfo = t.cityNow
+    var out: [CheckItem] = baliForms(c).map { (x: LocalForm) -> CheckItem in formCheck(x) }
+    guard inBali(c), !t.start.isEmpty else { return out }
+    let last: String = addDays(t.start, t.days - 1)
+    for day in NYEPI where addDays(day, 7) >= t.start && addDays(day, -7) <= last {
+        out.append(
+            CheckItem(
+                id: "x_nyepi", group: .todo,
+                text: "查寧靜日的影響：查到是 \(fmtDay(day))，還沒看到機場正式公告。照往年機場從那天早上 6 點關 24 小時，店不開、不能上街，前一天傍晚有遊行會封路。先問航空公司和飯店",
+                status: LOCAL_SECOND, checked: LOCAL_CHECKED,
+                source:
+                    "飯店說明 https://www.kempinski.com/en/the-apurva-kempinski-bali/overview/destination/insight/does-the-bali-airport-close-for-nyepi"
+            ))
+    }
+    return out
+}
+
+private func formCheck(_ x: LocalForm) -> CheckItem {
+    return CheckItem(
+        id: x.id, group: .todo, text: x.text, status: x.status, checked: LOCAL_CHECKED, source: x.source,
+        opt: x.opt ? true : nil)
+}
+
+/// 這趟要先弄好的，連峇里島那一件
+func localForms(_ t: Trip) -> [LocalForm] {
+    return localForms(t.cityNow.cc) + baliForms(t.cityNow)
+}
+
+/// 要先在網路上弄好的那幾件，照先辦的排。沒有的、沒查到的是空的（看 localFormsNote）。
+/// 去台灣以外的都是對台灣護照寫的，不是從台灣出發的回空的
 func localForms(_ cc: String?) -> [LocalForm] {
+    let to: String = (cc ?? "").uppercased()
+    if to == HomeFrom.now { return [] }
+    if to == "TW" { return taiwanForms(HomeFrom.now) }
+    if !HomeFrom.taiwan { return [] }
     switch (cc ?? "").uppercased() {
     case "JP":
         return [
@@ -216,7 +359,7 @@ func localForms(_ cc: String?) -> [LocalForm] {
                 id: "x_vjw", name: "Visit Japan Web",
                 text: "先填 Visit Japan Web（選填）：入境和海關的資料先在網路上填好，機場比較快。免費，不填也可以到機場填紙本",
                 url: "https://services.digital.go.jp/en/visit-japan-web/", status: LOCAL_SECOND,
-                source: ukEntry("japan"))
+                source: ukEntry("japan"), opt: true)
         ]
     case "KR":
         return [
@@ -273,12 +416,13 @@ func localForms(_ cc: String?) -> [LocalForm] {
         return [
             LocalForm(
                 id: "x_allid", name: "All Indonesia 入境卡",
-                text: "填印尼入境卡 All Indonesia：抵達前 3 天內在網路上填，免費",
+                text: "填印尼入境卡 All Indonesia：抵達前 3 天內在網路上填，免費。海關和健康申報都包在裡面，不用另外填",
                 url: "https://allindonesia.imigrasi.go.id/", status: LOCAL_SECOND, source: ukEntry("indonesia")),
             LocalForm(
                 id: "x_voaid", name: "印尼電子落地簽",
-                text: "辦印尼落地簽：到了再辦也行，也可以先在網路上辦電子落地簽",
-                url: "https://evisa.imigrasi.go.id/", status: LOCAL_OFFICIAL, source: BOCA_SOURCE),
+                text: "辦印尼落地簽：到了再辦也行，也可以先在網路上辦電子落地簽。50 萬印尼盾，護照要剩 6 個月以上",
+                url: "https://evisa.imigrasi.go.id/", status: LOCAL_SECOND,
+                source: BOCA_SOURCE + "、" + ukEntry("indonesia"), opt: true),
         ]
     case "PH":
         return [
@@ -337,9 +481,10 @@ func localForms(_ cc: String?) -> [LocalForm] {
         return [
             LocalForm(
                 id: "x_etanz", name: "紐西蘭 NZeTA",
-                text: "辦紐西蘭 NZeTA：要付費，免簽也要先申請，最久可能要 72 小時",
+                text: "辦紐西蘭 NZeTA：免簽也要先申請，最久可能要 72 小時。除了申請費，還會一起收觀光稅紐幣 100 元",
                 url: "https://www.immigration.govt.nz/new-zealand-visas/apply-for-a-visa/about-visa/nzeta",
-                status: LOCAL_OFFICIAL, source: BOCA_SOURCE),
+                status: LOCAL_OFFICIAL,
+                source: BOCA_SOURCE + "、紐西蘭移民局 https://immigration.govt.nz/about-us/media-centre/common-topics/fees-and-levies"),
             LocalForm(
                 id: "x_nztd", name: "紐西蘭旅客申報",
                 text: "填紐西蘭旅客申報 NZTD：每個人都要填，出發前 24 小時內在網路上填，免費",
@@ -355,7 +500,8 @@ private let LOCAL_SCHENGEN: Set<String> = ["FR", "DE", "IT", "ES", "NL", "CH", "
 /// 沒有要先填的那幾國講什麼。申根講 ETIAS 還沒開始；其他沒查到的照實說；有要填的是 nil
 func localFormsNote(_ cc: String?) -> String? {
     let code: String = (cc ?? "").uppercased()
-    if code == "TW" || !localForms(code).isEmpty { return nil }
+    if code == HomeFrom.now || !localForms(code).isEmpty { return nil }
+    if !HomeFrom.taiwan { return "app 整理的入境資料是對台灣護照寫的，你的不一定一樣。先查你那邊的外交單位和對方官網。" }
     if LOCAL_SCHENGEN.contains(code) {
         return "歐盟的旅行許可 ETIAS，2026/12/29 查的時候還沒開始，也還沒說哪天。出發前再查一次"
     }
@@ -369,7 +515,8 @@ func plugLine(_ f: LocalFacts) -> String {
     guard let plug = f.plug else { return "插座：\(LOCAL_UNKNOWN)" }
     var out: String = "插座是 \(plug) 型"
     if let v = f.volts { out += "，電壓 \(v) 伏特" }
-    if f.cc == "TW" { return out }
+    if f.cc == HomeFrom.now { return out }
+    if !HomeFrom.taiwan { return out + "。看你的插頭合不合，不合就帶轉接頭" }
     if plug.contains("A") {
         out += "。台灣的兩孔插頭多半插得進去，三孔的要轉接頭"
     } else {
@@ -381,6 +528,15 @@ func plugLine(_ f: LocalFacts) -> String {
 func coinLine(_ f: LocalFacts) -> String {
     guard let coin = f.coin else { return "用哪一種錢：\(LOCAL_UNKNOWN)" }
     return "用的錢是\(coin)"
+}
+
+/// 住宿時另外收的觀光稅。查得到的才有，其他國家沒查，不講成沒有
+func stayTaxLine(_ cc: String?) -> (text: String, source: String)? {
+    guard (cc ?? "").uppercased() == "MY", HomeFrom.now != "MY" else { return nil }
+    return (
+        text: "外國人住飯店另外收觀光稅，一間一晚 10 令吉，通常退房或入住時付。有的州還會再收",
+        source: "The Edge Malaysia https://theedgemalaysia.com/article/malaysians-exempted-tourism-tax-foreigners-pay-rm10-flat-rate"
+    )
 }
 
 /// 一列可以撥的電話。警察和救護車同一支的併成一列；沒查到的不在裡面（localSosMissing）
@@ -419,6 +575,9 @@ func localSources(_ f: LocalFacts) -> [Fact] {
             source: "英國政府 \(f.sosSource)"))
     out.append(Fact(text: plugLine(f), status: LOCAL_SECOND, checked: LOCAL_CHECKED, source: PLUG_SOURCE))
     out.append(Fact(text: coinLine(f), status: LOCAL_SECOND, checked: LOCAL_CHECKED, source: COIN_SOURCE))
+    if let tax = stayTaxLine(f.cc) {
+        out.append(Fact(text: tax.text, status: LOCAL_SECOND, checked: LOCAL_CHECKED, source: tax.source))
+    }
     for x in localForms(f.cc) {
         out.append(Fact(text: x.text, status: x.status, checked: LOCAL_CHECKED, source: x.source))
     }
@@ -428,10 +587,10 @@ func localSources(_ f: LocalFacts) -> [Fact] {
 /* ---------- 檢查表 ---------- */
 
 /// 沒有整理好資料的城市的檢查表：通用那幾條（CHECKLIST_ANY）照國家換過。
-/// 在台灣的不出現護照、網卡、轉接頭；查得到插座的，轉接頭那條寫清楚；要先上網填的接在護照後面
+/// 在自己住的地方玩（台灣出發去台灣）的不出現護照、網卡、轉接頭；查得到插座的，轉接頭那條寫清楚；要先上網填的接在護照後面
 func localChecklist(_ cc: String?) -> [CheckItem] {
     let code: String = (cc ?? "").uppercased()
-    if code == "TW" {
+    if code == HomeFrom.now {
         let abroad: Set<String> = ["c3", "c4", "c5", "c11"]
         var out: [CheckItem] = CHECKLIST_ANY.filter { (r: CheckItem) -> Bool in !abroad.contains(r.id) }
         out.insert(
@@ -440,12 +599,12 @@ func localChecklist(_ cc: String?) -> [CheckItem] {
                 checked: LOCAL_CHECKED, source: "—"), at: 0)
         return out
     }
-    let forms: [CheckItem] = localForms(code).map { (x: LocalForm) -> CheckItem in
-        CheckItem(
-            id: x.id, group: .todo, text: x.text, status: x.status, checked: LOCAL_CHECKED, source: x.source)
-    }
+    var forms: [CheckItem] = localForms(code).map { (x: LocalForm) -> CheckItem in formCheck(x) }
+    if !HomeFrom.taiwan && forms.isEmpty { forms = [ENTRY_CHECK] }
     var out: [CheckItem] = []
-    for r in CHECKLIST_ANY {
+    for any in CHECKLIST_ANY {
+        var r: CheckItem = any
+        if r.id == "c3" && !HomeFrom.taiwan { r.text = PASSPORT_CHECK }
         guard r.id == "c4", let f = localFacts(code), f.plug != nil else {
             out.append(r)
             if r.id == "c3" { out += forms }
@@ -464,14 +623,17 @@ func localChecklist(_ cc: String?) -> [CheckItem] {
 /// 照這趟的條件多的幾條：自己開車、帶小孩、使用者自己加的。每個城市都一樣，首爾也接在後面
 func tripExtraChecks(_ t: Trip) -> [CheckItem] {
     let code: String = (t.cityNow.cc ?? "").uppercased()
-    let drives: Bool = t.drive == true
+    let rides: Bool = t.drive == true
+    // 包車有司機的不用自己開，駕照那條不放
+    let drives: Bool = rides && t.hired != true
     let kids: Bool = (t.who ?? []).contains(TripWho.kids)
     var out: [CheckItem] = []
     if drives { out.append(driveCheck(code)) }
-    if drives && kids {
+    if rides && kids {
+        let seat: String = drives ? "兒童座椅：租車時先問有沒有、要不要加錢，自己的車就先裝好" : "兒童座椅：先問包車的有沒有、要不要加錢"
         out.append(
             CheckItem(
-                id: "x_seat", group: .todo, text: "兒童座椅：租車時先問有沒有、要不要加錢，自己的車就先裝好", status: "未核對",
+                id: "x_seat", group: .todo, text: seat, status: "未核對",
                 checked: "", source: "—"))
     }
     if kids {
@@ -484,8 +646,13 @@ func tripExtraChecks(_ t: Trip) -> [CheckItem] {
 }
 
 private func driveCheck(_ code: String) -> CheckItem {
+    if code != HomeFrom.now && !HomeFrom.taiwan {
+        return CheckItem(
+            id: "x_drive", group: .todo, text: "查你的駕照在那邊能不能用：每個國家不一樣，先查你那邊的監理單位和租車公司", status: "未核對",
+            checked: "", source: "—")
+    }
     switch code {
-    case "TW":
+    case HomeFrom.now:
         return CheckItem(
             id: "x_drive", group: .pack, text: "駕照：自己的車連行照一起帶", status: "未核對", checked: "", source: "—")
     case "JP":
@@ -507,10 +674,10 @@ func entryLinks(_ t: Trip) -> [(name: String, url: String)] {
     var out: [(name: String, url: String)] = []
     let code: String = (t.cityNow.cc ?? "").uppercased()
     if !t.hasPack {  // city-ok: 首爾的入境卡在自己那一條下面有連結
-        for x in localForms(code) { out.append((name: x.name, url: x.url)) }
-        if code != "TW" { out.append((name: "簽證和能待幾天（領事事務局）", url: VISA_LINK)) }
+        for x in localForms(t) { out.append((name: x.name, url: x.url)) }
+        if code != "TW" && HomeFrom.taiwan { out.append((name: "簽證和能待幾天（領事事務局）", url: VISA_LINK)) }
     }
-    if t.drive == true && code != "TW" { out.append((name: "各國認不認台灣駕照（公路局）", url: DRIVE_LINK)) }
+    if t.drive == true && t.hired != true && code != "TW" && HomeFrom.taiwan { out.append((name: "各國認不認台灣駕照（公路局）", url: DRIVE_LINK)) }
     return out
 }
 

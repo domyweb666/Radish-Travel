@@ -329,22 +329,28 @@ func dayStops(_ t: Trip, _ day: Int) -> [Found] {
     return out
 }
 
+/// 這趟一天最多幾個主要景點：這趟選了輕鬆一點、帶長輩這類會變慢的是 1 個，其他 2 個。
+/// base 是平常的我，沒給就只看這趟的調整
+func tripBigMax(_ t: Trip, _ base: Settings? = nil) -> Int {
+    return wholeBigMax(tripSettings(base ?? defaultSettings(), t.tweaks))
+}
+
 /// 那天排太滿的一句，放在那天最上面。跟 warnings 同一條規則：主要景點超過 2 個。沒有太滿回 nil。
 /// 只是說明：已經回來、旅途中已經過去的天不講
-func dayFullLine(_ t: Trip, _ day: Int, _ phase: Phase?) -> String? {
+func dayFullLine(_ t: Trip, _ day: Int, _ phase: Phase?, _ base: Settings? = nil) -> String? {
     if phase == Phase.done { return nil }
     if case .trip(let today)? = phase, day < today { return nil }
     let n: Int = bigCount(t, day)
-    if n <= 2 { return nil }
+    if n <= tripBigMax(t, base) { return nil }
     return "這天有 \(n) 個主要景點，會很累。"
 }
 
 /// 這趟要提醒的：一天太多主要景點、排到休館那天
-func warnings(_ t: Trip, closed: ClosedCheck = closedByFacts) -> [String] {
+func warnings(_ t: Trip, _ base: Settings? = nil, closed: ClosedCheck = closedByFacts) -> [String] {
     var w: [String] = []
     for d in stride(from: 1, through: t.days, by: 1) {
         let n: Int = bigCount(t, d)
-        if n > 2 { w.append("第 \(d) 天現在有 \(n) 個主要景點，會很累。") }
+        if n > tripBigMax(t, base) { w.append("第 \(d) 天現在有 \(n) 個主要景點，會很累。") }
     }
     w.append(contentsOf: closedNotes(t, closed: closed))
     return w
@@ -832,6 +838,7 @@ func swapFromPrev(_ t: Trip, _ base: Settings, _ stopId: String, _ p: Place) -> 
     guard let way = tripLeg(t, st, at.day, at.part, from, GeoPt(p)) else { return nil }
     let origin: String = index == 0 ? "住的地方" : "上一站"
     if way.mode == LEG_BESIDE { return "就在\(origin)旁邊（估）" }
+    if way.mode == LEG_ROLL { return "離\(origin)\(rollText(way))" }
     // Leg.mode 走路、開車以外的（地鐵、計程車…）前面補「搭」
     let by: String = way.mode == "走路" || way.mode == LEG_DRIVE ? way.mode : "搭\(way.mode)"
     return "離\(origin)\(by)約 \(way.min) 分鐘（估）"
@@ -1092,6 +1099,13 @@ func km(_ a: GeoPt, _ b: GeoPt) -> Double? {
 
 /// 近到不用寫怎麼去、幾公里的那一種
 let LEG_BESIDE: String = "就在旁邊"
+/// 坐輪椅、近到不用搭車的那一種。階梯和坡沒查過，不寫幾分鐘
+let LEG_ROLL: String = "不搭車"
+
+/// LEG_ROLL 那一段寫的字
+func rollText(_ l: Leg) -> String {
+    return "約 \(String(format: "%.1f", l.km)) 公里（估），階梯和坡沒查過"
+}
 
 /// 畫面上寫的一段路：搭地鐵的照班表算（SubwayNet.swift），走路、計程車、附近沒有站的照直線估。
 /// minute 是幾點出發，day 是哪一種班表，不知道哪天給 nil。行程裡的站用 tripLeg，不用自己算這兩個。
@@ -1127,6 +1141,10 @@ private func legBy(
         walkMax = 2
     }
     if d < 0.15 { return Leg(mode: LEG_BESIDE, km: d, min: 2, cost: 0) }
+    // 坐輪椅的走多久說不準，只寫多遠（legText）
+    if d <= walkMax && st.body.contains(.wheelchair) {
+        return Leg(mode: LEG_ROLL, km: d, min: planRound(d * 13), cost: 0)
+    }
     if d <= walkMax { return Leg(mode: "走路", km: d, min: planRound(d * 13), cost: 0) }
     if drive { return Leg(mode: LEG_DRIVE, km: d, min: driveMinutes(d), cost: 0) }
     var plain: Leg = Leg(mode: pack ? "地鐵或公車" : "大眾運輸", km: d, min: planRound(d * 2.6 + 10), cost: 35)
@@ -1195,7 +1213,7 @@ func draftOf(_ t: Trip) -> TripDraft {
         tweaks: t.tweaks, city: t.city, base: t.base, stayName: t.stayName, name: t.name, cover: t.cover,
         start: t.start, days: t.days, arrive: t.arrive, leave: t.leave, people: t.people, kind: t.kind,
         staySpot: t.staySpot, cityInfo: t.cityInfo, who: t.who, kidAge: t.kidAge, wish: t.wish,
-        stays: t.stays, early: t.early, drive: t.drive, busy: t.busy
+        stays: t.stays, early: t.early, drive: t.drive, busy: t.busy, hired: t.hired
     )
 }
 
@@ -1236,6 +1254,7 @@ func legText(_ l: Leg?) -> String {
     guard let x = l else { return "這一段距離不明，到時候查地圖" }
     if let r = x.sub { return subwayText(r) }
     let far: String = String(format: "%.1f", x.km)
+    if x.mode == LEG_ROLL { return rollText(x) }
     // 就在旁邊、近到會印成 0.0 的，不寫公里
     if x.mode == LEG_BESIDE || far == "0.0" { return "\(x.mode)・\(x.min) 分鐘（估）" }
     return "\(x.mode)・約 \(far) 公里・\(x.min) 分鐘（估）"
@@ -1244,6 +1263,7 @@ func legText(_ l: Leg?) -> String {
 /// 清單、下一站卡、一站頁上的一行，不寫幾公里。gap 是怎麼去和幾分鐘中間放什麼
 func legBrief(_ l: Leg, _ gap: String = "・") -> String {
     if let r = l.sub { return subwayShort(r) }
+    if l.mode == LEG_ROLL { return rollText(l) }
     return "\(l.mode)\(gap)\(l.min) 分鐘（估）"
 }
 
@@ -1282,7 +1302,9 @@ func cost(_ t: Trip, _ base: Settings) -> (rows: [CostRow], total: Double, peopl
             move += l.mode == "計程車" ? l.cost / Double(n) : l.cost
         }
     }
-    let stayNote: String = "\(nights) 晚 × \(money(perNight))" + (n >= 2 ? "，兩人分" : "")
+    // 怎麼算的寫出來：一間的價錢，兩個人以上就算兩人住一間。青旅是一床一個價，照這樣算會不準
+    let stayShare: String = n >= 2 ? "一間兩人分" : "一個人住一間"
+    let stayNote: String = "\(nights) 晚 × \(money(perNight))，\(stayShare)（估）。住青旅按床算，會不一樣"
     let foodNote: String = "\(t.days) 天 × \(money(st.budget))" + (fineExtra != 0 ? "，名店另加 " + money(fineExtra) : "")
     let rows: [CostRow] = [
         CostRow(name: "住宿", amount: stay, note: stayNote),
@@ -1386,11 +1408,18 @@ private func habitLine(_ k: ToldKey, _ st: Settings, pack: Bool) -> String {
 let AVOID_VEG: String = "吃素"
 
 /// 「絕對不吃」那一格送給 AI 的講法。「吃素」要分開講，接在「絕對不吃」後面意思會反過來
-func avoidLine(_ avoid: [String]) -> String {
+/// eggs 是吃素的卡上選的蛋奶
+func avoidLine(_ avoid: [String], eggs: VegEggs? = nil) -> String {
     let never: [String] = avoid.filter { (a: String) -> Bool in a != AVOID_VEG }
     var bits: [String] = []
     if !never.isEmpty { bits.append("絕對不吃" + never.joined(separator: "、")) }
-    if avoid.contains(AVOID_VEG) { bits.append("吃素，蛋奶可不可以沒說") }
+    if avoid.contains(AVOID_VEG) {
+        switch eggs ?? .unsaid {
+        case .unsaid: bits.append("吃素，蛋奶可不可以沒說")
+        case .yes: bits.append("吃素，蛋和奶可以")
+        case .no: bits.append("吃素，蛋和奶也不吃")
+        }
+    }
     return bits.joined(separator: "；")
 }
 
@@ -1412,7 +1441,7 @@ func settingsSummary(_ st: Settings, pack: Bool = true, area: String? = nil) -> 
 
     // 「過敏：」後端會找這三個字（radish-ai 的 prompt.ts），不要改
     if !st.allergy.isEmpty { out.append("過敏：" + st.allergy.joined(separator: "、")) }
-    if !st.avoid.isEmpty { out.append(avoidLine(st.avoid)) }
+    if !st.avoid.isEmpty { out.append(avoidLine(st.avoid, eggs: st.vegEggs)) }
     // 清單是空的：他答過才講，沒答過的不講成沒有過敏
     if st.allergy.isEmpty && told.contains(.allergy) { out.append("過敏那一題他填過，現在一樣都沒有") }
     if st.avoid.isEmpty && told.contains(.avoid) { out.append("絕對不吃那一題他填過，現在一樣都沒有") }
@@ -1420,7 +1449,8 @@ func settingsSummary(_ st: Settings, pack: Bool = true, area: String? = nil) -> 
     if !meh.isEmpty { out.append("不愛吃" + meh.joined(separator: "、")) }
     var bodyBits: [String] = []
     if st.walk != .normal { bodyBits.append(WALK_TEXT[need: st.walk].name) }
-    for k in st.body { bodyBits.append(BODY_TEXT[need: k]) }
+    let chair: Bool = st.body.contains(.wheelchair)
+    for k in st.body where !(chair && k == .stairs) { bodyBits.append(bodyAsk(k)) }
     bodyBits = bodyBits.filter { (s: String) -> Bool in !s.isEmpty }
     if !bodyBits.isEmpty { out.append("體力：" + bodyBits.joined(separator: "、")) }
     if !st.purposes.isEmpty {
@@ -1452,6 +1482,7 @@ func settingsSummary(_ st: Settings, pack: Bool = true, area: String? = nil) -> 
         out.append("其他沒填，不要當成他說的（" + names.joined(separator: "、") + "）")
     }
 
+    if let from = homeAsk() { out.append(from) }
     if pack {
         if let area {
             out.insert("這趟住\(area)一帶", at: 0)
@@ -1466,7 +1497,10 @@ func settingsSummary(_ st: Settings, pack: Bool = true, area: String? = nil) -> 
 /// trip 要給原本那一份，藏過住處的（tripHidingStay）沒有位置
 func tripArea(_ trip: Trip, _ st: Settings) -> String? {
     if !trip.hasPack || (trip.base == nil && trip.staySpot == nil) { return nil }
-    return hotelPt(st, trip).n
+    let home: HotelPt = hotelPt(st, trip)
+    // 查到的住處不在那一帶：不能寫成最近的那一帶（永登浦變弘大）
+    if trip.staySpot != nil && !homeInArea(home) { return nil }
+    return home.n
 }
 
 private func tweakLine(_ tweaks: [Tweak]?) -> String {

@@ -109,8 +109,8 @@ final class PersonaP2Tests: XCTestCase {
         let two: [TripStay] = [TripStay(from: 3), TripStay(from: 6)]
         XCTAssertEqual(stayNextDay(two, days: 7), 2, "後面沒有了，找前面空的")
         XCTAssertEqual(stayNextDay(two, days: 8), 7)
-        XCTAssertEqual(stayDayRange(two, 0, days: 7), 2...5)
-        XCTAssertEqual(stayDayRange(two, 1, days: 7), 4...6)
+        XCTAssertEqual(stayFreeDays(two, 0, days: 7), [2, 3, 4, 5], "別間沒用到的都能選")
+        XCTAssertEqual(stayFreeDays(two, 1, days: 7), [2, 4, 5, 6], "可以插到前面")
     }
 
     /* ---------- 這趟特別想要的 ---------- */

@@ -225,6 +225,7 @@ func moveFrom(_ t: Trip, _ base: Settings, _ id: String, _ day: Int, _ part: Par
 func moveFromText(_ f: MoveFrom) -> String {
     guard let l = f.leg else { return "從\(f.name)過去・距離不明，到時候查地圖" }
     if l.mode == "就在旁邊" { return "從\(f.name)過去・就在旁邊（估）" }
+    if l.mode == LEG_ROLL { return "從\(f.name)過去・\(rollText(l))" }
     return "從\(f.name)過去・\(l.mode)約 \(l.min) 分鐘（估）"
 }
 
@@ -361,4 +362,113 @@ func orderDay(_ t: inout Trip, _ day: Int, _ rows: [OrderRow], _ now: TripNow? =
         }
     }
     return nil
+}
+
+/* ---------- 同一個時段裡換先後（AI 的 order，2026-12-29 客群模擬視障 2） ---------- */
+
+/// 第 day 天 part 照 ids 的先後排好的樣子：列到的站互換它們原本佔的位置，沒列到的留在原位。
+/// 有一站不在這個時段、列不到兩站、時段在路上是 nil
+private func orderedPart(_ t: Trip, _ day: Int, _ part: Part, _ ids: [String]) -> [Stop]? {
+    guard let si = slotAt(t, day, part) else { return nil }
+    let items: [Stop] = t.slots[si].items
+    var want: [Stop] = []
+    for id in ids {
+        if want.contains(where: { (x: Stop) -> Bool in x.id == id }) { continue }
+        guard let it = items.first(where: { (x: Stop) -> Bool in x.id == id }) else { return nil }
+        want.append(it)
+    }
+    if want.count < 2 { return nil }
+    let named: Set<String> = Set<String>(want.map { (x: Stop) -> String in x.id })
+    var next: Int = 0
+    var out: [Stop] = []
+    for it in items {
+        if named.contains(it.id) {
+            out.append(want[next])
+            next += 1
+        } else {
+            out.append(it)
+        }
+    }
+    return out
+}
+
+/// 照 ids 排之後，位置會變的站。排不了、跟現在一樣是空的
+func orderPartMoves(_ t: Trip, _ day: Int, _ part: Part, _ ids: [String]) -> [Stop] {
+    guard let si = slotAt(t, day, part), let next = orderedPart(t, day, part, ids) else { return [] }
+    let was: [Stop] = t.slots[si].items
+    return next.indices.filter { (i: Int) -> Bool in next[i].id != was[i].id }
+        .map { (i: Int) -> Stop in next[i] }
+}
+
+/// 把第 day 天 part 裡的站照 ids 排。好了回 nil；沒有改到、不能改回原因，行程不動。去過的站不能動（orderWhy）
+func orderPart(_ t: inout Trip, _ day: Int, _ part: Part, _ ids: [String], _ now: TripNow? = nil) -> String? {
+    let at: String = "第 \(day) 天\(PART[need: part])"
+    guard slotAt(t, day, part) != nil else { return "\(at)你在路上，沒有站可以換順序" }
+    guard let next = orderedPart(t, day, part, ids) else { return "\(at)對不到要換順序的那幾站，沒有動" }
+    if orderPartMoves(t, day, part, ids).isEmpty { return "\(at)本來就是這個順序，沒有動" }
+    var rows: [OrderRow] = []
+    for p in PARTS {
+        rows.append(.head(p))
+        guard let si = slotAt(t, day, p) else { continue }
+        let items: [Stop] = p == part ? next : t.slots[si].items
+        for it in items { rows.append(.stop(it.id)) }
+    }
+    return orderDay(&t, day, rows, now)
+}
+
+/* ---------- 改天數：只動尾巴（2026-12-29 客群模擬背包 1、5） ---------- */
+
+/// 這趟最少要留幾天：去過的站在第幾天、旅途中現在第幾天，那天以前不能拿掉
+func daysFloor(_ t: Trip, _ now: TripNow?) -> Int {
+    var out: Int = 1
+    for x in allItems(t) where x.it.status == .pulled { out = max(out, x.s.day) }
+    if let n = now { out = max(out, min(n.day, t.days)) }
+    return out
+}
+
+/// 天數改成 days，不整趟重排。變多：後面加空的天。變少：拿掉後面的天，那幾天的站整站放進下次再來。
+/// 還在的天、已經過了的時段一站都不動；頭尾在路上的時段照到離時間調（reslotEnds）。
+/// 回放進下次再來的站名，照行程順序；比 daysFloor 少的是 nil、什麼都不動
+func resizeDays(
+    _ t: inout Trip, _ seeds: inout [Seed], days: Int, arrive: Part, leave: Part, early: Bool = false,
+    now: TripNow? = nil
+) -> [String]? {
+    if days < max(1, daysFloor(t, now)) { return nil }
+    let was: Int = t.days
+    var out: [String] = []
+    if days < was {
+        for s in t.slots where s.day > days {
+            for it in s.items {
+                let seed: Seed = Seed(
+                    id: newId("s"), n: it.n, a: areaOf(it), why: "天數改了，沒有那天了", stop: it,
+                    from: SeedFrom(day: s.day, part: s.part), city: t.cityNow.key
+                )
+                seeds.insert(seed, at: 0)
+                out.append(it.n)
+            }
+        }
+        t.slots.removeAll { (s: Slot) -> Bool in s.day > days }
+    }
+    t.days = days
+    if days > was {
+        // 原本的最後一天變成中間的天：走的時候在路上的時段打開
+        let open: [Part] = endsOpenParts(days, arrive, leave, was, early: early)
+        for si in t.slots.indices where t.slots[si].day == was && t.slots[si].off == true {
+            if !open.contains(t.slots[si].part) || slotPast(now, was, t.slots[si].part) { continue }
+            t.slots[si].off = nil
+            t.slots[si].rest = false
+        }
+        for day in stride(from: was + 1, through: days, by: 1) {
+            let parts: [Part] = endsOpenParts(days, arrive, leave, day, early: early)
+            for part in PARTS {
+                t.slots.append(
+                    Slot(day: day, part: part, off: parts.contains(part) ? nil : true, rest: false, items: []))
+            }
+        }
+    }
+    out += reslotEnds(&t, &seeds, arrive: arrive, leave: leave, early: early, now: now)
+    t.stays = staysClean(t.stays, days: days)
+    let busy: [TripBusy] = (t.busy ?? []).filter { (x: TripBusy) -> Bool in x.day <= days }
+    t.busy = busy.isEmpty ? nil : busy
+    return out
 }

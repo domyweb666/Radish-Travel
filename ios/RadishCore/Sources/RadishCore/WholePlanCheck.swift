@@ -18,7 +18,8 @@ let WHOLE_FAIL_TEXT: String = "這次沒排成。再試一次"
 
 private let WHOLE_NAME_MAX: Int = 40
 private let WHOLE_LOCAL_MAX: Int = 60
-private let WHOLE_TIP_MAX: Int = 80
+/// AI 寫的須知最多幾個字。聊天加的站也照這個
+let WHOLE_TIP_MAX: Int = 160
 private let WHOLE_WHY_MAX: Int = 60
 private let WHOLE_GO_MAX: Int = 80
 
@@ -70,9 +71,10 @@ private struct WholeEntry {
 
 /// 資料包的地點：名字、位置、須知都用查過的那一份，AI 寫的須知另外放（沒核對）
 private func wholePackStop(_ p: Place, _ s: WholeStop) -> Stop {
-    var it: Stop = planToStop(p, s.why.isEmpty ? WHOLE_PACK_WHY : wholeClip(s.why, WHOLE_WHY_MAX))
-    it.go = s.go.isEmpty ? nil : wholeClip(s.go, WHOLE_GO_MAX)
-    it.aiTip = s.tip.isEmpty ? nil : wholeClip(s.tip, WHOLE_TIP_MAX)
+    var it: Stop = planToStop(p, s.why.isEmpty ? WHOLE_PACK_WHY : wholeCut(s.why, WHOLE_WHY_MAX))
+    it.go = s.go.isEmpty ? nil : wholeCut(s.go, WHOLE_GO_MAX)
+    it.aiTip = s.tip.isEmpty ? nil : wholeCut(s.tip, WHOLE_TIP_MAX)
+    if s.book && it.b != true { it.mustBook = true }
     return it
 }
 
@@ -88,13 +90,14 @@ private func wholeAiStop(_ s: WholeStop) -> Stop {
         c: s.c,
         lat: s.lat,
         lng: s.lng,
-        tip: s.tip.isEmpty ? nil : wholeClip(s.tip, WHOLE_TIP_MAX),
+        tip: s.tip.isEmpty ? nil : wholeCut(s.tip, WHOLE_TIP_MAX),
         status: .kept,
         swaps: 0,
-        why: s.why.isEmpty ? WHOLE_AI_WHY : wholeClip(s.why, WHOLE_WHY_MAX),
+        why: s.why.isEmpty ? WHOLE_AI_WHY : wholeCut(s.why, WHOLE_WHY_MAX),
         ai: true
     )
-    it.go = s.go.isEmpty ? nil : wholeClip(s.go, WHOLE_GO_MAX)
+    it.go = s.go.isEmpty ? nil : wholeCut(s.go, WHOLE_GO_MAX)
+    if s.book && it.b != true { it.mustBook = true }
     return it
 }
 
@@ -123,13 +126,16 @@ func wholeShutText(_ name: String, _ day: Int, _ part: Part, _ why: String) -> S
 /// - 一段超過上限：多的移到同一天還有位子的時段（先看隔壁，順序才不會亂），都滿了就拿掉記在 cut
 /// - 離市中心超過 150 公里：拿掉
 /// - 資料包的地點那天、那個時段不開：拿掉，記在 cut
-/// - 同一個地方排了兩次：留第一次
-/// - 鎖住、去過的站不在原本那一天那一段：回 .redo
+/// - 同一個地方在同一天同一段排了兩次：留第一次。不同段、不同天的是刻意的（下午排隊、晚上看演唱會），兩站都留，
+///   第二站給新的代號。repeats 是 false（只重排一天）就照舊只留第一次
+/// - 留白的時段照樣留白（wholeRests）
+/// - 鎖住、去過的站沒有留在原本那一天那一段：回 .redo
 /// - 一站都沒有：回 .fail(.empty)
 /// 這趟的其他東西（花費、清單、代號、問了幾句）都照 old 留著
 func buildWholeTrip(
     _ out: WholePlanOut, _ old: Trip, _ base: Settings, held: Set<String>? = nil, now: TripNow? = nil,
-    on: String = todayISO(), closed: ClosedCheck = closedByFacts, parts: PartCheck = partClosedByFacts
+    on: String = todayISO(), repeats: Bool = true, closed: ClosedCheck = closedByFacts,
+    parts: PartCheck = partClosedByFacts
 ) -> WholeBuilt {
     let st: Settings = tripSettings(base, old.tweaks)
     let cap: Int = wholePartMax(st)
@@ -145,23 +151,28 @@ func buildWholeTrip(
     var open: [Bool] = []
     var keptAt: [String: Int] = [:]  // 要留著的站 → 它在哪一格
     var keptByName: [String: String] = [:]  // 名字 → 要留著的那一站的代號（AI 忘了帶 id 時照名字認）
-    var taken: Set<String> = []  // 已經在這趟裡的地方，排第二次的不收
+    var taken: Set<String> = []  // 已經過了、在路上那些時段裡的地方，不再排一次
+    var here: [Int: Set<String>] = [:]  // 每一格已經有哪些地方，同一格不重複
+    var usedNow: Set<String> = []  // 已經用掉的站代號
+    let rests: Set<Int> = wholeRests(old, frame, now)
     for i in frame.indices {
         let s: Slot = frame[i]
-        let usable: Bool = s.off != true && !slotPast(now, s.day, s.part) && !partBusy(old, s.day, s.part)
+        let free: Bool = s.off != true && !slotPast(now, s.day, s.part) && !partBusy(old, s.day, s.part)
+        let usable: Bool = free && !rests.contains(i)
         open.append(usable)
         if !usable {
             grid.append(s.items)
             for it in s.items {
+                usedNow.insert(it.id)
                 taken.insert("id:" + it.id)
-                taken.insert("n:" + wholeKey(it.n))
+                taken.insert("n:" + wholeKey(stopBareName(it.n)))
             }
             continue
         }
         grid.append([])
         for it in s.items where wanted.contains(it.id) {
             keptAt[it.id] = i
-            let key: String = wholeKey(it.n)
+            let key: String = wholeKey(stopBareName(it.n))
             if keptByName[key] == nil { keptByName[key] = it.id }
         }
     }
@@ -175,7 +186,7 @@ func buildWholeTrip(
                 var heldId: String? = nil
                 if let id = stop.id, keptAt[id] != nil {
                     heldId = id
-                } else if let id = keptByName[wholeKey(stop.n)] {
+                } else if let id = keptByName[wholeKey(stopBareName(stop.n))] {
                     heldId = id
                 }
                 let tok: String = "t\(entries.count)"
@@ -184,16 +195,16 @@ func buildWholeTrip(
         }
     }
 
-    /* 鎖住、去過的站：AI 第一次寫到它的地方要是原本那一格，沒寫到也算動到 */
-    var sawAt: [String: Int] = [:]
-    for e in entries {
-        guard let id = e.heldId, sawAt[id] == nil else { continue }
-        let inTrip: Bool = e.day >= 1 && e.day <= old.days
-        sawAt[id] = inTrip ? wholeIndex(e.day, e.part) : -1
+    /* 鎖住、去過的站：原本那一格要有它，沒寫到算動到。別的時段又寫一次的當成再去一次 */
+    var stayed: Set<String> = []
+    for e in entries where e.day >= 1 && e.day <= old.days {
+        guard let id = e.heldId else { continue }
+        if keptAt[id] == wholeIndex(e.day, e.part) { stayed.insert(id) }
     }
     for i in frame.indices where open[i] {
         for it in frame[i].items where keptAt[it.id] != nil {
-            if sawAt[it.id] != i { return .redo(it.n) }
+            if !stayed.contains(it.id) { return .redo(it.n) }
+            usedNow.insert(it.id)
         }
     }
 
@@ -204,6 +215,7 @@ func buildWholeTrip(
     var tokOf: [String: String] = [:]  // 站的代號 → 它在 AI 那份裡的記號
     var prevTok: [String: String] = [:]  // 站的代號 → AI 那份裡它前面那一站的記號（同一天）。那天第一站沒有
     var lastTok: [Int: String] = [:]
+    var packOf: [String: String] = [:]  // 第二次去的資料包地點：新代號 → 資料包的代號
     for e in entries {
         let before: String? = lastTok[e.day]
         lastTok[e.day] = e.tok
@@ -213,16 +225,17 @@ func buildWholeTrip(
             continue
         }
         let i: Int = wholeIndex(e.day, e.part)
-        if let id = e.heldId {
-            // 留著的站原樣放回去；AI 又寫了一次的不管
-            guard !placedHeld.contains(id), let x = findItem(old, id) else { continue }
+        if let id = e.heldId, !repeats || keptAt[id] == i {
+            // 留著的站原樣放回去；同一段又寫了一次的不管
+            guard keptAt[id] == i, !placedHeld.contains(id), let x = findItem(old, id) else { continue }
             var it: Stop = x.it
             // 前一站多半換了，舊的「從上一站怎麼來」不能留；AI 這次有寫就用這次的
             it.go = e.stop.go.isEmpty ? nil : wholeClip(e.stop.go, WHOLE_GO_MAX)
             grid[i].append(it)
             placedHeld.insert(id)
-            taken.insert("id:" + id)
-            taken.insert("n:" + wholeKey(it.n))
+            here[i, default: []].insert("id:" + id)
+            here[i, default: []].insert("n:" + wholeKey(stopBareName(it.n)))
+            if !repeats { taken.formUnion(here[i] ?? []) }
             tokOf[id] = e.tok
             if let b = before { prevTok[id] = b }
             continue
@@ -233,6 +246,8 @@ func buildWholeTrip(
                 why = "在路上"
             } else if partBusy(old, e.day, e.part) {
                 why = "你沒空"
+            } else if rests.contains(i) {
+                why = "你要留白"
             }
             notes.cut.append("「\(name)」：第 \(e.day) 天\(PART[need: e.part])\(why)，沒有排。")
             continue
@@ -240,9 +255,10 @@ func buildWholeTrip(
         // 帶 id 的對回資料包；這趟沒有這個 id、或那個地方已經不開了，就當一般 AI 加的站
         var place: Place? = nil
         if let id = e.stop.id, let p = placeOf(id, old), factOf(p.id)?.gone == nil { place = p }
-        var keys: [String] = ["n:" + wholeKey(place?.n ?? e.stop.n)]
+        var keys: [String] = ["n:" + wholeKey(stopBareName(place?.n ?? e.stop.n))]
         if let p = place { keys.append("id:" + p.id) }
-        if keys.contains(where: { (k: String) -> Bool in taken.contains(k) }) {
+        let same: Set<String> = here[i] ?? []
+        if keys.contains(where: { (k: String) -> Bool in taken.contains(k) || same.contains(k) }) {
             notes.fixed.append("「\(name)」排了兩次，留第一次")
             continue
         }
@@ -259,8 +275,20 @@ func buildWholeTrip(
             }
         }
         var it: Stop = wholeAiStop(e.stop)
-        if let p = place { it = wholePackStop(p, e.stop) }
-        for k in keys { taken.insert(k) }
+        if let p = place {
+            it = wholePackStop(p, e.stop)
+            // 第二次去的那一站代號不能一樣，不然勾、移站會動到另一站
+            if usedNow.contains(p.id) {
+                it.id = newId("ai")
+                if stopBareName(e.stop.n) != e.stop.n { it.n = name }  // 括號裡寫了這次去做什麼
+                packOf[it.id] = p.id
+            }
+        }
+        usedNow.insert(it.id)
+        for k in keys {
+            here[i, default: []].insert(k)
+            if !repeats { taken.insert(k) }
+        }
         grid[i].append(it)
         fresh.insert(it.id)
         tokOf[it.id] = e.tok
@@ -311,7 +339,8 @@ func buildWholeTrip(
     /* 移到別段之後才碰到不開的：拿掉 */
     for i in frame.indices where open[i] {
         for it in grid[i] where fresh.contains(it.id) && it.ai != true {
-            guard let why = wholeShut(old.start, frame[i].day, frame[i].part, it.id, closed, parts) else { continue }
+            let pid: String = packOf[it.id] ?? it.id
+            guard let why = wholeShut(old.start, frame[i].day, frame[i].part, pid, closed, parts) else { continue }
             grid[i].removeAll { (x: Stop) -> Bool in x.id == it.id }
             fresh.remove(it.id)
             notes.cut.append(wholeShutText(it.n, frame[i].day, frame[i].part, why))
@@ -381,6 +410,23 @@ func buildWholeTrip(
     // 註記跟著這一版存：關掉 app 再開、復原都還對得上
     next.planNotes = notes
     return .ok(next, notes)
+}
+
+/// 重排時照樣留白的格子（wholeFrame 的位置）：標了留白、裡面沒有站。
+/// 能排的全部都是留白的話等於整趟空著，就都不算，不然一站都排不進去
+func wholeRests(_ t: Trip, _ frame: [Slot], _ now: TripNow?) -> Set<Int> {
+    var out: Set<Int> = []
+    var other: Bool = false
+    for i in frame.indices {
+        let s: Slot = frame[i]
+        if s.off == true || slotPast(now, s.day, s.part) || partBusy(t, s.day, s.part) { continue }
+        if s.rest && s.items.isEmpty {
+            out.insert(i)
+        } else {
+            other = true
+        }
+    }
+    return other ? out : []
 }
 
 private func wholeMovedText(_ day: Int, _ from: Part, _ to: Part, _ cap: Int, _ name: String) -> String {

@@ -49,7 +49,7 @@ func visitedTrip(_ s: AppState, _ source: AlbumSource) -> VisitedTrip? {
 }
 
 /// 做網頁檔：照片讀成資料網址包進去，存成暫存檔。做不成回 nil。會讀檔，不要在主執行緒叫
-private func albumFile(_ v: VisitedTrip) -> URL? {
+private func albumFile(_ v: VisitedTrip, _ withMemo: Bool) -> URL? {
     var stops: [AlbumStop] = []
     for it in v.items {
         var photos: [String] = []
@@ -59,23 +59,25 @@ private func albumFile(_ v: VisitedTrip) -> URL? {
         stops.append(
             AlbumStop(
                 n: it.n, kr: it.kr, day: it.day, date: v.dateOf(it.day), say: it.say,
-                lat: it.lat, lng: it.lng, photos: photos))
+                lat: it.lat, lng: it.lng, photos: photos, when: visitedWhen(it),
+                memo: withMemo ? visitedMemo(it) : nil))
     }
     let html: String = albumHtml(Album(title: v.title, dates: v.dates, stops: stops))
     return PhotoStore.writeTemp("radish-trip.html", html)
 }
 
-/// 在背景做網頁檔，做好回來。這一頁和回來後那張卡（DoneCard.swift）共用
-func makeAlbumFile(_ v: VisitedTrip) async -> URL? {
+/// 在背景做網頁檔，做好回來。這一頁和回來後那張卡（DoneCard.swift）共用。
+/// withMemo 是「放上我的備註」，沒打開就不放
+func makeAlbumFile(_ v: VisitedTrip, withMemo: Bool = false) async -> URL? {
     let work: Task<URL?, Never> = Task.detached(priority: .userInitiated) { () -> URL? in
-        return albumFile(v)
+        return albumFile(v, withMemo)
     }
     return await work.value
 }
 
 /* ---------- 一站的列 ---------- */
 
-/// 清單裡的一站：圖（配不到是種類圖示）、名字、那一句、照片。onTap 是 nil 就不給點
+/// 清單裡的一站：圖（配不到是種類圖示）、名字、那一句、自己寫過的時間和備註、照片。onTap 是 nil 就不給點
 private struct VisitedRow: View {
     let it: BasketItem
     /// 場景圖的代號。配不到是 nil
@@ -101,6 +103,13 @@ private struct VisitedRow: View {
                 DomyText(nameGlued(it.n), .headline)
                     .accessibilityLabel(picture == nil ? it.n : "\(kindName(it))，\(it.n)")
                 DomyText(line, .subheadline, tone: .secondary)
+                if let when = visitedWhen(it) {
+                    DomyText(when, .footnote, tone: .secondary)
+                }
+                if let memo = visitedMemo(it) {
+                    // 整段在點進去的那一頁
+                    DomyText("備註：\(memo)", .footnote, tone: .secondary, lines: 3)
+                }
             }
             .fillLeading()
         }
@@ -233,6 +242,12 @@ struct BasketEditSheet: View {
         if let x = found {
             SheetScaffold(x.item.n, onClose: onClose) {
                 DomyText(head(x.v, x.item), .subheadline, tone: .secondary)
+                if let when = visitedWhen(x.item) {
+                    DomyText(when, .subheadline)
+                }
+                if let memo = visitedMemo(x.item) {
+                    DomyText("備註：\(memo)", .subheadline)
+                }
                 VisitNote(
                     say: x.item.say,
                     photos: x.item.photos ?? [],
@@ -260,6 +275,8 @@ struct VisitedScreen: View {
     /// 點了哪一天。還沒點就是旅途中的今天，或第一個有去過的那天
     @State private var picked: Int? = nil
     @State private var busy: Bool = false
+    /// 網頁檔放上我的備註。備註裡常寫誰過敏、付了多少，所以每次都要自己打開
+    @State private var withMemo: Bool = false
     @State private var share: ShareItem? = nil
     @State private var edit: BasketEdit? = nil
 
@@ -386,10 +403,16 @@ struct VisitedScreen: View {
     }
 
     private func shareNote(_ v: VisitedTrip) -> String {
-        let note: String = "會做成一個網頁檔：上面是這趟的地圖，下面是每一站的那一句和照片。朋友用瀏覽器就能開。"
+        let note: String = "會做成一個網頁檔：上面是這趟的地圖，下面是每一站的那一句、你寫的時間和照片。朋友用瀏覽器就能開。"
             + "有網路時看得到可以放大的地圖，沒網路就是簡單的路線圖。"
         let photos: Int = v.items.reduce(0) { (n: Int, it: BasketItem) -> Int in n + (it.photos?.count ?? 0) }
-        return photos > 0 ? note + "照片都包在檔案裡，照片多的話檔案會比較大。" : note
+        // 備註有沒有放，看上面那個開關；沒寫過備註就不提
+        let memo: String = hasMemo(v) ? (withMemo ? "你的備註也會放。" : "你的備註不會放。") : ""
+        return photos > 0 ? note + memo + "照片都包在檔案裡，照片多的話檔案會比較大。" : note + memo
+    }
+
+    private func hasMemo(_ v: VisitedTrip) -> Bool {
+        return v.items.contains { (it: BasketItem) -> Bool in visitedMemo(it) != nil }
     }
 
     private func shareBlock(_ v: VisitedTrip) -> some View {
@@ -398,6 +421,12 @@ struct VisitedScreen: View {
                 makeShare(v)
             }
             .accessibilityIdentifier("album-share")
+            if hasMemo(v) {
+                DomySection {
+                    ToggleRow("放上我的備註", isOn: $withMemo, disabled: busy)
+                        .accessibilityIdentifier("album-memo")
+                }
+            }
             DomyText(sentenceGlued(shareNote(v)), .footnote, tone: .secondary)
                 .accessibilityLabel(shareNote(v))
         }
@@ -515,8 +544,9 @@ struct VisitedScreen: View {
     private func makeShare(_ v: VisitedTrip) {
         if busy { return }
         busy = true
+        let memo: Bool = withMemo
         Task { @MainActor in
-            let url: URL? = await makeAlbumFile(v)
+            let url: URL? = await makeAlbumFile(v, withMemo: memo)
             busy = false
             if let url {
                 share = ShareItem(items: [url])

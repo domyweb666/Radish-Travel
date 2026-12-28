@@ -10,15 +10,22 @@ struct ShareTripSheet: View {
     @State private var share: ShareItem?
     /// 放上住的地方。不記住上次的選擇：每次都要自己打開
     @State private var withStay: Bool = false
+    /// 放上我的備註。備註裡常寫誰過敏、付了多少，所以每次都要自己打開
+    @State private var withMemo: Bool = false
     /// 正在排 PDF
     @State private var busy: Bool = false
 
-    private let privacy: String = "訂好的站，你記的時間會放進去，寫明是你自己記的。照片、那一句、花費、過敏都不會放。"
+    private let privacy: String = "你寫的幾點到、訂的時間會放，寫明是你自己記的。AI 寫的須知也會放在整趟和大字版，標著 AI 寫的，裡面可能提到誰不能吃什麼。照片、那一句、花費、「平常的我」的過敏、「這趟要先知道的事」都不會放。"
 
     /// 住處也排成一站時，開關沒開會寫成什麼先講
     private func stayFooter(_ stayStop: Bool) -> String {
         if !stayStop || withStay { return privacy }
         return "這趟的飯店、民宿會寫成「\(STAY_WORD)」。" + privacy
+    }
+
+    /// 這趟有沒有寫過備註。沒有就不畫開關
+    private func hasMemo(_ trip: Trip) -> Bool {
+        return allItems(trip).contains { (x: Found) -> Bool in !(x.it.memo ?? "").isEmpty }
     }
 
     var body: some View {
@@ -42,10 +49,18 @@ struct ShareTripSheet: View {
                 }
                 // 沒填住宿、也沒有把住處排成一站，就沒有東西可以放，開關不畫
                 let stayStop: Bool = tripHasStayStop(trip)
-                if shareStay(trip) != nil || stayStop {
+                let stay: Bool = shareHasStay(trip) || stayStop
+                let memo: Bool = hasMemo(trip)
+                if stay || memo {
                     DomySection(footer: stayFooter(stayStop)) {
-                        ToggleRow("放上住的地方", isOn: $withStay, disabled: busy)
-                            .accessibilityIdentifier("share-stay")
+                        if stay {
+                            ToggleRow("放上住的地方", isOn: $withStay, disabled: busy)
+                                .accessibilityIdentifier("share-stay")
+                        }
+                        if memo {
+                            ToggleRow("放上我的備註", isOn: $withMemo, disabled: busy)
+                                .accessibilityIdentifier("share-memo")
+                        }
                     }
                 } else {
                     DomyText(privacy, .footnote, tone: .secondary)
@@ -61,7 +76,8 @@ struct ShareTripSheet: View {
     }
 
     private func plan(_ trip: Trip) -> SharePlan {
-        return sharePlan(trip, store.s.settings, made: todayISO(), withStay: withStay, checks: store.s.checks)
+        return sharePlan(
+            trip, store.s.settings, made: todayISO(), withStay: withStay, withMemo: withMemo, checks: store.s.checks)
     }
 
     private func sendFile(_ trip: Trip) {

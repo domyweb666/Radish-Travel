@@ -217,8 +217,8 @@ let CHECKLIST_ANY: [CheckItem] = [
 /// 這趟的檢查表。首爾用資料包那份，其他城市照國家換過（LocalFacts.swift）；
 /// 自己開車、帶小孩、自己加的幾條接在後面，每個城市都一樣
 func checklistOf(_ t: Trip) -> [CheckItem] {
-    let base: [CheckItem] = t.hasPack ? CHECKLIST : localChecklist(t.cityNow.cc)
-    return base + tripExtraChecks(t)
+    let base: [CheckItem] = t.hasPack ? homeChecks(CHECKLIST) : localChecklist(t.cityNow.cc)
+    return base + baliChecks(t) + tripExtraChecks(t)
 }
 
 /// 這趟記花費能選哪幾種錢。別的城市還沒有當地的幣別，只能記台幣，不能標成韓元
@@ -377,3 +377,28 @@ func driverAsk(_ c: CityInfo) -> String? {
 }
 
 let DRIVER_ASK_EN: String = "Please take me here"
+
+/// 坐輪椅的多一句：我坐輪椅，車子放得下嗎。語言跟 driverAsk 同一張表，app 翻的，沒有當地人核對過
+func driverWheelchair(_ c: CityInfo) -> String {
+    switch (c.cc ?? "").uppercased() {
+    case "KR": return "휠체어를 사용합니다. 차에 실을 수 있나요?"
+    case "JP": return "車いすを使っています。車に載せられますか？"
+    case "TH": return "ฉันใช้รถเข็นวีลแชร์ ใส่ในรถได้ไหม"
+    case "VN": return "Tôi đi xe lăn. Xe có chở được xe lăn không?"
+    case "FR": return "Je suis en fauteuil roulant. Le fauteuil rentre-t-il dans la voiture ?"
+    case "DE", "AT": return "Ich sitze im Rollstuhl. Passt der Rollstuhl ins Auto?"
+    case "ES": return "Uso silla de ruedas. ¿Cabe la silla en el coche?"
+    case "IT": return "Sono in sedia a rotelle. La sedia entra in macchina?"
+    case "PT": return "Uso cadeira de rodas. A cadeira cabe no carro?"
+    case "NL": return "Ik zit in een rolstoel. Past de rolstoel in de auto?"
+    case "CZ": return "Jsem na vozíku. Vejde se vozík do auta?"
+    case "TR": return "Tekerlekli sandalye kullanıyorum. Arabaya sığar mı?"
+    case "ID": return "Saya memakai kursi roda. Apakah muat di mobil?"
+    case "MY": return "Saya menggunakan kerusi roda. Boleh muat dalam kereta?"
+    case "TW", "HK", "MO": return "我坐輪椅，請問車子放得下輪椅嗎？"
+    case "CN": return "我坐轮椅，请问车子放得下轮椅吗？"
+    default: return DRIVER_WHEELCHAIR_EN
+    }
+}
+
+let DRIVER_WHEELCHAIR_EN: String = "I use a wheelchair. Can it fit in the car?"

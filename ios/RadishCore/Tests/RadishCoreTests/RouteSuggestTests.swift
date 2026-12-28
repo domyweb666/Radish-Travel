@@ -187,7 +187,15 @@ final class RouteSuggestTests: XCTestCase {
         t.staySpot = StaySpot(name: "測試旅館", kr: "서울 어딘가", lat: 37.6512, lng: 127.0771, link: nil)
         let st: Settings = defaultSettings()
         XCTAssertNotEqual(routeMinutes(t, st, 1), routeMinutes(plain, st, 1), "手機上算的要照精準位置")
-        XCTAssertEqual(routePrompt(t, st, 1), routePrompt(plain, st, 1))
+        // 離它選的那一帶很遠：送小數兩位的大概位置，跟真的就在那個大概位置時一字不差
+        var rough: Trip = plain
+        rough.staySpot = StaySpot(name: "別家", kr: "", lat: 37.65, lng: 127.08, link: nil)
+        XCTAssertEqual(routePrompt(t, st, 1), routePrompt(rough, st, 1))
+        // 就在那一帶的：跟沒查到位置時一字不差
+        let area: HotelPt = hotelPt(st, plain)
+        var near: Trip = plain
+        near.staySpot = StaySpot(name: "近的", kr: "", lat: area.lat + 0.003, lng: area.lng, link: nil)
+        XCTAssertEqual(routePrompt(near, st, 1), routePrompt(plain, st, 1))
         // 地鐵哪條線、哪一站也不送：一樣推得出住哪，提示詞裡講的是直線估的
         XCTAssertFalse(routePrompt(t, st, 1).contains("號線"))
         XCTAssertTrue(dayLegs(t, st, 1).contains { (l: Leg?) -> Bool in l?.sub != nil }, "畫面上是照班表的")

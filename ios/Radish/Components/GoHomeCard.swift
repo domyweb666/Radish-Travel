@@ -98,6 +98,37 @@ struct GoHomeCard: View {
     }
 }
 
+/// 今晚住哪還沒填：回住的地方那個位置放這一列，點了去填。more 是這趟別的晚上填過了
+struct StayFillRow: View {
+    let more: Bool
+
+    @Environment(Sheets.self) private var sheets
+
+    private var text: String {
+        return more ? "今晚住哪還沒填，填了晚上回去可以給司機看" : "填住的地方，晚上回去可以給司機看"
+    }
+
+    var body: some View {
+        Button {
+            sheets.open(.settings(part: .stay))
+        } label: {
+            HStack(spacing: T.Space.s3) {
+                DomyText(sentenceGlued(text), .subheadline)
+                    .fillLeading()
+                Chevron()
+            }
+            .padding(.vertical, T.Space.s3)
+            .padding(.horizontal, T.Space.s4)
+            .frame(minHeight: T.Size.touch)
+            .background(C.surface, in: RoundedRectangle(cornerRadius: T.Radius.lg, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel(text)
+        .accessibilityIdentifier("today-stay-fill")
+    }
+}
+
 struct LandingCard: View {
     let trip: Trip
     let hint: LandingHint

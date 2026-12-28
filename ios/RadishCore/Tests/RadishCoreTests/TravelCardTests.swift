@@ -103,7 +103,7 @@ final class TravelCardTests: XCTestCase {
             var st: Settings = defaultSettings()
             var p: TravelPicks = full(.family)
             p.food = food
-            p.tags = Set<TravelTag>(TravelTag.allCases)
+            p.tags = Set<TravelTag>(TravelTag.allCases).subtracting([.pregnant])  // 懷孕只算下一趟，不進平常的我
             p.said = "不要住太貴"
             applyTravelPicks(p, to: &st)
             XCTAssertEqual(travelPicks(from: st, kind: .family), p)

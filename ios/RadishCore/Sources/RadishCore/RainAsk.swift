@@ -194,8 +194,7 @@ func rainAskLine(_ p: RainAskPick) -> String {
 
 /// 換上的有吃的、他又填過過敏：app 自己提醒，不靠 AI 的回話。沒有就是 nil
 func rainAskAllergy(_ picks: [RainAskPick], _ d: AppState) -> String? {
-    let allergy: [String] = tripOwnSettings(d).allergy
     let eats: Bool = picks.contains { (p: RainAskPick) -> Bool in p.idea.place.c == Cat.eat.rawValue }
-    if allergy.isEmpty || !eats { return nil }
-    return "你對\(allergy.joined(separator: "、"))過敏，這裡面有吃的地方，點餐前先跟店家確認。"
+    guard eats, let who = eatWarnText(d.trip, tripOwnSettings(d)) else { return nil }
+    return "\(who)。這裡面有吃的地方，點餐前先跟店家確認。"
 }

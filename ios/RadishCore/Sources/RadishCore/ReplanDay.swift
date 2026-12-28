@@ -226,9 +226,19 @@ private let REPLAN_DAY_TRIES: Int = 8
 /// 使用者自己挑進來、但沒有標 mine 的站，「為什麼排這一站」是這幾句（Plan.swift 的 addKnown、addNearby，CardDeal.swift 的選牌）
 private let REPLAN_OWN_WHY: Set<String> = ["你自己加進來的", "你從「附近還有什麼」排進來的", CARD_WHY]
 
+/// 使用者自己在這一站寫過東西：幾點到、備註、標了要先訂、訂的時間、那一句、照片。
+/// 重排換掉的話這些會跟著不見，所以哪個城市、誰加的都不動（2026-12-29，驗收 N1）
+func stopWritten(_ it: Stop) -> Bool {
+    // markNeed 會連 b 一起記；AI 說要先訂的只有 mustBook，還是可以換掉
+    if it.mustBook == true && it.b == true { return true }
+    if !(it.photos ?? []).isEmpty { return true }
+    let words: [String?] = [it.clock, it.memo, it.bookAt, it.say]
+    return words.contains { (w: String?) -> Bool in !(w ?? "").isEmpty }
+}
+
 /// 重排時不動的站：鎖住的、標訂好的、自己加的、拔起來的。重排這一天、整趟重排（tripHeld）、下雨換室內都看這個。
 /// 自己加的包括「換一個」換上的（swaps，下雨換室內按了換上的也算）、從下次再來排回來的（back）。checks 是 AppState.checks。
-/// 加過照片、寫過那一句的也不動：換掉的話那些就跟著不見了。
+/// 自己寫過東西的也不動（stopWritten），每個城市一樣。
 /// 沒有資料的城市每一站都是自己加的，自己加的照樣可以換位置，不然重排什麼都不會動；
 /// 名字寫了時刻的（晴空塔 10:00）是約好的，不動
 func dayHeld(_ t: Trip, _ day: Int, _ checks: [String: Bool]) -> Set<String> {
@@ -238,9 +248,8 @@ func dayHeld(_ t: Trip, _ day: Int, _ checks: [String: Bool]) -> Set<String> {
         let booked: Bool = checks[bookKey(it.id)] == true
         let added: Bool = it.mine == true || it.link != nil || REPLAN_OWN_WHY.contains(it.why)
         let own: Bool = t.hasPack && (added || it.swaps > 0 || it.back == true)
-        let timed: Bool = !t.hasPack && (it.clock != nil || nameHasClock(it.n))
-        let left: Bool = !(it.photos ?? []).isEmpty || !(it.say ?? "").isEmpty
-        if stopLocked(it) || booked || own || timed || left || it.status == .pulled { out.insert(it.id) }
+        let timed: Bool = !t.hasPack && nameHasClock(it.n)
+        if stopLocked(it) || booked || own || timed || stopWritten(it) || it.status == .pulled { out.insert(it.id) }
     }
     return out
 }
@@ -253,7 +262,7 @@ func dayHeldAI(_ t: Trip, _ day: Int, _ checks: [String: Bool]) -> Set<String> {
     for x in dayStops(t, day) {
         let it: Stop = x.it
         let added: Bool = it.mine == true || it.link != nil || REPLAN_OWN_WHY.contains(it.why)
-        if added || it.swaps > 0 || it.back == true || it.clock != nil || nameHasClock(it.n) { out.insert(it.id) }
+        if added || it.swaps > 0 || it.back == true || nameHasClock(it.n) { out.insert(it.id) }
     }
     return out
 }
@@ -504,18 +513,37 @@ func replanGone(_ before: AppState, _ after: AppState) -> [Found] {
     for s in after.seeds where !hadSeeds.contains(s.id) {
         if let it = s.stop { kept.insert(it.id) }
     }
-    let names: Set<String> = Set<String>(allItems(next).map { (x: Found) -> String in x.it.n })
-    return allItems(old).filter { (x: Found) -> Bool in
-        return !kept.contains(x.it.id) && !names.contains(x.it.n)
+    // 同名的一站只抵一站：同一個地方可以排兩次（下午排隊、晚上看演唱會）
+    let had: Set<String> = usedIds(old)
+    var names: [String: Int] = [:]
+    for x in allItems(next) where !had.contains(x.it.id) { names[x.it.n, default: 0] += 1 }
+    var out: [Found] = []
+    for x in allItems(old) where !kept.contains(x.it.id) {
+        if let n = names[x.it.n], n > 0 {
+            names[x.it.n] = n - 1
+        } else {
+            out.append(x)
+        }
     }
+    return out
 }
 
 /// 重排之後這趟多出來的站，照行程順序。跟 replanGone 對著算：本來就有同名地方的不算換上，
 /// 所以（原本的站數 − 拿掉 − 收進下次再來 ＋ 換上）就是新的站數
 func replanAdded(_ before: AppState, _ after: AppState) -> [Found] {
     guard let old = before.trip, let next = after.trip else { return [] }
-    let names: Set<String> = Set<String>(allItems(old).map { (x: Found) -> String in x.it.n })
-    return replanFresh(old, next).filter { (x: Found) -> Bool in !names.contains(x.it.n) }
+    let still: Set<String> = usedIds(next)
+    var names: [String: Int] = [:]
+    for x in allItems(old) where !still.contains(x.it.id) { names[x.it.n, default: 0] += 1 }
+    var out: [Found] = []
+    for x in replanFresh(old, next) {
+        if let n = names[x.it.n], n > 0 {
+            names[x.it.n] = n - 1
+        } else {
+            out.append(x)
+        }
+    }
+    return out
 }
 
 /// 「拿掉 11 站、換上 12 站」。整趟重排確認那張的標題和換完的提示條共用；是 0 的那一半不寫

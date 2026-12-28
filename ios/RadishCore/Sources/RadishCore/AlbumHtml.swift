@@ -5,7 +5,7 @@
 //
 // 地圖有兩層：一定會有的是自己畫的路線圖（不用網路）；
 // 朋友那邊有網路、而且地圖圖磚載得到時，會換成可以縮放的真地圖（Leaflet＋OpenStreetMap）。
-// 照 mobile/album/albumHtml.ts 搬，樣板的字一字不改。
+// 照 mobile/album/albumHtml.ts 搬，樣板的字一字不改。時間和備註是 2026-12-29 加的。
 import Foundation
 
 struct AlbumStop: Hashable, Sendable {
@@ -20,6 +20,10 @@ struct AlbumStop: Hashable, Sendable {
     var lng: Double? = nil
     /// 照片，已經轉成 data: 網址
     var photos: [String]
+    /// 自己寫的時間，已經排好版的字（visitedWhen）
+    var when: String? = nil
+    /// 自己寫的備註。使用者打開「放上我的備註」才有
+    var memo: String? = nil
 }
 
 struct Album: Hashable, Sendable {
@@ -204,10 +208,19 @@ func albumHtml(_ a: Album) -> String {
             say = #"<p class="say">"# + albumEsc(v) + "</p>"
         }
 
+        var when: String = ""
+        if let v = s.when, !v.isEmpty {
+            when = #"<p class="when">"# + albumEsc(v) + "</p>"
+        }
+        var memo: String = ""
+        if let v = s.memo, !v.isEmpty {
+            memo = #"<p class="memo">備註："# + albumEsc(v) + "</p>"
+        }
+
         var card: String = head
         card += #"<article id="s\#(i)" data-i="\#(i)"><div class="num">\#(i + 1)</div>"#
         card += #"<div class="body"><h3>"# + albumEsc(s.n) + "</h3>"
-        card += kr + say + pics + "</div></article>"
+        card += kr + when + say + memo + pics + "</div></article>"
         cardList.append(card)
     }
     let cards: String = cardList.joined(separator: "\n")
@@ -285,6 +298,8 @@ article.on{border-color:var(--accent)}
 .body{flex:1;min-width:0}
 h3{font-size:19px;margin:1px 0 0;font-weight:700}
 .kr{margin:0;color:var(--muted);font-size:14px}
+.when,.memo{margin:4px 0 0;color:var(--muted);font-size:14px}
+.memo{white-space:pre-line}
 .say{margin:10px 0 0;font-size:16px;padding-left:12px;border-left:3px solid var(--soft)}
 .pics{display:grid;gap:6px;margin-top:12px}
 .pics.n1{grid-template-columns:1fr}.pics.n2{grid-template-columns:1fr 1fr}.pics.n3{grid-template-columns:1fr 1fr 1fr}

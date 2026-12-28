@@ -439,11 +439,12 @@ func parseBookAt(_ text: String) -> String? {
     return bookClock(minutes)
 }
 
-/// 訂好的站自己記的時間，「18:30」。沒標訂好（stopBooked）、沒記、存的字不對都是 nil。
+/// 訂好的站的時間，「18:30」：有填訂的時間就是它，沒填就用「我的時間」（Stop.clock）。沒標訂好（stopBooked）、兩個都沒寫、存的字不對都是 nil。
 /// 只拿來顯示：不拿去排順序，也不算趕不趕得上
 func bookedAt(_ it: Stop, _ checks: [String: Bool]) -> String? {
-    guard stopBooked(it, checks), let at = it.bookAt, let minutes = bookMinutes(at) else { return nil }
-    return bookClock(minutes)
+    if !stopBooked(it, checks) { return nil }
+    if let at = it.bookAt, let minutes = bookMinutes(at) { return bookClock(minutes) }
+    return clockShown(it)
 }
 
 /// 凌晨幾點以前的時間，排在晚上的算隔天凌晨
@@ -579,9 +580,9 @@ func newLines(_ before: [String], _ after: [String]) -> [String] {
 }
 
 /// 這次改動才出現的：太滿、休館。沒有改到東西就是空的
-func newWarnings(_ before: Trip, _ after: Trip, closed: ClosedCheck = closedByFacts) -> [String] {
-    let old: [String] = warnings(before, closed: closed)
-    let now: [String] = warnings(after, closed: closed)
+func newWarnings(_ before: Trip, _ after: Trip, _ base: Settings? = nil, closed: ClosedCheck = closedByFacts) -> [String] {
+    let old: [String] = warnings(before, base, closed: closed)
+    let now: [String] = warnings(after, base, closed: closed)
     return newLines(old, now)
 }
 
@@ -672,7 +673,7 @@ func checkLeft(
     let list: [CheckItem] = list ?? checklistOf(trip)
     var todo: Int = 0
     var pack: Int = 0
-    for r in list where checks[r.id] != true && !checkInfoOnly(r.id, trip.start, c) {
+    for r in list where checks[r.id] != true && r.opt != true && !checkInfoOnly(r.id, trip.start, c) {
         switch r.group {
         case .todo: todo += 1
         case .pack: pack += 1

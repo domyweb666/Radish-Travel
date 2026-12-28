@@ -410,7 +410,7 @@ struct TripScreen: View {
                 TripDayHead(trip: trip, day: d, today: today)
             }
             FestivalLine(day: d)
-            if let full = dayFullLine(seen, d, store.phase) {
+            if let full = dayFullLine(seen, d, store.phase, store.s.settings) {
                 DomyText(full, .subheadline, tone: .secondary)
                     .accessibilityIdentifier("day-full-\(d)")
             }

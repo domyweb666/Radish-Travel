@@ -355,6 +355,7 @@ extension AppStore {
         guard let next = made, same == old else {
             wholeStage = .failed(why, note: note)
             Haptic.notify(.error)
+            sayAloud(wholeFailTitle(why) + "。" + wholeFailNote(why))
             return
         }
         // 這一次有結果了，代號不用再記

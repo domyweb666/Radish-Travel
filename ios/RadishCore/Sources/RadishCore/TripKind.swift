@@ -85,6 +85,7 @@ private func putEats(_ st: inout Settings, _ allergy: [String], _ avoid: [String
 func sharingEats(_ st: Settings, _ from: Settings) -> Settings {
     var out: Settings = st
     putEats(&out, from.allergy, from.avoid, eatsTold(from))
+    out.vegEggs = from.vegEggs
     return out
 }
 

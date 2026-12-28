@@ -1,7 +1,10 @@
 // 傳給旅伴的行程檔、給長輩看的大字列印版（更多 → 傳給旅伴看，Radish/Sheets/ShareTripSheet.swift）。
 // 兩段：sharePlan 先從這趟挑出要放的欄位（白名單），sharePlanHtml、bigPrintHtml、sharePlanText 只吃挑好的那一份，
 // 之後 Trip、Stop 多了欄位也不會自己跑進檔案裡。純函式，不碰檔案。
-// 訂好的站，使用者自己記的時間會放（多米 2026-12-24 定），三種都寫明是傳的人自己記的。
+// 訂好的站，使用者自己記的時間會放（多米 2026-12-24 定），三種都寫明是傳的人自己記的。自己寫的幾點到也會放。
+// 自己寫的備註預設不放，要打開「放上我的備註」（2026-12-29，客群模擬第二輪：備註裡寫了誰懷孕、付了多少訂金）。
+// AI 寫的須知會放，標明是 AI 寫的；過敏那一欄、「這趟要先知道的事」都不放。
+// 中途換過住處的，每一天印那天晚上住的那一間。
 // 住的地方預設不放：不寫名字、地址，也不寫從那裡出發、回去要多久（好幾天的距離湊起來推得出住哪）。
 // 網頁是一個檔，不載任何外部的東西，沒網路也打得開。它有自己的樣式，不受「不准寫死數值」檢查。
 import Foundation
@@ -13,6 +16,13 @@ struct ShareStay: Hashable, Sendable {
     var kr: String
     var lat: Double?
     var lng: Double?
+}
+
+/// 從哪一晚到哪一晚住哪一間。stay 是 nil 就是還沒決定
+struct ShareNights: Hashable, Sendable {
+    var from: Int
+    var to: Int
+    var stay: ShareStay?
 }
 
 /// 一站要放的字
@@ -38,9 +48,12 @@ struct ShareStop: Hashable, Sendable {
     var official: Bool?
     var lat: Double?
     var lng: Double?
-    /// 自己寫的幾點到、備註。沒寫是 nil
+    /// 自己寫的幾點到。沒寫是 nil
     var clock: String? = nil
+    /// 自己寫的備註。沒寫、沒打開「放上我的備註」是 nil
     var memo: String? = nil
+    /// AI 寫的那句須知，沒核對過。不是 AI 寫的不放
+    var aiTip: String? = nil
 }
 
 /// 上午、下午、晚上其中一段
@@ -60,18 +73,24 @@ struct ShareDay: Hashable, Sendable {
     var parts: [SharePart]
     /// 最後一站怎麼回住的地方。沒放住的地方是 nil
     var back: String?
+    /// 這天晚上住的那一間（最後一天是前一晚那間）。沒放住的地方、還沒決定是 nil
+    var stay: ShareStay? = nil
 }
 
 struct SharePlan: Hashable, Sendable {
     var title: String
     /// 哪一天存的，YYYY-MM-DD
     var made: String
-    var stay: ShareStay?
+    /// 每一段住哪裡，照晚數排。沒放住的地方是空的
+    var stays: [ShareNights]
     var days: [ShareDay]
     /// 城市的名字，文字版第一行用
     var city: String = SEOUL_CITY.name
     /// 有沒有整理好的資料。沒有的城市，當地文字不標成韓文、時間不說照班表
     var pack: Bool = true
+
+    /// 中途換過住處：每一間都要寫是哪幾晚
+    var moves: Bool { return stays.count > 1 }
 }
 
 /* ---------- 挑欄位 ---------- */
@@ -92,6 +111,40 @@ func shareStay(_ t: Trip) -> ShareStay? {
     return ShareStay(name: name, kr: spot.kr, lat: spot.lat, lng: spot.lng)
 }
 
+/// 有沒有填過任何一晚住哪裡，第二間以後的也算
+func shareHasStay(_ t: Trip) -> Bool {
+    if shareStay(t) != nil { return true }
+    return shareNights(t).contains { (x: ShareNights) -> Bool in x.stay != nil }
+}
+
+/// 每一段住哪裡：連著幾晚同一間的合成一段。一間都沒填是空的
+func shareNights(_ t: Trip) -> [ShareNights] {
+    var out: [ShareNights] = []
+    let last: Int = max(1, t.days - 1)
+    for night in 1...last {
+        let stay: ShareStay? = homePlace(t, night, .end)
+        if let i = out.indices.last, out[i].stay == stay {
+            out[i].to = night
+        } else {
+            out.append(ShareNights(from: night, to: night, stay: stay))
+        }
+    }
+    let any: Bool = out.contains { (x: ShareNights) -> Bool in x.stay != nil }
+    return any ? out : []
+}
+
+/// 「第 1 晚到第 2 晚」
+func shareNightWord(_ x: ShareNights) -> String {
+    return x.from == x.to ? "第 \(x.from) 晚" : "第 \(x.from) 晚到第 \(x.to) 晚"
+}
+
+/// 這一站上 AI 寫的那句須知。資料包自己的須知、使用者自己打的都不算
+func shareAiTip(_ it: Stop) -> String? {
+    let said: String = (it.ai == true ? it.tip : it.aiTip) ?? ""
+    let text: String = said.trimmingCharacters(in: .whitespacesAndNewlines)
+    return text.isEmpty ? nil : text
+}
+
 /// 這一站那天、那個時段不開的原因。跟 closedNotes 同一套規則
 private func shareShut(_ t: Trip, _ x: Found) -> String? {
     if x.it.status == .pulled { return nil }
@@ -102,22 +155,27 @@ private func shareShut(_ t: Trip, _ x: Found) -> String? {
 }
 
 private func shareDay(
-    _ t: Trip, _ st: Settings, _ day: Int, _ withStay: Bool, _ checks: [String: Bool]
+    _ t: Trip, _ st: Settings, _ day: Int, _ withStay: Bool, _ withMemo: Bool,
+    _ checks: [String: Bool]
 ) -> ShareDay {
     let date: String = t.start.isEmpty ? "" : fmtDay(addDays(t.start, day - 1))
     let slots: [Slot] = t.slots.filter { (s: Slot) -> Bool in s.day == day }
     let open: [Slot] = slots.filter { (s: Slot) -> Bool in s.off != true }
     let found: [Found] = dayStops(t, day)
+    // 今天晚上住哪；最後一天不住了，是前一晚那間
+    let tonight: ShareStay? = withStay ? homePlace(t, day, .end) : nil
     if !slots.isEmpty && open.isEmpty {
-        return ShareDay(day: day, date: date, note: "這天都在路上", parts: [], back: nil)
+        return ShareDay(day: day, date: date, note: "這天都在路上", parts: [], back: nil, stay: tonight)
     }
     if found.isEmpty && open.count == slots.count {
         let rests: Int = slots.filter { (s: Slot) -> Bool in s.rest }.count
         if t.hasPack || rests == slots.count {
-            return ShareDay(day: day, date: date, note: "留白", parts: [], back: nil)
+            return ShareDay(day: day, date: date, note: "留白", parts: [], back: nil, stay: tonight)
         }
         // 沒有資料的城市從空白開始：沒設留白的是空著。有的設了、有的沒設就一段一段寫
-        if rests == 0 { return ShareDay(day: day, date: date, note: "空著", parts: [], back: nil) }
+        if rests == 0 {
+            return ShareDay(day: day, date: date, note: "空著", parts: [], back: nil, stay: tonight)
+        }
     }
 
     // 跟這趟的清單同一份：AI 估的還算數就寫它的，不然照手機算的
@@ -148,12 +206,14 @@ private func shareDay(
             continue
         }
         let book: Bool = x.it.status != .pulled && needsBook(x.it)
+        // 有填訂的時間就只寫那一個；沒填的寫「我的時間」，不講成是訂的
+        let at: String? = book && x.it.bookAt != nil ? bookedAt(x.it, checks) : nil
         made.append(
             ShareStop(
                 num: i + 1, name: x.it.n, kr: x.it.kr, addr: factOf(x.it.id)?.addr, way: way,
-                book: book, bookAt: book ? bookedAt(x.it, checks) : nil, shut: shareShut(t, x), ai: aiTag(x.it),
+                book: book, bookAt: at, shut: shareShut(t, x), ai: aiTag(x.it),
                 official: factOf(x.it.id)?.status == FactStatus.official, lat: x.it.lat, lng: x.it.lng,
-                clock: x.it.clock, memo: x.it.memo))
+                clock: at == nil ? x.it.clock : nil, memo: withMemo ? x.it.memo : nil, aiTip: shareAiTip(x.it)))
     }
 
     // dayStops 照 slots 的順序排，這裡也照同一個順序一段一段拿
@@ -176,21 +236,21 @@ private func shareDay(
     if withStay && !found.isEmpty {
         back = "回住的地方・" + legText(legs.last?.leg)
     }
-    return ShareDay(day: day, date: date, note: nil, parts: parts, back: back)
+    return ShareDay(day: day, date: date, note: nil, parts: parts, back: back, stay: tonight)
 }
 
 /// 從這趟挑出要放進檔案的欄位。沒列在 Share… 這幾個型別裡的都不會出去。
-/// checks 是這趟的勾，看哪幾站標了訂好了；沒給就一個訂的時間都不放
+/// checks 是這趟的勾，看哪幾站標了訂好了；沒給就一個訂的時間都不放。withMemo 是「放上我的備註」，沒打開就不放
 func sharePlan(
-    _ t: Trip, _ st: Settings, made: String, withStay: Bool, checks: [String: Bool] = [:]
+    _ t: Trip, _ st: Settings, made: String, withStay: Bool, withMemo: Bool = false, checks: [String: Bool] = [:]
 ) -> SharePlan {
     var days: [ShareDay] = []
     for d in stride(from: 1, through: t.days, by: 1) {
-        days.append(shareDay(t, st, d, withStay, checks))
+        days.append(shareDay(t, st, d, withStay, withMemo, checks))
     }
     return SharePlan(
-        title: tripTitle(t), made: made, stay: withStay ? shareStay(t) : nil, days: days, city: t.cityNow.name,
-        pack: t.hasPack)
+        title: tripTitle(t), made: made, stays: withStay ? shareNights(t) : [], days: days,
+        city: t.cityNow.name, pack: t.hasPack)
 }
 
 /* ---------- 共用的小東西 ---------- */
@@ -242,10 +302,19 @@ private func shareClockLine(_ clock: String) -> String {
     return "預計 " + clock + " 到"
 }
 
+/// AI 寫的須知。沒核對過，照實標
+private func shareTipLine(_ tip: String) -> String {
+    return "AI 寫的，沒核對：" + tip
+}
+
+/// 還沒決定住哪的那幾晚
+private let SHARE_STAY_OPEN: String = "還沒決定"
+
 /* ---------- 整趟：一個網頁檔 ---------- */
 
 /// 那一天的路線圖。有位置的站不到兩個就不畫
-private func shareMap(_ d: ShareDay, _ stay: ShareStay?) -> String {
+private func shareMap(_ d: ShareDay, moves: Bool) -> String {
+    let stay: ShareStay? = d.stay
     let stops: [ShareStop] = d.parts.flatMap { (x: SharePart) -> [ShareStop] in x.stops }
     var pins: [AlbumStop] = stops.map { (s: ShareStop) -> AlbumStop in
         AlbumStop(n: s.name, lat: s.lat, lng: s.lng, photos: [])
@@ -258,7 +327,7 @@ private func shareMap(_ d: ShareDay, _ stay: ShareStay?) -> String {
     if home {
         // 住的地方接在最後，圖上寫「住」
         pins.append(AlbumStop(n: "", lat: stay?.lat, lng: stay?.lng, photos: []))
-        note += "「住」是住的地方。"
+        note += moves ? "「住」是這天晚上住的地方。" : "「住」是住的地方。"
     }
     var svg: String = sketchSvg(pins)
     svg = svg.replacingOccurrences(of: "這趟走過的路線", with: "第 \(d.day) 天的路線示意圖")
@@ -279,21 +348,32 @@ private func shareCard(_ s: ShareStop) -> String {
     if let clock = s.clock { out += shareP("booked", shareClockLine(clock)) }
     if let at = s.bookAt { out += shareP("booked", shareBookLine(at)) }
     if let memo = s.memo { out += shareP("booked", "備註：" + memo) }
+    if let tip = s.aiTip { out += shareP("aitip", shareTipLine(tip)) }
     if let shut = s.shut { out += shareP("shut", shut) }
     return out + "</div></article>"
 }
 
-private func shareDayHtml(_ d: ShareDay, _ stay: ShareStay?) -> String {
+/// 換過住處的，每一天下面寫那天晚上住哪
+private func shareTonight(_ d: ShareDay, last: Bool) -> String {
+    let lead: String = last ? "前一晚住：" : "今晚住："
+    guard let stay = d.stay else { return shareP("tonight", lead + SHARE_STAY_OPEN) }
+    var out: String = shareP("tonight", lead + stay.name)
+    if !stay.kr.isEmpty { out += "<p class=\"kr home\" lang=\"ko\">" + shareEsc(stay.kr) + "</p>" }
+    return out
+}
+
+private func shareDayHtml(_ d: ShareDay, moves: Bool, last: Bool) -> String {
     var out: String = "<section id=\"d\(d.day)\"><h2>第 \(d.day) 天<span>" + shareEsc(d.date) + "</span></h2>"
-    if let note = d.note { return out + shareP("blank", note) + "</section>" }
-    out += shareMap(d, stay)
+    let tonight: String = moves ? shareTonight(d, last: last) : ""
+    if let note = d.note { return out + shareP("blank", note) + tonight + "</section>" }
+    out += shareMap(d, moves: moves)
     for x in d.parts {
         out += "<h3>" + shareEsc(x.name) + "</h3>"
         if let note = x.note { out += shareP("blank", note) }
         for s in x.stops { out += shareCard(s) }
     }
     if let back = d.back { out += shareP("way", back) }
-    return out + "</section>"
+    return out + tonight + "</section>"
 }
 
 private let SHARE_CSS: String = """
@@ -331,6 +411,9 @@ private let SHARE_CSS: String = """
     .tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}
     .tag{background:var(--soft);border-radius:10px;padding:2px 10px;font-size:14px}
     .booked{margin:6px 0 0;font-size:16px}
+    .aitip{color:var(--muted);margin:6px 0 0;font-size:15px}
+    .tonight{margin:12px 4px 0;font-weight:700}
+    .kr.home{margin:0 4px}
     .shut{color:var(--red);margin:6px 0 0;font-size:16px}
     .blank{color:var(--muted);margin:0 4px}
     footer{margin:40px 4px 0;color:var(--muted);font-size:14px}
@@ -353,9 +436,11 @@ func sharePlanHtml(_ p: SharePlan) -> String {
     let dates: String = shareDates(p)
     if !dates.isEmpty { out += shareP("dates", dates) }
     out += shareP("muted", shareMadeLine(p)) + "</header>\n"
-    if let stay = p.stay {
-        out += "<div class=\"stay\"><span class=\"muted\">住的地方</span><b>" + shareEsc(stay.name) + "</b>"
-        if !stay.kr.isEmpty { out += "<p class=\"kr\" lang=\"ko\">" + shareEsc(stay.kr) + "</p>" }
+    for x in p.stays {
+        let head: String = p.moves ? "住的地方，" + shareNightWord(x) : "住的地方"
+        out += "<div class=\"stay\"><span class=\"muted\">" + head + "</span><b>"
+        out += shareEsc(x.stay?.name ?? SHARE_STAY_OPEN) + "</b>"
+        if let kr = x.stay?.kr, !kr.isEmpty { out += "<p class=\"kr\" lang=\"ko\">" + shareEsc(kr) + "</p>" }
         out += "</div>\n"
     }
     if p.days.count > 1 {
@@ -363,7 +448,7 @@ func sharePlanHtml(_ p: SharePlan) -> String {
         for d in p.days { out += "<a href=\"#d\(d.day)\">第 \(d.day) 天</a>" }
         out += "</nav>\n"
     }
-    for d in p.days { out += shareDayHtml(d, p.stay) + "\n" }
+    for d in p.days { out += shareDayHtml(d, moves: p.moves, last: d.day == p.days.count) + "\n" }
     out += "<footer>"
     if stops.contains(where: { (s: ShareStop) -> Bool in s.way.contains("（估）") }) {
         let how: String = p.pack ? "地鐵照班表算，其他照直線距離估" : "照直線距離估"
@@ -433,8 +518,11 @@ private func shareTextTail(_ p: SharePlan) -> String {
 /// 貼在聊天裡的純文字版。第一行和一個時段一行的寫法不能改，貼上行程（PasteTrip.swift）靠它認出是自己傳的
 func sharePlanText(_ p: SharePlan) -> String {
     var out: String = "\(p.city) \(p.days.count) 天　" + shareDates(p) + "\n"
-    if let stay = p.stay {
-        out += "住宿：" + stay.name + (stay.kr.isEmpty ? "" : "　" + stay.kr) + "\n"
+    for x in p.stays {
+        // 每一行都用「住宿：」開頭，貼回來時整行略過
+        let kr: String = x.stay?.kr ?? ""
+        out += "住宿：" + (p.moves ? shareNightWord(x) + "　" : "") + (x.stay?.name ?? SHARE_STAY_OPEN)
+        out += (kr.isEmpty ? "" : "　" + kr) + "\n"
     }
     out += "\n"
     for d in p.days {
@@ -477,12 +565,13 @@ private func shareBigStop(_ s: ShareStop) -> String {
     if let clock = s.clock { out += shareP("clock", shareClockLine(clock)) }
     if let at = s.bookAt { out += shareP("booked", shareBookLine(at)) }
     if let memo = s.memo { out += shareP("memo", "備註：" + memo) }
+    if let tip = s.aiTip { out += shareP("small", shareTipLine(tip)) }
     if let shut = s.shut { out += shareP("shut", shut) }
     if let ai = s.ai { out += shareP("small", ai) }
     return out + "</div>"
 }
 
-/// 一天一份：日期、時段、站名、韓文名和地址、自己記的時間和備註。不放路線圖、怎麼去、要先訂
+/// 一天一份：日期、時段、站名、韓文名和地址、自己記的時間和備註、AI 寫的須知、那天晚上住哪。不放路線圖、怎麼去、要先訂
 func bigPrintHtml(_ p: SharePlan) -> [String] {
     return p.days.map { (d: ShareDay) -> String in
         var out: String = "<!DOCTYPE html>\n<html lang=\"zh-Hant\">\n<head>\n<meta charset=\"utf-8\">\n<style>\n"
@@ -495,9 +584,10 @@ func bigPrintHtml(_ p: SharePlan) -> [String] {
             if let note = x.note { out += shareP("blank", note) }
             for s in x.stops { out += shareBigStop(s) + "\n" }
         }
-        if let stay = p.stay {
-            out += "<div class=\"stop\"><h2>住的地方</h2>" + shareP("name", stay.name)
-            if !stay.kr.isEmpty { out += shareP("kr", stay.kr) }
+        if !p.stays.isEmpty {
+            let head: String = p.moves ? (d.day == p.days.count ? "前一晚住的地方" : "今晚住的地方") : "住的地方"
+            out += "<div class=\"stop\"><h2>" + head + "</h2>" + shareP("name", d.stay?.name ?? SHARE_STAY_OPEN)
+            if let kr = d.stay?.kr, !kr.isEmpty { out += shareP("kr", kr) }
             out += "</div>\n"
         }
         out += shareP("small", shareMadeLine(p))

@@ -18,6 +18,7 @@ let OP_LEVELS: [String: OpLevel] = [
     "add": .direct,
     "replace": .direct,
     "rest": .direct,
+    "order": .direct,
     "setTweak": .confirm,
 ]
 
@@ -66,6 +67,14 @@ func opTouchesMine(_ t: Trip, _ o: [String: Any]) -> Bool {
             for p in PARTS where permitSlotMine(t, day, p) { return true }
         }
         return false
+    }
+    if op == "order" {
+        guard let day = permitDay(o["day"]), let w = o["part"] as? String, let part = Part(rawValue: w) else {
+            return false
+        }
+        // 位置真的會變的站才算動到
+        let moved: [Stop] = orderPartMoves(t, day, part, opIds(o["ids"]))
+        return moved.contains { (it: Stop) -> Bool in it.mine == true }
     }
     return false
 }
@@ -154,6 +163,8 @@ func opLine(_ t: Trip, _ o: [String: Any]) -> String {
         let a: String = permitDay(o["a"]).map { (n: Int) -> String in "\(n)" } ?? "?"
         let b: String = permitDay(o["b"]).map { (n: Int) -> String in "\(n)" } ?? "?"
         return "第 \(a) 天和第 \(b) 天整天對調\(mine)"
+    case "order":
+        return "\(permitWhere(o["day"], o["part"]))換一下先後\(mine)"
     case "setTweak":
         let name: String = tweakOf(o["tweak"]).map { (k: Tweak) -> String in TWEAK_TEXT[need: k].name } ?? "這個調整"
         let on: Bool = permitOn(o["on"])

@@ -348,6 +348,8 @@ final class AppStore {
         var prev = s
         var draft = s
         let message: String? = change(&draft)
+        // 剛從 Apple 地圖查到的站，補上電話和官網（IO/AppleMap.swift）
+        fillContacts(&draft, MapContacts.known)
         // 剛開的一趟補代號；每一趟的句數只多不少
         syncAIUsed(&draft)
         syncEats(&draft)
@@ -1346,7 +1348,7 @@ extension AppStore {
                 d.chat.append(ChatMsg(r: .sys, t: stillText))
             }
             // 太滿、休館只講這一輪才出現的，不要每句都重複
-            let notes: [String] = r.notes + newWarnings(before, trip)
+            let notes: [String] = r.notes + newWarnings(before, trip, d.settings)
             for n in notes {
                 d.chat.append(ChatMsg(r: .sys, t: n))
             }
@@ -1356,6 +1358,22 @@ extension AppStore {
         if fresh, let made = s.trip?.planMark {
             PlannedSeen.marks.insert(made)
         }
+        sayReply(stamp)
+    }
+
+    /// 回答到了念出來：回的那段、改了哪幾站、要按「套用」的，還有後面補的說明。stamp 是那一則的時間
+    private func sayReply(_ stamp: Double) {
+        let found: Int? = s.chat.lastIndex { (m: ChatMsg) -> Bool in m.r == .ai && m.at == stamp }
+        guard let from = found else { return }
+        var bits: [String] = []
+        for m in s.chat[from...] {
+            bits.append(m.t)
+            bits.append(contentsOf: m.changes ?? [])
+            if let ask = m.ask, !ask.isEmpty {
+                bits.append("這幾項要你按「套用」才會改：" + ask.joined(separator: "、"))
+            }
+        }
+        sayAloud(bits.filter { (x: String) -> Bool in !x.isEmpty }.joined(separator: "\n"))
     }
 
     /// 回來的時候已經換到別趟：回的話留在原本那一趟的對話裡，改動不套，現在這趟講一聲
@@ -1397,6 +1415,9 @@ extension AppStore {
             } else if let tripId {
                 leaveFail(&d, tripId, me, msg, code)
             }
+        }
+        if s.trip?.id == tripId, isSaid(s.chat, me, msg) {
+            sayAloud("這句沒有收到回覆，這趟沒有動。")
         }
     }
 

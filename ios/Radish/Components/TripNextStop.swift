@@ -219,7 +219,11 @@ struct TripNextStop: View {
     }
 
     private func pullButton(_ it: Stop, primary: Bool) -> some View {
-        return DomyButton("去過了，收起來", variant: primary ? .primary : .secondary, fullWidth: true, haptic: false) {
+        // 收完一站，這顆會接著變成下一站的：念的時候帶站名，才知道收的是哪一站
+        return DomyButton(
+            "去過了，收起來", variant: primary ? .primary : .secondary, fullWidth: true, haptic: false,
+            label: "\(it.n)，去過了，收起來"
+        ) {
             pull(it)
         }
         .accessibilityIdentifier("next-pull")
@@ -283,6 +287,10 @@ struct TripNextStop: View {
     @ViewBuilder
     private func bookLine(_ it: Stop) -> some View {
         if needsBook(it) && store.s.checks[bookKey(it.id)] != true {
+            if let at = it.clock {
+                DomyText("你寫的時間 \(at)", .subheadline, tone: .strong)
+                    .accessibilityIdentifier("next-clock")
+            }
             HStack(alignment: .center, spacing: T.Space.s2) {
                 DomyText(sentenceGlued(bookText(it)), .subheadline, lines: typeSize.isAccessibilitySize ? nil : 3)
                     .fillLeading()
@@ -536,7 +544,9 @@ struct TripNextStop: View {
         if stopBooked(x.it, store.s.checks) {
             return "\(part)・\(bookedText(trip, x.it, store.s.checks, clock))"
         }
-        return needsBook(x.it) ? "\(part)・要先訂，還沒標訂好" : part
+        // 還沒標訂好、自己寫了幾點到的，時間照寫
+        let when: String = x.it.clock.map { (c: String) -> String in "\(part) \(c)" } ?? part
+        return needsBook(x.it) ? "\(when)・要先訂，還沒標訂好" : when
     }
 
     /* ---------- 記一筆 ---------- */

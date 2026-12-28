@@ -116,7 +116,7 @@ struct TodayScreen: View {
         let steps: [PrepStep] = prepStepsNow(store, trip)
         // 明天就到、入境卡還沒打勾（官網停用的那段時間是講填紙本）
         let card: String? = cardDueLine(trip, store.s.checks, store.today)
-        let left: String = daysToGo <= 1 ? "明天就出發" : "還有 \(daysToGo) 天出發"
+        let left: String = daysLeftText(daysToGo)
         topLine("\(fmtDay(store.today))・\(left)", id: "today-focus")
         // 過了公告期限、要再查的最急（先辦這幾件不列這幾條），跟準備最上層同一張
         PrepLateBanners(trip: trip)
@@ -325,43 +325,41 @@ struct TodayScreen: View {
         let home: ShareStay? = homePlace(trip, day, hour < 5 ? .start : .end)
         let stopsNow: [Found] = dayStops(trip, day)
         let allDone: Bool = !stopsNow.isEmpty && stopsNow.allSatisfy { (x: Found) -> Bool in x.it.status == .pulled }
-        let bigHome: Bool = !last && landing == nil && (allDone || hour >= 18 || hour < 5)
+        // 過了半夜、天還沒亮，人還在外面：先講怎麼回昨晚住的那間，退房和今天的第一站排在後面
+        let late: Bool = stillLastNight(day, hour: hour)
+        let bigHome: Bool = late || (!last && landing == nil && (allDone || hour >= 18 || hour < 5))
         let ready: [ReadyItem] = arrivalReady(trip, store.s.checks, Phase.trip(day: day), hour: hour)
         // 旅途中卡片之間隔 12（規格 TodayTrip），不照外框的 24；跟標題下面那一行隔 16
         VStack(alignment: .leading, spacing: T.Space.s3) {
             if !ready.isEmpty {
                 TodayReadyCard(items: ready)
             }
-            if last {
-                Card(tone: .tint) {
-                    DomyText("今天回家", .title2)
-                    DomyText("記得退房，去機場的時間留寬一點。", .body)
-                    if let bag = homeBagLine(trip, store.s.checks, Phase.trip(day: day)) {
-                        DomyText(bag, .body)
-                            .accessibilityIdentifier("today-home-bag")
-                    }
-                    // 回程和退稅講的是從韓國回來。按鈕跟點進去的標題、準備那一列同名（2026-12-25 多米定）
-                    if trip.hasPack {  // city-ok: 回程和退稅講的是韓國
-                        DomyButton("看回程和退稅", variant: .secondary, fullWidth: true) {
-                            nav.push(.back)
-                        }
-                        .accessibilityIdentifier("today-open-back")
-                    }
-                }
+            if late {
+                homeBlock(home, open: true, landing: landing != nil)
+                tonight(trip, day, at, landing: landing != nil)
             }
             // 第 1 天第一站之前：先講怎麼從機場或車站到住的地方
             if let landing {
                 LandingCard(trip: trip, hint: landing) {
                     night = NightOpen(title: "從機場怎麼過去", lines: landing.lines)
                 }
+                if home == nil {
+                    StayFillRow(more: !(trip.stays ?? []).isEmpty)
+                }
+            }
+            if last {
+                lastDayCard(trip, day)
+                departRow(trip, day, at)
             }
             // 下一站卡、時段已過的站、之後那一列、記一筆和附近還有什麼
             TripNextStop(trip: trip, day: day, at: now)
-            // 今天的站都去完、或到了晚上：回住的地方攤開放在這裡。其他時候收成一列，在下面。上面那張有同樣兩顆就不重複
-            if let home, bigHome {
-                GoHomeCard(place: home, open: true)
+            if !late {
+                // 今天的站都去完、或到了晚上：回住的地方攤開放在這裡。其他時候收成一列，在下面。上面那張有同樣兩顆就不重複
+                if bigHome {
+                    homeBlock(home, open: true, landing: landing != nil)
+                }
+                tonight(trip, day, at, landing: landing != nil)
             }
-            tonight(trip, day, at, landing: landing != nil)
             // 片 11：「今天試試看」那一列（Components/TryCardRow.swift）。白天沒有「今晚」，就直接接在記一筆下面。只有旅途中有
             TryCardRow(trip: trip)
             // 今天的站排成一條小路（Components/TodayPath.swift）。今天沒有站可以畫時它自己不出現。有自己的標題，上面多留一點
@@ -382,8 +380,8 @@ struct TodayScreen: View {
                 }
             }
             remindSection(now)
-            if let home, !bigHome, landing == nil {
-                GoHomeCard(place: home, open: false)
+            if !bigHome && (home != nil || !last) {
+                homeBlock(home, open: false, landing: landing != nil)
             }
             // 片 9：這一顆拿掉，換成釘在分頁列上方的輸入列（TalkBar），字是「今天想改什麼，用講的」
             DomyButton("問 AI 今天的事", variant: .secondary, fullWidth: true) {
@@ -392,6 +390,50 @@ struct TodayScreen: View {
             .accessibilityIdentifier("today-ask")
         }
         .padding(.top, -T.Space.s2)
+    }
+
+    /// 回住的地方。還沒填就放一列去填。上面有從機場過來那張的時候不重複放
+    @ViewBuilder
+    private func homeBlock(_ home: ShareStay?, open: Bool, landing: Bool) -> some View {
+        if !landing {
+            if let home {
+                GoHomeCard(place: home, open: open)
+            } else {
+                StayFillRow(more: !(store.s.trip?.stays ?? []).isEmpty)
+            }
+        }
+    }
+
+    /// 最後一天那張：退房、行李、回程
+    private func lastDayCard(_ trip: Trip, _ day: Int) -> some View {
+        Card(tone: .tint) {
+            DomyText("今天回家", .title2)
+            DomyText("記得退房，去機場的時間留寬一點。", .body)
+            if let bag = homeBagLine(trip, store.s.checks, Phase.trip(day: day)) {
+                DomyText(bag, .body)
+                    .accessibilityIdentifier("today-home-bag")
+            }
+            // 回程和退稅講的是從韓國回來。按鈕跟點進去的標題、準備那一列同名（2026-12-25 多米定）
+            if trip.hasPack {  // city-ok: 回程和退稅講的是韓國
+                DomyButton("看回程和退稅", variant: .secondary, fullWidth: true) {
+                    nav.push(.back)
+                }
+                .accessibilityIdentifier("today-open-back")
+            }
+        }
+    }
+
+    /// 最後一天怎麼去機場，早上就看得到。晚上六點後改由末班那一張講（nightHint）
+    @ViewBuilder
+    private func departRow(_ trip: Trip, _ day: Int, _ at: ChatClock) -> some View {
+        if let hint = departNow(trip, day, at) {
+            hintRow(hint, head: "去機場", title: "怎麼去機場", id: "today-depart")
+        }
+    }
+
+    private func departNow(_ trip: Trip, _ day: Int, _ at: ChatClock) -> NightHint? {
+        _ = store.subwayReady
+        return departHint(trip, store.s.settings, day, hour: at.hour, minute: at.minute)
     }
 
     /// 晚上才有的：明天第一站那張卡，下面一行末班。兩個都沒有就不畫，不多佔一格間距
@@ -426,12 +468,16 @@ struct TodayScreen: View {
 
     /// 「今晚」那一張白卡：末班那幾行，點開看全部
     private func nightRow(_ hint: NightHint) -> some View {
+        return hintRow(hint, head: "今晚", title: "晚上怎麼回去", id: "today-night")
+    }
+
+    private func hintRow(_ hint: NightHint, head: String, title: String, id: String) -> some View {
         return Button {
-            night = NightOpen(lines: hint.lines)
+            night = NightOpen(title: title, lines: hint.lines)
         } label: {
             HStack(alignment: .center, spacing: T.Space.s3) {
                 VStack(alignment: .leading, spacing: T.Space.s1) {
-                    DomyText("今晚", .caption, tone: .secondary)
+                    DomyText(head, .caption, tone: .secondary)
                     ForEach(hint.tops, id: \.self) { (x: String) in
                         DomyText(sentenceGlued(x), .body)
                     }
@@ -446,8 +492,8 @@ struct TodayScreen: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
-        .accessibilityLabel("今晚，\(hint.tops.joined())看全部")
-        .accessibilityIdentifier("today-night")
+        .accessibilityLabel("\(head)，\(hint.tops.joined())看全部")
+        .accessibilityIdentifier(id)
     }
 
     private func tomorrowFirst(_ trip: Trip, _ day: Int) -> Found? {

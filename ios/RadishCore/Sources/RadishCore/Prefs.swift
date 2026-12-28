@@ -7,8 +7,11 @@ private let SAVE_BUDGET: Double = 1000
 
 /// 這趟實際拿來排的偏好：平常的你，加上這趟的臨時調整。不會改到傳進來的那份
 func tripSettings(_ st: Settings, _ tweaks: [Tweak]?) -> Settings {
-    guard let tw = tweaks, !tw.isEmpty else { return st }
-    var out: Settings = st
+    var own: Settings = st
+    // 坐輪椅的一定也避開階梯和坡
+    if own.body.contains(.wheelchair) && !own.body.contains(.stairs) { own.body.append(.stairs) }
+    guard let tw = tweaks, !tw.isEmpty else { return own }
+    var out: Settings = own
     if tw.contains(.elder) {
         out.walk = .less
         if !out.body.contains(.stairs) { out.body.append(.stairs) }
@@ -24,8 +27,9 @@ func tripSettings(_ st: Settings, _ tweaks: [Tweak]?) -> Settings {
         out.stay = .cheap
         out.budget = min(out.budget, SAVE_BUDGET)
     }
+    if tw.contains(.pregnant) && !out.body.contains(.pregnant) { out.body.append(.pregnant) }
     // 他選了這趟特別的地方，因為那個改掉的也算他說的。一天吃喝壓到多少是 app 定的，不算
-    let changed: Set<ToldKey> = toldDiff(st, out).subtracting([.budget, .food])
+    let changed: Set<ToldKey> = toldDiff(own, out).subtracting([.budget, .food])
     if !changed.isEmpty { tell(&out, changed, was: st) }
     return out
 }

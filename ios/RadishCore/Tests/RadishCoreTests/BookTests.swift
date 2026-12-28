@@ -361,7 +361,7 @@ final class BookTests: XCTestCase {
         XCTAssertEqual(list.count, 2)
         let all: Reminder = try XCTUnwrap(list.first)
         XCTAssertEqual(all.on, "2026-11-30")
-        XCTAssertEqual(all.title, "首爾 5 天・12/7（一）出發，有要先訂的站")
+        XCTAssertEqual(all.title, "首爾 5 天・12/7（一）到，有要先訂的站")
         XCTAssertEqual(all.body, "還沒標訂好：公演、韓定食。", "標題講過的不再講一次")
         XCTAssertFalse(all.body.contains("後苑"), all.body)
     }
@@ -700,7 +700,7 @@ final class BookTests: XCTestCase {
         XCTAssertEqual(r.id, "0-check-c1")
         XCTAssertEqual(r.on, "2026-12-05", "12/7 到，前 2 天")
         XCTAssertNil(r.at, "手機當地早上九點")
-        XCTAssertEqual(r.title, "首爾 5 天・12/7（一）出發，電子入境卡可以填了")
+        XCTAssertEqual(r.title, "首爾 5 天・12/7（一）到，電子入境卡可以填了")
         XCTAssertEqual(r.body, "你 12/7（一）到，抵達前 72 小時內可以線上填。官網 e-arrivalcard.go.kr。")
         XCTAssertEqual(remindWhen(r, "2026-11-25"), "12/5（六）早上 9 點")
     }
@@ -748,8 +748,8 @@ final class BookTests: XCTestCase {
         }
         let list: [Reminder] = remindersOf(d, "2026-12-20", fact: noFact, zone: TAIPEI, cardData)
         let titles: [String] = list.map { (r: Reminder) -> String in r.title }
-        XCTAssertTrue(titles.contains("首爾 5 天・2028/1/10（一）出發，有要先訂的站"), titles.joined(separator: "、"))
-        XCTAssertTrue(titles.contains("首爾 5 天・2028/1/10（一）出發，有一件事要再查"), titles.joined(separator: "、"))
+        XCTAssertTrue(titles.contains("首爾 5 天・2028/1/10（一）到，有要先訂的站"), titles.joined(separator: "、"))
+        XCTAssertTrue(titles.contains("首爾 5 天・2028/1/10（一）到，有一件事要再查"), titles.joined(separator: "、"))
         XCTAssertEqual(Set(titles).count, titles.count)
     }
 

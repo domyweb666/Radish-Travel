@@ -44,6 +44,8 @@ enum StopStatus: String, Codable, Sendable {
 /// 這趟臨時調整。只改這一趟，不動「我」裡存好的偏好
 enum Tweak: String, Codable, CaseIterable, CodingKeyRepresentable, Sendable {
     case elder, easy, save, treat
+    // 2026-12-29 加的：這趟有人懷孕。只跟這一趟，不進平常的我
+    case pregnant
 }
 
 enum Pace: String, Codable, CaseIterable, CodingKeyRepresentable, Sendable {
@@ -57,6 +59,8 @@ enum Walk: String, Codable, CaseIterable, CodingKeyRepresentable, Sendable {
 /// 身體上要避開的（TS 的 Body；在 SwiftUI 裡 Body 這個名字有別的意思，所以改名）
 enum BodyLimit: String, Codable, CaseIterable, CodingKeyRepresentable, Sendable {
     case stairs, heat, cold
+    // 2026-12-29 加的。懷孕只會從這趟的調整來（tripSettings），平常的我沒有這一格
+    case wheelchair, pregnant
 }
 
 /// 住宿偏好：估住宿花費，也送給 AI 讓它推薦旅館。lux（五星級飯店）是 QC-0013 #105 加的，
@@ -145,6 +149,8 @@ struct Stop: Codable, Identifiable, Hashable, Sendable {
     var clock: String?  // 使用者自己寫的幾點到，「17:00」。貼行程讀到的放這裡，不黏在站名後面。移到別的時段就清掉。只拿來顯示，不拿去排順序
     var memo: String?  // 使用者自己寫的備註。去過之後那一句是 say，跟這個分開
     var mustBook: Bool?  // true 是使用者自己標要先訂，資料包沒說要訂的站也算（Book.swift 的 needsBook）。沒標是 nil
+    var phone: String?  // Apple 地圖上這個地方的電話，拿得到才有。照地圖給的存，不改寫
+    var web: String?  // Apple 地圖上這個地方的官網，拿得到才有
 }
 
 /// 換住的地方：從第 from 天晚上起住這裡。第一間照舊放在 Trip 的 stayName、staySpot、base，這裡只放第二間以後的
@@ -201,6 +207,7 @@ struct TripDraft: Codable, Hashable, Sendable {
     var early: Bool?
     var drive: Bool?
     var busy: [TripBusy]?
+    var hired: Bool?
 }
 
 /// 一筆花費記的是哪一種錢。存檔裡不另外存這一欄：有 twd 的是台幣，其他都是韓元（舊檔也都是韓元）
@@ -264,9 +271,10 @@ struct Trip: Codable, Hashable, Sendable {
     // 2026-12-29 加的（客群模擬的卡點），舊檔沒有
     var stays: [TripStay]?  // 中途換住的地方，照 from 由小到大。沒換是 nil。哪一天算哪一間看 Stays.swift
     var early: Bool?  // true 是第一天一早就到：arrive 是 am，而且上午也能排。其他是 nil
-    var drive: Bool?  // true 是自己開車。沒選是 nil
+    var drive: Bool?  // true 是全程坐車走路上：自己開車，或包車有司機（那時 hired 也是 true）。路程估開車、地圖開開車路線看這個。沒選是 nil
     var busy: [TripBusy]?  // 哪幾段沒空，不排站。沒有是 nil
     var ownChecks: [CheckItem]?  // 使用者自己加的要辦的事和行李（LocalFacts.swift 的 addOwnCheck），接在檢查表後面。沒有是 nil
+    var hired: Bool?  // true 是包車有司機，這時 drive 一定也是 true。不用自己開、不用駕照的地方看這個。其他是 nil
 }
 
 /// 代購清單的一列：誰託的、買什麼、幾個、買了沒。不算進花費（定稿不做記帳）
@@ -313,6 +321,8 @@ struct Settings: Codable, Hashable, Sendable {
     /// 使用者幫這一套的旅行牌取的名字（TravelCard.swift 的 cleanCardName）。沒取是 nil，舊檔也沒有。
     /// 只給人認，不是偏好：不算答過、不會讓行程重排、不送給 AI
     var cardName: String? = nil
+    /// 吃素的人吃不吃蛋奶（給店員看的卡上選的）。沒選是 nil，舊檔也沒有。跟絕對不吃的一樣四種共用
+    var vegEggs: VegEggs? = nil
 }
 
 /// 這趟跟誰去，開一趟時選的，可以選好幾個（.vibe/排整趟規格.md 第 3 節）。只送給 AI 排整趟，不決定照哪一套平常的我
@@ -356,6 +366,8 @@ extension Settings {
         out.told = told
         let name: String? = try? box.decodeIfPresent(String.self, forKey: .cardName)
         out.cardName = cleanCardName(name ?? "")
+        let eggs: VegEggs? = try? box.decodeIfPresent(VegEggs.self, forKey: .vegEggs)
+        out.vegEggs = eggs
         self = out
     }
 }
@@ -418,6 +430,10 @@ struct BasketItem: Codable, Hashable, Sendable {
     var lng: Double?
     var day: Int?  // 第幾天去的
     var photos: [String]?
+    // 2026-12-29 加的，舊檔沒有。收起來時從那一站帶過來
+    var memo: String?  // 自己寫的備註（Stop.memo）
+    var clock: String?  // 自己寫的幾點到（Stop.clock）
+    var bookAt: String?  // 訂好的時間（Stop.bookAt）
 }
 
 /// 去過的一趟
@@ -510,6 +526,9 @@ struct AppState: Codable, Hashable, Sendable {
     var eatShared: Bool = true  // 過敏和絕對不吃的已經併成四種共用一份（TripKind.swift 的 mergeEats）。舊檔沒有這一欄，讀進來時併一次
     var travelHalf: TravelPicks?  // 旅行牌做到一半的。只給下次打開接著做，不算答過、不送給 AI
     // 2026-12-28 加的（成就的貼紙，Achievements.swift），舊檔沒有。不進復原紀錄，備份會帶著
+    // 2026-12-29 加的，舊檔沒有。不進復原紀錄
+    var home: String?  // 從哪裡出發，國碼。使用者自己選的才有，沒選照手機的地區（LocalFacts.swift 的 HomeFrom）
+    var nextTweaks: [Tweak]?  // 旅行牌點了、只算下一趟的（懷孕）。開好下一趟就搬過去清掉（TravelCard.swift 的 takeNextTweaks）
     var stickers: [String: StickerMark]?  // 拿到的貼紙，用成就的代號記：哪天拿到、看過了沒。nil 是從來沒記過
 }
 
@@ -554,6 +573,9 @@ extension AppState {
         // 貼紙讀不懂就當成沒記過，讀完檔再安靜補一次
         let got: [String: StickerMark]? = try? box.decodeIfPresent([String: StickerMark].self, forKey: .stickers)
         out.stickers = got
+        out.home = (try? box.decodeIfPresent(String.self, forKey: .home)) ?? nil
+        let next: [Tweak]? = try? box.decodeIfPresent([Tweak].self, forKey: .nextTweaks)
+        out.nextTweaks = next
         mergeEats(&out)
         // 舊檔的順路清單不分趟：有現在這趟就放進這趟，沒有就先留著
         movePool(&out)

@@ -61,6 +61,8 @@ struct TripFormValue: Equatable {
     var drive: Bool = false
     /// 哪幾段沒空，照先後排好
     var busy: [TripBusy] = []
+    /// 包車有司機。跟 drive 只會有一個是 true，存進這趟時兩個都記（cleanDrive）
+    var hired: Bool = false
 }
 
 /// 表單的幾段。開一趟一步放一段，行程設定全部接成一頁；只想開其中一段，就只給那一段
@@ -77,7 +79,7 @@ enum TripFormPart: Hashable, CaseIterable {
     case who
     /// 這趟特別想要的那句
     case wish
-    /// 自己開車
+    /// 怎麼移動：大眾運輸、自己開車、包車
     case drive
     /// 哪幾段沒空
     case busy
@@ -109,6 +111,16 @@ func tripPeopleLine(_ n: Int) -> String {
     let found: (Int, String)? = PEOPLE.first { (option: (Int, String)) -> Bool in option.0 == n }
     return found?.1 ?? "\(n) 個人"
 }
+
+/// 怎麼移動，用的字跟表單上的膠囊一樣
+func rideLine(_ t: Trip) -> String {
+    if t.hired == true { return RIDE_HIRED }
+    return t.drive == true ? RIDE_DRIVE : RIDE_TRANSIT
+}
+
+private let RIDE_TRANSIT: String = "大眾運輸"
+private let RIDE_DRIVE: String = "自己開車"
+private let RIDE_HIRED: String = "包車有司機"
 
 extension TripFormValue {
     /// 這個城市有沒有整理好的資料。還沒選城市就是沒有：不能直接問 cityHasPack(nil)，那是舊檔沒寫城市，會回有
@@ -144,9 +156,14 @@ extension TripFormValue {
         return early && arrive == .am ? true : nil
     }
 
-    /// 存進這趟的「自己開車」：沒選是 nil
+    /// 存進這趟的「走路上」：自己開車、包車都算，路程才會照開車估。沒選是 nil
     var cleanDrive: Bool? {
-        return drive ? true : nil
+        return drive || hired ? true : nil
+    }
+
+    /// 存進這趟的「包車有司機」：不是就是 nil
+    var cleanHired: Bool? {
+        return hired ? true : nil
     }
 
     /// 存進這趟的換住的地方，照現在選的天數整理
@@ -185,8 +202,9 @@ func formOf(_ t: Trip) -> TripFormValue {
         kidAge: t.kidAge ?? "",
         stays: t.stays ?? [],
         early: t.early == true && t.arrive == .am,
-        drive: t.drive == true,
-        busy: t.busy ?? []
+        drive: t.drive == true && t.hired != true,
+        busy: t.busy ?? [],
+        hired: t.hired == true
     )
 }
 
@@ -328,8 +346,9 @@ struct TripForm: View {
     private func pick(_ iso: String) {
         let r: RangePick = pickRange(value.start, value.days, tapped: iso)
         rangeNote = r.note
-        if r.note != nil {
+        if let why = r.note {
             Haptic.notify(.warning)
+            sayAloud(why)
             return
         }
         Haptic.select()
@@ -437,7 +456,7 @@ struct TripForm: View {
                 if !starting {
                     stayNameField
                 }
-                MoreStays(value: $value)
+                MoreStays(value: $value, starting: starting)
             }
             if parts.contains(.people) {
                 peopleField
@@ -683,11 +702,41 @@ struct TripForm: View {
         return store.wholeOn ? "一起去的人不吃什麼也寫這裡，AI 會照著排。" : "沒接 AI，這句先存著。"
     }
 
+    /// 三選一。沒點過就是大眾運輸，不算沒填。只開這一段時半頁標題就是「怎麼移動」，不再放小標
     private var driveField: some View {
-        DomySection(footer: "站和站之間照開車估。") {
-            ToggleRow("這趟自己開車", isOn: $value.drive)
+        let alone: Bool = !starting && parts == [.drive]
+        let transit: Bool = !value.drive && !value.hired
+        return FormField(alone ? nil : "怎麼移動", strong: starting) {
+            ChipRow {
+                Chip(RIDE_TRANSIT, selected: transit) {
+                    pickRide(drive: false, hired: false)
+                }
+                .accessibilityIdentifier("trip-transit")
+                Chip(RIDE_DRIVE, selected: value.drive && !value.hired) {
+                    pickRide(drive: true, hired: false)
+                }
                 .accessibilityIdentifier("trip-drive")
+                Chip(RIDE_HIRED, selected: value.hired) {
+                    pickRide(drive: false, hired: true)
+                }
+                .accessibilityIdentifier("trip-hired")
+            }
+            if !transit {
+                sentenceText(
+                    value.hired ? "站和站之間照開車估，不用準備駕照。" : "站和站之間照開車估，騎機車也選這個。", .footnote,
+                    tone: .secondary
+                )
+                .accessibilityIdentifier("trip-ride-note")
+            }
         }
+    }
+
+    private func pickRide(drive: Bool, hired: Bool) {
+        Haptic.select()
+        var next: TripFormValue = value
+        next.drive = drive
+        next.hired = hired
+        value = next
     }
 
     /// 哪幾段沒空：先收著，按了才一天一列攤開。只開這一段、或已經選過的，直接攤開

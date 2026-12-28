@@ -60,6 +60,8 @@ struct CalendarGrid: View {
         }
         year = y
         month = m
+        // 焦點還在箭頭上，月份那行字換了 VoiceOver 不會自己念
+        sayAloud("\(y) 年 \(m) 月")
     }
 
     var body: some View {

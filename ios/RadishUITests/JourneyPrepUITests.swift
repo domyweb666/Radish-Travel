@@ -48,9 +48,9 @@ final class JourneyPrepUITests: SceneUITestCase {
     func test03出發前一天_講入境卡() {
         openScene("seoul-prep-eve")
         openTab("today")
-        // 2026-12-24 片 8：入境卡那一句從淡底卡搬到自己一張（today-card-due），標題下面那一行寫明天就出發
+        // 2026-12-24 片 8：入境卡那一句從淡底卡搬到自己一張（today-card-due），標題下面那一行寫明天到
         let focus: String = see("today-focus").label
-        XCTAssertTrue(focus.contains("明天就出發"), "標題下面沒有寫明天就出發：\(focus)")
+        XCTAssertTrue(focus.contains("明天到"), "標題下面沒有寫明天到：\(focus)")
         let card: XCUIElement = see("today-card-due")
         XCTAssertTrue(placed(card.frame), "入境卡那一張沒有畫出來")
         seeText("電子入境卡")

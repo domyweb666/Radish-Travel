@@ -65,6 +65,8 @@ struct CheckItem: Codable, Identifiable, Hashable, Sendable {
     var status: String
     var checked: String
     var source: String
+    /// true 是可辦可不辦的：不打勾也不算沒辦完
+    var opt: Bool? = nil
 }
 
 /// 吃與買的一條（TS 的 Pick）

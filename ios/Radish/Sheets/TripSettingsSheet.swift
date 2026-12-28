@@ -3,7 +3,7 @@
 // 只改名稱、封面、日期、人數、住宿名稱，行程原樣留著。
 // 跟誰去、特別想要的、自己開車、哪幾段沒空、中途換住的地方（2026-12-29）存起來行程也不動；叫得到 AI 就多一顆照新的重排。
 // 改沒空的時段，原本排在那裡的站留著，講一句（RadishCore/TripSetup.swift 的 setBusy）。
-// 只有改天數才一定整趟重排；已經有去過的站時不讓重排，免得去過的紀錄被排掉。
+// 改天數只動尾巴（RadishCore/PlanEdits.swift 的 resizeDays），旅途中也能改；去過的、已經到的那天不能拿掉。
 // 改住哪一帶、這趟有什麼不一樣：給兩顆，「存起來，這趟不動」或照新的重排（2026-12-15，不洗掉手動改過的）。
 // 整趟重排會拿掉目前行程裡的站時，先列出是哪幾站（ReplanDayRow.swift 的 ReplanConfirmSheet），按確定才存、才換；收進下次再來的照舊由提示條講。
 // 照新的重排（2026-12-26）：叫得到 AI 就先存、半頁收完再請 AI 重排；叫不到的，首爾用手機規則，別的城市不放那一顆。改天數的照舊用手機規則。
@@ -45,7 +45,7 @@ struct TripSettingsSheet: View {
         if only(.people) { return "幾個人" }
         if only(.who) { return "跟誰去" }
         if only(.wish) { return "特別想要的" }
-        if only(.drive) { return "自己開車" }
+        if only(.drive) { return "怎麼移動" }
         if only(.busy) { return "哪幾段沒空" }
         if only(.style) { return "想怎麼玩" }
         if only(.look) { return "名字和封面" }
@@ -107,7 +107,7 @@ struct TripSettingsSheet: View {
     }
 
     private func driveChanged(_ form: TripFormValue, _ trip: Trip) -> Bool {
-        return (form.cleanDrive == true) != (trip.drive == true)
+        return (form.cleanDrive == true) != (trip.drive == true) || (form.cleanHired == true) != (trip.hired == true)
     }
 
     private func busyChanged(_ form: TripFormValue, _ trip: Trip) -> Bool {
@@ -120,6 +120,7 @@ struct TripSettingsSheet: View {
         let ai: Bool = store.wholeOn
         let phone: Bool = trip.hasPack  // city-ok: 沒接 AI 時只有首爾手機排得了，才問要不要照新的重排
         var out: [String] = []
+        if (ai || phone) && form.start != nil && form.start != trip.start { out.append("出發日期") }
         if baseChanged(form, trip) { out.append("住哪一帶") }
         if ai && staysChanged(form, trip) { out.append("中途換住的地方") }
         if tweaksChanged(form, trip) { out.append("這趟有什麼不一樣") }
@@ -127,7 +128,7 @@ struct TripSettingsSheet: View {
             let next: (who: [TripWho]?, kidAge: String?) = cleanWho(form.who, kidAge: form.kidAge)
             if next.who != trip.who || next.kidAge != trip.kidAge { out.append("跟誰去") }
             if cleanWish(form.wish) != trip.wish { out.append("特別想要的") }
-            if driveChanged(form, trip) { out.append("自己開車") }
+            if driveChanged(form, trip) { out.append("怎麼移動") }
         }
         if (ai || phone) && busyChanged(form, trip) { out.append("哪幾段沒空") }
         return out
@@ -143,7 +144,6 @@ struct TripSettingsSheet: View {
 
     /// 改了會影響怎麼排的（planChanges）、天數沒改：可以只存，也可以照新的重排，讓使用者選
     private func canChoose(_ form: TripFormValue, _ trip: Trip) -> Bool {
-        if daysChanged(form, trip) { return false }
         return !planChanges(form, trip).isEmpty
     }
 
@@ -179,10 +179,14 @@ struct TripSettingsSheet: View {
 
     /// 只存、不重排的話，到離時間這樣改會有哪幾站被放到下次再來。沒改到離時間、要整趟重排時是空的
     private func endsMoved(_ form: TripFormValue, _ trip: Trip) -> [String] {
-        if daysChanged(form, trip) || !endsChanged(form, trip) { return [] }
+        if !daysChanged(form, trip) && !endsChanged(form, trip) { return [] }
         guard let arrive = form.arrive, let leave = form.leave else { return [] }
         var copy: Trip = trip
         var seeds: [Seed] = []
+        if let days = form.days, daysChanged(form, trip) {
+            return resizeDays(
+                &copy, &seeds, days: days, arrive: arrive, leave: leave, early: form.early, now: now) ?? []
+        }
         return reslotEnds(&copy, &seeds, arrive: arrive, leave: leave, early: form.early, now: now)
     }
 
@@ -215,7 +219,6 @@ struct TripSettingsSheet: View {
             let ends: Bool = arrive != trip.arrive || leave != trip.leave || early != (trip.early == true)
             trip.tweaks = form.cleanTweaks
             trip.start = start
-            trip.days = days
             trip.people = people
             trip.base = form.base
             trip.stayName = form.cleanStayName
@@ -225,10 +228,19 @@ struct TripSettingsSheet: View {
             trip.stays = form.cleanStays
             clearHomeGo(&trip, from: before)
             trip.drive = form.cleanDrive
+            trip.hired = form.cleanHired
             changeWho(&trip, who.who, who.kidAge)
             changeWish(&trip, &d.chat, cleanWish(form.wish))
             var said: String = "這趟的設定改好了。"
-            if ends {
+            if days != trip.days {
+                // 天數：只動尾巴，還在的天一站都不動
+                var seeds: [Seed] = d.seeds
+                guard let moved = resizeDays(
+                    &trip, &seeds, days: days, arrive: arrive, leave: leave, early: form.early, now: at)
+                else { return "這幾天已經過了或有去過的站，天數沒有改。" }
+                d.seeds = seeds
+                said += moved.isEmpty ? "" : "\(quoted(moved))放到下次再來了。"
+            } else if ends {
                 // 到離時間：只關掉頭尾兩天新變成在路上的時段，那裡的站放到下次再來；其他站不動
                 var seeds: [Seed] = d.seeds
                 let moved: [String] = reslotEnds(
@@ -277,6 +289,7 @@ struct TripSettingsSheet: View {
         next.early = form.cleanEarly
         next.stays = form.cleanStays
         next.drive = form.cleanDrive
+        next.hired = form.cleanHired
         next.busy = form.cleanBusy
         // 重排不該弄丟的（機票、花費紀錄、匯率、問了 AI 幾句）replanTrip 會帶著
         var made: Trip = replanTrip(
@@ -336,9 +349,9 @@ struct TripSettingsSheet: View {
         let form: TripFormValue = formNow(trip)
         let missing: [String] = missingOf(form)
         let visited: Bool = hasVisited(trip)
-        // 改了天數才一定整趟重排；已經有去過的站就不給存
-        let regen: Bool = daysChanged(form, trip)
-        let blocked: Bool = regen && visited
+        // 改天數只動尾巴；去過的、已經到的那天不能拿掉，那種不給存
+        let regen: Bool = false
+        let blocked: Bool = (form.days ?? trip.days) < daysFloor(trip, now)
         let choose: Bool = canChoose(form, trip)
         let moved: [String] = endsMoved(form, trip)
         let binding: Binding<TripFormValue> = Binding<TripFormValue>(
@@ -370,7 +383,7 @@ struct TripSettingsSheet: View {
                 chooseButtons(form, trip, off: !missing.isEmpty, movedAny: !moved.isEmpty, visited: visited)
             } else {
                 DomyButton(
-                    regen && !blocked ? "存起來，整趟重排" : "存起來",
+                    "存起來",
                     disabled: !missing.isEmpty || blocked,
                     fullWidth: true
                 ) {
@@ -463,16 +476,17 @@ struct TripSettingsSheet: View {
 
     @ViewBuilder
     private func notice(_ form: TripFormValue, _ trip: Trip, _ moved: [String]) -> some View {
-        let regen: Bool = daysChanged(form, trip)
         let visited: Bool = hasVisited(trip)
-        if regen && visited {
-            Banner("這趟已經有去過的站。天數現在不能改，改了會整趟重排，去過的紀錄會不見。其他欄位可以改。")
+        let days: Int = form.days ?? trip.days
+        let floor: Int = daysFloor(trip, now)
+        if days < floor {
+            Banner("最少要留 \(floor) 天，那天以前你已經到了或有去過的站。")
                 .accessibilityIdentifier("settings-blocked")
-        } else if regen {
-            Banner("你改了天數。存了會整趟重排，\(keptWords(trip))會留著，其中放不下的放到下次再來。存完可以復原。")
-                .accessibilityIdentifier("settings-regen")
         } else {
-            if endsChanged(form, trip) {
+            if days != trip.days {
+                Banner(daysText(days, trip, moved))
+                    .accessibilityIdentifier("settings-days")
+            } else if endsChanged(form, trip) {
                 Banner(endsText(moved))
                     .accessibilityIdentifier("settings-ends")
             }
@@ -486,6 +500,13 @@ struct TripSettingsSheet: View {
                     .accessibilityIdentifier("settings-choice")
             }
         }
+    }
+
+    /// 改了天數會怎樣
+    private func daysText(_ days: Int, _ trip: Trip, _ moved: [String]) -> String {
+        var out: String = days > trip.days ? "後面多 \(days - trip.days) 天，先空著。" : "後面少 \(trip.days - days) 天。"
+        if !moved.isEmpty { out += "\(quoted(moved))會放到下次再來。" }
+        return out + "其他站都不動。存完可以復原。"
     }
 
     /// 改了到離時間、不重排的話會怎樣
