@@ -13,7 +13,7 @@
 - 第二輪 8 種新客群＋19 條驗收：`.uiux/18-客群模擬第二輪-2026-12-29/`（0-驗收、1～8）。**總表還沒寫**。
 - 第二批規格 `.claude/tmp/persona/修卡點-第二批規格.md`、`Q3-剩下.md`。進度：
   - Q1（不掉資料、重排、改天數）寫完。Q4（後端）寫完，132 條測試過，沒部署、沒提交。
-  - Q3 前半寫完。Q3b（步驟、念出來、新功能頁）寫完。Q3a（站名、電話、相簿）的子代理在上一個對話還沒回報，直接改同一個資料夾。
+  - Q3 前半寫完。Q3b（步驟、念出來、新功能頁）寫完。Q3a（站名、電話、相簿）也寫完。沒有子代理還在跑。
     - 小尾巴：貼行程按「看看分得對不對」換頁時補一行 `sayAloud`（`PasteTripSheet.swift`）；`WhatsNew.swift` 等給店員看的輪椅、懷孕卡和打電話、官網接好再決定要不要寫；出版時 `project.yml` 要改 0.15.0。
   - **Q2 只寫好規則，畫面還沒接**，要開一個子代理接手：
     1. app 啟動和還原備份時設 `HomeFrom.phone`（手機地區）、`HomeFrom.picked = s.home`。沒設一律當台灣。
@@ -24,11 +24,11 @@
     6. `StopScreenParts.swift` 的 `StopTodayBlock` 的 `warned` 改用 `tripHasCards(trip, store.s.settings)`。
     7. 觀光稅只查了印尼、馬來西亞、紐西蘭；其他國家的消防和觀光稅沒逐國查，留空。
   - Q2 用腳本整檔寫回過幾個共用檔。我抽查了各包的關鍵函式都還在，編譯時再留意 `Chat`、`Server`、`Plan`、`PlanEdits`、`WholePlan`、`Models`、`StartTrip`、`StopScreenParts`。
-- **第二批全部還沒提交**，在工作區裡，也還沒編譯過。
+- 第二批已存成一筆 wip 提交推上分支，**還沒編譯過**。
 
 ## 下一步
 
-1. 看 `git status`、`git diff --stat`，對照規格確認 Q2、Q3a、Q3b 有沒有做完（各自的測試檔 `PersonaQ2Tests.swift`、`PersonaQ3Tests.swift` 在不在）。沒做完的開子代理接手。
+1. 先開一個子代理接完 Q2 剩下的畫面（上面那幾點）。
 2. 指定檔名提交（訊息帶 [skip ci]），推上分支。`gh workflow run ios-check.yml -R domyweb666/Radish-Travel --ref work/persona-fixes-1229 -f only_testing="RadishUITests/StartStepsUITests/test01首爾三步走完_第一趟"`：Linux 規則測試兩分鐘出來，先修它；macOS 編譯要排隊。交給一個子代理盯到過。
 3. 碰到的畫面測試一輪約十條（開一趟三步、這趟的設定、貼行程、訂好了、今日、準備、東京須知、排整趟）。第一批的三輪 52350472762、52350490976、52350507868 測的是舊程式，還在排就取消。待修記在 `.claude/tmp/persona/畫面測試待修.md`。截圖一定要看新加的：人數「更多」、中途換住的地方、哪幾段沒空、貼上來的半頁、包車三選一、回住的地方、排順序的上下箭頭、給店員看的卡。
 4. 編過之後，開一個沒參與的子代理照 `0-驗收.md` 和第二輪八份報告再對一次，只看有沒有修好、有沒有修出新的。小的修掉。
