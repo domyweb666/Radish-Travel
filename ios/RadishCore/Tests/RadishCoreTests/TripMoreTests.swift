@@ -156,14 +156,18 @@ final class TripMoreTests: XCTestCase {
         }
     }
 
-    func test成就_這一版做不到的不放_問AI那條拿掉() {
+    func test成就_城市和國家那兩條都在_問AI那條拿掉() {
         var d: AppState = state()
         d.aiLog = ["a": 15, "b": 5]
         let ids: [String] = milestones(d).map { $0.id }
         XCTAssertFalse(ids.contains("ask-20"), "不催人多問 AI")
-        XCTAssertEqual(CITY.count, 1, "現在只有首爾；加了城市，下面兩條要跟著改")
-        XCTAssertFalse(ids.contains("city-3"), "app 裡的城市不到 3 個，去過 3 個城市做不到")
-        XCTAssertFalse(ids.contains("country-3"), "只有一個國家，去過 3 個國家做不到")
+        XCTAssertTrue(ids.contains("city-3"), "哪個城市都能開一趟，去過 3 個城市做得到")
+        XCTAssertTrue(ids.contains("country-3"), "哪個國家都能去，去過 3 個國家做得到")
+        let sorted: [Milestone] = milestonesInOrder(milestones(d))
+        XCTAssertEqual(Set(sorted.map { $0.id }), Set(ids), "排順序不能掉")
+        XCTAssertEqual(sorted.first?.id, "plan-1", "達成的排前面")
+        XCTAssertEqual(sorted.first.map { milestoneProgress($0) }, "達成了")
+        XCTAssertEqual(sorted.last.map { milestoneProgress($0) }, "0 / 3")
         var empty: AppState = AppState()
         empty.settings = defaultSettings()
         XCTAssertEqual(milestoneLine(milestones(empty)), "還沒有達成的")

@@ -38,8 +38,12 @@ enum Push: Hashable {
     case visited(AlbumSource)
     /// 去過的地方（設計稿 QC-0013「去過 2」）：地圖一張卡，下面照國家、城市分。從「我」進來
     case world
-    /// 成就：只有里程碑。從「我」進來
+    /// 成就：只有里程碑，一條一張牌。從「我」進來
     case achievements
+    /// 使用說明（Screens/HelpScreen.swift）。從「我」進來
+    case help
+    /// 這一版的新功能，隨時可以再看（Screens/HelpScreen.swift）。從「我」進來
+    case news
     /// AI 和資料：Claude API 金鑰、送給 AI 的資料、清掉重來（MeScreen.swift 的 MeDataScreen）。從「我」進來
     case data
     /// 備份：存一份備份檔、用備份檔換回來、文字備份（MeScreen.swift 的 MeBackupScreen）。從「我」的「備份」那一列進來
@@ -210,6 +214,10 @@ struct PushPage: View {
                 WorldScreen()
             case .achievements:
                 AchievementsScreen()
+            case .help:
+                HelpScreen()
+            case .news:
+                NewsScreen()
             case .data:
                 MeDataScreen()
             case .backup:

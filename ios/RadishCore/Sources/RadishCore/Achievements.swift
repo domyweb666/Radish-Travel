@@ -45,7 +45,7 @@ func milestones(_ s: AppState) -> [Milestone] {
     let cities: Int = world.reduce(0) { (n: Int, c: WorldCountry) -> Int in n + c.cities.count }
 
     // 名字講白話，比喻只留「收進行李箱」那一下（詞彙表）。「問 AI 20 句」2026-12-15 拿掉：那是在催人多問
-    var list: [Milestone] = [
+    return [
         Milestone(id: "plan-1", title: "排好第一趟", detail: "排出一趟行程", have: plannedCount(s), goal: 1),
         Milestone(id: "pull-1", title: "去過第一站", detail: "旅途中去過一站，把它收進行李箱", have: pulled, goal: 1),
         Milestone(id: "pull-30", title: "去過 30 站", detail: "去過的站加起來 30 站", have: pulled, goal: 30),
@@ -56,17 +56,20 @@ func milestones(_ s: AppState) -> [Milestone] {
         Milestone(id: "errand-5", title: "代購買到 5 樣", detail: "代購清單勾了 5 樣買到了", have: bought, goal: 5),
         Milestone(id: "done-1", title: "去完第一趟", detail: "有去過的站的一趟收起來了", have: s.baskets.count, goal: 1),
         Milestone(id: "done-3", title: "去完 3 趟", detail: "去過、收起來的有 3 趟", have: s.baskets.count, goal: 3),
+        // 哪個城市都能開一趟，所以這兩條一直都在（以前只有首爾，要等 app 裡有 3 個城市才放）
+        Milestone(id: "city-3", title: "去過 3 個城市", detail: "去過的地方有 3 個城市", have: cities, goal: 3),
+        Milestone(id: "country-3", title: "去過 3 個國家", detail: "去過的地方有 3 個國家", have: world.count, goal: 3),
     ]
-    // 這一版做得到才放：app 裡的城市不到 3 個、國家只有一個，就不放那兩條（現在只有首爾）
-    let countries: Int = Set(CITY.values.map { (c: CityInfo) -> String in c.country }).count
-    if CITY.count >= 3 {
-        list.append(Milestone(id: "city-3", title: "去過 3 個城市", detail: "去過的地方有 3 個城市", have: cities, goal: 3))
-    }
-    if countries > 1 {
-        list.append(
-            Milestone(id: "country-3", title: "去過 3 個國家", detail: "去過的地方有 3 個國家", have: world.count, goal: 3))
-    }
-    return list
+}
+
+/// 成就頁排牌的順序：達成的在前面，兩邊各自照原本的順序
+func milestonesInOrder(_ list: [Milestone]) -> [Milestone] {
+    return list.filter { $0.done } + list.filter { !$0.done }
+}
+
+/// 牌下面那一行：走到哪。例：3 / 10；達成的寫「達成了」，不寫超過多少
+func milestoneProgress(_ m: Milestone) -> String {
+    return m.done ? "達成了" : "\(m.have) / \(m.goal)"
 }
 
 /// 成就頁最上面那一行。只寫達成幾個，不寫總共幾個（寫了分母是在催人收集）。例：達成了 4 個

@@ -12,6 +12,8 @@ struct RadishApp: App {
     @State private var sheets = Sheets()
     @State private var nav = Nav()
     @Environment(\.scenePhase) private var scenePhase
+    /// 「我」的「外觀」選的（LookMode.swift）。沒選過就跟著系統
+    @AppStorage(LookMode.key) private var look: LookMode = .system
 
     init() {
         let args: [String] = ProcessInfo.processInfo.arguments
@@ -21,6 +23,7 @@ struct RadishApp: App {
             BackupIO.dropKept()
             // 「我」的備份那一列寫的上次存檔日期也清掉，每條測試從沒存過開始
             UserDefaults.standard.removeObject(forKey: BACKUP_SAVED_KEY)
+            UserDefaults.standard.removeObject(forKey: LookMode.key)
         }
         if let endpoint = Bundle.main.object(forInfoDictionaryKey: "RadishAIEndpoint") as? String {
             AI_ENDPOINT = endpoint
@@ -51,12 +54,12 @@ struct RadishApp: App {
         _store = State(initialValue: AppStore())
     }
 
-    /// 平常是 nil，跟著系統的深淺。只有 UI 測試會指定深色
+    /// 照「外觀」選的，跟著系統是 nil。UI 測試指定深色的時候照測試的
     private var forcedScheme: ColorScheme? {
         #if DEBUG
-            return UITestScenes.dark ? .dark : nil
+            return UITestScenes.dark ? .dark : look.scheme
         #else
-            return nil
+            return look.scheme
         #endif
     }
 

@@ -1,12 +1,12 @@
 // 「我」這一包五個畫面，同一個 MeScreen 照模式畫（2026-12-15 拆開，原本一頁七區要捲四個螢幕）：
-// 1. 我（分頁最上層，root）：我的旅行（現在這趟、開新的一趟）、平常的我那一組、備份那一組，每列一個去處、右邊寫現在的值。最下面一行版本號。
+// 1. 我（分頁最上層，root）：我的旅行（現在這趟、開新的一趟）、平常的我那一組、備份那一組、外觀那一組、使用說明那一組，每列一個去處、右邊寫現在的值。最下面一行版本號。
 // 2. 平常的我（Push.me）：旅遊類型、每趟都沿用的十一列（住哪一帶只有首爾列）、從行程學到的（有才出現）、預算。每段灰字最多一行。
 // 3. AI 和資料（Push.data，MeDataScreen）：送給 AI 的資料、資料包日期、地鐵班表的出處、開發測試用的入口，全部清掉重來單獨一塊在最下面。
 // 4. 備份（Push.backup，MeBackupScreen）：備份檔（BackupRows.swift）、文字備份。2026-12-24 從 AI 和資料搬出來，在「我」自己一列。
 // 5. 開發測試用（Push.dev，MeDevScreen）：Claude API 金鑰、連電腦的 Claude CLI，每一版都從「AI 和資料」進得來（2026-12-25 新手走查）；
 //    假裝現在是、更新提示測試只有測試版才畫，測試版在根頁最下面也有一個入口。
-// 2026-12-24 介面重新規劃片 1（.uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 Me）：根頁照新的分組；「成就」那一列先不放
-// （AchievementsScreen.swift、Push.achievements 和資料都留著，要加回來是一列的事）；「支援對話」那一列改叫「回報問題」。
+// 2026-12-24 介面重新規劃片 1（.uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 Me）：根頁照新的分組；「支援對話」那一列改叫「回報問題」。
+// 2026-12-28 照豆鍵的設定補齊：「成就」加回來，多了外觀、使用說明、新功能。沒有恢復購買：通行證是消耗型，Apple 不給恢復（PassSheet.swift）。
 // 點一列打開來改的那些卡在 MeEditors.swift。對應 mobile/src/screens/MeScreen.tsx。
 import StoreKit
 import SwiftUI
@@ -119,6 +119,8 @@ struct MeScreen: View {
     @AppStorage(SupportChatSetup.unreadKey) private var supportUnread: Int = 0
     /// App Store 有新版本時要不要提醒。關掉就不查、不提醒（Packages/UpdateNotice 讀同一個鍵）
     @AppStorage(UpdateNoticeSetup.enabledKey) private var productUpdates: Bool = true
+    /// 外觀：跟著系統、淺色、深色。外殼（RadishApp.swift）讀同一個鍵
+    @AppStorage(LookMode.key) private var look: LookMode = .system
     /// 這支手機上次存好備份檔是哪一天（BackupRows.swift 存的）。沒存過是空的，備份那一列就不寫日期
     @AppStorage(BACKUP_SAVED_KEY) private var backupSaved: String = ""
     /// true 是「我」分頁的最上層：一張短清單。false 是推進來的平常的我
@@ -171,8 +173,8 @@ struct MeScreen: View {
 
     /* ---------- 我（根頁） ---------- */
 
-    /// 三組：我的旅行、平常的我那一組、備份那一組。沒有東西的（下次再來、去過的地方）不出現。
-    /// 產品更新的開關、測試版才有的開發測試用，設計稿沒畫，留在最下面（實作分工第 7 節）
+    /// 五組：我的旅行、平常的我那一組、備份那一組、外觀和產品更新、使用說明那一組。
+    /// 沒有東西的（下次再來、去過的地方）不出現；成就一直都在。測試版才有的開發測試用留在最下面
     @ViewBuilder private var rootSections: some View {
         tripsBlock
         DomySection {
@@ -192,6 +194,10 @@ struct MeScreen: View {
                 }
                 .accessibilityIdentifier("me-row-world")
             }
+            SettingsRow("成就", value: milestoneValue(milestones(store.s))) {
+                nav.push(.achievements)
+            }
+            .accessibilityIdentifier("me-row-achievements")
         }
         DomySection {
             // 有記上次存檔那天才寫日期；沒存過不寫「還沒備份」
@@ -203,18 +209,13 @@ struct MeScreen: View {
                 nav.push(.data)
             }
             .accessibilityIdentifier("me-row-data")
-            // 回報問題：寫意見、附截圖給多米，回覆出現在同一頁（SupportChat/ 那一包）
-            if SupportChatSetup.config != nil {
-                SettingsRow("回報問題", value: supportUnread > 0 ? SupportChatText.unreadBadge(supportUnread) : nil) {
-                    nav.push(.support)
-                }
-                .accessibilityIdentifier("me-row-support")
-            }
         }
         DomySection(footer: "App Store 有新版本時提醒你一次。") {
+            lookRow
             ToggleRow(UpdateNoticeText.settingsTitle, icon: "bell.badge.fill", isOn: $productUpdates)
                 .accessibilityIdentifier("me-updates")
         }
+        helpBlock
         if showDev {
             DomySection {
                 SettingsRow("開發測試用") {
@@ -226,6 +227,39 @@ struct MeScreen: View {
         DomyText(versionLine, .footnote, tone: .secondary, align: .center)
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier("me-version")
+    }
+
+    private var lookRow: some View {
+        PickerRow("外觀", value: look.title) {
+            ForEach(LookMode.allCases, id: \.self) { (mode: LookMode) in
+                Button(mode.title) { look = mode }
+            }
+        }
+        .accessibilityIdentifier("me-row-look")
+    }
+
+    /// 使用說明、新功能、回報問題
+    private var helpBlock: some View {
+        DomySection {
+            SettingsRow("使用說明") {
+                nav.push(.help)
+            }
+            .accessibilityIdentifier("me-row-help")
+            // 這一版沒寫新功能就沒有這一列
+            if !UpdateNoticeSetup.newsLines.isEmpty {
+                SettingsRow(UpdateNoticeText.whatsNewTitle) {
+                    nav.push(.news)
+                }
+                .accessibilityIdentifier("me-row-whatsnew")
+            }
+            // 回報問題：寫意見、附截圖給多米，回覆出現在同一頁（SupportChat/ 那一包）
+            if SupportChatSetup.config != nil {
+                SettingsRow("回報問題", value: supportUnread > 0 ? SupportChatText.unreadBadge(supportUnread) : nil) {
+                    nav.push(.support)
+                }
+                .accessibilityIdentifier("me-row-support")
+            }
+        }
     }
 
     /// 我的旅行：小標、現在這趟那一列（點了進我的旅行，其他排好的、收起來的都在那一頁）、開新的一趟

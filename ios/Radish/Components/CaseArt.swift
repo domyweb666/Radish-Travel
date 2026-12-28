@@ -142,6 +142,13 @@ struct VisitedCard: Hashable {
     let scene: String?
     let icon: IconKey
 
+    /// 不是一站的牌（成就頁）：自己給名字和圖
+    init(name: String, scene: String?, icon: IconKey) {
+        self.name = name
+        self.scene = scene
+        self.icon = icon
+    }
+
     init(_ it: Stop, _ trip: Trip) {
         self.name = it.n
         self.scene = stopScene(it, trip)

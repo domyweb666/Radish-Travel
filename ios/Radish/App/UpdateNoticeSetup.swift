@@ -59,6 +59,11 @@ enum UpdateNoticeSetup {
         #endif
     }
 
+    /// 這一版的新功能，一條一句。沒寫就是空的，「我」也不放「新功能」那一列
+    static var newsLines: [String] {
+        return UpdateNoticeLogic.notes(for: UpdateNoticeEnvironment.currentVersion, in: config.whatsNew) ?? []
+    }
+
     /// 每一版的新功能文字。UI 測試時這一版還沒寫的話放示範文字，測試不用每次發版跟著改
     private static var notes: [String: [String]] {
         var out: [String: [String]] = WhatsNew.notes

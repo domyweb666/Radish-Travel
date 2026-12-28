@@ -73,6 +73,9 @@ enum TarotSize {
     static let fanRoomy: CGFloat = 180
     static let bigRoomy: CGFloat = 330
     static let rowCard: CGFloat = 92
+    /// 成就頁：一張牌最少多寬（一排放幾張照這個算）、點開那張半頁裡的牌多寬
+    static let medalMin: CGFloat = 100
+    static let medalBig: CGFloat = 140
     /// 身份牌最高
     static let bigMax: CGFloat = 440
 

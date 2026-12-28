@@ -87,7 +87,6 @@ final class SceneUITests: SceneUITestCase {
 
     /* ---------- 2026-12-10 改版第二批：去過的地方、旅遊類型 ---------- */
 
-    /// 2026-12-24 介面重新規劃片 1：「成就」那一列先不放（畫面和資料都留著，只是「我」沒有入口），原本中間那一段拿掉
     func test45去過的地方和旅遊類型() {
         openScene("trips")
         openTab("me")
@@ -97,7 +96,6 @@ final class SceneUITests: SceneUITestCase {
         shot("去過的地方")
         goBack()
         see("me-row-usual")
-        XCTAssertFalse(isThere("me-row-achievements"), "成就那一列先不放")
         tapId("me-row-usual")
         seeText("原本那套還在")
         scrollToSee(idQuery("me-kind-family"), "旅遊類型的親子遊").tap()
@@ -126,9 +124,13 @@ final class SceneUITests: SceneUITestCase {
     func test46我的短清單和各頁() {
         openScene("trips")
         openTab("me")
-        // 2026-12-24 起三組：我的旅行（現在這趟、開新的一趟）、平常的我那一組、備份那一組
+        // 2026-12-28 起五組：我的旅行（現在這趟、開新的一趟）、平常的我那一組、備份那一組、外觀和產品更新、使用說明那一組
         var last: CGFloat = -1
-        for id in ["me-row-trips", "me-row-new-trip", "me-row-usual", "me-row-backup", "me-row-data"] {
+        let rows: [String] = [
+            "me-row-trips", "me-row-new-trip", "me-row-usual", "me-row-achievements", "me-row-backup", "me-row-data",
+            "me-row-help",
+        ]
+        for id in rows {
             let box: CGRect = see(id).frame
             XCTAssertTrue(placed(box), "讀不到 \(id) 的位置")
             XCTAssertGreaterThan(box.minY, last, "\(id) 排的位置不對")
@@ -141,10 +143,26 @@ final class SceneUITests: SceneUITestCase {
         XCTAssertEqual(byId("me-row-new-trip").label, "開新的一趟")
         XCTAssertFalse(isThere("me-row-claude"), "金鑰收進開發測試用，不該還在最上層")
         XCTAssertFalse(isThere("me-row-stay"), "住宿偏好收進平常的我，不該還在最上層")
-        XCTAssertFalse(isThere("me-row-achievements"), "成就那一列先不放")
         XCTAssertFalse(isThere("me-row-backup-save"), "存備份檔收進備份那一頁，不該在最上層")
         pause()
         shot("我")
+        // 成就：一格一張牌，點一張打開半頁講怎樣算達成
+        tapId("me-row-achievements")
+        see("achievements-line")
+        pause()
+        shot("成就")
+        tapId("achievement-plan-1")
+        see("achievement-detail")
+        pause()
+        shot("成就-點開一張")
+        closeSheetAndWait()
+        goBack()
+        tapId("me-row-help")
+        see("help-start")
+        pause()
+        shot("使用說明")
+        goBack()
+        toTop()
         tapId("me-row-usual")
         see("me-kind-solo")
         pause()
@@ -173,7 +191,19 @@ final class SceneUITests: SceneUITestCase {
             tapId("me-row-later")
             pause()
             shot("下次再來")
+            goBack()
         }
+        // 外觀：選深色馬上換，再換回跟著手機
+        bring("me-row-look")
+        shot("我-往下捲")
+        app.buttons["外觀：跟著手機"].firstMatch.tap()
+        app.buttons["深色"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["外觀：深色"].firstMatch.waitForExistence(timeout: 10), "選了深色，那一列沒有跟著換")
+        pause()
+        shot("我-深色")
+        app.buttons["外觀：深色"].firstMatch.tap()
+        app.buttons["跟著手機"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["外觀：跟著手機"].firstMatch.waitForExistence(timeout: 10), "沒有換回跟著手機")
     }
 
     /* ---------- 2026-12-24 介面重新規劃片 1：「我」最上面直接開新的一趟 ---------- */

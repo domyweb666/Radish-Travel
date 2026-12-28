@@ -90,6 +90,12 @@ final class UpdateNoticeUITests: SceneUITestCase {
         XCTAssertTrue(waitUntil(timeout: 5) { (toggle.value as? String) == "0" }, "點了要關掉")
         shot("我-產品更新關著")
 
+        // 「我」的「新功能」：隨時可以再看一次，產品更新關著也看得到
+        tapId("me-row-whatsnew")
+        see("news-0", timeout: 30)
+        settledShot("我-新功能")
+        goBack()
+
         app.terminate()
         launch(reset: false, ["-uitest-updates"])
         openTab("me")
