@@ -21,6 +21,10 @@ on:
         description: "只補填說明：填已經上傳的建置號（例 10），不重新建置。空著就整條跑"
         required: false
         default: ""
+      store_name:
+        description: "只看或改後台的 app 名字：填 list 只列出來，填新名字就改。不會建置"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -43,7 +47,7 @@ jobs:
     name: 規則引擎測試（Linux）
     runs-on: ubuntu-latest
     container: swift:6.0-noble
-    if: ${{ !inputs.notes_build && (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[testflight]')) }}
+    if: ${{ !inputs.notes_build && !inputs.store_name && (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[testflight]')) }}
     steps:
       - uses: actions/checkout@v4
       - name: swift test
@@ -52,7 +56,7 @@ jobs:
   ios-build:
     name: 建置並上傳 TestFlight（macOS）
     needs: core-tests
-    if: ${{ !inputs.notes_build && (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[testflight]')) }}
+    if: ${{ !inputs.notes_build && !inputs.store_name && (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[testflight]')) }}
     # Apple 現在只收用 iOS 26 SDK（Xcode 26）編的 app，所以機器跟 Xcode 都用 26。
     # 2026-12-23 改用 Intel：arm64 那批排兩個多小時後被 GitHub 放棄，Intel 幾分鐘就排到。編譯比較慢，時間上限放寬。
     runs-on: macos-26-intel
@@ -242,6 +246,34 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: node ios/ci/testflight_notes.mjs
+      - name: 刪金鑰（不管成敗）
+        if: always()
+        run: rm -f "$ASC_KEY_P8_PATH"
+
+  store-name:
+    name: 看或改後台的 app 名字
+    if: ${{ inputs.store_name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: 設暫存路徑
+        run: echo "ASC_KEY_P8_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 還原 API 金鑰
+        env:
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 || secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          bash ios/ci/restore_asc_key.sh "$ASC_KEY_P8_PATH"
+      - name: 看或改名字
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          STORE_NAME: ${{ inputs.store_name }}
+        run: node ios/ci/store_name.mjs
       - name: 刪金鑰（不管成敗）
         if: always()
         run: rm -f "$ASC_KEY_P8_PATH"
