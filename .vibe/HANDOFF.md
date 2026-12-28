@@ -1,25 +1,26 @@
-# Handoff：改名黑桃旅行做完，成就正在改成行李箱貼紙，做好就出 0.14.0 到 TestFlight
+# Handoff：改名黑桃旅行做完，成就改成行李箱貼紙也做完，出 0.14.0 前等多米回一題
 
 > 2026-12-28 晚上。分支 `work/whole-plan-1225`，全部已推，沒併 main，沒出 TestFlight。
 > 較早的細節（測試紀錄、2026-12-27 改了什麼、後端、更早的交接）在 `.vibe/handoff/archive/2026-12-28-改名與貼紙前.md`。
 
 ## 下一步從哪繼續
 
-1. 成就那包 Swift 已提交（09722d8），**還沒編譯過**。測試已派：A1 52277658746（SceneUITests test46、test51）。背景跑 `bash .claude/tmp/shots/w.sh A1` 等結果。沒編過先看：`AchievementsScreen.swift` 的 `@GestureState(resetTransaction:)`／`.updating` 型別、`AppStore.swift` 的 `syncStickers(&…, lost: &…)`。
-2. Z2 52270906965（貼紙之前的版本）三條一次全過，外觀、使用說明、新功能、深色的截圖都看過，沒問題，不用再看。A1 只要看貼紙：成就頁上半、往下捲、詳情、橫幅、「我」那一列。
-3. 過了、截圖沒問題就**直接出 TestFlight，不用再問**（多米 2026-12-28：「跑完就出 TestFlight」，之後他說成就要重做，我講了等成就做好一起出）。紅了或畫面不對就先停下來跟他說。
-   - 做法：推一筆 commit 訊息帶 `[testflight]`（不要帶 `[skip ci]`），或推標籤。跑 `ios.yml`，上次約 1 小時 40 分。
-   - `TESTFLIGHT_NOTES` 和 `WhatsNew.swift` 0.14.0 都已改成貼紙的說法，不用再動。
-4. 上傳成功後更新這份和記憶檔 `radish-travel-ios-2026-11.md`、`MEMORY.md` 那一行。
+1. **等多米回一句：深色行李箱的橫紋，直接出 TestFlight 用真機看，還是先改畫法再出。** 沒回之前不要出版。
+   - A2（52293977305，d25bc6e，只跑 test46）過了，但中途查畫面逾時、重試才過。深色成就頁的大行李箱多出黑色橫紋，每條剛好 32 點、邊緣是階梯狀；同一輪和 A1 的淺色都沒有。
+   - 推測是模擬器的顯示問題：箱身是一整塊填色（`StickerCase.swift` 的 `TrunkShape.draw`），程式裡沒有橫紋，也沒有分深淺色。沒有真機證實。
+   - 要改畫法：把 `trunk` 的 `Canvas` 換成一般圖形或一張圖，再看一次深色截圖。
+2. 可以出的話：推一筆 commit 訊息帶 `[testflight]`（不要帶 `[skip ci]`）。跑 `ios.yml`，上次約 1 小時 40 分。`TESTFLIGHT_NOTES` 和 `WhatsNew.swift` 0.14.0 都寫好了。
+3. 上傳成功後更新這份和記憶檔 `radish-travel-ios-2026-11.md`、`MEMORY.md` 那一行。
 
-## 進行中（程式寫完，等編譯和測試）
+已看過：A1（52277658746）兩條、Z2（52270906965）三條都一次過，淺色成就頁、詳情、橫幅、「我」、外觀深色、使用說明、新功能都正常。沒拿到的貼紙在深色下原本太亮，已補深色版（d25bc6e），截圖看過是對的。
+
+## 進行中（程式寫完，編譯和測試過了，剩深色行李箱的橫紋）
 
 **成就改成行李箱貼紙**（多米選甲）。
 - 樣張 `.uiux/16-成就重做-2026-12-28/樣張.png` 最左邊、清單 `成就清單.md`（22 個，2 個秘密）、貼紙 `貼紙總覽.png`、畫法 `stickers.py`（`python stickers.py export` 重新輸出到 app）。
 - 圖已放進 `ios/Radish/Assets.xcassets/Stickers/`（43 張，5c5594e），用 `Image("Stickers/<id>")`，沒拿到的是 `<id>-locked`，秘密是 `secret-locked`。
 - Swift：`RadishCore/Achievements.swift`、`Components/StickerCase.swift`（箱子和版位表）、`Components/StickerBanner.swift`、`Screens/AchievementsScreen.swift`。存檔多一個可選欄位 `AppState.stickers`（日期、順序、看過沒）。成就頁（大行李箱＋分類）、詳情可拖著轉、拿到時上方橫幅、「我」那列寫「7 張」。更新上來的人已達成的安靜補記，不跳一堆橫幅、不編日期。
 - 鐵則：不做排行、稀有、連續天數、限時，不寫總共幾張，不發系統通知，花錢不給貼紙。
-- 要檢查：沒拿到的貼紙底是淺米色，深色模式下會不會太亮。
 
 ## 這次做完的
 
