@@ -16,7 +16,7 @@
 - 又照 H 的截圖改了一批，再跑四組全過：J1 52092678852（SceneTrip SceneStop，18 條）、J2 52095407175（SceneMove NearbyAsk StopMenu UpdateNotice，39 條，2 條重試才過，是模擬器開關 app 逾時）、J4 52108978430（AnyCity PrepHome Scene，31 條）、K4 52126367424（SceneAsk SceneCheck SceneStopOnePage，36 條；前兩次派都是 GitHub 機器斷線，測試沒開始）。
 - 改了共用按鈕和共用文字元件後再跑，都過：D2 52131425051（SheetDrag SceneMove）、R2 52147560578（TripSettings TodayPage Flow Pass WholePlan，71 條）、S1 52161679234（StopMenu NearbyAsk，23 條）、T1 52169594770（SwapCards DaySheet AddStop SceneStopOnePage，42 條）、T2 52176066166（Pass WholePlan Flow DayAsk PrepHome，53 條）。R1 52136694100 是模擬器開不起來，一條都沒開始就超時，內容併到 S1、T1 重跑。
 - T1 裡排順序 test10 三次失敗兩次，是「旁聽手指」改壞的，e6abe77 修掉（見下面「往上拉半頁誤按」），之後：U1 52193324235 往上拉誤按兩條主測試過，紅的三條裡兩條是機器逾時；U2 52193384899 選單、附近、移站 35 條全過，試試看卡跑到 2 條就滿 3 小時，剩下 8 條沒補跑（沒直接改到它，只換了半頁高度的寫法，留到出版前那次）。
-- **排順序往下拖一律彈回去**：12/26 做這個功能就有，以前只測過往上拖。V1 52214920744 錄影看到 45 次全彈回。List 裡設了不能拖的時段標題，前面就放不進東西；746008a 改用 `Sheets/OrderList.swift`（UITableView）。W1 52225316926 只跑排順序三條，一次全過。W1 的截圖看到每一站的白底卡片不見、標題變擠，後來補回來，**補的這一筆沒編譯過、沒看過畫面**（多米說不要再加測），出版前那次要先看「排順序」這張。
+- **排順序往下拖一律彈回去**：12/26 做這個功能就有，以前只測過往上拖。V1 52214920744 錄影看到 45 次全彈回。List 裡設了不能拖的時段標題，前面就放不進東西；746008a 改用 `Sheets/OrderList.swift`（UITableView）。W1 52225316926 只跑排順序三條，一次全過。W1 的截圖看到每一站的白底卡片不見、標題變擠，後來補回來，X1 52238761692 編譯過、截圖看過，正常。
 - 每輪截圖都看過，清單在 `.claude/tmp/shots/<run id>/看圖.md`。
 - 腳本在 `.claude/tmp/shots/`：`groups.txt` 分組、`sent.txt` 派出紀錄、`next.sh <組>` 有空位才派、`w.sh <組>` 等結果並印摘要。一組控制在 90 分鐘內，上限 180 分鐘。
 - 已知：Pass test10 沒接上測試商店會跳過，真的買一次只能真機驗。模擬器偶爾整個卡住，重試會過。推送觸發的那種 run 幾秒就紅，是 macOS 工作沒跑，看 Linux 那個工作就好。
@@ -34,7 +34,7 @@
 - 斷行：`sentenceGlued`／`prepGlued`／`cardNameGlued` 三個函式管，新詞加進 `GLUED_WORDS`、`PREP_WORDS`、`CARD_NAME_WORDS`。畫面用黏過的字，要另外給 `.accessibilityLabel(原字)`。「不、沒、未」跟後面的字一律黏住，免得單看一行意思相反（「不會上傳」斷成「會上傳」）。固定的說明句用 `sentenceText(...)`，會自己帶原字給 VoiceOver。AI 給的站名沒有詞表，太長還是會從中間斷。
 
 ### 出下一版時（先問多米）
-0. 先確認最後一筆（排順序的白底卡片）編得過、畫面對；試試看卡剩 8 條一起補跑。
+0. 試試看卡剩 8 條一起補跑。
 1. `WhatsNew.swift` 的 0.14.0 已寫好八條。
 2. `.github/workflows/ios.yml:39` 的 `TESTFLIGHT_NOTES` 還是 0.13.0 的，要換，不能有 ★☆ 這類符號。
 
@@ -55,7 +55,7 @@
 
 ### 等多米
 - **app 名字定案（多米 2026-12-28）：Deckaway**，商店寫「Deckaway 旅行牌」。查過沒同名：台灣與美國 App Store、Google Play、台灣智慧局、美國商標局（2026-12-28）；deckaway.app 沒人註冊，deckaway.com 有人註冊但打不開。商標沒有申請，網域沒有買，都要先問他。Roamdeck 不能用（已是別人的收費 app）。
-- **圖示與牌背選 C 牌做的行李箱（2026-12-28），已做進 app（47f533e）**：`AppIcon-1024.png`、`TarotFaces.swift` 的 `TarotBack`、顯示名稱與約 40 處寫「蘿蔔旅行」的地方都換成 Deckaway，新功能說明多一條。bundle id、程式裡的 Radish 名稱不改。後端（E:\app-servers）的提示詞裡若還寫蘿蔔旅行，要改得重新部署，先問。X1 52238761692 只跑三條（旅行牌、新功能頁、排順序），結果見下。
+- **圖示與牌背選 C 牌做的行李箱（2026-12-28），已做進 app（47f533e）**：`AppIcon-1024.png`、`TarotFaces.swift` 的 `TarotBack`、顯示名稱與約 40 處寫「蘿蔔旅行」的地方都換成 Deckaway，新功能說明多一條。bundle id、程式裡的 Radish 名稱不改。後端（E:\app-servers）的提示詞裡若還寫蘿蔔旅行，要改得重新部署，先問。X1 52238761692 只跑三條（旅行牌、新功能頁、排順序）：一次全過（4 分鐘），牌背、新功能頁、白底卡片截圖都看過，沒問題。手機桌面上的圖示還沒在真機看。
 - **蘿蔔圖釘與拔蘿蔔也要換（多米 2026-12-28）**，等他挑：樣張 `.uiux/15-改名Deckaway-2026-12-28/取代蘿蔔-樣張.png`，甲 翻牌收進行李箱（推薦）、乙 在牌上蓋章，用 `moments.py` 重畫。要動的：`Components/PullMoment.swift`（到站動畫）、`Screens/WorldScreen.swift` 的 `WorldRadishMark`（圖釘，大小規則 `worldRadishSize` 不變）、`Components/HarvestSheet.swift`（回顧那籃蘿蔔）、`Kit/RadishShape.swift`（形狀）、`seoul.json` 的「少一個坑，多一顆蘿蔔」等到站短句、`TripScreenParts.swift:1167` 黏字表。字也要跟著換：「去過了，拔起來」「拔起來了」「都拔完了」散在 TripNextStop、StopScreen、StopScreenParts、VisitedScreen、WorldScreen、DaySheet、NearbySheet、ReplySheet、Achievements、Chat、NearbyAsk、Plan、PlanEdits、RouteSuggest 和測試；甲就改「去過了，收起來」。存檔欄位 `pulled` 不改名。
 - 地圖沒查到的站，現在留在 AI 給的位置、照樣估路程。建議「地圖上確定沒有」的改寫距離不明，代價是那些站從地圖上消失。
 - 走路比地鐵快、又超過走路上限的路段，時間寫太短（抽 1,500 段約 6%），跟上一條同一個公式，一起定。
