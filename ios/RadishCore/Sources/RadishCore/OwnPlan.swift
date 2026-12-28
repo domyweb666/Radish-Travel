@@ -167,6 +167,12 @@ func ownReplan(
     }
     // 本來就留白、現在還是空的，照樣留白
     for i in next.slots.indices where next.slots[i].items.isEmpty && next.slots[i].off != true {
+        // 他說過要留白的，標了沒空也記著，之後取消沒空才不會被補滿
+        if saidRest(old, next.slots[i].day, next.slots[i].part) {
+            next.slots[i].rest = true
+            next.slots[i].restSaid = true
+            continue
+        }
         // 沒空的一定是留白（blankTrip 記的）；原本沒空、現在有空了，變回空著
         if busyAt(d.busy, next.slots[i].day, next.slots[i].part) { continue }
         if busyAt(old.busy, next.slots[i].day, next.slots[i].part) { continue }

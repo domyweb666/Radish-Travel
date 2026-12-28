@@ -113,8 +113,8 @@ func replanTrip(
     return next
 }
 
-/// 手機整趟重排（首爾）：他自己說要留白的時段照樣空著，排進去的拿掉。那一段本來就沒有站，不會拿到留著的站
-private func keepSaidRests(_ old: Trip, _ next: inout Trip) {
+/// 手機排整趟、整趟重排（首爾）：他自己說要留白的時段照樣空著，排進去的拿掉。那一段本來就沒有站，不會拿到留著的站
+func keepSaidRests(_ old: Trip, _ next: inout Trip) {
     for si in next.slots.indices where next.slots[si].off != true {
         if !saidRest(old, next.slots[si].day, next.slots[si].part) { continue }
         next.slots[si].items = []

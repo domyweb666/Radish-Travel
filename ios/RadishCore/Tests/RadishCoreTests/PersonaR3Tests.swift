@@ -161,6 +161,50 @@ final class PersonaR3Tests: XCTestCase {
         XCTAssertEqual(try off(nil), [true, true], "出發前別天還能排，照樣留白")
     }
 
+    func test旅途中留白的時段過了_再送一次還是同一包() throws {
+        var t: Trip = try tokyo()
+        t.id = "k1"
+        let si: Int = try at(t, 2, .am)
+        t.slots[si].items = []
+        t.slots[si].rest = true
+        t.slots[si].restSaid = true
+        func mark(_ hour: Int, _ minute: Int) throws -> String {
+            let clock: ChatClock = ChatClock(phase: .trip(day: 2), hour: hour, minute: minute)
+            return serverPlanMark(
+                try JSONSerialization.data(withJSONObject: serverPlanInput(t, defaultSettings(), clock: clock)))
+        }
+        XCTAssertEqual(try mark(8, 0), try mark(16, 0), "上午過了，留白那格送的不能變，不然會多算一次")
+    }
+
+    func test先用手機排一版_他說要留白的還是空的() throws {
+        var d: TripDraft = draft()
+        d.city = nil
+        d.cityInfo = nil
+        var s: AppState = AppState()
+        var t: Trip = blankTrip(d)
+        let si: Int = try at(t, 2, .pm)
+        t.slots[si].rest = true
+        t.slots[si].restSaid = true
+        s.trip = t
+        XCTAssertNotNil(phonePlan(&s))
+        let next: Trip = try XCTUnwrap(s.trip)
+        XCTAssertEqual(next.slots[try at(next, 2, .pm)].items, [])
+        XCTAssertEqual(next.slots[try at(next, 2, .pm)].restSaid, true)
+        XCTAssertFalse(allItems(next).isEmpty)
+    }
+
+    func test沒資料的城市_留白又標沒空_重排後取消沒空還是留白() throws {
+        var t: Trip = try tokyo()
+        let si: Int = try at(t, 2, .pm)
+        t.slots[si].rest = true
+        t.slots[si].restSaid = true
+        _ = setBusy(&t, [TripBusy(day: 2, part: .pm)])
+        var next: Trip = replanTrip(t, draftOf(t), defaultSettings())
+        _ = setBusy(&next, nil)
+        XCTAssertEqual(next.slots[try at(next, 2, .pm)].restSaid, true)
+        XCTAssertEqual(rests(next), "第 2 天下午")
+    }
+
     /* ---------- 4. 開一趟後復原，懷孕還在 ---------- */
 
     func test開一趟復原_懷孕放回來() throws {

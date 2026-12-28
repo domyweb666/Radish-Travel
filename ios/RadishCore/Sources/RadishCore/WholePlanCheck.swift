@@ -423,16 +423,17 @@ func saidRest(_ t: Trip, _ day: Int, _ part: Part) -> Bool {
 }
 
 /// 重排時照樣留白的格子（wholeFrame 的位置）：他要留白的（Slot.restKept）、裡面沒有站。剛好空著的不算，要補。
-/// 能排的全部都是留白的話等於整趟空著，就都不算，不然一站都排不進去
+/// 能排的全部都是留白的話等於整趟空著，就都不算，不然一站都排不進去。
+/// 已經過了的留白照樣算在裡面（本來就不會排）：跟著現在變的話，斷線後再送一次會被當成另一包，多算一次
 func wholeRests(_ t: Trip, _ frame: [Slot], _ now: TripNow?) -> Set<Int> {
     var out: Set<Int> = []
     var other: Bool = false
     for i in frame.indices {
         let s: Slot = frame[i]
-        if s.off == true || slotPast(now, s.day, s.part) || partBusy(t, s.day, s.part) { continue }
+        if s.off == true || partBusy(t, s.day, s.part) { continue }
         if s.restKept && s.items.isEmpty {
             out.insert(i)
-        } else {
+        } else if !slotPast(now, s.day, s.part) {
             other = true
         }
     }

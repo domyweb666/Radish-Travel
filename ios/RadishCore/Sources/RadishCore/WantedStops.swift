@@ -191,6 +191,7 @@ func phonePlan(_ d: inout AppState) -> String? {
     let made: Trip = generate(draftOf(old), d.settings, visited: visitedOf(d.baskets), want: want)
     var next: Trip = old
     next.slots = made.slots
+    keepSaidRests(old, &next)
     next.planBy = PlanBy.app
     next.planMark = nil
     next.planTweaks = old.tweaks ?? []
