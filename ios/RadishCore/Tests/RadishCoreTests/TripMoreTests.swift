@@ -136,41 +136,100 @@ final class TripMoreTests: XCTestCase {
 
     // MARK: 成就
 
-    func test成就_只有里程碑_從存檔算() {
-        var d: AppState = state()
-        var list: [Milestone] = milestones(d)
-        XCTAssertTrue(list.first { $0.id == "plan-1" }!.done)
-        XCTAssertFalse(list.first { $0.id == "pull-1" }!.done)
-        XCTAssertEqual(milestoneLine(list), "達成了 1 個", "只寫達成幾個，不寫分母")
-        XCTAssertEqual(milestoneValue(list), "1 個")
-        let found: Found = allItems(d.trip!).first!
-        d.trip!.slots[found.si].items[found.ii].status = .pulled
-        list = milestones(d)
-        XCTAssertTrue(list.first { $0.id == "pull-1" }!.done, "拔起來一站")
-        XCTAssertEqual(milestoneLine(list), "達成了 2 個")
-        XCTAssertEqual(Set(list.map { $0.id }).count, list.count, "代號不重複")
-        for m in list {
-            XCTAssertFalse(m.title.contains("連續"), "不做連續天數")
-            XCTAssertFalse(m.title.contains("/"), "名字裡不寫分母")
-            XCTAssertGreaterThan(m.goal, 0)
+    /// 一趟收起來的：去過 stops 站，都在第 1 天
+    private func kept(_ id: String, _ stops: Int, days: Int, _ c: Cat = .eat) -> Basket {
+        let items: [BasketItem] = (0..<stops).map { (i: Int) -> BasketItem in
+            BasketItem(n: "站\(i)", s: .S, c: c, day: 1)
         }
+        return Basket(id: id, title: id, items: items, start: "2025-05-01", days: days)
     }
 
-    func test成就_城市和國家那兩條都在_問AI那條拿掉() {
+    private func one(_ d: AppState, _ id: String) throws -> Milestone {
+        return try XCTUnwrap(milestones(d).first { (m: Milestone) -> Bool in m.id == id })
+    }
+
+    func test成就_22個_空存檔都沒拿到_不做催人的() {
+        var d: AppState = AppState()
+        d.settings = defaultSettings()
+        let list: [Milestone] = milestones(d)
+        XCTAssertEqual(list.count, 22)
+        XCTAssertEqual(Set(list.map { $0.id }).count, list.count, "代號不重複")
+        XCTAssertEqual(StickerGroup.allCases.map { (g: StickerGroup) -> Int in list.filter { $0.group == g }.count }, [7, 6, 5, 2, 2])
+        XCTAssertTrue(list.allSatisfy { !$0.done && $0.goal > 0 })
+        XCTAssertFalse(list.contains { $0.title.contains("連續") || $0.title.contains("/") })
+        XCTAssertEqual(milestoneLine(list), "行李箱上還沒有貼紙")
+        XCTAssertEqual(milestoneValue(list, nil), "還沒有")
+    }
+
+    func test成就_現在這趟和收起來的加在一起_不重複算() throws {
         var d: AppState = state()
-        d.aiLog = ["a": 15, "b": 5]
-        let ids: [String] = milestones(d).map { $0.id }
-        XCTAssertFalse(ids.contains("ask-20"), "不催人多問 AI")
-        XCTAssertTrue(ids.contains("city-3"), "哪個城市都能開一趟，去過 3 個城市做得到")
-        XCTAssertTrue(ids.contains("country-3"), "哪個國家都能去，去過 3 個國家做得到")
-        let sorted: [Milestone] = milestonesInOrder(milestones(d))
-        XCTAssertEqual(Set(sorted.map { $0.id }), Set(ids), "排順序不能掉")
-        XCTAssertEqual(sorted.first?.id, "plan-1", "達成的排前面")
-        XCTAssertEqual(sorted.first.map { milestoneProgress($0) }, "達成了")
-        XCTAssertEqual(sorted.last.map { milestoneProgress($0) }, "0 / 3")
-        var empty: AppState = AppState()
-        empty.settings = defaultSettings()
-        XCTAssertEqual(milestoneLine(milestones(empty)), "還沒有達成的")
-        XCTAssertEqual(milestoneValue(milestones(empty)), "還沒有")
+        XCTAssertTrue(try one(d, "plan-1").done)
+        let found: Found = try XCTUnwrap(allItems(d.trip!).first)
+        d.trip!.slots[found.si].items[found.ii].status = .pulled
+        d.trip!.slots[found.si].items[found.ii].photos = ["a.jpg"]
+        XCTAssertEqual(try one(d, "pull-30").have, 1)
+        // 收起來之後數字一樣：去過的站在 items，留著的那份行程不再算一次
+        archiveTrip(&d)
+        XCTAssertNil(d.trip)
+        XCTAssertEqual(try one(d, "pull-30").have, 1)
+        XCTAssertEqual(try one(d, "photo-1").have, 1)
+        d.baskets.append(kept("b1", 5, days: 7))
+        XCTAssertEqual(try one(d, "pull-30").have, 6)
+        XCTAssertTrue(try one(d, "day-5").done, "同一趟同一天 5 站")
+        XCTAssertTrue(try one(d, "long-7").done)
+        XCTAssertTrue(try one(d, "again-2").done, "兩趟都在首爾")
+        XCTAssertGreaterThanOrEqual(try one(d, "eat-10").have, 5)
+        // 一站都沒去過的那一趟，不算玩滿、也不算又去一次
+        d.baskets = [kept("b1", 0, days: 9), kept("b2", 1, days: 3)]
+        XCTAssertEqual(try one(d, "long-7").have, 3)
+        XCTAssertEqual(try one(d, "again-2").have, 1)
+    }
+
+    func test成就_還沒拿到的寫走到哪_秘密的先不說() throws {
+        var d: AppState = state()
+        XCTAssertEqual(stickerNote(try one(d, "pull-30")), "0 / 30")
+        XCTAssertEqual(stickerNote(try one(d, "pull-1")), "去過 1 站", "只要一個的寫怎樣拿到")
+        XCTAssertEqual(stickerNote(try one(d, "plan-1")), "排出 1 趟行程", "拿到的寫怎樣拿到")
+        let secret: Milestone = try one(d, "later-5")
+        XCTAssertEqual(stickerTitle(secret), "？？？")
+        XCTAssertEqual(stickerNote(secret), "先不說")
+        XCTAssertFalse(stickerSpoken(secret, nil).contains("下次再來"), "念的也不能講出來")
+        d.seeds = (0..<5).map { (i: Int) -> Seed in Seed(id: "s\(i)", n: "站\(i)", a: "", why: "") }
+        XCTAssertEqual(stickerTitle(try one(d, "later-5")), "留一點下次")
+    }
+
+    func test貼紙_新達成的寫日期_更新上來的安靜補記() throws {
+        var d: AppState = state()
+        var lost: [String: StickerMark] = [:]
+        XCTAssertEqual(syncStickers(&d, today: "2026-12-28", quiet: false, lost: &lost), [], "第一次記，不跳出來講")
+        XCTAssertEqual(d.stickers?["plan-1"], StickerMark(on: nil, n: 1, seen: true), "不知道哪天拿到的不寫日期")
+        XCTAssertEqual(milestoneValue(milestones(d), d.stickers), "1 張")
+        d.baskets = [kept("b1", 1, days: 3)]
+        XCTAssertEqual(syncStickers(&d, today: "2026-12-29", quiet: false, lost: &lost), ["pull-1"])
+        XCTAssertEqual(d.stickers?["pull-1"], StickerMark(on: "2026-12-29", n: 2, seen: false))
+        XCTAssertEqual(stickerDay(d.stickers?["pull-1"]), "2026/12/29 拿到")
+        XCTAssertEqual(milestoneValue(milestones(d), d.stickers), "2 張・有新的")
+        XCTAssertEqual(stickersOnCase(milestones(d), d.stickers).map { $0.id }, ["plan-1", "pull-1"], "先拿到的先貼")
+        XCTAssertEqual(syncStickers(&d, today: "2026-12-30", quiet: false, lost: &lost), [], "講過的不再講")
+        // 存了再讀還在；舊檔沒有這一欄也讀得進來
+        let back: AppState = try JSONDecoder().decode(AppState.self, from: JSONEncoder().encode(d))
+        XCTAssertEqual(back.stickers, d.stickers)
+        XCTAssertNil(try JSONDecoder().decode(AppState.self, from: Data("{}".utf8)).stickers)
+    }
+
+    func test貼紙_沒達成就拿掉_按復原放回原本那一筆() {
+        var d: AppState = state()
+        var lost: [String: StickerMark] = [:]
+        d.stickers = [:]
+        d.baskets = [kept("b1", 1, days: 3)]
+        syncStickers(&d, today: "2026-12-01", quiet: false, lost: &lost)
+        let was: StickerMark? = d.stickers?["pull-1"]
+        d.baskets = []
+        syncStickers(&d, today: "2026-12-05", quiet: false, lost: &lost)
+        XCTAssertNil(d.stickers?["pull-1"], "刪掉那一趟，日期和新都拿掉")
+        d.baskets = [kept("b1", 1, days: 3)]
+        XCTAssertEqual(syncStickers(&d, today: "2026-12-05", quiet: true, lost: &lost), [], "復原不算新拿到")
+        XCTAssertEqual(d.stickers?["pull-1"], was, "日期還是原本那天")
+        XCTAssertNotNil(was)
     }
 }

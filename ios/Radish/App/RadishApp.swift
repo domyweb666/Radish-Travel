@@ -203,6 +203,8 @@ struct RootView: View {
                 .updateNotices()
                 DayWatch()
                 NoticeVoice()
+                // 拿到新貼紙時從上面滑下來的那一條（Components/StickerBanner.swift）
+                StickerBanner()
                 // 請 AI 排整趟：等同意、等待、沒排成的那一張蓋滿整頁，連分頁列一起（Components/WholePlanViews.swift）
                 WholeCover()
             }

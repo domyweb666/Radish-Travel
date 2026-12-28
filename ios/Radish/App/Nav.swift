@@ -38,7 +38,7 @@ enum Push: Hashable {
     case visited(AlbumSource)
     /// 去過的地方（設計稿 QC-0013「去過 2」）：地圖一張卡，下面照國家、城市分。從「我」進來
     case world
-    /// 成就：只有里程碑，一條一張牌。從「我」進來
+    /// 成就：行李箱貼紙，拿到的貼在箱子上（Screens/AchievementsScreen.swift）。從「我」進來，點上面滑下來那一條也到這裡
     case achievements
     /// 使用說明（Screens/HelpScreen.swift）。從「我」進來
     case help
@@ -80,6 +80,8 @@ final class Nav {
     /// 別的分頁要這趟停在「整趟」那一格（今日的「這趟」那一列）。這趟那一頁接到就切過去、收回 false。
     /// 用布林不用計數：這趟分頁第一次打開才建出來，那時候也要看得到這件事
     var wantsWholeTrip: Bool = false
+    /// 點了「拿到新貼紙」那一條：成就頁打開後直接點開這一張。成就頁接到就收回 nil
+    var wantsSticker: String?
     /// 已經在分頁最上層、又點了一次同一格分頁就加一：那個分頁的 Screen 捲回頁頂（R08）。
     /// 系統分頁列自己也會捲，這是保險；兩個一起捲停的位置一樣
     private(set) var topTap: Int = 0
@@ -132,6 +134,13 @@ final class Nav {
     func showWholeTrip() {
         wantsWholeTrip = true
         show(.trip)
+    }
+
+    /// 從任何地方跳到成就頁。給代號就接著點開那一張
+    func showStickers(_ id: String? = nil) {
+        wantsSticker = id
+        if me.last != Push.achievements { me = [Push.achievements] }
+        tab = .me
     }
 
     private func stack(_ key: TabKey) -> [Push] {

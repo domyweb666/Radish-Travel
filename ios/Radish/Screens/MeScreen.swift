@@ -194,7 +194,7 @@ struct MeScreen: View {
                 }
                 .accessibilityIdentifier("me-row-world")
             }
-            SettingsRow("成就", value: milestoneValue(milestones(store.s))) {
+            SettingsRow("成就", value: milestoneValue(milestones(store.s), store.s.stickers)) {
                 nav.push(.achievements)
             }
             .accessibilityIdentifier("me-row-achievements")

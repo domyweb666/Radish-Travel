@@ -1,7 +1,7 @@
 // 行李箱：關著的（牌背中間、世界地圖的圖釘）和打開的（到站那一下、這趟的回顧），還有收進去的那張牌要用的資料。
 // 2026-12-28 多米選的甲案「翻牌，收進行李箱」，取代蘿蔔。
 // 樣張和畫法在 .uiux/15-改名Deckaway-2026-12-28/（取代蘿蔔-樣張.png、moments.py、draw.py），座標照那裡搬。
-// 出發前「準備」裡的行李箱是另一塊，在 SuitcaseCard.swift。
+// 出發前「準備」裡的行李箱在 SuitcaseCard.swift，成就頁貼貼紙的那只在 StickerCase.swift。
 import SwiftUI
 
 /// 黑桃，跟 app 圖示上那個一樣（畫法在樣張資料夾的 spade.py）。r 是中心到尖端，down 是倒過來，像撲克牌右下角那個
@@ -141,13 +141,6 @@ struct VisitedCard: Hashable {
     /// 場景圖。nil 就放種類圖示
     let scene: String?
     let icon: IconKey
-
-    /// 不是一站的牌（成就頁）：自己給名字和圖
-    init(name: String, scene: String?, icon: IconKey) {
-        self.name = name
-        self.scene = scene
-        self.icon = icon
-    }
 
     init(_ it: Stop, _ trip: Trip) {
         self.name = it.n

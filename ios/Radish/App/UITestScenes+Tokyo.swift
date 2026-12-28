@@ -102,6 +102,7 @@
             case "pool-done": return withTokyoPool(tokyoDone())
             case "trips": return tokyoManyTrips()
             case "world": return tokyoWorld()
+            case "stickers": return tokyoStickers()
             case "full":
                 return tokyoDayTwo([
                     TokyoSpot(day: 2, part: .am, id: "tk-asakusa"),
@@ -279,6 +280,40 @@
                 if !d.baskets.isEmpty { d.baskets[0].id = "uitest-\(i)" }
             }
             d.trip = tokyoTripOf(10, 5)
+            return d
+        }
+
+        /// 成就頁：旅途中第 2 天，去過 29 站，再收一站就拿到「腿好痠」。先拿到 6 張，「第一張照片」還沒看過。
+        /// 另外有一趟放在其他排好的，「我」那一列才會寫一共幾趟
+        private static func tokyoStickers() -> AppState {
+            var d: AppState = start()
+            for (i, ago) in [-400, -200, -40].enumerated() {
+                var old: Trip = tokyoTripOf(ago, 5)
+                pull(&old, [1, 2, 3])
+                if i == 0 {
+                    old.errands = (1...5).map { (n: Int) -> Errand in
+                        Errand(id: "uitest-e\(n)", who: "媽媽", what: "藥妝 \(n)", qty: 1, note: nil, done: true)
+                    }
+                }
+                d.trip = old
+                _ = archiveTrip(&d)
+                if !d.baskets.isEmpty { d.baskets[0].id = "uitest-\(i)" }
+            }
+            // 只有檔名，沒有真的照片：成就頁只數幾張
+            if !d.baskets.isEmpty && !d.baskets[0].items.isEmpty {
+                d.baskets[0].items[0].photos = ["uitest-sticker.jpg"]
+            }
+            d.trip = makeTrip(30, 6, d.settings)
+            shelveCurrent(&d)
+            var trip: Trip = tokyoFill(-1, 8, people: 2, TOKYO_EIGHT)
+            pull(&trip, [1])
+            d.trip = trip
+            // 當成四十天前拿到的：第一次是安靜補記，先放一份空的才會寫日期
+            var lost: [String: StickerMark] = [:]
+            d.stickers = [:]
+            for id in syncStickers(&d, today: addDays(todayISO(), -40), quiet: false, lost: &lost) where id != "photo-1" {
+                d.stickers?[id]?.seen = true
+            }
             return d
         }
 

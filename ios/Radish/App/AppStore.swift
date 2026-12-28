@@ -74,6 +74,8 @@ final class AppStore {
     var wholeStage: WholeStage = .idle
     /// AI 排好之後每一站查地圖查到哪。只在查的那段時間和查完之後有，不存檔；復原、換趟、重排就清掉
     var vetRun: VetRun?
+    /// 剛拿到、還沒跳出來講的貼紙（成就的代號）。上面滑下來那一條（Components/StickerBanner.swift）拿去顯示。只放在記憶體
+    private(set) var freshStickers: [String] = []
 
     /// 正在等 AI 排的那一次、正在查地圖的那一輪。按先不排、復原、換趟時取消
     @ObservationIgnored var wholeTask: Task<Void, Never>?
@@ -81,6 +83,8 @@ final class AppStore {
     /// 第幾次叫 AI 排。取消之後才回來的那一次對不上，就不套
     @ObservationIgnored var wholeSeq: Int = 0
     @ObservationIgnored private var undoStack: [UndoSnap] = []
+    /// 這次打開之後變成沒達成、拿掉的貼紙。按復原拿回來時放回原本那一筆，日期不變
+    @ObservationIgnored private var lostStickers: [String: StickerMark] = [:]
     /// 沒送出去、但那一列正在打別的：先放這裡，那一列空了再放回去
     @ObservationIgnored private var keptTalk: [TalkTarget: [String]] = [:]
     /// 第 1 天那一列裡，從開一趟時寫的那句改出來、還沒講的字（wishTyped）。沒有改就是 nil
@@ -223,6 +227,8 @@ final class AppStore {
                 show("上次存的資料讀不出來，已經另外留一份沒有刪。現在先從空白開始。", false)
             }
         }
+        // 更新上來的人、換過規則的：已經達成的安靜補記，不跳出來講
+        syncStickers(&s, today: today, quiet: true, lost: &lostStickers)
         ready = true
         syncReminderList()
         // 先開始盯網路，第一次要送給 AI 時才知道有沒有網路
@@ -349,6 +355,8 @@ final class AppStore {
         movePool(&draft)
         moveErrands(&draft)
         dropStartCards(&draft)
+        // 新達成的貼紙記下今天，變成沒達成的拿掉。跟這一步一起存，不多留一步復原
+        let fresh: [String] = syncStickers(&draft, today: today, quiet: false, lost: &lostStickers)
         // 這一步救了選到一半的牌：復原用的那幾份也要有，按復原才不會掉
         rescueBefore(&prev, &undoStack, after: draft)
         let swap: Bool = tripSwapped(prev, draft)
@@ -373,6 +381,7 @@ final class AppStore {
         } else {
             s = draft
         }
+        if !fresh.isEmpty { freshStickers += fresh }
         save()
         if let message, !message.isEmpty {
             show(message, undoable)
@@ -465,6 +474,7 @@ final class AppStore {
         var was: AppState = s
         rescueBefore(&was, &undoStack, after: next)
         syncEats(&next)
+        syncStickers(&next, today: today, quiet: true, lost: &lostStickers)
         // 復原回來的對話裡，等不到回覆的那句要能再送一次
         if !talkBusy { markUnanswered(&next) }
         leaveTrip(next.trip?.id)
@@ -566,6 +576,23 @@ final class AppStore {
         undoStack[undoStack.count - 1].checkWas = old
     }
 
+    /// 要跳出來講的那幾張拿走。已經看過的、復原之後沒有了的不講
+    func takeStickers() -> [Milestone] {
+        let ids: [String] = freshStickers
+        freshStickers = []
+        let marks: [String: StickerMark]? = s.stickers
+        return milestones(s).filter { (m: Milestone) -> Bool in ids.contains(m.id) && stickerIsNew(m, marks) }
+    }
+
+    /// 點開看過這一張了，「新」收掉。不進復原，也不動提示條
+    func seeSticker(_ id: String) {
+        guard s.stickers?[id]?.seen == false else { return }
+        act(animated: false) { (d: inout AppState) -> String? in
+            d.stickers?[id]?.seen = true
+            return nil
+        }
+    }
+
     func dismissNotice() {
         noticeTask?.cancel()
         notice = nil
@@ -598,6 +625,10 @@ final class AppStore {
         startDraft = StartDraft()
         // 備份裡選牌選到一半的：有這趟就先把牌放進下次再來，還沒有這趟就留給開一趟那一頁接（StartTrip 的 bringBack）
         dropStartCards(&fresh)
+        // 貼紙照換進來的那一份：備份裡有日期的帶著，沒有的安靜補記；全部清掉就是空的
+        lostStickers = [:]
+        freshStickers = []
+        syncStickers(&fresh, today: today, quiet: true, lost: &lostStickers)
         marks = nil
         s = fresh
         refillWishes()

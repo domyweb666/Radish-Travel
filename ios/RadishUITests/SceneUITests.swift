@@ -122,7 +122,8 @@ final class SceneUITests: SceneUITestCase {
     }
 
     func test46我的短清單和各頁() {
-        openScene("trips")
+        // 成就種好資料的那個場景：旅途中，另外排好一趟，去過三趟，拿到 6 張貼紙
+        openScene("stickers")
         openTab("me")
         // 2026-12-28 起五組：我的旅行（現在這趟、開新的一趟）、平常的我那一組、備份那一組、外觀和產品更新、使用說明那一組
         var last: CGFloat = -1
@@ -146,13 +147,19 @@ final class SceneUITests: SceneUITestCase {
         XCTAssertFalse(isThere("me-row-backup-save"), "存備份檔收進備份那一頁，不該在最上層")
         pause()
         shot("我")
-        // 成就：一格一張牌，點一張打開半頁講怎樣算達成
+        // 成就：上面一只貼了貼紙的行李箱，下面分類；點一張開大張的
+        XCTAssertTrue(byId("me-row-achievements").label.contains("6 張・有新的"), byId("me-row-achievements").label)
         tapId("me-row-achievements")
-        see("achievements-line")
+        XCTAssertEqual(see("achievements-line").label, "行李箱上貼了 6 張")
         pause()
         shot("成就")
-        tapId("achievement-plan-1")
-        see("achievement-detail")
+        drag(0.75, 0.2)
+        pause()
+        shot("成就-往下捲")
+        XCTAssertTrue(bring("achievement-later-5").label.contains("？？？"), "秘密的拿到之前不能講是什麼")
+        tapId("achievement-photo-1")
+        XCTAssertEqual(see("achievement-detail").label, "在一站放 1 張照片")
+        see("achievement-state")
         pause()
         shot("成就-點開一張")
         closeSheetAndWait()
@@ -204,6 +211,29 @@ final class SceneUITests: SceneUITestCase {
         app.buttons["外觀：深色"].firstMatch.tap()
         app.buttons["跟著手機"].firstMatch.tap()
         XCTAssertTrue(app.buttons["外觀：跟著手機"].firstMatch.waitForExistence(timeout: 10), "沒有換回跟著手機")
+    }
+
+    /* ---------- 2026-12-28 成就改成行李箱貼紙 ---------- */
+
+    /// 收第 30 站：到站那一下收掉之後，上面滑下來一條；點了直接開那一張，看過就不再標「新」
+    func test51拿到新貼紙_上面滑下來一條_點了開那一張() {
+        openScene("stickers", ["-uitest-stickers"])
+        openTab("today")
+        tapId("next-pull")
+        // 到站那一下約兩秒，慢的機器可能還沒問到就收掉了，所以有看到才點掉
+        if has("pull-moment", 3) { byId("pull-moment").tap() }
+        let banner: XCUIElement = see("sticker-banner", timeout: 30)
+        XCTAssertTrue(banner.label.contains("腿好痠"), banner.label)
+        pause()
+        shot("拿到新貼紙")
+        banner.tap()
+        XCTAssertEqual(see("achievement-detail", timeout: 20).label, "去過 30 站")
+        XCTAssertTrue(see("achievement-state").label.contains("拿到"), "沒有寫哪天拿到")
+        pause()
+        shot("新貼紙的詳情")
+        closeSheetAndWait()
+        XCTAssertEqual(see("achievements-line").label, "行李箱上貼了 7 張")
+        XCTAssertNotEqual(bring("achievement-pull-30").value as? String, "新的", "看過了還標著新")
     }
 
     /* ---------- 2026-12-24 介面重新規劃片 1：「我」最上面直接開新的一趟 ---------- */
