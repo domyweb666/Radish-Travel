@@ -958,7 +958,7 @@ extension AppStore {
             return false
         }
         if dest.kind == .bridge {
-            show("連電腦的 Claude CLI 看不到圖。填 Claude API 金鑰，或用 Deckaway 伺服器，才能問圖。", false)
+            show("連電腦的 Claude CLI 看不到圖。填 Claude API 金鑰，或用黑桃旅行伺服器，才能問圖。", false)
             return false
         }
         if let hold = talkHold {

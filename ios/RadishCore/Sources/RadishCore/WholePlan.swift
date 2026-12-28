@@ -263,7 +263,7 @@ func wholePlanPrompt(
         + " \"days\":[{\"day\":1,\"am\":{\"off\":true},\"pm\":{\"stops\":[" + stop + "]},\"eve\":{\"stops\":[]}}],\n"
         + " \"left\":[\"排不進去的、為什麼\"]}"
 
-    var out: String = "你是旅遊行程 app「Deckaway」裡排行程的助手。照下面這位台灣使用者的資料，把整趟排好。\n\n"
+    var out: String = "你是旅遊行程 app「黑桃旅行」裡排行程的助手。照下面這位台灣使用者的資料，把整趟排好。\n\n"
     out += "這趟：\n" + lines.joined(separator: "\n") + "\n\n"
     out += mid + "\n\n"
     out += "規則：\n" + rules.joined(separator: "\n") + idRule + "\n\n"

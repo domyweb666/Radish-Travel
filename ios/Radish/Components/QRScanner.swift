@@ -36,7 +36,7 @@ struct QRScanner: View {
             case .denied:
                 DomyEmptyState(
                     title: "相機沒有打開",
-                    message: "去 iPhone 的設定，找到 Deckaway，把「相機」打開，再回來掃。不想開也可以，關掉這頁，貼上電腦印的網址。",
+                    message: "去 iPhone 的設定，找到黑桃旅行，把「相機」打開，再回來掃。不想開也可以，關掉這頁，貼上電腦印的網址。",
                     actionTitle: "打開設定",
                     action: { openAppSettings() }
                 )

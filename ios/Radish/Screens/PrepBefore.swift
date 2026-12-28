@@ -263,7 +263,7 @@ struct PrepBefore: View {
                 }
             } else {
                 remindShown = false
-                store.say("通知沒有開。到 iPhone 的「設定」打開 Deckaway 的通知，再回來開一次。")
+                store.say("通知沒有開。到 iPhone 的「設定」打開黑桃旅行的通知，再回來開一次。")
             }
         }
     }

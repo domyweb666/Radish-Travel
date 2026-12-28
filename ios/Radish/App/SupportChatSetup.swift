@@ -9,7 +9,7 @@ enum SupportChatSetup {
 
     /// 網址寫錯時是 nil，「我」就不出現那一列
     static let config: SupportChatConfig? = URL(string: "https://domyweb.org").map { (url: URL) -> SupportChatConfig in
-        SupportChatConfig(appSlug: appSlug, baseURL: url, appName: "Deckaway")
+        SupportChatConfig(appSlug: appSlug, baseURL: url, appName: "黑桃旅行")
     }
 
     /// 顏色、字型都接 C 和 T，不寫色碼

@@ -346,7 +346,7 @@ struct DayMap: View {
                 }
             }
             if controls && locator.denied {
-                DomyText("沒有拿到定位的允許。到 iPhone 的「設定 → Deckaway → 位置」打開，就能在地圖上看到自己。", .footnote, tone: .secondary)
+                DomyText("沒有拿到定位的允許。到 iPhone 的「設定 → 黑桃旅行 → 位置」打開，就能在地圖上看到自己。", .footnote, tone: .secondary)
             }
         }
         .onChange(of: locator.tick) { _, _ in goToMe() }

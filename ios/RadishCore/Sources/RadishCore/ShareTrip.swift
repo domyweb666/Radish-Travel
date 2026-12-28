@@ -357,7 +357,7 @@ func sharePlanHtml(_ p: SharePlan) -> String {
     if stops.contains(where: { (s: ShareStop) -> Bool in s.ai != nil }) {
         out += "<p>寫「AI 加的」的站沒有核對過開放時間，去之前先查。</p>"
     }
-    out += "<p>用 Deckaway 排的。</p></footer>\n</div>\n</body>\n</html>\n"
+    out += "<p>用黑桃旅行排的。</p></footer>\n</div>\n</body>\n</html>\n"
     // 使用者打的字都跳脫過引號，不會誤刪
     if !p.pack { out = out.replacingOccurrences(of: " lang=\"ko\"", with: "") }
     return out
@@ -392,7 +392,7 @@ private func shareTextTail(_ p: SharePlan) -> String {
     }
     let all: Int = seen.count
     let yes: Int = seen.filter { (b: Bool) -> Bool in b }.count
-    var out: String = "Deckaway 排的。"
+    var out: String = "黑桃旅行排的。"
     if all > 0 && yes == 0 {
         out += "這 \(all) 站都還沒看過官方頁，"
     } else if all > 0 && yes == all {

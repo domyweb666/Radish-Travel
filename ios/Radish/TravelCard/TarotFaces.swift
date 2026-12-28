@@ -113,7 +113,7 @@ struct TarotBack: View {
             var bag: GraphicsContext = g
             bag.translateBy(x: 80, y: 120)
             bag.scaleBy(x: 0.074, y: 0.074)
-            CaseShape.draw(bag, trunk: cream, metal: gold, mark: brick)
+            CaseShape.draw(bag, trunk: cream, metal: gold, mark: SceneInk.night.color)
         }
         .clipShape(TarotCorner())
         .accessibilityHidden(true)

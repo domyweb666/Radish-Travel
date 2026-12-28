@@ -159,7 +159,7 @@ enum BackupIO {
             return .failed("這個備份檔壞了或沒有存完整，手機裡的每一趟都沒有動到。")
         case .bad:
             clearTemp("in")
-            return .failed("這個檔不是 Deckaway 的備份，手機裡的每一趟都沒有動到。")
+            return .failed("這個檔不是黑桃旅行的備份，手機裡的每一趟都沒有動到。")
         }
     }
 

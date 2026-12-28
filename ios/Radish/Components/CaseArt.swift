@@ -4,7 +4,18 @@
 // 出發前「準備」裡的行李箱是另一塊，在 SuitcaseCard.swift。
 import SwiftUI
 
-/// 直邊的四角星，跟 app 圖示上那顆一樣。waist 是凹進去的地方離中心多遠（尖角的幾分之幾）
+/// 黑桃，跟 app 圖示上那個一樣（畫法在樣張資料夾的 spade.py）。r 是中心到尖端，down 是倒過來，像撲克牌右下角那個
+func caseSpade(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, down: Bool = false) -> Path {
+    let k: CGFloat = (down ? -r : r) / 100
+    return caseSpadeUnit.applying(CGAffineTransform(a: k, b: 0, c: 0, d: k, tx: x, ty: y))
+}
+
+/// 中心在 0,0，尖端在上面 100
+private let caseSpadeUnit: Path = svgPath(
+    "M0 -100C20 -60 90 -25 90 25C90 56 68 74 44 74C28 74 16 66 9 54C10 74 16 88 32 100H-32"
+        + "C-16 88 -10 74 -9 54C-16 66 -28 74 -44 74C-68 74 -90 56 -90 25C-90 -25 -20 -60 0 -100Z")
+
+/// 直邊的四角星，牌背滿版的小星星用。waist 是凹進去的地方離中心多遠（尖角的幾分之幾）
 func caseStar(_ x: Double, _ y: Double, _ r: Double, _ waist: Double = 0.3) -> Path {
     var path: Path = Path()
     for i in 0..<8 {
@@ -25,8 +36,9 @@ enum CaseShape {
     static let handleLine: CGFloat = 58
     static let wheels: [Path] = [tarotFrame(-190, 270, 96, 96, 40), tarotFrame(94, 270, 96, 96, 40)]
     static let trunk: Path = tarotFrame(-270, -290, 540, 610, 76)
-    static let star: Path = caseStar(0, 15, 196, 0.32)
-    static let sparks: [Path] = [caseStar(-188, -208, 44), caseStar(188, 238, 44)]
+    static let spade: Path = caseSpade(0, 15, 176)
+    /// 左上、右下各一個小的，像撲克牌的角
+    static let corners: [Path] = [caseSpade(-196, -206, 48), caseSpade(196, 236, 48, down: true)]
     /// 外圈白邊多寬
     static let halo: CGFloat = 50
     /// 整只連白邊佔的格子
@@ -36,9 +48,9 @@ enum CaseShape {
         g.stroke(handle, with: .color(metal), style: StrokeStyle(lineWidth: handleLine))
         for wheel in wheels { g.fill(wheel, with: .color(metal)) }
         g.fill(trunk, with: .color(body))
-        g.fill(star, with: .color(mark))
+        g.fill(spade, with: .color(mark))
         if small { return }
-        for spark in sparks { g.fill(spark, with: .color(mark)) }
+        for corner in corners { g.fill(corner, with: .color(mark)) }
     }
 
     /// 白邊：每一塊都往外描一圈，先畫
@@ -53,7 +65,7 @@ enum CaseShape {
 /// 關著的小行李箱，外面一圈白邊，放在地圖上才看得清楚。給多高就畫多高
 struct ClosedCase: View {
     let height: CGFloat
-    /// 很小的時候只留中間那顆星，兩顆小的會糊掉
+    /// 很小的時候只留中間那個黑桃，兩個小的會糊掉
     var small: Bool = false
 
     var body: some View {
@@ -79,8 +91,8 @@ struct CaseFront {
     let height: CGFloat
     /// 黃色箱口多高
     let rim: CGFloat
-    let starY: CGFloat
-    let starR: CGFloat
+    let markY: CGFloat
+    let markR: CGFloat
     /// 左邊那顆輪子，右邊的照著翻過去
     let wheel: CGRect
 
@@ -89,10 +101,10 @@ struct CaseFront {
 
     /// 到站那一下
     static let arrival = CaseFront(
-        width: 300, height: 170, rim: 26, starY: 98, starR: 46, wheel: CGRect(x: 34, y: 162, width: 44, height: 34))
+        width: 300, height: 170, rim: 26, markY: 98, markR: 46, wheel: CGRect(x: 34, y: 162, width: 44, height: 34))
     /// 這趟的回顧，寬一點、矮一點
     static let recap = CaseFront(
-        width: 412, height: 130, rim: 24, starY: 78, starR: 36, wheel: CGRect(x: 46, y: 124, width: 44, height: 26))
+        width: 412, height: 130, rim: 24, markY: 78, markR: 36, wheel: CGRect(x: 46, y: 124, width: 44, height: 26))
 }
 
 /// 打開的行李箱正面。牌放在它後面，箱口蓋住牌的下半，看起來就是插在裡面
@@ -112,8 +124,8 @@ struct OpenCase: View {
             g.fill(tarotFrame(look.width - w.maxX, w.minY, w.width, w.height, 13), with: .color(gold))
             g.fill(tarotFrame(0, 0, look.width, look.height, 30), with: .color(SceneInk.brick.color))
             g.fill(tarotFrame(0, 0, look.width, look.rim, look.rim / 2), with: .color(gold))
-            let star: Path = caseStar(Double(look.width / 2), Double(look.starY), Double(look.starR), 0.32)
-            g.fill(star, with: .color(SceneInk.cream.color))
+            let mark: Path = caseSpade(look.width / 2, look.markY, look.markR)
+            g.fill(mark, with: .color(SceneInk.cream.color))
         }
         .frame(width: width, height: width * look.tall / look.width)
         .allowsHitTesting(false)
