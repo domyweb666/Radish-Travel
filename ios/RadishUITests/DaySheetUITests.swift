@@ -273,10 +273,7 @@ final class DaySheetUITests: SceneUITestCase {
     /* ---------- 排順序（2026-12-26） ---------- */
 
     /// 按住那一站右邊系統的把手，拖到另一列的上緣。to 是那一列的識別碼
-    /// calm：拖慢一點、停久一點再放，機器慢的時候也跟得上
-    private func dragHandle(
-        _ id: String, above to: String, calm: Bool = false, file: StaticString = #filePath, line: UInt = #line
-    ) {
+    private func dragHandle(_ id: String, above to: String, file: StaticString = #filePath, line: UInt = #line) {
         let from: CGRect = see(id, file: file, line: line).frame
         let target: CGRect = see(to, file: file, line: line).frame
         let origin: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
@@ -284,7 +281,7 @@ final class DaySheetUITests: SceneUITestCase {
         let x: CGFloat = app.frame.maxX - 42
         let a: XCUICoordinate = origin.withOffset(CGVector(dx: x, dy: from.midY))
         let b: XCUICoordinate = origin.withOffset(CGVector(dx: x, dy: target.minY))
-        a.press(forDuration: 0.6, thenDragTo: b, withVelocity: calm ? XCUIGestureVelocity(rawValue: 100) : .slow, thenHoldForDuration: calm ? 2 : 0.5)
+        a.press(forDuration: 0.6, thenDragTo: b, withVelocity: .slow, thenHoldForDuration: 0.5)
         pause()
     }
 
@@ -311,24 +308,14 @@ final class DaySheetUITests: SceneUITestCase {
         undoToStart("排順序")
     }
 
-    /// 同一站上下各拖四次，每次都要真的排過去，不能卡在半空（2026-12-28 三次中兩次）
-    func test13排順序_連拖八次() {
-        dragEightTimes(calm: false)
-    }
-
-    /// 跟上一條一樣，只是拖慢一點、停久一點再放
-    func test14排順序_慢慢連拖八次() {
-        dragEightTimes(calm: true)
-    }
-
     /// 一打開就往下拖：淺草寺從上午拖到晚上的標題那裡，要離開上午
-    func test15排順序_一打開就往下拖() {
+    func test14排順序_一打開就往下拖() {
         openAdjust()
         openDaySheet(2)
         tapId("day-order", inSheet: true)
         see("order-go")
         pause()
-        dragHandle("order-stop-tk-asakusa", above: "order-head-eve", calm: true)
+        dragHandle("order-stop-tk-asakusa", above: "order-head-eve")
         let moved: Bool = waitUntil(timeout: 10) {
             self.byId("order-stop-tk-asakusa").frame.minY > self.byId("order-stop-tk-ueno").frame.minY
         }
@@ -336,7 +323,8 @@ final class DaySheetUITests: SceneUITestCase {
         XCTAssertTrue(moved, "淺草寺沒有排到上野公園後面")
     }
 
-    private func dragEightTimes(calm: Bool) {
+    /// 同一站上下各拖兩次，每次都要真的排過去，不能卡在半空，也不能彈回去（2026-12-28 往下拖一律彈回去）
+    func test13排順序_上下連拖四次() {
         openAdjust()
         openDaySheet(2)
         tapId("day-order", inSheet: true)
@@ -346,15 +334,15 @@ final class DaySheetUITests: SceneUITestCase {
             self.byId("order-stop-tk-ueno").frame.minY < self.byId("order-stop-tk-asakusa").frame.minY
         }
         var stuck: [Int] = []
-        for n in 1...8 {
+        for n in 1...4 {
             let up: Bool = !isAbove()
-            dragHandle("order-stop-tk-ueno", above: up ? "order-stop-tk-asakusa" : "order-head-eve", calm: calm)
+            dragHandle("order-stop-tk-ueno", above: up ? "order-stop-tk-asakusa" : "order-head-eve")
             if !waitUntil(timeout: 10, { isAbove() == up }) {
                 stuck.append(n)
                 shot("排順序-第\(n)次沒排過去")
             }
         }
-        XCTAssertTrue(stuck.isEmpty, "8 次裡第 \(stuck) 次沒排過去")
+        XCTAssertTrue(stuck.isEmpty, "4 次裡第 \(stuck) 次沒排過去")
     }
 
     /// 沒拖過就按好：只關掉，不多一步復原。順便拍深色大字

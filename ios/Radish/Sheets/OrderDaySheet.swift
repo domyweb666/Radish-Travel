@@ -1,6 +1,6 @@
 // 排順序（多米 2026-12-26 點頭）：從調整這天（DaySheet.swift）的「排順序」打開，sheets.open(.orderDay(day:))。
-// 這天的站分上午、下午、晚上列出來，按住右邊系統的拖拉把手排，可以拖到別的時段。整天放同一個 List、
-// 時段的標題也是一列（不能拖），因為系統的 onMove 不能跨 Section。旁白用系統把手自己的調整動作。
+// 這天的站分上午、下午、晚上列出來，按住右邊系統的拖拉把手排，可以拖到別的時段。整天放同一個清單
+// （OrderList.swift），時段的標題也是一列（不能拖）。旁白用系統把手自己的調整動作。
 // 在路上、已經過了的時段放不進去，去過的站不能動：放了會彈回去，上面那行字講原因。鎖住的站可以動（跟移一站一樣）。
 // 按「好」才一次套上去，一步復原；沒變就只關掉。規則在 RadishCore/PlanEdits.swift 的 orderMove、orderDay。
 import Accessibility
@@ -67,18 +67,17 @@ struct OrderDaySheet: View {
 
     private func stopList(_ trip: Trip, _ list: [OrderRow]) -> some View {
         let stops: [Found] = dayStops(trip, day)
-        return List {
-            ForEach(list) { (row: OrderRow) in
-                rowView(trip, row, list, stops)
-            }
-            .onMove { (from: IndexSet, to: Int) in
-                move(trip, list, from, to)
-            }
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        // 編輯模式常開，把手一直在。沒有 onDelete，左邊不會有刪除的圓圈
-        .environment(\.editMode, .constant(EditMode.active))
+        return OrderList(
+            rows: list,
+            canMove: { (row: OrderRow) -> Bool in
+                guard case .stop(let id) = row,
+                    let found = stops.first(where: { (x: Found) -> Bool in x.it.id == id })
+                else { return false }
+                return !orderFixed(found, now)
+            },
+            onMove: { (from: Int, to: Int) -> Bool in move(trip, list, from, to) },
+            content: { (row: OrderRow) -> AnyView in AnyView(rowView(trip, row, list, stops)) }
+        )
     }
 
     @ViewBuilder
@@ -89,24 +88,13 @@ struct OrderDaySheet: View {
                 .fillLeading()
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(row.id)
-                .listRowInsets(EdgeInsets(top: T.Space.s2, leading: T.Space.s1, bottom: T.Space.s1, trailing: 0))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .moveDisabled(true)
+                .padding(EdgeInsets(top: T.Space.s2, leading: T.Space.s1, bottom: T.Space.s1, trailing: 0))
         case .stop(let id):
             if let found = stops.first(where: { (x: Found) -> Bool in x.it.id == id }) {
                 OrderStopRow(it: found.it, fixed: orderFixed(found, now))
                     .accessibilityIdentifier(row.id)
-                    .listRowInsets(
-                        EdgeInsets(top: T.Space.s3, leading: T.Space.s4, bottom: T.Space.s3, trailing: T.Space.s4)
-                    )
-                    .listRowBackground(
-                        RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous)
-                            .fill(C.surface)
-                            .padding(.vertical, T.Space.s1 / 2)
-                    )
-                    .listRowSeparator(.hidden)
-                    .moveDisabled(orderFixed(found, now))
+                    .padding(.vertical, T.Space.s3)
+                    .padding(.horizontal, T.Space.s4)
             }
         }
     }
@@ -122,16 +110,17 @@ struct OrderDaySheet: View {
         return name
     }
 
-    private func move(_ trip: Trip, _ list: [OrderRow], _ from: IndexSet, _ to: Int) {
-        guard let at = from.first else { return }
+    /// 放不下回 false
+    private func move(_ trip: Trip, _ list: [OrderRow], _ from: Int, _ to: Int) -> Bool {
         var next: [OrderRow] = list
-        why = orderMove(&next, trip, day, at, to, now)
+        why = orderMove(&next, trip, day, from, to, now)
         if let why {
             // 列會彈回原位，畫面上看得到；旁白要另外講
             AccessibilityNotification.Announcement(why).post()
-            return
+            return false
         }
         rows = next
+        return true
     }
 
     private func save(_ list: [OrderRow]) {
