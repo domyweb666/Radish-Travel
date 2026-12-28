@@ -70,14 +70,15 @@ final class OrderListCoordinator: NSObject, UITableViewDataSource, UITableViewDe
         }
         .margins(.all, 0)
         .minSize(height: 0)
-        .background {
-            if !isHead {
-                RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous)
-                    .fill(C.surface)
-                    .padding(.vertical, T.Space.s1 / 2)
-            }
+        // 站的白底卡片畫在整格後面，連把手那一塊；標題沒有底
+        var back: UIBackgroundConfiguration = UIBackgroundConfiguration.clear()
+        if !isHead {
+            back.backgroundColor = UIColor(C.surface)
+            back.cornerRadius = T.Radius.md
+            back.backgroundInsets = NSDirectionalEdgeInsets(
+                top: T.Space.s1 / 2, leading: 0, bottom: T.Space.s1 / 2, trailing: 0)
         }
-        cell.backgroundConfiguration = .clear()
+        cell.backgroundConfiguration = back
         return cell
     }
 

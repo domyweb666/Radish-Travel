@@ -88,7 +88,7 @@ struct OrderDaySheet: View {
                 .fillLeading()
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(row.id)
-                .padding(EdgeInsets(top: T.Space.s2, leading: T.Space.s1, bottom: T.Space.s1, trailing: 0))
+                .padding(EdgeInsets(top: T.Space.s3, leading: T.Space.s1, bottom: T.Space.s1, trailing: 0))
         case .stop(let id):
             if let found = stops.first(where: { (x: Found) -> Bool in x.it.id == id }) {
                 OrderStopRow(it: found.it, fixed: orderFixed(found, now))
