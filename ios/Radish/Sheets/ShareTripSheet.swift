@@ -18,9 +18,10 @@ struct ShareTripSheet: View {
     private let privacy: String = "你寫的幾點到、訂的時間會放，寫明是你自己記的。AI 寫的須知也會放在整趟和大字版，標著 AI 寫的，裡面可能提到誰不能吃什麼。照片、那一句、花費、「平常的我」的過敏、「這趟要先知道的事」都不會放。"
 
     /// 住處也排成一站時，開關沒開會寫成什麼先講
-    private func stayFooter(_ stayStop: Bool) -> String {
-        if !stayStop || withStay { return privacy }
-        return "這趟的飯店、民宿會寫成「\(STAY_WORD)」。" + privacy
+    private func stayFooter(_ stayStop: Bool, _ memo: Bool) -> String {
+        let said: String = memo ? (withMemo ? "你的備註也會放。" : "你的備註不會放。") + privacy : privacy
+        if !stayStop || withStay { return said }
+        return "這趟的飯店、民宿會寫成「\(STAY_WORD)」。" + said
     }
 
     /// 這趟有沒有寫過備註。沒有就不畫開關
@@ -52,7 +53,7 @@ struct ShareTripSheet: View {
                 let stay: Bool = shareHasStay(trip) || stayStop
                 let memo: Bool = hasMemo(trip)
                 if stay || memo {
-                    DomySection(footer: stayFooter(stayStop)) {
+                    DomySection(footer: stayFooter(stayStop, memo)) {
                         if stay {
                             ToggleRow("放上住的地方", isOn: $withStay, disabled: busy)
                                 .accessibilityIdentifier("share-stay")
