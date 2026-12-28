@@ -124,4 +124,5 @@ def main():
     d.text((W//2, 750), '上面是縮小後在主畫面、設定裡的樣子', font=f(24), fill='#5F5B54', anchor='mm')
     d.text((W//2, 845), '同一組的牌背', font=f(28, True), fill=CREAM, anchor='mm')
     o.save(H/'樣張.png')
-main()
+if __name__ == "__main__":
+    main()

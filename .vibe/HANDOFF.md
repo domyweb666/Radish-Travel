@@ -55,7 +55,8 @@
 
 ### 等多米
 - **app 名字定案（多米 2026-12-28）：Deckaway**，商店寫「Deckaway 旅行牌」。查過沒同名：台灣與美國 App Store、Google Play、台灣智慧局、美國商標局（2026-12-28）；deckaway.app 沒人註冊，deckaway.com 有人註冊但打不開。商標沒有申請，網域沒有買，都要先問他。Roamdeck 不能用（已是別人的收費 app）。
-- **圖示與牌背等他挑**：樣張 `.uiux/15-改名Deckaway-2026-12-28/樣張.png`，A 牌扇日出（推薦）、B 牌裡的風景、C 牌做的行李箱；SVG 在同資料夾 `svg/`，`draw.py` 重畫。B 轉灰階時牌跟底色太接近，選它要先調底色。挑好之後才動 app：換圖示（`AppIcon-1024.png`）、牌背（`TravelCard/TarotFaces.swift` 的 `TarotBack`，現在還是蘿蔔）、「今天試試看」那張蓋著的牌、app 顯示名稱與畫面上寫「蘿蔔旅行」的地方、商店名稱。bundle id 不改。
+- **圖示與牌背選 C 牌做的行李箱（2026-12-28），已做進 app（47f533e）**：`AppIcon-1024.png`、`TarotFaces.swift` 的 `TarotBack`、顯示名稱與約 40 處寫「蘿蔔旅行」的地方都換成 Deckaway，新功能說明多一條。bundle id、程式裡的 Radish 名稱不改。後端（E:\app-servers）的提示詞裡若還寫蘿蔔旅行，要改得重新部署，先問。X1 52238761692 只跑三條（旅行牌、新功能頁、排順序），結果見下。
+- **蘿蔔圖釘與拔蘿蔔也要換（多米 2026-12-28）**，等他挑：樣張 `.uiux/15-改名Deckaway-2026-12-28/取代蘿蔔-樣張.png`，甲 翻牌收進行李箱（推薦）、乙 在牌上蓋章，用 `moments.py` 重畫。要動的：`Components/PullMoment.swift`（到站動畫）、`Screens/WorldScreen.swift` 的 `WorldRadishMark`（圖釘，大小規則 `worldRadishSize` 不變）、`Components/HarvestSheet.swift`（回顧那籃蘿蔔）、`Kit/RadishShape.swift`（形狀）、`seoul.json` 的「少一個坑，多一顆蘿蔔」等到站短句、`TripScreenParts.swift:1167` 黏字表。字也要跟著換：「去過了，拔起來」「拔起來了」「都拔完了」散在 TripNextStop、StopScreen、StopScreenParts、VisitedScreen、WorldScreen、DaySheet、NearbySheet、ReplySheet、Achievements、Chat、NearbyAsk、Plan、PlanEdits、RouteSuggest 和測試；甲就改「去過了，收起來」。存檔欄位 `pulled` 不改名。
 - 地圖沒查到的站，現在留在 AI 給的位置、照樣估路程。建議「地圖上確定沒有」的改寫距離不明，代價是那些站從地圖上消失。
 - 走路比地鐵快、又超過走路上限的路段，時間寫太短（抽 1,500 段約 6%），跟上一條同一個公式，一起定。
 - 站列「AI 加的」紅色小標跟「這天休館」同色，建議換灰底或淡橘。
