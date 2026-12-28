@@ -54,9 +54,10 @@
 - app 改名，往「旅行牌」走，不叫蘿蔔也不叫塔羅。**名字還沒選**。
 
 ### 等多米
-- **app 名字定案（多米 2026-12-28）：Deckaway**，商店寫「Deckaway 旅行牌」。查過沒同名：台灣與美國 App Store、Google Play、台灣智慧局、美國商標局（2026-12-28）；deckaway.app 沒人註冊，deckaway.com 有人註冊但打不開。商標沒有申請，網域沒有買，都要先問他。Roamdeck 不能用（已是別人的收費 app）。
-- **圖示與牌背選 C 牌做的行李箱（2026-12-28），已做進 app（47f533e）**：`AppIcon-1024.png`、`TarotFaces.swift` 的 `TarotBack`、顯示名稱與約 40 處寫「蘿蔔旅行」的地方都換成 Deckaway，新功能說明多一條。bundle id、程式裡的 Radish 名稱不改。後端（E:\app-servers）的提示詞裡若還寫蘿蔔旅行，要改得重新部署，先問。X1 52238761692 只跑三條（旅行牌、新功能頁、排順序）：一次全過（4 分鐘），牌背、新功能頁、白底卡片截圖都看過，沒問題。手機桌面上的圖示還沒在真機看。
-- **蘿蔔圖釘與拔蘿蔔也要換（多米 2026-12-28）**，等他挑：樣張 `.uiux/15-改名Deckaway-2026-12-28/取代蘿蔔-樣張.png`，甲 翻牌收進行李箱（推薦）、乙 在牌上蓋章，用 `moments.py` 重畫。要動的：`Components/PullMoment.swift`（到站動畫）、`Screens/WorldScreen.swift` 的 `WorldRadishMark`（圖釘，大小規則 `worldRadishSize` 不變）、`Components/HarvestSheet.swift`（回顧那籃蘿蔔）、`Kit/RadishShape.swift`（形狀）、`seoul.json` 的「少一個坑，多一顆蘿蔔」等到站短句、`TripScreenParts.swift:1167` 黏字表。字也要跟著換：「去過了，拔起來」「拔起來了」「都拔完了」散在 TripNextStop、StopScreen、StopScreenParts、VisitedScreen、WorldScreen、DaySheet、NearbySheet、ReplySheet、Achievements、Chat、NearbyAsk、Plan、PlanEdits、RouteSuggest 和測試；甲就改「去過了，收起來」。存檔欄位 `pulled` 不改名。
+- **app 名字改定：黑桃旅行（多米 2026-12-28）**。Deckaway 嫌不好記，他要「好記的東西＋用途」，像 foodpanda。App Store（台灣、中國）、Google Play（台灣）、網路搜尋都沒同名。台灣商標：旅行那一類（039）沒有有效的「黑桃」；軟體類（009）和 042、016、041 有撲克遊戲「黑桃A ACE OF SPADES及圖」（艾妮樂絲科技，2026-12-01 註冊），圖案完全不同，但我們若要在 009 申請可能會被拿來比，優先申請 039，申請前問商標代理人。美國商標沒查。買網域、申請商標都先問他。
+- **圖示、牌背、行李箱（2026-12-28）**：牌做的行李箱，星換成黑桃，左上右下各一個小的像撲克牌的角（f559dea）。畫法 `.uiux/15-改名Deckaway-2026-12-28/spade.py`，樣張 `黑桃-樣張.png`；app 裡的形狀在 `Components/CaseArt.swift`（`caseSpade`）。資料夾名沒改。bundle id、程式裡的 Radish 名稱不改。手機桌面上的圖示還沒在真機看。
+- **蘿蔔換成「翻牌，收進行李箱」（多米選甲，2026-12-28），做完（b1e44bc）**：到站動畫 `PullMoment.swift`、世界地圖圖釘、回顧 `HarvestSheet.swift`（最多畫 7 張牌）、今日小路 `TodayPath.swift`；「去過了，拔起來」改「去過了，收起來」。存檔欄位 `pulled` 不改名。到站短句的源頭 `mobile/src/data/seoul.ts` 一起改了。**還沒動**：後端 `E:\app-servers\apps\radish-ai\src` 的 `prompt.ts`、`promptV1.ts` 還寫「拔起來了」和舊名字，改了要重新部署，先問。
+- `ios-check.yml` 的 `only_testing` 不能太長：整串 330 字左右就會讓 concurrency 名稱超過上限，那輪直接失敗、沒有任何工作。一次最多五條中文名的測試。
 - 地圖沒查到的站，現在留在 AI 給的位置、照樣估路程。建議「地圖上確定沒有」的改寫距離不明，代價是那些站從地圖上消失。
 - 走路比地鐵快、又超過走路上限的路段，時間寫太短（抽 1,500 段約 6%），跟上一條同一個公式，一起定。
 - 站列「AI 加的」紅色小標跟「這天休館」同色，建議換灰底或淡橘。
