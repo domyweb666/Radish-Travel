@@ -7,34 +7,20 @@
 
 「模擬成不同客群跑一次，看看卡在哪（假裝都買了通行證）」→「卡點全修」「開多個 subagent 修」→「修完後再模擬另外一群客群，再跑一次流程，看是否還有哪裡卡」。照計畫一路做完，最後一次交給他。
 
-## 做到哪
+## 做到哪（2026-12-29 清晨更新）
 
-- 第一輪 8 種客群：`.uiux/17-客群模擬-2026-12-29/總表.md`，19 個卡點。第一批修完，已提交推上（17cfdee），規則測試 1,332 條全過，macOS 編得過，開一趟三步的畫面測試 9 條過 8 條（紅的是元旦休館的舊問題，Q1 已修，還沒測）。
-- 第二輪 8 種新客群＋19 條驗收：`.uiux/18-客群模擬第二輪-2026-12-29/`（0-驗收、1～8）。**總表還沒寫**。
-- 第二批規格 `.claude/tmp/persona/修卡點-第二批規格.md`、`Q3-剩下.md`。進度：
-  - Q1（不掉資料、重排、改天數）寫完。Q4（後端）寫完，132 條測試過，沒部署、沒提交。
-  - Q3 前半寫完。Q3b（步驟、念出來、新功能頁）寫完。Q3a（站名、電話、相簿）也寫完。沒有子代理還在跑。
-    - 小尾巴：貼行程按「看看分得對不對」換頁時補一行 `sayAloud`（`PasteTripSheet.swift`）；`WhatsNew.swift` 等給店員看的輪椅、懷孕卡和打電話、官網接好再決定要不要寫；出版時 `project.yml` 要改 0.15.0。
-  - **Q2 只寫好規則，畫面還沒接**，要開一個子代理接手：
-    1. app 啟動和還原備份時設 `HomeFrom.phone`（手機地區）、`HomeFrom.picked = s.home`。沒設一律當台灣。
-    2. `MeScreen` 加「從哪裡出發」一列：`HOME_CHOICES`、`HOME_OTHER`，在 act 裡同時改 `home` 和 `HomeFrom.picked`。
-    3. `AllergyCardView`：蛋奶從 `@AppStorage` 改讀寫 `settings.vegEggs`，吃素改用 `tripVeg`，加 `bodyCard` 兩張（輪椅、懷孕），外文用 `cardSpeech` 設語言。
-    4. `DriverView` 加 `driverWheelchair`。
-    5. `PrepThere`：出現條件改 `tripHasCards`，入境改 `localForms(trip)`，加 `stayTaxLine`；不是台灣出發的藏掉外交部連結和領事局那句。
-    6. `StopScreenParts.swift` 的 `StopTodayBlock` 的 `warned` 改用 `tripHasCards(trip, store.s.settings)`。
-    7. 觀光稅只查了印尼、馬來西亞、紐西蘭；其他國家的消防和觀光稅沒逐國查，留空。
-  - Q2 用腳本整檔寫回過幾個共用檔。我抽查了各包的關鍵函式都還在，編譯時再留意 `Chat`、`Server`、`Plan`、`PlanEdits`、`WholePlan`、`Models`、`StartTrip`、`StopScreenParts`。
-- 第二批已存成一筆 wip 提交推上分支，**還沒編譯過**。
+- 第二批全部接完、編得過（a7bece5 那輪 7 條畫面測試全過），規則測試 1,386 條全過，都推在 `work/persona-fixes-1229`，最新 9c46d26。
+- 驗收：`.claude/tmp/persona/驗收-第二批.md`（逐條有沒有修好、沒修的原因）。補修的十條另外有人覆核，找到的三個也修了。
+- 新畫面 35 張截圖看完，小問題修了（9c46d26）。
+- 第二輪總表寫好：`.uiux/18-客群模擬第二輪-2026-12-29/總表.md`，「畫面測試結果待補」那行等下面幾輪。
+- 後端 `E:\app-servers\apps\radish-ai` 改好、測試過，沒提交、沒部署。
 
 ## 下一步
 
-1. 先開一個子代理接完 Q2 剩下的畫面（上面那幾點）。
-2. 指定檔名提交（訊息帶 [skip ci]），推上分支。`gh workflow run ios-check.yml -R domyweb666/Radish-Travel --ref work/persona-fixes-1229 -f only_testing="RadishUITests/StartStepsUITests/test01首爾三步走完_第一趟"`：Linux 規則測試兩分鐘出來，先修它；macOS 編譯要排隊。交給一個子代理盯到過。
-3. 碰到的畫面測試一輪約十條（開一趟三步、這趟的設定、貼行程、訂好了、今日、準備、東京須知、排整趟）。第一批的三輪 52350472762、52350490976、52350507868 測的是舊程式，還在排就取消。待修記在 `.claude/tmp/persona/畫面測試待修.md`。截圖一定要看新加的：人數「更多」、中途換住的地方、哪幾段沒空、貼上來的半頁、包車三選一、回住的地方、排順序的上下箭頭、給店員看的卡。
-4. 編過之後，開一個沒參與的子代理照 `0-驗收.md` 和第二輪八份報告再對一次，只看有沒有修好、有沒有修出新的。小的修掉。
-5. 寫 `.uiux/18-客群模擬第二輪-2026-12-29/總表.md`（先讀 `~/.claude/skills/domi-longform-to-notion/references/anti-ai-voice.md`），然後一次交給多米。
-
-跑客群的方法：`.claude/tmp/persona/run.mjs`、`共用說明-第二輪.md`。電腦的 `claude` 指令每週用量用完，12/30 晚上 7 點恢復，之前都用子代理代答。Bitrise 的工具這次沒接上，編譯走 GitHub。
+1. 收四輪畫面測試（`.claude/tmp/shots/sent.txt` 的 P5、P6、P9、P10）：今日 11、18，準備 01 兩條，StartSteps test05，抵達那天、東京逐頁，排順序，輪椅卡，傳給旅伴。`bash .claude/tmp/shots/w.sh P9` 會等到跑完並抓截圖。
+2. 截圖看改到的：排順序卡片間距、給司機看輪椅句在最上面、傳給旅伴的說明。紅的修一次，不行就記下來。
+3. 結果補進總表，連同「要一起問多米的」一次交給他。
+4. 出版時 `project.yml` 改 0.15.0；出版先問。
 
 ## 要一起問多米的
 
