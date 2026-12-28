@@ -1,6 +1,6 @@
 // 改這一站（介面重新規劃片 2，.uiux/13-介面重新規劃-2026-12-23/畫面規格.md 的 StopMenu）：半頁。
 // 從這趟一站的列右邊的「⋯」、長按那一列打開：sheets.open(.stopMenu(id:))。片 7 的一站頁右上角、片 8 的下一站卡也開這一張。
-// 白卡四列：換一個、移到別天或別的時段、訂好了（要先訂的站才有）、鎖住的開關；下面另一張卡「這站不去」。
+// 白卡四列：換一個、移到別天或別的時段、要先訂或訂好了（每一站都能標，2026-12-29）、鎖住的開關；下面另一張卡「這站不去」。
 // 每一列叫的都是原本就有的東西，動作照舊走 store.act(undoable: true)：
 // 換一個 → StopSwapSheet（包 StopSwapPane，這一帶沒有牌時是 StopSwapElsePane）、移動 → MoveSheet、鎖住 → StopLockRow、不去 → StopDropSheet（包 StopDropPane）。
 // 訂好的站可以記自己訂的時間（BookTimeSheet）：自己打的、選填，只拿來顯示，不拿去排順序，也不算趕不趕得上。
@@ -169,9 +169,7 @@ struct StopMenuSheet: View {
                         sheets.open(.move(id: id))
                     }
                     .accessibilityIdentifier("stop-menu-move")
-                    if needsBook(it) {
-                        bookRow(it)
-                    }
+                    bookRow(it)
                     StopLockRow(it: it, inCard: true, identifier: "stop-menu-lock")
                 }
                 DomySection {
@@ -202,11 +200,17 @@ struct StopMenuSheet: View {
         return "請 AI 找三個附近的"
     }
 
-    /// 要先訂的站才有。還沒標：按了標成訂好了（跟行李箱那一頁的圓圈同一步，提示條上能復原）。
+    /// 不用先訂的站：按了自己標成要先訂，進行李箱「要先訂」那一塊，這一列接著變成下面那種。
+    /// 要先訂的站，還沒標訂好：按了標成訂好了（跟行李箱那一頁的圓圈同一步，提示條上能復原）。
     /// 標了：下面寫自己記的時間，按了改時間。時間是使用者自己打的，畫面不寫成 app 確認過
     @ViewBuilder
     private func bookRow(_ it: Stop) -> some View {
-        if stopBooked(it, store.s.checks) {
+        if !needsBook(it) {
+            StopMenuRow(icon: "ticket", title: "這站要先訂", note: "會列進行李箱，訂好了再打勾", side: "標起來") {
+                setNeed(true)
+            }
+            .accessibilityIdentifier("stop-menu-need")
+        } else if stopBooked(it, store.s.checks) {
             let at: String? = bookedAt(it, store.s.checks)
             StopMenuRow(
                 icon: "ticket", title: "訂好了", note: at ?? "可以記自己訂的時間",
@@ -220,6 +224,21 @@ struct StopMenuSheet: View {
                 store.markBooked(it.id, it.n)
             }
             .accessibilityIdentifier("stop-menu-book")
+            if canUnneed(it) {
+                StopMenuRow(icon: "ticket", title: "不用先訂", note: "從行李箱拿掉", side: "拿掉") {
+                    setNeed(false)
+                }
+                .accessibilityIdentifier("stop-menu-unneed")
+            }
+        }
+    }
+
+    /// 自己標要先訂，或拿掉自己標的。能復原
+    private func setNeed(_ on: Bool) {
+        Haptic.select()
+        let stopId: String = id
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            return setStopNeed(&d, stopId, on)
         }
     }
 

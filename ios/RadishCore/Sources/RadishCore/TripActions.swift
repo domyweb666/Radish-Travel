@@ -38,7 +38,7 @@ private let CHECK_IDS: Set<String> = Set(CHECKLIST.map { (r: CheckItem) -> Strin
 /// 上一趟買過網卡、換過錢，不能說這一趟也辦好了。認不得的鍵換趟不動。
 /// 舊存檔的檢查表勾不分趟，放在 AppState.checks，就當成現在這趟的
 func checkFollowsTrip(_ key: String) -> Bool {
-    return key.hasPrefix("b_") || CHECK_IDS.contains(key)
+    return key.hasPrefix("b_") || key.hasPrefix("x_") || CHECK_IDS.contains(key)
 }
 
 private func tripChecks(_ checks: [String: Bool]) -> [String: Bool] {

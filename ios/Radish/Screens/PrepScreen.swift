@@ -292,3 +292,80 @@ struct PrepPickList: View {
         }
     }
 }
+
+/* ---------- 自己加一條 ---------- */
+
+/// 自己加一條要辦的事或行李。加了就排進上面「要辦的事」「行李要帶的」的最後面，打勾跟別條一樣；這裡列出加過的，可以拿掉
+struct OwnCheckAdd: View {
+    @Environment(AppStore.self) private var store
+    @State private var text: String = ""
+    @State private var group: CheckGroup = .todo
+
+    private let groups: [(CheckGroup, String)] = [(CheckGroup.todo, "要辦的事"), (CheckGroup.pack, "行李")]
+
+    private var mine: [CheckItem] {
+        return store.s.trip?.ownChecks ?? []
+    }
+
+    private var blank: Bool {
+        return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.Space.s5) {
+            Card {
+                DomyText("自己加一條", .headline)
+                Segmented(value: group, options: groups) { (g: CheckGroup) in
+                    group = g
+                }
+                DomyTextField("要記什麼", text: $text, placeholder: "例如：帶常備的眼藥水", onSubmit: { add() })
+                    .accessibilityIdentifier("own-check-text")
+                    .onChange(of: text) { (_: String, now: String) in
+                        if now.count > OWN_CHECK_MAX { text = String(now.prefix(OWN_CHECK_MAX)) }
+                    }
+                DomyButton("加進去", variant: .secondary, size: .compact, disabled: blank, fullWidth: true) {
+                    add()
+                }
+                .accessibilityIdentifier("own-check-add")
+            }
+            if !mine.isEmpty {
+                DomySection("自己加的") {
+                    ForEach(mine, id: \.id) { (r: CheckItem) in
+                        row(r)
+                    }
+                }
+            }
+        }
+    }
+
+    private func row(_ r: CheckItem) -> some View {
+        return TextRow(r.text, note: r.group == .todo ? "要辦的事" : "行李") {
+            DomyButton("拿掉", variant: .plain, size: .compact, label: "拿掉：\(r.text)") {
+                drop(r)
+            }
+            .padding(.trailing, -T.Space.s4)
+            .accessibilityIdentifier("own-check-drop-\(r.id)")
+        }
+    }
+
+    private func add() {
+        if blank { return }
+        let line: String = text
+        let to: CheckGroup = group
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            guard var trip = d.trip else { return nil }
+            guard addOwnCheck(&trip, line, to) else { return "這一條已經加過了。" }
+            d.trip = trip
+            return "加好了，在「\(to == .todo ? "要辦的事" : "行李要帶的")」最下面。"
+        }
+        text = ""
+    }
+
+    private func drop(_ r: CheckItem) {
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            guard var trip = d.trip, dropOwnCheck(&trip, r.id) != nil else { return nil }
+            d.trip = trip
+            return "拿掉了：\(r.text)。"
+        }
+    }
+}

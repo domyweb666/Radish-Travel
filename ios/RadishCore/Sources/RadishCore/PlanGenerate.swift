@@ -37,10 +37,10 @@ func areaKey(_ b: BaseKey) -> AreaKey {
     }
 }
 
-/// 第一天：幾點到，決定剩下哪幾個時段
-private func arriveParts(_ arrive: Part) -> [Part] {
+/// 第一天：幾點到，決定剩下哪幾個時段。early 是一早就到，上午也能排
+private func arriveParts(_ arrive: Part, early: Bool = false) -> [Part] {
     switch arrive {
-    case .am: return [.pm, .eve]
+    case .am: return early ? [.am, .pm, .eve] : [.pm, .eve]
     case .pm: return [.eve]
     case .eve: return []
     }
@@ -56,12 +56,12 @@ private func leaveParts(_ leave: Part) -> [Part] {
 }
 
 /// 這趟第 day 天有哪幾個時段可以排，其他的在路上。選牌的落點（CardDeal.swift）也看這個
-func tripParts(_ day: Int, days: Int, arrive: Part, leave: Part) -> [Part] {
+func tripParts(_ day: Int, days: Int, arrive: Part, leave: Part, early: Bool = false) -> [Part] {
     var parts: [Part] = [.am, .pm, .eve]
-    if day == 1 { parts = arriveParts(arrive) }
+    if day == 1 { parts = arriveParts(arrive, early: early) }
     if day == days { parts = leaveParts(leave) }
     if days == 1 {
-        let okParts: [Part] = arriveParts(arrive)
+        let okParts: [Part] = arriveParts(arrive, early: early)
         parts = parts.filter { (p: Part) -> Bool in okParts.contains(p) }
     }
     return parts
@@ -388,7 +388,7 @@ private func generateBody(
         let cardEve: Place? = cardAt[CardCell(day: day, part: .eve)]
         // 這天白天留了吃的，先算進去，別的時段才不會又排一站吃的
         eatToday = cardAm?.c == .eat || cardPm?.c == .eat ? 1 : 0
-        let parts: [Part] = tripParts(day, days: d.days, arrive: d.arrive, leave: d.leave)
+        let parts: [Part] = tripParts(day, days: d.days, arrive: d.arrive, leave: d.leave, early: d.early == true)
         let edge: Bool = day == 1 || day == d.days
         let fi: Int = full.firstIndex(of: day) ?? -1
         let lightDay: Bool = !edge && (pace == .fast ? fi % 6 == 5 : fi % 3 == 2)
@@ -429,6 +429,11 @@ private func generateBody(
         for part in PARTS {
             if !parts.contains(part) {
                 slots.append(Slot(day: day, part: part, off: true, rest: false, items: []))
+                continue
+            }
+            // 使用者說這一段沒空：不排，記成留白
+            if busyAt(d.busy, day, part) {
+                slots.append(Slot(day: day, part: part, off: nil, rest: true, items: []))
                 continue
             }
             nowPart = part
@@ -596,6 +601,7 @@ private func generateBody(
         tweaks: d.tweaks, city: d.city, base: d.base, stayName: d.stayName, name: d.name, cover: d.cover,
         start: d.start, days: d.days, arrive: d.arrive, leave: d.leave, people: d.people,
         slots: slots, flight: 0, spend: nil, rate: nil, wish: d.wish, kind: d.kind, staySpot: d.staySpot,
-        unpicked: unpicked.isEmpty ? nil : unpicked, who: d.who, kidAge: d.kidAge
+        unpicked: unpicked.isEmpty ? nil : unpicked, who: d.who, kidAge: d.kidAge,
+        stays: d.stays, early: d.early, drive: d.drive, busy: d.busy
     )
 }

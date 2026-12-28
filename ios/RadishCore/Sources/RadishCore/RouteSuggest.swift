@@ -92,11 +92,12 @@ func routeMoveLine(_ m: RouteMove) -> String {
 /// 這裡一律是手機算的（有班表照班表），只拿來比哪個順序省；給人看的分鐘用 roadLegs。rough 是只照直線估
 func routeMinutes(_ t: Trip, _ base: Settings, _ day: Int, rough: Bool = false) -> Int? {
     var total: Int = 0
-    // 沒有資料的城市可能不知道住哪：頭尾兩段改前改後都不算，只比站跟站之間
-    let noHome: Bool = homePt(tripSettings(base, t.tweaks), t).lat == nil
+    // 沒有資料的城市可能不知道住哪：頭尾不知道的那一段改前改後都不算，只比其他的
+    let ends: DayEnds = dayEnds(tripSettings(base, t.tweaks), t, day)
     let legs: [Leg?] = dayLegs(t, base, day, rough: rough)
     for (i, l) in legs.enumerated() {
-        if noHome && (i == 0 || i == legs.count - 1) { continue }
+        if ends.start == nil && i == 0 { continue }
+        if ends.end == nil && i == legs.count - 1 { continue }
         guard let l = l else { return nil }
         total += l.min
     }
@@ -305,18 +306,25 @@ private func routeDayText(_ t: Trip, _ day: Int, _ now: TripNow?) -> String {
 /// 這一天每一段怎麼去、幾分鐘（估）。照直線估，不寫地鐵：提示詞裡講的就是直線加三成，站名也不用送出去
 private func routeLegText(_ t: Trip, _ base: Settings, _ day: Int) -> String {
     let st: Settings = tripSettings(base, t.tweaks)
-    let home: String = homeName(st, t)
-    var names: [String] = [home]
+    let moves: Bool = stayMoves(t, day)
+    let night: String = homeNameAt(st, t, day, .end)
+    var names: [String] = [homeNameAt(st, t, day, .start)]
     for x in dayStops(t, day) { names.append(x.it.n) }
-    names.append(home)
+    names.append(moves && !t.hasPack ? homeEndWords(st, t, day).to : night)
     let legs: [Leg?] = dayLegs(t, base, day, rough: true)
     var s: String = ""
     for (i, l) in legs.enumerated() where i + 1 < names.count {
         s += "  \(names[i]) → \(names[i + 1])：\(legText(l))\n"
     }
     if let total = routeMinutes(t, base, day, rough: true) {
-        let noHome: Bool = homePt(st, t).lat == nil
-        s += "  合計大約 \(total) 分鐘（估）\(noHome ? "，頭尾兩段沒有算進去" : "")\n"
+        let ends: DayEnds = dayEnds(st, t, day)
+        var gap: String = ""
+        if ends.start == nil && ends.end == nil {
+            gap = "，頭尾兩段沒有算進去"
+        } else if ends.start == nil || ends.end == nil {
+            gap = ends.start == nil ? "，第一段沒有算進去" : "，最後一段沒有算進去"
+        }
+        s += "  合計大約 \(total) 分鐘（估）\(gap)\n"
     } else {
         s += "  有一段距離不明，合計算不出來\n"
     }
@@ -330,8 +338,8 @@ private func routeLegText(_ t: Trip, _ base: Settings, _ day: Int) -> String {
 func routePrompt(_ trip: Trip, _ base: Settings, _ day: Int, _ clock: ChatClock? = nil) -> String {
     let t: Trip = tripForRoute(trip, base)
     let st: Settings = tripSettings(base, t.tweaks)
-    // 別的城市不知道住哪一帶，不能寫成從市中心出發
-    let home: String = t.hasPack ? hotelPt(st, t).n : homeName(st, t)
+    // 別的城市不知道住哪一帶，不能寫成從市中心出發。換住處那天早上和晚上不是同一個地方
+    let home: (from: String, to: String) = homeEndWords(st, t, day)
     let now: TripNow? = tripNow(clock)
     let date: String = t.start.isEmpty ? "" : " " + tripDayLabel(t, day)
     let nowText: String = nowLine(t, clock)
@@ -352,7 +360,8 @@ func routePrompt(_ trip: Trip, _ base: Settings, _ day: Int, _ clock: ChatClock?
 """
 
     var data: String = promptCity(t.cityNow)
-    data += "\n這一天：第 \(day) 天\(date)，從\(home)出發，回到\(home)。"
+    data += "\n這一天：第 \(day) 天\(date)，從\(home.from)出發，回到\(home.to)。"
+    if t.drive == true { data += "\n這趟自己開車。" }
     if !nowText.isEmpty { data += "\n" + nowText }
     data += "\n第 \(day) 天排的（方括號裡是 id）：\n\(routeDayText(t, day, now))"
     data += "現在每一段怎麼去：\n\(routeLegText(t, base, day))"

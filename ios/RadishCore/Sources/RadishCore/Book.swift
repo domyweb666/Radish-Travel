@@ -114,8 +114,9 @@ private let PLACE_BOOK: [String: Bool] = Dictionary(
     uniquingKeysWith: { (a: Bool, _: Bool) -> Bool in a })
 
 /// 這一站要不要先訂。資料包裡有的看現在的資料，舊存檔的標記可能過時了；自己加的、AI 加的看站自己。
-/// 使用者打的勾另外存，不受這個影響
+/// 使用者自己標要先訂的（mustBook）一定算。使用者打的勾另外存，不受這個影響
 func needsBook(_ it: Stop) -> Bool {
+    if it.mustBook == true { return true }
     if let now = PLACE_BOOK[it.id] { return now }
     return it.b == true
 }

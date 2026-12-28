@@ -18,6 +18,7 @@ import SwiftUI
 /// 點開的末班清單。內容跟著打開那一下一起給，半頁才不會拿到舊的空清單
 private struct NightOpen: Identifiable {
     let id: UUID = UUID()
+    var title: String = "晚上怎麼回去"
     let lines: [NightLine]
 }
 
@@ -34,7 +35,7 @@ struct TodayScreen: View {
             }
         }
         .sheet(item: $night) { (x: NightOpen) in
-            NightSheet(lines: x.lines, onClose: { night = nil })
+            NightSheet(title: x.title, lines: x.lines, onClose: { night = nil })
                 .environment(store)
                 .tint(C.accent)
         }
@@ -318,6 +319,13 @@ struct TodayScreen: View {
             it.id != nextId && dayStops(trip, day).contains { (x: Found) -> Bool in x.it.id == it.id }
         }
         topLine("第 \(day) 天・\(fmtDay(dayISO))\(clockText(now))", id: "today-focus")
+        let at: ChatClock = chatClock(Phase.trip(day: day), now)
+        let landing: LandingHint? = landingNow(trip, day, at)
+        // 過了半夜還算前一晚：換住處那天凌晨回的是舊的那一間
+        let home: ShareStay? = homePlace(trip, day, hour < 5 ? .start : .end)
+        let stopsNow: [Found] = dayStops(trip, day)
+        let allDone: Bool = !stopsNow.isEmpty && stopsNow.allSatisfy { (x: Found) -> Bool in x.it.status == .pulled }
+        let bigHome: Bool = !last && landing == nil && (allDone || hour >= 18 || hour < 5)
         let ready: [ReadyItem] = arrivalReady(trip, store.s.checks, Phase.trip(day: day), hour: hour)
         // 旅途中卡片之間隔 12（規格 TodayTrip），不照外框的 24；跟標題下面那一行隔 16
         VStack(alignment: .leading, spacing: T.Space.s3) {
@@ -341,9 +349,19 @@ struct TodayScreen: View {
                     }
                 }
             }
+            // 第 1 天第一站之前：先講怎麼從機場或車站到住的地方
+            if let landing {
+                LandingCard(trip: trip, hint: landing) {
+                    night = NightOpen(title: "從機場怎麼過去", lines: landing.lines)
+                }
+            }
             // 下一站卡、時段已過的站、之後那一列、記一筆和附近還有什麼
             TripNextStop(trip: trip, day: day, at: now)
-            tonight(trip, day, chatClock(Phase.trip(day: day), now))
+            // 今天的站都去完、或到了晚上：回住的地方攤開放在這裡。其他時候收成一列，在下面。上面那張有同樣兩顆就不重複
+            if let home, bigHome {
+                GoHomeCard(place: home, open: true)
+            }
+            tonight(trip, day, at, landing: landing != nil)
             // 片 11：「今天試試看」那一列（Components/TryCardRow.swift）。白天沒有「今晚」，就直接接在記一筆下面。只有旅途中有
             TryCardRow(trip: trip)
             // 今天的站排成一條小路（Components/TodayPath.swift）。今天沒有站可以畫時它自己不出現。有自己的標題，上面多留一點
@@ -364,6 +382,9 @@ struct TodayScreen: View {
                 }
             }
             remindSection(now)
+            if let home, !bigHome, landing == nil {
+                GoHomeCard(place: home, open: false)
+            }
             // 片 9：這一顆拿掉，換成釘在分頁列上方的輸入列（TalkBar），字是「今天想改什麼，用講的」
             DomyButton("問 AI 今天的事", variant: .secondary, fullWidth: true) {
                 nav.show(.ask)
@@ -375,9 +396,10 @@ struct TodayScreen: View {
 
     /// 晚上才有的：明天第一站那張卡，下面一行末班。兩個都沒有就不畫，不多佔一格間距
     @ViewBuilder
-    private func tonight(_ trip: Trip, _ day: Int, _ at: ChatClock) -> some View {
+    private func tonight(_ trip: Trip, _ day: Int, _ at: ChatClock, landing: Bool) -> some View {
         let next: Found? = at.hour >= 18 && day < trip.days ? tomorrowFirst(trip, day) : nil
-        let hint: NightHint? = lastTrains(trip, day, at)
+        // 晚上才到的那天，機場線那句上面那張已經講了
+        let hint: NightHint? = landing && trip.arrive == .eve ? nil : lastTrains(trip, day, at)
         if next != nil || hint != nil {
             VStack(alignment: .leading, spacing: T.Space.s3) {
                 if let next {
@@ -388,6 +410,12 @@ struct TodayScreen: View {
                 }
             }
         }
+    }
+
+    /// 從機場或車站到住的地方那張。讀 subwayReady：班表讀好了才寫得出機場線大概多久
+    private func landingNow(_ trip: Trip, _ day: Int, _ at: ChatClock) -> LandingHint? {
+        _ = store.subwayReady
+        return landingHint(trip, store.s.settings, day, hour: at.hour, minute: at.minute)
     }
 
     /// 讀 subwayReady：地鐵班表在背景讀好了要重畫，末班的時間才算得出來
@@ -552,8 +580,9 @@ struct TodayScreen: View {
     }
 }
 
-/// 末班的全部（半頁）：每一條一列，只有二手來源的標出來，最下面寫來源
+/// 末班的全部（半頁）：每一條一列，只有二手來源的標出來，最下面寫來源。第 1 天從機場過來的那幾條也用這張
 private struct NightSheet: View {
+    let title: String
     let lines: [NightLine]
     let onClose: () -> Void
 
@@ -567,7 +596,7 @@ private struct NightSheet: View {
     }
 
     var body: some View {
-        SheetScaffold("晚上怎麼回去", onClose: onClose) {
+        SheetScaffold(title, onClose: onClose) {
             DomySection(footer: footer) {
                 ForEach(lines, id: \.name) { (x: NightLine) in
                     StopInfoRow(

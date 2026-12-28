@@ -1148,7 +1148,7 @@ private let CHAT_RULES: String = """
 
 規則：
 - 一天最多 2 個主要景點（s 是 L 的站）。使用者堅持要超過時照做，但在 reply 裡提醒會累。
-- 第一天和最後一天只排小地方（s 是 S 的站），這兩天你自己提的地點 s 一定寫 S。回覆使用者時說「主要景點」「小地方」，不要說「大站」「小站」。標「在路上」的時段不能排東西。
+- 第一天和最後一天，上午、下午都能排的話照一般的天排；不是的話只排小地方（s 是 S 的站），那天你自己提的地點 s 一定寫 S。回覆使用者時說「主要景點」「小地方」，不要說「大站」「小站」。標「在路上」的時段不能排東西。
 - 同一個半天的站盡量在同一帶，減少來回跑。
 - 你不知道即時資訊。營業時間、票價、班次、是否需要預約，reply 和 tip 都不要講成確定的事，說「去之前查一下」。站名後面括號裡有寫休館日的可以照著講；沒寫的就是沒核對過，不要說核對過了。
 - 要加新的地方時，有 <candidates> 那一段就優先從裡面挑（用它的 id）。沒有那一段、或裡面沒有適合的，才自己提一個真實存在、在這個城市或附近的地點，給中文名、當地名稱、類別、大小、大概經緯度。當地名稱用當地的文字，例如大阪寫日文、曼谷寫泰文、里斯本寫葡萄牙文。不確定有沒有這個地方就不要加。你自己提的站 app 會標「AI 加的」。
@@ -1216,7 +1216,7 @@ private func chatTripRules(_ trip: Trip, _ t: Trip, _ st: Settings, _ clock: Cha
         out.append("你沒有整趟重排的動作。只有使用者自己說要重排、重新安排時，才 ops 給空陣列，reply 請他只說「重排」兩個字，app 會處理。")
         out.append("行程還是空的要你幫忙排，或要你排還空著的某幾天、某個時段，這次就用 add 把站加進去，不要只說你會排，也不要叫他說「重排」。一次最多加 6 站。")
         let open: [Int] = t.slots.filter { (s: Slot) -> Bool in
-            return s.off != true && !s.rest && s.items.isEmpty
+            return s.off != true && !s.rest && s.items.isEmpty && !partBusy(t, s.day, s.part)
         }.map { (s: Slot) -> Int in s.day }
         if let first = open.min() {
             out.append("最前面還有空時段的是第 \(first) 天。他沒指定哪一天時，從這天排起，不要跳過。")
@@ -1230,6 +1230,9 @@ private func chatTripRules(_ trip: Trip, _ t: Trip, _ st: Settings, _ clock: Cha
         // 過敏告知卡是韓文的，只有首爾那趟有
         let how: String = t.hasPack ? "出示過敏告知卡、自己確認" : "先跟店家確認"
         out.append("這位使用者有食物過敏，寫在習慣裡。這次只要加了、換了或移了吃的站，reply 一定要有一句提醒他點餐前\(how)。")
+    }
+    if wishSaysAllergy(t.wish ?? "") {
+        out.append("這趟有人對食物過敏，寫在習慣後面「這趟特別想要的」那句裡。不要加主打那些食材的店；只要加了、換了或移了吃的站，reply 一定要提醒點餐前先跟店家確認。")
     }
     out.append(CHAT_TWEAK_RULE)
     let stops: [Stop] = allItems(t).map { (x: Found) -> Stop in x.it }
@@ -1291,7 +1294,9 @@ func aiPrompt(
     var told: Settings = habitHidingStay(st, trip)
     // 「以後都不排」的首爾地點，跟別的城市沒有關係，不送
     if !pack { told.learned.removeAll { (l: Learned) -> Bool in l.kind == .place } }
-    let habit: String = settingsSummary(told, pack: pack, area: tripArea(trip, st))
+    // 跟誰去、小孩幾歲、這趟特別想要的、開車、沒空、換住哪，跟後端那條路接的是同一段
+    let habit: String = serverHabit(
+        settingsSummary(told, pack: pack, area: tripArea(trip, st)), tripHabitText(trip, st))
     let people: Int = t.people == 0 ? 1 : t.people
     let leave: String = t.start.isEmpty ? "還沒選日期" : "\(t.start) 出發"
     let tweak: String = tweakSummary(t)

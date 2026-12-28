@@ -1,7 +1,7 @@
 // 貼上別處排好的行程：把 LINE、備忘錄、ChatGPT 給的一整段字拆成第幾天、哪個時段、哪一站，再加進這趟。
 // 只在手機上看字，不連網、不送 AI。連結用 PlaceLink.swift 的 firstLink、readLink，也只看網址。
 // 三條規矩：
-// 1. 每個有字的行都要在結果裡找得到（pasteText）。看不懂的放 unsure，由使用者選「當成一站」或「不用」。
+// 1. 每個有字的行都要在結果裡找得到（pasteText）。看不懂的放 unsure，由使用者選「這是一站」或「不用」。
 // 2. 只往這趟加，原本排的一站都不動。已經有的不重複加。
 // 3. 天數比這趟多、日期對不上，在按下去之前講（PasteRead.notes、pasteOverLine）。
 // 半頁先拿一份複本跑 pasteRun 給使用者看，按下去 applyPaste 再跑一次同一個函式，看到的就是會排成的樣子。
@@ -27,7 +27,12 @@ struct PasteStop: Hashable, Sendable {
     var lat: Double? = nil
     var lng: Double? = nil
     /// 傳的人自己記的訂位時間，「18:30」。只有這個 app「用文字傳」出來的才有
+    /// 從試算表貼的，訂位那一欄的時間也放這裡
     var bookAt: String? = nil
+    /// 站名後面的說明。試算表是第三欄以後的
+    var memo: String? = nil
+    /// 從試算表的一列讀到的：每一格都有地方放，時間是使用者自己記的
+    var sheet: Bool = false
     /// 貼的那一行原本寫什麼
     var raw: String
 }
@@ -150,6 +155,19 @@ private let PASTE_BOOKED: String = #"\s*[（(]\s*要先訂\s*・\s*訂的時間\
 /// 站名後面接這些，指的是它旁邊的別的地方
 private let PASTE_NEAR: String = #"^\s*(?:站|旁|附近|對面|出口|\d+\s*號|周邊|樓下|樓上|裡|內|外|往|到|的|前|後|店)"#
 
+/// LINE 匯出的一則：時間、誰、講什麼，中間是 Tab。第 1 組是誰。只在整份像 LINE 記錄時用（pasteIsChat）
+private let PASTE_CHAT_ROW: String = #"^\s*(?:上午|下午)?\s*\d{1,2}:\d{2}\t([^\t]+)\t(?=\S)"#
+/// LINE 匯出檔最上面那兩行
+private let PASTE_CHAT_TOP: String = #"^\s*(?:\[LINE\]|儲存日期\s*[:：]|Saved on)"#
+/// LINE 匯出檔的日期列：「2027/1/5（二）」自己一行
+private let PASTE_CHAT_DAY: String = #"^\s*\d{4}[/.]\d{1,2}[/.]\d{1,2}\s*[（(]?\s*(?:週|周|星期)?[一二三四五六日]\s*[）)]?\s*$"#
+/// 試算表最上面那行大標題
+private let PASTE_SHEET_TITLE: String = #"(?i)天|行程|旅|自由行|計畫|計劃|trip|plan|itinerary|20\d\d"#
+/// 一格裡的訂位時間：「18:30 訂位 1 人」「19:00 已付」。第 1 組是幾點
+private let PASTE_CELL_BOOK: String = #"^(\d{1,2}:\d{2})\s*(?i:已?訂|已?預約|已付|付款|booked|reserved)"#
+/// 「已訂 18:30」。後面接「到幾點」的是一段時間，不算
+private let PASTE_CELL_BOOKED: String = #"^(?i:已?訂(?:位|好|票)?了?|已?預約|booked|reserved)[\s:：]*(\d{1,2}:\d{2})(?!\s*[\-–—~～至到])"#
+
 /// 一看就不是地點的開頭
 private let PASTE_LABEL: String = #"^(?i:交通|餐費|車資|開銷|費用|花費|預算|門票|票價|預估|總計|合計|小計|住宿|注意|提醒|小提醒|備註|備案|建議|推薦|必吃|必買|必逛|必拍|亮點|特色|停留|地址|電話|營業|開放|休館|穿搭|天氣|行程|時間|活動|地點|重點|理由|原因|貼心|溫馨|出發|抵達|事前|匯率|網路|簽證|人數|日期|天數|去程|回程|小抄|tips?(?![a-z])|notes?(?![a-z])|p\.?s(?![a-z])|d-\d|我|\d{1,4}\s*[/月]\s*\d)"#
 /// 交通、住宿、行李、只講多久的
@@ -168,6 +186,21 @@ private let PASTE_COLUMN: Set<String> = [
     "時間", "時段", "行程", "地點", "景點", "備註", "活動", "交通", "天數", "日期", "說明", "安排", "內容", "花費", "費用", "預算", "停留時間",
     "建議", "上午", "下午", "晚上", "早上", "中午", "早餐", "午餐", "晚餐", "day", "date", "time", "place", "activity", "note", "notes",
     "morning", "afternoon", "evening", "night",
+    "店名", "名稱", "日文", "中文", "英文", "韓文", "訂位", "預約", "地址", "電話", "連結", "網址", "營業時間", "星期",
+]
+/// 欄名裡寫的是時段的。一列裡只有這種，不算欄名那一列
+private let PASTE_PART_COLUMN: Set<String> = [
+    "上午", "早上", "中午", "下午", "晚上", "早餐", "午餐", "晚餐", "morning", "noon", "afternoon", "evening", "night",
+]
+/// 試算表訂位那一欄的欄名
+private let PASTE_BOOK_COLUMN: Set<String> = ["訂位", "預約", "訂票", "預訂", "訂位時間", "預約時間", "booking", "reservation"]
+/// 試算表寫說明的那一欄。這一欄不會是站名
+private let PASTE_MEMO_COLUMN: Set<String> = ["備註", "說明", "note", "notes", "memo", "交通", "費用", "花費", "預算", "地址", "電話"]
+/// 只寫這些的格子沒講是哪一家：右邊一格有名字就用右邊的
+private let PASTE_GENERIC: Set<String> = [
+    "早餐", "早午餐", "午餐", "午飯", "下午茶", "晚餐", "晚飯", "宵夜", "消夜", "甜點", "點心", "餐廳", "居酒屋", "酒吧", "咖啡", "咖啡廳",
+    "咖啡店", "飯店", "旅館", "住宿", "逛街", "購物", "吃飯", "bar", "cafe", "café", "restaurant", "hotel", "breakfast", "brunch",
+    "lunch", "dinner",
 ]
 
 /* ---------- 認得哪些站 ---------- */
@@ -580,14 +613,17 @@ private func pasteHead(_ text: String, _ start: String) -> PasteHead? {
 private struct PasteName {
     var name: String
     var place: String?
+    /// 站名後面的說明
+    var note: String? = nil
 }
 
 private func pasteKnown(_ p: Place) -> PasteName {
     return PasteName(name: p.n, place: p.id)
 }
 
-/// 這段字講的是哪幾站。空的就是看不懂
-private func pasteNames(_ text: String, _ city: CityInfo) -> [PasteName] {
+/// 這段字講的是哪幾站。空的就是看不懂。
+/// timed 是這一行寫了幾點：逗號後面、「不要」「記得」那種話當成說明，不整行丟掉
+private func pasteNames(_ text: String, _ city: CityInfo, timed: Bool) -> [PasteName] {
     let s: String = pasteTidy(pasteSwap(PASTE_TAIL_MARK, text, ""))
     if let p = pastePlace(s, city: city) { return [pasteKnown(p)] }
     // 「景福宮、北村、益善洞」每一個都認得才拆，不然「廣藏市場、綠豆煎餅」會多出一站
@@ -604,20 +640,37 @@ private func pasteNames(_ text: String, _ city: CityInfo) -> [PasteName] {
     }
     var head: String = s
     var comma: Bool = false
+    var note: String? = nil
     if let found = pasteFind(PASTE_NOTE, s), let at = found[0] {
         head = pasteTidy(String(s[..<at.lowerBound]))
         comma = found.count > 1 && found[1] != nil
+        let tail: String = pasteTidy(String(s[at.upperBound...]))
+        if pasteWords(tail) { note = tail }
     }
-    if let p = pastePlace(head, city: city) ?? pasteSight(head, city) { return [pasteKnown(p)] }
-    if comma || pasteHas(#"[:：]\s*$"#, text) || pasteHas(PASTE_MONEY, s) { return [] }
+    if let p = pastePlace(head, city: city) ?? pasteSight(head, city) {
+        var one: PasteName = pasteKnown(p)
+        one.note = note
+        return [one]
+    }
+    if (comma && !timed) || pasteHas(#"[:：]\s*$"#, text) || pasteHas(PASTE_MONEY, s) { return [] }
     if pasteHas(PASTE_LABEL, head) || pasteHas(PASTE_MOVE, pasteBare(head)) { return [] }
     if head != s && head.count > PASTE_HEAD_MAX { return [] }
     var name: String = pasteTidy(pasteSwap(PASTE_ASIDE, head, ""))
+    if timed && pasteHas(PASTE_TALK, name) {
+        // 「09:30 龜十 不要排太久」：從講話的那一段開始是說明
+        let bits: [String] = name.components(separatedBy: " ")
+        let talk: Int? = bits.firstIndex { (x: String) -> Bool in pasteHas(PASTE_TALK, x) }
+        if let k = talk, k > 0 {
+            name = bits[..<k].joined(separator: " ")
+            let said: String = bits[k...].joined(separator: " ")
+            note = [said, note ?? ""].filter { (x: String) -> Bool in !x.isEmpty }.joined(separator: "・")
+        }
+    }
     if pasteHas(PASTE_TALK, name) || PASTE_VAGUE.contains(pasteKey(name)) { return [] }
     let short: String = pasteTidy(pasteSwap(PASTE_VERB_OWN, name, ""))
     if pasteKey(short).count >= 2 { name = short }
     if pasteKey(name).count < 2 || name.count > PASTE_NAME_MAX || PASTE_VAGUE.contains(pasteKey(name)) { return [] }
-    return [PasteName(name: name, place: nil)]
+    return [PasteName(name: name, place: nil, note: note)]
 }
 
 /* ---------- 一行 ---------- */
@@ -713,7 +766,9 @@ private func pasteSeg(
             return own
         }
     }
-    if clock == nil, let cut = pasteCut(PASTE_TIME_TAIL, rest),
+    // 「景福宮 10:00（要先訂）」：先拿掉後面的標記，時刻才認得出來；訂的時間在標記裡，先留一份
+    let marked: String = rest
+    if clock == nil, let cut = pasteCut(PASTE_TIME_TAIL, pasteTidy(pasteSwap(PASTE_ASIDE, rest, ""))),
         let head = cut.groups[1], let tail = cut.groups[2], pasteWords(head), let hit = pasteTime(tail, said ?? st.part)
     {
         clock = hit.clock
@@ -734,14 +789,14 @@ private func pasteSeg(
         if inner.part != nil { st.part = inner.part }
     } else {
         var time: String? = clock ?? st.clock
-        let names: [PasteName] = pasteNames(rest, city)
-        let booked: String? = names.count == 1 ? pasteBooked(rest) : nil
+        let names: [PasteName] = pasteNames(rest, city, timed: time != nil)
+        let booked: String? = names.count == 1 ? pasteBooked(marked) : nil
         for one in names {
             out.append(
                 .stop(
                     PasteStop(
                         name: one.name, day: st.day, part: part, clock: time, place: one.place, bookAt: booked,
-                        raw: raw)))
+                        memo: one.note, raw: raw)))
             time = nil
         }
         if out.isEmpty { out = [.unsure(bit, day: st.day, part: part)] }
@@ -753,7 +808,7 @@ private func pasteSeg(
     return out
 }
 
-/// 使用者說看不懂的那一行「當成一站」：名字就用那一行的字，太長的切短
+/// 使用者說看不懂的那一行「這是一站」：名字就用那一行的字，太長的切短
 func pasteForce(_ raw: String, day: Int, part: Part?, city: CityInfo = SEOUL_CITY) -> PasteStop {
     let url: String? = firstLink(raw)
     let read: LinkRead? = url.map { (x: String) -> LinkRead in readLink(x) }
@@ -772,13 +827,94 @@ func pasteForce(_ raw: String, day: Int, part: Part?, city: CityInfo = SEOUL_CIT
     if !pasteWords(name) { name = read.map { (x: LinkRead) -> String in linkTitle(x) } ?? "" }
     if name.isEmpty { name = url.flatMap { (x: String) -> String? in linkHost(x) } ?? pasteTidy(raw) }
     let hit: Place? = pastePlace(name, city: city)
+    var memo: String? = nil
     if let hit {
         name = hit.n
     } else if name.count > PASTE_NAME_MAX {
+        // 切短的，整句留在備註
+        memo = name
         name = String(name.prefix(PASTE_NAME_MAX - 1)) + "…"
     }
     return PasteStop(
-        name: name, day: day, part: at, clock: clock, place: hit?.id, link: read?.link, bookAt: booked, raw: raw)
+        name: name, day: day, part: at, clock: clock, place: hit?.id, link: read?.link, bookAt: booked, memo: memo,
+        raw: raw)
+}
+
+/* ---------- 試算表：一格一格用 Tab 隔開 ---------- */
+
+private func pasteCells(_ line: String) -> [String] {
+    return line.components(separatedBy: "\t").map { (x: String) -> String in pasteClean(x) }
+}
+
+/// 欄名那一列：「時間、地點、日文、備註、訂位」
+private func pasteIsHeader(_ cells: [String]) -> Bool {
+    let keys: [String] = cells.filter { (x: String) -> Bool in pasteWords(x) }.map { (x: String) -> String in pasteKey(x) }
+    let known: Int = keys.filter { (k: String) -> Bool in
+        return PASTE_COLUMN.contains(k) && !PASTE_PART_COLUMN.contains(k)
+    }.count
+    return known >= 2 && known * 2 >= keys.count
+}
+
+/// 整格只寫了時段或哪一餐
+private func pasteOnlyPart(_ cell: String) -> Part? {
+    guard let cut = pasteCut(PASTE_PART, cell) ?? pasteCut(PASTE_MEAL, cell) ?? pasteCut(PASTE_PART_EN, cell) else {
+        return nil
+    }
+    guard let word = cut.groups[1], !pasteWords(cut.rest) else { return nil }
+    return pasteWordPart(word)
+}
+
+/// 時刻在第幾格。它前面只能是第幾天、日期、時段；沒有是 nil
+private func pasteTimeCell(_ cells: [String], _ start: String) -> Int? {
+    for (i, cell) in cells.enumerated() where pasteWords(cell) {
+        if let hit = pasteTime(cell, nil), !pasteWords(hit.rest) { return i }
+        if pasteOnlyPart(cell) != nil { continue }
+        guard let h = pasteHead(cell, start), h.rest.isEmpty else { return nil }
+    }
+    return nil
+}
+
+/// 這一格寫的訂位時間。column 是訂位那一欄，只寫「12:30」也算。bare 是這一格除了時間沒有別的字
+private func pasteCellBook(_ cell: String, column: Bool) -> (at: String, bare: Bool)? {
+    var found: String? = nil
+    if let cut = pasteCut(PASTE_CELL_BOOK, cell) ?? pasteCut(PASTE_CELL_BOOKED, cell) { found = cut.groups[1] }
+    if found == nil && column, let cut = pasteCut(#"^(\d{1,2}:\d{2})(?!\d)"#, cell) { found = cut.groups[1] }
+    guard let text = found, let at = parseBookAt(text) else { return nil }
+    return (at: at, bare: !pasteWords(cell.replacingOccurrences(of: text, with: "")))
+}
+
+/// 整份是不是 LINE 匯出的聊天記錄。是的話每一則前面的時間是傳訊息的時間，不是行程的。
+/// 看檔頭；沒有檔頭就看第二欄是不是同幾個人一直重複。試算表的第二欄是店名，幾乎不重複
+private func pasteIsChat(_ lines: [String]) -> Bool {
+    if lines.contains(where: { (x: String) -> Bool in pasteHas(PASTE_CHAT_TOP, x) }) { return true }
+    var rows: Int = 0
+    var places: Int = 0
+    var names: Set<String> = []
+    for line in lines where line.contains("\t") {
+        if pasteIsHeader(pasteCells(line)) { return false }
+        guard let cut = pasteCut(PASTE_CHAT_ROW, line), let who = cut.groups[1] else { continue }
+        rows += 1
+        // 「飯店」「午餐」不是人名，一個算一個，不算重複
+        if pasteHas(PASTE_MOVE, who) || PASTE_GENERIC.contains(pasteKey(who)) {
+            places += 1
+        } else {
+            names.insert(pasteTidy(who))
+        }
+    }
+    if rows == 0 { return false }
+    let kinds: Int = names.count + places
+    if kinds * 2 <= rows { return true }
+    let dated: Bool = lines.contains { (x: String) -> Bool in pasteHas(PASTE_CHAT_DAY, x) }
+    return dated && places == 0 && (rows <= 2 || kinds * 3 <= rows * 2)
+}
+
+/// 整份是不是試算表：有欄名那一列，或有一列是「時刻、站名」一格一格的
+private func pasteIsSheet(_ lines: [String], _ start: String) -> Bool {
+    return lines.contains { (line: String) -> Bool in
+        if !line.contains("\t") { return false }
+        let cells: [String] = pasteCells(line)
+        return pasteIsHeader(cells) || pasteTimeCell(cells, start) != nil
+    }
 }
 
 /* ---------- 整段 ---------- */
@@ -792,6 +928,10 @@ private struct PasteReader {
     let shift: Int
     /// 這趟在哪個城市。沒有資料的城市不認首爾的站
     let city: CityInfo
+    /// 整份是 LINE 匯出的聊天記錄（pasteIsChat）
+    let chat: Bool
+    /// 整份是試算表（pasteIsSheet）
+    let sheet: Bool
     var st: PasteState
     var out: [PasteLine] = []
     /// 出現過天的標題了
@@ -802,6 +942,10 @@ private struct PasteReader {
     var top: Int? = nil
     var topRest: String = ""
     var topLink: String? = nil
+    /// 這一天的標題是試算表的一列：後面那幾格是這天的主題，底下有站就不用問
+    var topQuiet: Bool = false
+    /// 試算表每一欄的欄名（pasteKey 過的）
+    var heads: [String] = []
     /// 表格每一欄是哪個時段
     var columns: [Part?] = []
 
@@ -809,8 +953,14 @@ private struct PasteReader {
     mutating func take(_ line: String) {
         var raw: String = line.trimmingCharacters(in: .whitespacesAndNewlines)
         let whole: String = raw
-        // LINE 匯出的聊天記錄：時間、誰、講什麼，中間是 Tab。那個時間是傳訊息的時間，不是行程的
-        if let cut = pasteCut(#"^(?:上午|下午)?\s*\d{1,2}:\d{2}\t[^\t]+\t(?=\S)"#, raw) { raw = cut.rest }
+        if ours && ownMemo(whole) { return }
+        if chat {
+            // 前面的時間和名字是傳訊息的，拿掉
+            if let cut = pasteCut(PASTE_CHAT_ROW, raw) { raw = cut.rest }
+        } else if sheet && line.contains("\t") && sheetRow(line, whole) {
+            columns = []
+            return
+        }
         let flat: String = pasteTidy(pasteFlat(raw))
         if flat.hasPrefix("|") && flat.hasSuffix("|") && flat.count > 2 {
             row(flat, whole)
@@ -825,6 +975,12 @@ private struct PasteReader {
         }
         if let h = pasteHead(text, start) {
             heading(h, whole, url)
+            topQuiet = sheet && line.contains("\t")
+            return
+        }
+        if sheet && out.isEmpty && url == nil && pasteHas(PASTE_SHEET_TITLE, text) && !nameHasClock(text) {
+            // 試算表最上面那行大標題，不用問要不要當成一站
+            out.append(.mark(whole))
             return
         }
         followHead(text)
@@ -837,6 +993,95 @@ private struct PasteReader {
             got = [.unsure(whole, day: st.day, part: st.part)]
         }
         out.append(contentsOf: linked(got, url))
+    }
+
+    /// 自己傳的文字版裡的備註那一行（ShareTrip.swift 的 SHARE_MEMO_LEAD）：接給上面同名的那一站。找不到就問使用者
+    private mutating func ownMemo(_ raw: String) -> Bool {
+        guard raw.hasPrefix(SHARE_MEMO_LEAD) else { return false }
+        let text: String = String(raw.dropFirst(SHARE_MEMO_LEAD.count))
+        var done: Bool = false
+        for i in out.indices.reversed() {
+            if case .day = out[i] { break }
+            guard case .stop(var s) = out[i], s.memo == nil, text.hasPrefix(s.name + "：") else { continue }
+            s.memo = String(text.dropFirst(s.name.count + 1))
+            out[i] = .stop(s)
+            done = true
+            break
+        }
+        out.append(done ? .mark(raw) : .unsure(raw, day: st.day, part: st.part))
+        return true
+    }
+
+    /// 試算表的一列：「（第幾天）、時刻、站名、其他」。站名後面每一格都放進備註，訂位的時間另外記。
+    /// 使用者自己排的表，有時刻就是一站，不挑字。不是這種列的回 false，照平常的一行讀
+    private mutating func sheetRow(_ line: String, _ whole: String) -> Bool {
+        let cells: [String] = pasteCells(line)
+        if pasteIsHeader(cells) {
+            heads = cells.map { (x: String) -> String in pasteKey(x) }
+            out.append(.mark(whole))
+            return true
+        }
+        let full: [Int] = cells.indices.filter { (i: Int) -> Bool in pasteWords(cells[i]) }
+        guard let first = full.first, full.count > 1 else { return false }
+        let at: Int? = pasteTimeCell(cells, start)
+        if at == nil && pasteHead(cells[first], start) != nil { return false }
+        var said: Part? = nil
+        var left: [Int] = full
+        var dayText: [String] = []
+        if let at {
+            for i in full where i < at {
+                if let p = pasteOnlyPart(cells[i]) { said = p } else { dayText.append(cells[i]) }
+            }
+            left = full.filter { (i: Int) -> Bool in i > at }
+        } else if let p = pasteOnlyPart(cells[first]) {
+            said = p
+            left = Array(full.dropFirst())
+        }
+        guard !left.isEmpty else { return false }
+        if let h = pasteHead(dayText.joined(separator: " "), start) { heading(h, whole, nil) }
+        var notes: [String] = []
+        // 「午餐」「Bar」沒講是哪一家，右邊那格才是店名
+        if left.count > 1 && PASTE_GENERIC.contains(pasteKey(cells[left[0]])) {
+            let next: String = column(left[1])
+            if !PASTE_MEMO_COLUMN.contains(next) && !PASTE_BOOK_COLUMN.contains(next) {
+                notes.append(cells[left[0]])
+                left.removeFirst()
+            }
+        }
+        var name: String = cells[left[0]]
+        if let cut = pasteCut(PASTE_MEAL, name), pasteWords(cut.rest) { name = pasteTidy(pasteSwap(PASTE_DELIM, cut.rest, "")) }
+        var booked: String? = nil
+        for i in left.dropFirst() {
+            if booked == nil, let hit = pasteCellBook(cells[i], column: PASTE_BOOK_COLUMN.contains(column(i))) {
+                booked = hit.at
+                if hit.bare { continue }
+            }
+            notes.append(cells[i])
+        }
+        let known: Place? = pastePlace(name, city: city)
+        if let known {
+            name = known.n
+        } else if name.count > PASTE_NAME_MAX {
+            notes.insert(name, at: 0)
+            name = String(name.prefix(PASTE_NAME_MAX - 1)) + "…"
+        }
+        let hit: (clock: String, part: Part, rest: String)? = at.flatMap {
+            (i: Int) -> (clock: String, part: Part, rest: String)? in pasteTime(cells[i], said)
+        }
+        let part: Part? = said ?? hit?.part ?? st.part
+        let made: PasteStop = PasteStop(
+            name: name, day: st.day, part: part, clock: hit?.clock, place: known?.id, bookAt: booked,
+            memo: notes.isEmpty ? nil : notes.joined(separator: "・"), sheet: true, raw: whole)
+        out.append(contentsOf: linked([.stop(made)], firstLink(line)))
+        st.part = part
+        st.clock = nil
+        st.clockPart = nil
+        return true
+    }
+
+    /// 試算表第 i 欄的欄名。沒有欄名是空字串
+    private func column(_ i: Int) -> String {
+        return heads.indices.contains(i) ? heads[i] : ""
     }
 
     /// 「第二天早上聖水」下一行「然後首爾林」：講了是接著去的，跟標題那行最後的時段。
@@ -1010,7 +1255,7 @@ private struct PasteReader {
         var fresh: [PasteLine] = []
         for line in read {
             guard case .stop(let s) = line, s.place != nil || s.clock != nil || s.part != nil else {
-                out.insert(.unsure(topRest, day: st.day, part: nil), at: at + 1)
+                if !topQuiet { out.insert(.unsure(topRest, day: st.day, part: nil), at: at + 1) }
                 return
             }
             if let id = s.place, had.contains(id) { continue }
@@ -1057,9 +1302,10 @@ func readPaste(
     let first: String? = inside ? nil : dates.min()
     // 自己傳的第一行：「東京 3 天　4/12（一）到 4/14（三）」，哪個城市都認，天數後面是全形空白（ShareTrip.swift）
     let ours: Bool = pasteHas(#"^\s*(?:首爾 \d+ 天\s|\S.{0,59} \d+ 天　)"#, lines.first ?? "")
+    let chat: Bool = pasteIsChat(lines)
     var reader: PasteReader = PasteReader(
         start: start, days: days, ours: ours, shift: first.map { (x: String) -> Int in diffDays(start, x) } ?? 0,
-        city: city, st: PasteState(day: from))
+        city: city, chat: chat, sheet: !chat && pasteIsSheet(lines, start), st: PasteState(day: from))
     var i: Int = 0
     if ours && !cityHasPack(city.key) {
         // 那一行是標題，不用問要不要當成一站
@@ -1096,7 +1342,7 @@ func pasteOpen(_ lines: [PasteLine], _ picks: [Int: Bool]) -> [Int] {
     }
 }
 
-/// 要加進去的站，照貼的順序。讀懂的預設要，看不懂的選了「當成一站」才要
+/// 要加進去的站，照貼的順序。讀懂的預設要，看不懂的選了「這是一站」才要
 func pasteChosen(
     _ lines: [PasteLine], _ picks: [Int: Bool], city: CityInfo = SEOUL_CITY
 ) -> [PastePick] {
@@ -1116,7 +1362,7 @@ func pasteChosen(
     return out
 }
 
-/// 排進去之後的名字：時刻接在後面
+/// 名字後面接時刻。順路清單只記一行字，用這個時間才不會不見；排進某一天的，時刻另外記在 Stop.clock
 func pasteTitle(_ s: PasteStop) -> String {
     guard let clock = s.clock else { return s.name }
     return "\(s.name) \(clock)"
@@ -1150,8 +1396,11 @@ func nameHasClock(_ name: String) -> Bool {
 /// 原本那一行跟排進去的名字不一樣時，原本寫什麼。一樣就是 nil
 func pasteSaid(_ s: PasteStop) -> String? {
     let shown: String = pasteShow(s.raw)
+    // 試算表的每一格都放好了，不用再列一次
+    if s.sheet { return nil }
     let clock: String = s.clock ?? ""
-    let same: [String] = [s.name, s.name + clock, clock + s.name]
+    let memo: String = s.memo ?? ""
+    let same: [String] = [s.name, s.name + clock, clock + s.name, s.name + memo, clock + s.name + memo]
     let key: String = pasteKey(shown)
     return same.contains { (x: String) -> Bool in pasteKey(x) == key } ? nil : shown
 }
@@ -1302,15 +1551,21 @@ private func pasteAdd(
     } else {
         _ = addOwn(&trip, &seeds, s.name, s.day, now, part: part, link: s.link)
     }
-    // 三個函式都不回新站的代號，用「剛剛還沒有的那一站」找。寫的時刻接在名字後面，韓文地址補上
+    // 改排到別的時段，寫的時刻就不對了，原文留在備註
+    let moved: Bool = s.clock != nil && s.part != nil && s.part != part
+    let was: String = moved ? "原本寫 \(s.clock ?? "")" : ""
+    let memo: String = [was, s.memo ?? ""].filter { (x: String) -> Bool in !x.isEmpty }.joined(separator: "・")
+    // 三個函式都不回新站的代號，用「剛剛還沒有的那一站」找。時刻、備註各記各的，韓文地址補上
     for x in allItems(trip) where !had.contains(x.it.id) {
-        trip.slots[x.si].items[x.ii].n = pasteTitle(s)
+        trip.slots[x.si].items[x.ii].n = s.name
+        trip.slots[x.si].items[x.ii].clock = moved ? nil : s.clock
+        trip.slots[x.si].items[x.ii].memo = memo.isEmpty ? nil : memo
         if x.it.kr.isEmpty, let kr = s.kr { trip.slots[x.si].items[x.ii].kr = kr }
-        // 傳的人記的時間留著，但不替使用者標訂好了：標了才會顯示（bookedAt）。
-        // 自己加的站沒有「要先訂」就標不了，傳的人那邊是要先訂的，照帶過來
+        // 記的時間留著，但不替使用者標訂好了：標了才會顯示（bookedAt）。
+        // 有訂位時間的就是要先訂的，沒標過的標上，行李箱才看得到
         if let at = s.bookAt {
             trip.slots[x.si].items[x.ii].bookAt = at
-            if s.place == nil { trip.slots[x.si].items[x.ii].b = true }
+            if !needsBook(trip.slots[x.si].items[x.ii]) { markNeed(&trip.slots[x.si].items[x.ii], true) }
         }
     }
 }
@@ -1334,6 +1589,13 @@ private func pasteWarn(_ t: Trip, _ s: PasteStop, _ part: Part, _ now: TripNow?)
 /// 傳的人記的訂位時間會怎樣，排進去之前先講。沒有記就是 nil
 func pasteBookLine(_ x: PasteDone) -> String? {
     guard let at = x.stop.bookAt else { return nil }
+    if x.stop.sheet {
+        switch x.spot {
+        case .slot: return "訂位 \(at)，標成要先訂。訂好了到行李箱打勾"
+        case .pool: return "訂位時間 \(at) 不會留，這份清單只記名字"
+        case .dup: return "訂位時間 \(at) 不會放進去，這站照你原本的"
+        }
+    }
     switch x.spot {
     case .slot: return "傳的人自己記的時間 \(at)，你標訂好了才會顯示"
     case .pool: return "傳的人自己記的時間 \(at) 不會留，這份清單只記名字"

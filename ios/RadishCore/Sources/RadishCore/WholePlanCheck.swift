@@ -118,8 +118,8 @@ func wholeShutText(_ name: String, _ day: Int, _ part: Part, _ why: String) -> S
 /// base 是平常的我；held 是不能動的站（沒給就是鎖住的和去過的，要跟叫 wholePlanPrompt 時給的一樣）；
 /// now 有給（旅途中）時已經過了的時段整段不動；on 是今天，記在 planAt。
 /// 規格第 6 節每一列：
-/// - 在路上（或已經過了）的時段排了東西：拿掉，記在 cut
-/// - 一天超過 2 個主要景點：多的改成小地方，站留著
+/// - 在路上、使用者沒空（或已經過了）的時段排了東西：拿掉，記在 cut。沒空那段原本有的站原樣留著
+/// - 一天超過 2 個主要景點（節奏輕鬆的 1 個）：多的改成小地方，站留著
 /// - 一段超過上限：多的移到同一天還有位子的時段（先看隔壁，順序才不會亂），都滿了就拿掉記在 cut
 /// - 離市中心超過 150 公里：拿掉
 /// - 資料包的地點那天、那個時段不開：拿掉，記在 cut
@@ -133,6 +133,7 @@ func buildWholeTrip(
 ) -> WholeBuilt {
     let st: Settings = tripSettings(base, old.tweaks)
     let cap: Int = wholePartMax(st)
+    let bigMax: Int = wholeBigMax(st)
     let city: CityInfo = old.cityNow
     let reach: Double = wholeReach(city)
     let frame: [Slot] = wholeFrame(old)
@@ -147,7 +148,7 @@ func buildWholeTrip(
     var taken: Set<String> = []  // 已經在這趟裡的地方，排第二次的不收
     for i in frame.indices {
         let s: Slot = frame[i]
-        let usable: Bool = s.off != true && !slotPast(now, s.day, s.part)
+        let usable: Bool = s.off != true && !slotPast(now, s.day, s.part) && !partBusy(old, s.day, s.part)
         open.append(usable)
         if !usable {
             grid.append(s.items)
@@ -227,7 +228,12 @@ func buildWholeTrip(
             continue
         }
         if !open[i] {
-            let why: String = frame[i].off == true ? "在路上" : "已經過了"
+            var why: String = "已經過了"
+            if frame[i].off == true {
+                why = "在路上"
+            } else if partBusy(old, e.day, e.part) {
+                why = "你沒空"
+            }
             notes.cut.append("「\(name)」：第 \(e.day) 天\(PART[need: e.part])\(why)，沒有排。")
             continue
         }
@@ -312,7 +318,7 @@ func buildWholeTrip(
         }
     }
 
-    /* 一天超過 2 個主要景點：留著的先算，新排的多出來的改成小地方 */
+    /* 一天超過 bigMax 個主要景點：留著的先算，新排的多出來的改成小地方 */
     for day in stride(from: 1, through: old.days, by: 1) {
         var bigs: Int = 0
         for part in PARTS {
@@ -321,12 +327,12 @@ func buildWholeTrip(
         for part in PARTS {
             let i: Int = wholeIndex(day, part)
             for ii in grid[i].indices where fresh.contains(grid[i][ii].id) && isBig(grid[i][ii]) {
-                if bigs < WHOLE_BIG_MAX {
+                if bigs < bigMax {
                     bigs += 1
                     continue
                 }
                 grid[i][ii].s = .S
-                notes.fixed.append("第 \(day) 天大站超過 \(WHOLE_BIG_MAX) 個，「\(grid[i][ii].n)」改成小站，還在行程裡")
+                notes.fixed.append("第 \(day) 天大站超過 \(bigMax) 個，「\(grid[i][ii].n)」改成小站，還在行程裡")
             }
         }
     }

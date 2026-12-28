@@ -328,10 +328,12 @@ private struct MeAvoidSheet: View {
     var body: some View {
         SheetScaffold("過敏和不吃的", onClose: close) {
             DomyText(
-                "分三層，越上面越嚴。這一版吃的站只排到「哪一帶、吃哪一種」，還沒有指定店家，所以我沒辦法照這些幫你挑店。用講的改行程時，AI 會照這三層來。",
+                "分三層，越上面越嚴。AI 會避開主打這些的店，但店裡實際用了什麼它不知道，點餐前自己再問一次。",
                 .subheadline, tone: .secondary)
+            heardBlock
             allergyBlock
-            if pack {
+            // 卡片照這趟的國家換文字，還沒有這趟就不知道要用哪一種
+            if store.s.trip != nil {
                 AllergyCardView(list: st.allergy)
             }
             avoidBlock
@@ -340,16 +342,29 @@ private struct MeAvoidSheet: View {
         }
     }
 
-    /// 告知卡只有韓文的，這趟有整理好資料（首爾）才講；沒有這趟、在別的城市都不講
-    private var pack: Bool {
-        return store.s.trip?.hasPack ?? false  // city-ok: 告知卡只有韓文的，只決定要不要提
+    /// 旅行牌那一句寫了過敏、下面沒勾的。以前寫的只存成一句話，吃的站不會提醒
+    private var heard: [String] {
+        return allergyWords(in: st.wish).filter { (x: String) -> Bool in !st.allergy.contains(x) }
+    }
+
+    @ViewBuilder private var heardBlock: some View {
+        let more: [String] = heard
+        if !more.isEmpty {
+            Banner("你在旅行牌寫過「\(allergyList(more))」過敏，下面還沒勾。", actionTitle: "幫我勾上") {
+                store.setSettings { (s: inout Settings) in
+                    for x in more where !s.allergy.contains(x) { s.allergy.append(x) }
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("me-heard-allergy")
+        }
     }
 
     private var allergyBlock: some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
             DomyText("過敏，不能出錯", .headline)
             DomyText(
-                pack ? "有選的話，每個吃的站都會提醒你，還會給你一張韓文告知卡，點餐前拿給店員看。" : "有選的話，每個吃的站都會提醒你。",
+                "有選的話，每個吃的站都會提醒你，還有一張當地話的卡，點餐前拿給店員看。",
                 .footnote, tone: .secondary)
             DomyText("每一種旅行都算數。", .footnote, tone: .secondary)
             ChipRow {
@@ -368,7 +383,7 @@ private struct MeAvoidSheet: View {
     private var avoidBlock: some View {
         VStack(alignment: .leading, spacing: T.Space.s2) {
             DomyText("絕對不吃", .headline)
-            DomyText("每一種旅行都算數。", .footnote, tone: .secondary)
+            DomyText("每一種旅行都算數。選「吃素」的話，也有一張給店員看的卡。", .footnote, tone: .secondary)
             ChipRow {
                 ForEach(AVOID, id: \.self) { (a: String) in
                     Chip(a, selected: st.avoid.contains(a)) {
@@ -551,8 +566,16 @@ private struct MePlaySheet: View {
     private func commitWish() {
         let v: String = wish.trimmingCharacters(in: .whitespacesAndNewlines)
         if v == store.s.settings.wish { return }
+        // 新寫到的過敏順便勾上，不然吃的站不會提醒
+        let old: [String] = allergyWords(in: store.s.settings.wish)
+        let had: [String] = store.s.settings.allergy
+        let new: [String] = allergyWords(in: v).filter { (x: String) -> Bool in !old.contains(x) && !had.contains(x) }
         store.setSettings { (s: inout Settings) in
             s.wish = v
+            s.allergy += new
+        }
+        if !new.isEmpty {
+            store.say("幫你把\(allergyList(new))記成過敏了。不對的話，到「過敏和不吃的」拿掉。")
         }
     }
 }

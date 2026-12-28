@@ -415,8 +415,11 @@ func factYearDay(_ iso: String) -> String {
 /// extra 是資料包原本還要講的那句，沒核對過，要跟 text 分開顯示。
 /// on 是去的那天（YYYY-MM-DD）：過了 tipUntil 的那句換成 tipAfter，沒有 tipAfter 就當成沒有核對過的須知。沒給就不看日期
 func tipOf(_ it: Stop, on: String? = nil) -> (text: String, status: FactStatus, extra: String?)? {
-    if let f = factOf(it.id), let t = factTip(f, on), !t.isEmpty { return (text: t, status: f.status, extra: f.plainTip) }
-    if let t = it.tip, !t.isEmpty { return (text: t, status: FactStatus.none, extra: nil) }
+    if let f = factOf(it.id), let t = factTip(f, on), !t.isEmpty { return (text: t, status: f.status, extra: f.plainTip ?? it.aiTip) }
+    // AI 排整趟時寫的那句（點餐要講的話、不吃的怎麼避開）放在後面，沒核對過
+    let said: String? = (it.aiTip ?? "").isEmpty ? nil : it.aiTip
+    if let t = it.tip, !t.isEmpty { return (text: t, status: FactStatus.none, extra: said) }
+    if let said { return (text: said, status: FactStatus.none, extra: nil) }
     return nil
 }
 

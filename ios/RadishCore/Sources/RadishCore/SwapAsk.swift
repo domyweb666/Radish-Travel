@@ -73,8 +73,12 @@ private func swapNear(_ t: Trip, _ stopId: String, _ st: Settings) -> [(name: St
     for y in dayStops(t, x.s.day) where y.it.id != stopId && y.it.lat != nil && y.it.lng != nil {
         out.append((name: "「\(y.it.n)」", pt: GeoPt(y.it)))
     }
-    let home: GeoPt = homePt(tripSettings(st, t.tweaks), t)
-    if home.lat != nil && home.lng != nil { out.append((name: "住的地方", pt: home)) }
+    let own: Settings = tripSettings(st, t.tweaks)
+    let morning: GeoPt = homePtAt(own, t, x.s.day, .start)
+    if morning.lat != nil && morning.lng != nil { out.append((name: "住的地方", pt: morning)) }
+    // 換住處那天，晚上那一間也算近
+    let night: GeoPt = homePtAt(own, t, x.s.day, .end)
+    if night != morning && night.lat != nil && night.lng != nil { out.append((name: "今晚住的地方", pt: night)) }
     return out
 }
 

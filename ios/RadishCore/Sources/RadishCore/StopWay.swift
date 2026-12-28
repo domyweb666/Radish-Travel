@@ -17,9 +17,9 @@ let AIRPORT_WAY_TIP: String = "機場這段可能少算 10 分鐘左右，趕飛
 /// 還沒選出發日，不知道是平日還是假日
 let GUESSED_DAY_TIP: String = "還沒選出發日，照平日班表算。"
 
-private func stopWay(_ from: String, _ l: Leg, home: Bool, late: Bool) -> StopWay {
-    let line: String = from + "・" + legBrief(l)
-    guard let r = l.sub else { return StopWay(home: home, line: line, tips: [], steps: []) }
+/// line 是畫面上那一行（roadFromLine）。sub 是搭地鐵才有的班表，拿來寫一步一步和末班
+private func stopWay(_ line: String, _ sub: SubwayRoute?, home: Bool, late: Bool) -> StopWay {
+    guard let r = sub else { return StopWay(home: home, line: line, tips: [], steps: []) }
     var tips: [String] = []
     if late, let last = subwayLastText(r, home: home) { tips.append(last) }
     if subwayAirport(r) { tips.append(AIRPORT_WAY_TIP) }
@@ -43,17 +43,21 @@ func stopWays(_ t: Trip, _ base: Settings, _ found: Found) -> [StopWay] {
     let stopId: String = found.it.id
     let all: [Found] = dayStops(t, found.s.day)
     guard let at = all.firstIndex(where: { (x: Found) -> Bool in x.it.id == stopId }) else { return [] }
-    let legs: [Leg?] = dayLegs(t, base, found.s.day)
-    let from: String = at == 0 ? "住的地方" : all[at - 1].it.n
+    // 跟清單、下一站卡同一份：AI 估的還算數就寫它的
+    let legs: [RoadLeg] = roadLegs(t, base, found.s.day)
+    let from: String? = at == 0 ? nil : all[at - 1].it.n
     var out: [StopWay] = []
-    if at < legs.count, let l = legs[at] {
-        out.append(stopWay("從" + from, l, home: false, late: found.s.part == .eve))
+    if at < legs.count, let line = roadFromLine(legs[at], day: found.s.day, from: from) {
+        // AI 寫的不是搭地鐵，就不放地鐵的一步一步和末班
+        let rides: Bool = legs[at].go.map { (go: String) -> Bool in goMode(go) == "地鐵" } ?? true
+        let sub: SubwayRoute? = rides ? legs[at].leg?.sub : nil
+        out.append(stopWay(line, sub, home: false, late: found.s.part == .eve))
     } else {
-        let line: String = wayUnknownText(t, from: at == 0 ? nil : all[at - 1].it.n, to: found.it)
+        let line: String = wayUnknownText(tripAt(t, found.s.day, .start), from: from, to: found.it)
         out.append(StopWay(home: false, line: line, tips: [], steps: []))
     }
-    if at == all.count - 1, at + 1 < legs.count, let back = legs[at + 1], back.sub != nil {
-        out.append(stopWay("回住的地方", back, home: true, late: true))
+    if at == all.count - 1, at + 1 < legs.count, let back = legs[at + 1].leg, let sub = back.sub {
+        out.append(stopWay("回住的地方・" + legBrief(back), sub, home: true, late: true))
     }
     return out
 }

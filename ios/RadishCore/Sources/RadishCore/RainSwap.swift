@@ -70,9 +70,12 @@ private func rainBest(
 ) -> Place? {
     let stops: [Found] = dayStops(t, x.s.day)
     guard let i = stops.firstIndex(where: { (y: Found) -> Bool in y.it.id == x.it.id }) else { return nil }
-    let home: GeoPt = GeoPt(hotelPt(st, t))
+    // 換住處那天早上從舊的出發、晚上回新的
+    let morning: GeoPt = homePtAt(st, t, x.s.day, .start)
+    let night: GeoPt = homePtAt(st, t, x.s.day, .end)
     /// 前後那一站的位置；那邊沒有站、或那站沒有座標，就從住的地方算
     func spot(_ at: Int) -> GeoPt {
+        let home: GeoPt = at < i ? morning : night
         guard stops.indices.contains(at) else { return home }
         let pt: GeoPt = GeoPt(stops[at].it)
         return pt.lat != nil && pt.lng != nil ? pt : home

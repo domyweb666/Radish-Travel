@@ -434,7 +434,7 @@ final class ShareTripTests: XCTestCase {
 
     func test沒有位置的站_距離不亂寫() {
         let p: SharePlan = plan(shareTrip(), stay: true)
-        XCTAssertEqual(stops(p.days[0])[0].way, "從住的地方・這一段距離不明，到時候查地圖")
+        XCTAssertEqual(stops(p.days[0])[0].way, "先到住的地方，再過去・這一段距離不明，到時候查地圖")
         XCTAssertEqual(p.days[0].back, "回住的地方・這一段距離不明，到時候查地圖")
     }
 

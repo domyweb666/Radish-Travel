@@ -38,6 +38,170 @@ struct StopPatch {
     }
 }
 
+// MARK: - 我的時間和備註
+
+/// 自己寫的幾點到和備註（Stop.clock、Stop.memo），一列，點了開半頁改。去沒去過都能寫。
+/// 去過之後那一句（Stop.say）是另一格，跟這個分開
+struct StopMineRow: View {
+    @Environment(AppStore.self) private var store
+    @Environment(Sheets.self) private var sheets
+    @Environment(Nav.self) private var nav
+    let id: String
+    let it: Stop
+    /// 這一塊畫的是哪一趟
+    let tripId: String?
+
+    @State private var open: Bool = false
+
+    private var note: String? {
+        let bits: [String] = [it.clock ?? "", it.memo ?? ""].filter { (x: String) -> Bool in !x.isEmpty }
+        return bits.isEmpty ? nil : bits.joined(separator: "\n")
+    }
+
+    var body: some View {
+        DomySection {
+            StopMenuRow(title: "我的時間和備註", note: note, side: note == nil ? "寫" : "改") {
+                open = true
+            }
+            .accessibilityIdentifier("stop-mine")
+        }
+        .sheet(isPresented: $open) {
+            StopMineSheet(it: it, patch: StopPatch(store: store, id: id, tripId: tripId)) {
+                open = false
+            }
+            .environment(store)
+            .environment(sheets)
+            .environment(nav)
+            .tint(C.accent)
+        }
+    }
+}
+
+/// 寫幾點到、備註。時間不一定要寫：按了「寫幾點到」滾輪才出來
+private struct StopMineSheet: View {
+    let it: Stop
+    let patch: StopPatch
+    let onClose: () -> Void
+
+    @State private var memo: String
+    /// 滾輪停在哪。只看幾點幾分
+    @State private var picked: Date
+    /// 有沒有寫幾點到
+    @State private var timed: Bool
+    /// 轉過滾輪、或剛打開滾輪。沒動過就照原本寫的字存（「10:00–11:30」不會變成「10:00」）
+    @State private var turned: Bool = false
+
+    private static let noonMinutes: Int = 12 * 60
+
+    init(it: Stop, patch: StopPatch, onClose: @escaping () -> Void) {
+        self.it = it
+        self.patch = patch
+        self.onClose = onClose
+        let minutes: Int? = it.clock.flatMap { (c: String) -> Int? in stopClockMinutes(c) }
+        self._memo = State(initialValue: it.memo ?? "")
+        self._picked = State(initialValue: StopMineSheet.wheelDate(minutes ?? StopMineSheet.noonMinutes))
+        self._timed = State(initialValue: it.clock != nil)
+    }
+
+    /// 那天第幾分鐘 → 滾輪用的時間。日期固定在沒有日光節約的一天，做法同訂的時間（BookTimeSheet）
+    private static func wheelDate(_ minutes: Int) -> Date {
+        var bits: DateComponents = DateComponents()
+        bits.year = 2001
+        bits.month = 1
+        bits.day = 1
+        bits.hour = minutes / 60
+        bits.minute = minutes % 60
+        return Calendar.current.date(from: bits) ?? Date()
+    }
+
+    /// 要存的幾點到
+    private var clock: String? {
+        if !timed { return nil }
+        if !turned, let old = it.clock { return old }
+        let bits: DateComponents = Calendar.current.dateComponents([.hour, .minute], from: picked)
+        guard let hour = bits.hour, let minute = bits.minute else { return it.clock }
+        return bookClock(hour * 60 + minute)
+    }
+
+    var body: some View {
+        SheetScaffold("我的時間和備註", onClose: onClose) {
+            DomyText(nameGlued(it.n), .subheadline, tone: .secondary)
+                .accessibilityLabel(it.n)
+            DomyTextField(
+                "備註", text: $memo, placeholder: "例如：梅花季到 3/8、只收現金", multiline: true, showDone: true
+            )
+            .accessibilityIdentifier("stop-mine-memo")
+            .onChange(of: memo) { (_: String, now: String) in
+                // 貼進來的本來就比較長的，不截掉
+                let most: Int = max(STOP_MEMO_MAX, (it.memo ?? "").count)
+                if now.count > most { memo = String(now.prefix(most)) }
+            }
+            clockPart
+                .padding(.top, T.Space.s2)
+            DomyButton("存起來", fullWidth: true) {
+                save()
+            }
+            .accessibilityIdentifier("stop-mine-save")
+        }
+        // 有輸入框和滾輪，開整頁才不會把存起來擠到鍵盤後面
+        .presentationDetents([.large])
+    }
+
+    @ViewBuilder
+    private var clockPart: some View {
+        VStack(alignment: .leading, spacing: T.Space.s2) {
+            FieldLabel("幾點到")
+            sentenceText("只是給自己看的，不會改動順序。移到別的時段或別天，時間會清掉。", .footnote, tone: .secondary)
+            if timed {
+                if !turned, let old = it.clock {
+                    DomyText("現在寫的是 \(old)", .body)
+                }
+                // en_GB 只是要 24 小時制的兩個輪，輪上只有數字
+                DatePicker("幾點", selection: $picked, displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    .environment(\.locale, Locale(identifier: "en_GB"))
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .accessibilityIdentifier("stop-mine-wheel")
+                    .onChange(of: picked) { (_: Date, _: Date) in
+                        turned = true
+                    }
+                DomyButton("不寫時間", variant: .plain, fullWidth: true) {
+                    timed = false
+                    turned = true
+                }
+                .accessibilityIdentifier("stop-mine-untime")
+            } else {
+                DomyButton("寫幾點到", variant: .secondary, fullWidth: true) {
+                    timed = true
+                    turned = true
+                }
+                .accessibilityIdentifier("stop-mine-time")
+            }
+        }
+    }
+
+    private func save() {
+        let text: String = memo.trimmingCharacters(in: .whitespacesAndNewlines)
+        let at: String? = clock
+        let store: AppStore = patch.store
+        // 開著的時候換了一趟、這一站被拿掉：講出來，不存到別的地方
+        if patch.moved || patch.now == nil {
+            store.say("這一站不在這趟裡了，沒有存。")
+            onClose()
+            return
+        }
+        // 沒有變就不留一步
+        if at != it.clock || text != (it.memo ?? "") {
+            let stopId: String = patch.id
+            store.act(undoable: true) { (d: inout AppState) -> String? in
+                return setStopNote(&d, stopId, clock: at, memo: text)
+            }
+        }
+        onClose()
+    }
+}
+
 // MARK: - 照片
 
 /// 點了哪一張要看大圖

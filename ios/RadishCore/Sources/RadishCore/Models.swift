@@ -141,6 +141,23 @@ struct Stop: Codable, Identifiable, Hashable, Sendable {
     var go: String?  // AI 排整趟時寫的「從上一站怎麼來」，估的。前一站換了就清掉，不留過期的
     var aiTip: String?  // AI 排整趟時對資料包地點寫的那句須知，沒核對過。資料包自己的須知還是在 tip
     var goFrom: String?  // go 是從哪一站過來寫的：前一站的代號，那天第一站是 WHOLE_GO_HOME。之後前一站換了，go 就不顯示（WholeGo.swift）
+    // 2026-12-29 加的（客群模擬的卡點），舊檔沒有
+    var clock: String?  // 使用者自己寫的幾點到，「17:00」。貼行程讀到的放這裡，不黏在站名後面。移到別的時段就清掉。只拿來顯示，不拿去排順序
+    var memo: String?  // 使用者自己寫的備註。去過之後那一句是 say，跟這個分開
+    var mustBook: Bool?  // true 是使用者自己標要先訂，資料包沒說要訂的站也算（Book.swift 的 needsBook）。沒標是 nil
+}
+
+/// 換住的地方：從第 from 天晚上起住這裡。第一間照舊放在 Trip 的 stayName、staySpot、base，這裡只放第二間以後的
+struct TripStay: Codable, Hashable, Sendable {
+    var from: Int  // 第幾天晚上起，至少 2
+    var name: String?
+    var spot: StaySpot?
+}
+
+/// 這一段沒空（開會、跟人有約）：AI 不排，手機的規則也不排
+struct TripBusy: Codable, Hashable, Sendable {
+    var day: Int
+    var part: Part
 }
 
 /// 這趟住的地方，查到位置的。沒查到位置的只有 stayName
@@ -179,6 +196,11 @@ struct TripDraft: Codable, Hashable, Sendable {
     var who: [TripWho]?
     var kidAge: String?
     var wish: String?
+    // 2026-12-29 加的，舊檔沒有。意思跟 Trip 的同名欄位一樣
+    var stays: [TripStay]?
+    var early: Bool?
+    var drive: Bool?
+    var busy: [TripBusy]?
 }
 
 /// 一筆花費記的是哪一種錢。存檔裡不另外存這一欄：有 twd 的是台幣，其他都是韓元（舊檔也都是韓元）
@@ -239,6 +261,12 @@ struct Trip: Codable, Hashable, Sendable {
     var planNotes: WholeNotes?  // AI 排整趟那一版的註記：要先知道的事、排不進去的、手機調過什麼。手機規則重排就沒有了
     // 2026-12-26 加的，舊檔沒有
     var wants: [String]?  // 開這一趟時「下次再來」裡要先排的那幾筆（Seed.id，wantedSeeds 挑的）。排整趟時才送給 AI；沒有是 nil
+    // 2026-12-29 加的（客群模擬的卡點），舊檔沒有
+    var stays: [TripStay]?  // 中途換住的地方，照 from 由小到大。沒換是 nil。哪一天算哪一間看 Stays.swift
+    var early: Bool?  // true 是第一天一早就到：arrive 是 am，而且上午也能排。其他是 nil
+    var drive: Bool?  // true 是自己開車。沒選是 nil
+    var busy: [TripBusy]?  // 哪幾段沒空，不排站。沒有是 nil
+    var ownChecks: [CheckItem]?  // 使用者自己加的要辦的事和行李（LocalFacts.swift 的 addOwnCheck），接在檢查表後面。沒有是 nil
 }
 
 /// 代購清單的一列：誰託的、買什麼、幾個、買了沒。不算進花費（定稿不做記帳）

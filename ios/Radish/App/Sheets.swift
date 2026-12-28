@@ -21,6 +21,10 @@ private func settingsPartKey(_ part: TripFormPart) -> String {
     case .ends: return "ends"
     case .stay: return "stay"
     case .people: return "people"
+    case .who: return "who"
+    case .wish: return "wish"
+    case .drive: return "drive"
+    case .busy: return "busy"
     case .style: return "style"
     case .look: return "look"
     }

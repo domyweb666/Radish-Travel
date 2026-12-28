@@ -87,6 +87,9 @@ struct TravelPicks: Codable, Hashable, Sendable {
     var said: String = ""
     /// 他自己取的牌名。nil 是用自動組的那個
     var name: String? = nil
+    /// 過敏的，記 ALLERGENS 的名字。三種海鮮都有的寫在 tags 的 seafood，不寫這裡。
+    /// nil 是這次沒動過過敏，存的時候一種都不拿掉；點掉到一種不剩是空的陣列。2026-12-29 加的，做到一半的舊檔沒有
+    var allergy: [String]? = nil
 
     /// 五題都答了
     var done: Bool {
@@ -120,6 +123,48 @@ private let NO_BEEF: String = "牛肉"
 private let NO_SPICY: String = "辣"
 /// 「海鮮過敏」是哪幾種過敏原（ALLERGENS 的名字）。他沒分是哪一種，三種都記，寧可多避
 private let SEAFOOD: [String] = ["蝦蟹", "貝類", "魚"]
+/// 最後一頁除了海鮮過敏，直接點得到的幾種。其他的在「平常的我」，或打在那一句裡
+private let TRAVEL_ALLERGY: [String] = ["花生", "堅果", "蛋", "牛奶", "小麥"]
+
+/// 最後一頁要畫哪幾顆過敏：常見的幾種，加上已經記著的
+func travelAllergyChips(_ p: TravelPicks) -> [String] {
+    let sea: Bool = p.tags.contains(.seafood)
+    let on: [String] = (p.allergy ?? []).filter { (x: String) -> Bool in !(sea && SEAFOOD.contains(x)) }
+    return TRAVEL_ALLERGY + on.filter { (x: String) -> Bool in !TRAVEL_ALLERGY.contains(x) }
+}
+
+/// 這一種在牌上算記著了嗎。海鮮過敏點了，蝦蟹、貝類、魚就都算
+func travelAllergyOn(_ p: TravelPicks, _ name: String) -> Bool {
+    if p.tags.contains(.seafood) && SEAFOOD.contains(name) { return true }
+    return (p.allergy ?? []).contains(name)
+}
+
+/// 點一下一種過敏：沒記的記上，記著的拿掉
+func toggleTravelAllergy(_ p: inout TravelPicks, _ name: String) {
+    var list: [String] = p.allergy ?? []
+    if let i = list.firstIndex(of: name) {
+        list.remove(at: i)
+    } else {
+        list.append(name)
+    }
+    p.allergy = list
+}
+
+/// 那一句改了：新認出來的過敏直接記上，回記了哪幾種；字刪掉了、之前是照那句記的（heard）就一起拿掉。
+/// 早就點著的、他自己點掉的不碰
+func hearTravelAllergy(_ p: inout TravelPicks, was: String, now: String, heard: [String]) -> [String] {
+    let old: [String] = allergyWords(in: was)
+    let new: [String] = allergyWords(in: now)
+    var left: [String] = heard.filter { (x: String) -> Bool in new.contains(x) && travelAllergyOn(p, x) }
+    var list: [String] = p.allergy ?? []
+    for x in heard where !new.contains(x) { list.removeAll { (y: String) -> Bool in y == x } }
+    for x in new where !old.contains(x) && !travelAllergyOn(p, x) {
+        list.append(x)
+        left.append(x)
+    }
+    if list != (p.allergy ?? []) { p.allergy = list }
+    return left
+}
 
 /// 四種裡最常吃的那一種
 private func topFood(_ st: Settings) -> FoodKind? {
@@ -156,6 +201,9 @@ func travelPicks(from st: Settings, kind: TripKind?) -> TravelPicks {
     if told.contains(.stay) { out.stay = st.stay }
     if told.contains(.pace) { out.pace = st.pace }
     out.tags = travelTags(st)
+    let sea: Bool = out.tags.contains(.seafood)
+    let allergy: [String] = st.allergy.filter { (x: String) -> Bool in !(sea && SEAFOOD.contains(x)) }
+    out.allergy = allergy.isEmpty ? nil : allergy
     out.said = st.wish
     out.name = st.cardName
     return out
@@ -198,6 +246,13 @@ func applyTravelPicks(_ p: TravelPicks, to st: inout Settings, shown: TravelPick
     for k in TravelTag.allCases where p.tags.contains(k) { addTag(&st, k) }
     let off: Set<TravelTag> = shown.tags.subtracting(p.tags)
     for k in TravelTag.allCases where off.contains(k) { dropTag(&st, k) }
+    if let list = p.allergy {
+        let sea: Bool = p.tags.contains(.seafood)
+        for x in shown.allergy ?? [] where !list.contains(x) && !(sea && SEAFOOD.contains(x)) {
+            st.allergy.removeAll { (y: String) -> Bool in y == x }
+        }
+        for x in list where !st.allergy.contains(x) { st.allergy.append(x) }
+    }
     let said: String = String(p.said.trimmingCharacters(in: .whitespacesAndNewlines).prefix(TRAVEL_SAID_MAX))
     if p.said != shown.said || st.wish.isEmpty { st.wish = said }
     var keys: Set<ToldKey> = toldDiff(was, st).union(also)
@@ -258,6 +313,10 @@ func travelOpening(_ d: AppState) -> TravelPicks {
     guard var half = d.travelHalf else { return now }
     // 做到一半離開之後，可能又去平常的我加了過敏、不吃的或寫了一句。那些要一起點著，不然存的時候會被當成他取消了
     half.tags.formUnion(now.tags)
+    if let more = now.allergy {
+        let had: [String] = half.allergy ?? []
+        half.allergy = had + more.filter { (x: String) -> Bool in !had.contains(x) }
+    }
     if half.said.isEmpty { half.said = now.said }
     return half
 }
@@ -416,6 +475,7 @@ func travelLines(_ p: TravelPicks) -> (head: String, more: String)? {
     if let v = p.pace { more.append("步調" + PACE_TEXT[need: v].name) }
     more += TravelTag.allCases.filter { (k: TravelTag) -> Bool in p.tags.contains(k) }
         .map { (k: TravelTag) -> String in travelTagText(k) }
+    if let list = p.allergy, !list.isEmpty { more.append(allergyList(list) + "過敏") }
     let said: String = oneLine(p.said)
     if !said.isEmpty { more.append(said) }
     if head.isEmpty && more.isEmpty { return nil }

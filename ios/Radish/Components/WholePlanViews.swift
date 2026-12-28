@@ -10,7 +10,10 @@ import UIKit
 
 /// 同意頁上講會送出什麼。跟 RadishCore 的 wholePlanPrompt 實際組的東西要對得上
 private let WHOLE_CONSENT_WHAT: String =
-    "要請 AI 排，會送出這趟的城市、日期、幾個人、住的大概位置、跟誰去、你寫的想要的、「下次再來」裡這趟要先排的站名、現在排了哪些站，還有「平常的我」裡的習慣（包含過敏和不吃的）。住的地方叫什麼、地址不會送。"
+    "要請 AI 排，會送出這趟的城市、日期、幾個人、住的大概位置、跟誰去、是不是自己開車、哪幾段沒空、你寫的想要的、「下次再來」裡這趟要先排的站名、現在排了哪些站，還有「平常的我」裡的習慣（包含過敏和不吃的）。住的地方叫什麼、地址不會送。"
+
+/// 等待頁那一句：走後端的才寫，離開再回來真的會接著問（Server.swift 的 waitServerPlan）
+private let WHOLE_WAIT_LEAVE: String = "可以先去用別的 app，回來會接著等。"
 
 /// 沒網路、沒排成時多的那一顆。只有手機裡有資料的城市、這趟還是空的才有（AppStore 的 wholeCanPhone）
 private let WHOLE_BY_PHONE: String = "先用手機排一版"
@@ -25,15 +28,11 @@ struct WholeCover: View {
         if store.wholeCovering {
             ZStack {
                 C.canvas.ignoresSafeArea()
-                // 一頁放得下就置中；字放到很大放不下的時候（同意頁最長）改成可以捲，下面的按鈕才按得到
+                // 一頁放得下就置中；字放到很大放不下的時候改成可以捲。
+                // 同意頁的字最長，放不下時兩顆按鈕釘在下面，第一眼就看得到
                 ViewThatFits(in: .vertical) {
                     page
-                    ScrollView {
-                        page
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, T.Space.s5)
-                    }
-                    .safeAreaInset(edge: .top, spacing: 0) { statusCover }
+                    scrolling
                 }
                 .padding(.horizontal, T.Size.screenMargin)
                 .frame(maxWidth: .infinity)
@@ -44,6 +43,32 @@ struct WholeCover: View {
             .accessibilityAddTraits(.isModal)
             .accessibilityIdentifier("whole-cover")
         }
+    }
+
+    @ViewBuilder
+    private var scrolling: some View {
+        if case .consent(let dest, _) = store.wholeStage {
+            scroller { consentWords(dest) }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    VStack(spacing: 0) {
+                        Hairline()
+                        consentButtons(dest)
+                            .padding(.vertical, T.Space.s3)
+                    }
+                    .background(C.canvas, ignoresSafeAreaEdges: .bottom)
+                }
+        } else {
+            scroller { page }
+        }
+    }
+
+    private func scroller<Inner: View>(@ViewBuilder _ inner: () -> Inner) -> some View {
+        ScrollView {
+            inner()
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, T.Space.s5)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) { statusCover }
     }
 
     /// 往下捲的時候，字不要跑到狀態列底下跟時間、電池疊在一起。跟 Kit/Scaffold.swift 的 statusCover 同一個做法：
@@ -67,8 +92,8 @@ struct WholeCover: View {
             consent(dest)
         case .waiting(let since, _, let onTrip):
             waiting(since, onTrip)
-        case .failed:
-            failed
+        case .failed(let why, note: _):
+            failed(why)
         }
     }
 
@@ -94,6 +119,10 @@ struct WholeCover: View {
                     )
                     .accessibilityIdentifier("whole-wait-seconds")
                 }
+                if store.passOn {
+                    DomyText(WHOLE_WAIT_LEAVE, .subheadline, tone: .secondary, align: .center)
+                        .accessibilityIdentifier("whole-wait-leave")
+                }
             }
             DomyButton(WHOLE_WAIT_STOP, variant: .secondary) {
                 store.wholeStop()
@@ -105,6 +134,13 @@ struct WholeCover: View {
     /// 第一次要送到這個地方：講清楚送什麼、送去哪，按了才送
     private func consent(_ dest: AIDest) -> some View {
         VStack(alignment: .leading, spacing: T.Space.s5) {
+            consentWords(dest)
+            consentButtons(dest)
+        }
+    }
+
+    private func consentWords(_ dest: AIDest) -> some View {
+        VStack(alignment: .leading, spacing: T.Space.s5) {
             DomyText("排之前，先跟你說會送出什麼", .title2)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("whole-consent-title")
@@ -112,27 +148,46 @@ struct WholeCover: View {
                 DomyText(WHOLE_CONSENT_WHAT, .body)
                 DomyText(aiWhereText(dest), .subheadline, tone: .secondary)
             }
-            VStack(spacing: T.Space.s2) {
-                DomyButton("同意並送出", fullWidth: true) {
-                    store.wholeAgree(dest)
-                }
-                .accessibilityIdentifier("whole-consent-yes")
-                DomyButton("先不要", variant: .plain, fullWidth: true) {
-                    store.wholeStop()
-                }
-                .accessibilityIdentifier("whole-consent-no")
+        }
+    }
+
+    private func consentButtons(_ dest: AIDest) -> some View {
+        VStack(spacing: T.Space.s2) {
+            DomyButton("同意並送出", fullWidth: true) {
+                store.wholeAgree(dest)
             }
+            .accessibilityIdentifier("whole-consent-yes")
+            DomyButton("先不要", variant: .plain, fullWidth: true) {
+                store.wholeStop()
+            }
+            .accessibilityIdentifier("whole-consent-no")
+        }
+    }
+
+    private func failTitle(_ why: WholeFailWhy) -> String {
+        switch why {
+        case .still: return "還在排，等一下再試"
+        case .lost: return "連不上，沒收到結果"
+        case .failed, .offline: return WHOLE_FAIL_TEXT
+        }
+    }
+
+    /// still、lost 再試會用同一個代號接著問，後端不會多算次數（Server.swift 的 serverPlanKeep）
+    private func failNote(_ why: WholeFailWhy) -> String {
+        switch why {
+        case .still, .lost: return "這趟沒有動。行程沒改的話，再試會接著剛剛那一次，不會多算次數。"
+        case .failed, .offline: return "這趟沒有動。"
         }
     }
 
     /// 沒排成：行程沒動，不自動重試
-    private var failed: some View {
+    private func failed(_ why: WholeFailWhy) -> some View {
         VStack(spacing: T.Space.s5) {
             VStack(spacing: T.Space.s2) {
-                DomyText(WHOLE_FAIL_TEXT, .title2, align: .center)
+                DomyText(failTitle(why), .title2, align: .center)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("whole-fail-title")
-                DomyText("這趟沒有動。", .subheadline, tone: .secondary, align: .center)
+                DomyText(failNote(why), .subheadline, tone: .secondary, align: .center)
             }
             VStack(spacing: T.Space.s2) {
                 DomyButton("再試一次", fullWidth: true) {
@@ -279,6 +334,12 @@ private struct WholeRedoSheet: View {
         return note.count >= WHOLE_NOTE_MAX ? "最多 \(WHOLE_NOTE_MAX) 個字，後面打的不會留。" : nil
     }
 
+    /// 哪些站不會動。首爾和別的城市不一樣（WholePlan.swift）
+    private var keeps: String {
+        guard let trip = store.s.trip else { return WHOLE_REDO_KEEPS }
+        return wholeRedoKeeps(trip)
+    }
+
     /// 走後端、手機知道還剩幾次才寫。自己填金鑰、連電腦的不算次數；還有不算次數的那一次也不寫
     private var times: String? {
         guard (store.wholePlanLeft ?? 0) <= 0, let left = store.wholeRedoLeft, left > 0 else { return nil }
@@ -293,7 +354,7 @@ private struct WholeRedoSheet: View {
             )
             .accessibilityIdentifier("whole-redo-note")
             VStack(alignment: .leading, spacing: T.Space.s1) {
-                sentenceText("鎖住、去過、訂好的站不會動，排完可以復原。", .footnote, tone: .secondary)
+                sentenceText(keeps, .footnote, tone: .secondary)
                 if let times {
                     DomyText(times, .footnote, tone: .secondary)
                         .accessibilityIdentifier("whole-redo-times")
@@ -336,7 +397,7 @@ struct WholeNotesBlock: View {
 
     var body: some View {
         let notes: WholeNotes? = trip.planNotes
-        let warn: [String] = notes?.warn ?? []
+        let warn: [String] = warnLines(notes)
         let left: [String] = notes.map { (n: WholeNotes) -> [String] in wholeLeftLines(n) } ?? []
         let fixed: [String] = (notes?.fixed ?? []).filter { (x: String) -> Bool in !x.isEmpty }
         let why: [String] = whyLines(notes)
@@ -372,11 +433,16 @@ struct WholeNotesBlock: View {
         }
     }
 
-    /// 「為什麼排這幾站」那一列：AI 回的那段話，再一站一行它說的原因。看得出是照他的需求排的
-    private func whyLines(_ notes: WholeNotes?) -> [String] {
+    /// 「這趟要先知道的事」那一列：AI 回的那段話放第一條（點餐怎麼講、不吃的怎麼避開常寫在裡面），再來是它的提醒
+    private func warnLines(_ notes: WholeNotes?) -> [String] {
         guard let notes else { return [] }
         let reply: String = oneLine(notes.reply)
-        return (reply.isEmpty ? [] : ["AI 說：\(reply)"]) + wholeWhyLines(trip)
+        return (reply.isEmpty ? [] : ["AI 說：\(reply)"]) + notes.warn
+    }
+
+    /// 「為什麼排這幾站」那一列：一站一行 AI 說的原因。看得出是照他的需求排的
+    private func whyLines(_ notes: WholeNotes?) -> [String] {
+        return notes == nil ? [] : wholeWhyLines(trip)
     }
 
     private func folds(_ warn: [String], _ left: [String], _ fixed: [String], _ why: [String]) -> some View {
@@ -384,7 +450,7 @@ struct WholeNotesBlock: View {
             if !warn.isEmpty {
                 WholeFold("這趟要先知道的事", count: warn.count, key: "whole-warn", open: $open) {
                     lines(warn)
-                    sentenceText("這些是 AI 照日期想的，沒有核對過，出發前自己再查一次。", .footnote, tone: .secondary)
+                    sentenceText("這些是 AI 寫的，沒有核對過，出發前自己再查一次。", .footnote, tone: .secondary)
                 }
             }
             if !left.isEmpty {

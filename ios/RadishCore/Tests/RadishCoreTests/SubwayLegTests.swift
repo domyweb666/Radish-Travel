@@ -123,7 +123,7 @@ final class SubwayLegTests: XCTestCase {
         let all: [Found] = dayStops(t, 1)
         let noon: [StopWay] = stopWays(t, st, all[0])
         XCTAssertEqual(noon.count, 1, "不是最後一站，不寫回住處")
-        XCTAssertEqual(noon[0].line, "從住的地方・2 號線 15 站，約 35 分（估）")
+        XCTAssertEqual(noon[0].line, "先到住的地方，再過去・2 號線 15 站，約 35 分（估）", "第 1 天人還沒到飯店")
         XCTAssertEqual(noon[0].tips, [])
         XCTAssertTrue(noon[0].steps[0].hasPrefix("走到"), noon[0].steps[0])
         XCTAssertTrue(noon[0].steps[0].hasSuffix("（估）"), noon[0].steps[0])

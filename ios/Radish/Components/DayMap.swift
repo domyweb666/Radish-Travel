@@ -18,6 +18,10 @@ struct MapPoint: Identifiable {
     var home: Bool?
     /// 標記上的號碼，跟下面每一段的號碼對得起來。沒給就照第幾個點數（住的地方不算）
     var num: Int?
+    /// 住的地方旁邊那塊字。換住處那天有兩間，各寫各的
+    var tag: String = "住的地方"
+    /// 晚上不回這一間（換了住處，或晚上那間不知道在哪）：線不連回來
+    var oneWay: Bool = false
 
     var id: String { key }
 
@@ -82,6 +86,7 @@ struct NumDot: View {
 /// 右邊擠就寫左邊，兩邊都擠就只留房子（VoiceOver 念的是標記的 title，字收掉了照樣念）
 private struct HomeDot: View {
     let side: MapTagSide
+    let text: String
 
     var body: some View {
         HStack(spacing: T.Space.s1) {
@@ -102,7 +107,7 @@ private struct HomeDot: View {
     }
 
     private var tag: some View {
-        DomyText("住的地方", .caption, weight: .semibold, lines: 1)
+        DomyText(text, .caption, weight: .semibold, lines: 1)
             .fixedSize()
             .padding(.horizontal, T.Space.s1 + T.Space.s1 / 2)
             .padding(.vertical, T.Space.s1 / 2)
@@ -123,6 +128,8 @@ private struct MapDot: Identifiable {
     var dy: CGFloat = 0
     /// 「住的地方」寫在房子哪一邊。只有住的地方用
     var side: MapTagSide = .hidden
+    /// 房子旁邊那塊寫什麼
+    var tag: String = ""
 }
 
 /// 住的地方自己一顆，其他站照號碼、會疊到的併起來，疊到房子的錯開。em 是標記上的字多大
@@ -130,22 +137,26 @@ private func mapDots(_ points: [MapPoint], _ fit: MapFit?, em: CGFloat) -> [MapD
     guard let fit else { return [] }
     var out: [MapDot] = []
     var stops: [MapDotIn] = []
-    var home: MapDotIn? = nil
+    var homes: [MapDotIn] = []
     var titles: [String: String] = [:]
+    var tags: [String: String] = [:]
     for (i, p) in points.enumerated() {
         titles[p.key] = p.title
         if p.home == true {
-            home = MapDotIn(key: p.key, num: 0, lat: p.lat, lng: p.lng)
+            homes.append(MapDotIn(key: p.key, num: 0, lat: p.lat, lng: p.lng))
+            tags[p.key] = p.tag
         } else {
             stops.append(MapDotIn(key: p.key, num: p.num ?? i, lat: p.lat, lng: p.lng))
         }
     }
-    let scene: MapScene = mapScene(stops, home: home, fit, em: Double(em))
-    if let home {
+    let scene: MapScene = mapScene(stops, home: homes.first, fit, em: Double(em))
+    // 換住處那天有兩間：號碼只避開第一間，第二間自己算字要寫哪一邊
+    for (i, home) in homes.enumerated() {
+        let side: MapTagSide = i == 0 ? scene.tag : mapScene(stops, home: home, fit, em: Double(em)).tag
         out.append(
             MapDot(
                 id: home.key, title: titles[home.key] ?? "", label: "", lat: home.lat, lng: home.lng, home: true,
-                side: scene.tag))
+                side: side, tag: tags[home.key] ?? ""))
     }
     for d in scene.dots {
         let g: MapDotGroup = d.group
@@ -258,17 +269,29 @@ final class MapLocator: NSObject, CLLocationManagerDelegate {
 }
 
 /// 地圖上的點：住的地方，再來是有座標的站。號碼照這天第幾站，沒座標的站跳過但號碼不重排。
-/// 別的城市還不知道住哪，就沒有住的地方那一點。這一天的路線（MapSheet）和這趟分頁最上面的地圖共用
-func dayMapPoints(_ trip: Trip, _ st: Settings, _ stops: [Stop]) -> [MapPoint] {
+/// 別的城市還不知道住哪，就沒有住的地方那一點。換住處那天早上那間在最前面、晚上那間在最後面。這一天的路線（MapSheet）和這趟分頁最上面的地圖共用
+func dayMapPoints(_ trip: Trip, _ st: Settings, _ stops: [Stop], day: Int) -> [MapPoint] {
     var out: [MapPoint] = []
-    if let h = homeSpot(st, trip) {
-        out.append(
-            MapPoint(key: "home", title: homeName(st, trip), subtitle: h.kr, lat: h.lat, lng: h.lng, home: true))
+    let moves: Bool = stayMoves(trip, day)
+    if let h = homeSpotAt(st, trip, day, .start) {
+        let name: String = homeNameAt(st, trip, day, .start)
+        var p: MapPoint = MapPoint(
+            key: "home", title: moves ? "早上出發，\(name)" : name, subtitle: h.kr, lat: h.lat, lng: h.lng, home: true)
+        p.oneWay = moves
+        if moves { p.tag = "早上出發" }
+        out.append(p)
     }
     for (i, it) in stops.enumerated() {
         if let lat = it.lat, let lng = it.lng {
             out.append(MapPoint(key: it.id, title: it.n, subtitle: it.kr, lat: lat, lng: lng, num: i + 1))
         }
+    }
+    if moves, let h = homeSpotAt(st, trip, day, .end) {
+        var p: MapPoint = MapPoint(
+            key: "home-end", title: "今晚\(homeNameAt(st, trip, day, .end))", subtitle: h.kr, lat: h.lat, lng: h.lng,
+            home: true)
+        p.tag = "今晚住這"
+        out.append(p)
     }
     return out
 }
@@ -314,12 +337,12 @@ struct DayMap: View {
         return dayMapFit(points, compact, CGSize(width: width, height: mapHeight), topInset)
     }
 
-    /// 路線的線：照點的順序連起來。第一個點是住的地方時，最後再連回住的地方（出發、回去）
+    /// 路線的線：照點的順序連起來。第一個點是住的地方、晚上也回那裡時，最後再連回去（出發、回去）
     private var coords: [CLLocationCoordinate2D] {
         var out: [CLLocationCoordinate2D] = points.map { (p: MapPoint) -> CLLocationCoordinate2D in
             CLLocationCoordinate2D(latitude: p.lat, longitude: p.lng)
         }
-        if let first = points.first, first.home == true, points.count > 1 {
+        if let first = points.first, first.home == true, !first.oneWay, points.count > 1 {
             out.append(CLLocationCoordinate2D(latitude: first.lat, longitude: first.lng))
         }
         return out
@@ -389,7 +412,7 @@ struct DayMap: View {
     @ViewBuilder
     private func dotView(_ d: MapDot) -> some View {
         if d.home {
-            HomeDot(side: d.side)
+            HomeDot(side: d.side, text: d.tag)
         } else {
             // 往哪邊挪，就在另一邊墊兩倍寬的空白：標記的正中間還在原本的位置，圓點看起來挪開了
             NumDot(d.label, onMap: true)

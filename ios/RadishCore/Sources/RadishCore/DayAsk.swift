@@ -19,7 +19,7 @@ struct DayAsk {
     let heldShown: [String]
     /// 可以動的站，照行程順序
     let free: [String]
-    /// 能排的時段各還能放幾站（不動的已經扣掉）。在路上、已經過了、留白又沒有站的時段不在裡面
+    /// 能排的時段各還能放幾站（不動的已經扣掉）。在路上、沒空、已經過了、留白又沒有站的時段不在裡面
     let room: [Part: Int]
     let pack: Bool
     /// 「週二」。還沒選日期是 nil
@@ -35,7 +35,9 @@ struct DayAsk {
 func dayAskOf(_ t: Trip, _ day: Int, _ checks: [String: Bool], _ now: TripNow?, _ st: Settings) -> DayAsk {
     let cap: Int = wholePartMax(tripSettings(st, t.tweaks))
     var held: Set<String> = dayHeldAI(t, day, checks)
-    for x in dayStops(t, day) where slotPast(now, day, x.s.part) || stopIsStay(t, x.it) { held.insert(x.it.id) }
+    for x in dayStops(t, day) where slotPast(now, day, x.s.part) || partBusy(t, day, x.s.part) || stopIsStay(t, x.it) {
+        held.insert(x.it.id)
+    }
     var shown: [String] = []
     var free: [String] = []
     for x in dayStops(t, day) {
@@ -365,10 +367,14 @@ func dayAskSaid(_ day: Int, _ plan: DayAskPlan) -> String {
 
 /// 換上的有吃的、他又有過敏或不吃的：提醒由 app 寫，AI 的 reply 不顯示。沒有就是 nil
 func dayAskEatNote(_ st: Settings, _ fresh: [Found]) -> String? {
-    let bad: [String] = st.allergy + st.avoid
-    if bad.isEmpty { return nil }
+    let veg: Bool = st.avoid.contains(AVOID_VEG)
+    let bad: [String] = st.allergy + st.avoid.filter { (a: String) -> Bool in a != AVOID_VEG }
+    if bad.isEmpty && !veg { return nil }
     let eats: Bool = fresh.contains { (x: Found) -> Bool in [Cat.eat, .cafe, .night].contains(x.it.c) }
-    return eats ? "你有不能吃的：\(bad.joined(separator: "、"))。新換上的吃的沒有核對過菜單，點之前先問店家。" : nil
+    if !eats { return nil }
+    var head: String = veg ? "你吃素。" : ""
+    if !bad.isEmpty { head += "你有不能吃的：\(bad.joined(separator: "、"))。" }
+    return head + "新換上的吃的沒有核對過菜單，點之前先問店家。"
 }
 
 /// 手機排的那一句後面要講清楚：沒有問 AI。別的城市只換得了順序

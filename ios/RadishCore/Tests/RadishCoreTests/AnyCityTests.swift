@@ -498,7 +498,9 @@ final class DriverAskTests: XCTestCase {
         XCTAssertEqual(ask("JP"), "ここまでお願いします")
         XCTAssertEqual(ask("jp"), "ここまでお願いします")
         for cc in ["TW", "HK", "MO", "CN"] { XCTAssertNil(ask(cc), cc) }
-        XCTAssertEqual(ask("FR"), "Please take me here")
+        XCTAssertEqual(ask("FR"), "Emmenez-moi ici, s'il vous plaît")
+        XCTAssertEqual(ask("TH"), "กรุณาไปส่งที่นี่")
+        XCTAssertEqual(ask("SE"), "Please take me here", "沒準備的國家用英文")
         XCTAssertEqual(ask(nil), "Please take me here", "不知道哪一國用英文")
         XCTAssertEqual(driverAsk(NO_CITY), "Please take me here")
     }

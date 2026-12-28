@@ -103,6 +103,7 @@ func replanTrip(
     next.unpicked = old.unpicked
     // 代購清單也是使用者自己打的，重排不能弄丟
     next.errands = old.errands
+    next.ownChecks = old.ownChecks
     // 開一趟時沒選跟誰去的照樣記著；這次換成別種排的，就是使用者選過了
     next.kindUnsaid = d.kind == old.kind ? old.kindUnsaid : nil
     if !own { putHeld(old, &next, held) }

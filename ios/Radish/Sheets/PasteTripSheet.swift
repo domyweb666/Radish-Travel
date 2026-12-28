@@ -1,5 +1,5 @@
 // 貼上別處排好的行程（這趟的設定 → 貼上別處排好的行程，SheetReq.pasteTrip(day:)）。day 是這趟分頁那時候看的那一天。
-// 第一步一個大輸入框。第二步照天列出每一站會排到哪，看不懂的每一行由使用者選「當成一站」或「不用」，都選完才能排進去。
+// 第一步一個大輸入框。第二步照天列出每一站會排到哪，看不懂的每一行由使用者選「這是一站」或「不用」，都選完才能排進去。
 // 拆字、排哪一格都在 RadishCore/PasteTrip.swift，只在手機上看字，不連網。
 // 第二步的清單是拿一份複本真的排一次（pasteRun）的結果，按下去再對這趟排一次，所以看到的就是會排成的樣子。
 import SwiftUI
@@ -98,7 +98,7 @@ struct PasteTripSheet: View {
 
     private var field: some View {
         let shape = RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous)
-        let hint: Text = Text("把 LINE、備忘錄或 ChatGPT 給你的行程貼進來").foregroundStyle(C.textSecondary)
+        let hint: Text = Text("把 LINE、備忘錄、試算表或 ChatGPT 給你的行程貼進來").foregroundStyle(C.textSecondary)
         return TextField("", text: $text, prompt: hint, axis: .vertical)
             .lineLimit(8...12)  // domy-ignore: 貼一整段字的大框，多的在框裡捲
             .font(T.TypeScale.body.font)
@@ -118,7 +118,7 @@ struct PasteTripSheet: View {
                     lineWidth: focused ? T.Size.hairline * 1.5 : T.Size.hairline)
             )
             .accessibilityLabel("行程的文字")
-            .accessibilityHint("把 LINE、備忘錄或 ChatGPT 給你的行程貼進來")
+            .accessibilityHint("把 LINE、備忘錄、試算表或 ChatGPT 給你的行程貼進來")
             .accessibilityIdentifier("paste-text")
     }
 
@@ -185,7 +185,7 @@ struct PasteTripSheet: View {
         unsureSection(read)
         offSection(read)
         VStack(alignment: .leading, spacing: T.Space.s3) {
-            sentenceText("會加進這趟，原本排的不動。站名和時刻會記下來，後面的說明不會，原文自己留一份。", .footnote, tone: .secondary)
+            sentenceText("會加進這趟，原本排的不動。站名、時刻、備註都會記下來，點進那一站可以改。", .footnote, tone: .secondary)
             DomyButton(goTitle(open, done), disabled: open > 0 || !pasteAdds(done), fullWidth: true) {
                 put()
             }
@@ -224,8 +224,10 @@ struct PasteTripSheet: View {
     }
 
     private func laterNote(_ list: [PasteDone]) -> String? {
-        let lost: Bool = list.contains { (x: PasteDone) -> Bool in x.spot == PasteSpot.pool && x.stop.link != nil }
-        return lost ? "這份清單只記名字，連結不會留。" : nil
+        let lost: Bool = list.contains { (x: PasteDone) -> Bool in
+            return x.spot == PasteSpot.pool && (x.stop.link != nil || x.stop.memo != nil)
+        }
+        return lost ? "這份清單只記名字，連結和備註不會留。" : nil
     }
 
     private func goTitle(_ open: Int, _ done: [PasteDone]) -> String {
@@ -240,13 +242,19 @@ struct PasteTripSheet: View {
         var from: String = "只記名字，之後可以查它在哪"
         if x.stop.place != nil { from = "有資料" }
         if x.stop.place == nil && x.stop.lat != nil { from = "位置是連結給的" }
-        if case .slot(_, let part) = x.spot { return "\(PART[need: part])・\(from)" }
+        if case .slot(_, let part) = x.spot {
+            // 改排到別的時段的，寫的時刻不算數了（PasteTrip.swift 的 pasteAdd）
+            let same: Bool = x.stop.part == nil || x.stop.part == part
+            let clock: String = same ? (x.stop.clock.map { (c: String) -> String in " " + c } ?? "") : ""
+            return "\(PART[need: part])\(clock)・\(from)"
+        }
         return "只記名字，不排時間"
     }
 
     /// 會排進去的一站。讀錯了可以按「不要」，移到最下面那一組，還可以加回來
     private func stopRow(_ x: PasteDone) -> some View {
-        let title: String = pasteTitle(x.stop)
+        // 順路清單只記一行字，時刻接在名字後面；排進某一天的寫在上面那一行
+        let title: String = x.spot == PasteSpot.pool ? pasteTitle(x.stop) : x.stop.name
         let said: String? = pasteSaid(x.stop)
         let booked: String? = pasteBookLine(x)
         return HStack(spacing: T.Space.s3) {
@@ -254,6 +262,9 @@ struct PasteTripSheet: View {
                 DomyText(meta(x), .footnote, tone: .secondary)
                 DomyText(nameGlued(title), .body)
                     .accessibilityLabel(title)
+                if let memo = x.stop.memo {
+                    DomyText("備註：\(memo)", .footnote, tone: .secondary, lines: 3)
+                }
                 if let said {
                     DomyText("原本寫：\(said)", .footnote, tone: .secondary, lines: 3)
                 }
@@ -298,11 +309,15 @@ struct PasteTripSheet: View {
                 }
             }
             // ChatGPT 給的常有一長串交通、餐費，不用一行一行按
-            if pasteOpen(read.lines, picks).count > 1 {
-                DomyButton("剩下的都不用", variant: .secondary, size: .compact) {
-                    for i in pasteOpen(read.lines, picks) { picks[i] = false }
+            let open: [Int] = pasteOpen(read.lines, picks)
+            if open.count > 1 {
+                VStack(alignment: .leading, spacing: T.Space.s2) {
+                    DomyText("還有 \(open.count) 行沒選。按下面那顆，這 \(open.count) 行都不會進這趟。", .footnote, tone: .secondary)
+                    DomyButton("剩下的 \(open.count) 行都不用", variant: .secondary, size: .compact) {
+                        for i in pasteOpen(read.lines, picks) { picks[i] = false }
+                    }
+                    .accessibilityIdentifier("paste-skip-all")
                 }
-                .accessibilityIdentifier("paste-skip-all")
             }
         }
     }
@@ -312,7 +327,7 @@ struct PasteTripSheet: View {
             DomyText(pasteShow(pasteText(line)), .body)
                 .fillLeading()
             ChipRow {
-                Chip("當成一站", selected: picks[i] == true, onSurface: true) {
+                Chip("這是一站", selected: picks[i] == true, onSurface: true) {
                     Haptic.select()
                     picks[i] = true
                 }

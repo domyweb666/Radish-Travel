@@ -1,6 +1,7 @@
 // 住宿接地圖：「查它在哪」那一列、點開的查詢半頁。行程設定和開一趟的「住哪一帶」共用（TripForm.swift 放進去）。
 // 查到位置就照距離選最近的那一帶（只有首爾分哪一帶），每天的頭尾從那裡算（RadishCore 的 hotelPt）。查不到照舊只記名字。
 // 查法跟自己加一站一樣：打字的候選是 AddPlaceLookup，貼連結是 LinkPaste。住宿沒查到位置時連結不會留，所以字也不講會留。
+// 中途換住的地方（MoreStays，2026-12-29）也在這裡：第二間以後的，從第幾天晚上起、名字、在哪，查法一樣。
 // LinkNote（在看連結、看完講的那句、會留著哪個連結）自己加一站也用。
 import SwiftUI
 
@@ -127,6 +128,154 @@ struct StayPickRow: View {
     }
 }
 
+/// 中途換住的地方在改哪一個。index 是 nil 就是新加的
+private struct StayEdit: Identifiable {
+    let index: Int?
+
+    var id: Int {
+        return index ?? -1
+    }
+}
+
+/// 中途換住的地方：第二間以後的，可以加好幾間、改從第幾天晚上起、拿掉。
+/// 一趟不到三天的沒有中間那一晚可以換，整塊不放
+struct MoreStays: View {
+    @Environment(AppStore.self) private var store
+    @Environment(Sheets.self) private var sheets
+    @Environment(Nav.self) private var nav
+    @Binding var value: TripFormValue
+    @State private var editing: StayEdit?
+
+    init(value: Binding<TripFormValue>) {
+        self._value = value
+    }
+
+    private var days: Int {
+        return value.days ?? 0
+    }
+
+    /// 照現在選的天數還算數的那幾間，照先後排好
+    private var stays: [TripStay] {
+        return value.cleanStays ?? []
+    }
+
+    var body: some View {
+        if days >= 3 {
+            let list: [TripStay] = stays
+            VStack(alignment: .leading, spacing: T.Space.s3) {
+                ForEach(list.indices, id: \.self) { (i: Int) in
+                    stayCard(list, i)
+                }
+                if stayNextDay(list, days: days) != nil {
+                    DomyButton(list.isEmpty ? "中途會換地方住" : "再加一間", variant: .plain, size: .compact) {
+                        editing = StayEdit(index: nil)
+                    }
+                    .accessibilityIdentifier("more-stay-add")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .sheet(item: $editing) { (edit: StayEdit) in
+                picker(edit)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func picker(_ edit: StayEdit) -> some View {
+        if let city = value.city {
+            StayPickSheet(
+                name: startName(edit), baseName: "", city: city, extra: true,
+                onPick: { (name: String, spot: StaySpot?) in
+                    picked(edit, name, spot)
+                    editing = nil
+                },
+                onClose: { editing = nil }
+            )
+            .environment(store)
+            .environment(sheets)
+            .environment(nav)
+            .tint(C.accent)
+        }
+    }
+
+    private func startName(_ edit: StayEdit) -> String {
+        let list: [TripStay] = stays
+        guard let i = edit.index, list.indices.contains(i) else { return "" }
+        return list[i].name ?? ""
+    }
+
+    @ViewBuilder
+    private func stayCard(_ list: [TripStay], _ i: Int) -> some View {
+        if list.indices.contains(i) {
+            let stay: TripStay = list[i]
+            let name: String = stay.name ?? "換住的地方"
+            VStack(alignment: .leading, spacing: T.Space.s2) {
+                DomySection {
+                    DomyListRow(
+                        meta: stay.spot == nil ? stayNameNote(false, "") : "換過來之後，每天的頭尾從這裡算（估）", title: name
+                    ) {
+                        editing = StayEdit(index: i)
+                    }
+                    .accessibilityIdentifier("more-stay-\(i)")
+                    Stepper(value: dayOf(i), in: stayDayRange(list, i, days: days)) {
+                        DomyText(nightText(stay.from), .body, numeric: true)
+                    }
+                    .padding(.vertical, T.Space.s2)
+                    .frame(minHeight: T.Size.row)
+                    .accessibilityIdentifier("more-stay-day-\(i)")
+                }
+                DomyButton("拿掉這一間", variant: .plain, size: .compact, label: "拿掉\(name)") {
+                    remove(i)
+                }
+                .accessibilityIdentifier("more-stay-remove-\(i)")
+            }
+        }
+    }
+
+    /// 「第 3 天 1/10（六）晚上起」
+    private func nightText(_ day: Int) -> String {
+        guard let start = value.start, !start.isEmpty else { return "第 \(day) 天晚上起" }
+        return "第 \(day) 天 \(fmtDay(addDays(start, day - 1)))晚上起"
+    }
+
+    private func dayOf(_ i: Int) -> Binding<Int> {
+        return Binding<Int>(
+            get: {
+                let list: [TripStay] = stays
+                return list.indices.contains(i) ? list[i].from : 2
+            },
+            set: { (day: Int) in
+                var list: [TripStay] = stays
+                guard list.indices.contains(i) else { return }
+                list[i].from = day
+                value.stays = list
+            }
+        )
+    }
+
+    private func remove(_ i: Int) {
+        var list: [TripStay] = stays
+        guard list.indices.contains(i) else { return }
+        list.remove(at: i)
+        value.stays = list
+    }
+
+    /// 選好了才算加一間；中途關掉就沒有加
+    private func picked(_ edit: StayEdit, _ name: String, _ spot: StaySpot?) {
+        var list: [TripStay] = stays
+        let short: String = String(name.prefix(STAY_NAME_MAX))
+        if let i = edit.index {
+            guard list.indices.contains(i) else { return }
+            list[i].name = short
+            list[i].spot = spot
+        } else {
+            guard let day = stayNextDay(list, days: days) else { return }
+            list.append(TripStay(from: day, name: short, spot: spot))
+        }
+        value.stays = staysClean(list, days: days) ?? []
+    }
+}
+
 /// 只記名字時講的那句。別的城市不知道在哪就不算頭尾兩段
 private func stayNameNote(_ pack: Bool, _ baseName: String) -> String {
     if !pack { return "先記著名字，還不知道它在哪" }
@@ -139,6 +288,8 @@ struct StayPickSheet: View {
     let baseName: String
     /// 只查這個城市附近
     let city: CityInfo
+    /// 中途換住的那一間：不分哪一帶，每個城市的字都一樣
+    let extra: Bool
     let onPick: (String, StaySpot?) -> Void
     let onClose: () -> Void
     private let startName: String
@@ -150,18 +301,19 @@ struct StayPickSheet: View {
     @State private var resolving: String?
 
     init(
-        name: String, baseName: String, city: CityInfo, onPick: @escaping (String, StaySpot?) -> Void,
-        onClose: @escaping () -> Void
+        name: String, baseName: String, city: CityInfo, extra: Bool = false,
+        onPick: @escaping (String, StaySpot?) -> Void, onClose: @escaping () -> Void
     ) {
         self.startName = name
         self.baseName = baseName
         self.city = city
+        self.extra = extra
         self.onPick = onPick
         self.onClose = onClose
     }
 
     private var pack: Bool {
-        return cityHasPack(city.key)  // city-ok: 只換說明的字，查住宿每個城市都有
+        return !extra && cityHasPack(city.key)  // city-ok: 只換說明的字，查住宿每個城市都有
     }
 
     private var n: String {

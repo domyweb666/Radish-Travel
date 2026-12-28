@@ -42,20 +42,26 @@ struct DriverView: View {
         .accessibilityIdentifier("driver-view")
     }
 
-    /// 有地址的字比較多，大字級放不下就改成可以捲。先分到空間，不跟上下的留白平分
-    @ViewBuilder
+    /// 字多、大字級放不下就改成可以捲。先分到空間，不跟上下的留白平分
     private var fitted: some View {
-        if addr == nil {
+        ViewThatFits(in: .vertical) {
             words
-        } else {
-            ViewThatFits(in: .vertical) {
+            ScrollView {
                 words
-                ScrollView {
-                    words
-                }
             }
-            .layoutPriority(1)
         }
+        .layoutPriority(1)
+    }
+
+    /// 名稱看不出是當地文字（多半只有英文），又沒有地址：司機可能看不懂，給他看地圖
+    private var needsMap: Bool {
+        return addr == nil && !localText(kr, city)
+    }
+
+    /// 地圖上找哪裡：名稱加城市，才不會找到別國同名的
+    private var mapQuery: String {
+        let place: String = kr.isEmpty ? name : kr
+        return city.name.isEmpty ? place : "\(place) \(city.name)"
     }
 
     private var words: some View {
@@ -80,12 +86,26 @@ struct DriverView: View {
                 if let ask = driverAsk(city) {
                     DomyText(ask, .largeTitle, align: .center)
                         .accessibilityIdentifier("driver-ask")
+                    // 韓、日以外的那一句沒有當地人核對過，英文一起寫
+                    if ask != DRIVER_ASK_EN && !["KR", "JP"].contains((city.cc ?? "").uppercased()) {
+                        DomyText(DRIVER_ASK_EN, .title3, align: .center)
+                    }
                     DomyText("（請到這裡）", .body, tone: .secondary, align: .center)
                 } else {
                     DomyText("請到這裡", .body, tone: .secondary, align: .center)
                 }
             }
             .padding(.top, T.Space.s6)
+            if needsMap {
+                VStack(spacing: T.Space.s2) {
+                    DomyButton("在地圖上打開", variant: .secondary, size: .compact) {
+                        openApple(mapQuery)
+                    }
+                    .accessibilityIdentifier("driver-map")
+                    DomyText("只查到這個名稱，沒有當地文字和地址。司機看不懂的話，給他看地圖。", .footnote, tone: .secondary, align: .center)
+                }
+                .padding(.top, T.Space.s5)
+            }
         }
         .padding(.horizontal, T.Size.screenMargin)
         .frame(maxWidth: .infinity)

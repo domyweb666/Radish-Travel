@@ -1,4 +1,4 @@
-// 月曆選區間（QC-0013 #104）：第一下出發日、第二下回來那天，存的還是出發日＋天數。
+// 月曆選區間（QC-0013 #104）：第一下到的那天、第二下回來那天，存的是到的那天＋天數。
 // SwiftUI 版才有，mobile/tests 沒有對應的。
 import XCTest
 
@@ -29,13 +29,11 @@ final class DateRangeTests: XCTestCase {
     }
 
     func test太近的不收_講最早哪天回來() {
-        for tapped in ["2026-12-01", "2026-12-02"] {
-            let r: RangePick = pickRange("2026-12-01", nil, tapped: tapped)
-            XCTAssertEqual(r.start, "2026-12-01")
-            XCTAssertNil(r.days)
-            XCTAssertEqual(r.note, "最少去 3 天，回來那天最早是 12/3（四）。")
-        }
-        XCTAssertEqual(pickRange("2026-12-01", nil, tapped: "2026-12-03").days, 3)
+        let r: RangePick = pickRange("2026-12-01", nil, tapped: "2026-12-01")
+        XCTAssertEqual(r.start, "2026-12-01")
+        XCTAssertNil(r.days)
+        XCTAssertEqual(r.note, "最少去 2 天，回來那天最早是 12/2（三）。")
+        XCTAssertEqual(pickRange("2026-12-01", nil, tapped: "2026-12-02").days, 2, "兩天一夜開得了")
     }
 
     func test太遠的不收_講最晚哪天回來() {
@@ -43,19 +41,19 @@ final class DateRangeTests: XCTestCase {
         let r: RangePick = pickRange("2026-12-01", nil, tapped: "2026-12-15")
         XCTAssertEqual(r.start, "2026-12-01")
         XCTAssertNil(r.days)
-        XCTAssertEqual(r.note, "最多去 14 天，回來那天最晚是 12/14（一）。")
+        XCTAssertEqual(r.note, "一趟最多 14 天，回來那天最晚是 12/14（一）。更久的可以分兩趟，下一趟從 12/15（二）接著開。")
     }
 
     func test跨月跨年_天數照日子算() {
         XCTAssertEqual(pickRange("2026-11-28", nil, tapped: "2026-12-04").days, 7)
         XCTAssertEqual(pickRange("2026-12-29", nil, tapped: "2027-01-05").days, 8)
         XCTAssertEqual(rangeEnd("2026-12-29", 8), "2027-01-05")
-        XCTAssertEqual(rangeReach("2026-12-29"), "2026-12-31"..."2027-01-11")
+        XCTAssertEqual(rangeReach("2026-12-29"), "2026-12-30"..."2027-01-11")
     }
 
     func test上面那一行() {
-        XCTAssertEqual(rangeLine(nil, nil), "點出發那天")
-        XCTAssertEqual(rangeLine("2026-12-01", nil), "12/1（二）出發・再點回來那天")
-        XCTAssertEqual(rangeLine("2026-12-01", 8), "12/1（二）出發・12/8（二）回來・共 8 天")
+        XCTAssertEqual(rangeLine(nil, nil), "點到的那天")
+        XCTAssertEqual(rangeLine("2026-12-01", nil), "12/1（二）到・再點回來那天")
+        XCTAssertEqual(rangeLine("2026-12-01", 8), "12/1（二）到・12/8（二）回來・共 8 天")
     }
 }

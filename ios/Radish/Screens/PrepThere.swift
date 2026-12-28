@@ -3,6 +3,7 @@
 // 2026-12-15（.uiux/07-實用與體驗 P7）：緊急電話搬到最前面（過敏卡下面），每列點了就撥；吃的兩段收成一列。
 // 2026-12-23：多一列現場取號，收著，點了才展開（RadishCore/Hints.swift 的 QUEUE_FACTS）。
 import SwiftUI
+import UIKit
 
 /// 在當地：緊急電話、跟台灣不一樣的、當地人的地雷、現場取號、吃什麼
 struct PrepThere: View {
@@ -33,16 +34,8 @@ struct PrepThere: View {
         }
     }
 
-    @ViewBuilder private var allergySection: some View {
-        let allergy: [String] = store.s.settings.allergy
-        if !allergy.isEmpty {
-            DomySection(
-                "你有過敏：\(allergy.joined(separator: "、"))",
-                footer: "我不知道每家店用了哪些食材，沒辦法幫你排除。點餐前拿給店員看，自己確認。"
-            ) {
-                AllergyCardView(list: allergy)
-            }
-        }
+    private var allergySection: some View {
+        FoodCardSection()
     }
 
     /* ---------- 緊急電話 ---------- */
@@ -117,5 +110,150 @@ struct PrepThere: View {
             PrepPickList(title: "到首爾多半會吃的", items: EATS)
             PrepPickList(title: "比較特別、敢吃再試的", items: DISHES, footer: "店家和價格去之前自己查。")
         }
+    }
+}
+
+/* ---------- 給店員看的卡（每個城市都有） ---------- */
+
+/// 過敏、吃素的卡。這趟那句寫到同行的人過敏也算。都沒有就不佔位置
+struct FoodCardSection: View {
+    @Environment(AppStore.self) private var store
+
+    private var words: [String] {
+        guard let trip = store.s.trip else { return store.s.settings.allergy }
+        return tripAllergyWords(trip, store.s.settings)
+    }
+
+    private var title: String {
+        let list: [String] = words
+        if list.isEmpty { return "你吃素" }
+        let mine: [String] = store.s.settings.allergy
+        let own: Bool = list.allSatisfy { (x: String) -> Bool in mine.contains(x) }
+        return "\(own ? "你有過敏" : "這趟有人過敏")：\(allergyList(list))"
+    }
+
+    var body: some View {
+        if !words.isEmpty || eatsVeg(store.s.settings) {
+            VStack(alignment: .leading, spacing: T.Space.s2) {
+                DomyText(title, .title3)
+                    .padding(.horizontal, T.Space.s1)
+                    .accessibilityAddTraits(.isHeader)
+                AllergyCardView(list: words)
+                PrepFooter(text: "我不知道每家店用了哪些食材，沒辦法幫你排除。點餐前拿給店員看，自己確認。")
+            }
+        }
+    }
+}
+
+/* ---------- 首爾以外的當地須知 ---------- */
+
+/// 首爾以外：給店員看的卡、緊急電話、插座和錢、出發前要先填的、簽證去哪裡查（RadishCore/LocalFacts.swift）。
+/// 沒整理的國家只有第一塊，直說還沒有資料
+struct LocalNotes: View {
+    let trip: Trip
+
+    var body: some View {
+        FoodCardSection()
+        if let f = localFacts(trip.cityNow.cc) {
+            sos(f)
+            basics(f)
+            entry(f)
+            PrepSourcesButton(title: "\(f.country)這一段的來源", facts: localSources(f))
+        } else {
+            DomyText("\(NO_PACK_TEXT)。緊急電話、插座、要不要先填入境資料，出發前自己查。", .body, tone: .secondary)
+                .accessibilityIdentifier("notes-no-pack")
+        }
+    }
+
+    private func sos(_ f: LocalFacts) -> some View {
+        PrepSection("緊急電話", hint: f.cc == "TW" ? nil : "只能上網的 eSIM 打不了一般電話。") {
+            ForEach(localSos(f), id: \.number) { (x: SosCall) in
+                LocalCallRow(label: x.label, number: x.number)
+            }
+            if let missing = localSosMissing(f) {
+                prepTextRow(missing)
+            }
+            if f.cc != "TW" {
+                OutLinkRow(
+                    "在國外出事找外交部", link: HELP_LINK, host: bookHost(HELP_LINK), note: "旅外國人急難救助的電話在這一頁，先存起來",
+                    identifier: "sos-mofa")
+            }
+        }
+    }
+
+    private func basics(_ f: LocalFacts) -> some View {
+        PrepSection("插座和錢") {
+            prepTextRow(plugLine(f))
+            prepTextRow(coinLine(f))
+        }
+    }
+
+    @ViewBuilder private func entry(_ f: LocalFacts) -> some View {
+        if f.cc != "TW" {
+            PrepSection("入境", footer: "規定會改，出發前到官方頁再看一次。") {
+                ForEach(localForms(f.cc), id: \.id) { (x: LocalForm) in
+                    prepTextRow(x.text)
+                }
+                if let line = localFormsNote(f.cc) {
+                    prepTextRow(line)
+                }
+                prepTextRow("要不要簽證、能待幾天會變，先查外交部領事事務局。")
+            }
+            EntryLinks(trip: trip)
+        }
+    }
+}
+
+/// 官方頁的連結，一條一列。沒有就不佔位置。當地須知和行李箱都用
+struct EntryLinks: View {
+    let trip: Trip
+
+    var body: some View {
+        let list: [(name: String, url: String)] = entryLinks(trip)
+        if !list.isEmpty {
+            DomySection("官方頁") {
+                ForEach(list.indices, id: \.self) { (i: Int) in
+                    let link: String = list[i].url
+                    OutLinkRow(list[i].name, link: link, host: bookHost(link), identifier: "entry-link-\(i)")
+                }
+            }
+        }
+    }
+}
+
+/// 點了就撥的一列。首爾那種（CallRow）會把 0 開頭的換成韓國的 +82，澳洲的 000 不能用它
+private struct LocalCallRow: View {
+    let label: String
+    let number: String
+
+    var body: some View {
+        Button {
+            let digits: String = number.filter { (ch: Character) -> Bool in ch.isNumber }
+            guard !digits.isEmpty, let url = URL(string: "tel:\(digits)") else { return }
+            UIApplication.shared.open(url)
+        } label: {
+            HStack(spacing: T.Space.s3) {
+                VStack(alignment: .leading, spacing: T.Space.s1) {
+                    DomyText(label, .body)
+                    DomyText(number, .subheadline, tone: .strong)
+                }
+                .fillLeading()
+                Image(systemName: "phone.fill")
+                    .font(T.TypeScale.body.font)
+                    .foregroundStyle(C.strong)
+                    .accessibilityHidden(true)
+            }
+            .padding(.vertical, T.Space.s3)
+            .frame(minHeight: T.Size.row)
+            .padding(.horizontal, T.Space.s4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowPressStyle())
+        .padding(.horizontal, -T.Space.s4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label)，\(number)")
+        .accessibilityHint("點了打電話")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("sos-\(number)")
     }
 }

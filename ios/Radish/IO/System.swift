@@ -113,14 +113,16 @@ private func encodeName(_ text: String) -> String {
 
 /// 用 Naver 地圖找路。query 是站的韓文名。
 /// lat、lng 都有給：開從現在的位置過去的大眾運輸路線（nmap://route/public，終點名字是 query）；
-/// 沒給：開搜尋（原本的做法）。沒裝 Naver 地圖（開不了）都改開網頁版搜尋
+/// 沒給：開搜尋（原本的做法）。沒裝 Naver 地圖（開不了）都改開網頁版搜尋。
+/// drive 是這趟自己開車：改開開車路線（nmap://route/car）
 @MainActor
-func openNaver(_ query: String, lat: Double? = nil, lng: Double? = nil) {
+func openNaver(_ query: String, lat: Double? = nil, lng: Double? = nil, drive: Bool = false) {
     let encoded = encodeQuery(query)
     let web = URL(string: "https://map.naver.com/p/search/\(encoded)")
     var link: String = "nmap://search?query=\(encoded)&appname=org.domyweb.radish"
     if let lat, let lng {
-        link = "nmap://route/public?dlat=\(lat)&dlng=\(lng)&dname=\(encodeName(query))&appname=org.domyweb.radish"
+        let way: String = drive ? "car" : "public"
+        link = "nmap://route/\(way)?dlat=\(lat)&dlng=\(lng)&dname=\(encodeName(query))&appname=org.domyweb.radish"
     }
     guard let app = URL(string: link) else { return }
     UIApplication.shared.open(app, options: [:]) { opened in
@@ -145,9 +147,10 @@ func openApple(_ query: String) {
     UIApplication.shared.open(url)
 }
 
-/// 用 Apple 地圖找路，別的城市用這個。有座標就開從現在的位置過去的大眾運輸路線，終點名字是 name；沒有座標開搜尋
+/// 用 Apple 地圖找路，別的城市用這個。有座標就開從現在的位置過去的路線，終點名字是 name；沒有座標開搜尋。
+/// 平常開大眾運輸，drive 是這趟自己開車，開開車路線
 @MainActor
-func openAppleRoute(_ name: String, lat: Double? = nil, lng: Double? = nil) {
+func openAppleRoute(_ name: String, lat: Double? = nil, lng: Double? = nil, drive: Bool = false) {
     guard let lat, let lng else {
         openApple(name)
         return
@@ -155,7 +158,8 @@ func openAppleRoute(_ name: String, lat: Double? = nil, lng: Double? = nil) {
     let spot: CLLocationCoordinate2D = CLLocationCoordinate2D(latitude: lat, longitude: lng)
     let item: MKMapItem = MKMapItem(placemark: MKPlacemark(coordinate: spot))
     item.name = name
-    item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeTransit])
+    let mode: String = drive ? MKLaunchOptionsDirectionsModeDriving : MKLaunchOptionsDirectionsModeTransit
+    item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: mode])
 }
 
 /// 用 Safari 開一個網頁（訂票頁）。只開 http、https

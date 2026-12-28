@@ -214,9 +214,11 @@ let CHECKLIST_ANY: [CheckItem] = [
         checked: "2026-12-23", source: "—"),
 ]
 
-/// 這趟的檢查表
+/// 這趟的檢查表。首爾用資料包那份，其他城市照國家換過（LocalFacts.swift）；
+/// 自己開車、帶小孩、自己加的幾條接在後面，每個城市都一樣
 func checklistOf(_ t: Trip) -> [CheckItem] {
-    return t.hasPack ? CHECKLIST : CHECKLIST_ANY
+    let base: [CheckItem] = t.hasPack ? CHECKLIST : localChecklist(t.cityNow.cc)
+    return base + tripExtraChecks(t)
 }
 
 /// 這趟記花費能選哪幾種錢。別的城市還沒有當地的幣別，只能記台幣，不能標成韓元
@@ -351,12 +353,27 @@ func localAddrWord(_ text: String, _ c: CityInfo) -> String {
 }
 
 /// 「給司機看」請司機去的那一句，照國碼換當地話，中文由畫面寫在下面。
-/// 台灣、香港、澳門、中國看得懂中文，回 nil 就只寫中文；其他國家、不知道哪一國的用英文
+/// 台灣、香港、澳門、中國看得懂中文，回 nil 就只寫中文；沒有準備的國家、不知道哪一國的用英文。
+/// 韓、日以外的幾句是 app 翻的，沒有當地人核對過，畫面會一起寫英文（DriverView）
 func driverAsk(_ c: CityInfo) -> String? {
     switch (c.cc ?? "").uppercased() {
     case "KR": return "여기로 가 주세요"
     case "JP": return "ここまでお願いします"
+    case "TH": return "กรุณาไปส่งที่นี่"
+    case "VN": return "Làm ơn đưa tôi đến đây"
+    case "FR": return "Emmenez-moi ici, s'il vous plaît"
+    case "DE", "AT": return "Bitte bringen Sie mich hierher"
+    case "ES": return "Lléveme aquí, por favor"
+    case "IT": return "Mi porti qui, per favore"
+    case "PT": return "Leve-me aqui, por favor"
+    case "NL": return "Breng me hierheen, alstublieft"
+    case "CZ": return "Odvezte mě sem, prosím"
+    case "TR": return "Lütfen beni buraya götürün"
+    case "ID": return "Tolong antar saya ke sini"
+    case "MY": return "Tolong hantar saya ke sini"
     case "TW", "HK", "MO", "CN": return nil
-    default: return "Please take me here"
+    default: return DRIVER_ASK_EN
     }
 }
+
+let DRIVER_ASK_EN: String = "Please take me here"

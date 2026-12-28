@@ -59,7 +59,20 @@ func stayNameKey(_ s: String) -> String {
 
 /// 這趟填的住宿叫什麼：使用者打的、地圖查到的
 private func stayNames(_ t: Trip) -> [String] {
-    return [t.stayName ?? "", t.staySpot?.name ?? ""]
+    var out: [String] = [t.stayName ?? "", t.staySpot?.name ?? ""]
+    // 中途換住的也要藏
+    for x in t.stays ?? [] {
+        out.append(x.name ?? "")
+        out.append(x.spot?.name ?? "")
+    }
+    return out
+}
+
+/// 這趟每一間查到位置的住處
+private func staySpots(_ t: Trip) -> [StaySpot] {
+    let later: [StaySpot] = (t.stays ?? []).compactMap { (x: TripStay) -> StaySpot? in x.spot }
+    if let first = t.staySpot { return [first] + later }
+    return later
 }
 
 private func stayLooks(_ name: String) -> Bool {
@@ -109,13 +122,17 @@ func stopIsStay(_ t: Trip, _ it: Stop) -> Bool {
         if own.contains(where: { (b: String) -> Bool in staySame(a, b) }) { return true }
     }
     // 地址要有門牌才比，只寫到哪一洞的很多家都一樣
-    let homes: [String] = own + [stayKey(t.staySpot?.kr ?? "")]
+    let spots: [StaySpot] = staySpots(t)
+    let homes: [String] = own + spots.map { (s: StaySpot) -> String in stayKey(s.kr) }
     if kr.contains(where: { (ch: Character) -> Bool in ch.isNumber }) && homes.contains(kr) { return true }
-    guard let spot = t.staySpot else { return false }
-    if let link = it.link, !link.isEmpty, link == spot.link { return true }
+    if let link = it.link, !link.isEmpty, spots.contains(where: { (s: StaySpot) -> Bool in s.link == link }) {
+        return true
+    }
     if it.c == .eat || it.c == .cafe { return false }
     guard let lat = it.lat, let lng = it.lng else { return false }
-    return linkKm((lat: lat, lng: lng), (lat: spot.lat, lng: spot.lng)) <= STAY_NEAR_KM
+    return spots.contains { (s: StaySpot) -> Bool in
+        return linkKm((lat: lat, lng: lng), (lat: s.lat, lng: s.lng)) <= STAY_NEAR_KM
+    }
 }
 
 /// 這趟有沒有哪一站是住的地方
@@ -129,12 +146,16 @@ func tripHidingStay(_ trip: Trip, _ base: Settings) -> Trip {
     var t: Trip = trip
     t.stayName = nil
     t.staySpot = nil
+    // 中途換住的也拿掉名字和確切位置（HomeEnds.swift），不會拿第一間去算
+    t.stays = staysHidden(trip)
     let area: GeoPt = homePt(tripSettings(base, t.tweaks), t)
     for si in t.slots.indices {
         for ii in t.slots[si].items.indices {
             var it: Stop = t.slots[si].items[ii]
             if !stopIsStay(trip, it) { continue }
-            let placed: Bool = it.lat != nil && it.lng != nil
+            // 換過住處之後的那幾天不能放第一間那一帶的座標
+            let first: Bool = stayOnNight(trip, t.slots[si].day) == nil
+            let placed: Bool = first && it.lat != nil && it.lng != nil
             it.n = STAY_WORD
             it.kr = ""
             it.a = nil
@@ -184,7 +205,7 @@ func habitHidingStay(_ st: Settings, _ trip: Trip) -> Settings {
 /// 一段要送給 AI 的字（對話、使用者講的那句）裡的住宿名稱和地址換成「住的地方」。
 /// 只有地名或「飯店」這種字的不換，不然「推薦飯店」會變樣
 func textHidingStay(_ text: String, _ trip: Trip) -> String {
-    var names: [String] = stayNames(trip) + [trip.staySpot?.kr ?? ""]
+    var names: [String] = stayNames(trip) + staySpots(trip).map { (s: StaySpot) -> String in s.kr }
     for x in allItems(trip) where stopIsStay(trip, x.it) {
         names.append(x.it.n)
         names.append(x.it.kr)

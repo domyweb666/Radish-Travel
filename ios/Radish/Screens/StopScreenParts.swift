@@ -229,7 +229,7 @@ struct StopTodayBlock: View {
 
     var body: some View {
         let it: Stop = found.it
-        let allergy: [String] = tripSettings(store.s.settings, trip.tweaks).allergy
+        let warned: Bool = !tripAllergyWords(trip, store.s.settings).isEmpty || eatsVeg(store.s.settings)
         let eats: Bool = it.c == .eat || it.c == .cafe
         Card {
             FieldLabel("今天這站")
@@ -237,8 +237,8 @@ struct StopTodayBlock: View {
             if !it.kr.isEmpty || (it.lat != nil && it.lng != nil) {
                 StopRouteButtons(it: it, onDriver: onDriver)
             }
-            if eats && !allergy.isEmpty && trip.hasPack {  // city-ok: 告知卡只有韓文的
-                DomyButton("過敏告知卡", variant: .secondary, size: .compact, fullWidth: true, action: onAllergy)
+            if eats && warned {
+                DomyButton("給店員看的卡", variant: .secondary, size: .compact, fullWidth: true, action: onAllergy)
                     .accessibilityIdentifier("stop-allergy")
             }
             DomyButton(
@@ -414,21 +414,31 @@ struct StopAllergyEntry: View {
     let onOpen: () -> Void
 
     var body: some View {
-        let allergy: [String] = tripSettings(store.s.settings, trip.tweaks).allergy
+        let st: Settings = tripSettings(store.s.settings, trip.tweaks)
+        let words: [String] = tripAllergyWords(trip, store.s.settings)
+        let veg: Bool = eatsVeg(st)
         let eats: Bool = it.c == .eat || it.c == .cafe
-        if eats && !allergy.isEmpty {
+        if eats && (!words.isEmpty || veg) {
             Card {
-                FieldLabel("你有過敏：\(allergy.joined(separator: "、"))")
-                if trip.hasPack {  // city-ok: 告知卡只有韓文的，別的城市寫自己問店員
-                    sentenceText("這一站我不知道店裡用了哪些食材，沒辦法幫你排除。點餐前把告知卡拿給店員看，自己確認。", .body)
-                    DomyButton("打開過敏告知卡", variant: .secondary, size: .compact, action: onOpen)
-                        .accessibilityIdentifier("stop-allergy")
-                } else {
-                    // 告知卡只有韓文的
-                    sentenceText("這一站我不知道店裡用了哪些食材，沒辦法幫你排除。點餐前自己跟店員確認。", .body)
-                }
+                FieldLabel(label(words, mine: st.allergy, veg: veg))
+                sentenceText("這一站我不知道店裡用了哪些食材，沒辦法幫你排除。點餐前把告知卡拿給店員看，自己確認。", .body)
+                DomyButton(
+                    words.isEmpty ? "打開吃素的卡" : "打開過敏告知卡", variant: .secondary, size: .compact, action: onOpen
+                )
+                .accessibilityIdentifier("stop-allergy")
             }
         }
+    }
+
+    /// 自己勾的寫「你有過敏」；開一趟那句寫到的可能是同行的人，寫「這趟有人過敏」
+    private func label(_ words: [String], mine: [String], veg: Bool) -> String {
+        var out: [String] = []
+        if !words.isEmpty {
+            let own: Bool = words.allSatisfy { (x: String) -> Bool in mine.contains(x) }
+            out.append("\(own ? "你有過敏" : "這趟有人過敏")：\(allergyList(words))")
+        }
+        if veg { out.append("你吃素") }
+        return out.joined(separator: "・")
     }
 }
 
@@ -518,19 +528,24 @@ struct FindRouteButton: View {
     let pack: Bool
     /// 首爾那顆的識別碼，兩個地方不一樣
     let naverId: String
+    /// 其他城市那顆的識別碼。回住的地方那張用自己的，跟下一站那顆分得開
+    var appleId: String = "apple-route"
+    @Environment(AppStore.self) private var store
 
     var body: some View {
+        // 這趟自己開車就開開車路線，不然照舊開大眾運輸
+        let drive: Bool = store.s.trip?.drive == true
         if pack {
             // 有座標就直接開從現在的位置過去的路線，沒有才開搜尋（IO/System.swift）
             DomyButton("用 Naver 找路", variant: .secondary, size: .compact, fullWidth: true) {
-                openNaver(it.kr.isEmpty ? it.n : it.kr, lat: it.lat, lng: it.lng)
+                openNaver(it.kr.isEmpty ? it.n : it.kr, lat: it.lat, lng: it.lng, drive: drive)
             }
             .accessibilityIdentifier(naverId)
         } else {
             DomyButton("用 Apple 地圖找路", variant: .secondary, size: .compact, fullWidth: true) {
-                openAppleRoute(it.n, lat: it.lat, lng: it.lng)
+                openAppleRoute(it.n, lat: it.lat, lng: it.lng, drive: drive)
             }
-            .accessibilityIdentifier("apple-route")
+            .accessibilityIdentifier(appleId)
         }
     }
 }
@@ -1054,12 +1069,12 @@ struct StopSwapPane: View {
         let all: [Found] = dayStops(trip, at.day)
         guard let index = all.firstIndex(where: { (x: Found) -> Bool in x.it.id == stopId }) else { return nil }
         let st: Settings = tripSettings(store.s.settings, trip.tweaks)
-        let from: GeoPt = index == 0 ? GeoPt(hotelPt(st, trip)) : GeoPt(all[index - 1].it)
+        let from: GeoPt = index == 0 ? homePtAt(st, trip, at.day, .start) : GeoPt(all[index - 1].it)
         guard let way = tripLeg(trip, st, at.day, at.part, from, GeoPt(p)) else { return nil }
         let origin: String = index == 0 ? "住的地方" : "上一站"
         if way.mode == LEG_BESIDE { return "就在\(origin)旁邊（估）" }
-        // Leg.mode 是引擎寫的那幾個字（走路、地鐵、地鐵或公車、計程車、火車或巴士），走路以外前面補「搭」
-        let by: String = way.mode == "走路" ? way.mode : "搭\(way.mode)"
+        // Leg.mode 是引擎寫的那幾個字（走路、地鐵、地鐵或公車、計程車、火車或巴士），走路、開車以外前面補「搭」
+        let by: String = way.mode == "走路" || way.mode == LEG_DRIVE ? way.mode : "搭\(way.mode)"
         return "離\(origin)\(by)約 \(way.min) 分鐘（估）"
     }
 

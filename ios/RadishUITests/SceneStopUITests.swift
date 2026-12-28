@@ -32,7 +32,7 @@ final class SceneStopUITests: SceneUITestCase {
     }
 
     /// 從下一站卡點進今天的站：不用捲，第一屏就有給司機看、找路、去過了收起來；按了先出收牌那一下。
-    /// 東京找路用 Apple 地圖，沒有韓文的過敏告知卡（場景設了過敏）；首爾的在 test02
+    /// 東京找路用 Apple 地圖；過敏告知卡首爾的在 test02
     func test60今天的站第一屏與拔起來() {
         openScene("trip")
         openTab("today")
@@ -43,7 +43,6 @@ final class SceneStopUITests: SceneUITestCase {
         XCTAssertTrue(has("stop-show", 2), "今天這站沒有給司機看")
         XCTAssertTrue(has("apple-route", 2), "今天這站沒有用 Apple 地圖找路")
         XCTAssertFalse(isThere("stop-naver"), "東京的站不該有用 Naver 找路")
-        XCTAssertFalse(isThere("stop-allergy"), "告知卡只有韓文的，東京的站不該有")
         XCTAssertTrue(placed(pull.frame), "收起來的位置讀不到")
         XCTAssertLessThanOrEqual(pull.frame.maxY, bottomLimit(false), "今天的站，第一屏就要按得到收起來")
         pull.tap()

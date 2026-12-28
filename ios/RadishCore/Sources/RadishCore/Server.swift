@@ -164,11 +164,20 @@ private func serverSlots(_ t: Trip, _ stays: Set<String>, only: Int?, chat: Bool
             return serverStop(t, it, stay: stays.contains(it.id), chat: chat)
         }
         var o: [String: Any] = ["day": s.day, "part": s.part.rawValue, "items": items]
-        if s.off == true { o["off"] = true }
+        // 使用者沒空、又沒有站的時段當成不能排；有站的照送，不然那幾站 AI 看不到（沒空寫在 habit 裡）
+        if s.off == true || (s.items.isEmpty && partBusy(t, s.day, s.part)) { o["off"] = true }
         if s.rest { o["rest"] = true }
         out.append(o)
     }
     return out
+}
+
+/// 習慣那一欄：平常的習慣，後面接這趟的條件（tripHabitText）。太長先切平常的習慣，這趟的一定留著
+func serverHabit(_ usual: String, _ trip: String) -> String {
+    if trip.isEmpty { return serverCut(usual, SERVER_HABIT_MAX) }
+    let tail: String = "；" + trip
+    let room: Int = max(0, SERVER_HABIT_MAX - tail.utf16.count)
+    return serverCut(serverCut(usual, room) + tail, SERVER_HABIT_MAX)
 }
 
 /// 還沒用到的候選，跟 aiPrompt 挑的是同一批：用過的、他說不排的、歇業搬走的不給
@@ -227,7 +236,8 @@ func serverChatInput(
     var input: [String: Any] = [
         "message": serverCut(textHidingStay(msg, trip), SERVER_MSG_MAX),
         "history": history,
-        "habit": serverCut(settingsSummary(told, pack: pack, area: tripArea(trip, st)), SERVER_HABIT_MAX),
+        "habit": serverHabit(
+            settingsSummary(told, pack: pack, area: tripArea(trip, st)), tripHabitText(trip, st)),
         "trip": tripObj,
         "candidates": serverCandidates(t, st, visited),
     ]
@@ -280,9 +290,11 @@ func serverRouteInput(_ trip: Trip, _ base: Settings, _ day: Int, _ clock: ChatC
             }
         }
     }
+    // 後端拿同一個名字寫「從哪出發，回到哪」：換住處那天頭尾不一樣，只寫住的地方
+    let home: (from: String, to: String) = homeEndWords(st, t, day)
     var input: [String: Any] = [
         // 別的城市不知道住哪一帶，不能寫成從市中心出發（跟 routePrompt 一樣）
-        "day": day, "start": t.start, "base": serverCut(t.hasPack ? hotelPt(st, t).n : homeName(st, t), 40),
+        "day": day, "start": t.start, "base": serverCut(home.from == home.to ? home.from : "住的地方", 40),
         "slots": serverSlots(t, [], only: day, chat: false), "legs": legs,
     ]
     // 沒送城市後端會當成首爾；v: 2 一定要送
@@ -420,7 +432,8 @@ func serverPlanInput(
             return serverPlanStop(it, held: keep.contains(it.id), stay: stays.contains(it.id))
         }
         var o: [String: Any] = ["day": s.day, "part": s.part.rawValue, "items": items]
-        if s.off == true { o["off"] = true }
+        // 使用者沒空的時段也標 off：線上的後端只認得這個，為什麼寫在 habit 裡
+        if s.off == true || partBusy(t, s.day, s.part) { o["off"] = true }
         if s.rest { o["rest"] = true }
         slots.append(o)
     }
@@ -434,10 +447,10 @@ func serverPlanInput(
         "start": t.start,
         "days": t.days,
         "people": max(1, min(99, t.people)),
-        "habit": serverCut(settingsSummary(told, pack: false), SERVER_HABIT_MAX),
+        "habit": serverHabit(settingsSummary(told, pack: false), tripHabitText(trip, st, whole: true)),
         "slots": slots,
     ]
-    if let area = wholeHomeArea(trip, st) { input["base"] = serverCut(area, 40) }
+    if let area = wholeBaseField(trip, st) { input["base"] = serverCut(area, WHOLE_BASE_MAX) }
     let who: [TripWho] = TRIP_WHOS.filter { (k: TripWho) -> Bool in (t.who ?? []).contains(k) }
     if !who.isEmpty {
         input["who"] = who.map { (k: TripWho) -> String in k.rawValue }
@@ -450,8 +463,7 @@ func serverPlanInput(
     if !tweaks.isEmpty { input["tweaks"] = tweaks.map { (x: Tweak) -> String in x.rawValue } }
     if wholePartMax(st) == WHOLE_PART_MAX_SLOW { input["slow"] = true }
 
-    let wish: String = serverCut(
-        textHidingStay(wholeClip(oneLine(t.wish ?? ""), TRIP_WISH_MAX), trip), SERVER_PLAN_TEXT_MAX)
+    let wish: String = serverCut(tripWishText(trip), SERVER_PLAN_TEXT_MAX)
     if !wish.isEmpty { input["wish"] = wish }
     var wanted: [String] = []
     for raw in basket {
@@ -708,6 +720,97 @@ func askServerPlan(_ ask: ServerPlanAsk, _ dest: AIDest) async throws -> ServerP
     }
     guard let plan = serverPlanOut(got.body) else { throw AskError.badReply }
     return ServerPlanGot(plan: plan, left: serverLeft(got.body))
+}
+
+/* ---------- 排整趟等到一半離開 app、斷線：用同一個代號接著問 ---------- */
+//
+// 後端的行為（app-servers 的 packages/core/src/meter.ts、service.ts）：
+//   上一次還在做 → 409 busy。手機斷線後它最多再做約 30 秒，沒做完那個位子要等到開始後 5 分鐘才放掉
+//   上一次做好了、手機沒收到 → 答案沒有存，同一個代號會請 AI 再排一次，不多算次數，24 小時內最多回 3 次
+//   上一次沒做完 → 位子放掉之後，同一個代號重新排
+
+/// 後端說還在做的時候，隔幾秒再問。後端一把金鑰一分鐘只收 20 次，不能太密
+let SERVER_PLAN_POLL_SECS: Double = 8
+/// 「還在做」最多問幾次。8 秒一次共 336 秒，比後端佔位的 5 分鐘久一點
+let SERVER_PLAN_BUSY_MAX: Int = 42
+/// 斷線之後隔幾秒再連、連續幾次連不上就停
+let SERVER_PLAN_DROP_SECS: Double = 3
+let SERVER_PLAN_DROP_MAX: Int = 20
+/// 等到逾時（一次 150 秒）最多接著再問幾次
+let SERVER_PLAN_LATE_MAX: Int = 2
+
+/// 接著問了幾次
+struct ServerPlanWait: Equatable, Sendable {
+    var busy: Int = 0
+    var drops: Int = 0
+    var late: Int = 0
+}
+
+/// 接著問也沒等到結果。代號還留著，再按一次會接著同一次
+enum ServerPlanLate: Error, Equatable, Sendable {
+    /// 後端說還在做，等太久了
+    case still
+    /// 連不回去，不知道排好了沒
+    case lost
+}
+
+enum ServerPlanNext: Equatable, Sendable {
+    /// 過幾秒用同一個代號再問
+    case again(Double)
+    case stop(ServerPlanLate)
+    /// 不是等得到的錯，照原本的錯處理
+    case fail
+}
+
+/// 沒收到結果之後怎麼辦：後端說還在做、斷線、逾時就接著問，其他的錯不重試
+func serverPlanNext(_ wait: inout ServerPlanWait, _ error: Error) -> ServerPlanNext {
+    if let e = error as? AskError {
+        // 409 才是還在做；429 是送太多次，不接著送
+        guard e == AskError.busy(409) else { return .fail }
+        wait.drops = 0
+        wait.busy += 1
+        return wait.busy > SERVER_PLAN_BUSY_MAX ? .stop(.still) : .again(SERVER_PLAN_POLL_SECS)
+    }
+    guard let e = error as? URLError else { return .fail }
+    switch e.code {
+    case .timedOut:
+        wait.late += 1
+        return wait.late > SERVER_PLAN_LATE_MAX ? .stop(.lost) : .again(SERVER_PLAN_DROP_SECS)
+    case .networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed,
+        .secureConnectionFailed, .dataNotAllowed, .internationalRoamingOff, .callIsActive:
+        wait.drops += 1
+        return wait.drops > SERVER_PLAN_DROP_MAX ? .stop(.lost) : .again(SERVER_PLAN_DROP_SECS)
+    default:
+        return .fail
+    }
+}
+
+/// 等幾秒。取消了就丟 CancellationError
+func serverPlanNap(_ secs: Double) async throws {
+    try await Task.sleep(nanoseconds: UInt64(secs * 1_000_000_000))
+}
+
+/// 請後端排整趟，等到有結果：還在做、斷線就用同一個代號接著問。等太久丟 ServerPlanLate，其他的錯照 askServerPlan。
+/// nap 只有測試會換掉
+func waitServerPlan(
+    _ ask: ServerPlanAsk, _ dest: AIDest, nap: (Double) async throws -> Void = serverPlanNap
+) async throws -> ServerPlanGot {
+    var wait: ServerPlanWait = ServerPlanWait()
+    while true {
+        do {
+            return try await askServerPlan(ask, dest)
+        } catch {
+            try Task.checkCancellation()
+            switch serverPlanNext(&wait, error) {
+            case .again(let secs):
+                try await nap(secs)
+            case .stop(let late):
+                throw late
+            case .fail:
+                throw error
+            }
+        }
+    }
 }
 
 /* ---------- 句數和通行證的狀態（存在手機裡，沒網路也看得到上次的） ---------- */

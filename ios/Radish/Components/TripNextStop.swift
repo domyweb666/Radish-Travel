@@ -318,6 +318,10 @@ struct TripNextStop: View {
                 booked.map { (x: String) -> String in "你標了訂好了，自己記的時間 \(x)" + (late ? "，時間過了" : "") }
                     ?? "你標了訂好了")
             .accessibilityIdentifier("next-ready")
+        } else if let at = it.clock {
+            // 自己寫的幾點到（貼行程讀到的也在這裡）
+            DomyText("你寫的時間 \(at)", .subheadline, tone: .strong)
+                .accessibilityIdentifier("next-clock")
         }
     }
 
@@ -483,17 +487,18 @@ struct TripNextStop: View {
         .accessibilityIdentifier("next-detail")
     }
 
-    /// 從上一站（第一站是從住的地方）過來怎麼去、大概多久。手機算的，一律帶（估）
+    /// 從上一站（第一站是從住的地方）過來怎麼去、大概多久，跟清單、一站頁同一份：AI 估的還算數就寫它的，不然是手機算的。
+    /// 一律帶（估）。第 1 天第一站寫先到住的地方，不寫得像人已經在飯店
     private func legText(_ next: Found, _ all: [Found]) -> String {
         _ = store.subwayReady  // 地鐵班表在背景讀好了要重畫
-        let legs: [Leg?] = dayLegs(trip, store.s.settings, day)
+        let legs: [RoadLeg] = roadLegs(trip, store.s.settings, day)
         let found: Int? = all.firstIndex { (x: Found) -> Bool in x.it.id == next.it.id }
         let at: Int = found ?? 0
-        let from: String = at == 0 ? "住的地方" : all[at - 1].it.n
-        if at < legs.count, let l = legs[at] {
-            return "從\(from)・\(legBrief(l))"
+        let from: String? = at == 0 ? nil : all[at - 1].it.n
+        if at < legs.count, let line = roadFromLine(legs[at], day: day, from: from) {
+            return line
         }
-        return wayUnknownText(trip, from: at == 0 ? nil : all[at - 1].it.n, to: next.it)
+        return wayUnknownText(tripAt(trip, day, .start), from: from, to: next.it)
     }
 
     /// 下一站之後的那一站，點了進一站。左邊小字「之後」，中間站名，下面一行寫哪個時段、訂好了沒

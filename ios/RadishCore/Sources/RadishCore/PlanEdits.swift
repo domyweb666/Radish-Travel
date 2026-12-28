@@ -7,9 +7,10 @@ import Foundation
 /* ---------- 改到離時間：只動第一天、最後一天 ---------- */
 
 /// 第一天幾點到，剩下哪幾個時段（跟 PlanGenerate.swift 的 arriveParts 同一張表）
-private func endsAfterArrive(_ arrive: Part) -> [Part] {
+/// early 是一早就到：只有選上午到才算，上午也能排
+private func endsAfterArrive(_ arrive: Part, _ early: Bool) -> [Part] {
     switch arrive {
-    case .am: return [.pm, .eve]
+    case .am: return early ? [.am, .pm, .eve] : [.pm, .eve]
     case .pm: return [.eve]
     case .eve: return []
     }
@@ -25,12 +26,12 @@ private func endsBeforeLeave(_ leave: Part) -> [Part] {
 }
 
 /// 一趟 days 天，第 day 天哪幾個時段不在路上。中間的天三個都是。算法跟 generate 一樣
-func endsOpenParts(_ days: Int, _ arrive: Part, _ leave: Part, _ day: Int) -> [Part] {
+func endsOpenParts(_ days: Int, _ arrive: Part, _ leave: Part, _ day: Int, early: Bool = false) -> [Part] {
     var parts: [Part] = PARTS
-    if day == 1 { parts = endsAfterArrive(arrive) }
+    if day == 1 { parts = endsAfterArrive(arrive, early) }
     if day == days { parts = endsBeforeLeave(leave) }
     if days == 1 {
-        let okParts: [Part] = endsAfterArrive(arrive)
+        let okParts: [Part] = endsAfterArrive(arrive, early)
         parts = parts.filter { (p: Part) -> Bool in okParts.contains(p) }
     }
     return parts
@@ -38,20 +39,21 @@ func endsOpenParts(_ days: Int, _ arrive: Part, _ leave: Part, _ day: Int) -> [P
 
 /// 改到離時間，不整趟重排：只看第一天、最後一天。
 /// 新變成在路上的時段關掉，原本排在那裡的站整站放到下次再來，回傳那幾站的名字（照行程順序）；
-/// 新多出來的時段打開、先空著。其他天、其他時段的站一站都不動。t.arrive、t.leave 一起改成新的。
+/// 新多出來的時段打開、先空著。其他天、其他時段的站一站都不動。t.arrive、t.leave、t.early 一起改成新的。
 /// 不動的兩種：now 有給（旅途中）時已經過了的時段；有拔起來的站的時段（去過的紀錄不能洗掉，人那時候明明在那裡）
 @discardableResult
 func reslotEnds(
-    _ t: inout Trip, _ seeds: inout [Seed], arrive: Part, leave: Part, now: TripNow? = nil
+    _ t: inout Trip, _ seeds: inout [Seed], arrive: Part, leave: Part, early: Bool = false, now: TripNow? = nil
 ) -> [String] {
     t.arrive = arrive
     t.leave = leave
+    t.early = early && arrive == .am ? true : nil
     var out: [String] = []
     for si in t.slots.indices {
         let s: Slot = t.slots[si]
         if s.day != 1 && s.day != t.days { continue }
         if slotPast(now, s.day, s.part) { continue }
-        let open: Bool = endsOpenParts(t.days, arrive, leave, s.day).contains(s.part)
+        let open: Bool = endsOpenParts(t.days, arrive, leave, s.day, early: early).contains(s.part)
         let wasOpen: Bool = s.off != true
         if open == wasOpen { continue }
         if open {
@@ -205,7 +207,7 @@ struct MoveFrom: Equatable, Sendable {
 /// 前面沒有站就是住的地方。怎麼去照 tripLeg()，走路上限照這趟實際拿來排的偏好
 func moveFrom(_ t: Trip, _ base: Settings, _ id: String, _ day: Int, _ part: Part) -> MoveFrom {
     let st: Settings = tripSettings(base, t.tweaks)
-    let home: String = homeName(st, t)
+    let home: String = homeNameAt(st, t, day, .start)
     guard let me = findItem(t, id) else { return MoveFrom(name: home, leg: nil) }
     let toIndex: Int = PARTS.firstIndex(of: part) ?? 0
     var prev: Stop? = nil
@@ -216,7 +218,7 @@ func moveFrom(_ t: Trip, _ base: Settings, _ id: String, _ day: Int, _ part: Par
     if let p = prev {
         return MoveFrom(name: p.n, leg: tripLeg(t, st, day, part, GeoPt(p), GeoPt(me.it)))
     }
-    return MoveFrom(name: home, leg: tripLeg(t, st, day, part, homePt(st, t), GeoPt(me.it)))
+    return MoveFrom(name: home, leg: tripLeg(t, st, day, part, homePtAt(st, t, day, .start), GeoPt(me.it)))
 }
 
 /// 「從北村韓屋村過去・走路約 12 分鐘（估）」。算不出來就講距離不明
@@ -346,7 +348,10 @@ func orderDay(_ t: inout Trip, _ day: Int, _ rows: [OrderRow], _ now: TripNow? =
     let want: [Part: [String]] = orderByPart(rows)
     for part in PARTS {
         guard let si = slotAt(t, day, part) else { continue }
-        let items: [Stop] = (want[part] ?? []).compactMap { (id: String) -> Stop? in stops[id] }
+        let here: Set<String> = Set<String>(t.slots[si].items.map { (it: Stop) -> String in it.id })
+        let items: [Stop] = (want[part] ?? []).compactMap { (id: String) -> Stop? in
+            return here.contains(id) ? stops[id] : stops[id].map(withoutClock)
+        }
         if items == t.slots[si].items { continue }
         t.slots[si].items = items
         if items.isEmpty {

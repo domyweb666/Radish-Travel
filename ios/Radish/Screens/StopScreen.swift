@@ -11,6 +11,7 @@
 // QC-0013：不再顯示「為什麼排」；照片（去沒去過都能加）和「在這裡花的」在 StopScreenMine.swift。
 // 原本是彈出卡 mobile/src/sheets/StopSheet.tsx（SwiftUI 版的 Sheets/StopSheet.swift），2026-11-23 改成推進頁。
 // 這趟裡找不到的話改查首爾資料包（附近還有什麼的「看那站」、剛拿掉又從舊的入口進來的），只給看。
+// 「我的時間和備註」（StopMineRow，2026-12-29）：寫了的在兩顆並排上面，沒寫的在最下面。
 // 每一塊的畫面在 StopScreenParts.swift 和 Components/StopFacts.swift。
 import SwiftUI
 
@@ -200,6 +201,11 @@ private struct StopPage: View {
 
     private var it: Stop { found.it }
 
+    /// 自己寫過幾點到或備註
+    private var noted: Bool {
+        return it.clock != nil || it.memo != nil
+    }
+
     /// 右上角放不放「改」。去過的站、已經回來的這趟，改這一站半頁裡沒有可以改的，就不放
     private var canEdit: Bool {
         return it.status == .kept && store.phase != Phase.done
@@ -308,6 +314,7 @@ private struct StopPage: View {
     @ViewBuilder
     private var pulledContent: some View {
         StopVisitBlock(id: id, it: it, tripId: trip.id)
+        StopMineRow(id: id, it: it, tripId: trip.id)
         StopPhotoBlock(id: id, it: it, tripId: trip.id)
         StopSpendBlock(id: id, it: it, trip: trip, day: found.s.day)
         StopInfoSection(
@@ -362,8 +369,15 @@ private struct StopPage: View {
             if it.kr.isEmpty && (it.lat == nil || it.lng == nil) {
                 StopNoPlace(it: it)
             }
+            // 寫了的放在按鈕上面看得到；還沒寫的放最下面，不把第一屏撐長
+            if noted {
+                StopMineRow(id: id, it: it, tripId: trip.id)
+            }
             StopActionPair(id: id, trip: trip, today: todayBlock, onPull: { pull() })
             StopMoreRow(it: it, today: todayBlock)
+            if !noted {
+                StopMineRow(id: id, it: it, tripId: trip.id)
+            }
         }
     }
 

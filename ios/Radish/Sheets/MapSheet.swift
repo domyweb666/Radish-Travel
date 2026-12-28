@@ -22,13 +22,16 @@ private struct RouteLeg: Identifiable {
     let note: String
 }
 
-/// 住的地方 → 1 → 2 → … → 住的地方。號碼跟地圖上的標記一樣。noStay 是還沒填住的地方：頭尾兩段不列
-private func routeLegs(_ home: String, _ stops: [Stop], _ legs: [RoadLeg], noStay: Bool) -> [RouteLeg] {
+/// 住的地方 → 1 → 2 → … → 住的地方。號碼跟地圖上的標記一樣。還沒填住的地方那一頭不列；換住處那天頭尾不是同一間
+private func routeLegs(
+    _ home: (from: String, to: String), _ stops: [Stop], _ legs: [RoadLeg], ends: DayEnds
+) -> [RouteLeg] {
     var out: [RouteLeg] = []
     for i in 0...stops.count {
-        if noStay && (i == 0 || i == stops.count) { continue }
-        let from: String = i == 0 ? home : "\(i) \(stops[i - 1].n)"
-        let to: String = i == stops.count ? home : "\(i + 1) \(stops[i].n)"
+        if ends.startMissing && i == 0 { continue }
+        if ends.endMissing && i == stops.count { continue }
+        let from: String = i == 0 ? home.from : "\(i) \(stops[i - 1].n)"
+        let to: String = i == stops.count ? home.to : "\(i + 1) \(stops[i].n)"
         out.append(RouteLeg(id: i, title: "\(from) → \(to)", note: mapLegNote(legs, i)))
     }
     return out
@@ -145,34 +148,41 @@ struct MapSheet: View {
     private func content(_ trip: Trip) -> some View {
         // 地鐵班表在背景讀好了要重畫。下緣的合計（routeFooter）一樣
         let _: Bool = store.subwayReady
-        // 哪一帶只有首爾有
-        let area: String = hotelPt(store.s.settings, trip).n
-        let home: String = trip.hasPack ? "\(area)（住的地方）" : "住的地方"  // city-ok: 住哪一帶只有首爾有分區，只換字
+        // 哪一帶只有首爾有。換住處那天早上和晚上不是同一間
+        let area: (from: String, to: String) = homeEndWords(store.s.settings, trip, day)
+        let home: (from: String, to: String) = (from: homeWord(trip, area.from), to: homeWord(trip, area.to))
+        let ends: DayEnds = dayEnds(store.s.settings, trip, day)
         let date: String = fmtDay(addDays(trip.start, day - 1))
         let stops: [Stop] = stopsOf(trip)
         let legs: [RoadLeg] = roadLegs(trip, store.s.settings, day)
-        DomyText(trip.hasPack ? "\(date)・從\(area)出發，回到\(area)" : date, .footnote, tone: .secondary)  // city-ok: 住哪一帶只有首爾有分區，只換字
+        DomyText(trip.hasPack ? "\(date)・從\(area.from)出發，回到\(area.to)" : date, .footnote, tone: .secondary)  // city-ok: 住哪一帶只有首爾有分區，只換字
         if stops.isEmpty {
             DomyText("這天沒有排站。", .body, tone: .secondary)
         } else {
             if let note {
                 noteCard(note)
             }
-            DayMap(points: dayMapPoints(trip, store.s.settings, stops), compact: true, city: trip.cityNow)
-            let rows: [RouteLeg] = routeLegs(home, stops, legs, noStay: stayMissing(trip))
+            DayMap(points: dayMapPoints(trip, store.s.settings, stops, day: day), compact: true, city: trip.cityNow)
+            let rows: [RouteLeg] = routeLegs(home, stops, legs, ends: ends)
             // 只有一站又還沒填住的地方：沒有路可以列
             if !rows.isEmpty {
                 let byAI: Bool = legs.contains { (r: RoadLeg) -> Bool in r.go != nil }
-                legSection(rows, trip.hasPack, byAI: byAI)  // city-ok: 班表只有首爾有，路線每個城市都有
+                legSection(rows, trip.hasPack && trip.drive != true, byAI: byAI)  // city-ok: 班表只有首爾有，路線每個城市都有
             }
         }
+    }
+
+    /// 首爾寫「明洞（住的地方）」；其他城市、還不知道在哪的只寫住的地方
+    private func homeWord(_ trip: Trip, _ area: String) -> String {
+        return trip.hasPack && area != "住的地方" ? "\(area)（住的地方）" : area  // city-ok: 住哪一帶只有首爾有分區，只換字
     }
 
     @ViewBuilder
     private func routeFooter(_ trip: Trip) -> some View {
         let _: Bool = store.subwayReady
         let legs: [RoadLeg] = roadLegs(trip, store.s.settings, day)
-        let total: String = routeTotalText(legs, pack: trip.hasPack, noStay: stayMissing(trip))  // city-ok: 班表只有首爾有，合計每個城市都有
+        let ends: DayEnds = dayEnds(store.s.settings, trip, day)
+        let total: String = routeTotalText(legs, pack: trip.hasPack, ends: ends)  // city-ok: 班表只有首爾有，合計每個城市都有
         DomyText(sentenceGlued(total), .subheadline, weight: .semibold, numeric: true)
             .accessibilityLabel(total)
             .accessibilityIdentifier("route-total")

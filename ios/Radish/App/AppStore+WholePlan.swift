@@ -4,12 +4,15 @@
 //   → 排好：一個可以復原的 act 換上去，再背景一站一站查地圖（vetTrip），查完一站改一站，不進復原紀錄
 //   → 鎖住的站被動到：再叫一次，第二次還是就算沒排成
 //   → 沒排成：行程不動，畫面講「這次沒排成。再試一次」，不自動重試
+// 走後端時，等到一半離開 app 或斷線：用同一個代號接著問（Server.swift 的 waitServerPlan），後端說還在做就等。
+//   等太久、一直連不上，才停下來講，再按一次還是接著同一次。
 // 走蘿蔔旅行後端的人送 /v1/plan（整理好的欄位，提示詞在後端組），次數由後端管：
 //   後端說沒有次數了（plan_quota）→ 行程不動、不留沒排成那一頁，打開付費頁（openPass）。
 //   自己填金鑰、連電腦的照舊送提示詞，不管次數。
 // 規則（提示詞、欄位、解析、檢查、對地圖）都在 RadishCore，這裡只管什麼時候叫、結果放哪。
 import Foundation
 import SwiftUI
+import UIKit
 
 /// 沒排成是哪一種
 enum WholeFailWhy: Equatable {
@@ -17,6 +20,10 @@ enum WholeFailWhy: Equatable {
     case offline
     /// 送了，沒排成（沒回、讀不懂、一站都沒有、鎖住的站被動到兩次）
     case failed
+    /// 後端說上一次還在做，等太久了
+    case still
+    /// 斷線，一直連不回去，不知道排好了沒
+    case lost
 }
 
 /// 請 AI 排整趟現在怎樣
@@ -68,7 +75,7 @@ extension AppStore {
         switch wholeStage {
         case .idle: return false
         case .consent, .waiting: return true
-        case .failed(let why, note: _): return why == WholeFailWhy.failed
+        case .failed(let why, note: _): return why != WholeFailWhy.offline
         }
     }
 
@@ -164,6 +171,7 @@ extension AppStore {
         wholeSeq += 1
         wholeTask?.cancel()
         wholeTask = nil
+        wholeAway.end()
         wholeStage = .idle
     }
 
@@ -180,6 +188,7 @@ extension AppStore {
         wholeSeq += 1
         wholeTask?.cancel()
         wholeTask = nil
+        wholeAway.end()
         wholeStage = .idle
         vetStop()
     }
@@ -234,9 +243,12 @@ extension AppStore {
         wholeSeq += 1
         let seq: Int = wholeSeq
         wholeStage = .waiting(since: Date(), redo: redo, onTrip: now != nil)
+        // 切去別的 app 時系統多給一小段時間，快排好的就收得到
+        wholeAway.begin()
         wholeTask = Task { @MainActor [weak self] in
             var built: WholeBuilt? = nil
             var blocked: ServerPlanQuota? = nil
+            var why: WholeFailWhy = WholeFailWhy.failed
             var ask: ServerPlanAsk? = first
             var renewed: Bool = false
             var tries: Int = 0
@@ -251,7 +263,7 @@ extension AppStore {
                     if viaServer {
                         // 後端排不了這趟（沒有代號）：sending 是 nil，out 留著 nil，下面當成沒排成
                         if let sending = ask {
-                            let got: ServerPlanGot = try await askServerPlan(sending, dest)
+                            let got: ServerPlanGot = try await waitServerPlan(sending, dest)
                             out = got.plan
                             left = got.left
                         }
@@ -263,6 +275,10 @@ extension AppStore {
                     blocked = quota
                 } catch AskError.stale {
                     stale = true
+                } catch ServerPlanLate.still {
+                    why = WholeFailWhy.still
+                } catch ServerPlanLate.lost {
+                    why = WholeFailWhy.lost
                 } catch {
                     out = nil
                 }
@@ -287,11 +303,12 @@ extension AppStore {
             }
             guard let self, self.wholeSeq == seq else { return }
             self.wholeTask = nil
+            wholeAway.end()
             if let quota = blocked {
                 self.wholeBlocked(old.id, quota)
                 return
             }
-            self.wholeFinish(built, old: old, redo: redo, note: note)
+            self.wholeFinish(built, old: old, redo: redo, note: note, why: why)
         }
     }
 
@@ -327,8 +344,8 @@ extension AppStore {
     }
 
     /// AI 那份讀完、檢查完：排好就用一個可以復原的動作換上去（按復原回到排之前，新開的一趟就是回到空的），
-    /// 其他都算沒排成，行程不動
-    private func wholeFinish(_ built: WholeBuilt?, old: Trip, redo: Bool, note: String) {
+    /// 其他都算沒排成，行程不動。why 是沒收到那一份的原因
+    private func wholeFinish(_ built: WholeBuilt?, old: Trip, redo: Bool, note: String, why: WholeFailWhy) {
         var made: Trip? = nil
         if case .ok(let next, _)? = built { made = next }
         // 等的時候這趟不能變：變了的話排好的那一版是照舊的算的，換上去會蓋掉後來改的
@@ -336,7 +353,7 @@ extension AppStore {
         var same: Trip? = s.trip
         same?.planMark = old.planMark
         guard let next = made, same == old else {
-            wholeStage = .failed(.failed, note: note)
+            wholeStage = .failed(why, note: note)
             Haptic.notify(.error)
             return
         }
@@ -409,6 +426,30 @@ extension AppStore {
         }
     }
 }
+
+/* ---------- 切去別的 app 時跟系統多要一小段時間 ---------- */
+
+/// 等 AI 的時候跟系統要的背景時間（大約 30 秒，系統決定）。用完就還，app 照常被暫停，回來再接著問
+@MainActor
+private final class WholeAway {
+    private var token: UIBackgroundTaskIdentifier = UIBackgroundTaskIdentifier.invalid
+
+    func begin() {
+        end()
+        token = UIApplication.shared.beginBackgroundTask(withName: "whole-plan") { [weak self] in
+            self?.end()
+        }
+    }
+
+    func end() {
+        if token == UIBackgroundTaskIdentifier.invalid { return }
+        UIApplication.shared.endBackgroundTask(token)
+        token = UIBackgroundTaskIdentifier.invalid
+    }
+}
+
+@MainActor
+private let wholeAway: WholeAway = WholeAway()
 
 /* ---------- 送出去、還不知道結果的那一次（Server.swift 的 ServerPlanKept），存在手機裡 ---------- */
 

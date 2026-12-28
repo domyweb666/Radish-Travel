@@ -44,6 +44,10 @@ struct CheckScreen: View {
             // 還有幾天出發、要不要提醒，寫在 PrepBefore 最上面那張卡
             if store.s.trip != nil {
                 PrepBefore(focus: focus)
+                if store.phase != Phase.done, let trip = store.s.trip {
+                    OwnCheckAdd()
+                    EntryLinks(trip: trip)
+                }
             } else {
                 NoTrip(message: "排好一趟之後，這裡會列出要先訂的、要辦的事和行李。")
             }
@@ -112,11 +116,10 @@ struct NotesScreen: View {
         }
     }
 
-    /// 沒有整理好資料的城市：在當地、回程都是韓國的，不放，直說沒有。哪一站有須知才列那一天
+    /// 首爾以外：緊急電話、插座、入境要填的照國家列（LocalNotes），沒整理的國家直說沒有。哪一站有須知才列那一天
     @ViewBuilder
     private func ownNotes(_ trip: Trip) -> some View {
-        DomyText("\(NO_PACK_TEXT)。", .body, tone: .secondary)
-            .accessibilityIdentifier("notes-no-pack")
+        LocalNotes(trip: trip)
         let days: [Int] = dayOrder(trip).filter { (d: Int) -> Bool in dayHasTip(trip, d) }
         ForEach(days, id: \.self) { (d: Int) in
             daySection(trip, d)
@@ -414,10 +417,13 @@ struct GuideScreen: View {
                 nav.push(.notes)
             }
             .accessibilityIdentifier("prep-row-notes")
-            PrepHomeRow("airplane.arrival", "回程和退稅", value: backValue(trip)) {
-                nav.push(.back)
+            // 在台灣玩沒有回程退稅
+            if trip.cityNow.cc != "TW" {
+                PrepHomeRow("airplane.arrival", "回程和退稅", value: backValue(trip)) {
+                    nav.push(.back)
+                }
+                .accessibilityIdentifier("prep-row-back")
             }
-            .accessibilityIdentifier("prep-row-back")
             PrepHomeRow("banknote", "花費", value: costValue(trip)) {
                 nav.push(.cost)
             }
@@ -451,8 +457,9 @@ struct GuideScreen: View {
         return errandsLeft(list) == 0 ? "都買到了" : "\(list.count) 樣"
     }
 
-    /// 點進去只有「還沒有整理好的資料」那一句的，在外面就先講。哪一站有須知就照舊不寫
+    /// 點進去只有「還沒有整理好的資料」那一句的，在外面就先講。查過那個國家、或哪一站有須知就不寫
     private func notesValue(_ trip: Trip) -> String? {
+        if localFacts(trip.cityNow.cc) != nil { return nil }
         if trip.hasPack || tripHasTip(trip) { return nil }  // city-ok: 只多寫還沒有資料，點進去照舊
         return PREP_ROW_BLANK
     }

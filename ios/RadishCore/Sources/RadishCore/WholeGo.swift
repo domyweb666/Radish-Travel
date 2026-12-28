@@ -75,6 +75,7 @@ func goMinutes(_ go: String) -> Int? {
 /// 那一列前面的小圖示要照哪一種交通。看 AI 那句裡最先寫到的是哪一種，回的字給 legSymbol 認；都沒寫到回空的
 func goMode(_ go: String) -> String {
     let kinds: [(word: String, mode: String)] = [
+        (word: "開車", mode: LEG_DRIVE), (word: "自駕", mode: LEG_DRIVE),
         (word: "走", mode: "走路"), (word: "步行", mode: "走路"), (word: "計程車", mode: "計程車"),
         (word: "火車", mode: "火車"), (word: "地鐵", mode: "地鐵"), (word: "捷運", mode: "地鐵"),
         (word: "電車", mode: "地鐵"), (word: "公車", mode: "公車"), (word: "巴士", mode: "公車"),
@@ -104,16 +105,20 @@ struct RoadLeg {
     }
 }
 
+/// 自己開車的那趟不會搭的。AI 是排好之後才改成自己開車的，它原本寫的這幾種就不算數
+private let RIDE_MODES: Set<String> = ["地鐵", "公車", "火車", "計程車"]
+
 /// 這一天每一段，長度跟 dayLegs 一樣。不知道住哪的時候頭尾兩段是空的，AI 寫的從旅館過來也不拿
 func roadLegs(_ t: Trip, _ base: Settings, _ day: Int) -> [RoadLeg] {
     let stops: [Found] = dayStops(t, day)
-    let knowsHome: Bool = homeSpot(tripSettings(base, t.tweaks), t) != nil
+    let knowsHome: Bool = homeSpotAt(tripSettings(base, t.tweaks), t, day, .start) != nil
     var out: [RoadLeg] = []
     for (i, l) in dayLegs(t, base, day).enumerated() {
         var one: RoadLeg = RoadLeg(go: nil, leg: l)
         // 最後一段是回住的地方，AI 沒有寫那一段
         if i < stops.count && (i > 0 || knowsHome) {
             one.go = stopGoNow(stops[i].it, prev: i > 0 ? stops[i - 1].it.id : nil)
+            if t.drive == true, let go = one.go, RIDE_MODES.contains(goMode(go)) { one.go = nil }
         }
         out.append(one)
     }

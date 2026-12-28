@@ -24,7 +24,9 @@ private func nearbyAskFrom(_ t: Trip, _ base: Settings, _ day: Int, _ codes: Ask
         }
         return "[\(codes.code(id))] 這一站\(at)附近"
     }
-    if let area = wholeHomeArea(t, tripSettings(base, t.tweaks)) {
+    // 中途換過住處的照那天晚上住的那一間；沒查到位置就不講，不能拿第一間冒充
+    let home: Trip = tripAt(t, day, .end)
+    if !stayUnplaced(t, day, .end), let area = wholeHomeArea(home, tripSettings(base, t.tweaks)) {
         return "我住的地方（大概在\(serverCut(area, 40))）附近"
     }
     return "市中心交通方便的地方"

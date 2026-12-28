@@ -50,6 +50,9 @@ func stopFromText(_ it: Stop, ai: String?) -> String {
 /// 沒填住的地方時，清單和地圖都接這一句
 let STAY_MISSING_NOTE: String = "還沒填住的地方，來回沒算"
 
+/// 中途換過住處、只有一間還沒填的那天接這一句
+let STAY_HALF_NOTE: String = "有一間住的地方還沒填，那一段沒算"
+
 /// 還沒填住的地方。填了但查不到位置的不算（那個講距離不明）；首爾一定知道住哪一帶
 func stayMissing(_ t: Trip) -> Bool {
     let named: Bool = !(t.stayName ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -58,9 +61,10 @@ func stayMissing(_ t: Trip) -> Bool {
 
 /// 這一天清單最下面那一行：幾站、路上大約多久（估）。legs 是算進來的有幾段，unknown 是其中算不出來的。
 /// 每一段都算不出就不寫分鐘。noStay 是還沒填住的地方，頭尾兩段沒算在 legs 裡，後面講清楚。沒有站是 nil
-func dayTotalText(stops: Int, legs: Int, total: Int, unknown: Int, noStay: Bool) -> String? {
+/// half 是換過住處、頭尾只有一頭還沒填
+func dayTotalText(stops: Int, legs: Int, total: Int, unknown: Int, noStay: Bool, half: Bool = false) -> String? {
     if stops == 0 { return nil }
-    let tail: String = noStay ? "。" + STAY_MISSING_NOTE : ""
+    let tail: String = noStay ? "。" + STAY_MISSING_NOTE : half ? "。" + STAY_HALF_NOTE : ""
     if legs == 0 { return "\(stops) 站" + tail }
     if unknown >= legs { return "\(stops) 站・路上多遠都不知道，到時查地圖" + tail }
     let known: String = "\(stops) 站・路上大約 \(total) 分鐘（估）"
@@ -71,9 +75,20 @@ func dayTotalText(stops: Int, legs: Int, total: Int, unknown: Int, noStay: Bool)
 /// 這一天的路線下緣那一行。legs 是 roadLegs 的整份（頭尾是從住的地方出發和回去）；
 /// noStay 就不算頭尾兩段，講還沒填。其他算不出來的寫有幾段距離不明
 func routeTotalText(_ legs: [RoadLeg], pack: Bool, noStay: Bool) -> String {
-    let shown: [RoadLeg] = noStay ? Array(legs.dropFirst().dropLast()) : legs
-    if noStay && shown.isEmpty { return STAY_MISSING_NOTE }
-    let tail: String = noStay ? "。" + STAY_MISSING_NOTE : ""
+    return routeTotal(legs, pack: pack, noStart: noStay, noEnd: noStay)
+}
+
+/// 同一句，頭尾分開看（中途換過住處的，可能只有一頭還沒填）
+func routeTotalText(_ legs: [RoadLeg], pack: Bool, ends: DayEnds) -> String {
+    return routeTotal(legs, pack: pack, noStart: ends.startMissing, noEnd: ends.endMissing)
+}
+
+private func routeTotal(_ legs: [RoadLeg], pack: Bool, noStart: Bool, noEnd: Bool) -> String {
+    let shown: [RoadLeg] = Array(legs.dropFirst(noStart ? 1 : 0).dropLast(noEnd ? 1 : 0))
+    let note: String = noStart && noEnd ? STAY_MISSING_NOTE : STAY_HALF_NOTE
+    let gap: Bool = noStart || noEnd
+    if gap && shown.isEmpty { return note }
+    let tail: String = gap ? "。" + note : ""
     let known: [Int] = shown.compactMap { (r: RoadLeg) -> Int? in r.min }
     let unknown: Int = shown.count - known.count
     // 一段都算不出來（別的城市、位置都查不到）：不寫成 0 分鐘

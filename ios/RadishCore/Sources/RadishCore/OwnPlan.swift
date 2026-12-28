@@ -3,20 +3,22 @@
 // 首爾不走這裡，照 PlanGenerate.swift、ReplanDay.swift 原本那一套。
 import Foundation
 
-/// 空白的一趟：該在路上的時段照到離時間關掉，其他都空著（不是留白）
+/// 空白的一趟：該在路上的時段照到離時間關掉，其他都空著（不是留白）。說了沒空的時段記成留白
 func blankTrip(_ d: TripDraft) -> Trip {
     var slots: [Slot] = []
     for day in stride(from: 1, through: d.days, by: 1) {
-        let open: [Part] = endsOpenParts(d.days, d.arrive, d.leave, day)
+        let open: [Part] = endsOpenParts(d.days, d.arrive, d.leave, day, early: d.early == true)
         for part in PARTS {
-            slots.append(Slot(day: day, part: part, off: open.contains(part) ? nil : true, rest: false, items: []))
+            let on: Bool = open.contains(part)
+            let rest: Bool = on && busyAt(d.busy, day, part)
+            slots.append(Slot(day: day, part: part, off: on ? nil : true, rest: rest, items: []))
         }
     }
     return Trip(
         tweaks: d.tweaks, city: d.city, base: d.base, stayName: d.stayName, name: d.name, cover: d.cover,
         start: d.start, days: d.days, arrive: d.arrive, leave: d.leave, people: d.people,
         slots: slots, wish: d.wish, kind: d.kind, staySpot: d.staySpot, cityInfo: d.cityInfo,
-        who: d.who, kidAge: d.kidAge
+        who: d.who, kidAge: d.kidAge, stays: d.stays, early: d.early, drive: d.drive, busy: d.busy
     )
 }
 
@@ -112,7 +114,7 @@ private func ownStart(_ t: Trip, _ st: Settings, _ day: Int) -> GeoPt? {
         let lng: Double = lngs.reduce(0) { (n: Double, x: Double) -> Double in n + x }
         return GeoPt(lat: lat / Double(spots.count), lng: lngWrap(lng / Double(spots.count)))
     }
-    let home: GeoPt = homePt(st, t)
+    let home: GeoPt = homePtAt(st, t, day, .start)
     return home.lat == nil ? nil : home
 }
 
@@ -138,9 +140,15 @@ func ownReplan(
         }
         free.append(x.it)
     }
-    var slotsLeft: Int = next.slots.filter { (s: Slot) -> Bool in s.off != true }.count
+    // 說了沒空的時段不排，留在原位的站照樣留著
+    func canUse(_ s: Slot) -> Bool {
+        return s.off != true && !busyAt(d.busy, s.day, s.part)
+    }
+    var slotsLeft: Int = next.slots.filter(canUse).count
     for day in stride(from: 1, through: next.days, by: 1) {
-        let open: [Part] = PARTS.filter { (p: Part) -> Bool in slotAt(next, day, p) != nil }
+        let open: [Part] = PARTS.filter { (p: Part) -> Bool in
+            return slotAt(next, day, p) != nil && !busyAt(d.busy, day, p)
+        }
         if open.isEmpty || free.isEmpty { continue }
         // 照這天有幾個時段分，無條件進位；最後一天剛好拿完
         let n: Int = min(free.count, (free.count * open.count + slotsLeft - 1) / slotsLeft)
@@ -151,7 +159,7 @@ func ownReplan(
     }
     for it in loose {
         var to: Int? = nil
-        for i in next.slots.indices where next.slots[i].off != true {
+        for i in next.slots.indices where canUse(next.slots[i]) {
             if let had = to, next.slots[had].items.count <= next.slots[i].items.count { continue }
             to = i
         }
@@ -159,6 +167,9 @@ func ownReplan(
     }
     // 本來就留白、現在還是空的，照樣留白
     for i in next.slots.indices where next.slots[i].items.isEmpty && next.slots[i].off != true {
+        // 沒空的一定是留白（blankTrip 記的）；原本沒空、現在有空了，變回空著
+        if busyAt(d.busy, next.slots[i].day, next.slots[i].part) { continue }
+        if busyAt(old.busy, next.slots[i].day, next.slots[i].part) { continue }
         let was: Int? = slotAt(old, next.slots[i].day, next.slots[i].part)
         if let j = was, old.slots[j].items.isEmpty { next.slots[i].rest = old.slots[j].rest }
     }
@@ -200,10 +211,9 @@ func ownRegen(_ d: AppState) -> Trip? {
 
 /// 這一天照順序走，直線加三成幾公里。不知道在哪的站跳過
 private func ownPath(_ t: Trip, _ st: Settings, _ day: Int) -> Double {
-    let home: GeoPt = homePt(st, t)
-    var pts: [GeoPt] = [home]
+    var pts: [GeoPt] = [homePtAt(st, t, day, .start)]
     for x in dayStops(t, day) { pts.append(GeoPt(x.it)) }
-    pts.append(home)
+    pts.append(homePtAt(st, t, day, .end))
     let known: [GeoPt] = pts.filter { (p: GeoPt) -> Bool in p.lat != nil && p.lng != nil }
     var out: Double = 0
     for i in known.indices.dropFirst() { out += km(known[i - 1], known[i]) ?? 0 }
@@ -213,10 +223,12 @@ private func ownPath(_ t: Trip, _ st: Settings, _ day: Int) -> Double {
 /// 至少近這麼多公里才算排得比較順
 private let OWN_DAY_SAVE_KM: Double = 0.1
 
-/// 只重排一天：這天自己的站換順序，路比較短才動。open 是還能排的時段（t.slots 的位置）。回提示條那一句
+/// 只重排一天：這天自己的站換順序，路比較短才動。all 是還能排的時段（t.slots 的位置）。回提示條那一句
 func ownReplanDay(
-    _ d: inout AppState, _ old: Trip, _ day: Int, _ open: [Int], _ held: Set<String>
+    _ d: inout AppState, _ old: Trip, _ day: Int, _ all: [Int], _ held: Set<String>
 ) -> String {
+    // 說了沒空的時段不動
+    let open: [Int] = all.filter { (i: Int) -> Bool in !busyAt(old.busy, day, old.slots[i].part) }
     let st: Settings = tripSettings(tripOwnSettings(d), old.tweaks)
     let parts: [Part] = open.map { (i: Int) -> Part in old.slots[i].part }
     var bare: Trip = old

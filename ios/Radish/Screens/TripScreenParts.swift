@@ -598,7 +598,7 @@ struct TripStopRow: View {
 
     /// 念給 VoiceOver 的：劃掉和小標籤看得到的，也要念得到
     private func spoken(_ part: String) -> String {
-        var out: [String] = [part, it.n]
+        var out: [String] = [partClock(part), it.n]
         if isNext {
             out.append("下一站")
         }
@@ -653,17 +653,24 @@ struct TripStopRow: View {
         return "訂好了 \(bookAt)"
     }
 
+    /// 「下午 17:00」：自己寫了幾點到的接在時段後面。只拿來顯示，不影響排在哪
+    private func partClock(_ part: String) -> String {
+        guard let clock = it.clock else { return part }
+        return "\(part) \(clock)"
+    }
+
     private func texts(_ part: String) -> some View {
         let pulled: Bool = it.status == .pulled
         // 標訂好了的寫「訂好了」，就不再寫「要先訂」
         let booking: Bool = needsBook(it) && !booked
         let aiWord: String? = vetStopTag(it, store.vetRun)
         let closed: Bool = shut?.gone == false
+        let when: String = partClock(part)
         return VStack(alignment: .leading, spacing: T.Space.s1 / 2) {
             // 哪一帶黏成一段，大字換行時不從名字中間斷
             // 不知道哪一帶的 AI 加的站，下面小標已經寫「AI 加的」，這裡只寫時段
             DomyText(
-                it.a == nil && aiWord != nil ? part : nameGlued("\(part)・\(areaOf(it))"), .footnote, tone: .secondary)
+                it.a == nil && aiWord != nil ? when : nameGlued("\(when)・\(areaOf(it))"), .footnote, tone: .secondary)
             DomyText(nameGlued(it.n), .headline, tone: pulled ? .secondary : .primary)
                 .strikethrough(pulled)
             // 理由行拿掉（2026-12-10 多米：「文字敘述太多」）。理由還在一站頁，VoiceOver 也照念
@@ -752,6 +759,8 @@ struct TripDayPlan {
     var unknown: Int
     /// 還沒填住的地方：頭尾兩段沒算，最下面那一行要講
     let noStay: Bool
+    /// 中途換過住處、頭尾只有一頭還沒填
+    var half: Bool = false
 }
 
 /// 一天的行程要排成哪幾列
@@ -766,20 +775,22 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan 
     let legCount: Int = stops.isEmpty ? 0 : stops.count + 1
     // 別的城市還不知道住哪，頭尾兩段不列，免得每天都有兩行距離不明。
     // 還沒填的也不算進合計，最下面講還沒填；填了但查不到位置的算成不知道多遠，跟地圖那張一樣
-    let noStay: Bool = stayMissing(trip)
-    let knowsHome: Bool = homeSpot(settings, trip) != nil
+    // 頭尾分開看：換住處那天早上從舊的出發、晚上回新的。換過去的那一間沒查到位置，照樣列一行距離不明
+    let ends: DayEnds = dayEnds(settings, trip, day)
+    let showStart: Bool = ends.start != nil || (stayUnplaced(trip, day, .start) && !ends.startMissing)
+    let showEnd: Bool = ends.end != nil || (stayUnplaced(trip, day, .end) && !ends.endMissing)
     for i in 0..<legCount {
-        if !knowsHome && (i == 0 || i == legCount - 1) {
-            if !noStay { unknown += 1 }
-            continue
-        }
+        if i == 0 && ends.startMissing && ends.start == nil { continue }
+        if i == legCount - 1 && ends.endMissing && ends.end == nil { continue }
         if i >= legs.count || legs[i].min == nil { unknown += 1 }
     }
     // 站與站之間那一段：怎麼去、大概多久。第一站前面那段是從住的地方出發
     func legRow(_ i: Int, _ lead: String) -> TripDayRow {
         let road: RoadLeg = i < legs.count ? legs[i] : RoadLeg()
         if let go = road.go {
-            return TripDayRow.leg(at: i, mode: goMode(go), text: goLegText(go, lead: lead))
+            // 第 1 天第一站寫先到住的地方，不寫得像人已經在飯店
+            let line: String = i == 0 ? homeGoText(go, day: day) : goLegText(go, lead: lead)
+            return TripDayRow.leg(at: i, mode: goMode(go), text: line)
         }
         let l: Leg? = road.leg
         var text: String = "距離不明，到時查地圖"
@@ -807,8 +818,8 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan 
         if sl.off == true { continue }
         for it in sl.items {
             let at: Int? = stops.firstIndex { (x: Found) -> Bool in x.it.id == it.id }
-            if let at, at > 0 || knowsHome {
-                rows.append(legRow(at, at == 0 ? "從住的地方・" : ""))
+            if let at, at > 0 || showStart {
+                rows.append(legRow(at, at == 0 ? homeLead(day) : ""))
             }
             rows.append(TripDayRow.stop(it: it, slot: sl, num: at.map { (i: Int) -> Int in i + 1 }))
         }
@@ -816,20 +827,23 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan 
             rows.append(TripDayRow.blank(part: sl.part))
         }
     }
-    if !stops.isEmpty && knowsHome {
-        rows.append(legRow(stops.count, "回住的地方・"))
+    if !stops.isEmpty && showEnd {
+        rows.append(legRow(stops.count, stayMoves(trip, day) ? "回今晚住的地方・" : "回住的地方・"))
     }
     if !after.isEmpty {
         rows.append(TripDayRow.off(title: "\(after.joined(separator: "、"))在路上", late: true))
     }
-    let shownLegs: Int = noStay ? max(0, stops.count - 1) : legCount
-    return TripDayPlan(rows: rows, stops: stops.count, legs: shownLegs, total: total, unknown: unknown, noStay: noStay)
+    let gone: Int = (ends.startMissing ? 1 : 0) + (ends.endMissing ? 1 : 0)
+    return TripDayPlan(
+        rows: rows, stops: stops.count, legs: max(0, legCount - gone), total: total, unknown: unknown,
+        noStay: ends.noStay, half: ends.half)
 }
 
 /// 這一天清單最下面那一行：幾站、路上大約多久（估）。字在 RadishCore/TripLines.swift，跟地圖那張講同一件事
 func tripDayTotalLine(_ plan: TripDayPlan) -> String? {
     return dayTotalText(
-        stops: plan.stops, legs: plan.legs, total: plan.total, unknown: plan.unknown, noStay: plan.noStay)
+        stops: plan.stops, legs: plan.legs, total: plan.total, unknown: plan.unknown, noStay: plan.noStay,
+        half: plan.half)
 }
 
 /// 每一天前面那一行：第 N 天・日期，旅途中的今天後面多寫今天
@@ -924,6 +938,11 @@ struct TripDayCard: View {
                     .padding(.horizontal, T.Space.s4)
                     .accessibilityIdentifier("day-total-\(day)")
             }
+            // 旅途中的今天：回住的地方，給司機看和找路。今日頁也有同一張
+            if day == today, let home = homePlace(trip, day, .end) {
+                GoHomeCard(place: home, open: false)
+                    .padding(.top, T.Space.s3)
+            }
         }
         .background {
             GlowWatch(day: day) {
@@ -988,12 +1007,14 @@ struct TripDayCard: View {
     @ViewBuilder
     private func blankRow(_ part: Part) -> some View {
         let name: String = PART[need: part]
+        // 自己說那段沒空：照寫沒空，還是可以自己加站
+        let word: String = busyAt(trip.busy, day, part) ? "沒空" : "空著"
         if canAdd && !slotPast(now, day, part) {
             Button {
                 sheets.open(.add(day: day, part: part))
             } label: {
                 HStack(spacing: T.Space.s3) {
-                    DomyText("\(name)空著", .body, tone: .secondary)
+                    DomyText("\(name)\(word)", .body, tone: .secondary)
                         .fillLeading()
                     DomyText("＋ 加一站", .callout, tone: .strong, lines: 1)
                         .fixedSize()
@@ -1006,11 +1027,11 @@ struct TripDayCard: View {
             .buttonStyle(RowPressStyle())
             .padding(.horizontal, -T.Space.s4)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(name)空著，加一站")
+            .accessibilityLabel("\(name)\(word)，加一站")
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("day-blank-\(day)-\(part.rawValue)")
         } else {
-            TextRow("\(name)空著")
+            TextRow("\(name)\(word)")
         }
     }
 
@@ -1222,7 +1243,7 @@ func sentenceText(_ text: String, _ variant: TextVariant, tone: TextTone = .prim
 func legSymbol(_ mode: String?) -> String {
     guard let mode else { return "questionmark.circle" }
     if mode.contains("走") || mode.contains("旁邊") { return "figure.walk" }
-    if mode.contains("計程車") { return "car.fill" }
+    if mode.contains("計程車") || mode.contains(LEG_DRIVE) { return "car.fill" }
     if mode.contains("火車") { return "train.side.front.car" }
     if mode.contains("地鐵") || mode.contains("捷運") || mode.contains("大眾運輸") { return "tram.fill" }
     if mode.contains("公車") || mode.contains("巴士") { return "bus.fill" }

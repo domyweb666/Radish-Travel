@@ -145,6 +145,7 @@ func settleBasket(_ d: inout AppState, _ t: inout Trip, _ wants: [String]) -> St
                 // 鎖住、訂的時間是上一趟的
                 mine.lock = nil
                 mine.bookAt = nil
+                mine.clock = nil
                 it = mine
             } else {
                 it.say = old.say
@@ -254,6 +255,7 @@ func keepLeft(_ d: inout AppState, _ basketId: String) -> String? {
         stop.photos = nil
         stop.lock = nil
         stop.bookAt = nil  // 上次訂的時間不帶到下一趟
+        stop.clock = nil
         return Seed(id: newId("s"), n: it.n, a: areaOf(it), why: "上次排了沒去", stop: stop)
     }
     d.seeds.insert(contentsOf: seeds, at: 0)

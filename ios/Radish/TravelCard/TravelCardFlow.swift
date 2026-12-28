@@ -631,7 +631,14 @@ private struct TarotAskPage: View {
 private struct TarotWordsPage: View {
     let d: TarotDirector
     @State private var said: String = ""
+    /// 照那一句記上的過敏。那一句刪掉就一起拿掉
+    @State private var heard: [String] = []
     @FocusState private var typing: Bool
+
+    /// 照那一句記上、現在還點著的
+    private var heardNow: [String] {
+        return heard.filter { (x: String) -> Bool in travelAllergyOn(d.picks, x) }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -652,11 +659,24 @@ private struct TarotWordsPage: View {
                             .accessibilityIdentifier("travel-tag-\(tag.rawValue)")
                             .modifier(TarotEnter(order: i + 1, still: d.still))
                         }
+                        ForEach(travelAllergyChips(d.picks), id: \.self) { (name: String) in
+                            TarotTagChip(text: "\(name)過敏", on: travelAllergyOn(d.picks, name), still: d.still) {
+                                toggleTravelAllergy(&d.picks, name)
+                                d.keep(d.picks)
+                            }
+                            .accessibilityIdentifier("travel-allergy-\(name)")
+                            .modifier(TarotEnter(order: TravelTag.allCases.count, still: d.still))
+                        }
                     }
                     .padding(.top, T.Space.s5)
                     field
                         .padding(.top, T.Space.s3)
                         .modifier(TarotEnter(order: TravelTag.allCases.count + 1, still: d.still))
+                    if !heardNow.isEmpty {
+                        TarotNote("幫你把\(allergyList(heardNow))記成過敏了。不對的話，點上面那一顆拿掉。")
+                            .padding(.top, T.Space.s2)
+                            .accessibilityIdentifier("travel-heard")
+                    }
                 }
                 .padding(.bottom, T.Space.s4)
                 .fillLeading()
@@ -696,6 +716,11 @@ private struct TarotWordsPage: View {
             if now.count > TRAVEL_SAID_MAX {
                 said = String(now.prefix(TRAVEL_SAID_MAX))
                 return
+            }
+            // 進這一頁把存著的那句放進框裡也會走到這裡，字一樣就不算改
+            let was: String = d.picks.said
+            if now != was {
+                heard = hearTravelAllergy(&d.picks, was: was, now: now, heard: heard)
             }
             d.say(now)
         }

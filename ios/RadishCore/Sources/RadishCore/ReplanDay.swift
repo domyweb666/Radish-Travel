@@ -238,7 +238,7 @@ func dayHeld(_ t: Trip, _ day: Int, _ checks: [String: Bool]) -> Set<String> {
         let booked: Bool = checks[bookKey(it.id)] == true
         let added: Bool = it.mine == true || it.link != nil || REPLAN_OWN_WHY.contains(it.why)
         let own: Bool = t.hasPack && (added || it.swaps > 0 || it.back == true)
-        let timed: Bool = !t.hasPack && nameHasClock(it.n)
+        let timed: Bool = !t.hasPack && (it.clock != nil || nameHasClock(it.n))
         let left: Bool = !(it.photos ?? []).isEmpty || !(it.say ?? "").isEmpty
         if stopLocked(it) || booked || own || timed || left || it.status == .pulled { out.insert(it.id) }
     }
@@ -253,16 +253,16 @@ func dayHeldAI(_ t: Trip, _ day: Int, _ checks: [String: Bool]) -> Set<String> {
     for x in dayStops(t, day) {
         let it: Stop = x.it
         let added: Bool = it.mine == true || it.link != nil || REPLAN_OWN_WHY.contains(it.why)
-        if added || it.swaps > 0 || it.back == true || nameHasClock(it.n) { out.insert(it.id) }
+        if added || it.swaps > 0 || it.back == true || it.clock != nil || nameHasClock(it.n) { out.insert(it.id) }
     }
     return out
 }
 
-/// 這一天可以重排的時段（t.slots 的位置）：不在路上、還沒過
+/// 這一天可以重排的時段（t.slots 的位置）：不在路上、使用者有空、還沒過
 func replanOpen(_ t: Trip, _ day: Int, _ now: TripNow?) -> [Int] {
     return t.slots.indices.filter { (i: Int) -> Bool in
         let s: Slot = t.slots[i]
-        return s.day == day && s.off != true && !slotPast(now, day, s.part)
+        return s.day == day && s.off != true && !partBusy(t, day, s.part) && !slotPast(now, day, s.part)
     }
 }
 
@@ -274,7 +274,11 @@ func canReplanDay(_ t: Trip, _ day: Int, _ now: TripNow?) -> Bool {
 /// 只產這一天用的短行程：日期對著真的那一天，前後各一天整天在路上，不會先把候選用掉。
 /// at 是這一天在短行程裡的第幾天。第一天還是第一天、最後一天還是最後一天，照樣只排小地方
 private func replanDraft(_ t: Trip, _ day: Int) -> (draft: TripDraft, at: Int) {
-    var d: TripDraft = draftOf(t)
+    // 住處先換成那天早上住的那一間：天數是重編的，stays、busy 的第幾天對不上，都清掉（沒空的時段在 replanOpen 擋）
+    var d: TripDraft = draftOf(tripAt(t, day, .start))
+    d.stays = nil
+    d.busy = nil
+    if day != 1 { d.early = nil }
     // 慶祝的那一餐只在行程正中間那天（跟 generate 同一個算法）
     let treatDay: Int = Int((Double(t.days) / 2).rounded(.up))
     if treatDay != day {
@@ -381,7 +385,9 @@ func replanDay(
     let open: [Int] = replanOpen(old, day, now)
     if open.isEmpty { return "第 \(day) 天沒有還能排的時段，沒有動。" }
     var held: Set<String> = dayHeld(old, day, d.checks)
-    for x in dayStops(old, day) where slotPast(now, day, x.s.part) { held.insert(x.it.id) }
+    for x in dayStops(old, day) where slotPast(now, day, x.s.part) || partBusy(old, day, x.s.part) {
+        held.insert(x.it.id)
+    }
     if !old.hasPack { return ownReplanDay(&d, old, day, open, held) }
 
     var ids: Set<String> = []

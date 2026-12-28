@@ -120,7 +120,7 @@ final class AnyCityUITests: SceneUITestCase {
         tapStartBar("start-next")
         let missing: String = see("start-missing").label
         XCTAssertTrue(missing.contains("去哪"), missing)
-        XCTAssertFalse(missing.contains("出發日"), "日期選好了，不該還說缺：\(missing)")
+        XCTAssertFalse(missing.contains("到的那天"), "日期選好了，不該還說缺：\(missing)")
         XCTAssertFalse(isThere("start-step-2"), "城市還沒選，不該走到下一步")
         pause()
         shot("開一趟-沒選城市按下一步")
@@ -211,7 +211,7 @@ final class AnyCityUITests: SceneUITestCase {
         tapId("set-row-dates")
         see("settings-save")
         XCTAssertTrue(
-            anyElements(containing: "要去別的城市，開新的一趟。").firstMatch.exists, "改日期那張要講換城市要開新的一趟")
+            anyElements(containing: "更遠的再開一趟").firstMatch.exists, "改日期那張要講換城市要開新的一趟")
         XCTAssertFalse(isThere("city-other"), "排好的這趟不能換城市")
         scan("這趟的設定-日期")
         tapDay(dayISO(3), inSheet: true)
@@ -308,25 +308,24 @@ final class AnyCityUITests: SceneUITestCase {
         XCTAssertTrue(cost.contains("每人"), "花費那一列沒有寫是每人的：\(cost)")
         XCTAssertTrue(cost.contains("估"), "花費那一列沒有寫是估的：\(cost)")
         // 點進去只有一句還沒有資料的，在外面就先講
-        for id in ["prep-row-notes", "prep-row-back"] {
-            XCTAssertTrue(byId(id).label.contains("還沒有資料"), "\(id) 沒有先講還沒有資料：\(byId(id).label)")
-        }
+        XCTAssertTrue(byId("prep-row-back").label.contains("還沒有資料"), "回程沒有先講還沒有資料")
+        XCTAssertFalse(byId("prep-row-notes").label.contains("還沒有資料"), "日本的當地須知查過了")
         // openGuide 每次都先回準備最上層，不用自己捲回去
         for part in ["行李箱", "代購", "須知", "回程", "花費"] {
             openGuide(part)
             scan("準備-\(part)", drags: part == "代購" || part == "回程" ? 0 : 2)
         }
-        // 東京的檢查表每一條都還沒有來源，不放「看每一條的來源」
+        // 日本多一條選填的 Visit Japan Web，有來源
         openGuide("行李箱")
         see("check-c3")
-        XCTAssertFalse(isThere("prep-sources"), "一條來源都沒有，不該有看每一條的來源")
+        bring("check-x_vjw")
         // 回程和退稅是從韓國回來的，東京直說沒有，不放韓國的退稅單
         openGuide("回程")
         see("back-no-pack")
         XCTAssertFalse(isThere("back-refund"), "東京不該有韓國的退稅單")
         openGuide("須知")
-        let blank: XCUIElement = anyElements(containing: "還沒有整理好的資料").firstMatch
-        XCTAssertTrue(blank.waitForExistence(timeout: 10), "須知要直說這裡還沒有整理好的資料")
+        see("sos-119")
+        XCTAssertFalse(isThere("notes-no-pack"), "日本的緊急電話查過了，不該說沒有資料")
 
         // 記一筆：只有台幣。金額格的代號跟首爾那趟一樣
         openGuide("花費")
@@ -435,7 +434,7 @@ final class AnyCityUITests: SceneUITestCase {
         // 還沒選日期就按下一步：只講日期。住處可以不填，那一行不能提到住
         tapStartBar("start-next")
         let missing: XCUIElement = see("start-missing")
-        XCTAssertTrue(missing.label.contains("出發日"), missing.label)
+        XCTAssertTrue(missing.label.contains("到的那天"), missing.label)
         XCTAssertFalse(missing.label.contains("住"), missing.label)
         tapDay(dayISO(3))
         tapDay(dayISO(5))

@@ -104,7 +104,7 @@ func nightHint(
     let now: Int = (late ? hour + 24 : hour) * 60 + minute
     let all: [NightLine] = c.night ?? []
     var lines: [NightLine] = all.filter { (x: NightLine) -> Bool in
-        return !x.name.contains(NIGHT_AIR) && nightFitsHome(x, t)
+        return !x.name.contains(NIGHT_AIR) && nightFitsHome(x, tripAt(t, day, .end))
     }
     let landing: Bool = day == 1 && t.arrive == .eve
     let leaving: Bool = day == t.days && t.leave == .eve
@@ -137,6 +137,76 @@ func nightHint(
     if tops.isEmpty || lines.isEmpty { return nil }
     if let x = gone, now >= x { tops.append(NIGHT_GONE) }
     return NightHint(tops: tops, lines: lines)
+}
+
+/* ---------- 第一天：從機場、車站到住的地方 ---------- */
+
+/// 今日頁第一站之前那張卡。tops 是直接看得到的，lines 是點開看的全部（只有首爾有核對過的）
+struct LandingHint: Hashable, Sendable {
+    var tops: [String]
+    var lines: [NightLine]
+}
+
+/// 深夜：機場線收了或還沒開，先講機場巴士
+private let LANDING_LATE: Int = 22
+private let LANDING_EARLY: Int = 5
+/// 機場巴士那一筆的名字裡有這兩個字
+private let LANDING_BUS: String = "巴士"
+/// 仁川機場第一航廈的機場線車站
+private let LANDING_AIR: GeoPt = GeoPt(lat: 37.4475, lng: 126.4524)
+
+let LANDING_OWN: String = "這一段 app 沒有資料，出發前自己查好怎麼搭。"
+let LANDING_OWN_NO_STAY: String = "這一段 app 沒有資料，出發前自己查好怎麼搭。填了住的地方，這裡就能找路。"
+let LANDING_DRIVE: String = "自己開車過去，路上多久按找路看。"
+
+/// 第 1 天、還沒標去過任何一站，要不要講怎麼到住的地方。不管選幾點到都講。
+/// 晚上到的常常過了半夜才落地，那時手機算第 2 天，照樣講。上午到的，到了晚上就收掉（沒有按去過了的，不會掛一整天）。
+/// 首爾用核對過的那兩筆：白天寫機場線到住處大概多久（照班表估），深夜先講機場巴士。其他城市不編
+func landingHint(
+    _ t: Trip, _ base: Settings, _ today: Int, hour: Int, minute: Int = 0, _ c: SeoulChecked = SeoulChecked.shared
+) -> LandingHint? {
+    let past: Bool = today == 2 && hour < NIGHT_UNTIL && t.arrive == .eve
+    if today != 1 && !past { return nil }
+    if t.arrive == .am && hour >= NIGHT_FROM { return nil }
+    if dayStops(t, 1).contains(where: { (x: Found) -> Bool in x.it.status == .pulled }) { return nil }
+    if t.drive == true { return LandingHint(tops: [LANDING_DRIVE], lines: []) }
+    let own: String = stayMissing(t) ? LANDING_OWN_NO_STAY : LANDING_OWN
+    if !t.hasPack { return LandingHint(tops: [own], lines: []) }
+
+    let air: [NightLine] = (c.night ?? []).filter { (x: NightLine) -> Bool in
+        return x.name.contains(NIGHT_AIR) && x.name.contains(NIGHT_AIR_IN)
+    }
+    let night: Bool = hour >= LANDING_LATE || hour < LANDING_EARLY
+    if !night && t.arrive != .eve, let line = landingRail(t, base, hour * 60 + minute) {
+        return LandingHint(tops: [line], lines: air)
+    }
+    let bus: [NightLine] = air.filter { (x: NightLine) -> Bool in x.name.contains(LANDING_BUS) }
+    let rail: [NightLine] = air.filter { (x: NightLine) -> Bool in !x.name.contains(LANDING_BUS) }
+    let order: [NightLine] = night ? bus + rail : rail + bus
+    let area: String? = tripArea(t, base)
+    let tops: [String] = order.map { (x: NightLine) -> String in landingText(x, area) }
+    return LandingHint(tops: tops.isEmpty ? [own] : tops, lines: order)
+}
+
+/// 機場線到住的地方那一行，照班表估。沒選住哪、班表還沒讀好、那個時間沒有車是 nil
+private func landingRail(_ t: Trip, _ base: Settings, _ minute: Int) -> String? {
+    if t.base == nil && t.staySpot == nil { return nil }
+    var st: Settings = tripSettings(base, t.tweaks)
+    st.move = .transit
+    let home: GeoPt = homePtAt(st, t, 1, .end)
+    guard let r = leg(LANDING_AIR, home, st, minute: minute, day: legDay(t, 1))?.sub else { return nil }
+    return "從仁川機場第一航廈搭\(subwayShort(r))，可能少算 10 分鐘左右。"
+}
+
+/// 機場那兩筆寫成一句。巴士那一筆只留到住處那一帶的那條（弘大是 N6002），對不到就全部寫；二手的標出來
+private func landingText(_ x: NightLine, _ area: String?) -> String {
+    let mark: String = x.status == FactStatus.official ? "" : "（\(bookStatusWord(x.status))）"
+    var parts: [String] = x.text.components(separatedBy: "。")
+    if x.name.contains(LANDING_BUS), let area, let head = parts.first {
+        let routes: [String] = head.components(separatedBy: "，")
+        if let mine = routes.first(where: { (r: String) -> Bool in r.contains(area) }) { parts[0] = mine }
+    }
+    return "\(x.name)：\(parts.joined(separator: "。"))\(mark)。"
 }
 
 /* ---------- 春節、中秋 ---------- */

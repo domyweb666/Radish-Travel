@@ -370,7 +370,7 @@ func moveItem(_ t: inout Trip, _ id: String, _ day: Int, _ part: Part, _ now: Tr
     if let why = slotPastWhy(now, day, part) { return why }
     t.slots[x.si].items.remove(at: x.ii)
     if t.slots[x.si].items.isEmpty { t.slots[x.si].rest = true }
-    t.slots[to].items.append(x.it)
+    t.slots[to].items.append(withoutClock(x.it))
     if part != .eve { t.slots[to].rest = false }
     return nil
 }
@@ -382,9 +382,9 @@ private func swapSlots(_ t: inout Trip, _ a: Int, _ b: Int) {
     let restA: Bool = t.slots[a].rest
     let itemsB: [Stop] = t.slots[b].items
     let restB: Bool = t.slots[b].rest
-    t.slots[a].items = itemsB
+    t.slots[a].items = itemsB.map(withoutClock)
     t.slots[a].rest = restB
-    t.slots[b].items = itemsA
+    t.slots[b].items = itemsA.map(withoutClock)
     t.slots[b].rest = restA
 }
 
@@ -487,6 +487,7 @@ func restoreSeed(
         return "這趟每個時段都在路上，排不進去"
     }
     stop.status = .kept
+    stop.clock = nil  // 排回來不一定是原本那天，自己寫的幾點到不留
     t.slots[to].items.append(stop)
     let toDay: Int = t.slots[to].day
     let toPart: Part = t.slots[to].part
@@ -827,12 +828,12 @@ func swapFromPrev(_ t: Trip, _ base: Settings, _ stopId: String, _ p: Place) -> 
     let all: [Found] = dayStops(t, at.day)
     guard let index = all.firstIndex(where: { (x: Found) -> Bool in x.it.id == stopId }) else { return nil }
     let st: Settings = tripSettings(base, t.tweaks)
-    let from: GeoPt = index == 0 ? GeoPt(hotelPt(st, t)) : GeoPt(all[index - 1].it)
+    let from: GeoPt = index == 0 ? homePtAt(st, t, at.day, .start) : GeoPt(all[index - 1].it)
     guard let way = tripLeg(t, st, at.day, at.part, from, GeoPt(p)) else { return nil }
     let origin: String = index == 0 ? "住的地方" : "上一站"
     if way.mode == LEG_BESIDE { return "就在\(origin)旁邊（估）" }
-    // Leg.mode 走路以外的（地鐵、計程車…）前面補「搭」
-    let by: String = way.mode == "走路" ? way.mode : "搭\(way.mode)"
+    // Leg.mode 走路、開車以外的（地鐵、計程車…）前面補「搭」
+    let by: String = way.mode == "走路" || way.mode == LEG_DRIVE ? way.mode : "搭\(way.mode)"
     return "離\(origin)\(by)約 \(way.min) 分鐘（估）"
 }
 
@@ -951,7 +952,7 @@ func nearbyOrigin(_ t: Trip, _ base: Settings, _ day: Int) -> NearbyOrigin {
         return NearbyOrigin(from: .pulled, name: x.it.n, stopId: x.it.id, part: x.s.part, pt: GeoPt(x.it))
     }
     let st: Settings = tripSettings(base, t.tweaks)
-    return NearbyOrigin(from: .home, name: homeName(st, t), stopId: nil, part: nil, pt: homePt(st, t))
+    return NearbyOrigin(from: .home, name: homeNameAt(st, t, day, .start), stopId: nil, part: nil, pt: homePtAt(st, t, day, .start))
 }
 
 /// 這趟還沒排的地方，照離起點的距離排（近的在前）。每一個都帶怎麼去：
@@ -973,7 +974,7 @@ func nearbyRanked(
         if noUp && p.up == true { continue }
         if bigFull && p.s == .L { continue }
         if closedOnTripDay(t.start, day, p.id, closed) != nil { continue }
-        guard let l = legRough(origin.pt, GeoPt(p), st) else { continue }
+        guard let l = legRough(origin.pt, GeoPt(p), st, drive: t.drive == true) else { continue }
         if l.km > NEARBY_MAX_KM { continue }
         picks.append(NearbyPick(place: p, leg: l))
     }
@@ -1101,13 +1102,21 @@ func leg(_ a: GeoPt, _ b: GeoPt, _ st: Settings, minute: Int = 840, day: SubwayD
 
 /// 只照直線估，不查班表。拿來排行程、算花費、寫給 AI 看：同樣的行程每次都要一樣，
 /// 不能因為班表讀好了沒、換了一份就排出別的
-func legRough(_ a: GeoPt, _ b: GeoPt, _ st: Settings) -> Leg? {
-    return legBy(nil, a, b, st, 840, nil)
+func legRough(_ a: GeoPt, _ b: GeoPt, _ st: Settings, drive: Bool = false) -> Leg? {
+    return legBy(nil, a, b, st, 840, nil, drive: drive)
 }
 
-/// pack 是 false（沒有整理好資料的城市）：不寫地鐵，時間照同一套直線估，車錢是首爾的價，不算
+/// 自己開車幾分鐘：前 10 公里照計程車那條（市區），再遠的當成郊外的路，一公里 1.1 分
+private func driveMinutes(_ d: Double) -> Int {
+    let town: Double = min(d, 10)
+    return planRound(town * 2.4 + 6 + (d - town) * 1.1)
+}
+
+/// pack 是 false（沒有整理好資料的城市）：不寫地鐵，時間照同一套直線估，車錢是首爾的價，不算。
+/// drive 是這趟自己開車：走得到的照樣走，其他都寫開車。油錢、停車不知道，不算
 private func legBy(
-    _ net: SubwayNet?, _ a: GeoPt, _ b: GeoPt, _ st: Settings, _ minute: Int, _ day: SubwayDay?, pack: Bool = true
+    _ net: SubwayNet?, _ a: GeoPt, _ b: GeoPt, _ st: Settings, _ minute: Int, _ day: SubwayDay?, pack: Bool = true,
+    drive: Bool = false
 ) -> Leg? {
     guard let d = km(a, b) else { return nil }
     // 走路的上限（公里）：要少走的 0.5，能走的 2，其他 1
@@ -1119,6 +1128,7 @@ private func legBy(
     }
     if d < 0.15 { return Leg(mode: LEG_BESIDE, km: d, min: 2, cost: 0) }
     if d <= walkMax { return Leg(mode: "走路", km: d, min: planRound(d * 13), cost: 0) }
+    if drive { return Leg(mode: LEG_DRIVE, km: d, min: driveMinutes(d), cost: 0) }
     var plain: Leg = Leg(mode: pack ? "地鐵或公車" : "大眾運輸", km: d, min: planRound(d * 2.6 + 10), cost: 35)
     if d >= 25 {
         plain = Leg(mode: "火車或巴士", km: d, min: planRound(d * 1.3 + 25), cost: 250)
@@ -1156,7 +1166,8 @@ func legDay(_ t: Trip, _ day: Int) -> SubwayDay? {
 
 /// 這趟第 day 天、part 時段的一段路。跟 dayLegs 同一個算法，同一段在哪裡看都是同一個數字。st 是套過這趟調整的
 func tripLeg(_ t: Trip, _ st: Settings, _ day: Int, _ part: Part, _ a: GeoPt, _ b: GeoPt) -> Leg? {
-    if !t.hasPack { return legBy(nil, a, b, st, legMinute(part), nil, pack: false) }
+    let drive: Bool = t.drive == true
+    if drive || !t.hasPack { return legBy(nil, a, b, st, legMinute(part), nil, pack: t.hasPack, drive: drive) }
     return leg(a, b, st, minute: legMinute(part), day: legDay(t, day))
 }
 
@@ -1183,7 +1194,8 @@ func draftOf(_ t: Trip) -> TripDraft {
     return TripDraft(
         tweaks: t.tweaks, city: t.city, base: t.base, stayName: t.stayName, name: t.name, cover: t.cover,
         start: t.start, days: t.days, arrive: t.arrive, leave: t.leave, people: t.people, kind: t.kind,
-        staySpot: t.staySpot, cityInfo: t.cityInfo, who: t.who, kidAge: t.kidAge, wish: t.wish
+        staySpot: t.staySpot, cityInfo: t.cityInfo, who: t.who, kidAge: t.kidAge, wish: t.wish,
+        stays: t.stays, early: t.early, drive: t.drive, busy: t.busy
     )
 }
 
@@ -1205,16 +1217,17 @@ private func dayLegsBy(_ net: SubwayNet?, _ t: Trip, _ base: Settings, _ day: In
     let st: Settings = tripSettings(base, t.tweaks)
     let stops: [Found] = dayStops(t, day)
     if stops.isEmpty { return [] }
-    let hotel: GeoPt = homePt(st, t)
-    var pts: [GeoPt] = [hotel]
+    // 換住處那天早上從舊的出發，晚上回新的
+    var pts: [GeoPt] = [homePtAt(st, t, day, .start)]
     for x in stops { pts.append(GeoPt(x.it)) }
-    pts.append(hotel)
+    pts.append(homePtAt(st, t, day, .end))
     let kind: SubwayDay? = legDay(t, day)
     let pack: Bool = t.hasPack
+    let drive: Bool = t.drive == true
     var out: [Leg?] = []
     for i in 0..<(pts.count - 1) {
         let minute: Int = i < stops.count ? legMinute(stops[i].s.part) : LEG_HOME_MINUTE
-        out.append(legBy(pack ? net : nil, pts[i], pts[i + 1], st, minute, kind, pack: pack))
+        out.append(legBy(pack ? net : nil, pts[i], pts[i + 1], st, minute, kind, pack: pack, drive: drive))
     }
     return out
 }
@@ -1369,6 +1382,18 @@ private func habitLine(_ k: ToldKey, _ st: Settings, pack: Bool) -> String {
     }
 }
 
+/// 「絕對不吃」清單裡的這一樣講的是他吃什麼，不是不吃什麼（seoul.json 的 avoid）
+let AVOID_VEG: String = "吃素"
+
+/// 「絕對不吃」那一格送給 AI 的講法。「吃素」要分開講，接在「絕對不吃」後面意思會反過來
+func avoidLine(_ avoid: [String]) -> String {
+    let never: [String] = avoid.filter { (a: String) -> Bool in a != AVOID_VEG }
+    var bits: [String] = []
+    if !never.isEmpty { bits.append("絕對不吃" + never.joined(separator: "、")) }
+    if avoid.contains(AVOID_VEG) { bits.append("吃素，蛋奶可不可以沒說") }
+    return bits.joined(separator: "；")
+}
+
 /// 喜好摘要，給 AI 看。排整趟、聊天、換一站、後端的 habit 欄位都用這一份。
 /// 只送他自己答過的（toldOf）；沒答過的寫明沒填，不把 app 的預設值講成他的習慣（2026-12-26）：
 /// - 一樣都沒答：寫沒填過
@@ -1387,7 +1412,7 @@ func settingsSummary(_ st: Settings, pack: Bool = true, area: String? = nil) -> 
 
     // 「過敏：」後端會找這三個字（radish-ai 的 prompt.ts），不要改
     if !st.allergy.isEmpty { out.append("過敏：" + st.allergy.joined(separator: "、")) }
-    if !st.avoid.isEmpty { out.append("絕對不吃" + st.avoid.joined(separator: "、")) }
+    if !st.avoid.isEmpty { out.append(avoidLine(st.avoid)) }
     // 清單是空的：他答過才講，沒答過的不講成沒有過敏
     if st.allergy.isEmpty && told.contains(.allergy) { out.append("過敏那一題他填過，現在一樣都沒有") }
     if st.avoid.isEmpty && told.contains(.avoid) { out.append("絕對不吃那一題他填過，現在一樣都沒有") }
@@ -1482,13 +1507,14 @@ func planText(_ t: Trip, _ withIds: Bool = false, _ fmtDate: ((Int) -> String)? 
                     let size: String = isBig(i) ? "主要景點" : "小地方"
                     let pulled: String = i.status == .pulled ? ",去過了" : ""
                     let shut: String = closedTag(t, i.id)
-                    items.append("[\(i.id)] \(i.n)(\(size),\(CAT[need: i.c]),\(areaOf(i))\(shut)\(pulled))")
+                    let at: String = i.clock.map { (c: String) -> String in "," + c } ?? ""
+                    items.append("[\(i.id)] \(i.n)(\(size),\(CAT[need: i.c]),\(areaOf(i))\(at)\(shut)\(pulled))")
                 } else {
-                    items.append(i.n + (needsBook(i) ? "（要先訂）" : ""))
+                    items.append(i.n + (i.clock.map { (c: String) -> String in " " + c } ?? "") + (needsBook(i) ? "（要先訂）" : ""))
                 }
             }
             var line: String = items.joined(separator: "、")
-            if line.isEmpty { line = sl.rest ? "留白" : "空的" }
+            if line.isEmpty { line = busyAt(t.busy, d, p) ? "沒空" : (sl.rest ? "留白" : "空的") }
             if withIds && sl.rest { line += "；留白" }
             if slotPast(now, d, p) { line += "；已經過了" }
             s += "  \(partName)：\(line)\n"

@@ -41,11 +41,11 @@ final class FormQCUITests: SceneUITestCase {
         // 2026-12-24 起開一趟拆三步，月曆在第一步；「開一趟」那個大標沒了，認第一步的圓點
         seeStartStep(1, timeout: 40)
         XCTAssertFalse(idQuery("days-5").firstMatch.exists, "去幾天那排按鈕應該拿掉了")
-        XCTAssertTrue(rangeText().contains("點出發那天"), rangeText())
+        XCTAssertTrue(rangeText().contains("點到的那天"), rangeText())
 
         tapDayEitherWay(dayISO(0))
         XCTAssertTrue(rangeText().contains("再點回來那天"), rangeText())
-        shot("點了出發日")
+        shot("點了到的那天")
 
         tapDayEitherWay(dayISO(7))
         let picked: String = rangeText()
@@ -53,14 +53,14 @@ final class FormQCUITests: SceneUITestCase {
         XCTAssertTrue(picked.contains("回來"), picked)
         shot("點了回來那天-共8天")
 
-        // 再點一下就從出發日重選；太近的回來那天不收，講原因
+        // 再點一下就從到的那天重選；同一天回來的不收，講原因
         tapDayEitherWay(dayISO(1))
         XCTAssertTrue(rangeText().contains("再點回來那天"), rangeText())
-        tapDayEitherWay(dayISO(2))
+        tapDayEitherWay(dayISO(1))
         let note: XCUIElement = requireVisible(idQuery("trip-range-note"), "沒選上的原因")
         XCTAssertLessThanOrEqual(
             note.frame.maxY, idQuery("cal-next").firstMatch.frame.minY, "原因要在月曆上面，放下面會被下一步蓋掉")
-        XCTAssertTrue(note.label.contains("最少去 3 天"), note.label)
+        XCTAssertTrue(note.label.contains("最少去 2 天"), note.label)
         XCTAssertTrue(rangeText().contains("再點回來那天"), "太近的不該選上：\(rangeText())")
         shot("回來那天太近")
 

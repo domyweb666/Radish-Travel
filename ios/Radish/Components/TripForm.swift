@@ -1,5 +1,5 @@
 // 一趟的基本資料，一頁填完：去哪、哪天去哪天回來、幾點到幾點走、幾個人、住哪、名稱、封面。
-// 出發和回來都在月曆上點（QC-0013 #104）：第一下出發日、第二下回來那天，存的還是出發日＋天數。
+// 到和回來都在月曆上點（QC-0013 #104）：第一下抵達當地那天、第二下回來那天，存的是到的那天＋天數。
 // 開一趟時填一次，排好之後在「行程設定」可以回來改。用講的改行程時 AI 也看得到這些。
 // 2026-12-15：開一趟（starting）只放必填的和兩題可以不選的，順序是月曆、幾點到、幾點走、住哪一帶、跟誰去、幾個人去、
 // 這趟有什麼不一樣；去哪、住宿名稱、取名字、封面只在行程設定放。「想怎麼玩」那一格搬到 StartTrip.swift。
@@ -8,12 +8,17 @@
 // 2026-12-24（介面重新規劃片 6）：表單分成幾段（TripFormPart）。開一趟一步放一段（StartTrip.swift），行程設定把全部接成一頁；
 // 開一趟不再問「這趟有什麼不一樣」，跟誰去搬到第三步；第一天幾點到、最後一天幾點走可以先幫忙選下午，旁邊會寫。
 // 2026-12-26：這趟有什麼不一樣每個城市都能選（請 AI 排、重排時照著）；開一趟的跟誰去改在 StartTrip.swift 的第三步。
+// 2026-12-29（客群模擬的卡點）：多了一早就到、五個人以上、中途換住的地方、自己開車、哪幾段沒空；
+// 跟誰去、特別想要的從 StartTrip.swift 搬來，開一趟第三步和這趟的設定用同一份。規則在 RadishCore 的 TripSetup.swift。
 // 對應 mobile/src/components/TripForm.tsx。
 import SwiftUI
 
 private let ARRIVE: [(Part, String)] = [(.am, "中午前"), (.pm, "下午"), (.eve, "晚上")]
 private let LEAVE: [(Part, String)] = [(.am, "上午"), (.pm, "下午"), (.eve, "晚上")]
-private let PEOPLE: [(Int, String)] = [(1, "我一個人"), (2, "兩個人"), (4, "三四個人")]
+private let ARRIVE_EARLY: String = "一早就到"
+private let PEOPLE: [(Int, String)] = [(1, "我一個人"), (2, "兩個人"), (3, "三個人"), (4, "四個人")]
+/// 膠囊只放到四個人，再多的按「更多」用加減的，從這個數字開始
+private let PEOPLE_MORE: Int = 5
 /// TS 是 Object.keys(HOTEL)，順序是 C、D、G、I，跟 BaseKey 宣告的順序一樣
 private let BASES: [BaseKey] = BaseKey.allCases
 private let COVER_H: CGFloat = T.Size.heroButton * 2  // domy-ignore: 封面照的高度，只有這裡用
@@ -32,7 +37,7 @@ struct TripFormValue: Equatable {
     var baseDone: Bool = false
     var stayName: String = ""
     var tweaks: [Tweak] = []
-    /// 想怎麼玩（可以不填）。只有開一趟有這一格
+    /// 這趟特別想要的（可以不填）
     var wish: String = ""
     /// 幾個人是開一趟先幫忙選的，旁邊要寫「先幫你選的」。自己點過人數就不是了
     var peopleGuess: Bool = false
@@ -44,10 +49,18 @@ struct TripFormValue: Equatable {
     var arriveGuess: Bool = false
     /// 最後一天幾點走是開一趟先幫忙選的（下午）
     var leaveGuess: Bool = false
-    /// 這趟跟誰去，可以選好幾個（RadishCore 的 TRIP_WHO）。只有開一趟會問，沒選是空的
+    /// 這趟跟誰去，可以選好幾個（RadishCore 的 TRIP_WHO）。沒選是空的
     var who: [TripWho] = []
     /// 選了帶小孩才問：小孩幾歲
     var kidAge: String = ""
+    /// 中途換住的地方，照先後排好。超過天數的先留著不顯示，存的時候才拿掉（cleanStays）
+    var stays: [TripStay] = []
+    /// 第一天一早就到，上午也排。只有 arrive 是 am 才會是 true
+    var early: Bool = false
+    /// 自己開車
+    var drive: Bool = false
+    /// 哪幾段沒空，照先後排好
+    var busy: [TripBusy] = []
 }
 
 /// 表單的幾段。開一趟一步放一段，行程設定全部接成一頁；只想開其中一段，就只給那一段
@@ -60,6 +73,14 @@ enum TripFormPart: Hashable, CaseIterable {
     case stay
     /// 幾個人
     case people
+    /// 跟誰去、小孩幾歲
+    case who
+    /// 這趟特別想要的那句
+    case wish
+    /// 自己開車
+    case drive
+    /// 哪幾段沒空
+    case busy
     /// 這趟有什麼不一樣，只有行程設定有
     case style
     /// 名字和封面，只有行程設定有
@@ -72,14 +93,18 @@ let TRIP_FORM_ALL: Set<TripFormPart> = Set<TripFormPart>(TripFormPart.allCases)
 /// 開一趟第二步放的幾段。這趟的設定是一列只開一段
 let TRIP_FORM_BASICS: Set<TripFormPart> = [.ends, .stay, .people]
 
-/// 幾點到、幾點走寫成一行，用的字跟表單上的膠囊一樣（例：下午到、上午走）
-func tripEndsLine(_ arrive: Part, _ leave: Part) -> String {
-    let come: String = ARRIVE.first { (option: (Part, String)) -> Bool in option.0 == arrive }?.1 ?? PART[need: arrive]
+/// 開一趟第三步放的幾段，都可以跳過
+let TRIP_FORM_EXTRAS: Set<TripFormPart> = [.who, .wish, .drive, .busy]
+
+/// 幾點到、幾點走寫成一行，用的字跟表單上的膠囊一樣（例：下午到、上午走）。early 是一早就到
+func tripEndsLine(_ arrive: Part, _ leave: Part, early: Bool = false) -> String {
     let go: String = LEAVE.first { (option: (Part, String)) -> Bool in option.0 == leave }?.1 ?? PART[need: leave]
+    if early && arrive == .am { return "\(ARRIVE_EARLY)、\(go)走" }
+    let come: String = ARRIVE.first { (option: (Part, String)) -> Bool in option.0 == arrive }?.1 ?? PART[need: arrive]
     return "\(come)到、\(go)走"
 }
 
-/// 幾個人，用的字跟表單上的膠囊一樣（例：三四個人）。表上沒有的照數字寫
+/// 幾個人，用的字跟表單上的膠囊一樣（例：三個人）。表上沒有的照數字寫
 func tripPeopleLine(_ n: Int) -> String {
     let found: (Int, String)? = PEOPLE.first { (option: (Int, String)) -> Bool in option.0 == n }
     return found?.1 ?? "\(n) 個人"
@@ -113,6 +138,27 @@ extension TripFormValue {
     var cleanTweaks: [Tweak]? {
         return tweaks.isEmpty ? nil : tweaks
     }
+
+    /// 存進這趟的「一早就到」：不是就是 nil
+    var cleanEarly: Bool? {
+        return early && arrive == .am ? true : nil
+    }
+
+    /// 存進這趟的「自己開車」：沒選是 nil
+    var cleanDrive: Bool? {
+        return drive ? true : nil
+    }
+
+    /// 存進這趟的換住的地方，照現在選的天數整理
+    var cleanStays: [TripStay]? {
+        return staysClean(stays, days: days ?? 0)
+    }
+
+    /// 存進這趟的沒空的時段，照現在選的天數和到離時間整理
+    var cleanBusy: [TripBusy]? {
+        guard let days, let arrive, let leave else { return nil }
+        return busyClean(busy, days: days, arrive: arrive, leave: leave, early: early)
+    }
 }
 
 func blankForm() -> TripFormValue {
@@ -132,8 +178,15 @@ func formOf(_ t: Trip) -> TripFormValue {
         baseDone: true,
         stayName: t.stayName ?? "",
         tweaks: t.tweaks ?? [],
+        wish: t.wish ?? "",
         staySpot: t.staySpot,
-        city: t.cityNow
+        city: t.cityNow,
+        who: t.who ?? [],
+        kidAge: t.kidAge ?? "",
+        stays: t.stays ?? [],
+        early: t.early == true && t.arrive == .am,
+        drive: t.drive == true,
+        busy: t.busy ?? []
     )
 }
 
@@ -141,7 +194,7 @@ func formOf(_ t: Trip) -> TripFormValue {
 func missingDates(_ v: TripFormValue) -> [String] {
     var out: [String] = []
     if v.city == nil { out.append("去哪") }
-    if (v.start ?? "").isEmpty { out.append("出發日") }
+    if (v.start ?? "").isEmpty { out.append("到的那天") }
     if (v.days ?? 0) == 0 { out.append("回來那天") }
     return out
 }
@@ -257,6 +310,8 @@ struct TripForm: View {
     @State private var stayGone: String?
     /// 改了住宿名稱，查到的位置跟著拿掉了：改成的那個名稱。跟現在的名稱一樣才講
     @State private var stayRenamed: String?
+    /// 按過「選時段」：哪幾段沒空攤開來
+    @State private var busyOpen: Bool = false
 
     init(
         value: Binding<TripFormValue>, minStart: String, fallbackBase: BaseKey, starting: Bool = false,
@@ -269,7 +324,7 @@ struct TripForm: View {
         self.parts = parts
     }
 
-    /// 月曆點了一下：照 RadishCore 的 pickRange 算出發日和天數
+    /// 月曆點了一下：照 RadishCore 的 pickRange 算到的那天和天數
     private func pick(_ iso: String) {
         let r: RangePick = pickRange(value.start, value.days, tapped: iso)
         rangeNote = r.note
@@ -294,6 +349,7 @@ struct TripForm: View {
         next.city = c
         next.stayName = ""
         next.staySpot = nil
+        next.stays = []
         value = next
     }
 
@@ -381,10 +437,23 @@ struct TripForm: View {
                 if !starting {
                     stayNameField
                 }
+                MoreStays(value: $value)
             }
             if parts.contains(.people) {
                 peopleField
                     .id(FormSpot.people)
+            }
+            if parts.contains(.who) {
+                whoField
+            }
+            if parts.contains(.wish) {
+                WishField(text: wishText, helper: wishHelper)
+            }
+            if parts.contains(.drive) {
+                driveField
+            }
+            if parts.contains(.busy) {
+                busyField
             }
             if parts.contains(.style) && !starting {
                 tweakField
@@ -417,9 +486,17 @@ struct TripForm: View {
                         Chip(city.name, selected: true)
                     }
                 }
-                DomyText("要去別的城市，開新的一趟。", .footnote, tone: .secondary)
+                sentenceText(otherCityNote, .footnote, tone: .secondary)
+                    .accessibilityIdentifier("form-other-city")
             }
         }
+    }
+
+    /// 這趟收得到多遠的地方（跟自己加一站、貼連結收的範圍同一個數字），再遠的要另開一趟
+    private var otherCityNote: String {
+        guard let city = value.city, city.isLocated else { return "城市開好就不能換。要去別的城市，再開一趟。" }
+        let far: Int = Int(cityReachKm(city))
+        return "城市開好就不能換。離\(city.name) \(far) 公里內的城市放同一趟就好，更遠的再開一趟。"
     }
 
     /// 沒有整理好資料的城市：沒有哪一帶可以選，只留「查它在哪」
@@ -434,7 +511,7 @@ struct TripForm: View {
         let waiting: Bool = rangeStep(start, value.days) == .end
         let reach: ClosedRange<String>? =
             waiting ? start.map { (s: String) -> ClosedRange<String> in rangeReach(s) } : nil
-        // 沒有小標：上面那一行自己會講下一下要點什麼（點出發那天、再點回來那天）
+        // 沒有小標：上面那一行自己會講下一下要點什麼（點到的那天、再點回來那天）
         return VStack(alignment: .leading, spacing: T.Space.s2) {
             // 日期黏成一段，大字換行時「（四）」不會自己掉到下一行。念的照原字
             DomyText(
@@ -442,6 +519,9 @@ struct TripForm: View {
             )
                 .accessibilityLabel(rangeLine(start, value.days))
                 .accessibilityIdentifier("trip-range")
+            // 一直都在：點了才收起來的話，月曆會跳一下
+            sentenceText(RANGE_LAND_NOTE, .footnote, tone: .secondary)
+                .accessibilityIdentifier("trip-range-land")
             // 只有剛剛那一下沒選上（太近、太遠）才講原因。放月曆上面：放下面會被「下一步」上緣的淡出蓋掉
             if let note = rangeNote {
                 DomyText(note, .footnote, tone: .destructive)
@@ -454,7 +534,7 @@ struct TripForm: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        // 外面清掉或換了日子（開好了、出發日過期被清掉、復原換趟）：剛剛那句原因不算了
+        // 外面清掉或換了日子（開好了、選的日子過期被清掉、復原換趟）：剛剛那句原因不算了
         .onChange(of: value.start) { (_: String?, _: String?) in rangeNote = nil }
         .onChange(of: value.days) { (_: Int?, _: Int?) in rangeNote = nil }
     }
@@ -466,16 +546,31 @@ struct TripForm: View {
             aside: value.arriveGuess && value.arrive != nil ? ENDS_GUESS_NOTE : nil, asideId: "arrive-guess"
         ) {
             ChipRow {
+                Chip(ARRIVE_EARLY, selected: value.arrive == .am && value.early) {
+                    pickArrive(.am, early: true)
+                }
+                .accessibilityIdentifier("arrive-early")
                 ForEach(ARRIVE.indices, id: \.self) { (index: Int) in
                     let option: (Part, String) = ARRIVE[index]
-                    Chip(option.1, selected: value.arrive == option.0) {
-                        value.arrive = option.0
-                        value.arriveGuess = false
+                    Chip(option.1, selected: value.arrive == option.0 && !value.early) {
+                        pickArrive(option.0, early: false)
                     }
                     .accessibilityIdentifier("arrive-\(option.0.rawValue)")
                 }
             }
+            if value.arrive == .am {
+                DomyText(value.early ? "第一天上午也會排。" : "第一天從下午開始排。", .footnote, tone: .secondary)
+                    .accessibilityIdentifier("arrive-note")
+            }
         }
+    }
+
+    private func pickArrive(_ part: Part, early: Bool) {
+        var next: TripFormValue = value
+        next.arrive = part
+        next.early = early
+        next.arriveGuess = false
+        value = next
     }
 
     private var leaveField: some View {
@@ -499,6 +594,7 @@ struct TripForm: View {
     /// 這趟的設定只開這一段時，半頁的標題就是「幾個人」，不再放一次小標
     private var peopleField: some View {
         let alone: Bool = !starting && parts == [.people]
+        let many: Bool = (value.people ?? 0) >= PEOPLE_MORE
         return FormField(
             alone ? nil : "幾個人去", strong: starting,
             aside: value.peopleGuess && value.people != nil ? "先幫你選的" : nil, asideId: "people-guess"
@@ -512,8 +608,146 @@ struct TripForm: View {
                     }
                     .accessibilityIdentifier("people-\(option.0)")
                 }
+                Chip("更多", selected: many) {
+                    if many { return }
+                    value.people = PEOPLE_MORE
+                    value.peopleGuess = false
+                }
+                .accessibilityIdentifier("people-more")
+            }
+            if many {
+                Stepper(value: manyPeople, in: PEOPLE_MORE...TRIP_PEOPLE_MAX) {
+                    DomyText("\(value.people ?? PEOPLE_MORE) 個人", .body, numeric: true)
+                }
+                .frame(minHeight: T.Size.touch)
+                .accessibilityIdentifier("people-count")
             }
         }
+    }
+
+    private var manyPeople: Binding<Int> {
+        return Binding<Int>(
+            get: { min(max(value.people ?? PEOPLE_MORE, PEOPLE_MORE), TRIP_PEOPLE_MAX) },
+            set: { (n: Int) in value.people = n }
+        )
+    }
+
+    /* ---------- 跟誰去、特別想要的、自己開車、哪幾段沒空 ---------- */
+
+    /// 跟誰去可以選好幾個，選了帶小孩多一格幾歲。只開這一段時半頁標題就是「跟誰去」，不再放小標
+    @ViewBuilder
+    private var whoField: some View {
+        let alone: Bool = !starting && parts == [.who]
+        FormField(alone ? nil : "跟誰去（可以選好幾個）", strong: starting) {
+            ChipRow {
+                ForEach(TRIP_WHOS, id: \.self) { (k: TripWho) in
+                    Chip(TRIP_WHO[need: k], selected: value.who.contains(k)) {
+                        toggleWho(k)
+                    }
+                    .accessibilityIdentifier("who-\(k.rawValue)")
+                }
+            }
+        }
+        if value.who.contains(TripWho.kids) {
+            DomyTextField("小孩幾歲", text: kidAgeText, placeholder: "例如：5 歲和 8 歲", showDone: true)
+                .accessibilityIdentifier("who-kid-age")
+        }
+    }
+
+    /// 點一顆：選了再點是取消。照畫面的順序放，選回原本那幾個就不算改過
+    private func toggleWho(_ k: TripWho) {
+        Haptic.select()
+        let was: [TripWho] = value.who
+        value.who = TRIP_WHOS.filter { (x: TripWho) -> Bool in
+            return x == k ? !was.contains(x) : was.contains(x)
+        }
+    }
+
+    private var kidAgeText: Binding<String> {
+        return Binding<String>(
+            get: { value.kidAge },
+            set: { (text: String) in value.kidAge = String(text.prefix(KID_AGE_MAX)) }
+        )
+    }
+
+    /// 上限 200 個字（TRIP_WISH_MAX）
+    private var wishText: Binding<String> {
+        return Binding<String>(
+            get: { value.wish },
+            set: { (text: String) in value.wish = String(text.prefix(TRIP_WISH_MAX)) }
+        )
+    }
+
+    private var wishHelper: String {
+        if value.wish.count >= TRIP_WISH_MAX { return "最多 \(TRIP_WISH_MAX) 個字，後面打的不會留。" }
+        return store.wholeOn ? "一起去的人不吃什麼也寫這裡，AI 會照著排。" : "沒接 AI，這句先存著。"
+    }
+
+    private var driveField: some View {
+        DomySection(footer: "站和站之間照開車估。") {
+            ToggleRow("這趟自己開車", isOn: $value.drive)
+                .accessibilityIdentifier("trip-drive")
+        }
+    }
+
+    /// 哪幾段沒空：先收著，按了才一天一列攤開。只開這一段、或已經選過的，直接攤開
+    @ViewBuilder
+    private var busyField: some View {
+        if let days = value.days, days > 0, let arrive = value.arrive, let leave = value.leave {
+            let alone: Bool = !starting && parts == [.busy]
+            let picked: [TripBusy]? = value.cleanBusy
+            FormField(alone ? nil : "哪幾段沒空（可以不選）", strong: starting) {
+                if alone || busyOpen || picked != nil {
+                    sentenceText("開會、有約的時段點起來，不會幫你排站。", .footnote, tone: .secondary)
+                    VStack(alignment: .leading, spacing: T.Space.s4) {
+                        ForEach(1...days, id: \.self) { (day: Int) in
+                            busyDay(day, endsOpenParts(days, arrive, leave, day, early: value.early))
+                        }
+                    }
+                    .padding(.top, T.Space.s1)
+                } else {
+                    DomyButton("選時段", variant: .secondary, size: .compact, label: "選哪幾段沒空") {
+                        busyOpen = true
+                    }
+                    .accessibilityIdentifier("busy-open")
+                }
+            }
+        }
+    }
+
+    /// 一天一列。整天在路上的那天不放
+    @ViewBuilder
+    private func busyDay(_ day: Int, _ open: [Part]) -> some View {
+        if !open.isEmpty {
+            let date: String = value.start.map { (s: String) -> String in " " + fmtDay(addDays(s, day - 1)) } ?? ""
+            VStack(alignment: .leading, spacing: T.Space.s2) {
+                DomyText("第 \(day) 天\(date)", .subheadline, weight: .semibold)
+                ChipRow {
+                    ForEach(open, id: \.self) { (part: Part) in
+                        Chip(PART[need: part], selected: busyAt(value.busy, day, part)) {
+                            toggleBusy(day, part)
+                        }
+                        .accessibilityLabel("第 \(day) 天\(PART[need: part])沒空")
+                        .accessibilityIdentifier("busy-\(day)-\(part.rawValue)")
+                    }
+                }
+            }
+        }
+    }
+
+    private func toggleBusy(_ day: Int, _ part: Part) {
+        Haptic.select()
+        // 全部取消也不要收回去，不然手指下面的東西會跳走
+        busyOpen = true
+        let one: TripBusy = TripBusy(day: day, part: part)
+        var next: TripFormValue = value
+        if busyAt(value.busy, day, part) {
+            next.busy = value.busy.filter { (x: TripBusy) -> Bool in x != one }
+        } else {
+            next.busy = value.busy + [one]
+        }
+        next.busy = next.cleanBusy ?? []
+        value = next
     }
 
     private var baseField: some View {
@@ -614,6 +848,75 @@ struct TripForm: View {
             }
             sentenceText("會顯示在「我」的我的旅行，這一趟旁邊。照片存在這支手機裡，不會上傳。", .footnote, tone: .secondary)
         }
+    }
+}
+
+/// 這趟特別想要的。多行，正在打的時候右上角有「收鍵盤」
+private struct WishField: View {
+    @Binding var text: String
+    let helper: String
+    private let label: String = "這趟特別想要的（可以不填）"
+    @FocusState private var focused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// 輔助大字級框裡只放得下兩行，長的會截成「…」，換短的
+    private var hint: String {
+        return typeSize.isAccessibilitySize ? "想去的、不吃的" : "想去的、有人不吃的、要注意的，想到什麼打什麼"
+    }
+
+    init(text: Binding<String>, helper: String) {
+        self._text = text
+        self.helper = helper
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.Space.s2) {
+            HStack(alignment: .center, spacing: T.Space.s2) {
+                DomyText(label, .headline)
+                    .fillLeading()
+                if focused {
+                    DomyButton("收鍵盤", variant: .plain, size: .compact) {
+                        focused = false
+                    }
+                    .padding(.vertical, -T.Space.s3)
+                    .padding(.trailing, -T.Space.s4)
+                    .accessibilityIdentifier("start-wish-done")
+                }
+            }
+            input
+            DomyText(helper, .footnote, tone: .secondary)
+                .accessibilityIdentifier("start-wish-note")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var input: some View {
+        let shape = RoundedRectangle(cornerRadius: T.Radius.md, style: .continuous)
+        let prompt: Text = Text(hint).foregroundStyle(C.textSecondary)
+        return TextField("", text: $text, prompt: prompt, axis: .vertical)
+            .lineLimit(3...5)  // domy-ignore: 線框這一格三行，多的在框裡捲
+            .font(T.TypeScale.body.font)
+            .foregroundStyle(C.textPrimary)
+            .tint(C.accent)
+            .focused($focused)
+            .padding(.horizontal, T.Space.s4)
+            .padding(.vertical, T.Space.s3)
+            .frame(minHeight: T.Size.field)
+            // 框的邊邊（字以外的留白）點了也要能打字
+            .background {
+                shape.fill(C.surface)
+                    .onTapGesture { focused = true }
+                    .accessibilityHidden(true)
+            }
+            // 沒在打字時用能按的框色（C.controlBorder）：fieldBorder 對白底只有 1.5:1，看不出這裡可以打字
+            .overlay(
+                shape.strokeBorder(
+                    focused ? C.accent : C.controlBorder,
+                    lineWidth: focused ? T.Size.hairline * 1.5 : T.Size.hairline)
+            )
+            .accessibilityLabel(label)
+            .accessibilityHint(helper)
+            .accessibilityIdentifier("start-wish")
     }
 }
 
