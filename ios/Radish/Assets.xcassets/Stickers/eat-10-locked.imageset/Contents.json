@@ -3,6 +3,16 @@
     {
       "filename": "eat-10-locked.png",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "eat-10-locked-dark.png",
+      "idiom": "universal"
     }
   ],
   "info": {

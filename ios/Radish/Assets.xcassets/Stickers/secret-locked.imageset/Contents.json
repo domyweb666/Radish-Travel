@@ -3,6 +3,16 @@
     {
       "filename": "secret-locked.png",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "secret-locked-dark.png",
+      "idiom": "universal"
     }
   ],
   "info": {

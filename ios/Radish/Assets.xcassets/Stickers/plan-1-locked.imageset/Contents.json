@@ -3,6 +3,16 @@
     {
       "filename": "plan-1-locked.png",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "plan-1-locked-dark.png",
+      "idiom": "universal"
     }
   ],
   "info": {

@@ -3,6 +3,16 @@
     {
       "filename": "pull-100-locked.png",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "pull-100-locked-dark.png",
+      "idiom": "universal"
     }
   ],
   "info": {

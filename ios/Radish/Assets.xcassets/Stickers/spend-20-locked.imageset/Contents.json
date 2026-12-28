@@ -3,6 +3,16 @@
     {
       "filename": "spend-20-locked.png",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "spend-20-locked-dark.png",
+      "idiom": "universal"
     }
   ],
   "info": {

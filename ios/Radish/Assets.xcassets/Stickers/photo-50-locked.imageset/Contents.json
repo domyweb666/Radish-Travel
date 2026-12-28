@@ -3,6 +3,16 @@
     {
       "filename": "photo-50-locked.png",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "photo-50-locked-dark.png",
+      "idiom": "universal"
     }
   ],
   "info": {

@@ -30,6 +30,11 @@ def st(t,got=True):
     return (''.join(g(1.2,2+j*.9,1,s.format(f'fill="#000" stroke="#000" stroke-width="{10+j*.8}" stroke-linejoin="round" opacity=".055"')) for j in range(4))
         +s.format('fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"')+s.format(f'fill="{bg}"')+g(-50*z,-50*z+dy,z,ic(k,c)))
 def secret(): return SH['circle'].format('fill="#EFEADD" stroke="#B9B1A0" stroke-width="2.4" stroke-dasharray="7 5"')+tx(0,19,'?',54,'#A79F8E',700)
+# 沒拿到的在深色模式用的顏色（米色底在黑底上比拿到的還亮）
+DARK={"#EFEADD":"#262521","#B9B1A0":"#6B665A","#8C8575":"#E2DACA","#ABA392":"#BDB5A4","#D3CBBA":"#7A7467","#C3BBAA":"#A39B8A","#D6CFBF":"#7A7467","#A79F8E":"#8C8575"}
+def night(b):
+    for a,z in DARK.items(): b=b.replace(a,z)
+    return b
 def sq(b): return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-66 -66 132 132">{b}</svg>'
 if len(sys.argv)>1:
     R=H.parent.parent/'ios/Radish/Assets.xcassets/Stickers'; R.mkdir(exist_ok=True)
@@ -39,7 +44,11 @@ if len(sys.argv)>1:
     n=0
     for name,b in out:
         d=R/(name+'.imageset'); d.mkdir(exist_ok=True); png(sq(b),660).save(d/(name+'.png'),optimize=True); n+=(d/(name+'.png')).stat().st_size
-        (d/'Contents.json').write_text(json.dumps({"images":[{"filename":name+'.png',"idiom":"universal"}],**info},indent=2))
+        im=[{"filename":name+'.png',"idiom":"universal"}]
+        if name.endswith('-locked'):
+            f=d/(name+'-dark.png'); png(sq(night(b)),660).save(f,optimize=True); n+=f.stat().st_size
+            im.append({"appearances":[{"appearance":"luminosity","value":"dark"}],"filename":f.name,"idiom":"universal"})
+        (d/'Contents.json').write_text(json.dumps({"images":im,**info},indent=2))
     print(len(out),n//1024,'KB')
 else:
     o=Image.new('RGB',(8*230,6*250),BG)
