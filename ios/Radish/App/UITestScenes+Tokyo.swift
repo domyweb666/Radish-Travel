@@ -4,6 +4,7 @@
 //   lock、route 就是 plan：第 2 天上午淺草寺、下午澀谷、晚上上野，故意來回跑，手機算得出改法
 //   trip        旅途中第 2 天的八天，照 TOKYO_EIGHT 那張表。第 1 天去過了，設了過敏，住的地方查到位置
 //   path        同 trip，今天第一站（築地）去過了
+//   trip-body   同 trip，自己坐輪椅、這趟有人懷孕，沒有過敏
 //   pool        同 trip，順路清單有三個地方
 //   done        回來三天了的五天，去過前三天；pool-done 多了順路清單
 //   trips       去過的一趟東京（代號 uitest）、收起來的一趟東京、放一邊的「跟媽媽的首爾」、現在這趟 plan
@@ -96,6 +97,7 @@
             switch name {
             case "plan", "lock", "route": return tokyoPlan()
             case "trip": return tokyoOnTrip()
+            case "trip-body": return tokyoBody()
             case "path": return tokyoPath()
             case "pool": return withTokyoPool(tokyoOnTrip())
             case "done": return tokyoDone()
@@ -209,6 +211,16 @@
             trip.stayName = "測試旅館"
             trip.staySpot = tokyoStay()
             d.trip = trip
+            return d
+        }
+
+        /// 坐輪椅是平常的我選的（連不爬階梯一起，Prefs.swift 也是這樣補），懷孕只記在這一趟。不設過敏，當地須知第一張就是輪椅那張
+        private static func tokyoBody() -> AppState {
+            var d: AppState = tokyoOnTrip()
+            d.settings.allergy = []
+            d.settings.body = [.stairs, .wheelchair]
+            d.trip?.tweaks = [.pregnant]
+            d.trip?.planTweaks = [.pregnant]
             return d
         }
 
