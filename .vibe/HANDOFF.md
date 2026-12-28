@@ -54,7 +54,8 @@
 - app 改名，往「旅行牌」走，不叫蘿蔔也不叫塔羅。**名字還沒選**。
 
 ### 等多米
-- **app 名字**：不叫蘿蔔也不叫塔羅。前兩批都被否決，別再提：旅行牌（普通）、五張／攤開／我的／口袋旅行牌、旅行攤牌、旅行牌好了、牌一趟、隨牌隨走、耍大牌旅行、愚者旅行、遠方旅行牌。2026-12-28 他說英文也可以。第三批他選了 Roamdeck，**但查到 RoamDeck 已經是別人的產品**（roamdeck.app，Android 遙控 Windows，有收費，Google Play 上架中），已建議改 Deckaway（商店寫「Deckaway 旅行牌」），等他回。Deckaway：台灣與美國 App Store、Google Play、網路搜尋都沒同名，deckaway.app 沒人註冊，deckaway.com 有人註冊但打不開；美國與台灣商標局沒直接查。其他沒選的：Wandeck、牌行程、抽到世界、旅行發牌員。不能用：Waydeck（已有旅行產品）、Tripdeck、Tripfold、Journeydeck、Daydeck、Cardinal、Dealt。以後推薦名字前，App Store、Google Play、網域三個都要先查。選定後先出兩三張圖示和牌背樣張，選好才動 app。
+- **app 名字定案（多米 2026-12-28）：Deckaway**，商店寫「Deckaway 旅行牌」。查過沒同名：台灣與美國 App Store、Google Play、台灣智慧局、美國商標局（2026-12-28）；deckaway.app 沒人註冊，deckaway.com 有人註冊但打不開。商標沒有申請，網域沒有買，都要先問他。Roamdeck 不能用（已是別人的收費 app）。
+- **圖示與牌背等他挑**：樣張 `.uiux/15-改名Deckaway-2026-12-28/樣張.png`，A 牌扇日出（推薦）、B 牌裡的風景、C 牌做的行李箱；SVG 在同資料夾 `svg/`，`draw.py` 重畫。B 轉灰階時牌跟底色太接近，選它要先調底色。挑好之後才動 app：換圖示（`AppIcon-1024.png`）、牌背（`TravelCard/TarotFaces.swift` 的 `TarotBack`，現在還是蘿蔔）、「今天試試看」那張蓋著的牌、app 顯示名稱與畫面上寫「蘿蔔旅行」的地方、商店名稱。bundle id 不改。
 - 地圖沒查到的站，現在留在 AI 給的位置、照樣估路程。建議「地圖上確定沒有」的改寫距離不明，代價是那些站從地圖上消失。
 - 走路比地鐵快、又超過走路上限的路段，時間寫太短（抽 1,500 段約 6%），跟上一條同一個公式，一起定。
 - 站列「AI 加的」紅色小標跟「這天休館」同色，建議換灰底或淡橘。
