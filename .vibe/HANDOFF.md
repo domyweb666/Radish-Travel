@@ -13,7 +13,16 @@
 - 第二輪 8 種新客群＋19 條驗收：`.uiux/18-客群模擬第二輪-2026-12-29/`（0-驗收、1～8）。**總表還沒寫**。
 - 第二批規格 `.claude/tmp/persona/修卡點-第二批規格.md`、`Q3-剩下.md`。進度：
   - Q1（不掉資料、重排、改天數）寫完。Q4（後端）寫完，132 條測試過，沒部署、沒提交。
-  - Q3 前半寫完。**Q2（過敏、身體、從哪裡出發、各國資料）、Q3a（站名、電話、相簿）、Q3b（步驟、念出來、新功能頁）的子代理在上一個對話還沒回報**。它們直接改同一個資料夾。
+  - Q3 前半寫完。Q3a（站名、電話、相簿）、Q3b（步驟、念出來、新功能頁）的子代理在上一個對話還沒回報，直接改同一個資料夾。
+  - **Q2 只寫好規則，畫面還沒接**，要開一個子代理接手（Q3b 也會碰 PrepScreen、TravelCardFlow，等它做完或只小塊改）：
+    1. app 啟動和還原備份時設 `HomeFrom.phone`（手機地區）、`HomeFrom.picked = s.home`。沒設一律當台灣。
+    2. `MeScreen` 加「從哪裡出發」一列：`HOME_CHOICES`、`HOME_OTHER`，在 act 裡同時改 `home` 和 `HomeFrom.picked`。
+    3. `AllergyCardView`：蛋奶從 `@AppStorage` 改讀寫 `settings.vegEggs`，吃素改用 `tripVeg`，加 `bodyCard` 兩張（輪椅、懷孕），外文用 `cardSpeech` 設語言。
+    4. `DriverView` 加 `driverWheelchair`。
+    5. `PrepThere`：出現條件改 `tripHasCards`，入境改 `localForms(trip)`，加 `stayTaxLine`；不是台灣出發的藏掉外交部連結和領事局那句。
+    6. `StopScreenParts.swift` 的 `StopTodayBlock` 的 `warned` 改用 `tripHasCards(trip, store.s.settings)`。
+    7. 觀光稅只查了印尼、馬來西亞、紐西蘭；其他國家的消防和觀光稅沒逐國查，留空。
+  - Q2 用腳本整檔寫回過幾個共用檔。我抽查了各包的關鍵函式都還在，編譯時再留意 `Chat`、`Server`、`Plan`、`PlanEdits`、`WholePlan`、`Models`、`StartTrip`、`StopScreenParts`。
 - **第二批全部還沒提交**，在工作區裡，也還沒編譯過。
 
 ## 下一步
