@@ -126,6 +126,22 @@ final class NightDayTests: XCTestCase {
         XCTAssertTrue(slotPast(morning, 2, .eve))
     }
 
+    func test過了半夜_回住的地方放最上面_四點前都是() throws {
+        let t: Trip = try trip()
+        func top(_ phase: Phase, _ hour: Int) -> Bool {
+            return homeOnTop(t, ChatClock(phase: phase, hour: hour, minute: 0))
+        }
+        for hour in 24...27 {
+            XCTAssertTrue(top(.trip(day: 1), hour), "第 1 天晚上也要，\(hour)")
+            XCTAssertTrue(top(.trip(day: 4), hour), "\(hour)")
+        }
+        XCTAssertFalse(top(.trip(day: 2), 23), "0 點前照原本的順序")
+        XCTAssertFalse(top(.trip(day: 2), 4), "4 點換天")
+        XCTAssertFalse(top(.trip(day: 5), 25), "最後一天已經退房")
+        XCTAssertFalse(top(.plan(daysToGo: 0), 1))
+        XCTAssertFalse(top(.done, 1))
+    }
+
     /* ---------- 講給 AI 聽的 ---------- */
 
     func test送後端的小時不超過二十三_還是前一天() throws {

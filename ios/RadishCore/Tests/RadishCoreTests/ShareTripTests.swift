@@ -545,6 +545,10 @@ final class ShareTripTests: XCTestCase {
             XCTAssertNil(try linkOf(it, in: t, stay: false), it.n)
             XCTAssertNotNil(try linkOf(it, in: t, stay: true), it.n)
         }
+        // 反過來，住處的地址多寫了幾樓
+        t.staySpot?.kr = "서울특별시 비밀로 14 3층"
+        floor.kr = "서울특별시 비밀로 14"
+        XCTAssertNil(try linkOf(floor, in: t, stay: false))
         var plain: Stop = shareStop("m9", "聖水的咖啡")
         plain.c = .cafe
         XCTAssertNotNil(try linkOf(plain, in: t, stay: false))

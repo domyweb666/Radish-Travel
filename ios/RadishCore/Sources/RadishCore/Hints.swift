@@ -161,13 +161,15 @@ let LANDING_DRIVE: String = "自己開車過去，路上多久按找路看。"
 let LANDING_HIRED: String = "包車過去的話，先跟司機約好在哪裡碰面。路上多久按找路看。"
 
 /// 第 1 天、還沒標去過任何一站，要不要講怎麼到住的地方。不管選幾點到都講。
-/// 晚上到的常常過了半夜才落地，那時還算第 1 天，照樣講（hour 是 24 到 27）。上午到的，到了晚上就收掉（沒有按去過了的，不會掛一整天）。
+/// 晚上到的常常過了半夜才落地，那時還算第 1 天，照樣講（hour 是 24 到 27）。上午到的，到了晚上就收掉，下午到的過了半夜收掉（沒有按去過了的，不會掛一整天）。
 /// 首爾用核對過的那兩筆：白天寫機場線到住處大概多久（照班表估），深夜先講機場巴士。其他城市不編
 func landingHint(
     _ t: Trip, _ base: Settings, _ today: Int, hour: Int, minute: Int = 0, _ c: SeoulChecked = SeoulChecked.shared
 ) -> LandingHint? {
     if today != 1 { return nil }
     if t.arrive == .am && hour >= NIGHT_FROM { return nil }
+    // 下午到的，過了半夜還沒按去過了，也早就在市區了：這時要講的是回住的地方
+    if t.arrive != .eve && hour >= 24 { return nil }
     if dayStops(t, 1).contains(where: { (x: Found) -> Bool in x.it.status == .pulled }) { return nil }
     if t.drive == true { return LandingHint(tops: [t.hired == true ? LANDING_HIRED : LANDING_DRIVE], lines: []) }
     let own: String = stayMissing(t) ? LANDING_OWN_NO_STAY : LANDING_OWN

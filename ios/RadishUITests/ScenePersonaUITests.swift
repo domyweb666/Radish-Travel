@@ -413,6 +413,7 @@ final class ScenePersonaUITests: SceneUITestCase {
         XCTAssertFalse(head.contains("第 2 天"), head)
         see("go-home")
         see("today-tomorrow")
+        waitAbove("go-home", "next-spend", "凌晨要先放回住的地方，再來才是下一站卡")
         pause()
         shot("今日-凌晨一點")
         bring("today-tomorrow")
@@ -423,5 +424,11 @@ final class ScenePersonaUITests: SceneUITestCase {
         openScene("trip")
         openTab("today")
         waitLabel("today-focus", "第 2 天", "早上要換到第 2 天")
+
+        // 沒填住處：最上面放那一列去填
+        openScene("try-solo", ["-uitest-hour", "1"])
+        openTab("today")
+        waitAbove("today-stay-fill", "next-spend", "凌晨沒填住處，那一列也要在下一站卡上面")
+        shot("今日-凌晨一點沒填住處")
     }
 }

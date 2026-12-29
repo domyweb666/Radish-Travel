@@ -315,7 +315,7 @@ struct TodayScreen: View {
         let last: Bool = day >= trip.days
         // 這趟的今天。用「假裝現在是第幾天」時 store.today 還是真的日期，所以從這趟第幾天算
         let dayISO: String = addDays(trip.start, day - 1)
-        // 過了半夜還是這一天，at.hour 是 24 到 27：下面照晚上那一套，不用另外判斷凌晨
+        // 過了半夜還是這一天，at.hour 是 24 到 27：下面照晚上那一套，只有回住的地方要移到最上面（late）
         let at: ChatClock = chatClock(Phase.trip(day: day), now)
         let clock: TripNow? = tripNow(at)
         // 下一站卡已經講了那一站要先訂，這裡不重複列
@@ -329,9 +329,15 @@ struct TodayScreen: View {
         let stopsNow: [Found] = dayStops(trip, day)
         let allDone: Bool = !stopsNow.isEmpty && stopsNow.allSatisfy { (x: Found) -> Bool in x.it.status == .pulled }
         let bigHome: Bool = !last && landing == nil && (allDone || at.hour >= 18)
+        // 過了半夜、天還沒亮，人還在外面：先講怎麼回住的地方，其他的都排在後面
+        let late: Bool = homeOnTop(trip, at)
         let ready: [ReadyItem] = arrivalReady(trip, store.s.checks, Phase.trip(day: day), hour: at.hour)
         // 旅途中卡片之間隔 12（規格 TodayTrip），不照外框的 24；跟標題下面那一行隔 16
         VStack(alignment: .leading, spacing: T.Space.s3) {
+            if late {
+                homeBlock(home, open: true, landing: landing != nil)
+                tonight(trip, day, at, landing: landing != nil)
+            }
             if !ready.isEmpty {
                 TodayReadyCard(items: ready)
             }
@@ -354,11 +360,13 @@ struct TodayScreen: View {
             }
             // 下一站卡、時段已過的站、之後那一列、記一筆和附近還有什麼
             TripNextStop(trip: trip, day: day, at: now)
-            // 今天的站都去完、或到了晚上：回住的地方攤開放在這裡。其他時候收成一列，在下面。上面那張有同樣兩顆就不重複
-            if bigHome {
-                homeBlock(home, open: true, landing: landing != nil)
+            if !late {
+                // 今天的站都去完、或到了晚上：回住的地方攤開放在這裡。其他時候收成一列，在下面。上面那張有同樣兩顆就不重複
+                if bigHome {
+                    homeBlock(home, open: true, landing: landing != nil)
+                }
+                tonight(trip, day, at, landing: landing != nil)
             }
-            tonight(trip, day, at, landing: landing != nil)
             // 片 11：「今天試試看」那一列（Components/TryCardRow.swift）。白天沒有「今晚」，就直接接在記一筆下面。只有旅途中有
             TryCardRow(trip: trip)
             // 今天的站排成一條小路（Components/TodayPath.swift）。今天沒有站可以畫時它自己不出現。有自己的標題，上面多留一點

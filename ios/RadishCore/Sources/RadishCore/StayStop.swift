@@ -175,10 +175,13 @@ func stopTellsStay(_ t: Trip, _ it: Stop) -> Bool {
     for a in stayIsAddress(kr) ? [name] : [name, kr] {
         if own.contains(where: { (b: String) -> Bool in staySame(a, b) }) { return true }
     }
-    // 地址後面多寫了幾樓也是同一棟。要有門牌才比
+    // 其中一邊後面多寫了幾樓也是同一棟。短的那邊要有門牌才比
+    func numbered(_ s: String) -> Bool {
+        return s.contains(where: { (ch: Character) -> Bool in ch.isNumber })
+    }
     return spots.contains { (s: StaySpot) -> Bool in
         let home: String = stayKey(s.kr)
-        return home.contains(where: { (ch: Character) -> Bool in ch.isNumber }) && kr.contains(home)
+        return (numbered(home) && kr.contains(home)) || (numbered(kr) && home.contains(kr))
     }
 }
 

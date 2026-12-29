@@ -24,6 +24,13 @@ func phaseNow(_ start: String, _ days: Int, _ today: String, _ debugDay: Int?, h
     return now
 }
 
+/// 今日頁要不要把「回住的地方」放到最上面：旅途中過了半夜到 4 點前（chatClock 的小時是 24 到 27）。
+/// 最後一天過了半夜已經退房，不放
+func homeOnTop(_ t: Trip, _ c: ChatClock) -> Bool {
+    guard case .trip(let day) = c.phase else { return false }
+    return c.hour >= 24 && day < t.days
+}
+
 /// 還有幾天。存的是抵達當地那天：晚上飛、隔天才到的，前一天寫「明天出發」會看成還沒要走，所以寫明天到。
 /// 0 是出發日的凌晨
 func daysLeftText(_ days: Int) -> String {

@@ -115,6 +115,11 @@ final class PersonaP3Tests: XCTestCase {
         let top: String = try XCTUnwrap(landingHint(t, defaultSettings(), 1, hour: LAST_NIGHT_UNTIL)?.tops.first)
         XCTAssertTrue(top.contains("N6002"), top)
         XCTAssertNil(landingHint(t, defaultSettings(), 1, hour: 26), "上午到的，到了半夜早就在市區了")
+        // 下午到、一站都沒按去過了：晚上還講，過了半夜換成回住的地方
+        var noon: Trip = t
+        noon.arrive = .pm
+        XCTAssertNotNil(landingHint(noon, defaultSettings(), 1, hour: 23))
+        XCTAssertNil(landingHint(noon, defaultSettings(), 1, hour: 24))
         // 晚上到、過了半夜才落地：還算第 1 天，照樣講
         var late: Trip = t
         late.arrive = .eve
