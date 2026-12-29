@@ -60,13 +60,13 @@ struct TripNextStop: View {
 
     /// 現在幾點，全 app 同一個時鐘
     private var clock: ChatClock? {
-        return store.phase.map { (p: Phase) -> ChatClock in chatClock(p, at ?? Date()) }
+        let moment: Date = at ?? Date()
+        return store.phase(at: moment).map { (p: Phase) -> ChatClock in chatClock(p, moment) }
     }
 
     /// 旅途中的現在。修法不放已經過了的時段，按下去移站時 moveItem 也照這個擋
     private var now: TripNow? {
-        guard let phase = store.phase else { return nil }
-        return tripNow(chatClock(phase, at ?? Date()))
+        return tripNow(clock)
     }
 
     /// 下一站在這天清單裡的位置。挑哪一站問 nextStopId（Now.swift），這張卡自己不挑
@@ -268,8 +268,8 @@ struct TripNextStop: View {
     /// 今天不開、算不出開到幾點、沒有核對資料都不畫
     @ViewBuilder
     private func openLine(_ it: Stop) -> some View {
-        if let fact = factOf(it.id), let phase = store.phase,
-            let line = todayOpenLine(fact, dayISO, chatClock(phase, at ?? Date()))
+        if let fact = factOf(it.id), let clock,
+            let line = todayOpenLine(fact, dayISO, clock)
         {
             sourceRow {
                 // 輔助大小時不限行數，不然最後入場那半句會被截掉（2026-12-23）
@@ -338,7 +338,7 @@ struct TripNextStop: View {
     private func bookText(_ it: Stop) -> String {
         let head: String = "要先訂，還沒標訂好"
         // 過了現場起賣的時間，那句要換
-        let minute: Int? = store.phase.map { (p: Phase) -> Int in clockAt(chatClock(p, at ?? Date())) }
+        let minute: Int? = clock.map { (c: ChatClock) -> Int in clockAt(c) }
         let last: [String] = dayOpen(it.id, dayISO)?.last ?? []
         guard let book = factOf(it.id)?.book,
             let say = bookOnlineSay(book, dayISO, dayISO, at: minute, last: last)

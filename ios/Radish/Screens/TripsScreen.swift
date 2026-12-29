@@ -180,10 +180,10 @@ struct TripsScreen: View {
     }
 
     private func when(_ t: Trip, _ debugDay: Int?) -> String {
-        let p: Phase = phaseOf(t.start, t.days, store.today, debugDay)
+        let p: Phase = store.phaseIn(t, debugDay)
         switch p {
         case .plan(let daysToGo):
-            return "還有 \(daysToGo) 天"
+            return daysToGo <= 0 ? daysLeftText(daysToGo) : "還有 \(daysToGo) 天"
         case .trip(let day):
             return "旅途中，第 \(day) 天"
         case .done:

@@ -264,10 +264,16 @@ final class PersonaR3Tests: XCTestCase {
         var t: Trip = blankTrip(draft())
         t.stayName = "舊旅館"
         t.stays = [TripStay(from: 3, name: "新旅館", spot: nil)]
-        XCTAssertEqual(homePlaceNow(t, 3, hour: 3)?.name, "舊旅館")
-        XCTAssertEqual(homePlaceNow(t, 3, hour: LAST_NIGHT_UNTIL)?.name, "新旅館")
-        XCTAssertEqual(homePlaceNow(t, 3, hour: 20)?.name, "新旅館")
-        XCTAssertEqual(homePlaceNow(t, 2, hour: 1)?.name, "舊旅館")
+        /// 今日頁和這趟頁的寫法：phaseNow 算第幾天，回那一天晚上住的
+        func home(_ today: String, _ hour: Int) -> String? {
+            guard case .trip(let day) = phaseNow(t.start, t.days, today, nil, hour: hour) else { return nil }
+            return homePlace(t, day, .end)?.name
+        }
+        // 4/20 出發，4/22 是第 3 天，那晚換到新旅館
+        XCTAssertEqual(home("2027-04-22", 3), "舊旅館")
+        XCTAssertEqual(home("2027-04-22", LAST_NIGHT_UNTIL), "新旅館")
+        XCTAssertEqual(home("2027-04-22", 20), "新旅館")
+        XCTAssertEqual(home("2027-04-21", 1), "舊旅館")
     }
 
     /* ---------- 1-6. 只有晚上開 ---------- */

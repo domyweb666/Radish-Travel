@@ -3,14 +3,15 @@
 // 這個檔是 SwiftUI 版才有的，mobile/ 沒有對應的 TS。
 import Foundation
 
-/// 按下送出那一刻：這趟在哪個階段、手機上幾點幾分
+/// 按下送出那一刻：這趟在哪個階段、幾點幾分。
+/// 旅途中過了半夜到 4 點前還算前一天，小時接著數：凌晨 1 點是 25（chatClock 換好的）
 struct ChatClock: Equatable, Sendable {
     var phase: Phase
     var hour: Int
     var minute: Int
 }
 
-/// 旅途中的現在。part 是現在所在的時段，它之前的時段算已經過了
+/// 旅途中的現在。part 是現在所在的時段，它之前的時段算已經過了。clock 是手機上看到的時間（凌晨 1 點是 01:05）
 struct TripNow: Equatable, Sendable {
     var day: Int
     var part: Part
@@ -34,10 +35,18 @@ func nowHour(_ date: Date = Date()) -> Int {
     return Calendar.current.component(.hour, from: date)
 }
 
-/// 用手機當地時間組一個 ChatClock。小時走 nowHour（UI 測試可以固定），分鐘照手機
+/// 手機的時鐘：今天的第幾分鐘，0 到 1439。開賣、訂票這種照真的日期看的用這個，不要用 clockAt（過了半夜會超過 1440）
+func nowMinute(_ date: Date = Date()) -> Int {
+    return nowHour(date) * 60 + Calendar.current.component(.minute, from: date)
+}
+
+/// 用手機當地時間組一個 ChatClock。小時走 nowHour（UI 測試可以固定），分鐘照手機。
+/// phase 要用 phaseNow 算的：旅途中 4 點前它還是前一天，這裡的小時就加 24，時段、開到幾點、末班都照前一天晚上算
 func chatClock(_ phase: Phase, _ date: Date = Date()) -> ChatClock {
-    let c: DateComponents = Calendar.current.dateComponents([.minute], from: date)
-    return ChatClock(phase: phase, hour: nowHour(date), minute: c.minute ?? 0)
+    let minutes: Int = nowMinute(date)
+    var hour: Int = minutes / 60
+    if case .trip = phase, hour < LAST_NIGHT_UNTIL { hour += 24 }
+    return ChatClock(phase: phase, hour: hour, minute: minutes % 60)
 }
 
 private func nowPad(_ n: Int) -> String {
@@ -48,7 +57,7 @@ private func nowPad(_ n: Int) -> String {
 func tripNow(_ c: ChatClock?) -> TripNow? {
     guard let c = c else { return nil }
     guard case .trip(let day) = c.phase else { return nil }
-    return TripNow(day: day, part: partAt(c.hour), clock: "\(nowPad(c.hour)):\(nowPad(c.minute))")
+    return TripNow(day: day, part: partAt(c.hour), clock: "\(nowPad(c.hour % 24)):\(nowPad(c.minute))")
 }
 
 private func partIndex(_ p: Part) -> Int {
@@ -130,7 +139,7 @@ func closesSoon(_ spans: [String], hour: Int, minute: Int, within: Int = 120) ->
     return at >= next - within
 }
 
-/// 今天的第幾分鐘
+/// 這趟的今天第幾分鐘。過了半夜還算同一天，會超過 1440
 func clockAt(_ c: ChatClock) -> Int {
     return c.hour * 60 + c.minute
 }
@@ -177,6 +186,7 @@ func nowLine(_ t: Trip, _ c: ChatClock?) -> String {
     guard let c = c else { return "" }
     switch c.phase {
     case .plan(let daysToGo):
+        if daysToGo <= 0 { return "現在是出發那天的凌晨，還沒出發。" }
         return "現在還沒出發，離出發還有 \(daysToGo) 天。"
     case .done:
         return "這趟已經回來了。"
@@ -184,6 +194,9 @@ func nowLine(_ t: Trip, _ c: ChatClock?) -> String {
         let n: TripNow? = tripNow(c)
         let clock: String = n?.clock ?? ""
         let part: String = PART[need: partAt(c.hour)]
+        if c.hour >= 24 {
+            return "現在是旅途中第 \(day) 天 \(tripDayLabel(t, day))的深夜，剛過半夜，時鐘是 \(clock)，還算第 \(day) 天\(part)。"
+        }
         return "現在是旅途中第 \(day) 天 \(tripDayLabel(t, day)) \(clock)，\(part)。"
     }
 }

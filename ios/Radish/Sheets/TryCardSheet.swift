@@ -109,7 +109,7 @@ struct TryCardSheet: View {
 
     private func page(_ trip: Trip) -> some View {
         let all: [TryCard] = tryCardsFor(trip)
-        let today: TryToday = tryTodayOf(store.s, trip, store.tripToday)
+        let today: TryToday = tryTodayOf(store.s, trip, store.tripNight)
         // 這個場合今天還有沒有別張可以換
         let other: Bool = card.map { (now: TryCard) -> Bool in
             tryPool(all, at, today).contains { (k: TryCard) -> Bool in k.id != now.id }
@@ -245,7 +245,7 @@ struct TryCardSheet: View {
     /// 今天的紀錄改一下再存，回 change 的結果。只記當天，不改行程，所以不留復原
     @discardableResult
     private func edit<R>(_ trip: Trip, _ change: (inout TryToday) -> R) -> R {
-        var x: TryToday = tryTodayOf(store.s, trip, store.tripToday)
+        var x: TryToday = tryTodayOf(store.s, trip, store.tripNight)
         let out: R = change(&x)
         let next: TryToday = x
         if store.s.tryToday != next {
@@ -275,7 +275,7 @@ struct TryCardSheet: View {
         if started { return }
         started = true
         let all: [TryCard] = tryCardsFor(trip)
-        let today: TryToday = tryTodayOf(store.s, trip, store.tripToday)
+        let today: TryToday = tryTodayOf(store.s, trip, store.tripNight)
         if let held = tryHeld(all, today) {
             at = held.at
             card = held

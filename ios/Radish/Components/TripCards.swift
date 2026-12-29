@@ -37,7 +37,7 @@ struct PlannedCard: View {
     }
 
     private var visible: Bool {
-        let phase: Phase = phaseOf(trip.start, trip.days, store.today, store.s.debugDay)
+        let phase: Phase = store.phaseIn(trip, store.s.debugDay)
         guard case .plan = phase else { return false }
         return PlannedSeen.fresh(trip)
     }

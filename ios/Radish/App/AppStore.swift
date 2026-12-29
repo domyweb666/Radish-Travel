@@ -62,8 +62,11 @@ final class AppStore {
     /// 開一趟填到一半的。切分頁、去平常的我再回來都還在；有了現在這趟（開好了、貼進來、切到別趟、復原拿回來）
     /// 或整包換掉就清，存檔裡選到一半的牌（AppState.startCards）同一個時候清。只放在記憶體（❓39）
     var startDraft: StartDraft = StartDraft()
-    /// 今天（裝置當地），YYYY-MM-DD。app 回到前景時會更新
+    /// 今天（裝置當地的真實日期），YYYY-MM-DD。app 回到前景、開著跨過午夜時會更新。
+    /// 開賣、到期、通知、貼紙看這個；旅途中是第幾天看 phase，過了半夜還算前一晚
     private(set) var today: String = todayISO()
+    /// 今日頁算的今天：4 點前還是前一天。畫面靠它知道 4 點到了要換天（tickToday 每分鐘看一次）
+    private(set) var nightToday: String = nightDay(todayISO(), hour: nowHour())
     /// 平常的我裡有沒有填 Claude API 金鑰。金鑰本身在鑰匙圈和 CLAUDE_KEY，這裡只是讓畫面知道要重畫
     private(set) var claudeKeySet: Bool = !CLAUDE_KEY.isEmpty
     /// 有沒有連電腦的 Claude CLI（開發測試用）。網址在鑰匙圈和 BRIDGE_URL
@@ -186,13 +189,36 @@ final class AppStore {
     }
 
     /// 這趟現在在哪個階段：出發前、旅途中、回來了。沒有行程就是 nil
+    /// 旅途中過了半夜到 4 點前還是前一天（TripFixes.swift 的 phaseNow）
     var phase: Phase? {
-        guard let trip = s.trip else { return nil }
-        return phaseOf(trip.start, trip.days, today, s.debugDay)
+        return phase(at: Date())
     }
 
-    /// 這趟的今天。「假裝現在是第幾天」時 today 還是真的日期，旅途中照第幾天算
+    /// 那一刻在哪個階段。自己拿著時間在畫的（今日每分鐘一次）用這個，第幾天和幾點才是同一刻的
+    func phase(at now: Date) -> Phase? {
+        guard let trip = s.trip else { return nil }
+        return phaseIn(trip, s.debugDay, at: now)
+    }
+
+    /// 不一定是現在這趟的，收起來的那幾趟也用這個問
+    func phaseIn(_ t: Trip, _ debugDay: Int?, at now: Date = Date()) -> Phase {
+        // 日期和幾點都拿 now 的；讀這兩個只是讓畫面在換天、4 點到的時候重畫
+        _ = today
+        _ = nightToday
+        return phaseNow(t.start, t.days, todayISO(now), debugDay, hour: nowHour(now))
+    }
+
+    /// 這趟的今天，真實日期：開賣、到期、還沒訂的都照這個。「假裝現在是第幾天」時照第幾天算。
+    /// 過了半夜它已經是新的一天，要跟今日頁同一天的用 tripNight
     var tripToday: String {
+        if let trip = s.trip, s.debugDay != nil, case .trip(let day)? = phase {
+            return addDays(trip.start, day - 1)
+        }
+        return today
+    }
+
+    /// 今日頁那一天的日期：旅途中照第幾天算，過了半夜到 4 點前還是前一天
+    var tripNight: String {
         if let trip = s.trip, case .trip(let day)? = phase {
             return addDays(trip.start, day - 1)
         }
@@ -592,7 +618,7 @@ final class AppStore {
         // AI 排整趟的那一趟，那句直接寫進提示詞了，不用再放回輸入框；還沒有站的是等著按「幫我排」的
         if t.planNotes != nil || allItems(t).isEmpty { return nil }
         guard let wish = t.wish, wishStatus(t, chat, false) == WishStatus.held else { return nil }
-        if phaseOf(t.start, t.days, today, debugDay) == Phase.done { return nil }
+        if phaseIn(t, debugDay) == Phase.done { return nil }
         return oneLine(wish)
     }
 
@@ -691,14 +717,25 @@ final class AppStore {
         save()
     }
 
-    /// app 回到前景時叫一次：跨過午夜之後「今天」要跟著變
+    /// app 回到前景時叫一次：跨過午夜之後「今天」要跟著變，過了凌晨 4 點今日頁要換天
     func refreshToday() {
         let now = todayISO()
         if now != today {
             today = now
         }
+        let night = nightDay(now, hour: nowHour())
+        if night != nightToday {
+            nightToday = night
+        }
         // 同一天裡也可能過了哪一站的開賣時間
         syncReminderList()
+    }
+
+    /// app 一直開著的時候每分鐘看一次（RadishApp.swift 的 DayWatch）。沒換天就什麼都不做
+    func tickToday() {
+        let now = todayISO()
+        if now == today && nightDay(now, hour: nowHour()) == nightToday { return }
+        refreshToday()
     }
 }
 

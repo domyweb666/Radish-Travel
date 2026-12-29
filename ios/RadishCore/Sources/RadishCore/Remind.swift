@@ -113,6 +113,12 @@ func remindSeconds(_ r: Reminder, _ zone: TimeZone = TimeZone.current) -> Double
     return r.at ?? zoneSeconds(r.on, r.minutes ?? REMIND_HOUR * 60, zone)
 }
 
+/// 今日頁把這一則排在哪一天：當地凌晨 4 點前的算前一晚，跟那時候的今日頁同一天。通知照樣在原本那一刻響
+func remindDay(_ r: Reminder) -> String {
+    guard r.at == nil, let minutes = r.minutes else { return r.on }
+    return nightDay(r.on, hour: minutes / 60)
+}
+
 /// 給人看的時間：「12/2（三）早上 8:45（台灣時間）」「12/2（三）早上 9 點」。離今天太遠的帶年份（fmtDayFar）
 func remindWhen(_ r: Reminder, _ today: String = todayISO()) -> String {
     guard let at = r.at else {

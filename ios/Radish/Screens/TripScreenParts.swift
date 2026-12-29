@@ -940,7 +940,7 @@ struct TripDayCard: View {
                     .accessibilityIdentifier("day-total-\(day)")
             }
             // 旅途中的今天：回住的地方，給司機看和找路。今日頁也有同一張
-            if day == today, let home = homePlaceNow(trip, day, hour: nowHour()) {
+            if day == today, let home = homePlace(trip, day, .end) {
                 GoHomeCard(place: home, open: false)
                     .padding(.top, T.Space.s3)
             }

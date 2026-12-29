@@ -175,19 +175,18 @@ final class HintsTests: XCTestCase {
         XCTAssertEqual(nightHint(t, st, 2, hour: 20)?.tops, [NIGHT_TEXT])
     }
 
-    func test末班_過了午夜還在_收班後才不見() throws {
+    func test末班_過了午夜還在_四點換天才不見() throws {
         let st: Settings = defaultSettings()
         let t: Trip = try itaewonTrip()
         let before: NightHint = try XCTUnwrap(nightHint(t, st, 2, hour: 23, minute: 38))
         XCTAssertEqual(before.tops.count, 1)
         let after: NightHint = try XCTUnwrap(nightHint(t, st, 2, hour: 23, minute: 39))
         XCTAssertEqual(after.tops, before.tops + [NIGHT_GONE])
-        // 過了午夜手機算第 3 天，講的還是第 2 天晚上那一句
-        for hour in 0...2 {
-            XCTAssertEqual(nightHint(t, st, 3, hour: hour, minute: 30), after, "\(hour) 點")
+        // 過了午夜還算第 2 天，小時接著數，講的還是同一句
+        for hour in 24...27 {
+            XCTAssertEqual(nightHint(t, st, 2, hour: hour, minute: 30), after, "\(hour) 點")
         }
-        XCTAssertNil(nightHint(t, st, 3, hour: 3))
-        XCTAssertNil(nightHint(t, st, 1, hour: 1), "第 1 天凌晨沒有前一晚")
+        XCTAssertNil(nightHint(t, st, 3, hour: LAST_NIGHT_UNTIL), "4 點換到第 3 天，白天不講末班")
     }
 
     func test晚上到講進市區_晚上走講去機場() throws {

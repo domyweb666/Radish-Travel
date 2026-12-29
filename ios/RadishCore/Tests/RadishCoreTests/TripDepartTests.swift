@@ -192,6 +192,54 @@ final class TripDepartTests: XCTestCase {
         XCTAssertEqual(departToday(night, 4, minute: 21 * 60)?.due, true)
     }
 
+    /// 手機日期 today 的 hour 點半，今日頁算第幾天、第幾分鐘，拿去問要不要講出發
+    private func seen(_ t: Trip, _ today: String, _ hour: Int) -> DepartToday? {
+        PINNED_HOUR = hour
+        defer { PINNED_HOUR = nil }
+        let phase: Phase = phaseNow(t.start, t.days, today, nil, hour: nowHour())
+        guard case .trip(let day) = phase else { return nil }
+        let c: ChatClock = chatClock(phase)
+        return departToday(t, day, minute: c.hour * 60 + 30)
+    }
+
+    /// 最後一天 12/8 過了半夜、凌晨兩點飛：21:30 前要出發，飛走以前都在，也不會跑到 12/9 白天
+    func test今日頁_最後一天過了半夜的班次_過了午夜還在() {
+        let t: Trip = blank(.eve, dep("2:00", "仁川機場"))
+        XCTAssertEqual(departToday(t, 5, minute: 20 * 60)?.title, "21:30 前要出發去仁川機場（估）")
+        XCTAssertEqual(departToday(t, 5, minute: 21 * 60 + 30)?.due, true)
+        XCTAssertNil(departToday(t, 4, minute: 25 * 60), "前一晚還不用講")
+        XCTAssertEqual(seen(t, "2026-12-08", 23)?.due, true)
+        XCTAssertEqual(seen(t, "2026-12-09", 0)?.due, true, "過了午夜不能消失")
+        XCTAssertEqual(seen(t, "2026-12-09", 1)?.title, "該出發去仁川機場了")
+        XCTAssertNil(seen(t, "2026-12-09", 2), "開走了")
+        XCTAssertNil(seen(t, "2026-12-09", LAST_NIGHT_UNTIL), "回來了")
+    }
+
+    /// 最後一天 12/8 早上飛：前一晚先講，過了午夜還算前一晚也要在，而且不能說成明天
+    func test今日頁_早班飛機_過了午夜還在_不寫明天() {
+        let t: Trip = blank(.am, dep("9:00", "仁川機場"))
+        XCTAssertEqual(seen(t, "2026-12-07", 23)?.title, "明天 4:30 前要出發去仁川機場（估）")
+        XCTAssertEqual(seen(t, "2026-12-08", 1)?.title, "4:30 前要出發去仁川機場（估）")
+        XCTAssertEqual(seen(t, "2026-12-08", 3)?.due, false)
+        XCTAssertEqual(seen(t, "2026-12-08", LAST_NIGHT_UNTIL)?.due, true, "4 點換天，接著講")
+        XCTAssertNil(seen(t, "2026-12-08", 9), "開走了")
+        // 半夜就要出發的，還算前一晚的時候就要變成該走了
+        let early: Trip = blank(.am, dep("6:30", "仁川機場"))
+        XCTAssertEqual(seen(early, "2026-12-07", 20)?.title, "半夜 2:00 前要出發去仁川機場（估）")
+        XCTAssertEqual(seen(early, "2026-12-08", 1)?.due, false)
+        XCTAssertEqual(seen(early, "2026-12-08", 2)?.due, true)
+        XCTAssertEqual(seen(early, "2026-12-08", LAST_NIGHT_UNTIL)?.due, true)
+    }
+
+    func test今日頁_只有一天的行程_半夜飛() {
+        var d: TripDraft = draft(.eve, dep("2:00", "仁川機場"))
+        d.days = 1
+        let t: Trip = blankTrip(d)
+        XCTAssertEqual(seen(t, "2026-12-04", 9)?.title, "21:30 前要出發去仁川機場（估）")
+        XCTAssertEqual(seen(t, "2026-12-05", 1)?.due, true)
+        XCTAssertNil(seen(t, "2026-12-05", 2), "開走了")
+    }
+
     /* ---------- 提醒 ---------- */
 
     private func reminders(_ t: Trip, _ today: String, _ zone: TimeZone, now: Date? = nil) -> [Reminder] {
@@ -218,6 +266,19 @@ final class TripDepartTests: XCTestCase {
         let at: (on: String, minutes: Int) = try XCTUnwrap(departRemindAt(blank(.am, dep("1:30", "仁川機場"))))
         XCTAssertEqual(at.on, "2026-12-07")
         XCTAssertEqual(at.minutes, 20 * 60)
+    }
+
+    /// 通知照真的日期響；今日頁把凌晨那一則放在前一晚
+    func test提醒_凌晨響的_今日頁算前一晚() throws {
+        let zone: TimeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Seoul"))
+        let r: Reminder = try XCTUnwrap(reminders(blank(.am, dep("6:30", "仁川機場")), "2026-12-01", zone).first)
+        XCTAssertEqual(r.on, "2026-12-08")
+        XCTAssertEqual(r.minutes, 60)
+        XCTAssertEqual(remindDay(r), "2026-12-07")
+        let day: Reminder = try XCTUnwrap(reminders(blank(.eve, dep("20:00", "仁川機場")), "2026-12-01", zone).first)
+        XCTAssertEqual(remindDay(day), "2026-12-08")
+        XCTAssertEqual(remindDay(Reminder(id: "a", on: "2026-12-08", at: nil, title: "", body: "")), "2026-12-08", "早上九點")
+        XCTAssertEqual(remindDay(Reminder(id: "b", on: "2026-12-08", at: 0, title: "", body: "", minutes: 60)), "2026-12-08")
     }
 
     /* ---------- 去機場那一行 ---------- */

@@ -76,6 +76,8 @@ final class BookAtTests: XCTestCase {
         // 排在晚上的 0:30 是隔天凌晨，晚上 8 點還沒過
         _ = setBookAt(&d, "own1", "0:30")
         XCTAssertEqual(try said(.trip(day: 2), 20), "訂好了 0:30")
+        XCTAssertEqual(try said(.trip(day: 2), 24, 30), "訂好了 0:30", "過了半夜還算第 2 天")
+        XCTAssertEqual(try said(.trip(day: 2), 25), "訂好了 0:30・時間過了")
         d.checks[bookKey("own1")] = false
         let t: Trip = try XCTUnwrap(d.trip)
         let it: Stop = try XCTUnwrap(t.slots.first?.items.first)

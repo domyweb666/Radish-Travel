@@ -7,20 +7,28 @@ import Foundation
 /// 凌晨幾點以前還算前一晚。過了照新的一天
 let LAST_NIGHT_UNTIL: Int = 4
 
-/// 過了半夜、天還沒亮：先講怎麼回昨晚住的那間，不先叫他退房、不跳去新的一天的第一站
-func stillLastNight(_ day: Int, hour: Int) -> Bool {
-    return day > 1 && hour < LAST_NIGHT_UNTIL
+/// 手機日期是 today、現在 hour 點，算哪一天：4 點前還是前一天
+func nightDay(_ today: String, hour: Int) -> String {
+    return hour < LAST_NIGHT_UNTIL ? addDays(today, -1) : today
 }
 
-/// 旅途中現在要回住的地方是哪一間：凌晨還算前一晚，換住處那天是昨晚那間；其他時候是今晚那間。
-/// 今日頁和這趟頁都用這個，兩邊才不會指到不同飯店
-func homePlaceNow(_ t: Trip, _ day: Int, hour: Int) -> ShareStay? {
-    return homePlace(t, day, stillLastNight(day, hour: hour) ? .start : .end)
+/// 這趟現在在哪個階段、第幾天。全 app 的「現在第幾天」都從這裡來，不要自己拿日期去叫 phaseOf。
+/// 旅途中 4 點前還算前一天：第 2 天凌晨是第 1 天晚上，走完隔天的凌晨還是最後一天晚上，出發日凌晨還沒出發。
+/// 還有幾天出發照真的日期數，所以出發日凌晨是 0 天。假裝第幾天（debugDay）時就是那一天，不往前推
+func phaseNow(_ start: String, _ days: Int, _ today: String, _ debugDay: Int?, hour: Int) -> Phase {
+    let real: Phase = phaseOf(start, days, today, debugDay)
+    if debugDay != nil { return real }
+    if case .plan = real { return real }
+    let now: Phase = phaseOf(start, days, nightDay(today, hour: hour), nil)
+    if case .plan = now { return Phase.plan(daysToGo: 0) }
+    return now
 }
 
-/// 還有幾天。存的是抵達當地那天：晚上飛、隔天才到的，前一天寫「明天出發」會看成還沒要走，所以寫明天到
+/// 還有幾天。存的是抵達當地那天：晚上飛、隔天才到的，前一天寫「明天出發」會看成還沒要走，所以寫明天到。
+/// 0 是出發日的凌晨
 func daysLeftText(_ days: Int) -> String {
-    return days <= 1 ? "明天到" : "還有 \(days) 天出發"
+    if days <= 0 { return "今天到" }
+    return days == 1 ? "明天到" : "還有 \(days) 天出發"
 }
 
 /* ---------- 中途換住的地方 ---------- */

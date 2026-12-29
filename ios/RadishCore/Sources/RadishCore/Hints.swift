@@ -57,8 +57,6 @@ private func withoutExits(_ text: String?) -> String? {
 
 /// 晚上幾點起講末班
 private let NIGHT_FROM: Int = 18
-/// 講到凌晨幾點：地鐵收班之後再留一下，那時候算前一天的晚上
-private let NIGHT_UNTIL: Int = 3
 /// 算出來的末班已經過了，接在後面的那一句
 let NIGHT_GONE: String = "這班應該已經開走了，點開看深夜怎麼回去。"
 /// 平常晚上的那一句
@@ -90,18 +88,14 @@ struct NightHint: Hashable, Sendable {
     var lines: [NightLine]
 }
 
-/// 旅途中第 today 天、現在 hour 點 minute 分，要不要講末班。18 點起，到凌晨 3 點前（算前一天的晚上）。
+/// 旅途中第 day 天、現在 hour 點 minute 分，要不要講末班。18 點起；過了半夜還算這一天，hour 是 24 到 27（chatClock）。
 /// 今晚有排站才講，寫最後一站回住處那段算出來的末班，跟一站頁同一句；算不出來才寫 NIGHT_TEXT。
 /// 晚上才到、晚上才走的那天多講機場線，放最前面，算出來的回住處末班不會蓋掉它
 func nightHint(
-    _ t: Trip, _ base: Settings, _ today: Int, hour: Int, minute: Int = 0, _ c: SeoulChecked = SeoulChecked.shared
+    _ t: Trip, _ base: Settings, _ day: Int, hour: Int, minute: Int = 0, _ c: SeoulChecked = SeoulChecked.shared
 ) -> NightHint? {
-    if !t.hasPack { return nil }  // 末班是首爾地鐵的
-    let late: Bool = hour < NIGHT_UNTIL
-    if !late && hour < NIGHT_FROM { return nil }
-    let day: Int = late ? today - 1 : today
-    if day < 1 { return nil }
-    let now: Int = (late ? hour + 24 : hour) * 60 + minute
+    if !t.hasPack || hour < NIGHT_FROM { return nil }  // 末班是首爾地鐵的
+    let now: Int = hour * 60 + minute
     let all: [NightLine] = c.night ?? []
     var lines: [NightLine] = all.filter { (x: NightLine) -> Bool in
         return !x.name.contains(NIGHT_AIR) && nightFitsHome(x, tripAt(t, day, .end))
@@ -167,13 +161,12 @@ let LANDING_DRIVE: String = "自己開車過去，路上多久按找路看。"
 let LANDING_HIRED: String = "包車過去的話，先跟司機約好在哪裡碰面。路上多久按找路看。"
 
 /// 第 1 天、還沒標去過任何一站，要不要講怎麼到住的地方。不管選幾點到都講。
-/// 晚上到的常常過了半夜才落地，那時手機算第 2 天，照樣講。上午到的，到了晚上就收掉（沒有按去過了的，不會掛一整天）。
+/// 晚上到的常常過了半夜才落地，那時還算第 1 天，照樣講（hour 是 24 到 27）。上午到的，到了晚上就收掉（沒有按去過了的，不會掛一整天）。
 /// 首爾用核對過的那兩筆：白天寫機場線到住處大概多久（照班表估），深夜先講機場巴士。其他城市不編
 func landingHint(
     _ t: Trip, _ base: Settings, _ today: Int, hour: Int, minute: Int = 0, _ c: SeoulChecked = SeoulChecked.shared
 ) -> LandingHint? {
-    let past: Bool = today == 2 && hour < NIGHT_UNTIL && t.arrive == .eve
-    if today != 1 && !past { return nil }
+    if today != 1 { return nil }
     if t.arrive == .am && hour >= NIGHT_FROM { return nil }
     if dayStops(t, 1).contains(where: { (x: Found) -> Bool in x.it.status == .pulled }) { return nil }
     if t.drive == true { return LandingHint(tops: [t.hired == true ? LANDING_HIRED : LANDING_DRIVE], lines: []) }
@@ -202,7 +195,7 @@ func departHint(
     _ t: Trip, _ base: Settings, _ today: Int, hour: Int, minute: Int = 0, _ c: SeoulChecked = SeoulChecked.shared
 ) -> NightHint? {
     if !t.hasPack || today != t.days || t.drive == true { return nil }
-    if hour < LAST_NIGHT_UNTIL || hour >= NIGHT_FROM { return nil }
+    if hour >= NIGHT_FROM { return nil }
     let now: Int = hour * 60 + minute
     if let d = t.depart {
         if let fly = departMinute(d, leave: t.leave), now >= fly { return nil }

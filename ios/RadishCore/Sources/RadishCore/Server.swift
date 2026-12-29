@@ -116,16 +116,17 @@ private func serverClosed(_ t: Trip, _ id: String) -> String {
     return serverCut(bare, SERVER_NAME_MAX)
 }
 
-/// 按下送出那一刻的「現在」
+/// 按下送出那一刻的「現在」。後端的小時只收 0 到 23，自己換成時段；過了半夜還算前一天的，送那一天的 23:59
 func serverNow(_ c: ChatClock?) -> [String: Any]? {
     guard let c = c else { return nil }
     switch c.phase {
     case .plan(let daysToGo):
         return ["phase": "plan", "days_to_go": max(0, min(5000, daysToGo))]
     case .trip(let day):
+        let late: Bool = c.hour >= 24
         return [
-            "phase": "trip", "day": max(1, min(TRIP_DAYS_MAX, day)), "hour": max(0, min(23, c.hour)),
-            "minute": max(0, min(59, c.minute)),
+            "phase": "trip", "day": max(1, min(TRIP_DAYS_MAX, day)), "hour": late ? 23 : max(0, c.hour),
+            "minute": late ? 59 : max(0, min(59, c.minute)),
         ]
     case .done:
         return ["phase": "done"]

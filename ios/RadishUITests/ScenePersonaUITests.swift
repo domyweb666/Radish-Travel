@@ -6,6 +6,8 @@ import XCTest
 ///   test03 回住的地方（這趟、今日、沒填住處）、排順序的上下箭頭
 ///   test04 平常的我：從哪裡出發
 ///   test05 深色大字：給店員看的坐輪椅、懷孕兩張，給司機看多的那一句。場景 trip-body（App/UITestScenes+Tokyo.swift）
+///   test06 最後一天幾點的飛機：這趟的設定填、改日期會提醒對一下、最後一天的今日和回程講幾點前出發、不填了
+///   test07 旅途中凌晨一點的今日：還是前一天晚上
 /// 別的檔已經走過的不在這裡重複：三步的基本欄位 → StartStepsUITests；排順序用拖的 → DaySheetUITests；貼進現有的一趟 → ScenePasteUITests。
 /// 找、捲、點在 SceneShared.swift
 final class ScenePersonaUITests: SceneUITestCase {
@@ -304,5 +306,122 @@ final class ScenePersonaUITests: SceneUITestCase {
         scrollDown()
         pause()
         shot("給司機看-坐輪椅-下半")
+    }
+
+    /* ---------- 6. 幾點的飛機 ---------- */
+
+    /// 半頁中間是時間滾輪，從中間拖會轉到它：貼著左邊拖，拖到那個東西整個看得到
+    @discardableResult
+    private func bringBeside(_ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let element: XCUIElement = see(id, file: file, line: line)
+        for _ in 0..<10 {
+            let box: CGRect = element.frame
+            let low: Bool = !placed(box) || box.maxY > bottomLimit(true)
+            if !low && box.minY >= 64 { break }
+            let from: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: low ? 0.7 : 0.4))
+            let to: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: low ? 0.4 : 0.7))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.2)
+            if placed(box) && element.frame == box { break }
+        }
+        return element
+    }
+
+    /// 在表單半頁按存起來，等半頁收掉
+    private func saveEnds(file: StaticString = #filePath, line: UInt = #line) {
+        bringBeside("settings-save", file: file, line: line).tap()
+        let gone: Bool = waitUntil(timeout: 10) { !self.isThere("settings-save") }
+        XCTAssertTrue(gone, "按了存起來，半頁沒有收掉", file: file, line: line)
+        pause(0.6)
+    }
+
+    /// 在這趟的設定：填 20:00 從仁川機場飛，存起來。起飛前 3 小時、路上 1 個半小時，15:30 前要出發
+    private func fillFlight(_ shotName: String? = nil) {
+        tapId("set-row-ends")
+        tapId("depart-open", inSheet: true)
+        see("depart-wheel")
+        let hour: XCUIElement = app.pickerWheels.element(boundBy: 0)
+        XCTAssertTrue(hour.waitForExistence(timeout: 8), "按了寫幾點的飛機，沒有時間滾輪")
+        hour.adjust(toPickerWheelValue: "20")
+        pause()
+        bringBeside("depart-incheon").tap()
+        waitChosen("depart-incheon")
+        bringBeside("depart-note")
+        waitLabel("depart-note", "15:30 前要出發", "沒有照 20:00 從仁川算幾點前要出發")
+        if let shotName {
+            pause()
+            shot(shotName)
+        }
+        saveEnds()
+        waitLabel("set-row-ends", "20:00 的飛機", "存了，那一列沒有寫幾點的飛機")
+    }
+
+    func test06最後一天幾點的飛機_填了再清掉() {
+        // 還沒出發：填好、改日期會提醒對一下飛機時間。十天後出發，五天（UITestScenes 的 seoulPlan）
+        openScene("seoul-plan")
+        openTripSettings()
+        fillFlight("設定-填好飛機時間")
+        shot("設定-那一列寫幾點的飛機")
+        tapId("set-row-dates")
+        tapDay(dayISO(11), inSheet: true)
+        tapDay(dayISO(15), inSheet: true)
+        bring("settings-depart-check", inSheet: true)
+        waitLabel("settings-depart-check", "20:00 的飛機", "改了日期，沒有提醒對一下飛機時間")
+        pause()
+        shot("設定-改日期提醒對飛機")
+
+        // 旅途中最後一天早上 9 點：今日和回程都講幾點前要出發
+        openScene("seoul-ready-last")
+        openTripSettings()
+        fillFlight()
+        openTab("today")
+        bring("today-leave-by")
+        waitLabel("today-leave-by", "15:30 前要出發去仁川機場", "最後一天的今日沒有講幾點前要出發")
+        XCTAssertTrue(byId("today-leave-by").label.contains("估"), "推出來的時間要寫是估的")
+        pause()
+        shot("今日-幾點前要出發")
+        tapId("today-open-back")
+        waitLabel("back-depart", "15:30 前要出發", "回程和退稅沒有講幾點前要出發")
+        pause()
+        shot("回程-幾點前要出發")
+
+        // 不填了：三個地方都收掉
+        openTab("trip")
+        if !isThere("set-row-ends") { openTripSettings() }
+        tapId("set-row-ends")
+        see("depart-wheel")
+        bringBeside("depart-clear").tap()
+        see("depart-open")
+        XCTAssertFalse(isThere("depart-wheel"), "按了不填了，滾輪還在")
+        saveEnds()
+        XCTAssertFalse(byId("set-row-ends").label.contains("飛機"), byId("set-row-ends").label)
+        shot("設定-不填了")
+        openTab("today")
+        if !isThere("today-focus") { goBack() }
+        see("today-focus")
+        XCTAssertFalse(isThere("today-leave-by"), "不填了，今日不該還講幾點前要出發")
+    }
+
+    /* ---------- 7. 過了半夜 ---------- */
+
+    /// 場景 trip 是昨天出發，手機日期算第 2 天。凌晨一點還是第 1 天晚上：回住的地方攤開，明天第一站是第 2 天的
+    func test07凌晨一點的今日還是前一天() {
+        openScene("trip", ["-uitest-hour", "1"])
+        openTab("today")
+        waitLabel("today-focus", "第 1 天", "凌晨一點要算前一天")
+        let head: String = byId("today-focus").label
+        XCTAssertTrue(head.contains("深夜 1:"), "要寫深夜幾點：\(head)")
+        XCTAssertFalse(head.contains("第 2 天"), head)
+        see("go-home")
+        see("today-tomorrow")
+        pause()
+        shot("今日-凌晨一點")
+        bring("today-tomorrow")
+        pause()
+        shot("今日-凌晨一點-下半")
+
+        // 同一趟早上 9 點就是第 2 天
+        openScene("trip")
+        openTab("today")
+        waitLabel("today-focus", "第 2 天", "早上要換到第 2 天")
     }
 }

@@ -14,10 +14,12 @@ final class SceneShareUITests: SceneUITestCase {
         let stay: XCUIElement = app.switches["share-stay"].firstMatch
         XCTAssertTrue(stay.waitForExistence(timeout: 10), "填了住宿，沒看到「放上住的地方」")
         XCTAssertEqual(stay.value as? String, "0", "住的地方要預設不放")
-        // 會放什麼、不放什麼要先講：訂好的站記的時間會放進去（2026-12-24）
+        // 會放什麼、不放什麼要先講：訂的時間會放（2026-12-24），站可以點開地圖（2026-12-29）
         XCTAssertTrue(
-            anyElements(containing: "你記的時間會放進去").firstMatch.waitForExistence(timeout: 5),
+            anyElements(containing: "訂的時間會放").firstMatch.waitForExistence(timeout: 5),
             "沒有講訂的時間會放進去")
+        XCTAssertTrue(
+            anyElements(containing: "住處和旁邊的站不放地圖連結").firstMatch.exists, "沒打開放上住的地方，要講住處不放連結")
         pause()
         shot("三種傳法")
 

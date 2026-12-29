@@ -618,7 +618,7 @@ struct StopBookCard: View {
             out.append(fullStop("\(words.time)：\(sale)"))
         }
         // 去的就是今天：過了現場起賣的時間，那句要換
-        let minute: Int? = store.phase.map { (p: Phase) -> Int in clockAt(chatClock(p)) }
+        let minute: Int? = store.phase == nil ? nil : nowMinute()  // 跟 tripToday 一樣看真的時鐘
         let online: String? = bookOnlineSay(
             b, visit, store.tripToday, at: minute, last: dayOpen(it.id, visit)?.last ?? [])
         if let online {
@@ -732,7 +732,7 @@ struct StopBookDetail: View {
     }
 
     private func section(_ b: BookInfo) -> some View {
-        let minute: Int? = store.phase.map { (p: Phase) -> Int in clockAt(chatClock(p)) }
+        let minute: Int? = store.phase == nil ? nil : nowMinute()  // 跟 tripToday 一樣看真的時鐘
         let online: String? = bookOnlineSay(
             b, visit, store.tripToday, at: minute, last: dayOpen(it.id, visit)?.last ?? [])
         // 網路賣到哪天、現場幾點賣那一列講過了，方法不再講一次

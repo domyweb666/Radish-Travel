@@ -140,6 +140,14 @@ private struct DayWatch: View {
                     nav.tripDay = now
                 }
             }
+            // app 一直開著過了凌晨 4 點：系統只在午夜通知，4 點自己看。對齊整分，今日頁那時也剛好重畫
+            .task {
+                while !Task.isCancelled {
+                    let second: Int = Calendar.current.component(.second, from: Date())
+                    try? await Task.sleep(for: .seconds(max(1, 60 - second)))
+                    store.tickToday()
+                }
+            }
             // app 一直開著跨過午夜
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { (_: Notification) in
                 store.refreshToday()

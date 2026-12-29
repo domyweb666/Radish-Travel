@@ -4,7 +4,8 @@
 // 今天要訂的、晚上看明天。最後一天：回程。回來之後：去過的。沒有這趟：一顆「開一趟」。現在幾點一律走 nowHour。
 // 規則都是現成的（Remind.swift、Now.swift、Book.swift），這裡只挑今天的出來排。
 // 2026-12-21（.uiux/09-出發前任務線）：前一天提入境卡、抵達那天列打了勾用得到的（Components/TodayReadyCard.swift）、最後一天講行李。規則在 JourneyPrep.swift。
-// 2026-12-23：旅途中 18 點到凌晨 3 點，明天第一站下面多一行末班，點開看全部。什麼時候出現在 RadishCore/Hints.swift 的 nightHint。
+// 2026-12-29：旅途中過了半夜到 4 點前，整頁都算前一晚（第幾天、日期、下一站、今晚、提醒），規則在 RadishCore/TripFixes.swift 的 phaseNow。
+// 2026-12-23：旅途中 18 點起，明天第一站下面多一行末班，點開看全部。什麼時候出現在 RadishCore/Hints.swift 的 nightHint。
 // 2026-12-24 介面重新規劃片 1：去行李箱那一頁的幾顆按鈕改成切到準備分頁（Nav.showPrep）。要看整張清單、提醒開關的進行李箱那一頁，
 // 講「接下來哪一件」的停在準備最上層（先辦這幾件在那裡）。回程須知從須知搬出去自己一頁（Push.back）。
 // 2026-12-24 介面重新規劃片 8（畫面規格的 TodayBefore、TodayTrip）：
@@ -29,8 +30,8 @@ struct TodayScreen: View {
 
     var body: some View {
         Screen("今日", actions: { TopActions() }) {
-            // 每分鐘重畫一次：時段（上午／下午／晚上）跟著現在走
-            TimelineView(.periodic(from: Date(), by: 60)) { ctx in
+            // 每分鐘整分重畫一次：時段（上午／下午／晚上）跟著現在走，4 點一到換成新的一天
+            TimelineView(.everyMinute) { ctx in
                 content(ctx.date)
             }
         }
@@ -44,7 +45,7 @@ struct TodayScreen: View {
     @ViewBuilder
     private func content(_ now: Date) -> some View {
         VStack(alignment: .leading, spacing: T.Space.s6) {
-            if let trip = store.s.trip, let phase = store.phase {
+            if let trip = store.s.trip, let phase = store.phase(at: now) {
                 switch phase {
                 case .plan(let daysToGo):
                     // 日期那一行在 planToday 裡，跟還有幾天出發寫在一起
@@ -84,20 +85,21 @@ struct TodayScreen: View {
 
     /// 大字換行時「還有 11 天出發」「早上 9:43」「1/6（三）」各自整段往下，不從中間斷。只給畫面用
     private func topGlued(_ text: String) -> String {
-        let heads: [String] = ["還有", "凌晨", "早上", "中午", "下午", "晚上"]
+        let heads: [String] = ["還有", "深夜", "凌晨", "早上", "中午", "下午", "晚上"]
         return heads.reduce(prepGlued(text)) { (line: String, head: String) -> String in
             return line.replacingOccurrences(of: nameGlued(head) + " ", with: nameGlued(head) + "\u{00A0}")
         }
     }
 
-    /// 例：晚上 8:05。小時走 nowHour（UI 測試可以固定），分鐘照手機
-    private func clockText(_ now: Date) -> String {
-        let c: DateComponents = Calendar.current.dateComponents([.minute], from: now)
-        let h: Int = nowHour(now)
-        let m: Int = c.minute ?? 0
+    /// 例：晚上 8:05。小時走 nowHour（UI 測試可以固定），分鐘照手機。
+    /// late 是旅途中過了半夜、前面寫的還是前一天的日期：寫「深夜 1:05」，寫凌晨會看成那天一早
+    private func clockText(_ now: Date, late: Bool = false) -> String {
+        let minutes: Int = nowMinute(now)
+        let h: Int = minutes / 60
+        let m: Int = minutes % 60
         let half: Int = h > 12 ? h - 12 : h
         let mm: String = m < 10 ? "0\(m)" : "\(m)"
-        return "\(clockPart(h)) \(half):\(mm)"
+        return "\(late ? "深夜" : clockPart(h)) \(half):\(mm)"
     }
 
     private func clockPart(_ h: Int) -> String {
@@ -115,7 +117,9 @@ struct TodayScreen: View {
         // 跟準備最上層「先辦這幾件」同一份、同一個順序
         let steps: [PrepStep] = prepStepsNow(store, trip)
         // 明天就到、入境卡還沒打勾（官網停用的那段時間是講填紙本）
-        let card: String? = cardDueLine(trip, store.s.checks, store.today)
+        // 出發日的凌晨（0 天）還沒到，跟前一晚講一樣的
+        let eve: String = daysToGo <= 0 ? addDays(trip.start, -1) : store.today
+        let card: String? = cardDueLine(trip, store.s.checks, eve)
         let left: String = daysLeftText(daysToGo)
         topLine("\(fmtDay(store.today))・\(left)", id: "today-focus")
         // 過了公告期限、要再查的最急（先辦這幾件不列這幾條），跟準備最上層同一張
@@ -308,35 +312,28 @@ struct TodayScreen: View {
 
     @ViewBuilder
     private func tripToday(_ trip: Trip, _ day: Int, _ now: Date) -> some View {
-        let hour: Int = nowHour(now)
         let last: Bool = day >= trip.days
         // 這趟的今天。用「假裝現在是第幾天」時 store.today 還是真的日期，所以從這趟第幾天算
         let dayISO: String = addDays(trip.start, day - 1)
+        // 過了半夜還是這一天，at.hour 是 24 到 27：下面照晚上那一套，不用另外判斷凌晨
+        let at: ChatClock = chatClock(Phase.trip(day: day), now)
+        let clock: TripNow? = tripNow(at)
         // 下一站卡已經講了那一站要先訂，這裡不重複列
-        let clock: TripNow? = tripNow(chatClock(Phase.trip(day: day), now))
         let nextId: String? = nextStopId(trip, clock)
         let todayBook: [Stop] = unbookedOf(trip, store.s.checks, today: dayISO).filter { (it: Stop) -> Bool in
             it.id != nextId && dayStops(trip, day).contains { (x: Found) -> Bool in x.it.id == it.id }
         }
-        topLine("第 \(day) 天・\(fmtDay(dayISO))\(clockText(now))", id: "today-focus")
-        let at: ChatClock = chatClock(Phase.trip(day: day), now)
+        topLine("第 \(day) 天・\(fmtDay(dayISO))\(clockText(now, late: at.hour >= 24))", id: "today-focus")
         let landing: LandingHint? = landingNow(trip, day, at)
-        // 過了半夜還算前一晚：換住處那天凌晨回的是舊的那一間
-        let home: ShareStay? = homePlaceNow(trip, day, hour: hour)
+        let home: ShareStay? = homePlace(trip, day, .end)
         let stopsNow: [Found] = dayStops(trip, day)
         let allDone: Bool = !stopsNow.isEmpty && stopsNow.allSatisfy { (x: Found) -> Bool in x.it.status == .pulled }
-        // 過了半夜、天還沒亮，人還在外面：先講怎麼回昨晚住的那間，退房和今天的第一站排在後面
-        let late: Bool = stillLastNight(day, hour: hour)
-        let bigHome: Bool = late || (!last && landing == nil && (allDone || hour >= 18 || hour < LAST_NIGHT_UNTIL))
-        let ready: [ReadyItem] = arrivalReady(trip, store.s.checks, Phase.trip(day: day), hour: hour)
+        let bigHome: Bool = !last && landing == nil && (allDone || at.hour >= 18)
+        let ready: [ReadyItem] = arrivalReady(trip, store.s.checks, Phase.trip(day: day), hour: at.hour)
         // 旅途中卡片之間隔 12（規格 TodayTrip），不照外框的 24；跟標題下面那一行隔 16
         VStack(alignment: .leading, spacing: T.Space.s3) {
             if !ready.isEmpty {
                 TodayReadyCard(items: ready)
-            }
-            if late {
-                homeBlock(home, open: true, landing: landing != nil)
-                tonight(trip, day, at, landing: landing != nil)
             }
             // 第 1 天第一站之前：先講怎麼從機場或車站到住的地方
             if let landing {
@@ -357,13 +354,11 @@ struct TodayScreen: View {
             }
             // 下一站卡、時段已過的站、之後那一列、記一筆和附近還有什麼
             TripNextStop(trip: trip, day: day, at: now)
-            if !late {
-                // 今天的站都去完、或到了晚上：回住的地方攤開放在這裡。其他時候收成一列，在下面。上面那張有同樣兩顆就不重複
-                if bigHome {
-                    homeBlock(home, open: true, landing: landing != nil)
-                }
-                tonight(trip, day, at, landing: landing != nil)
+            // 今天的站都去完、或到了晚上：回住的地方攤開放在這裡。其他時候收成一列，在下面。上面那張有同樣兩顆就不重複
+            if bigHome {
+                homeBlock(home, open: true, landing: landing != nil)
             }
+            tonight(trip, day, at, landing: landing != nil)
             // 片 11：「今天試試看」那一列（Components/TryCardRow.swift）。白天沒有「今晚」，就直接接在記一筆下面。只有旅途中有
             TryCardRow(trip: trip)
             // 今天的站排成一條小路（Components/TodayPath.swift）。今天沒有站可以畫時它自己不出現。有自己的標題，上面多留一點
@@ -615,8 +610,10 @@ struct TodayScreen: View {
     @ViewBuilder
     private func remindSection(_ now: Date) -> some View {
         // 跟手機真的會通知的同一份：收起來的趟不列
-        let list: [Reminder] = remindersOf(remindState(store.s), store.today).filter { (r: Reminder) -> Bool in
-            r.on == store.today
+        // 過了半夜還列前一晚那天的（remindDay），跟上面的第幾天同一天
+        let today: String = nightDay(todayISO(now), hour: nowHour(now))
+        let list: [Reminder] = remindersOf(remindState(store.s), today).filter { (r: Reminder) -> Bool in
+            remindDay(r) == today
         }
         // 提醒的開關沒開（行李箱那一頁的「到時候提醒我」）手機不會通知，不能寫成「提醒你」（整合補的）
         let on: Bool = store.s.remind
@@ -624,7 +621,7 @@ struct TodayScreen: View {
             VStack(alignment: .leading, spacing: T.Space.s3) {
                 DomySection("今天的提醒") {
                     ForEach(list, id: \.id) { (r: Reminder) in
-                        TextRow(r.title, note: remindWhen(r, store.today) + (on ? "提醒你" : ""))
+                        TextRow(r.title, note: remindWhen(r, today) + (on ? "提醒你" : ""))
                     }
                 }
                 .accessibilityIdentifier("today-reminders")

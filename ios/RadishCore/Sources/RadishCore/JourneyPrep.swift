@@ -219,7 +219,7 @@ private let POWER_BANK_ID: String = "c9"
 
 /// 抵達那天，打了勾用得到的。入境卡要填紙本的那段時間，以前打的勾不算（suitcaseOf 不放）。不是第 1 天、一個都沒勾是空的。人已經在市區了就收掉：
 /// 今天去過一站，或是上午就到、現在已經晚上（第一站排在晚上、或沒有按去過了的，不會掛一整天）。
-/// 上午到的下午還留著：班機中午前落地，過海關、買票進市區常常過了中午。hour 是現在幾點（nowHour）
+/// 上午到的下午還留著：班機中午前落地，過海關、買票進市區常常過了中午。hour 是 ChatClock 的小時，過了半夜是 24 到 27
 func arrivalReady(
     _ trip: Trip, _ checks: [String: Bool], _ phase: Phase?, hour: Int,
     _ c: SeoulChecked = SeoulChecked.shared, list: [CheckItem]? = nil

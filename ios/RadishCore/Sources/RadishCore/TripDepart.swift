@@ -200,7 +200,7 @@ struct DepartToday: Hashable, Sendable {
 }
 
 /// 旅途中第 day 天、那天第 minute 分（過了半夜會超過 1440），要不要講什麼時候出發。
-/// 最後一天整天都講；中午前就要出發的，前一晚六點起先講。沒填、已經開走了是 nil
+/// 最後一天整天都講；中午前就要出發的，前一晚六點起先講，過了半夜接著講。沒填、已經開走了是 nil
 func departToday(_ t: Trip, _ day: Int, minute: Int) -> DepartToday? {
     guard let d = t.depart, let by = departBy(d, leave: t.leave, pack: t.hasPack),
         let fly = departMinute(d, leave: t.leave), let text = departLine(t)
@@ -216,7 +216,8 @@ func departToday(_ t: Trip, _ day: Int, minute: Int) -> DepartToday? {
     } else if by < 0 {
         clock = "今晚 " + bookClock(by + 1440)
     } else {
-        clock = by < LAST_NIGHT_UNTIL * 60 ? departClock(by) : "明天 " + bookClock(by)
+        // 過了半夜，手機上已經是那一天，寫「明天」會看成再晚一天
+        clock = by < LAST_NIGHT_UNTIL * 60 || minute >= 1440 ? departClock(by) : "明天 " + bookClock(by)
     }
     return DepartToday(title: "\(clock) 前要出發去\(place)（估）", text: text, due: false)
 }

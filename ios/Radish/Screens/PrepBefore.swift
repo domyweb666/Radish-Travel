@@ -208,7 +208,8 @@ struct PrepBefore: View {
         switch store.phase {
         case .plan(let daysToGo)?:
             let date: String = fmtDayFar(trip.start, today: tripToday)
-            return "還有 \(daysToGo) 天出發・\(glued ? nameGlued(date) : date)"
+            let left: String = daysToGo <= 0 ? daysLeftText(daysToGo) : "還有 \(daysToGo) 天出發"
+            return "\(left)・\(glued ? nameGlued(date) : date)"
         case .trip(let day)?:
             return "旅途中第 \(day) 天"
         case .done?:

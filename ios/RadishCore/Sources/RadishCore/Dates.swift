@@ -145,7 +145,7 @@ enum Phase: Equatable, Sendable {
     case done
 }
 
-/// 這趟現在在哪個階段：還沒出發、旅途中第幾天、已經回來
+/// 照日期算這趟在哪個階段：還沒出發、旅途中第幾天、已經回來。不看幾點；問「現在」用 TripFixes.swift 的 phaseNow
 func phaseOf(_ start: String, _ days: Int, _ today: String, _ debugDay: Int?) -> Phase {
     if let dd = debugDay {
         return dd > days ? Phase.done : Phase.trip(day: max(1, dd))
