@@ -107,7 +107,7 @@ func nightHint(
         return !x.name.contains(NIGHT_AIR) && nightFitsHome(x, tripAt(t, day, .end))
     }
     let landing: Bool = day == 1 && t.arrive == .eve
-    let leaving: Bool = day == t.days && t.leave == .eve
+    let leaving: Bool = day == t.days && departAhead(t, minute: now)
     let out: Bool = dayStops(t, day).contains { (x: Found) -> Bool in x.s.part == .eve }
     if !landing && !leaving && !out { return nil }
 
@@ -115,11 +115,15 @@ func nightHint(
     var tops: [String] = []
     var gone: Int? = nil  // 最後寫的那一班幾點開
     if landing || leaving {
+        // 核對過的只有仁川機場的，從別的地方走就不講
+        let known: Bool = landing || departIncheon(t.depart)
         let air: [NightLine] = all.filter { (x: NightLine) -> Bool in
-            return x.name.contains(NIGHT_AIR) && x.name.contains(NIGHT_AIR_IN) == landing
+            return known && x.name.contains(NIGHT_AIR) && x.name.contains(NIGHT_AIR_IN) == landing
         }
         // 機場排成一站的，寫那一段算出來的，跟一站頁同一句
-        let own: DayLast? = lasts.first { (x: DayLast) -> Bool in landing ? x.fromAir : x.toAir }
+        let own: DayLast? = lasts.first { (x: DayLast) -> Bool in
+            return landing ? x.fromAir : known && x.toAir
+        }
         if let x = own {
             tops.append(x.text)
             gone = x.minute
@@ -154,6 +158,8 @@ private let LANDING_EARLY: Int = 5
 private let LANDING_BUS: String = "巴士"
 /// 仁川機場第一航廈的機場線車站
 private let LANDING_AIR: GeoPt = GeoPt(lat: 37.4475, lng: 126.4524)
+/// 金浦機場的地鐵站
+private let GIMPO_AIR: GeoPt = GeoPt(lat: 37.56217, lng: 126.80127)
 
 let LANDING_OWN: String = "這一段 app 沒有資料，出發前自己查好怎麼搭。"
 let LANDING_OWN_NO_STAY: String = "這一段 app 沒有資料，出發前自己查好怎麼搭。填了住的地方，這裡就能找路。"
@@ -190,30 +196,42 @@ func landingHint(
 }
 
 /// 最後一天怎麼去機場，天亮就先講，不等到晚上六點（之後 nightHint 接著講末班）。
-/// 只有首爾有核對過的；自己開車的、機場已經排成一站的不講。沒選住哪、班表還沒讀好就只放核對過的那幾條
+/// 只有首爾有核對過的；自己開車的、機場已經排成一站的不講。沒選住哪、班表還沒讀好就只放核對過的那幾條。
+/// 寫了從金浦走的只有算出來的那一行（lines 是空的）；從別的機場、車站走的，和已經開走了的不講
 func departHint(
     _ t: Trip, _ base: Settings, _ today: Int, hour: Int, minute: Int = 0, _ c: SeoulChecked = SeoulChecked.shared
 ) -> NightHint? {
     if !t.hasPack || today != t.days || t.drive == true { return nil }
     if hour < LAST_NIGHT_UNTIL || hour >= NIGHT_FROM { return nil }
+    let now: Int = hour * 60 + minute
+    if let d = t.depart {
+        if let fly = departMinute(d, leave: t.leave), now >= fly { return nil }
+        if departKind(d) == .gimpo {
+            guard let line = departRail(t, base, now, to: GIMPO_AIR, name: "金浦機場") else { return nil }
+            return NightHint(tops: [line + "。"], lines: [])
+        }
+        if !departIncheon(d) { return nil }
+    }
     if dayLasts(t, base, today).contains(where: { (x: DayLast) -> Bool in x.toAir }) { return nil }
     let air: [NightLine] = (c.night ?? []).filter { (x: NightLine) -> Bool in
         return x.name.contains(NIGHT_AIR) && !x.name.contains(NIGHT_AIR_IN)
     }
     guard let first = air.first else { return nil }
-    if let line = departRail(t, base, hour * 60 + minute) { return NightHint(tops: [line], lines: air) }
+    if let line = departRail(t, base, now, to: LANDING_AIR, name: "仁川機場第一航廈") {
+        return NightHint(tops: [line + "，可能少算 10 分鐘左右。"], lines: air)
+    }
     let mark: String = first.status == FactStatus.official ? "" : "（\(bookStatusWord(first.status))）"
     return NightHint(tops: ["\(first.name)：\(first.text)\(mark)。"], lines: air)
 }
 
-/// 住的地方到仁川機場第一航廈那一行，照班表估，現在出發的話
-private func departRail(_ t: Trip, _ base: Settings, _ minute: Int) -> String? {
+/// 住的地方到機場那一行，照班表估，現在出發的話。後面沒有句號
+private func departRail(_ t: Trip, _ base: Settings, _ minute: Int, to: GeoPt, name: String) -> String? {
     if t.base == nil && t.staySpot == nil { return nil }
     var st: Settings = tripSettings(base, t.tweaks)
     st.move = .transit
     let home: GeoPt = homePtAt(st, t, t.days, .start)
-    guard let r = leg(home, LANDING_AIR, st, minute: minute, day: legDay(t, t.days))?.sub else { return nil }
-    return "到仁川機場第一航廈搭\(subwayShort(r))，可能少算 10 分鐘左右。"
+    guard let r = leg(home, to, st, minute: minute, day: legDay(t, t.days))?.sub else { return nil }
+    return "到\(name)搭\(subwayShort(r))"
 }
 
 /// 機場線到住的地方那一行，照班表估。沒選住哪、班表還沒讀好、那個時間沒有車是 nil

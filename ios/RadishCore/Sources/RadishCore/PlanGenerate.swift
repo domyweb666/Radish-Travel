@@ -399,7 +399,7 @@ private func generateBody(
         let cardEve: Place? = cardAt[CardCell(day: day, part: .eve)]
         // 這天白天留了吃的，先算進去，別的時段才不會又排一站吃的
         eatToday = cardAm?.c == .eat || cardPm?.c == .eat ? 1 : 0
-        let parts: [Part] = tripParts(day, days: d.days, arrive: d.arrive, leave: d.leave, early: d.early == true)
+        let parts: [Part] = tripParts(day, days: d.days, arrive: d.arrive, leave: d.leaveNow, early: d.early == true)
         let edge: Bool = day == 1 || day == d.days
         let fi: Int = full.firstIndex(of: day) ?? -1
         let lightDay: Bool = !edge && (pace == .fast ? fi % 6 == 5 : fi % 3 == 2)
@@ -613,6 +613,6 @@ private func generateBody(
         start: d.start, days: d.days, arrive: d.arrive, leave: d.leave, people: d.people,
         slots: slots, flight: 0, spend: nil, rate: nil, wish: d.wish, kind: d.kind, staySpot: d.staySpot,
         unpicked: unpicked.isEmpty ? nil : unpicked, who: d.who, kidAge: d.kidAge,
-        stays: d.stays, early: d.early, drive: d.drive, busy: d.busy, hired: d.hired
+        stays: d.stays, early: d.early, drive: d.drive, busy: d.busy, hired: d.hired, depart: d.depart
     )
 }

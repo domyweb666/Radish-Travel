@@ -108,7 +108,7 @@ func tripStaysText(_ trip: Trip) -> String {
 /// 頭尾兩天上午、下午都排得了，就跟中間的天一樣可以排主要景點
 func wholeEdgeFull(_ t: Trip, _ day: Int) -> Bool {
     if day != 1 && day != t.days { return false }
-    let open: [Part] = endsOpenParts(t.days, t.arrive, t.leave, day, early: t.early == true)
+    let open: [Part] = endsOpenParts(t.days, t.arrive, t.leaveNow, day, early: t.early == true)
     return open.contains(.am) && open.contains(.pm) && !partBusy(t, day, .am) && !partBusy(t, day, .pm)
 }
 
@@ -128,6 +128,8 @@ func tripHabitText(_ trip: Trip, _ st: Settings, whole: Bool = false, now: TripN
     if !head.isEmpty { out.append("這趟：" + head.joined(separator: "、")) }
     let busy: String = tripBusyText(trip)
     if !busy.isEmpty { out.append("\(busy)他有事、沒空，不要排站") }
+    let depart: String = departHabit(trip)
+    if !depart.isEmpty { out.append(depart) }
     let stays: String = tripStaysText(trip)
     if !stays.isEmpty {
         var line: String = "住的地方中途會換："
@@ -143,7 +145,7 @@ func tripHabitText(_ trip: Trip, _ st: Settings, whole: Bool = false, now: TripN
         if wholeBigMax(st) == WHOLE_BIG_MAX_SLOW {
             out.append("他要輕鬆的步調：一天最多 \(WHOLE_BIG_MAX_SLOW) 個主要景點（s 是 L），其他都排小地方（S）")
         }
-        if wholeEdgeFull(trip, trip.days) { out.append("最後一天晚上才走，上午、下午都有空，可以排主要景點") }
+        if trip.depart == nil && wholeEdgeFull(trip, trip.days) { out.append("最後一天晚上才走，上午、下午都有空，可以排主要景點") }
         if trip.days > 1 && wholeEdgeFull(trip, 1) { out.append("第 1 天一早就到，上午、下午都有空，可以排主要景點") }
         return out.joined(separator: "；")
     }
@@ -164,7 +166,7 @@ func tripHabitText(_ trip: Trip, _ st: Settings, whole: Bool = false, now: TripN
 func wholeFrame(_ t: Trip) -> [Slot] {
     var out: [Slot] = []
     for day in stride(from: 1, through: t.days, by: 1) {
-        let open: [Part] = endsOpenParts(t.days, t.arrive, t.leave, day, early: t.early == true)
+        let open: [Part] = endsOpenParts(t.days, t.arrive, t.leaveNow, day, early: t.early == true)
         for part in PARTS {
             let had: Slot? = t.slots.first { (s: Slot) -> Bool in s.day == day && s.part == part }
             if let slot = had {
@@ -339,6 +341,8 @@ func wholePlanPrompt(
     }
     lines.append("- 每天哪幾段可以排（am 上午、pm 下午、eve 晚上）：")
     lines.append(contentsOf: wholeDayLines(t, frame, now))
+    let depart: String = departHabit(trip)
+    if !depart.isEmpty { lines.append("- \(depart)。") }
     if let area = wholeHomeArea(trip, st) {
         lines.append("- 住\(area)一帶。先想清楚這是城市的哪一帶，不要當成他住在市中心或大車站旁邊。每天從這裡出發、回到這裡：最後一站（通常是晚餐）優先挑這一帶或回來路上的，不要離開了又繞回遠的地方；住處附近值得去的也排進去。使用者指定要去的地方照排，遠的集中在同一天。這是大概的位置，回覆裡不要寫座標。")
     }

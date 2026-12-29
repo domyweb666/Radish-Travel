@@ -1223,7 +1223,7 @@ func draftOf(_ t: Trip) -> TripDraft {
         tweaks: t.tweaks, city: t.city, base: t.base, stayName: t.stayName, name: t.name, cover: t.cover,
         start: t.start, days: t.days, arrive: t.arrive, leave: t.leave, people: t.people, kind: t.kind,
         staySpot: t.staySpot, cityInfo: t.cityInfo, who: t.who, kidAge: t.kidAge, wish: t.wish,
-        stays: t.stays, early: t.early, drive: t.drive, busy: t.busy, hired: t.hired
+        stays: t.stays, early: t.early, drive: t.drive, busy: t.busy, hired: t.hired, depart: t.depart
     )
 }
 

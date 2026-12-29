@@ -367,12 +367,187 @@ final class ShareTripTests: XCTestCase {
 
     /* ---------- 網頁 ---------- */
 
+    /// 網頁裡每一個地圖連結的網址，照出現的順序。& 還是跳脫過的樣子
+    private func links(_ html: String) -> [String] {
+        return html.components(separatedBy: "<a href=\"https://").dropFirst().map { (s: String) -> String in
+            "https://" + String(s.prefix(while: { (ch: Character) -> Bool in ch != "\"" }))
+        }
+    }
+
+    /// 除了點了才連的地圖連結，檔案裡不能有任何網址
     func test離線打得開_不載外部的東西() {
-        let text: String = files(plan(shareTrip(), stay: true))
+        let p: SharePlan = plan(shareTrip(), stay: true)
+        let html: String = sharePlanHtml(p)
+        XCTAssertFalse(links(html).isEmpty)
+        var rest: String = html
+        for link in links(html) {
+            let ok: Bool = link.hasPrefix("https://map.naver.com/p/search/")
+                || link.hasPrefix("https://www.google.com/maps/search/?api=1&amp;query=")
+            XCTAssertTrue(ok, link)
+            rest = rest.replacingOccurrences(of: "<a href=\"" + link + "\" rel=\"noopener noreferrer\"", with: "<a")
+        }
+        let text: String = rest + bigPrintHtml(p).joined()
         for word in ["http://", "https://", "src=", "<script", "<link", "url(", "@import"] {
             XCTAssertFalse(text.contains(word), word)
         }
         XCTAssertTrue(text.contains("width=device-width"))
+    }
+
+    /* ---------- 地圖連結 ---------- */
+
+    private let naver: String = "https://map.naver.com/p/search/"
+    private let google: String = "https://www.google.com/maps/search/?api=1&query="
+
+    func test地圖連結_每一站一個_旁白念得出是哪一站() {
+        let p: SharePlan = plan(shareTrip())
+        XCTAssertEqual(
+            p.days.flatMap(stops).map { (s: ShareStop) -> String? in s.map },
+            [
+                google + "%E6%B2%92%E6%9C%89%E4%BD%8D%E7%BD%AE%E7%9A%84%E5%BA%97%20%E9%A6%96%E7%88%BE",
+                naver + "%EA%B2%BD%EB%B3%B5%EA%B6%81",
+                google + "37.570000%2C126.990000",
+                google + "37.560000%2C127.010000",
+            ])
+        let html: String = sharePlanHtml(p)
+        XCTAssertEqual(links(html).count, 4)
+        XCTAssertEqual(count(html, "rel=\"noopener noreferrer\""), 4)
+        XCTAssertTrue(html.contains("aria-label=\"在地圖上看：景福宮\">在地圖上看</a>"))
+        XCTAssertTrue(html.contains("要有網路"))
+    }
+
+    func test地圖連結_大字版和文字版不放() {
+        for stay in [false, true] {
+            let p: SharePlan = plan(shareTrip(), stay: stay)
+            let text: String = bigPrintHtml(p).joined() + sharePlanText(p)
+            for word in ["http", "在地圖上看", "naver", "google"] { XCTAssertFalse(text.contains(word), word) }
+        }
+    }
+
+    func test地圖連結_一站都沒有就不講要有網路() {
+        var t: Trip = shareTrip()
+        for i in t.slots.indices { t.slots[i].items = [] }
+        let html: String = sharePlanHtml(plan(t))
+        XCTAssertTrue(links(html).isEmpty)
+        XCTAssertFalse(html.contains("在地圖上看"))
+    }
+
+    func test地圖連結_編碼() throws {
+        let tokyo: CityInfo = CityInfo(key: "t", name: "東京", country: "日本", lat: 35.68, lng: 139.76, cc: "JP")
+        let name: String = "A&B \"茶\" '라떼' カフェ/?#%+=☕️"
+        let link: String = try XCTUnwrap(shareMapLink(shareStop("m", name), tokyo))
+        let word: String = String(link.dropFirst(google.count))
+        XCTAssertTrue(link.hasPrefix(google))
+        XCTAssertTrue(word.hasPrefix("A%26B%20%22%E8%8C%B6%22%20%27"), word)
+        for ch in ["&", "\"", "'", " ", "/", "?", "#", "+", "="] { XCTAssertFalse(word.contains(ch), ch) }
+        XCTAssertTrue(word.unicodeScalars.allSatisfy { (u: Unicode.Scalar) -> Bool in u.isASCII })
+        XCTAssertEqual(word.removingPercentEncoding, name + " 東京")
+        XCTAssertNotNil(URL(string: link))
+
+        // 韓文名裡的斜線不能變成下一層網址
+        var korean: Stop = shareStop("k", "店")
+        korean.kr = "카페 A/B"
+        XCTAssertEqual(shareMapLink(korean, SEOUL_CITY), naver + "%EC%B9%B4%ED%8E%98%20A%2FB")
+        // 不在韓國就不用 Naver；座標不對的當成沒有；名稱裡有城市就不重複；沒名字就沒有連結
+        XCTAssertTrue(shareMapLink(korean, tokyo)?.hasPrefix(google) == true)
+        XCTAssertEqual(
+            shareMapLink(shareStop("m", "X", lat: -33.8568, lng: -70.5), tokyo), google + "-33.856800%2C-70.500000")
+        XCTAssertEqual(shareMapLink(shareStop("m", "X", lat: 0, lng: 0), tokyo), google + "X%20%E6%9D%B1%E4%BA%AC")
+        XCTAssertEqual(shareMapLink(shareStop("m", "X", lat: Double.nan, lng: 1), tokyo), google + "X%20%E6%9D%B1%E4%BA%AC")
+        XCTAssertEqual(shareMapLink(shareStop("m", "東京"), tokyo), google + "%E6%9D%B1%E4%BA%AC")
+        XCTAssertNil(shareMapLink(shareStop("m", " "), tokyo))
+
+        // 放進網頁再跳脫一次：網址的 & 和站名的引號都不能把屬性切斷
+        var t: Trip = shareTrip()
+        t.slots[1].items[0].n = name
+        let html: String = sharePlanHtml(plan(t))
+        XCTAssertTrue(html.contains("?api=1&amp;query=A%26B%20%22"))
+        XCTAssertFalse(html.contains("?api=1&query="))
+        XCTAssertTrue(html.contains("aria-label=\"在地圖上看：A&amp;B &quot;茶&quot; &#39;"))
+    }
+
+    /// 第 2 天下午放這一站，回它的連結
+    private func linkOf(_ it: Stop, in base: Trip, stay: Bool) throws -> String? {
+        var t: Trip = base
+        t.slots[4].rest = false
+        t.slots[4].items = [it]
+        let list: [ShareStop] = stops(plan(t, stay: stay).days[1])
+        XCTAssertEqual(list.count, 4)
+        let made: ShareStop = try XCTUnwrap(list.dropFirst(2).first)
+        return made.map
+    }
+
+    func test地圖連結_住處排成一站_關著沒有連結() throws {
+        let hotel: Stop = shareStop("m9", "秘密旅館", lat: 37.5501, lng: 126.9402)
+        // 沒有座標，連結會用名稱找的也一樣
+        for it in [hotel, shareStop("m9", "秘密旅館"), shareStop("m9", "某某 Hotel")] {
+            XCTAssertNil(try linkOf(it, in: shareTrip(), stay: false), it.n)
+            XCTAssertNotNil(try linkOf(it, in: shareTrip(), stay: true), it.n)
+        }
+        var t: Trip = shareTrip()
+        t.slots[4].rest = false
+        t.slots[4].items = [hotel]
+        let html: String = sharePlanHtml(plan(t))
+        XCTAssertEqual(links(html).count, 4, "只少住處那一個")
+        for word in ["37.5501", "126.9402", "%E7%A7%98%E5%AF%86"] { XCTAssertFalse(html.contains(word), word) }
+    }
+
+    /// 中途換住的每一間都要藏，不只當天那一間
+    func test地圖連結_中途換住的每一間_關著沒有連結() throws {
+        var t: Trip = shareTrip()
+        t.stays = [
+            TripStay(
+                from: 2, name: "後來那家",
+                spot: StaySpot(name: "後來那家", kr: "서울특별시 다른로 7", lat: 37.5301, lng: 127.0502, link: nil))
+        ]
+        let list: [Stop] = [
+            shareStop("m9", "後來那家"),
+            shareStop("m9", "看不出來的名字", lat: 37.5301, lng: 127.0502),
+            shareStop("m9", "看不出來的名字", lat: 37.5501, lng: 126.9402),
+        ]
+        for it in list {
+            XCTAssertNil(try linkOf(it, in: t, stay: false), it.n)
+            XCTAssertNotNil(try linkOf(it, in: t, stay: true), it.n)
+        }
+    }
+
+    /// 樓下的餐廳名字照寫，但連結等於講了住哪
+    func test地圖連結_離住處很近的站_關著沒有連結() throws {
+        var near: Stop = shareStop("m9", "樓下的湯飯", lat: 37.5505, lng: 126.9402)
+        near.c = .eat
+        XCTAssertFalse(stopIsStay(shareTrip(), near))
+        XCTAssertNil(try linkOf(near, in: shareTrip(), stay: false))
+        XCTAssertNotNil(try linkOf(near, in: shareTrip(), stay: true))
+        // 資料包的地點也一樣
+        var t: Trip = shareTrip()
+        t.staySpot = StaySpot(name: "秘密旅館", kr: "", lat: 37.5796, lng: 126.977, link: nil)
+        XCTAssertNil(stops(plan(t).days[1])[0].map, "景福宮就在住處旁邊")
+        XCTAssertNotNil(stops(plan(t, stay: true).days[1])[0].map)
+        // 差大約五百公尺就照放
+        var far: Stop = near
+        far.lat = 37.5546
+        XCTAssertNotNil(try linkOf(far, in: shareTrip(), stay: false))
+    }
+
+    /// 沒有座標，但名字或地址看得出住哪
+    func test地圖連結_名字或地址有住處_關著沒有連結() throws {
+        var t: Trip = shareTrip()
+        t.stayName = "某某 House"
+        t.staySpot?.name = "某某 House"
+        var inside: Stop = shareStop("m9", "某某 House 咖啡")
+        inside.c = .cafe
+        var floor: Stop = shareStop("m9", "樓上的酒吧")
+        floor.c = .night
+        floor.kr = "서울특별시 비밀로 14 2층"
+        var other: Stop = shareStop("m9", "別家旅館的自助餐廳")
+        other.c = .eat
+        for it in [inside, floor, other] {
+            XCTAssertFalse(stopIsStay(t, it), it.n)
+            XCTAssertNil(try linkOf(it, in: t, stay: false), it.n)
+            XCTAssertNotNil(try linkOf(it, in: t, stay: true), it.n)
+        }
+        var plain: Stop = shareStop("m9", "聖水的咖啡")
+        plain.c = .cafe
+        XCTAssertNotNil(try linkOf(plain, in: t, stay: false))
     }
 
     func test使用者打的字不會變成網頁的程式() {

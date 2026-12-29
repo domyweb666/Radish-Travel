@@ -67,6 +67,8 @@ struct Reminder: Hashable, Sendable {
     var at: Double?
     var title: String
     var body: String
+    /// 手機當地幾點，從 0 點起第幾分鐘。沒寫是早上九點。有 at 的不看這個
+    var minutes: Int? = nil
 }
 
 /// 這一天早上九點，給系統排通知用。寫明是西元：不寫的話，系統會拿手機設的行事曆（佛曆、民國曆）去解讀年份。
@@ -85,7 +87,14 @@ func reminderTime(_ on: String) -> DateComponents? {
 
 /// 一則提醒的時間，給系統排通知用。開賣的那種寫明韓國時區，手機在哪裡都是同一刻
 func reminderTime(_ r: Reminder) -> DateComponents? {
-    guard let at = r.at else { return reminderTime(r.on) }
+    guard let at = r.at else {
+        var when: DateComponents? = reminderTime(r.on)
+        if let minutes = r.minutes {
+            when?.hour = minutes / 60
+            when?.minute = minutes % 60
+        }
+        return when
+    }
     let korea: (on: String, minutes: Int) = koreaLocal(at)
     guard let day: DateComponents = reminderTime(korea.on) else { return nil }
     guard let zone = TimeZone(identifier: "Asia/Seoul") else { return nil }
@@ -99,17 +108,26 @@ func reminderTime(_ r: Reminder) -> DateComponents? {
     return when
 }
 
-/// 排先後、算過了沒用的那一刻。早上九點那種是手機當地的九點
+/// 排先後、算過了沒用的那一刻。沒有 at 的是手機當地的時間
 func remindSeconds(_ r: Reminder, _ zone: TimeZone = TimeZone.current) -> Double {
-    return r.at ?? zoneSeconds(r.on, REMIND_HOUR * 60, zone)
+    return r.at ?? zoneSeconds(r.on, r.minutes ?? REMIND_HOUR * 60, zone)
 }
 
 /// 給人看的時間：「12/2（三）早上 8:45（台灣時間）」「12/2（三）早上 9 點」。離今天太遠的帶年份（fmtDayFar）
 func remindWhen(_ r: Reminder, _ today: String = todayISO()) -> String {
-    guard let at = r.at else { return "\(fmtDayFar(r.on, today: today))早上 9 點" }
+    guard let at = r.at else {
+        let date: String = fmtDayFar(r.on, today: today)
+        guard let minutes = r.minutes else { return "\(date)早上 9 點" }
+        return "\(date)\(remindClock(minutes))（當地時間）"
+    }
     let tw: (on: String, minutes: Int) = taiwanLocal(at)
-    let half: Int = tw.minutes >= 13 * 60 ? tw.minutes - 12 * 60 : tw.minutes
-    return "\(fmtDayFar(tw.on, today: today))\(remindPart(tw.minutes)) \(bookClock(half))（台灣時間）"
+    return "\(fmtDayFar(tw.on, today: today))\(remindClock(tw.minutes))（台灣時間）"
+}
+
+/// 「早上 8:45」「下午 2:30」
+private func remindClock(_ minutes: Int) -> String {
+    let half: Int = minutes >= 13 * 60 ? minutes - 12 * 60 : minutes
+    return "\(remindPart(minutes)) \(bookClock(half))"
 }
 
 private func remindPart(_ minutes: Int) -> String {
@@ -142,6 +160,9 @@ func remindersOf(
         if checkItems {
             list += checkReminders(pair.trip, pair.checks, "\(n)", today, now, zone, c)
         }
+        if let go = departReminder(pair.trip, "\(n)"), remindSeconds(go, zone) > bookNow(today, now) {
+            list.append(go)
+        }
         n += 1
     }
     return firstReminders(list, zone)
@@ -156,6 +177,19 @@ private func firstReminders(_ list: [Reminder], _ zone: TimeZone) -> [Reminder] 
     }
     let kept: [Reminder] = order.map { (i: Int) -> Reminder in list[i] }
     return Array(kept.prefix(REMIND_MAX))
+}
+
+/// 最後一天去搭飛機或車：估的出發時間前一小時一則，手機當地的時間。沒填幾點的沒有
+private func departReminder(_ trip: Trip, _ key: String) -> Reminder? {
+    guard let d = trip.depart, let at = departRemindAt(trip), let line = departLine(trip) else { return nil }
+    return Reminder(
+        id: "\(key)-depart",
+        on: at.on,
+        at: nil,
+        title: "\(tripTitle(trip))・再一小時左右要出發去\(departPlace(d))",
+        body: line,
+        minutes: at.minutes
+    )
 }
 
 /// 一趟的提醒。知道什麼時候開賣的一站一則，其他還沒訂的併成一則；最晚要決定的那天再一則

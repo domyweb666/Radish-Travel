@@ -288,6 +288,8 @@ private func replanDraft(_ t: Trip, _ day: Int) -> (draft: TripDraft, at: Int) {
     d.stays = nil
     d.busy = nil
     if day != 1 { d.early = nil }
+    // 飛機只跟最後一天有關
+    if day != t.days { d.depart = nil }
     // 慶祝的那一餐只在行程正中間那天（跟 generate 同一個算法）
     let treatDay: Int = Int((Double(t.days) / 2).rounded(.up))
     if treatDay != day {

@@ -39,6 +39,7 @@ func endsOpenParts(_ days: Int, _ arrive: Part, _ leave: Part, _ day: Int, early
 
 /// 改到離時間，不整趟重排：只看第一天、最後一天。
 /// 新變成在路上的時段關掉，原本排在那裡的站整站放到下次再來，回傳那幾站的名字（照行程順序）；
+/// 填了飛機時間的（t.depart，呼叫端先換好）照幾點前要出發關，不是照 leave。
 /// 新多出來的時段打開、先空著。其他天、其他時段的站一站都不動。t.arrive、t.leave、t.early 一起改成新的。
 /// 不動的兩種：now 有給（旅途中）時已經過了的時段；有拔起來的站的時段（去過的紀錄不能洗掉，人那時候明明在那裡）
 @discardableResult
@@ -53,7 +54,7 @@ func reslotEnds(
         let s: Slot = t.slots[si]
         if s.day != 1 && s.day != t.days { continue }
         if slotPast(now, s.day, s.part) { continue }
-        let open: Bool = endsOpenParts(t.days, arrive, leave, s.day, early: early).contains(s.part)
+        let open: Bool = endsOpenParts(t.days, arrive, t.leaveNow, s.day, early: early).contains(s.part)
         let wasOpen: Bool = s.off != true
         if open == wasOpen { continue }
         if open {
@@ -436,6 +437,7 @@ func resizeDays(
 ) -> [String]? {
     if days < max(1, daysFloor(t, now)) { return nil }
     let was: Int = t.days
+    let end: Part = leaveBy(leave, t.depart, pack: t.hasPack)
     var out: [String] = []
     if days < was {
         for s in t.slots where s.day > days {
@@ -453,14 +455,14 @@ func resizeDays(
     t.days = days
     if days > was {
         // 原本的最後一天變成中間的天：走的時候在路上的時段打開
-        let open: [Part] = endsOpenParts(days, arrive, leave, was, early: early)
+        let open: [Part] = endsOpenParts(days, arrive, end, was, early: early)
         for si in t.slots.indices where t.slots[si].day == was && t.slots[si].off == true {
             if !open.contains(t.slots[si].part) || slotPast(now, was, t.slots[si].part) { continue }
             t.slots[si].off = nil
             t.slots[si].clearRest()
         }
         for day in stride(from: was + 1, through: days, by: 1) {
-            let parts: [Part] = endsOpenParts(days, arrive, leave, day, early: early)
+            let parts: [Part] = endsOpenParts(days, arrive, end, day, early: early)
             for part in PARTS {
                 t.slots.append(
                     Slot(day: day, part: part, off: parts.contains(part) ? nil : true, rest: false, items: []))

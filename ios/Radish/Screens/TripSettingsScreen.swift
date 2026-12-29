@@ -51,7 +51,10 @@ struct TripSettingsScreen: View {
                 sheets.open(.settings(part: .dates))
             }
             .accessibilityIdentifier("set-row-dates")
-            SettingsRow("幾點到、幾點走", value: tripEndsLine(trip.arrive, trip.leave, early: trip.early == true)) {
+            SettingsRow(
+                "幾點到、幾點走",
+                value: tripEndsLine(trip.arrive, trip.leave, early: trip.early == true, depart: trip.depart)
+            ) {
                 sheets.open(.settings(part: .ends))
             }
             .accessibilityIdentifier("set-row-ends")

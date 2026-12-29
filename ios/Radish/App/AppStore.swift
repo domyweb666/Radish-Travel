@@ -339,7 +339,7 @@ final class AppStore {
         let list: [Reminder] = s.remind ? remindersOf(remindState(s), today, now: Date()) : []
         let parts: [String] = list.map { (item: Reminder) -> String in
             let at: Double = item.at ?? 0
-            return "\(item.id)|\(item.on)|\(at)|\(item.title)|\(item.body)"
+            return "\(item.id)|\(item.on)|\(at)|\(item.minutes ?? -1)|\(item.title)|\(item.body)"
         }
         let key: String = parts.joined(separator: "/")
         if key == reminderKey { return }

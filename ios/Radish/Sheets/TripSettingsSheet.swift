@@ -99,7 +99,7 @@ struct TripSettingsSheet: View {
     /// 改了第一天幾點到、最後一天幾點走：只動頭尾兩天
     private func endsChanged(_ form: TripFormValue, _ trip: Trip) -> Bool {
         return form.arrive != trip.arrive || form.leave != trip.leave
-            || (form.cleanEarly == true) != (trip.early == true)
+            || (form.cleanEarly == true) != (trip.early == true) || form.cleanDepart != trip.depart
     }
 
     private func staysChanged(_ form: TripFormValue, _ trip: Trip) -> Bool {
@@ -182,6 +182,7 @@ struct TripSettingsSheet: View {
         if !daysChanged(form, trip) && !endsChanged(form, trip) { return [] }
         guard let arrive = form.arrive, let leave = form.leave else { return [] }
         var copy: Trip = trip
+        copy.depart = form.cleanDepart
         var seeds: [Seed] = []
         if let days = form.days, daysChanged(form, trip) {
             return resizeDays(
@@ -217,6 +218,9 @@ struct TripSettingsSheet: View {
             let before: Trip = trip
             let early: Bool = form.cleanEarly == true
             let ends: Bool = arrive != trip.arrive || leave != trip.leave || early != (trip.early == true)
+                || form.cleanDepart != trip.depart
+            // 頭尾兩天哪幾段在路上照新的飛機時間算，要比 resizeDays、reslotEnds 先換
+            trip.depart = form.cleanDepart
             trip.tweaks = form.cleanTweaks
             trip.start = start
             trip.people = people
@@ -291,6 +295,7 @@ struct TripSettingsSheet: View {
         next.drive = form.cleanDrive
         next.hired = form.cleanHired
         next.busy = form.cleanBusy
+        next.depart = form.cleanDepart
         // 重排不該弄丟的（機票、花費紀錄、匯率、問了 AI 幾句）replanTrip 會帶著
         var made: Trip = replanTrip(
             trip, next, store.s.settings, visited: visitedOf(store.s.baskets), checks: store.s.checks)
@@ -491,6 +496,10 @@ struct TripSettingsSheet: View {
             } else if endsChanged(form, trip) {
                 Banner(endsText(moved))
                     .accessibilityIdentifier("settings-ends")
+            }
+            if let line = departCheckLine(trip, start: form.start, days: form.days, depart: form.cleanDepart) {
+                Banner(line)
+                    .accessibilityIdentifier("settings-depart-check")
             }
             let kept: [String] = busyKept(form, trip)
             if !kept.isEmpty {

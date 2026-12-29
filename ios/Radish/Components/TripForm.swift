@@ -63,6 +63,8 @@ struct TripFormValue: Equatable {
     var busy: [TripBusy] = []
     /// 包車有司機。跟 drive 只會有一個是 true，存進這趟時兩個都記（cleanDrive）
     var hired: Bool = false
+    /// 最後一天幾點的飛機或車、從哪裡走，可以不填。填了 leave 會跟著改，排得了哪幾段看 leaveNow
+    var depart: TripDepart?
 }
 
 /// 表單的幾段。開一趟一步放一段，行程設定全部接成一頁；只想開其中一段，就只給那一段
@@ -98,12 +100,14 @@ let TRIP_FORM_BASICS: Set<TripFormPart> = [.ends, .stay, .people]
 /// 開一趟第三步放的幾段，都可以跳過
 let TRIP_FORM_EXTRAS: Set<TripFormPart> = [.who, .wish, .drive, .busy]
 
-/// 幾點到、幾點走寫成一行，用的字跟表單上的膠囊一樣（例：下午到、上午走）。early 是一早就到
-func tripEndsLine(_ arrive: Part, _ leave: Part, early: Bool = false) -> String {
-    let go: String = LEAVE.first { (option: (Part, String)) -> Bool in option.0 == leave }?.1 ?? PART[need: leave]
-    if early && arrive == .am { return "\(ARRIVE_EARLY)、\(go)走" }
+/// 幾點到、幾點走寫成一行，用的字跟表單上的膠囊一樣（例：下午到、上午走）。early 是一早就到。
+/// 填了飛機或車的寫幾點（例：下午到、20:00 的飛機）
+func tripEndsLine(_ arrive: Part, _ leave: Part, early: Bool = false, depart: TripDepart? = nil) -> String {
+    let word: String = LEAVE.first { (option: (Part, String)) -> Bool in option.0 == leave }?.1 ?? PART[need: leave]
+    let go: String = depart.map { (d: TripDepart) -> String in departWhat(d) } ?? "\(word)走"
+    if early && arrive == .am { return "\(ARRIVE_EARLY)、\(go)" }
     let come: String = ARRIVE.first { (option: (Part, String)) -> Bool in option.0 == arrive }?.1 ?? PART[need: arrive]
-    return "\(come)到、\(go)走"
+    return "\(come)到、\(go)"
 }
 
 /// 幾個人，用的字跟表單上的膠囊一樣（例：三個人）。表上沒有的照數字寫
@@ -171,10 +175,21 @@ extension TripFormValue {
         return staysClean(stays, days: days ?? 0)
     }
 
+    /// 存進這趟的飛機或車。沒填是 nil
+    var cleanDepart: TripDepart? {
+        return departClean(depart?.at, depart?.from)
+    }
+
+    /// 最後一天哪幾段排得了：填了飛機的照幾點前要出發，沒填就是他選的
+    var leaveNow: Part? {
+        guard let leave else { return nil }
+        return leaveBy(leave, cleanDepart, pack: hasPack)  // city-ok: 只差路上抓幾分鐘
+    }
+
     /// 存進這趟的沒空的時段，照現在選的天數和到離時間整理
     var cleanBusy: [TripBusy]? {
-        guard let days, let arrive, let leave else { return nil }
-        return busyClean(busy, days: days, arrive: arrive, leave: leave, early: early)
+        guard let days, let arrive, let leaveNow else { return nil }
+        return busyClean(busy, days: days, arrive: arrive, leave: leaveNow, early: early)
     }
 }
 
@@ -204,7 +219,8 @@ func formOf(_ t: Trip) -> TripFormValue {
         early: t.early == true && t.arrive == .am,
         drive: t.drive == true && t.hired != true,
         busy: t.busy ?? [],
-        hired: t.hired == true
+        hired: t.hired == true,
+        depart: t.depart
     )
 }
 
@@ -369,6 +385,7 @@ struct TripForm: View {
         next.stayName = ""
         next.staySpot = nil
         next.stays = []
+        next.depart?.from = nil
         value = next
     }
 
@@ -597,17 +614,131 @@ struct TripForm: View {
             "最後一天幾點走", strong: starting,
             aside: value.leaveGuess && value.leave != nil ? ENDS_GUESS_NOTE : nil, asideId: "leave-guess"
         ) {
-            ChipRow {
-                ForEach(LEAVE.indices, id: \.self) { (index: Int) in
-                    let option: (Part, String) = LEAVE[index]
-                    Chip(option.1, selected: value.leave == option.0) {
-                        value.leave = option.0
-                        value.leaveGuess = false
+            if let depart = value.depart {
+                departPart(depart)
+            } else {
+                ChipRow {
+                    ForEach(LEAVE.indices, id: \.self) { (index: Int) in
+                        let option: (Part, String) = LEAVE[index]
+                        Chip(option.1, selected: value.leave == option.0) {
+                            value.leave = option.0
+                            value.leaveGuess = false
+                        }
+                        .accessibilityIdentifier("leave-\(option.0.rawValue)")
                     }
-                    .accessibilityIdentifier("leave-\(option.0.rawValue)")
                 }
+                DomyButton("寫幾點的飛機或車（可以不填）", variant: .secondary, size: .compact) {
+                    setDepart(departStart(value.leave))
+                }
+                .padding(.top, T.Space.s1)
+                .accessibilityIdentifier("depart-open")
             }
         }
+    }
+
+    /* ---------- 幾點的飛機或車 ---------- */
+
+    /// 有寫幾點就不用選上午、下午、晚上，換成滾輪。半夜的班次多問一題是哪一天
+    private func departPart(_ depart: TripDepart) -> some View {
+        VStack(alignment: .leading, spacing: T.Space.s3) {
+            // en_GB 只是要 24 小時制的兩個輪，做法同一站頁的「幾點到」（StopScreenMine.swift）
+            DatePicker("幾點的飛機或車", selection: departDate, displayedComponents: .hourAndMinute)
+                .datePickerStyle(.wheel)
+                .labelsHidden()
+                .environment(\.locale, Locale(identifier: "en_GB"))
+                .frame(maxWidth: .infinity, alignment: .center)
+                .accessibilityIdentifier("depart-wheel")
+            if departSmall(depart.at) {
+                VStack(alignment: .leading, spacing: T.Space.s2) {
+                    FieldLabel("哪一天的凌晨")
+                    ChipRow {
+                        Chip(departDay(0), selected: value.leave != .eve) {
+                            value.leave = .am
+                        }
+                        .accessibilityIdentifier("depart-same-day")
+                        Chip(departDay(1), selected: value.leave == .eve) {
+                            value.leave = .eve
+                        }
+                        .accessibilityIdentifier("depart-next-day")
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: T.Space.s2) {
+                DomyTextField("從哪裡走（可以不填）", text: departFrom, placeholder: "例如：哪個機場、車站", showDone: true)
+                    .accessibilityIdentifier("depart-from")
+                if value.hasPack {  // city-ok: 首爾多兩個機場可以快選，別的城市自己打
+                    ChipRow {
+                        ForEach([DEPART_INCHEON, DEPART_GIMPO], id: \.self) { (name: String) in
+                            Chip(name, selected: depart.from == name) {
+                                value.depart?.from = depart.from == name ? nil : name
+                            }
+                            .accessibilityIdentifier(name == DEPART_GIMPO ? "depart-gimpo" : "depart-incheon")
+                        }
+                    }
+                }
+            }
+            if let note = departText {
+                sentenceText(note, .footnote, tone: .secondary)
+                    .accessibilityIdentifier("depart-note")
+            }
+            DomyButton("不填了", variant: .plain, fullWidth: true) {
+                value.depart = nil
+            }
+            .accessibilityIdentifier("depart-clear")
+        }
+    }
+
+    /// 什麼時候要出發（估）、最後一天哪幾段排得了
+    private var departText: String? {
+        guard let d = value.cleanDepart, let leave = value.leave else { return nil }
+        return departNote(d, leave: leave, pack: value.hasPack)  // city-ok: 只差路上抓幾分鐘
+    }
+
+    /// 最後一天往後第 add 天的日期。還沒選日期就寫最後一天、隔天
+    private func departDay(_ add: Int) -> String {
+        guard let start = value.start, !start.isEmpty, let days = value.days, days > 0 else {
+            return add == 0 ? "最後一天" : "最後一天的隔天"
+        }
+        return fmtDay(addDays(start, days - 1 + add))
+    }
+
+    /// 改幾點。「最後一天幾點走」跟著換，拿掉飛機之後才不會對不起來
+    private func setDepart(_ at: String) {
+        var next: TripFormValue = value
+        next.leave = departLeave(at, was: value.depart, leave: value.leave)
+        next.leaveGuess = false
+        next.depart = TripDepart(at: at, from: value.depart?.from)
+        value = next
+    }
+
+    private var departDate: Binding<Date> {
+        return Binding<Date>(
+            get: {
+                // 日期固定在沒有日光節約的一天，只看幾點幾分
+                let minutes: Int = bookMinutes(value.depart?.at ?? "") ?? 0
+                var bits: DateComponents = DateComponents()
+                bits.year = 2001
+                bits.month = 1
+                bits.day = 1
+                bits.hour = minutes / 60
+                bits.minute = minutes % 60
+                return Calendar.current.date(from: bits) ?? Date()
+            },
+            set: { (date: Date) in
+                let bits: DateComponents = Calendar.current.dateComponents([.hour, .minute], from: date)
+                guard value.depart != nil, let hour = bits.hour, let minute = bits.minute else { return }
+                setDepart(bookClock(hour * 60 + minute))
+            }
+        )
+    }
+
+    private var departFrom: Binding<String> {
+        return Binding<String>(
+            get: { value.depart?.from ?? "" },
+            set: { (text: String) in
+                value.depart?.from = text.isEmpty ? nil : String(text.prefix(DEPART_FROM_MAX))
+            }
+        )
     }
 
     /// 這趟的設定只開這一段時，半頁的標題就是「幾個人」，不再放一次小標
@@ -742,7 +873,7 @@ struct TripForm: View {
     /// 哪幾段沒空：先收著，按了才一天一列攤開。只開這一段、或已經選過的，直接攤開
     @ViewBuilder
     private var busyField: some View {
-        if let days = value.days, days > 0, let arrive = value.arrive, let leave = value.leave {
+        if let days = value.days, days > 0, let arrive = value.arrive, let leave = value.leaveNow {
             let alone: Bool = !starting && parts == [.busy]
             let picked: [TripBusy]? = value.cleanBusy
             FormField(alone ? nil : "哪幾段沒空（可以不選）", strong: starting) {

@@ -266,6 +266,12 @@ struct BackScreen: View {
 
     var body: some View {
         Screen("回程和退稅") {
+            if let trip = store.s.trip, let line = departLine(trip) {
+                Card(tone: .tint) {
+                    sentenceText(line, .body)
+                        .accessibilityIdentifier("back-depart")
+                }
+            }
             if let trip = store.s.trip, !trip.hasPack {  // city-ok: 退稅講的是韓國，別的城市直說沒有
                 DomyText("\(NO_PACK_TEXT)。", .body, tone: .secondary)
                     .accessibilityIdentifier("back-no-pack")

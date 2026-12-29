@@ -7,7 +7,7 @@ import Foundation
 func blankTrip(_ d: TripDraft) -> Trip {
     var slots: [Slot] = []
     for day in stride(from: 1, through: d.days, by: 1) {
-        let open: [Part] = endsOpenParts(d.days, d.arrive, d.leave, day, early: d.early == true)
+        let open: [Part] = endsOpenParts(d.days, d.arrive, d.leaveNow, day, early: d.early == true)
         for part in PARTS {
             let on: Bool = open.contains(part)
             let rest: Bool = on && busyAt(d.busy, day, part)
@@ -18,7 +18,8 @@ func blankTrip(_ d: TripDraft) -> Trip {
         tweaks: d.tweaks, city: d.city, base: d.base, stayName: d.stayName, name: d.name, cover: d.cover,
         start: d.start, days: d.days, arrive: d.arrive, leave: d.leave, people: d.people,
         slots: slots, wish: d.wish, kind: d.kind, staySpot: d.staySpot, cityInfo: d.cityInfo,
-        who: d.who, kidAge: d.kidAge, stays: d.stays, early: d.early, drive: d.drive, busy: d.busy, hired: d.hired
+        who: d.who, kidAge: d.kidAge, stays: d.stays, early: d.early, drive: d.drive, busy: d.busy, hired: d.hired,
+        depart: d.depart
     )
 }
 

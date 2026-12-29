@@ -68,6 +68,7 @@ private func putBlankTrip(
     draft.drive = f.cleanDrive
     draft.hired = f.cleanHired
     draft.busy = f.cleanBusy
+    draft.depart = f.cleanDepart
     var trip: Trip = blankTrip(draft)
     trip.planTweaks = draft.tweaks ?? []
     takeNextTweaks(&d, &trip)

@@ -6,6 +6,7 @@
 // AI 寫的須知會放，標明是 AI 寫的；過敏那一欄、「這趟要先知道的事」都不放。
 // 中途換過住處的，每一天印那天晚上住的那一間。
 // 住的地方預設不放：不寫名字、地址，也不寫從那裡出發、回去要多久（好幾天的距離湊起來推得出住哪）。
+// 網頁裡每一站有一個地圖連結，點了才連出去（2026-12-29）。沒放住的地方時，住處和住處旁邊的站都沒有連結。大字版和文字版不放。
 // 網頁是一個檔，不載任何外部的東西，沒網路也打得開。它有自己的樣式，不受「不准寫死數值」檢查。
 import Foundation
 
@@ -54,6 +55,8 @@ struct ShareStop: Hashable, Sendable {
     var memo: String? = nil
     /// AI 寫的那句須知，沒核對過。不是 AI 寫的不放
     var aiTip: String? = nil
+    /// 地圖連結，只有網頁檔畫。會講出住哪的站是 nil
+    var map: String? = nil
 }
 
 /// 上午、下午、晚上其中一段
@@ -145,6 +148,36 @@ func shareAiTip(_ it: Stop) -> String? {
     return text.isEmpty ? nil : text
 }
 
+/// 放進網址的字：只留 ASCII 的英數和 -_.~，其他（韓文、日文、表情符號、空白、&、引號、/）都轉成 %XX
+private func shareUrlWord(_ s: String) -> String? {
+    var keep: CharacterSet = CharacterSet()
+    keep.insert(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~")
+    return s.addingPercentEncoding(withAllowedCharacters: keep)
+}
+
+/// 這一站的地圖連結，旅伴用 Android、電腦也要打得開。只帶這個地方，不帶趟名、日期。
+/// 韓國有韓文名的用 Naver 找韓文名；其他用 Google，有座標開那個位置，沒有就用名稱加城市找。
+/// 會不會講出住哪不在這裡看，呼叫的地方先問 stopTellsStay
+func shareMapLink(_ it: Stop, _ city: CityInfo) -> String? {
+    let kr: String = it.kr.trimmingCharacters(in: .whitespacesAndNewlines)
+    let hangul: Bool = kr.unicodeScalars.contains { (u: Unicode.Scalar) -> Bool in
+        return (0xAC00...0xD7A3).contains(u.value)
+    }
+    if city.cc == "KR" && hangul {
+        return shareUrlWord(kr).map { (w: String) -> String in "https://map.naver.com/p/search/" + w }
+    }
+    let google: String = "https://www.google.com/maps/search/?api=1&query="
+    if let lat = it.lat, let lng = it.lng, lat.isFinite, lng.isFinite, abs(lat) <= 90, abs(lng) <= 180,
+        lat != 0 || lng != 0
+    {
+        return google + String(format: "%.6f", lat) + "%2C" + String(format: "%.6f", lng)
+    }
+    let name: String = it.n.trimmingCharacters(in: .whitespacesAndNewlines)
+    if name.isEmpty { return nil }
+    let query: String = city.name.isEmpty || name.contains(city.name) ? name : name + " " + city.name
+    return shareUrlWord(query).map { (w: String) -> String in google + w }
+}
+
 /// 這一站那天、那個時段不開的原因。跟 closedNotes 同一套規則
 private func shareShut(_ t: Trip, _ x: Found) -> String? {
     if x.it.status == .pulled { return nil }
@@ -208,12 +241,14 @@ private func shareDay(
         let book: Bool = x.it.status != .pulled && needsBook(x.it)
         // 有填訂的時間就只寫那一個；沒填的寫「我的時間」，不講成是訂的
         let at: String? = book && x.it.bookAt != nil ? bookedAt(x.it, checks) : nil
+        let map: String? = !withStay && stopTellsStay(t, x.it) ? nil : shareMapLink(x.it, t.cityNow)
         made.append(
             ShareStop(
                 num: i + 1, name: x.it.n, kr: x.it.kr, addr: factOf(x.it.id)?.addr, way: way,
                 book: book, bookAt: at, shut: shareShut(t, x), ai: aiTag(x.it),
                 official: factOf(x.it.id)?.status == FactStatus.official, lat: x.it.lat, lng: x.it.lng,
-                clock: at == nil ? x.it.clock : nil, memo: withMemo ? x.it.memo : nil, aiTip: shareAiTip(x.it)))
+                clock: at == nil ? x.it.clock : nil, memo: withMemo ? x.it.memo : nil, aiTip: shareAiTip(x.it),
+                map: map))
     }
 
     // dayStops 照 slots 的順序排，這裡也照同一個順序一段一段拿
@@ -310,6 +345,9 @@ private func shareTipLine(_ tip: String) -> String {
 /// 還沒決定住哪的那幾晚
 private let SHARE_STAY_OPEN: String = "還沒決定"
 
+/// 網頁裡每一站的地圖連結寫的字
+let SHARE_MAP_WORD: String = "在地圖上看"
+
 /* ---------- 整趟：一個網頁檔 ---------- */
 
 /// 那一天的路線圖。有位置的站不到兩個就不畫
@@ -350,6 +388,11 @@ private func shareCard(_ s: ShareStop) -> String {
     if let memo = s.memo { out += shareP("booked", "備註：" + memo) }
     if let tip = s.aiTip { out += shareP("aitip", shareTipLine(tip)) }
     if let shut = s.shut { out += shareP("shut", shut) }
+    if let map = s.map {
+        // 旁白會念站名，不然整頁都是同一句。不開新分頁：檔案預覽裡開新分頁常常沒反應
+        out += "<p class=\"go\"><a href=\"" + shareEsc(map) + "\" rel=\"noopener noreferrer\" aria-label=\""
+        out += shareEsc(SHARE_MAP_WORD + "：" + s.name) + "\">" + SHARE_MAP_WORD + "</a></p>"
+    }
     return out + "</div></article>"
 }
 
@@ -415,13 +458,15 @@ private let SHARE_CSS: String = """
     .tonight{margin:12px 4px 0;font-weight:700}
     .kr.home{margin:0 4px}
     .shut{color:var(--red);margin:6px 0 0;font-size:16px}
+    .go{margin:10px 0 0}
+    .go a{display:inline-block;color:var(--accent);background:var(--soft);border-radius:22px;padding:10px 16px;font-size:16px;text-decoration:none}
     .blank{color:var(--muted);margin:0 4px}
     footer{margin:40px 4px 0;color:var(--muted);font-size:14px}
     footer p{margin:0 0 6px}
-    @media print{section,article{break-inside:avoid-page}nav{display:none}}
+    @media print{section,article{break-inside:avoid-page}nav,.go{display:none}}
     """
 
-/// 一個檔就能看的網頁，不載任何外部資源
+/// 一個檔就能看的網頁，不載任何外部資源。連出去的只有每一站的地圖連結，點了才連
 func sharePlanHtml(_ p: SharePlan) -> String {
     let title: String = shareEsc(p.title)
     let stops: [ShareStop] = p.days.flatMap { (d: ShareDay) -> [ShareStop] in
@@ -431,6 +476,9 @@ func sharePlanHtml(_ p: SharePlan) -> String {
     out += "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
     // 不然 Safari 會把日期、號碼變成可以撥打的連結
     out += "<meta name=\"format-detection\" content=\"telephone=no, date=no, address=no, email=no\">\n"
+    // 點地圖連結時不告訴對方是從哪一頁來的；沒點之前，瀏覽器也不要先去查那個網站
+    out += "<meta name=\"referrer\" content=\"no-referrer\">\n"
+    out += "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">\n"
     out += "<title>" + title + "</title>\n<style>\n" + SHARE_CSS + "\n</style>\n</head>\n<body>\n<div class=\"wrap\">\n"
     out += "<header><h1>" + title + "</h1>"
     let dates: String = shareDates(p)
@@ -456,6 +504,9 @@ func sharePlanHtml(_ p: SharePlan) -> String {
     }
     if stops.contains(where: { (s: ShareStop) -> Bool in s.ai != nil }) {
         out += "<p>寫「AI 加的」的站沒有核對過開放時間，去之前先查。</p>"
+    }
+    if stops.contains(where: { (s: ShareStop) -> Bool in s.map != nil }) {
+        out += "<p>點「" + SHARE_MAP_WORD + "」會打開地圖網站，要有網路。其他的沒網路也看得到。</p>"
     }
     out += "<p>用黑桃旅行排的。</p></footer>\n</div>\n</body>\n</html>\n"
     // 使用者打的字都跳脫過引號，不會誤刪

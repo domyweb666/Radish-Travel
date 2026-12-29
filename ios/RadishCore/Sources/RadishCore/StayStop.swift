@@ -155,6 +155,33 @@ func stopIsStay(_ t: Trip, _ it: Stop) -> Bool {
     }
 }
 
+/// 這一站放地圖連結會不會等於講了住哪（ShareTrip.swift 沒打開「放上住的地方」時用）。比 stopIsStay 寬：
+/// 吃喝的、資料包的站名字照寫，但離任何一間住處很近、地址一樣，或名字裡有住處的名字，就不給連結
+func stopTellsStay(_ t: Trip, _ it: Stop) -> Bool {
+    if stopIsStay(t, it) { return true }
+    let spots: [StaySpot] = staySpots(t)
+    if let lat = it.lat, let lng = it.lng {
+        let near: Bool = spots.contains { (s: StaySpot) -> Bool in
+            return linkKm((lat: lat, lng: lng), (lat: s.lat, lng: s.lng)) <= STAY_NEAR_KM
+        }
+        if near { return true }
+    }
+    // 資料包的都是景點和店，名字裡有飯店的字也不是住處
+    if STAY_PACK.contains(it.id) { return false }
+    if stayLooks(it.n) || stayLooks(it.kr) { return true }
+    let own: [String] = stayNames(t).map { (s: String) -> String in stayKey(s) }
+    let name: String = stayKey(it.n)
+    let kr: String = stayKey(it.kr)
+    for a in stayIsAddress(kr) ? [name] : [name, kr] {
+        if own.contains(where: { (b: String) -> Bool in staySame(a, b) }) { return true }
+    }
+    // 地址後面多寫了幾樓也是同一棟。要有門牌才比
+    return spots.contains { (s: StaySpot) -> Bool in
+        let home: String = stayKey(s.kr)
+        return home.contains(where: { (ch: Character) -> Bool in ch.isNumber }) && kr.contains(home)
+    }
+}
+
 /// 這趟有沒有哪一站是住的地方
 func tripHasStayStop(_ t: Trip) -> Bool {
     return allItems(t).contains { (x: Found) -> Bool in stopIsStay(t, x.it) }

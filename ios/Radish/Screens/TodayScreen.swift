@@ -347,6 +347,10 @@ struct TodayScreen: View {
                     StayFillRow(more: !(trip.stays ?? []).isEmpty)
                 }
             }
+            // 填了飛機或車的時間：最後一天整天放著，一早就要走的前一晚先講
+            if let go = departToday(trip, day, minute: at.hour * 60 + at.minute) {
+                departCard(go)
+            }
             if last {
                 lastDayCard(trip, day)
                 departRow(trip, day, at)
@@ -404,11 +408,25 @@ struct TodayScreen: View {
         }
     }
 
+    /// 幾點前要出發去搭飛機或車（估）。RadishCore 的 departToday
+    private func departCard(_ go: DepartToday) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: T.Space.s1) {
+                sentenceText(go.title, .headline)
+                sentenceText(go.text, .subheadline, tone: .secondary)
+            }
+            .fillLeading()
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("today-leave-by")
+    }
+
     /// 最後一天那張：退房、行李、回程
     private func lastDayCard(_ trip: Trip, _ day: Int) -> some View {
-        Card(tone: .tint) {
+        let byRoad: Bool = trip.depart.map { (d: TripDepart) -> Bool in departKind(d) == .road } ?? false
+        return Card(tone: .tint) {
             DomyText("今天回家", .title2)
-            DomyText("記得退房，去機場的時間留寬一點。", .body)
+            DomyText(byRoad ? "記得退房，去搭車的時間留寬一點。" : "記得退房，去機場的時間留寬一點。", .body)
             if let bag = homeBagLine(trip, store.s.checks, Phase.trip(day: day)) {
                 DomyText(bag, .body)
                     .accessibilityIdentifier("today-home-bag")
@@ -471,29 +489,44 @@ struct TodayScreen: View {
         return hintRow(hint, head: "今晚", title: "晚上怎麼回去", id: "today-night")
     }
 
+    /// 沒有清單可以看的（從金浦走）只放字，不能點
+    @ViewBuilder
     private func hintRow(_ hint: NightHint, head: String, title: String, id: String) -> some View {
-        return Button {
-            night = NightOpen(title: title, lines: hint.lines)
-        } label: {
-            HStack(alignment: .center, spacing: T.Space.s3) {
-                VStack(alignment: .leading, spacing: T.Space.s1) {
-                    DomyText(head, .caption, tone: .secondary)
-                    ForEach(hint.tops, id: \.self) { (x: String) in
-                        DomyText(sentenceGlued(x), .body)
-                    }
+        if hint.lines.isEmpty {
+            hintBody(hint, head: head, opens: false)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(head)，\(hint.tops.joined())")
+                .accessibilityIdentifier(id)
+        } else {
+            Button {
+                night = NightOpen(title: title, lines: hint.lines)
+            } label: {
+                hintBody(hint, head: head, opens: true)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel("\(head)，\(hint.tops.joined())看全部")
+            .accessibilityIdentifier(id)
+        }
+    }
+
+    private func hintBody(_ hint: NightHint, head: String, opens: Bool) -> some View {
+        HStack(alignment: .center, spacing: T.Space.s3) {
+            VStack(alignment: .leading, spacing: T.Space.s1) {
+                DomyText(head, .caption, tone: .secondary)
+                ForEach(hint.tops, id: \.self) { (x: String) in
+                    DomyText(sentenceGlued(x), .body)
                 }
-                .fillLeading()
+            }
+            .fillLeading()
+            if opens {
                 Chevron()
             }
-            .padding(.vertical, T.Space.s3)
-            .padding(.horizontal, T.Space.s4)
-            .frame(minHeight: T.Size.touch)
-            .background(C.surface, in: RoundedRectangle(cornerRadius: T.Radius.xl, style: .continuous))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle())
-        .accessibilityLabel("\(head)，\(hint.tops.joined())看全部")
-        .accessibilityIdentifier(id)
+        .padding(.vertical, T.Space.s3)
+        .padding(.horizontal, T.Space.s4)
+        .frame(minHeight: T.Size.touch)
+        .background(C.surface, in: RoundedRectangle(cornerRadius: T.Radius.xl, style: .continuous))
     }
 
     private func tomorrowFirst(_ trip: Trip, _ day: Int) -> Found? {

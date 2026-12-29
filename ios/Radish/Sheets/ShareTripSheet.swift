@@ -2,6 +2,7 @@
 // 整趟（一個網頁檔）、大字版（A4 的 PDF，給長輩印出來看）、用文字傳（貼在聊天裡的純文字）。
 // 三種放哪些欄位都由 RadishCore/ShareTrip.swift 的 sharePlan 挑。住的地方預設不放，每次打開都是關的。
 // 訂好的站自己記的時間會放，三種都一樣（多米 2026-12-24 定）。
+// 整趟的每一站有地圖連結；沒打開「放上住的地方」時，住處和旁邊的站沒有連結（2026-12-29）。
 import SwiftUI
 
 struct ShareTripSheet: View {
@@ -15,13 +16,14 @@ struct ShareTripSheet: View {
     /// 正在排 PDF
     @State private var busy: Bool = false
 
-    private let privacy: String = "你寫的幾點到、訂的時間會放，寫明是你自己記的。AI 寫的須知也會放在整趟和大字版，標著 AI 寫的，裡面可能提到誰不能吃什麼。照片、那一句、花費、「平常的我」的過敏、「這趟要先知道的事」都不會放。"
+    private let privacy: String = "整趟裡的站可以點開地圖，點了才會連網路。你寫的幾點到、訂的時間會放，寫明是你自己記的。AI 寫的須知也會放在整趟和大字版，標著 AI 寫的，裡面可能提到誰不能吃什麼。照片、那一句、花費、「平常的我」的過敏、「這趟要先知道的事」都不會放。"
 
     /// 住處也排成一站時，開關沒開會寫成什麼先講
-    private func stayFooter(_ stayStop: Bool, _ memo: Bool) -> String {
+    private func stayFooter(_ stay: Bool, _ stayStop: Bool, _ memo: Bool) -> String {
         let said: String = memo ? (withMemo ? "你的備註也會放。" : "你的備註不會放。") + privacy : privacy
-        if !stayStop || withStay { return said }
-        return "這趟的飯店、民宿會寫成「\(STAY_WORD)」。" + said
+        if !stay || withStay { return said }
+        let near: String = "住處和旁邊的站不放地圖連結，免得看得出你住哪。"
+        return (stayStop ? "這趟的飯店、民宿會寫成「\(STAY_WORD)」。" : "") + near + said
     }
 
     /// 這趟有沒有寫過備註。沒有就不畫開關
@@ -53,7 +55,7 @@ struct ShareTripSheet: View {
                 let stay: Bool = shareHasStay(trip) || stayStop
                 let memo: Bool = hasMemo(trip)
                 if stay || memo {
-                    DomySection(footer: stayFooter(stayStop, memo)) {
+                    DomySection(footer: stayFooter(stay, stayStop, memo)) {
                         if stay {
                             ToggleRow("放上住的地方", isOn: $withStay, disabled: busy)
                                 .accessibilityIdentifier("share-stay")
