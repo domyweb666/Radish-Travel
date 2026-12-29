@@ -25,7 +25,7 @@
 ## 下一步
 
 1. [x] 後端已部署（app-servers 9caea77，版本 fd1fc817；退回用 `npx wrangler rollback cf66c239-2435-465d-a467-2500f8320c64`）。題庫 46/46、首爾 20/20、試排 6 趟過，是派同級模型代答，沒量到時間和 token，上線後看 log 的 `stop`。
-2. [ ] 三項新功能（子代理在做，沒提交）→ 覆核 → 提交 → 規則測試＋碰到的畫面測試一輪 → 看截圖。
+2. [ ] 三項新功能，做法和進度全在 `.claude/tmp/persona/三項新功能-接手.md`。規則那一半（`TripDepart.swift` 和幾個檔）已寫、沒提交、沒編譯。A（飛機時間的畫面）和 C（地圖連結）平行在做，B（凌晨四點前）等 A 做完再派，因為會改到同樣的檔；B 那包順便合併 `WhatsNew.swift`（最多八條）和補 `ScenePersonaUITests` 的三條。做完→ 覆核 → 提交 → 規則測試＋碰到的畫面測試一輪 → 看截圖。
 3. [ ] 出 0.15.0：`ios/project.yml` 改版號，`.github/workflows/ios.yml` 的 `TESTFLIGHT_NOTES` 改這版要試的，訊息帶 [testflight] 推分支。
 4. [ ] 今天就出發的短流程（下一版，出版先問）。
 5. `only_testing` 一次別超過三條長名字，太長 GitHub 會直接退件。
