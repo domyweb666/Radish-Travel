@@ -10,6 +10,8 @@
 // 2026-12-26：這趟有什麼不一樣每個城市都能選（請 AI 排、重排時照著）；開一趟的跟誰去改在 StartTrip.swift 的第三步。
 // 2026-12-29（客群模擬的卡點）：多了一早就到、五個人以上、中途換住的地方、自己開車、哪幾段沒空；
 // 跟誰去、特別想要的從 StartTrip.swift 搬來，開一趟第三步和這趟的設定用同一份。規則在 RadishCore 的 TripSetup.swift。
+// 2026-12-30：今天就出發的單頁（Screens/StartQuick.swift）借「去哪」「住哪」兩段用（quick）：到的那天固定是今天，不放月曆；
+// 中途換住的地方不問，排好再到這趟的設定加。
 // 對應 mobile/src/components/TripForm.tsx。
 import SwiftUI
 
@@ -270,8 +272,8 @@ func missingSpot(_ v: TripFormValue) -> String? {
     return nil
 }
 
-/// 一個欄位：小標在上，內容在下
-private struct FormField<Content: View>: View {
+/// 一個欄位：小標在上，內容在下。今天就出發的單頁（StartQuick.swift）也用，所以不是 private
+struct FormField<Content: View>: View {
     /// 沒給就不放小標（半頁的標題已經寫了）
     let label: String?
     /// 開一趟一步只有幾題，題目用大一級的字；行程設定欄位多，照舊用小標
@@ -338,6 +340,8 @@ struct TripForm: View {
     let starting: Bool
     /// 放哪幾段。沒給就是全部
     let parts: Set<TripFormPart>
+    /// 今天就出發的單頁：「去哪、哪幾天」那一段只放去哪（到的那天固定是今天），住哪那一段不放中途換住的地方
+    let quick: Bool
     /// 月曆上剛剛那一下沒選上的原因（太近、太遠）。選上了就清掉
     @State private var rangeNote: String?
     /// 剛剛手動改了住哪一帶，住宿的位置跟著拿掉了：講的那句
@@ -349,13 +353,14 @@ struct TripForm: View {
 
     init(
         value: Binding<TripFormValue>, minStart: String, fallbackBase: BaseKey, starting: Bool = false,
-        parts: Set<TripFormPart> = TRIP_FORM_ALL
+        parts: Set<TripFormPart> = TRIP_FORM_ALL, quick: Bool = false
     ) {
         self._value = value
         self.minStart = minStart
         self.fallbackBase = fallbackBase
         self.starting = starting
         self.parts = parts
+        self.quick = quick
     }
 
     /// 月曆點了一下：照 RadishCore 的 pickRange 算到的那天和天數
@@ -454,8 +459,10 @@ struct TripForm: View {
             if parts.contains(.dates) {
                 whereField
                     .id(FormSpot.city)
-                rangeField
-                    .id(FormSpot.range)
+                if !quick {
+                    rangeField
+                        .id(FormSpot.range)
+                }
             }
             if parts.contains(.ends) {
                 arriveField
@@ -473,7 +480,9 @@ struct TripForm: View {
                 if !starting {
                     stayNameField
                 }
-                MoreStays(value: $value, starting: starting)
+                if !quick {
+                    MoreStays(value: $value, starting: starting)
+                }
             }
             if parts.contains(.people) {
                 peopleField

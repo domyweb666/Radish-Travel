@@ -105,9 +105,11 @@ func tripStaysText(_ trip: Trip) -> String {
     return bits.joined(separator: "、")
 }
 
-/// 頭尾兩天上午、下午都排得了，就跟中間的天一樣可以排主要景點
-func wholeEdgeFull(_ t: Trip, _ day: Int) -> Bool {
+/// 頭尾兩天上午、下午都排得了，就跟中間的天一樣可以排主要景點。
+/// now 有給（旅途中）時，上午或下午已經過了的不算：今天才出發、下午才按排的，不能再講上午下午都有空
+func wholeEdgeFull(_ t: Trip, _ day: Int, now: TripNow? = nil) -> Bool {
     if day != 1 && day != t.days { return false }
+    if slotPast(now, day, .am) || slotPast(now, day, .pm) { return false }
     let open: [Part] = endsOpenParts(t.days, t.arrive, t.leaveNow, day, early: t.early == true)
     return open.contains(.am) && open.contains(.pm) && !partBusy(t, day, .am) && !partBusy(t, day, .pm)
 }
@@ -145,8 +147,10 @@ func tripHabitText(_ trip: Trip, _ st: Settings, whole: Bool = false, now: TripN
         if wholeBigMax(st) == WHOLE_BIG_MAX_SLOW {
             out.append("他要輕鬆的步調：一天最多 \(WHOLE_BIG_MAX_SLOW) 個主要景點（s 是 L），其他都排小地方（S）")
         }
-        if trip.depart == nil && wholeEdgeFull(trip, trip.days) { out.append("最後一天晚上才走，上午、下午都有空，可以排主要景點") }
-        if trip.days > 1 && wholeEdgeFull(trip, 1) { out.append("第 1 天一早就到，上午、下午都有空，可以排主要景點") }
+        if trip.depart == nil && wholeEdgeFull(trip, trip.days, now: now) {
+            out.append("最後一天晚上才走，上午、下午都有空，可以排主要景點")
+        }
+        if trip.days > 1 && wholeEdgeFull(trip, 1, now: now) { out.append("第 1 天一早就到，上午、下午都有空，可以排主要景點") }
         return out.joined(separator: "；")
     }
     let wish: String = tripWishText(trip)

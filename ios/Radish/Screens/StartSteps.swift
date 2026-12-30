@@ -107,7 +107,8 @@ struct StartBar<Content: View>: View {
     }
 }
 
-/// 一步的外框。step 從 1 算；onBack 沒給就不畫返回鈕（第一步）
+/// 一步的外框。step 從 1 算；onBack 沒給就不畫返回鈕（第一步）。
+/// count 不到 2（今天就出發的單頁）不畫圓點，也不念第幾步
 struct StartStepShell<Content: View, Bar: View>: View {
     let step: Int
     let count: Int
@@ -223,7 +224,9 @@ struct StartStepShell<Content: View, Bar: View>: View {
                 if let onBack {
                     StartBackButton(action: onBack)
                 }
-                StartDots(step: step, count: count)
+                if count > 1 {
+                    StartDots(step: step, count: count)
+                }
                 Spacer(minLength: 0)
             }
             .frame(minHeight: T.Size.iconButton)
@@ -231,7 +234,7 @@ struct StartStepShell<Content: View, Bar: View>: View {
             DomyText(sentenceGlued(title), .largeTitle)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .accessibilityLabel(title)
-                .accessibilityValue(startStepText(step, count))
+                .accessibilityValue(count > 1 ? startStepText(step, count) : "")
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($titleFocused)
                 .accessibilityIdentifier("start-title")

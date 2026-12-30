@@ -11,6 +11,8 @@
 // 第三步的選牌、步調和吃的膠囊 2026-12-26 退場。舊存檔選牌選到一半的，前兩步和那句帶進表單，留下的牌進下次再來（bringBack）。
 // 2026-12-26：第一趟之前先蓋滿整頁做一張旅行牌（Components/TravelDoor.swift、TravelCard/），跳過就直接開一趟、不再自動問；
 // 第一步最上面一直放那張小牌，點了改。答案寫進平常的我，叫不叫得到 AI、哪個城市都一樣。
+// 2026-12-30：第一步多一列「今天就出發」，按了換成單頁只問四件事（欄位在 StartQuick.swift，換算和預設在 RadishCore 的 QuickStart.swift），
+// 左上角返回是回三步。按「幫我排」跟三步走同一條路（openTrip）。
 // 對應 mobile/src/screens/StartTrip.tsx。
 import SwiftUI
 import UIKit
@@ -38,6 +40,10 @@ struct StartDraft {
     var paste: Bool = false
     /// 舊存檔選牌選到一半的，剛剛把留下的牌放進下次再來：講的那一句
     var rescued: String?
+    /// 按了「今天就出發」：換成只問四件事的單頁。按返回才回三步
+    var quick: Bool = false
+    /// 單頁的「幾點到」選了哪一顆。跟三步的「第一天幾點到」分開放，回三步時那邊選的還在
+    var quickArrive: QuickArrive?
 }
 
 /// 照表單開一趟空的放進去（到離時間該在路上的時段已經關好），跟誰去、想要的、下次再來要先排哪幾站都記在這趟上。
@@ -147,8 +153,16 @@ struct StartTrip: View {
         return max(1, min(store.startDraft.step, stepCount))
     }
 
+    /// 現在是今天就出發的單頁
+    private var quick: Bool {
+        return store.startDraft.quick
+    }
+
     /// 這一步還沒選的必選項目
     private func missing(_ now: Int) -> [String] {
+        if quick {
+            return quickMissing(city: form.city != nil, arrive: store.startDraft.quickArrive, days: form.days)
+        }
         switch now {
         case 1: return missingDates(form)
         case 2: return missingBasics(form)
@@ -157,6 +171,7 @@ struct StartTrip: View {
     }
 
     private func title(_ now: Int) -> String {
+        if quick { return QUICK_TITLE }
         switch now {
         case 1: return "要去哪、哪幾天？"
         case 2: return pack ? "幾點到、住哪一帶？" : "幾點到、住哪裡？"
@@ -166,6 +181,7 @@ struct StartTrip: View {
 
     /// 大標下面那一行。叫不到 AI 的先講清楚按了會怎樣
     private func note(_ now: Int) -> String {
+        if quick { return quickNote }
         switch now {
         case 1:
             if store.startDraft.paste { return "選好去哪和哪幾天，就能把行程貼上來。" }
@@ -181,8 +197,17 @@ struct StartTrip: View {
         }
     }
 
-    /// 第一步沒有返回
+    /// 單頁大標下面那一行：沒問的先怎麼排、之後去哪裡改。叫不到 AI 的照三步的講法先講清楚按了會怎樣
+    private var quickNote: String {
+        let base: String = "只問四件事。其他先這樣排：\(quickDefaultsLine(form))，之後到「\(SETTINGS_NAME)」可以改。"
+        if whole || form.city == nil { return base }
+        if pack { return base + "現在沒接 AI，會用手機裡的資料排。" }
+        return base + "現在沒接 AI，會先開一趟空的，站由你自己加。"
+    }
+
+    /// 第一步沒有返回。今天就出發的單頁是回三步
     private func backAction(_ now: Int) -> (() -> Void)? {
+        if quick { return { quickBack() } }
         if now <= 1 { return nil }
         return { back() }
     }
@@ -282,7 +307,8 @@ struct StartTrip: View {
 
     /// 捲到第一個還沒選的必選欄位
     private func jump() {
-        guard let spot = missingSpot(form) else { return }
+        let found: String? = quick ? quickMissingSpot(form, store.startDraft.quickArrive) : missingSpot(form)
+        guard let spot = found else { return }
         scrollTarget = spot
         // 外框只在值變了才捲：等它捲完放掉，下次點同一格還會捲
         Task { @MainActor in
@@ -353,6 +379,12 @@ struct StartTrip: View {
             rejectPast(start)
             return
         }
+        openTrip(form)
+    }
+
+    /// 表單都填齊了、到的那天也看過了：開一趟空的，再照叫不叫得到 AI 排。三步的「幫我排」和今天就出發共用這一條
+    private func openTrip(_ filled: TripFormValue) {
+        guard let start = filled.start, !start.isEmpty else { return }
         let byAI: Bool = whole
         let byPhone: Bool = !byAI && pack
         if byAI {
@@ -360,7 +392,6 @@ struct StartTrip: View {
         } else {
             Haptic.notify(.success)
         }
-        let filled: TripFormValue = form
         let wish: String? = cleanWish(filled.wish)
         let from: String? = store.startDraft.from
         let visits: [String: String] = store.startDraft.fromVisits
@@ -391,6 +422,35 @@ struct StartTrip: View {
                 sheets.open(.reply)
             }
         }
+    }
+
+    /* ---------- 今天就出發 ---------- */
+
+    /// 第一步那一列：換成只問四件事的單頁。填到一半的都留著；本來要貼行程的先不貼
+    private func quickTapped() {
+        Haptic.select()
+        nagged = false
+        store.startDraft.paste = false
+        store.startDraft.quick = true
+    }
+
+    /// 單頁左上角的返回：回三步，兩邊填的都還在
+    private func quickBack() {
+        Haptic.select()
+        nagged = false
+        store.startDraft.quick = false
+    }
+
+    /// 單頁按「幫我排」：到的那天是今天，幾點到照選的那一顆和現在幾點換算，沒問的用預設（quickFilled），再走跟三步同一條路。
+    /// 已經到了的人凌晨四點前，到的那天是昨天（還算前一晚），所以這裡不擋「到的那天已經過了」
+    private func goQuick() {
+        store.refreshToday()
+        if !missing(step).isEmpty {
+            nag()
+            return
+        }
+        guard let pick = store.startDraft.quickArrive else { return }
+        openTrip(quickFilled(form, pick, today: store.today, hour: nowHour()))
     }
 
     /* ---------- 我已經有行程，貼上來 ---------- */
@@ -463,9 +523,10 @@ struct StartTrip: View {
 
     var body: some View {
         let now: Int = step
+        // 單頁當成第 0 步、只有一步：外框不畫圓點，從第一步換過來時照換步捲回最上面
         StartStepShell(
-            step: now, count: stepCount, title: title(now), note: note(now), onBack: backAction(now),
-            scrollTo: scrollTarget
+            step: quick ? 0 : now, count: quick ? 1 : stepCount, title: title(now), note: note(now),
+            onBack: backAction(now), scrollTo: scrollTarget
         ) {
             stepContent(now)
         } bar: {
@@ -495,10 +556,14 @@ struct StartTrip: View {
                 Banner(said)
                     .accessibilityIdentifier("start-rescued")
             }
-            switch now {
-            case 1: datesStep
-            case 2: formParts(TRIP_FORM_BASICS)
-            default: wholeStep
+            if quick {
+                StartQuickFields(value: formBinding)
+            } else {
+                switch now {
+                case 1: datesStep
+                case 2: formParts(TRIP_FORM_BASICS)
+                default: wholeStep
+                }
             }
         }
     }
@@ -520,13 +585,17 @@ struct StartTrip: View {
         }
     }
 
-    /// 已經有行程的人不用走三步
+    /// 已經有行程的人、今天就要出發的人不用走三步
     private var pasteEntry: some View {
         DomySection {
             SettingsRow(store.startDraft.paste ? "不貼了，一步一步填" : "我已經有行程，貼上來") {
                 pasteTapped()
             }
             .accessibilityIdentifier("start-paste")
+            SettingsRow(QUICK_TITLE, value: "只問四件事") {
+                quickTapped()
+            }
+            .accessibilityIdentifier("start-quick")
         }
     }
 
@@ -547,7 +616,7 @@ struct StartTrip: View {
         let lack: [String] = missing(now)
         let showLack: Bool = nagged && !lack.isEmpty
         // 這兩行字都靠左：兩行時置中會變成第一行滿版、第二行縮在中間，看起來像兩種對齊
-        if now == 1, let past = store.startDraft.expired, form.start == nil {
+        if !quick, now == 1, let past = store.startDraft.expired, form.start == nil {
             DomyText("你選的 \(fmtDay(past))已經過了，這趟還沒排。重選一次到的那天。", .footnote, tone: .destructive)
                 .fillLeading()
                 // 離按鈕補到 s3（StartBar 本身隔 s1）。下面還有「還沒選」那行時，它的點擊範圍已經隔開了
@@ -569,7 +638,13 @@ struct StartTrip: View {
             .accessibilityHint("點了捲到還沒選的那一格")
             .accessibilityIdentifier("start-missing")
         }
-        if now >= stepCount {
+        if quick {
+            // 還沒選城市不知道手機排不排得了，先寫幫我排；選了沒資料的城市又叫不到 AI 才照實寫開空的
+            DomyButton(whole || pack || form.city == nil ? "幫我排" : "先開一趟空的", fullWidth: true) {
+                goQuick()
+            }
+            .accessibilityIdentifier("start-go")
+        } else if now >= stepCount {
             // 叫不到 AI、手機也沒有那裡的資料：按了是開空的，按鈕就照實寫
             DomyButton(whole || pack ? "幫我排" : "先開一趟空的", fullWidth: true) {
                 go()
