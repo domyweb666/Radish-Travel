@@ -25,6 +25,11 @@ struct QuickEnds: Equatable, Sendable {
 
 /// 沒問的先當最後一天下午走（跟三步先幫忙選的一樣）
 let QUICK_LEAVE: Part = Part.pm
+/// 只有一天的行程沒問幾點走：先當晚上走，白天排得到站（下午走的話到的那天就整天在路上）
+func quickLeave(days: Int?) -> Part {
+    return days == 1 ? Part.eve : QUICK_LEAVE
+}
+
 /// 沒問的先當兩個人（跟三步先幫忙選的一樣）
 let QUICK_PEOPLE: Int = 2
 /// 幾點以後今天就不排站了：這時候才開始排，晚上那一段也走不完
@@ -61,17 +66,20 @@ func quickEnds(_ pick: QuickArrive, hour: Int) -> QuickEnds {
     }
 }
 
-/// 今天還排得到站的時段：到了之後不在路上的（endsOpenParts），再拿掉現在已經過了的
-func quickTodayParts(_ pick: QuickArrive, hour: Int) -> [Part] {
+/// 今天還排得到站的時段：到了之後不在路上的（endsOpenParts），再拿掉現在已經過了的。
+/// days 是去幾天：只有一天的當天就要走，晚上不排
+func quickTodayParts(_ pick: QuickArrive, hour: Int, days: Int = 2) -> [Part] {
     let ends: QuickEnds = quickEnds(pick, hour: hour)
-    let open: [Part] = endsOpenParts(TRIP_DAYS_MIN, ends.arrive, QUICK_LEAVE, 1, early: ends.early)
+    let open: [Part] = endsOpenParts(max(1, days), ends.arrive, quickLeave(days: days), 1, early: ends.early)
     let nowAt: Int = PARTS.firstIndex(of: partAt(quickDayHour(pick, hour: hour))) ?? 0
     return open.filter { (p: Part) -> Bool in (PARTS.firstIndex(of: p) ?? 0) >= nowAt }
 }
 
 /// 「幾點到」下面那一行：今天從哪一段開始排，或今天不排站。照實寫，不講成今天也有排
-func quickTodayNote(_ pick: QuickArrive, hour: Int) -> String {
-    guard let first = quickTodayParts(pick, hour: hour).first else {
+func quickTodayNote(_ pick: QuickArrive, hour: Int, days: Int = 2) -> String {
+    guard let first = quickTodayParts(pick, hour: hour, days: days).first else {
+        // 只有一天的行程沒有明天
+        if days == 1 { return "今天排不到站了。" }
         // 已經到了、過了半夜：「今天」「明天」會聽不懂是哪一天
         if pick == .here && hour < LAST_NIGHT_UNTIL { return "已經過半夜了，先不排站，天亮後開始排。" }
         return "今天不排站，明天開始排。"

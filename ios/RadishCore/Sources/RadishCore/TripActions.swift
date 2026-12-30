@@ -360,6 +360,17 @@ func shelveCurrent(_ d: inout AppState) {
     clearCurrent(&d)
 }
 
+/// 開新的一趟之前，把現在這趟讓出來。「我」、我的旅行、回來後的今日、這趟走完那張卡都走這裡（2026-12-30）。
+/// done 是這趟已經走完（過了最後一天）：照收起來那一套（archiveTrip），有去過的站收進去過的地方，回提示條要講的字。
+/// 還沒走完：原樣放到其他排好的，不講話（按之前已經問過了）。沒有這趟回 nil、什麼都不動
+@discardableResult
+func clearForNewTrip(_ d: inout AppState, done: Bool) -> String? {
+    guard d.trip != nil else { return nil }
+    if done { return archiveTrip(&d) }
+    shelveCurrent(&d)
+    return nil
+}
+
 /// 切到另一趟：現在這趟先放一邊，再把那一趟拿出來
 @discardableResult
 func openShelved(_ d: inout AppState, _ id: String) -> String? {
@@ -382,6 +393,33 @@ func openShelved(_ d: inout AppState, _ id: String) -> String? {
     // 那一趟是哪一種旅行，平常的我就換成那一套：畫面上看的、重排、送給 AI 的都照它
     followKind(&d, x.trip.kind)
     return "切到「\(tripTitle(x.trip))・\(fmtDay(x.trip.start))出發」了。"
+}
+
+/// 「其他排好的」裡今天正在走的那一趟（今天落在它的日期內）：回它在架上的代號。
+/// 點別趟來看之後忘了換回來，今日才不會一直停在那一趟（2026-12-30 客群模擬第三輪）。
+/// 現在這趟自己就在日期內、沒有現在這趟（正在開新的一趟，不打斷）、收起來的趟，都不算，回 nil。
+/// 兩趟以上都在日期內拿先出發的。幾點照 phaseNow：過了半夜到 4 點前還算前一天
+func shelvedLive(_ d: AppState, today: String, hour: Int) -> String? {
+    guard let cur = d.trip else { return nil }
+    if case .trip = phaseNow(cur.start, cur.days, today, d.debugDay, hour: hour) { return nil }
+    var found: Shelved? = nil
+    for x in d.shelf where x.shut != true {
+        guard case .trip = phaseNow(x.trip.start, x.trip.days, today, x.debugDay, hour: hour) else { continue }
+        if let had = found, had.trip.start <= x.trip.start { continue }
+        found = x
+    }
+    return found?.id
+}
+
+/// 換回今天正在走的那一趟（shelvedLive）：現在這趟原樣放到其他排好的，跟自己點那一列一樣，可以復原。
+/// 沒有這種趟回 nil、什麼都不動
+@discardableResult
+func openLive(_ d: inout AppState, today: String, hour: Int) -> String? {
+    guard let id = shelvedLive(d, today: today, hour: hour) else { return nil }
+    guard let x = d.shelf.first(where: { (s: Shelved) -> Bool in s.id == id }) else { return nil }
+    let name: String = tripTitle(x.trip)
+    guard openShelved(&d, id) != nil else { return nil }
+    return "今天在「\(name)」的日期裡，先換回這一趟了。"
 }
 
 /// 換到別趟之後，平常的我跟著換成那一趟的那一種。舊檔的行程沒記哪一種（nil）就不動。
@@ -822,11 +860,11 @@ func removeFromPool(_ d: inout AppState, _ name: String) -> String? {
 
 /* ---------- 復原 ---------- */
 
-/// 改之前的樣子，復原用。只放在記憶體。
+/// 改之前的樣子，復原用。會存到手機裡（UndoKeep.swift），所以要 Codable；加欄位用可以沒有的型別，舊的紀錄才讀得回來。
 /// 只改這趟的那一步：還原行程（順路清單在裡面）、下次再來、去過的旅行、學到的；對話、打勾不動，
 /// 只有這一步因為日期變了拿掉的「訂好了」（dropMovedBooks）會打回來。
 /// 換掉現在這趟的那一步（切到別趟、開新的一趟、收起來、不要這一版）：連其他排好的、對話、打的勾一起還原
-struct UndoSnap: Sendable {
+struct UndoSnap: Codable, Sendable {
     var trip: Trip?
     var seeds: [Seed]
     /// 還沒放進哪一趟的順路清單（AppState.pool）
@@ -864,7 +902,7 @@ struct UndoSnap: Sendable {
 }
 
 /// 改從哪裡出發之前選的國碼。code 是 nil 是那時還沒選過、照手機的地區
-struct HomeWas: Hashable, Sendable {
+struct HomeWas: Codable, Hashable, Sendable {
     var code: String?
 }
 

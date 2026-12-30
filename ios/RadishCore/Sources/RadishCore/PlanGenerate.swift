@@ -613,6 +613,7 @@ private func generateBody(
         start: d.start, days: d.days, arrive: d.arrive, leave: d.leave, people: d.people,
         slots: slots, flight: 0, spend: nil, rate: nil, wish: d.wish, kind: d.kind, staySpot: d.staySpot,
         unpicked: unpicked.isEmpty ? nil : unpicked, who: d.who, kidAge: d.kidAge,
-        stays: d.stays, early: d.early, drive: d.drive, busy: d.busy, hired: d.hired, depart: d.depart
+        stays: d.stays, early: d.early, drive: d.drive, busy: d.busy, hired: d.hired, depart: d.depart,
+        departWay: d.departWay
     )
 }

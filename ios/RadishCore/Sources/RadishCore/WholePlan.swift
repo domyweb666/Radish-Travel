@@ -41,14 +41,8 @@ func wholeBigMax(_ st: Settings) -> Int {
 
 /* ---------- 請 AI 重排之前那一句：哪些站不會動 ---------- */
 
-/// 有整理好資料的城市（首爾）：自己加的站也釘在原位（dayHeld）。畫面用 wholeRedoKeeps，會照城市挑對的那一句
-let WHOLE_REDO_KEEPS: String = "鎖住、去過、訂好、自己加的站，還有你寫過時間、備註、標了要先訂的站，都不會動。排完可以復原。想讓自己加的站換天，先自己移過去。"
-/// 其他城市：自己加的站沒有釘住（dayHeld），不能講成不會動
-let WHOLE_REDO_KEEPS_CITY: String = "鎖住、去過、訂好的站，還有你寫過時間、備註、標了要先訂的站，都不會動。排完可以復原。其他自己加的站可能換掉，換掉的放進下次再來；想留著就先鎖住。"
-
-func wholeRedoKeeps(_ t: Trip) -> String {
-    return t.hasPack ? WHOLE_REDO_KEEPS : WHOLE_REDO_KEEPS_CITY
-}
+/// 每個城市請 AI 重排時自己加的站都釘在原位（tripHeldAI）
+let WHOLE_REDO_KEEPS: String = "你自己加的站不會動，空的時段會補上。鎖住、去過、訂好的站，還有你寫過時間、備註、標了要先訂的站也不會動。排完可以復原。想讓自己加的站換天，先自己移過去。"
 
 /* ---------- 這趟的條件：聊天、換一站、重排一天、附近、下雨、排整趟都帶（2026-12-29，客群模擬卡點 1、4、8、12） ---------- */
 
@@ -147,7 +141,11 @@ func tripHabitText(_ trip: Trip, _ st: Settings, whole: Bool = false, now: TripN
         if wholeBigMax(st) == WHOLE_BIG_MAX_SLOW {
             out.append("他要輕鬆的步調：一天最多 \(WHOLE_BIG_MAX_SLOW) 個主要景點（s 是 L），其他都排小地方（S）")
         }
-        if trip.depart == nil && wholeEdgeFull(trip, trip.days, now: now) {
+        if trip.depart == nil && trip.days == 1 {
+            // 只有一天的行程：到的那天就是走的那天，不講「最後一天晚上才走」
+            let full: Bool = wholeEdgeFull(trip, 1, now: now)
+            out.append("這趟只有一天，當天來回" + (full ? "，上午、下午都有空，可以排主要景點" : ""))
+        } else if trip.depart == nil && wholeEdgeFull(trip, trip.days, now: now) {
             out.append("最後一天晚上才走，上午、下午都有空，可以排主要景點")
         }
         if trip.days > 1 && wholeEdgeFull(trip, 1, now: now) { out.append("第 1 天一早就到，上午、下午都有空，可以排主要景點") }

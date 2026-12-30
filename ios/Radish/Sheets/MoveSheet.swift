@@ -545,6 +545,9 @@ private struct MoveSummary: View {
                     placeText("這天\(kindWords(it.c).shut)：\(why)", .subheadline, tone: .destructive)
                 } else if let why = tripPartShut(trip, it.id, to.day, to.part) {
                     placeText(why, .subheadline, tone: .destructive)
+                } else if let said = tipShutLine(trip, it, to.day) {
+                    // 資料包查不到公休的站：須知（AI 估的）寫那天星期幾休，提醒一句，不擋（RadishCore/TipShut.swift）
+                    placeText(said, .subheadline, tone: .destructive)
                 }
                 if let warn = tooMany(to) {
                     placeText(warn, .subheadline, tone: .destructive)

@@ -391,6 +391,37 @@ final class WholePlanTests: XCTestCase {
         XCTAssertEqual(more, WholeBuilt.redo("舊的站"))
     }
 
+    func test自己加的站AI沒留在原位_手機放回去_不重叫() throws {
+        var old: Trip = try tokyoTrip()
+        try put(&old, 2, .am, Stop(id: "m1", n: "朋友開的咖啡", kr: "", s: .S, c: .cafe, lat: 35.68, lng: 139.76, mine: true))
+        try put(&old, 2, .pm, Stop(id: "m2", n: "故宮", kr: "", s: .L, c: .sight, lat: 35.68, lng: 139.76, mine: true))
+        // 東京沒有資料包：手機規則不釘自己加的站，請 AI 排才釘
+        XCTAssertTrue(tripHeld(old, [:]).isEmpty)
+        let held: Set<String> = tripHeldAI(old, [:])
+        XCTAssertEqual(held, ["m1", "m2"])
+        // AI 把咖啡拿掉、故宮移到晚上
+        let out: WholePlanOut = plan([[:], [.am: [ws("上野公園")], .pm: [ws("美術館")], .eve: [ws("故宮", .L)]]])
+        // 沒說可以自己放回去的，照舊重叫
+        XCTAssertEqual(buildWholeTrip(out, old, defaultSettings(), held: held), WholeBuilt.redo("朋友開的咖啡"))
+        let r: (trip: Trip, notes: WholeNotes) = try done(
+            buildWholeTrip(out, old, defaultSettings(), held: held, soft: held))
+        XCTAssertEqual(names(r.trip), ["朋友開的咖啡", "上野公園", "故宮", "美術館"])
+        let cafe: Found = try XCTUnwrap(findItem(r.trip, "m1"))
+        XCTAssertEqual(cafe.s.part, Part.am)
+        XCTAssertEqual(cafe.it.mine, true)
+        XCTAssertNil(cafe.it.ai)
+        XCTAssertEqual(findItem(r.trip, "m2")?.s.part, Part.pm)
+        XCTAssertEqual(r.notes.fixed.count, 1)
+        XCTAssertTrue(r.notes.fixed[0].contains("朋友開的咖啡") && r.notes.fixed[0].contains("故宮"), r.notes.fixed[0])
+        // AI 有照做的，帶名字就認得回原本那一站
+        let good: WholePlanOut = plan([[:], [.am: [ws("朋友開的咖啡"), ws("上野公園")], .pm: [ws("故宮", .L, id: "m2")]]])
+        let ok: (trip: Trip, notes: WholeNotes) = try done(
+            buildWholeTrip(good, old, defaultSettings(), held: held, soft: held))
+        XCTAssertEqual(names(ok.trip), ["朋友開的咖啡", "上野公園", "故宮"])
+        XCTAssertNotNil(findItem(ok.trip, "m1"))
+        XCTAssertTrue(ok.notes.fixed.isEmpty)
+    }
+
     func test一站都沒有_報錯() throws {
         let old: Trip = try tokyoTrip()
         let empty: WholePlanOut = try XCTUnwrap(readWholePlan("{\"reply\":\"排不出來\",\"days\":[]}"))

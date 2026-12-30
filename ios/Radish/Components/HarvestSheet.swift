@@ -163,9 +163,10 @@ private struct HarvestCase: View {
 
 /* ---------- 數字 ---------- */
 
-/// 一格數字：大字在上、說明在下。大字級時一格一列，數字和說明並排
+/// 一格數字：大字在上、說明在下。大字級時一格一列，數字和說明並排。
+/// value 是已經排好的字：幾站、幾句、幾張是數字，這趟記的花費帶錢的記號
 private struct HarvestCount: View {
-    let count: Int
+    let value: String
     let label: String
     let spoken: String
     let wide: Bool
@@ -175,13 +176,13 @@ private struct HarvestCount: View {
         Group {
             if wide {
                 HStack(alignment: .firstTextBaseline, spacing: T.Space.s3) {
-                    DomyText("\(count)", .title1, tone: .strong)
+                    DomyText(value, .title1, tone: .strong)
                     DomyText(label, .footnote, tone: .secondary)
                         .fillLeading()
                 }
             } else {
                 VStack(spacing: T.Space.s1) {
-                    DomyText("\(count)", .title1, tone: .strong)
+                    DomyText(value, .title1, tone: .strong)
                     DomyText(label, .footnote, tone: .secondary, align: .center)
                 }
             }
@@ -329,15 +330,23 @@ struct HarvestSheet: View {
             wide
             ? AnyLayout(VStackLayout(spacing: T.Space.s2))
             : AnyLayout(HStackLayout(spacing: T.Space.s2))
-        layout {
-            if h.stops > 0 {
-                HarvestCount(count: h.stops, label: "去過的站", spoken: "去過 \(h.stops) 站", wide: wide)
+        // 這趟記的花費自己一列：錢的數字長，跟那三格擠在同一排放不下。有記才有（RadishCore/Harvest.swift 的 harvestSpend）
+        let spend: HarvestSpend? = harvestSpend(v.kept)
+        VStack(spacing: T.Space.s2) {
+            layout {
+                if h.stops > 0 {
+                    HarvestCount(value: "\(h.stops)", label: "去過的站", spoken: "去過 \(h.stops) 站", wide: wide)
+                }
+                if h.lines > 0 {
+                    HarvestCount(value: "\(h.lines)", label: "寫的句子", spoken: "寫了 \(h.lines) 句", wide: wide)
+                }
+                if h.photos > 0 {
+                    HarvestCount(value: "\(h.photos)", label: "照片", spoken: "\(h.photos) 張照片", wide: wide)
+                }
             }
-            if h.lines > 0 {
-                HarvestCount(count: h.lines, label: "寫的句子", spoken: "寫了 \(h.lines) 句", wide: wide)
-            }
-            if h.photos > 0 {
-                HarvestCount(count: h.photos, label: "照片", spoken: "\(h.photos) 張照片", wide: wide)
+            if let spend {
+                HarvestCount(value: spend.amount, label: spend.label, spoken: spend.spoken, wide: true)
+                    .accessibilityIdentifier("harvest-spend")
             }
         }
         .accessibilityElement(children: .contain)

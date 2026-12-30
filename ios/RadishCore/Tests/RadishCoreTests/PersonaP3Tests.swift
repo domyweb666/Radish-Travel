@@ -134,7 +134,11 @@ final class PersonaP3Tests: XCTestCase {
     }
 
     func test其他城市不編怎麼從機場過去() throws {
-        let hint: LandingHint = try XCTUnwrap(landingHint(try kyotoTrip(nil), defaultSettings(), 1, hour: 10))
-        XCTAssertEqual(hint, LandingHint(tops: [LANDING_OWN], lines: []))
+        // 沒有資料的城市不放那張「沒有資料請自己查」的卡，今日頁照平常放回住的地方（2026-12-30）
+        XCTAssertNil(landingHint(try kyotoTrip(nil), defaultSettings(), 1, hour: 10))
+        // 自己開車的那句有用，照舊放
+        var drive: Trip = try kyotoTrip(nil)
+        drive.drive = true
+        XCTAssertEqual(landingHint(drive, defaultSettings(), 1, hour: 10), LandingHint(tops: [LANDING_DRIVE], lines: []))
     }
 }

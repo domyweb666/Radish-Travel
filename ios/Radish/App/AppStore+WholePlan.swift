@@ -61,7 +61,15 @@ extension AppStore {
     private func wholeOutOfQuota(_ dest: AIDest) -> Bool {
         guard dest.kind == AIKind.server, let id = s.trip?.id else { return false }
         if serverPlanKeptLive(wholeKeptLoad(), tripId: id, at: Date().timeIntervalSince1970) { return false }
-        return passPlanBlocked(PassStore.shared.book, id)
+        // 免費那一次在別趟用掉了、這趟又沒有通行證：這一趟還沒問過後端也知道會被擋
+        return passPlanBlocked(PassStore.shared.book, id) || passFreeGone(PassStore.shared.book, id)
+    }
+
+    /// 開一趟那幾頁用：走後端，這支手機免費排整趟那一次用過了。新開的一趟還沒有通行證，按「幫我排」只會開付費頁，
+    /// 所以字和按鈕要先講清楚。自己填金鑰、連電腦的不算次數，是 false；後端還沒講過的也是 false
+    var wholeFreeGone: Bool {
+        if !passOn { return false }
+        return passFreeGone(PassStore.shared.book, nil)
     }
 
     /// 按「請 AI 重排」會被次數擋下來：畫面不問這次想改什麼，直接開付費頁
@@ -224,7 +232,10 @@ extension AppStore {
         vetStop()
         let base: Settings = s.settings
         let redo: Bool = !allItems(old).isEmpty
-        let held: Set<String> = tripHeld(old, s.checks)
+        // 每個城市自己加的站都留在原位（tripHeldAI）。比 tripHeld 多出來的那幾站是 soft：
+        // AI 沒照做不重叫、不算沒排成，手機自己放回原位（buildWholeTrip）
+        let held: Set<String> = tripHeldAI(old, s.checks)
+        let soft: Set<String> = held.subtracting(tripHeld(old, s.checks))
         let clock: ChatClock? = phase.map { (p: Phase) -> ChatClock in chatClock(p) }
         let now: TripNow? = tripNow(clock)
         let on: String = today
@@ -296,7 +307,7 @@ extension AppStore {
                 if let left { self.passNoted(old.id, left) }
                 if blocked != nil { break }
                 guard let got = out else { break }
-                let result: WholeBuilt = buildWholeTrip(got, old, base, held: held, now: now, on: on)
+                let result: WholeBuilt = buildWholeTrip(got, old, base, held: held, now: now, on: on, soft: soft)
                 if case .redo = result, tries < 2 { continue }
                 built = result
                 break

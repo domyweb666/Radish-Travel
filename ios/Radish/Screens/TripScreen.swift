@@ -109,6 +109,9 @@ struct TripScreen: View {
             // 剛排好的停在整趟，第一眼是「排好了，幾天幾站」；換到別趟回到一次看一天（看哪一天由外殼的 DayWatch 重設）
             showAll = landsOnAll()
         }
+        .onChange(of: store.wholeStage) { (was: WholeStage, now: WholeStage) in
+            landOnToday(was, now)
+        }
         .onChange(of: nav.wantsWholeTrip, initial: true) { (_: Bool, now: Bool) in
             // 今日的「這趟」那一列：第一次打開這個分頁也要停在整趟，所以帶 initial
             if now {
@@ -143,6 +146,15 @@ struct TripScreen: View {
         // AI 排的那一版最上面有自己的幾塊，從第 1 天看起；還沒有站的也沒有剛排好那張卡
         if trip.planNotes != nil || allItems(trip).isEmpty { return false }
         return PlannedSeen.fresh(trip)
+    }
+
+    /// 到的那天就是今天，AI 剛把整趟排好的那一下：切到「今日」，第一眼是現在要去哪（客群模擬第三輪 D5）。
+    /// 只管第一次排（不是重排）、今天是第 1 天、人還在這個分頁最上層；沒排成、按了先不排的不切
+    private func landOnToday(_ was: WholeStage, _ now: WholeStage) {
+        guard case .waiting(since: _, redo: let redo, onTrip: _) = was, !redo, now == WholeStage.idle else { return }
+        guard nav.tab == TabKey.trip, nav.trip.isEmpty, let trip = store.s.trip, !allItems(trip).isEmpty else { return }
+        guard case .trip(let day)? = store.phase, day == 1 else { return }
+        nav.show(.today)
     }
 
     /// 現在看的是第幾天：點了哪一天（記在 Nav，切分頁回來還在，問 AI 也照這個）；

@@ -1,5 +1,6 @@
 // 選到的那天和回來那天的月曆。今天以前的日子不能選。
 // 第一下點抵達當地那天、第二下點回來那天，兩天之間整段標起來（QC-0013 #104，點了之後怎麼算在 RadishCore 的 DateRange.swift）。
+// 同一天點兩下是當天來回：只有那一格是黑底，沒有中間那條。
 // 對應 mobile/src/components/Calendar.tsx（Foundation 已經有 Calendar，所以改名 CalendarGrid）。
 import SwiftUI
 
@@ -162,6 +163,8 @@ struct CalendarGrid: View {
     /// 念給 VoiceOver 聽的：哪天，加上是到、回來還是在這趟裡
     private func dayLabel(_ iso: String, _ day: Int) -> String {
         let head: String = "\(month) 月 \(day) 日，星期\(weekday(iso))"
+        // 同一天點兩下：當天來回，到和回來是同一格
+        if iso == value && iso == end { return head + "，當天來回" }
         if iso == value { return head + "，到的那天" }
         if iso == end { return head + "，回來那天" }
         if inRange(iso) { return head + "，在這趟裡" }

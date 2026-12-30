@@ -762,6 +762,8 @@ struct TripDayPlan {
     let noStay: Bool
     /// 中途換過住處、頭尾只有一頭還沒填
     var half: Bool = false
+    /// 當天來回、沒寫住哪（oneDayNoStay）：最下面那一行不講還沒填住的地方
+    var quietStay: Bool = false
 }
 
 /// 一天的行程要排成哪幾列
@@ -837,14 +839,14 @@ func tripDayRows(_ trip: Trip, _ settings: Settings, _ day: Int) -> TripDayPlan 
     let gone: Int = (ends.startMissing ? 1 : 0) + (ends.endMissing ? 1 : 0)
     return TripDayPlan(
         rows: rows, stops: stops.count, legs: max(0, legCount - gone), total: total, unknown: unknown,
-        noStay: ends.noStay, half: ends.half)
+        noStay: ends.noStay, half: ends.half, quietStay: oneDayNoStay(trip))
 }
 
 /// 這一天清單最下面那一行：幾站、路上大約多久（估）。字在 RadishCore/TripLines.swift，跟地圖那張講同一件事
 func tripDayTotalLine(_ plan: TripDayPlan) -> String? {
     return dayTotalText(
         stops: plan.stops, legs: plan.legs, total: plan.total, unknown: plan.unknown, noStay: plan.noStay,
-        half: plan.half)
+        half: plan.half, quiet: plan.quietStay)
 }
 
 /// 每一天前面那一行：第 N 天・日期，旅途中的今天後面多寫今天

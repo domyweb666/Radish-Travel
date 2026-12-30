@@ -182,10 +182,14 @@ struct MapSheet: View {
         let _: Bool = store.subwayReady
         let legs: [RoadLeg] = roadLegs(trip, store.s.settings, day)
         let ends: DayEnds = dayEnds(store.s.settings, trip, day)
-        let total: String = routeTotalText(legs, pack: trip.hasPack, ends: ends)  // city-ok: 班表只有首爾有，合計每個城市都有
-        DomyText(sentenceGlued(total), .subheadline, weight: .semibold, numeric: true)
-            .accessibilityLabel(total)
-            .accessibilityIdentifier("route-total")
+        let total: String = routeTotalText(
+            legs, pack: trip.hasPack, ends: ends, quiet: oneDayNoStay(trip))  // city-ok: 班表只有首爾有，合計每個城市都有
+        // 當天來回、沒寫住哪、只有一站：沒有路要算，不放這一行
+        if !total.isEmpty {
+            DomyText(sentenceGlued(total), .subheadline, weight: .semibold, numeric: true)
+                .accessibilityLabel(total)
+                .accessibilityIdentifier("route-total")
+        }
         askButton
     }
 

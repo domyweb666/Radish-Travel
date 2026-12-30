@@ -79,8 +79,9 @@ final class StartStepsUITests: SceneUITestCase {
         XCTAssertTrue(see("start-title").label.contains("住哪一帶"), byId("start-title").label)
         see("start-back")
         chosen(["arrive-pm", "leave-pm", "base-none", "people-2"], "第二步先幫忙選的")
-        XCTAssertTrue(see("arrive-guess").label.contains("先幫你選下午"), byId("arrive-guess").label)
-        XCTAssertTrue(see("leave-guess").label.contains("先幫你選下午"), byId("leave-guess").label)
+        // 2026-12-30 起旁邊只寫「先幫你選的」：到的那天是今天會先選一早就到，不一定是下午
+        XCTAssertTrue(see("arrive-guess").label.contains("先幫你選的"), byId("arrive-guess").label)
+        XCTAssertTrue(see("leave-guess").label.contains("先幫你選的"), byId("leave-guess").label)
         XCTAssertTrue(see("people-guess").label.contains("先幫你選的"), byId("people-guess").label)
         XCTAssertTrue(see("base-note").label.contains("先當作住"), byId("base-note").label)
         XCTAssertTrue(byId("start-next").exists, "首爾的第二步後面還有一步")

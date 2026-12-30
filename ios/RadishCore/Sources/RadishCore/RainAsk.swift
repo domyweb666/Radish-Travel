@@ -158,7 +158,8 @@ private func rainOp(_ p: RainAskPick) -> [String: Any] {
 /// 照列的換上去，回提示條那一句；一站都沒換成是 nil、d 不動。呼叫端用 act(undoable: true) 包起來
 func applyRainAsk(_ d: inout AppState, _ day: Int, _ picks: [RainAskPick], _ now: TripNow?) -> String? {
     var done: [RainAskPick] = []
-    for p in rainAskLeft(picks, d, day, now) where swapTakeIdea(&d, p.outId, [rainOp(p)]) != nil {
+    // 換掉的站是他開一趟時點名要的：放進下次再來，放晴了排得回來
+    for p in rainAskLeft(picks, d, day, now) where swapTakeIdea(&d, p.outId, [rainOp(p)], why: RAIN_SWAPPED_WHY) != nil {
         done.append(p)
     }
     if done.isEmpty { return nil }

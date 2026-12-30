@@ -454,4 +454,25 @@ final class TodayPageUITests: SceneUITestCase {
         XCTAssertFalse(isThere("today-unmarked"), "標過去過的，不該說還沒有標")
         XCTAssertTrue(hasText("去過的站和照片都收在這一趟裡"), "標過去過的，那一句要照舊")
     }
+
+    /// 2026-12-30 客群模擬第三輪：回來後的今日有「開下一趟」，按了這趟收進去過的地方、升回顧，關掉就是開一趟；「我」找得到去過的地方
+    func test21回來後_開下一趟_收進去過的地方看回顧() {
+        openScene("done")
+        openTab("today")
+        XCTAssertEqual(see("today-next-trip").label, "開下一趟")
+        pause()
+        shot("回來後-開下一趟")
+        tapId("today-next-trip")
+        see("harvest-done", timeout: 10)
+        pause(2)
+        shot("回來後-開下一趟的回顧")
+        tapId("harvest-done")
+        XCTAssertTrue(waitUntil(timeout: 10) { !self.isThere("harvest-done") }, "回顧應該收掉了")
+        // 半頁蓋著的時候分頁列查不到，關掉才看
+        XCTAssertTrue(waitUntil(timeout: 10) { self.tabButton("trip").isSelected }, "按了開下一趟，沒有切到這趟")
+        see("start-bar")
+        openTab("me")
+        see("me-row-world")
+        XCTAssertEqual(byId("me-row-new-trip").label, "開一趟")
+    }
 }

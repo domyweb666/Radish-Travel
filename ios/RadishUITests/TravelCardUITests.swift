@@ -40,7 +40,9 @@ final class TravelCardUITests: SceneUITestCase {
     private func onStart(file: StaticString = #filePath, line: UInt = #line) {
         let closed: Bool = waitUntil(timeout: 20) { !self.isThere("travel-use") && !self.isThere("travel-start") }
         XCTAssertTrue(closed, "旅行牌沒有收掉", file: file, line: line)
-        requireVisible(idQuery("travel-row"), "第一步上面那張小牌", timeout: 20, file: file, line: line)
+        // 2026-12-30 起小牌在月曆下面（必填的去哪和月曆搬到最上面），要捲過去才看得到
+        see("travel-row", timeout: 20, file: file, line: line)
+        bring("travel-row", file: file, line: line)
     }
 
     func test01走完五題_小牌寫得出來_重開不再問() {

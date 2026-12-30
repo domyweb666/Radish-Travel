@@ -130,12 +130,14 @@ func wholeShutText(_ name: String, _ day: Int, _ part: Part, _ why: String) -> S
 ///   第二站給新的代號。repeats 是 false（只重排一天）就照舊只留第一次
 /// - 留白的時段照樣留白（wholeRests）
 /// - 鎖住、去過的站沒有留在原本那一天那一段：回 .redo
+/// - soft 裡的站（held 裡、使用者自己加的那幾站）AI 沒留在原位：不重叫，手機自己放回原本那一段，記在 fixed；
+///   AI 把它寫到別段的那一筆不排，不然同一站會出現兩次
 /// - 一站都沒有：回 .fail(.empty)
 /// 這趟的其他東西（花費、清單、代號、問了幾句）都照 old 留著
 func buildWholeTrip(
     _ out: WholePlanOut, _ old: Trip, _ base: Settings, held: Set<String>? = nil, now: TripNow? = nil,
     on: String = todayISO(), repeats: Bool = true, closed: ClosedCheck = closedByFacts,
-    parts: PartCheck = partClosedByFacts
+    parts: PartCheck = partClosedByFacts, soft: Set<String> = []
 ) -> WholeBuilt {
     let st: Settings = tripSettings(base, old.tweaks)
     let cap: Int = wholePartMax(st)
@@ -201,9 +203,13 @@ func buildWholeTrip(
         guard let id = e.heldId else { continue }
         if keptAt[id] == wholeIndex(e.day, e.part) { stayed.insert(id) }
     }
+    var softBack: Set<String> = []  // 自己加的站 AI 沒留在原位：等一下手機放回去
     for i in frame.indices where open[i] {
         for it in frame[i].items where keptAt[it.id] != nil {
-            if !stayed.contains(it.id) { return .redo(it.n) }
+            if !stayed.contains(it.id) {
+                if !soft.contains(it.id) { return .redo(it.n) }
+                softBack.insert(it.id)
+            }
             usedNow.insert(it.id)
         }
     }
@@ -225,6 +231,8 @@ func buildWholeTrip(
             continue
         }
         let i: Int = wholeIndex(e.day, e.part)
+        // 自己加的站被 AI 寫到別段：不照它的，原本那一站等一下放回原位
+        if let id = e.heldId, softBack.contains(id) { continue }
         if let id = e.heldId, !repeats || keptAt[id] == i {
             // 留著的站原樣放回去；同一段又寫了一次的不管
             guard keptAt[id] == i, !placedHeld.contains(id), let x = findItem(old, id) else { continue }
@@ -295,6 +303,26 @@ func buildWholeTrip(
         fresh.insert(it.id)
         tokOf[it.id] = e.tok
         if let b = before { prevTok[it.id] = b }
+    }
+
+    /* 自己加的站 AI 沒留在原位：放回原本那一段最前面，照原本的順序。過期的「從上一站怎麼來」不留 */
+    var backNames: [String] = []
+    for i in frame.indices where open[i] && !softBack.isEmpty {
+        var back: [Stop] = []
+        for it in frame[i].items where softBack.contains(it.id) && keptAt[it.id] == i {
+            var one: Stop = it
+            one.go = nil
+            one.goFrom = nil
+            back.append(one)
+            backNames.append(it.n)
+        }
+        if !back.isEmpty { grid[i].insert(contentsOf: back, at: 0) }
+    }
+    if !backNames.isEmpty {
+        // 一行講完，站多就只講幾站
+        let shown: String = backNames.prefix(3).map { (n: String) -> String in "「\(n)」" }.joined(separator: "、")
+        let more: String = backNames.count > 3 ? "等 \(backNames.count) 站" : ""
+        notes.fixed.append("\(shown)\(more)是你自己加的，AI 想換掉或移走，手機留在原位")
     }
 
     /* 一段超過上限：新排的站移到同一天還有位子的時段 */

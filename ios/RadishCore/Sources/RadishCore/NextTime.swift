@@ -98,7 +98,7 @@ func nextTimeDone(_ s: AppState) -> String? {
 /* ---------- 復原 ---------- */
 
 /// 答之前，這趟那一種的平常的我。留在復原紀錄裡（UndoSnap.nextWas），復原答案時一起退
-struct NextTimeWas: Sendable {
+struct NextTimeWas: Codable, Sendable {
     var kind: TripKind
     var settings: Settings
     /// 那一種那時還沒有自己的一套，settings 是從現在這一套抄的

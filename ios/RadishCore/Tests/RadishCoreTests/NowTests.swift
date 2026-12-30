@@ -34,17 +34,40 @@ final class NowTests: XCTestCase {
         XCTAssertFalse(slotPast(nil, 1, .am), "還沒出發時什麼都沒過")
     }
 
-    func test旅途中_過去的時段不准動_還沒到的照常改() throws {
+    /// 2026-12-30 起：過了的時段裡還沒去的站，用講的可以移到後面、拿掉（睡過頭那天）。
+    /// 排進過了的時段、動去過的站、把過了的站換成別的，照舊擋
+    func test旅途中_過了的時段不能排進去_去過的不動_還沒去的可以移走拿掉() throws {
         var t: Trip = trip()
         var seeds: [Seed] = []
         let now: TripNow? = tripNow(clock)
-        let before: Trip = t
         let old: Found = try XCTUnwrap(dayStops(t, 2).first, "第 2 天應該有站")
+        // 過了的時段裡另一站標成去過了
+        let other: Found? = allItems(t).first { (x: Found) -> Bool in
+            return slotPast(now, x.s.day, x.s.part) && x.it.id != old.it.id
+        }
+        let been: Found = try XCTUnwrap(other, "過了的時段應該不只一站")
+        t.slots[been.si].items[been.ii].status = .pulled
+        let before: Trip = t
 
-        let move: [Any] = [["op": "move", "id": old.it.id, "day": 4, "part": "pm"] as [String: Any]]
-        let r1: (changes: [String], notes: [String]) = applyOps(&t, &seeds, move, now)
+        // 去過的站：移走、拿掉都不行
+        let moveBeen: [Any] = [["op": "move", "id": been.it.id, "day": 4, "part": "pm"] as [String: Any]]
+        let r0: (changes: [String], notes: [String]) = applyOps(&t, &seeds, moveBeen, now)
+        XCTAssertEqual(r0.changes.count, 0)
+        XCTAssertTrue(r0.notes.first?.contains("去過了") == true)
+        let removeBeen: [Any] = [opJSON(.remove(id: been.it.id))]
+        XCTAssertEqual(applyOps(&t, &seeds, removeBeen, now).changes.count, 0)
+
+        // 還沒去的站搬進過了的時段：不行
+        let back: [Any] = [["op": "move", "id": old.it.id, "day": 3, "part": "am"] as [String: Any]]
+        let r1: (changes: [String], notes: [String]) = applyOps(&t, &seeds, back, now)
         XCTAssertEqual(r1.changes.count, 0)
         XCTAssertTrue(r1.notes.first?.contains("已經過了") == true)
+
+        // 過了的站換成別的地方：不行
+        let swapOut: [Any] = [["op": "replace", "id": old.it.id, "with": ["n": "測試咖啡"]] as [String: Any]]
+        let r2: (changes: [String], notes: [String]) = applyOps(&t, &seeds, swapOut, now)
+        XCTAssertEqual(r2.changes.count, 0)
+        XCTAssertTrue(r2.notes.first?.contains("已經過了") == true)
 
         let add: [Any] = [["op": "add", "day": 3, "part": "am", "place": ["n": "測試咖啡"]] as [String: Any]]
         XCTAssertTrue(applyOps(&t, &seeds, add, now).notes.first?.contains("已經過了") == true)
@@ -52,10 +75,26 @@ final class NowTests: XCTestCase {
         let swapToday: [Any] = [opJSON(.swapDays(a: 3, b: 4))]
         XCTAssertTrue(applyOps(&t, &seeds, swapToday, now).notes.first?.contains("不能整天對調") == true)
 
-        let remove: [Any] = [opJSON(.remove(id: old.it.id))]
-        XCTAssertEqual(applyOps(&t, &seeds, remove, now).changes.count, 0)
         XCTAssertEqual(seeds.count, 0)
         XCTAssertEqual(t, before, "擋下來的動作一個都沒改到行程")
+
+        // 還沒去的站拿掉：可以，收進下次再來（用另一份試，下面還要移它）
+        var cut: Trip = before
+        var cutSeeds: [Seed] = []
+        let remove: [Any] = [opJSON(.remove(id: old.it.id))]
+        XCTAssertEqual(applyOps(&cut, &cutSeeds, remove, now).changes.count, 1)
+        XCTAssertNil(findItem(cut, old.it.id))
+        XCTAssertEqual(cutSeeds.map { (s: Seed) -> String? in s.stop?.id }, [old.it.id])
+
+        // 還沒去的站移到還沒過的時段：可以
+        let move: [Any] = [["op": "move", "id": old.it.id, "day": 4, "part": "pm"] as [String: Any]]
+        let r3: (changes: [String], notes: [String]) = applyOps(&t, &seeds, move, now)
+        XCTAssertEqual(r3.changes.count, 1)
+        XCTAssertTrue(r3.notes.isEmpty, "\(r3.notes)")
+        let at: Found = try XCTUnwrap(findItem(t, old.it.id))
+        XCTAssertEqual(at.s.day, 4)
+        XCTAssertEqual(at.s.part, Part.pm)
+        XCTAssertEqual(seeds.count, 0)
 
         let later: [Any] = [opJSON(.swapDays(a: 4, b: 5))]
         XCTAssertEqual(applyOps(&t, &seeds, later, now).changes.count, 1, "還沒到的兩天照常對調")

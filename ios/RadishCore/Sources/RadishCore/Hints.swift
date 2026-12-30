@@ -162,7 +162,9 @@ let LANDING_HIRED: String = "包車過去的話，先跟司機約好在哪裡碰
 
 /// 第 1 天、還沒標去過任何一站，要不要講怎麼到住的地方。不管選幾點到都講。
 /// 晚上到的常常過了半夜才落地，那時還算第 1 天，照樣講（hour 是 24 到 27）。上午到的，到了晚上就收掉，下午到的過了半夜收掉（沒有按去過了的，不會掛一整天）。
-/// 首爾用核對過的那兩筆：白天寫機場線到住處大概多久（照班表估），深夜先講機場巴士。其他城市不編
+/// 首爾用核對過的那兩筆：白天寫機場線到住處大概多久（照班表估），深夜先講機場巴士。其他城市不編。
+/// 沒有資料包的城市不放這張（2026-12-30）：內文只會是「沒有資料請自己查」，還擋掉下面「回住的地方」；
+/// 自己開車、包車的那句有用（按找路看），照舊放
 func landingHint(
     _ t: Trip, _ base: Settings, _ today: Int, hour: Int, minute: Int = 0, _ c: SeoulChecked = SeoulChecked.shared
 ) -> LandingHint? {
@@ -172,8 +174,9 @@ func landingHint(
     if t.arrive != .eve && hour >= 24 { return nil }
     if dayStops(t, 1).contains(where: { (x: Found) -> Bool in x.it.status == .pulled }) { return nil }
     if t.drive == true { return LandingHint(tops: [t.hired == true ? LANDING_HIRED : LANDING_DRIVE], lines: []) }
-    let own: String = stayMissing(t) ? LANDING_OWN_NO_STAY : LANDING_OWN
-    if !t.hasPack { return LandingHint(tops: [own], lines: []) }
+    if !t.hasPack { return nil }
+    // 當天來回、沒寫住哪的不叫他填住處
+    let own: String = stayMissing(t) && !oneDayNoStay(t) ? LANDING_OWN_NO_STAY : LANDING_OWN
 
     let air: [NightLine] = (c.night ?? []).filter { (x: NightLine) -> Bool in
         return x.name.contains(NIGHT_AIR) && x.name.contains(NIGHT_AIR_IN)

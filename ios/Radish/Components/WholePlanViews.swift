@@ -339,10 +339,9 @@ private struct WholeRedoSheet: View {
         return note.count >= WHOLE_NOTE_MAX ? "最多 \(WHOLE_NOTE_MAX) 個字，後面打的不會留。" : nil
     }
 
-    /// 哪些站不會動。首爾和別的城市不一樣（WholePlan.swift）
+    /// 哪些站不會動。2026-12-30 起每個城市自己加的站都留在原位（tripHeldAI），所以都用同一句
     private var keeps: String {
-        guard let trip = store.s.trip else { return WHOLE_REDO_KEEPS }
-        return wholeRedoKeeps(trip)
+        return WHOLE_REDO_KEEPS
     }
 
     /// 走後端、手機知道還剩幾次才寫。自己填金鑰、連電腦的不算次數；還有不算次數的那一次也不寫
@@ -536,14 +535,27 @@ struct WholeNotesBlock: View {
                 DomyText(vet, .footnote, tone: .secondary)
                     .accessibilityIdentifier("whole-vet-line")
             }
+            // AI 講為什麼這樣排的那一句固定露在外面（2026-12-30）：不點開也知道哪幾天不能亂對調。其他提醒照舊收著
+            if let said = saidLine(notes) {
+                DomyText(sentenceGlued(said), .subheadline)
+                    .accessibilityLabel(said)
+                    .accessibilityIdentifier("whole-said")
+            }
             if !warn.isEmpty || !left.isEmpty || !fixed.isEmpty || !why.isEmpty {
                 folds(warn, left, fixed, why)
             }
             if store.wholeCanRedo {
-                DomyButton("請 AI 重排", variant: .secondary, size: .compact) {
-                    askRedo()
+                VStack(alignment: .leading, spacing: T.Space.s1) {
+                    DomyButton("請 AI 重排", variant: .secondary, size: .compact) {
+                        askRedo()
+                    }
+                    .accessibilityIdentifier("whole-redo")
+                    // 按之前就看得到：會被擋的寫要通行證，有次數的寫還剩幾次（2026-12-30）
+                    if let line = redoLine {
+                        DomyText(line, .footnote, tone: .secondary)
+                            .accessibilityIdentifier("whole-redo-line")
+                    }
                 }
-                .accessibilityIdentifier("whole-redo")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -560,11 +572,25 @@ struct WholeNotesBlock: View {
         }
     }
 
-    /// 「這趟要先知道的事」那一列：AI 回的那段話放第一條（點餐怎麼講、不吃的怎麼避開常寫在裡面），再來是它的提醒
+    /// 「這趟要先知道的事」那一列：AI 的提醒。AI 回的那段話（為什麼這樣排）2026-12-30 起固定露在外面（saidLine），這裡不重複
     private func warnLines(_ notes: WholeNotes?) -> [String] {
         guard let notes else { return [] }
+        return notes.warn
+    }
+
+    /// 「AI 說：…」那一句，露在外面。AI 沒寫是 nil
+    private func saidLine(_ notes: WholeNotes?) -> String? {
+        guard let notes else { return nil }
         let reply: String = oneLine(notes.reply)
-        return (reply.isEmpty ? [] : ["AI 說：\(reply)"]) + notes.warn
+        return reply.isEmpty ? nil : "AI 說：\(reply)"
+    }
+
+    /// 「請 AI 重排」下面那一行小字。按了會直接開付費頁的先講要通行證；手機知道還剩幾次的寫幾次。
+    /// 自己填金鑰、連電腦的不算次數，還有不算次數的那一次也不寫（跟重排半頁的 times 同一個條件）
+    private var redoLine: String? {
+        if store.wholeRedoBlocked { return "重排要有這趟的通行證" }
+        guard (store.wholePlanLeft ?? 0) <= 0, let left = store.wholeRedoLeft, left > 0 else { return nil }
+        return "這趟還能重排 \(left) 次"
     }
 
     /// 「為什麼排這幾站」那一列：一站一行 AI 說的原因。看得出是照他的需求排的

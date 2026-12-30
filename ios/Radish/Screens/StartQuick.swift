@@ -36,8 +36,9 @@ func quickFilled(_ form: TripFormValue, _ pick: QuickArrive, today: String, hour
     f.arrive = ends.arrive
     f.early = ends.early
     f.arriveGuess = false
-    if f.leave == nil {
-        f.leave = QUICK_LEAVE
+    // 只有一天的行程：三步那邊先幫忙選的（沒填飛機）不算他選的，照樣換成晚上走
+    if f.leave == nil || (f.days == 1 && f.leaveGuess && f.depart == nil) {
+        f.leave = quickLeave(days: f.days)
         f.leaveGuess = true
     }
     if f.people == nil {
@@ -50,12 +51,18 @@ func quickFilled(_ form: TripFormValue, _ pick: QuickArrive, today: String, hour
     return f
 }
 
+/// 沒填飛機時幾點走：選過的照他選的，沒選的照天數的預設；只有一天時先幫忙選的也換成預設（quickFilled 存的也是這個）
+private func quickLeavePick(_ form: TripFormValue) -> Part {
+    if let leave = form.leave, !(form.days == 1 && form.leaveGuess) { return leave }
+    return quickLeave(days: form.days)
+}
+
 /// 大標下面那一行講的「其他先這樣排」：幾個人、最後一天幾點走。三步那邊選過的照他選的講
 func quickDefaultsLine(_ form: TripFormValue) -> String {
     let people: String = tripPeopleLine(form.people ?? QUICK_PEOPLE)
     let go: String = form.cleanDepart.map { (d: TripDepart) -> String in departWhat(d) }
-        ?? "\(PART[need: form.leave ?? QUICK_LEAVE])走"
-    return "\(people)、最後一天\(go)"
+        ?? "\(PART[need: quickLeavePick(form)])走"
+    return "\(people)、\(form.days == 1 ? "當天" : "最後一天")\(go)"
 }
 
 /// 單頁的四題：去哪、住哪（TripForm 的那兩段）、幾點到、去幾天
@@ -101,7 +108,7 @@ struct StartQuickFields: View {
                 }
             }
             if let pick {
-                DomyText(quickTodayNote(pick, hour: nowHour()), .footnote, tone: .secondary)
+                DomyText(quickTodayNote(pick, hour: nowHour(), days: value.days ?? 2), .footnote, tone: .secondary)
                     .accessibilityIdentifier("quick-today-note")
             }
         }
@@ -113,7 +120,7 @@ struct StartQuickFields: View {
         let many: Bool = days > QUICK_DAYS_CHIPS
         return FormField("去幾天", strong: true) {
             ChipRow {
-                ForEach(TRIP_DAYS_MIN...QUICK_DAYS_CHIPS, id: \.self) { (n: Int) in
+                ForEach(TRIP_DAYS_FLOOR...QUICK_DAYS_CHIPS, id: \.self) { (n: Int) in
                     Chip("\(n) 天", selected: days == n) {
                         value.days = n
                     }

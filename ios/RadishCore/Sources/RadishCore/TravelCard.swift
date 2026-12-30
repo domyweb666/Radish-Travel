@@ -404,7 +404,7 @@ func takeNextTweaks(_ d: inout AppState, _ t: inout Trip) {
 /* ---------- 復原 ---------- */
 
 /// 改旅行牌那一步，改之前和改之後的平常的我。留在復原紀錄裡（UndoSnap.travel）
-struct TravelWas: Sendable {
+struct TravelWas: Codable, Sendable {
     var before: AppState
     var after: AppState
 }

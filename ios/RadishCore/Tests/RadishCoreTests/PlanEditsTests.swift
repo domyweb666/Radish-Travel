@@ -449,8 +449,17 @@ final class PlanEditsTests: XCTestCase {
         let before: [OrderRow] = rows
         // [上午, 甲, 乙, 下午, 丙, 丁, 晚上]
         XCTAssertEqual(orderMove(&rows, t, 2, 4, 1, now), "第 2 天上午已經過了，不能再排")
-        XCTAssertEqual(orderMove(&rows, t, 2, 1, 5, now), "第 2 天上午已經過了，不能再排")
+        XCTAssertEqual(orderMove(&rows, t, 2, 2, 1, now), "第 2 天上午已經過了，不能再排", "過了的時段裡面不能換先後")
         XCTAssertEqual(rows, before)
+        // 過了的時段裡還沒去的站可以拖到後面（2026-12-30）
+        let a: Found? = findItem(t, "a")
+        XCTAssertEqual(a.map { (x: Found) -> Bool in orderFixed(x, now) }, false)
+        var late: [OrderRow] = rows
+        XCTAssertNil(orderMove(&late, t, 2, 1, 5, now), "上午還沒去的甲可以拖到下午")
+        var moved: Trip = t
+        XCTAssertNil(orderDay(&moved, 2, late, now))
+        XCTAssertEqual(editNames(moved, 2, .am), ["乙"])
+        XCTAssertEqual(editNames(moved, 2, .pm), ["丙", "甲", "丁"])
         XCTAssertNil(orderMove(&rows, t, 2, 5, 4, now), "還沒過的時段照樣能排")
 
         // 丙去過了：丁不能插到它前面，丙自己也不能搬走
@@ -486,7 +495,12 @@ final class PlanEditsTests: XCTestCase {
         let now: TripNow = TripNow(day: 2, part: .pm, clock: "13:00")
         let t: Trip = orderTrip()
         XCTAssertTrue(canOrderDay(t, 2))
-        XCTAssertFalse(canOrderDay(t, 2, now), "上午過了，只剩丙")
+        XCTAssertTrue(canOrderDay(t, 2, now), "上午過了、還沒去的甲乙可以拖到後面")
+        var went: Trip = t
+        let am: Int = editSlot(went, 2, .am)
+        went.slots[am].items[0].status = .pulled
+        went.slots[am].items[1].status = .pulled
+        XCTAssertFalse(canOrderDay(went, 2, now), "上午兩站都去過了，只剩丙")
         XCTAssertFalse(canOrderDay(t, 3), "一站都沒有")
     }
 }

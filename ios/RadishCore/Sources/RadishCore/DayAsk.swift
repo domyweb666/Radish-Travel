@@ -13,7 +13,8 @@ let DAY_NEW_MAX: Int = 6
 /// 這一天哪些站不動、哪些可以動、每一段還能放幾站
 struct DayAsk {
     let day: Int
-    /// 不動的站：dayHeldAI 的、住的地方、已經過了的時段裡的、去過的
+    /// 不動的站：dayHeldAI 的、住的地方、沒空的時段裡的、去過的。
+    /// 已經過了的時段裡還沒去的站不算（2026-12-30）：睡過頭那天，它們可以重新排到還沒過的時段
     let held: Set<String>
     /// 寫進訊息的那幾個不動的站，照行程順序。去過的不寫
     let heldShown: [String]
@@ -24,6 +25,8 @@ struct DayAsk {
     let pack: Bool
     /// 「週二」。還沒選日期是 nil
     let week: String?
+    /// 可以動的站裡，排的時段已經過了、還沒去的。AI 沒寫到的留在原位，不拿掉
+    var late: [String] = []
 
     /// 一共還能放幾站。0 就不用問 AI，手機排順序就好
     var total: Int {
@@ -35,8 +38,10 @@ struct DayAsk {
 func dayAskOf(_ t: Trip, _ day: Int, _ checks: [String: Bool], _ now: TripNow?, _ st: Settings) -> DayAsk {
     let cap: Int = wholePartMax(tripSettings(st, t.tweaks))
     var held: Set<String> = dayHeldAI(t, day, checks)
-    for x in dayStops(t, day) where slotPast(now, day, x.s.part) || partBusy(t, day, x.s.part) || stopIsStay(t, x.it) {
-        held.insert(x.it.id)
+    for x in dayStops(t, day) {
+        // 過了的時段：去過的不動；還沒去的可以搬到後面（原本就不動的照舊不動）
+        let gone: Bool = slotPast(now, day, x.s.part) && x.it.status == .pulled
+        if gone || partBusy(t, day, x.s.part) || stopIsStay(t, x.it) { held.insert(x.it.id) }
     }
     var shown: [String] = []
     var free: [String] = []
@@ -55,7 +60,11 @@ func dayAskOf(_ t: Trip, _ day: Int, _ checks: [String: Bool], _ now: TripNow?, 
         room[slot.part] = max(0, cap - here)
     }
     let week: String? = t.start.isEmpty ? nil : "週" + weekday(addDays(t.start, day - 1))
-    return DayAsk(day: day, held: held, heldShown: shown, free: free, room: room, pack: t.hasPack, week: week)
+    let late: [String] = dayStops(t, day).filter { (x: Found) -> Bool in
+        return slotPast(now, day, x.s.part) && free.contains(x.it.id)
+    }.map { (x: Found) -> String in x.it.id }
+    return DayAsk(
+        day: day, held: held, heldShown: shown, free: free, room: room, pack: t.hasPack, week: week, late: late)
 }
 
 /* ---------- 送出去的 ---------- */
@@ -82,6 +91,9 @@ func dayAskText(_ ask: DayAsk, _ codes: AskCodes) -> String {
     if !ask.free.isEmpty {
         out += "\n可以動的站：\(askCodeList(ask.free, codes))。"
         out += "要留的每一站寫一個 move，時段沒變也要寫；沒寫到的 app 會拿掉，不用寫 remove。"
+        if !ask.late.isEmpty {
+            out += "其中\(askCodeList(ask.late, codes))排的時段已經過了、還沒去，我說可以動：要去就 move 到還沒過的時段。"
+        }
     }
     out += "\n新的站用 add，" + (most > 1 ? "最少 1 個、最多 \(most) 個" : "1 個") + "，可以動的站不用全部留"
     if ask.pack { out += "，<candidates> 裡有的寫 id" }
@@ -259,6 +271,12 @@ func dayAskBuild(
         let slot: Slot = old.slots[si]
         guard slot.day == ask.day, slot.off != true, ask.room[slot.part] != nil else {
             base.slots[si].off = true
+            // 過了的時段裡、這次搬到後面的站：先從原本那一格拿掉，不然檢查會當成重複
+            if slot.day == ask.day {
+                base.slots[si].items.removeAll { (it: Stop) -> Bool in
+                    return puts.contains { (p: DayPut) -> Bool in p.id == it.id }
+                }
+            }
             continue
         }
         let picks: [DayPut] = puts.filter { (p: DayPut) -> Bool in p.part == slot.part }
@@ -300,6 +318,18 @@ func dayAskBuild(
         next.slots[si].items = items
         next.slots[si].clearRest()
         if items.isEmpty { next.slots[si].leftEmpty() }
+    }
+    // 過了的時段裡還沒去的站：真的排到後面了才從原本那一格拿掉；AI 沒寫到、放不下的留在原位
+    var landed: Set<String> = []
+    for si in lines.keys {
+        for it in next.slots[si].items { landed.insert(it.id) }
+    }
+    for si in next.slots.indices where next.slots[si].day == ask.day && lines[si] == nil {
+        let before: Int = next.slots[si].items.count
+        next.slots[si].items.removeAll { (it: Stop) -> Bool in
+            return ask.late.contains(it.id) && landed.contains(it.id)
+        }
+        if next.slots[si].items.count != before && next.slots[si].items.isEmpty { next.slots[si].leftEmpty() }
     }
     if next.slots == old.slots { return nil }
 

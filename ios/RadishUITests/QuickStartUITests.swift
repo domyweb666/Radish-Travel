@@ -90,9 +90,13 @@ final class QuickStartUITests: SceneUITestCase {
         pause()
         shot("單頁-填好-上半")
         tapStartBar("start-go")
+        // 到的那天是今天：AI 排好那一下切到「今日」（2026-12-30），回「這趟」才看得到天數那一排
+        let landed: Bool = waitUntil(timeout: 60) { !self.isThere("whole-cover") && self.tabButton("today").isSelected }
+        XCTAssertTrue(landed, "今天出發，排好了沒有切到今日")
+        pause(2)
+        shot("排好-切到今日")
+        openTab("trip")
         see("day-tab-4", timeout: 40)
-        let done: Bool = waitUntil(timeout: 40) { !self.isThere("whole-cover") }
-        XCTAssertTrue(done, "排好了，蓋滿整頁那一張還在")
         XCTAssertFalse(isThere("day-tab-5"), "選的是 4 天")
         XCTAssertFalse(isThere("start-go"), "開出一趟了，不該還在開一趟那一頁")
         pause(2)

@@ -108,6 +108,53 @@ func tripHeld(_ t: Trip, _ checks: [String: Bool]) -> Set<String> {
     return out
 }
 
+/// 請 AI 整趟重排時留著的站：每一天的 dayHeldAI 加起來。每個城市自己加的站都留在原位（2026-12-30，客群模擬第三輪）。
+/// 手機規則的整趟重排照舊用 tripHeld，不要改用這個
+func tripHeldAI(_ t: Trip, _ checks: [String: Bool]) -> Set<String> {
+    var out: Set<String> = []
+    for day in stride(from: 1, through: t.days, by: 1) { out.formUnion(dayHeldAI(t, day, checks)) }
+    return out
+}
+
+/// AI 重排回來的站，名字對得上原本不是 AI 加的、這一版又沒有的那一站：沿用原本那一站
+/// （代號、備註、照片、誰加的都照原本的），位置照新排的。不然它會變成一站新的「AI 加的」，原本那站又被收進下次再來
+private func keepOwnByName(_ old: Trip, _ next: inout Trip) {
+    let had: Set<String> = usedIds(old)
+    // 這一版已經有的站。只拿來看原本那一站還在不在；不能拿來擋候選，候選本來就都在這一版裡
+    var placed: Set<String> = usedIds(next)
+    for x in allItems(old) where x.it.ai != true && x.it.status != .pulled && !placed.contains(x.it.id) {
+        let key: String = wholeKey(stopBareName(x.it.n))
+        let local: String = x.it.kr.isEmpty ? "" : wholeKey(x.it.kr)
+        // 認過的那一站已經換成原本的（不是 AI 加的），不會再被認第二次
+        let hit: Found? = allItems(next).first { (y: Found) -> Bool in
+            if y.it.ai != true || had.contains(y.it.id) { return false }
+            if wholeKey(stopBareName(y.it.n)) == key { return true }
+            return !local.isEmpty && !y.it.kr.isEmpty && wholeKey(y.it.kr) == local
+        }
+        guard let hit else { continue }
+        var it: Stop = x.it
+        it.go = hit.it.go
+        it.goFrom = hit.it.goFrom
+        // 換了時段，自己寫的幾點到就不對了（跟自己移站同一條規則）
+        if hit.s.day != x.s.day || hit.s.part != x.s.part { it.clock = nil }
+        let was: String = hit.it.id
+        for si in next.slots.indices {
+            for ii in next.slots[si].items.indices {
+                if next.slots[si].items[ii].id == was {
+                    next.slots[si].items[ii] = it
+                } else if next.slots[si].items[ii].goFrom == was {
+                    next.slots[si].items[ii].goFrom = it.id
+                }
+            }
+        }
+        if it.lat != nil {
+            let name: String = hit.it.n
+            next.planNotes?.noSpot.removeAll { (n: String) -> Bool in n == name }
+        }
+        placed.insert(it.id)
+    }
+}
+
 /// 整趟重排之後，把 old 裡 held 的站放回原本那天那個時段，擠掉新排在那裡的。
 /// 那天沒有了、那個時段在路上的放不下，這裡不放，由 settleReplan 整站放進下次再來
 func putHeld(_ old: Trip, _ next: inout Trip, _ held: Set<String>) {
@@ -174,9 +221,12 @@ func dropMovedBooks(_ d: inout AppState, _ old: Trip, _ next: Trip) -> String {
 /// 訂好的勾照 dropMovedBooks。
 /// 整趟重排都要走這裡，不要自己寫 d.trip = next。呼叫端用 act(undoable: true) 包起來，勾也退得回去（applyUndo）。
 /// byAI 是 AI 重排（buildWholeTrip 排的那一版）：到離時間沒變，收進下次再來的原因是 AI 這次沒排它，字要換；
-/// AI 自己加的站被換掉不收（那不是他挑的，收了下次再來會塞滿）
-func settleReplan(_ d: inout AppState, _ old: Trip, _ next: Trip, byAI: Bool = false) -> ReplanSaid {
-    let held: Set<String> = tripHeld(old, d.checks)
+/// AI 自己加的站被換掉不收（那不是他挑的，收了下次再來會塞滿）；
+/// AI 照名字排回來的自己加的站先認回原本那一站（keepOwnByName），不收進下次再來、也不變成 AI 加的
+func settleReplan(_ d: inout AppState, _ old: Trip, _ made: Trip, byAI: Bool = false) -> ReplanSaid {
+    var next: Trip = made
+    if byAI { keepOwnByName(old, &next) }
+    let held: Set<String> = byAI ? tripHeldAI(old, d.checks) : tripHeld(old, d.checks)
     // 沒有資料的城市每一站都是他自己的，放不下的都要收進下次再來
     let own: Bool = !old.hasPack
     var kept: Int = 0
@@ -225,6 +275,11 @@ private let REPLAN_DAY_TRIES: Int = 8
 
 /// 使用者自己挑進來、但沒有標 mine 的站，「為什麼排這一站」是這幾句（Plan.swift 的 addKnown、addNearby，CardDeal.swift 的選牌）
 private let REPLAN_OWN_WHY: Set<String> = ["你自己加進來的", "你從「附近還有什麼」排進來的", CARD_WHY]
+
+/// 使用者自己加進來的站：自己打的、貼連結的、自己從清單或附近挑進來的。AI 加的、手機排的不算
+func stopOwnAdded(_ it: Stop) -> Bool {
+    return it.mine == true || it.link != nil || REPLAN_OWN_WHY.contains(it.why)
+}
 
 /// 使用者自己在這一站寫過東西：幾點到、備註、標了要先訂、訂的時間、那一句、照片。
 /// 重排換掉的話這些會跟著不見，所以哪個城市、誰加的都不動（2026-12-29，驗收 N1）
@@ -386,23 +441,82 @@ private func replanScore(_ old: Trip, _ next: Trip, _ day: Int, _ held: Set<Stri
     return out
 }
 
-/// 只重排第 day 天，回提示條那一句。別天、已經過了的時段、dayHeld 的站都不動；新的站不跟別天、順路清單、
+/// 已經過了的時段裡還沒去的站，照原本的順序搬到 open（t.slots 的位置）裡第一個放得下的時段，
+/// 接在那一段去過的站後面（跟 pastMoveAll 同一個放法）。回搬了的站的代號。
+/// 不搬的：held 的（鎖住、訂好、自己加的、寫過東西的）、去過的、住的地方、沒空的時段裡的。
+/// 一段已經排滿、那個時段不開、主要景點只剩晚上、那一段已經有吃的又是吃的：試下一段，都不行就留在原位
+private func replanLate(
+    _ t: inout Trip, _ day: Int, _ now: TripNow?, _ open: [Int], _ held: Set<String>, _ st: Settings
+) -> [String] {
+    let late: [Found] = dayStops(t, day).filter { (x: Found) -> Bool in
+        if !slotPast(now, day, x.s.part) || partBusy(t, day, x.s.part) { return false }
+        return x.it.status != .pulled && !held.contains(x.it.id) && !stopIsStay(t, x.it)
+    }
+    if late.isEmpty { return [] }
+    let cap: Int = wholePartMax(st)
+    var put: [Int: Int] = [:]
+    var out: [String] = []
+    for x in late {
+        let to: Int? = open.first { (si: Int) -> Bool in
+            let slot: Slot = t.slots[si]
+            if slot.items.count >= cap || (isBig(x.it) && slot.part == .eve) { return false }
+            let hasEat: Bool = slot.items.contains { (it: Stop) -> Bool in it.c == .eat }
+            if x.it.c == .eat && hasEat { return false }
+            return closedAtTripPart(t.start, day, slot.part, x.it.id, partClosedByFacts) == nil
+        }
+        guard let si = to else { continue }
+        t.slots[x.si].items.removeAll { (it: Stop) -> Bool in it.id == x.it.id }
+        if t.slots[x.si].items.isEmpty { t.slots[x.si].leftEmpty() }
+        let last: Int? = t.slots[si].items.lastIndex { (it: Stop) -> Bool in it.status == .pulled }
+        let first: Int = last.map { (i: Int) -> Int in i + 1 } ?? 0
+        let done: Int = put[si] ?? 0
+        // 換了時段，自己寫的幾點到就不對了（跟自己移站同一條規則）
+        t.slots[si].items.insert(withoutClock(x.it), at: first + done)
+        t.slots[si].gotStop()
+        put[si] = done + 1
+        out.append(x.it.id)
+    }
+    return out
+}
+
+/// 重排好那一句後面接的：幾站從過了的時段移到後面。沒有是空字串
+private func replanLateTail(_ n: Int) -> String {
+    return n > 0 ? "，還沒去的 \(n) 站移到後面的時段" : ""
+}
+
+/// 沒有別的可以換、只把還沒去的站往後移時，提示條那一句
+private func replanLateOnly(_ day: Int, _ n: Int) -> String {
+    return "第 \(day) 天還沒去的 \(n) 站移到後面的時段，其他沒有動。"
+}
+
+/// 只重排第 day 天，回提示條那一句。別天、dayHeld 的站都不動；已經過了的時段裡去過的不動，
+/// 還沒去的搬到還沒過的時段（replanLate）；新的站不跟別天、順路清單、
 /// 下次再來重複，那天不開的不排。條件照這趟自己的（tripOwnSettings）。
 /// 選牌時沒留的（Trip.unpicked）也不排；這樣一站新的都排不出來，才放寬再試一輪，真的放了就在那一句裡講。
 /// 沒有別的可以排就不動 d，只回原因。呼叫端先在複本上試，行程真的變了才用 act(undoable: true) 換上去
 func replanDay(
     _ d: inout AppState, _ day: Int, _ now: TripNow?, rnd: () -> Double = { Double.random(in: 0..<1) }
 ) -> String? {
-    guard let old = d.trip, day >= 1, day <= old.days else { return nil }
+    guard let before = d.trip, day >= 1, day <= before.days else { return nil }
+    var old: Trip = before
     let all: [Int] = replanOpen(old, day, now)
     if all.isEmpty { return "第 \(day) 天沒有還能排的時段，沒有動。" }
     let open: [Int] = all.filter { (i: Int) -> Bool in !saidRest(old, day, old.slots[i].part) }
     if open.isEmpty { return "第 \(day) 天你說過要留白，沒有動。" }
     var held: Set<String> = dayHeld(old, day, d.checks)
+    // 過了的時段裡還沒去的站先搬到還沒過的時段（2026-12-30，跟 dayAskOf 同一個意思）。搬過去的這次不換掉；
+    // 放不下的、去過的、原本就不動的照舊留在原位。下面的 old 是搬好之後的樣子，before 才是原本的
+    let late: [String] = replanLate(&old, day, now, open, held, tripSettings(tripOwnSettings(d), old.tweaks))
+    held.formUnion(late)
     for x in dayStops(old, day) where slotPast(now, day, x.s.part) || partBusy(old, day, x.s.part) {
         held.insert(x.it.id)
     }
-    if !old.hasPack { return ownReplanDay(&d, old, day, open, held) }
+    if !old.hasPack {
+        let said: String = ownReplanDay(&d, old, day, open, held)
+        if late.isEmpty || d.trip != before { return said + replanLateTail(late.count) }
+        d.trip = old
+        return replanLateOnly(day, late.count)
+    }
 
     var ids: Set<String> = []
     var names: [String] = old.pool ?? []
@@ -459,12 +573,18 @@ func replanDay(
             }
         }
     }
-    guard let done = best else { return "附近沒有別的可以換了，第 \(day) 天沒有動。" }
+    guard let done = best else {
+        if late.isEmpty { return "附近沒有別的可以換了，第 \(day) 天沒有動。" }
+        // 沒有新的站可以換，還沒去的那幾站照樣往後移
+        d.trip = old
+        return replanLateOnly(day, late.count)
+    }
     d.trip = done
     var was: [String: Part] = [:]
-    for x in dayStops(old, day) { was[x.it.id] = x.s.part }
+    for x in dayStops(before, day) { was[x.it.id] = x.s.part }
     let still: Int = dayStops(done, day).filter { (x: Found) -> Bool in was[x.it.id] == x.s.part }.count
-    let said: String = still > 0 ? "第 \(day) 天重排好了，\(still) 站沒動" : "第 \(day) 天重排好了"
+    let head: String = still > 0 ? "第 \(day) 天重排好了，\(still) 站沒動" : "第 \(day) 天重排好了"
+    let said: String = head + replanLateTail(late.count)
     let back: [String] = dayStops(done, day).filter { (x: Found) -> Bool in
         return unpicked.contains(x.it.id) && was[x.it.id] == nil
     }.map { (x: Found) -> String in x.it.n }

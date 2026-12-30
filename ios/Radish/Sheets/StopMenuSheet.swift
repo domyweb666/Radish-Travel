@@ -5,6 +5,7 @@
 // 換一個 → StopSwapSheet（包 StopSwapPane，這一帶沒有牌時是 StopSwapElsePane）、移動 → MoveSheet、鎖住 → StopLockRow、不去 → StopDropSheet（包 StopDropPane）。
 // 訂好的站可以記自己訂的時間（BookTimeSheet）：自己打的、選填，只拿來顯示，不拿去排順序，也不算趕不趕得上。
 // 換一個每個城市都有，請 AI 找三個（StopSwapAskPane）。叫不到 AI：有資料包的（首爾）退回三張牌，別的城市講原因、附自己加一站。
+// 2026-12-30：多一列「別天也去」，同一站一次放到好幾天（StopCopySheet，疊在這一張上面開）。只有一天的行程不放。
 import SwiftUI
 
 /// 半頁裡按下去就把這一站拿掉、換掉的那一下：這趟裡已經找不到它了，照按之前的樣子畫到半頁收完，
@@ -107,6 +108,8 @@ struct StopMenuSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// 按了「這站不去」直接拿掉的那一下
     @State private var freeze: StopFreeze? = nil
+    /// 「別天也去」那一張開著
+    @State private var copying: Bool = false
     private let id: String
 
     init(id: String) {
@@ -122,7 +125,7 @@ struct StopMenuSheet: View {
     /// 輔助使用的大字：一開就是整張高，五列才看得完
     private var detents: Set<PresentationDetent> {
         if typeSize.isAccessibilitySize { return [.large] }
-        return [.fraction(0.68), .large]  // domy-ignore: 規格的半頁約 500 高，多一句說明再加高，四列加「這站不去」要不用捲就看完
+        return [.fraction(0.76), .large]  // domy-ignore: 規格的半頁約 500 高，多一句說明、多一列「別天也去」再加高，五列加「這站不去」要不用捲就看完
     }
 
     var body: some View {
@@ -134,6 +137,16 @@ struct StopMenuSheet: View {
             }
         }
         .sheetHeights(detents)
+        .sheet(isPresented: $copying) {
+            StopCopySheet(id: id) { (done: Bool) -> Void in
+                copying = false
+                // 放好了：兩張一起收，回到行程看提示條
+                if done { sheets.close() }
+            }
+            .environment(store)
+            .environment(sheets)
+            .tint(C.accent)
+        }
     }
 
     /// 「第 3 天・1/10（日）晚上」
@@ -169,6 +182,12 @@ struct StopMenuSheet: View {
                         sheets.open(.move(id: id))
                     }
                     .accessibilityIdentifier("stop-menu-move")
+                    if trip.days > 1 {
+                        StopMenuRow(icon: "plus.square.on.square", title: "別天也去", note: "同一站放到好幾天，一次點完") {
+                            copying = true
+                        }
+                        .accessibilityIdentifier("stop-menu-copy")
+                    }
                     bookRow(it)
                     StopLockRow(it: it, inCard: true, identifier: "stop-menu-lock")
                 }

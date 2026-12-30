@@ -43,7 +43,8 @@ final class AnyCityUITests: SceneUITestCase {
         let closed: Bool = waitUntil(timeout: 10) { !self.isThere("city-search") }
         XCTAssertTrue(closed, "選了城市，搜尋的半頁沒有收掉")
         let note: XCUIElement = see("city-note")
-        XCTAssertTrue(note.label.contains("還沒有整理好的資料"), note.label)
+        // 2026-12-30 起叫得到 AI 的不先講沒有資料，講 AI 會照他填的排；叫不到的照舊講從空白開始
+        XCTAssertTrue(note.label.contains("AI 會照你填的") || note.label.contains("從空白開始"), note.label)
         XCTAssertTrue(see("city-other").label.contains("東京"), "去哪那一列要換成選到的城市")
     }
 
@@ -547,8 +548,10 @@ final class AnyCityUITests: SceneUITestCase {
         openScene("start", places + ["-uitest-dest", "key", "-uitest-agreed"])
         pickTokyo(shots: false)
         let withAI: String = see("city-note").label
-        XCTAssertTrue(withAI.contains("AI 會幫你排"), withAI)
+        XCTAssertTrue(withAI.contains("AI 會照你填的"), withAI)
+        XCTAssertTrue(withAI.contains("估的"), "估的要寫估的：\(withAI)")
         XCTAssertFalse(withAI.contains("空白"), "叫得到 AI，不該寫從空白開始：\(withAI)")
+        XCTAssertFalse(withAI.contains("還沒有整理好的資料"), "叫得到 AI，不該先講沒有資料：\(withAI)")
         pause()
         shot("東京-叫得到AI")
         openScene("start", places)

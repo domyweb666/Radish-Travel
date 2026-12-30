@@ -5,6 +5,8 @@
 // 2026-12-26 起每個城市都有：下面一塊請 AI 找三個，按了才送（App/AppStore+NearbyAsk.swift、RadishCore/NearbyAsk.swift）。
 // 有資料包的（首爾）上面照舊先列手機算的，叫不到 AI 也看得到；別的城市叫不到就講原因，附自己加一站。
 // iOS 版才有，mobile/ 沒有對應的 TS（Expo 版的順路可去只有名字，見 Plan.swift 的 nearbyPool）。
+// 2026-12-30（客群模擬第三輪）：看的是今天、有下一站時，每張卡多一顆「換掉〈下一站〉」（店沒開的時候不用先加再拿掉）；
+// 原本那站是他自己放的就收進下次再來（RadishCore/OnTrip.swift）。今天的起點改成下一站卡那一站，時段過了還沒去的不算。
 import SwiftUI
 import UIKit
 
@@ -78,11 +80,17 @@ struct NearbySheet: View {
         return false
     }
 
+    /// 今天的下一站（下一站卡那一站）：附近找到的可以直接換掉它。不是今天、沒有下一站是 nil
+    private func swapTarget(_ trip: Trip) -> Found? {
+        guard isToday, let id = nextStopId(trip, now) else { return nil }
+        return findItem(trip, id)
+    }
+
     @ViewBuilder
     private func content(_ trip: Trip, _ run: AskRun, _ key: String) -> some View {
         // 地鐵班表在背景讀好了要重畫
         let _: Bool = store.subwayReady
-        let origin: NearbyOrigin = nearbyOrigin(trip, store.s.settings, day)
+        let origin: NearbyOrigin = nearbyOrigin(trip, store.s.settings, day, now)
         let part: Part? = nearbyPart(trip, day, origin, now)
         // 排不進去的時候下面不列候選，這一行也就不講它們
         let shown: [SwapIdea] = part == nil ? [] : nearbyShown(run.ideas, trip, origin, part)
@@ -100,7 +108,7 @@ struct NearbySheet: View {
     /// 手機算的那幾個，有資料包的城市才有
     @ViewBuilder
     private func phonePicks(_ trip: Trip, _ origin: NearbyOrigin, _ part: Part?) -> some View {
-        let ranked: [NearbyPick] = nearbyRanked(trip, store.s.settings, day)
+        let ranked: [NearbyPick] = nearbyRanked(trip, store.s.settings, day, now: now)
         if !origin.known {
             unknownState(origin)
         } else if ranked.isEmpty {
@@ -153,6 +161,7 @@ struct NearbySheet: View {
     ) -> some View {
         var busy: Bool = run.taking != nil
         if case .waiting = run.stage { busy = true }
+        let target: Found? = swapTarget(trip)
         return VStack(alignment: .leading, spacing: T.Space.s2) {
             DomyText("AI 找的", .title3)
                 .accessibilityAddTraits(.isHeader)
@@ -166,10 +175,15 @@ struct NearbySheet: View {
                     parts: nearbyParts(trip, day, now, place: place),
                     onAdd: { (chosen: Part?) -> Void in
                         if let to = chosen ?? part { take(trip, idea, to) }
+                    },
+                    swapTitle: target.map { (x: Found) -> String in "換掉\(x.it.n)" },
+                    onSwap: {
+                        if let target { swapIdea(trip, idea, target) }
                     })
             }
             DomyText(
-                "標「未核對」的，app 沒有查證過。去之前自己查一下有沒有開。排進去可以復原。", .footnote, tone: .secondary)
+                "標「未核對」的，app 沒有查證過。去之前自己查一下有沒有開。排進去、換掉都可以復原。", .footnote,
+                tone: .secondary)
             if let warn = nearbyAllergyText(ideas, store.s.settings, trip: store.s.trip) {
                 DomyText(warn, .footnote, tone: .destructive)
                     .accessibilityIdentifier("nearby-ai-allergy")
@@ -191,6 +205,30 @@ struct NearbySheet: View {
         }
     }
 
+    /// AI 找的那一個換掉下一站：查地圖、換上去。原本那站是自己放的會收進下次再來，提示條上可以復原
+    private func swapIdea(_ trip: Trip, _ idea: SwapIdea, _ target: Found) {
+        let app: AppStore = store
+        let d0: Int = day
+        let stopId: String = target.it.id
+        frozen = trip
+        Task { @MainActor in
+            if await app.nearbySwapTake(d0, idea, stopId) {
+                if sheets.req == SheetReq.nearby(day: d0) { sheets.close() }
+            } else {
+                frozen = nil
+            }
+        }
+    }
+
+    /// 手機算的那一個換掉下一站，一步做完、可以復原
+    private func swapPlace(_ p: Place, _ target: Found) {
+        let stopId: String = target.it.id
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            return nearbySwapPlace(&d, stopId, p).said
+        }
+        sheets.close()
+    }
+
     /// 第一次打開就寫清楚從哪裡算
     private func originLine(_ trip: Trip, _ o: NearbyOrigin) -> String {
         switch o.from {
@@ -206,11 +244,14 @@ struct NearbySheet: View {
 
     /// left 是這天還有沒有能排的時段。有的話，每個地方再各自避開它不開的時段
     private func picks(_ trip: Trip, _ shown: [NearbyPick], _ origin: NearbyOrigin, _ left: Bool) -> some View {
-        VStack(alignment: .leading, spacing: T.Space.s2) {
+        let target: Found? = swapTarget(trip)
+        return VStack(alignment: .leading, spacing: T.Space.s2) {
             ForEach(Array(shown.enumerated()), id: \.element.place.id) { i, pick in
                 // 預設排進哪個時段（一顆的時候就是它），和全部能排的時段（選單）
                 let part: Part? = nearbyPart(trip, day, origin, now, place: pick.place)
                 let open: [Part] = nearbyParts(trip, day, now, place: pick.place)
+                // 下一站那個時段它有開，才給換掉那一顆
+                let swap: Found? = target.flatMap { (x: Found) -> Found? in open.contains(x.s.part) ? x : nil }
                 NearbyCard(
                     pick: pick, way: nearbyWay(trip, store.s.settings, day, origin, pick), index: i,
                     visit: trip.start.isEmpty ? store.today : addDays(trip.start, day - 1),
@@ -219,7 +260,11 @@ struct NearbySheet: View {
                     onAdd: { (chosen: Part?) -> Void in
                         if let to = chosen ?? part { add(pick.place, to, origin) }
                     },
-                    onOpen: { openStop(pick.place.id) })
+                    onOpen: { openStop(pick.place.id) },
+                    swapTitle: swap.map { (x: Found) -> String in "換掉\(x.it.n)" },
+                    onSwap: {
+                        if let swap { swapPlace(pick.place, swap) }
+                    })
             }
         }
     }
@@ -326,6 +371,9 @@ private struct NearbyCard: View {
     /// nil 是照預設的那個時段
     let onAdd: (Part?) -> Void
     let onOpen: () -> Void
+    /// 「換掉〈下一站〉」。不是今天、沒有下一站、那個時段它不開是 nil，不畫
+    var swapTitle: String? = nil
+    var onSwap: () -> Void = {}
 
     /// 須知照站查，先換成一站
     private var asStop: Stop {
@@ -354,6 +402,10 @@ private struct NearbyCard: View {
                 }
             }
             buttons
+            if let swapTitle {
+                DomyButton(swapTitle, variant: .plain, size: .compact, fullWidth: true, action: onSwap)
+                    .accessibilityIdentifier("nearby-swap-\(index)")
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nearby-pick-\(index)")
@@ -400,6 +452,9 @@ private struct NearbyIdeaCard: View {
     let menuTitle: String
     let parts: [Part]
     let onAdd: (Part?) -> Void
+    /// 「換掉〈下一站〉」。不是今天、沒有下一站是 nil，不畫
+    var swapTitle: String? = nil
+    var onSwap: () -> Void = {}
 
     private var line: String {
         var out: [String] = [nearbyAwayText(idea.away)]
@@ -425,6 +480,10 @@ private struct NearbyIdeaCard: View {
             NearbyAddControl(
                 id: "nearby-idea-add-\(index)", title: buttonTitle, canAdd: canAdd && !busy, menuTitle: menuTitle,
                 parts: parts, onAdd: onAdd)
+            if let swapTitle {
+                DomyButton(swapTitle, variant: .plain, size: .compact, disabled: busy, fullWidth: true, action: onSwap)
+                    .accessibilityIdentifier("nearby-idea-swap-\(index)")
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nearby-idea-\(index)")

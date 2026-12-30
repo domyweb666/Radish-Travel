@@ -3,9 +3,18 @@
 // 2026-12-24（介面重新規劃片 6）：原本是兩顆膠囊（首爾、其他城市），改成一列；首爾在半頁最上面那一列，沒有預選。
 import SwiftUI
 
-/// 沒資料的城市接下來會怎樣。叫得到 AI 是請 AI 排，叫不到才從空白開始（跟 StartTrip 的 whole 同一個條件）
-private func cityBlankNote(_ aiOn: Bool) -> String {
-    return aiOn ? "AI 會幫你排，排好隨時能改。" : "會從空白開始，站由你自己加。"
+/// 選了沒資料的城市，那一列下面寫的那一句（跟 StartTrip 的 whole 同一個條件）。
+/// 叫得到 AI：照實講 AI 會照他填的排、哪些是估的，不先講「沒有資料」，免得以為 app 不做這個城市（客群模擬第三輪 D7）。
+/// 叫不到才講沒有資料、從空白開始
+private func cityPickedNote(_ aiOn: Bool) -> String {
+    if aiOn { return "AI 會照你填的排整趟。營業時間、路上多久是估的，排好隨時能改。" }
+    return "\(NO_PACK_TEXT)，會從空白開始，站由你自己加。"
+}
+
+/// 搜尋半頁首爾那一列下面寫的：只列一列不代表只能去首爾，別的城市打名字就選得到
+private func cityOthersNote(_ aiOn: Bool) -> String {
+    if aiOn { return "別的城市在上面打名字就選得到，AI 一樣會照你填的排整趟。" }
+    return "別的城市在上面打名字就選得到。現在沒接 AI，會從空白開始，站由你自己加。"
 }
 
 /// 開一趟「去哪」：一列白卡，寫現在選的城市（還沒選就寫還沒選），點了打開搜尋半頁
@@ -19,7 +28,7 @@ struct CityChoice: View {
     /// 選了，而且那裡沒有整理好的資料。還沒選不算（cityHasPack(nil) 是舊檔的意思，會回有）
     private var noPack: Bool {
         guard let city else { return false }
-        return !cityHasPack(city.key)  // city-ok: 只決定要不要寫那句「沒有整理好的資料」
+        return !cityHasPack(city.key)  // city-ok: 只決定要不要寫下面那句（AI 會照你填的排，或沒接 AI 從空白開始）
     }
 
     private var cityName: String {
@@ -45,7 +54,7 @@ struct CityChoice: View {
             // 識別碼沿用原本「其他城市」那一顆：點了一樣是打開搜尋
             .accessibilityIdentifier("city-other")
             if noPack {
-                DomyText("\(NO_PACK_TEXT)，\(cityBlankNote(store.wholeOn))", .footnote, tone: .secondary)
+                DomyText(cityPickedNote(store.wholeOn), .footnote, tone: .secondary)
                     .accessibilityIdentifier("city-note")
             }
         }
@@ -110,7 +119,7 @@ private struct CityPickSheet: View {
             )
             .accessibilityIdentifier("city-search")
             if blank {
-                DomySection(footer: "其他城市還沒有整理好的資料，\(cityBlankNote(aiOn))") {
+                DomySection(footer: cityOthersNote(aiOn)) {
                     DomyListRow(
                         meta: "多了休館日和地鐵班表", title: SEOUL_CITY.name,  // city-ok: 首爾多了休館日和班表，放在搜尋最上面，沒有預選
                         selected: onSeoul, pick: true

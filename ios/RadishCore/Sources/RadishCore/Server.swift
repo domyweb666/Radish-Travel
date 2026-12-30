@@ -140,8 +140,56 @@ private func serverStopName(_ it: Stop) -> String {
     return serverCut(serverName(it.n), max(1, SERVER_NAME_MAX - tag.utf16.count)) + tag
 }
 
-/// 一站。chat 是問 AI 旅程那一種（帶休館、是不是住處）；不是的話是看路線那一種（帶座標）
-private func serverStop(_ t: Trip, _ it: Stop, stay: Bool, chat: Bool) -> [String: Any] {
+/// 聊天帶的須知（2026-12-30）：一站最多幾個字（UTF-16）、站多的時候最少留幾個字、每一站加起來大約多少。
+/// 後端一站收 200 個字，全部（連整趟的提醒）只用前 4,000 個字
+let SERVER_NOTE_MAX: Int = 80
+let SERVER_NOTE_MIN: Int = 20
+let SERVER_NOTES_ROOM: Int = 2400
+/// 整趟的提醒：「AI 說」那句最多幾個字、要先知道的事最多幾條、一條幾個字
+let SERVER_SAY_MAX: Int = 300
+let SERVER_WARN_COUNT: Int = 8
+let SERVER_WARN_MAX: Int = 120
+
+/// 每一站上 AI 寫的須知（shareAiTip），照代號。站少就給到 SERVER_NOTE_MAX，站多就平分，後面幾天的才不會沒送到。
+/// 住處那一站不送；字裡的住處名字換掉。trip 要給還沒藏住處的那一份
+func serverStopNotes(_ trip: Trip) -> [String: String] {
+    var raw: [(id: String, text: String)] = []
+    for x in allItems(trip) where !stopIsStay(trip, x.it) {
+        if let tip = shareAiTip(x.it) { raw.append((id: x.it.id, text: tip)) }
+    }
+    if raw.isEmpty { return [:] }
+    let cap: Int = max(SERVER_NOTE_MIN, min(SERVER_NOTE_MAX, SERVER_NOTES_ROOM / raw.count))
+    var out: [String: String] = [:]
+    for r in raw {
+        let text: String = serverCut(textHidingStay(r.text, trip), cap).trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty { out[r.id] = text }
+    }
+    return out
+}
+
+/// 排整趟那一版 AI 寫的：「AI 說」和這趟要先知道的事。手機規則重排過就沒有了（planNotes 是 nil）。都沒有回 nil
+func serverPlanNotes(_ trip: Trip) -> [String: Any]? {
+    guard let notes = trip.planNotes else { return nil }
+    var o: [String: Any] = [:]
+    let say: String = serverCut(textHidingStay(notes.reply, trip), SERVER_SAY_MAX)
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+    if !say.isEmpty { o["say"] = say }
+    var warn: [String] = []
+    for w in notes.warn {
+        if warn.count >= SERVER_WARN_COUNT { break }
+        let text: String = serverCut(textHidingStay(w, trip), SERVER_WARN_MAX)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty { warn.append(text) }
+    }
+    if !warn.isEmpty { o["warn"] = warn }
+    return o.isEmpty ? nil : o
+}
+
+/// 一站。chat 是問 AI 旅程那一種（帶休館、是不是住處）；不是的話是看路線那一種（帶座標）。
+/// note 是這一站的須知，more 是 v: 2 才送的那幾欄（要先訂）
+private func serverStop(
+    _ t: Trip, _ it: Stop, stay: Bool, chat: Bool, note: String? = nil, more: Bool = false
+) -> [String: Any] {
     var o: [String: Any] = ["id": it.id, "n": serverStopName(it), "s": it.s.rawValue, "c": it.c.rawValue]
     if let a = it.a { o["area"] = AREA[need: a] }
     if it.mine == true { o["mine"] = true }
@@ -151,6 +199,8 @@ private func serverStop(_ t: Trip, _ it: Stop, stay: Bool, chat: Bool) -> [Strin
         let shut: String = serverClosed(t, it.id)
         if !shut.isEmpty { o["closed"] = shut }
         if stay { o["stay"] = true }
+        if more && needsBook(it) { o["book"] = true }
+        if let note = note { o["note"] = note }
     } else if let lat = it.lat, let lng = it.lng {
         o["lat"] = lat
         o["lng"] = lng
@@ -159,7 +209,10 @@ private func serverStop(_ t: Trip, _ it: Stop, stay: Bool, chat: Bool) -> [Strin
 }
 
 /// 行程的每一格。only 有給就只放那一天的。同一天同一個時段只送一次，超出天數的不送（後端會整包退回）
-private func serverSlots(_ t: Trip, _ stays: Set<String>, only: Int?, chat: Bool) -> [[String: Any]] {
+/// notes 有給（聊天、v: 2）就帶每一站的須知和要先訂
+private func serverSlots(
+    _ t: Trip, _ stays: Set<String>, only: Int?, chat: Bool, notes: [String: String]? = nil
+) -> [[String: Any]] {
     var out: [[String: Any]] = []
     var seen: Set<String> = []
     for s in t.slots {
@@ -169,7 +222,8 @@ private func serverSlots(_ t: Trip, _ stays: Set<String>, only: Int?, chat: Bool
         if seen.contains(key) { continue }
         seen.insert(key)
         let items: [[String: Any]] = s.items.map { (it: Stop) -> [String: Any] in
-            return serverStop(t, it, stay: stays.contains(it.id), chat: chat)
+            return serverStop(
+                t, it, stay: stays.contains(it.id), chat: chat, note: notes?[it.id], more: notes != nil)
         }
         var o: [String: Any] = ["day": s.day, "part": s.part.rawValue, "items": items]
         // 使用者沒空、又沒有站的時段當成不能排；有站的照送，不然那幾站 AI 看不到（沒空寫在 habit 裡）
@@ -210,6 +264,9 @@ private func serverCandidates(_ t: Trip, _ st: Settings, _ visited: [String: Int
     return out
 }
 
+/// 這版 app 會做、要後端另外教 AI 的動作
+let SERVER_CAN: [String] = ["book"]
+
 /// /v1/ask 的 chat 那一種 input。跟 aiPrompt 用同一份資料：住處換成「住的地方」、同一批候選、最近 8 則對話。
 /// msg 不用加「我附了幾張圖」，後端自己會講
 func serverChatInput(
@@ -232,7 +289,8 @@ func serverChatInput(
 
     var tripObj: [String: Any] = [
         "start": t.start, "days": t.days, "people": max(1, min(99, t.people)),
-        "slots": serverSlots(t, stays, only: nil, chat: true),
+        // 須知、要先訂只有 v: 2 的後端看得懂，沒開就跟以前送的一樣
+        "slots": serverSlots(t, stays, only: nil, chat: true, notes: SERVER_ONE_PROMPT ? serverStopNotes(trip) : nil),
     ]
     if let k = saidKind(t) { tripObj["kind"] = k.rawValue }
     let known: [Tweak] = (t.tweaks ?? []).filter { (x: Tweak) -> Bool in SERVER_TWEAKS.contains(x) }
@@ -250,7 +308,12 @@ func serverChatInput(
         "trip": tripObj,
         "candidates": serverCandidates(t, st, visited),
     ]
-    if SERVER_ONE_PROMPT { input["v"] = 2 }
+    if SERVER_ONE_PROMPT {
+        input["v"] = 2
+        // 這版 app 會做 book（標要先訂）：後端看到才教 AI 這個動作
+        input["can"] = SERVER_CAN
+        if let notes = serverPlanNotes(trip) { input["plan_notes"] = notes }
+    }
     if let now = serverNow(clock) { input["now"] = now }
     // 在看的那一天、那一站要真的在這趟裡，不然後端整包退回
     switch look {
@@ -857,6 +920,8 @@ struct PassBook: Codable, Equatable, Sendable {
     var trial: Int? = nil
     /// 每一趟，用 Trip.id 記
     var trips: [String: PassInfo] = [:]
+    /// 這支手機免費排整趟那一次用掉了沒（整支手機共用，不分哪一趟）。後端還沒講過是 nil，舊存檔也是
+    var freeUsed: Bool? = nil
 }
 
 /// 讀回來。讀不懂、代號跟這支手機的對不上、這支手機還沒有代號，都從沒問過開始
@@ -895,6 +960,17 @@ func passNote(_ book: inout PassBook, _ tripId: String, _ got: ServerLeft, at: D
         info.redoLeft = old?.redoLeft
     }
     book.trips[tripId] = info
+    // 免費那一次是整支手機共用的。沒有通行證的這一趟，後端講的「不算次數那一次」還在不在，就是免費那一次還在不在
+    // （後端的算法：這趟沒排過，而且有通行證或免費的還沒用）。有通行證的那一趟看不出來，不動
+    if let plan = got.plan, info.passes == 0 {
+        book.freeUsed = plan.planLeft <= 0
+    }
+}
+
+/// 不用送就知道要通行證：免費排整趟那一次用過了，這一趟又沒有通行證。
+/// 新開的一趟（還沒問過後端）也算，開一趟那幾頁用 nil 問。後端還沒講過免費那次的就不算，照送
+func passFreeGone(_ book: PassBook, _ tripId: String?) -> Bool {
+    return book.freeUsed == true && passCount(book, tripId) == 0
 }
 
 /// 後端只講了排整趟的次數（plan_quota 那一包沒有句數）：句數、張數照手機上次記的，湊成 passNote 吃的樣子

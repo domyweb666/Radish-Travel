@@ -70,7 +70,10 @@ struct TripSettingsSheet: View {
     /// 改過、還沒存
     private func dirty(_ trip: Trip) -> Bool {
         guard let now = draftOfThis(trip) else { return false }
-        return now != formOf(trip)
+        // 表單自己查到的路上多久不算他改的
+        var saved: TripFormValue = formOf(trip)
+        saved.departWay = now.departWay
+        return now != saved
     }
 
     private func close(_ trip: Trip) {
@@ -183,6 +186,7 @@ struct TripSettingsSheet: View {
         guard let arrive = form.arrive, let leave = form.leave else { return [] }
         var copy: Trip = trip
         copy.depart = form.cleanDepart
+        copy.departWay = form.departWay
         var seeds: [Seed] = []
         if let days = form.days, daysChanged(form, trip) {
             return resizeDays(
@@ -221,6 +225,8 @@ struct TripSettingsSheet: View {
                 || form.cleanDepart != trip.depart
             // 頭尾兩天哪幾段在路上照新的飛機時間算，要比 resizeDays、reslotEnds 先換
             trip.depart = form.cleanDepart
+            // 表單上查到的路上多久一起帶著，頭尾哪幾段排得了才跟表單寫的一樣。對不上的 Trip.departWayNow 不會用
+            trip.departWay = form.departWay
             trip.tweaks = form.cleanTweaks
             trip.start = start
             trip.people = people
@@ -296,6 +302,7 @@ struct TripSettingsSheet: View {
         next.hired = form.cleanHired
         next.busy = form.cleanBusy
         next.depart = form.cleanDepart
+        next.departWay = form.departWay
         // 重排不該弄丟的（機票、花費紀錄、匯率、問了 AI 幾句）replanTrip 會帶著
         var made: Trip = replanTrip(
             trip, next, store.s.settings, visited: visitedOf(store.s.baskets), checks: store.s.checks)
@@ -476,7 +483,7 @@ struct TripSettingsSheet: View {
             return out + (store.wholeOn ? "" : "現在沒接 AI，沒辦法照新的重排。") + "存完可以復原。"
         }
         if store.wholeOn {
-            return out + "要照新的重排也可以，會請 AI 排。" + wholeRedoKeeps(trip)
+            return out + "要照新的重排也可以，會請 AI 排。" + WHOLE_REDO_KEEPS
         }
         return out + "要照新的重排也可以，\(keptWords(trip))會留著，其他重新排。存完都可以復原。"
     }

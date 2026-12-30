@@ -95,6 +95,99 @@ final class TripsTests: XCTestCase {
         XCTAssertNotNil(item.lat)
     }
 
+    /* ---------- 2026-12-30 客群模擬第三輪：開新的一趟走同一條、今天在走的那趟自己換回來 ---------- */
+
+    func test開新的一趟_走完的收進去過的地方_沒走完的放一邊() {
+        // 走完、有去過的站：收進去過的地方，去過的地方找得到，不會掉到其他排好的
+        var d: AppState = state()
+        guard var trip = d.trip, let first = allItems(trip).first else {
+            XCTFail("排不出行程")
+            return
+        }
+        trip.slots[first.si].items[first.ii].status = .pulled
+        d.trip = trip
+        let said: String? = clearForNewTrip(&d, done: true)
+        XCTAssertNil(d.trip)
+        XCTAssertEqual(d.baskets.count, 1)
+        XCTAssertEqual(d.shelf.count, 0)
+        XCTAssertFalse(worldOf(d).isEmpty, "去過的地方要找得到這一趟")
+        XCTAssertNotNil(said, "收進去過的地方要講一聲")
+
+        // 走完、一站都沒標：跟「收起來」一樣留在其他排好的，標成收起來了
+        var none: AppState = state()
+        clearForNewTrip(&none, done: true)
+        XCTAssertNil(none.trip)
+        XCTAssertEqual(none.baskets.count, 0)
+        XCTAssertEqual(none.shelf.first?.shut, true)
+
+        // 還沒走完：原樣放一邊，不講話
+        var going: AppState = state()
+        XCTAssertNil(clearForNewTrip(&going, done: false))
+        XCTAssertNil(going.trip)
+        XCTAssertEqual(going.shelf.count, 1)
+        XCTAssertNil(going.shelf.first?.shut)
+        XCTAssertEqual(going.baskets.count, 0)
+
+        // 沒有這趟：什麼都不動
+        var empty: AppState = state()
+        empty.trip = nil
+        XCTAssertNil(clearForNewTrip(&empty, done: true))
+        XCTAssertEqual(empty.shelf.count, 0)
+    }
+
+    /// 現在這趟 2026-12-01 起 5 天（已經回來），另一趟 2027-03-10 起 3 天放在其他排好的
+    private func twoTrips() -> AppState {
+        var d: AppState = state()
+        d.debugDay = nil
+        let old: Trip? = d.trip
+        let draft2: TripDraft = TripDraft(city: "seoul", start: "2027-03-10", days: 3, arrive: .am, leave: .eve, people: 1)
+        d.trip = generate(draft2, d.settings)
+        shelveCurrent(&d)
+        d.trip = old
+        return d
+    }
+
+    func test今天在走的那趟放在一邊_自己換回來_可以再換回去() throws {
+        var d: AppState = twoTrips()
+        let liveId: String = try XCTUnwrap(d.shelf.first?.id)
+        let old: Trip? = d.trip
+        // 還沒到那一趟的日期、已經過了：不換
+        XCTAssertNil(shelvedLive(d, today: "2027-03-09", hour: 12))
+        XCTAssertNil(shelvedLive(d, today: "2027-03-13", hour: 12))
+        // 第 1 天、最後一天：換
+        XCTAssertEqual(shelvedLive(d, today: "2027-03-10", hour: 12), liveId)
+        XCTAssertEqual(shelvedLive(d, today: "2027-03-12", hour: 23), liveId)
+        // 走完隔天凌晨還算最後一天晚上（phaseNow）
+        XCTAssertEqual(shelvedLive(d, today: "2027-03-13", hour: 2), liveId)
+
+        let said: String? = openLive(&d, today: "2027-03-11", hour: 12)
+        XCTAssertNotNil(said)
+        XCTAssertEqual(d.trip?.start, "2027-03-10")
+        XCTAssertEqual(d.shelf.count, 1)
+        XCTAssertEqual(d.shelf.first?.trip, old, "原本看的那趟放到其他排好的，沒有不見")
+        // 換回來之後現在這趟就在日期內，不會再換
+        XCTAssertNil(openLive(&d, today: "2027-03-11", hour: 12))
+    }
+
+    func test自己換回來_不打斷的幾種() throws {
+        // 現在這趟自己就在日期內
+        var both: AppState = twoTrips()
+        both.debugDay = 2
+        XCTAssertNil(shelvedLive(both, today: "2027-03-11", hour: 12))
+
+        // 那一趟收起來了
+        var shut: AppState = twoTrips()
+        shut.shelf[0].shut = true
+        XCTAssertNil(shelvedLive(shut, today: "2027-03-11", hour: 12))
+
+        // 沒有現在這趟（正在開新的一趟）
+        var none: AppState = twoTrips()
+        none.trip = nil
+        XCTAssertNil(shelvedLive(none, today: "2027-03-11", hour: 12))
+        XCTAssertNil(openLive(&none, today: "2027-03-11", hour: 12))
+        XCTAssertEqual(none.shelf.count, 1)
+    }
+
     func test收起來之後還可以補一句_加照片_別站不受影響() {
         var d: AppState = state()
         guard var trip = d.trip else {

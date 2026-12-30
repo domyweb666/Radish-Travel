@@ -25,6 +25,8 @@ private let PEOPLE_MORE: Int = 5
 private let BASES: [BaseKey] = BaseKey.allCases
 private let COVER_H: CGFloat = T.Size.heroButton * 2  // domy-ignore: 封面照的高度，只有這裡用
 private let TRIP_NAME_MAX: Int = 20
+/// 「從哪裡走」停了幾秒沒再打字才去查它在哪
+private let DEPART_LOOK_WAIT: Double = 0.8
 
 struct TripFormValue: Equatable {
     var name: String = ""
@@ -53,6 +55,10 @@ struct TripFormValue: Equatable {
     var leaveGuess: Bool = false
     /// 這趟跟誰去，可以選好幾個（RadishCore 的 TRIP_WHO）。沒選是空的
     var who: [TripWho] = []
+    /// 跟誰去是開一趟先幫忙選的（照旅行牌、或第二步選的我一個人），旁邊要寫。自己點過就不是了
+    var whoGuess: Bool = false
+    /// 跟誰去那一格自己點過了：開一趟不再幫忙選（全部取消也算點過）
+    var whoPicked: Bool = false
     /// 選了帶小孩才問：小孩幾歲
     var kidAge: String = ""
     /// 中途換住的地方，照先後排好。超過天數的先留著不顯示，存的時候才拿掉（cleanStays）
@@ -67,6 +73,8 @@ struct TripFormValue: Equatable {
     var hired: Bool = false
     /// 最後一天幾點的飛機或車、從哪裡走，可以不填。填了 leave 會跟著改，排得了哪幾段看 leaveNow
     var depart: TripDepart?
+    /// 去機場或車站路上多久，表單上查到的（估）。對不上現在的從哪裡走和住處就不算（departWayMin）
+    var departWay: DepartWay?
 }
 
 /// 表單的幾段。開一趟一步放一段，行程設定全部接成一頁；只想開其中一段，就只給那一段
@@ -185,7 +193,21 @@ extension TripFormValue {
     /// 最後一天哪幾段排得了：填了飛機的照幾點前要出發，沒填就是他選的
     var leaveNow: Part? {
         guard let leave else { return nil }
-        return leaveBy(leave, cleanDepart, pack: hasPack)  // city-ok: 只差路上抓幾分鐘
+        let pack: Bool = hasPack  // city-ok: 只差路上抓幾分鐘
+        return leaveBy(leave, cleanDepart, pack: pack, way: departWayMin, oneDay: days == 1)
+    }
+
+    /// 現在這一組「從哪裡走」和住處的記號，跟存進這趟之後的 Trip.departWayKeyNow 同一個算法。不用查是 nil
+    var departWayKeyNow: String? {
+        let pack: Bool = hasPack  // city-ok: 首爾兩個機場照表不用查
+        return departWayKey(
+            cleanDepart, pack: pack, staySpot: cleanStaySpot, stays: cleanStays, days: days ?? 0, drive: cleanDrive)
+    }
+
+    /// 估出來的路上幾分鐘。還沒查到、改過從哪裡走或住處的是 nil，照固定值
+    var departWayMin: Int? {
+        guard let way = departWay, let key = departWayKeyNow, way.key == key else { return nil }
+        return way.min
     }
 
     /// 存進這趟的沒空的時段，照現在選的天數和到離時間整理
@@ -222,7 +244,8 @@ func formOf(_ t: Trip) -> TripFormValue {
         drive: t.drive == true && t.hired != true,
         busy: t.busy ?? [],
         hired: t.hired == true,
-        depart: t.depart
+        depart: t.depart,
+        departWay: t.departWay
     )
 }
 
@@ -238,8 +261,10 @@ func missingDates(_ v: TripFormValue) -> [String] {
 /// 幾點到、住哪、幾個人那一段還沒選的
 func missingBasics(_ v: TripFormValue) -> [String] {
     var out: [String] = []
-    if v.arrive == nil { out.append("第一天幾點到") }
-    if v.leave == nil { out.append("最後一天幾點走") }
+    // 只有一天的行程：到的那天就是走的那天，不講第一天、最後一天
+    let oneDay: Bool = v.days == 1
+    if v.arrive == nil { out.append(oneDay ? "幾點到" : "第一天幾點到") }
+    if v.leave == nil { out.append(oneDay ? "幾點走" : "最後一天幾點走") }
     // 住哪一帶只有首爾有
     if v.hasPack && !v.baseDone { out.append("住哪一帶") }  // city-ok: 住哪一帶只有首爾有分區
     if (v.people ?? 0) == 0 { out.append("幾個人") }
@@ -328,8 +353,9 @@ struct FormField<Content: View>: View {
     }
 }
 
-/// 開一趟先幫忙選到離時間時，題目旁邊寫的那句
-private let ENDS_GUESS_NOTE: String = "先幫你選下午"
+/// 開一趟先幫忙選到離時間、跟誰去時，題目旁邊寫的那句。選的是哪一顆看膠囊：
+/// 到的那天是今天先選一早就到，不然先選下午（StartTrip.swift 的 guessBasics），所以這裡不寫是哪一顆
+private let ENDS_GUESS_NOTE: String = "先幫你選的"
 
 struct TripForm: View {
     @Environment(AppStore.self) private var store
@@ -515,6 +541,37 @@ struct TripForm: View {
                 stayRenamed = nil
             }
         }
+        // 「從哪裡走」或住處換了：等他打完，查一次路上多久（估），AI 第一次排就用得到
+        .task(id: value.departWayKeyNow) {
+            await lookDepartWay()
+        }
+    }
+
+    /// 查「從哪裡走」在哪，從住的地方估路上幾分鐘，記在表單上（規則在 RadishCore 的 TripDepart.swift）。
+    /// 已經查過這一組、不用查的（沒寫從哪裡走、首爾兩個機場照表）馬上回來。
+    /// 查不了（斷線、UI 測試）就不記，照固定值；開好之後 AppStore 的 departWayWake 會再試
+    @MainActor
+    private func lookDepartWay() async {
+        guard let key = value.departWayKeyNow, value.departWay?.key != key,
+            let from = value.cleanDepart?.from
+        else { return }
+        try? await Task.sleep(for: .seconds(DEPART_LOOK_WAIT))
+        if Task.isCancelled { return }
+        let hit: MapLookup = await lookupPlace(from, near: nil, city: value.city ?? NO_CITY)
+        if Task.isCancelled || value.departWayKeyNow != key { return }
+        let home: StaySpot? = departHomeSpot(
+            staySpot: value.cleanStaySpot, stays: value.cleanStays, days: value.days ?? 0)
+        let drive: Bool = value.cleanDrive == true
+        switch hit {
+        case MapLookup.failed:
+            return
+        case MapLookup.none:
+            // 這個城市附近沒有這個地方：照樣記著查過了，路上的時間照固定值
+            value.departWay = departWayOf(key: key, home: home, lat: nil, lng: nil, store.s.settings, drive: drive)
+        case MapLookup.found(let place):
+            value.departWay = departWayOf(
+                key: key, home: home, lat: place.lat, lng: place.lng, store.s.settings, drive: drive)
+        }
     }
 
     /// 開一趟是一列（小標「去哪」在列裡面），點了換城市；行程設定只顯示，不能換
@@ -587,7 +644,7 @@ struct TripForm: View {
     /// 先幫忙選的（開一趟的下午）題目旁邊寫一句；自己點過任何一顆就不寫了
     private var arriveField: some View {
         FormField(
-            "第一天幾點到", strong: starting,
+            value.days == 1 ? "幾點到" : "第一天幾點到", strong: starting,
             aside: value.arriveGuess && value.arrive != nil ? ENDS_GUESS_NOTE : nil, asideId: "arrive-guess"
         ) {
             ChipRow {
@@ -604,10 +661,16 @@ struct TripForm: View {
                 }
             }
             if value.arrive == .am {
-                DomyText(value.early ? "第一天上午也會排。" : "第一天從下午開始排。", .footnote, tone: .secondary)
+                DomyText(arriveNote, .footnote, tone: .secondary)
                     .accessibilityIdentifier("arrive-note")
             }
         }
+    }
+
+    /// 中午前到的下面那一行。只有一天的行程不講「第一天」
+    private var arriveNote: String {
+        let day: String = value.days == 1 ? "" : "第一天"
+        return value.early ? "\(day)上午也會排。" : "\(day)從下午開始排。"
     }
 
     private func pickArrive(_ part: Part, early: Bool) {
@@ -620,7 +683,7 @@ struct TripForm: View {
 
     private var leaveField: some View {
         FormField(
-            "最後一天幾點走", strong: starting,
+            value.days == 1 ? "幾點走" : "最後一天幾點走", strong: starting,
             aside: value.leaveGuess && value.leave != nil ? ENDS_GUESS_NOTE : nil, asideId: "leave-guess"
         ) {
             if let depart = value.depart {
@@ -673,7 +736,7 @@ struct TripForm: View {
                 }
             }
             VStack(alignment: .leading, spacing: T.Space.s2) {
-                DomyTextField("從哪裡走（可以不填）", text: departFrom, placeholder: "例如：哪個機場、車站", showDone: true)
+                DomyTextField("從哪裡走（可以不填）", text: departFrom, placeholder: "例如：哪個機場、車站、港口", showDone: true)
                     .accessibilityIdentifier("depart-from")
                 if value.hasPack {  // city-ok: 首爾多兩個機場可以快選，別的城市自己打
                     ChipRow {
@@ -700,12 +763,14 @@ struct TripForm: View {
     /// 什麼時候要出發（估）、最後一天哪幾段排得了
     private var departText: String? {
         guard let d = value.cleanDepart, let leave = value.leave else { return nil }
-        return departNote(d, leave: leave, pack: value.hasPack)  // city-ok: 只差路上抓幾分鐘
+        let pack: Bool = value.hasPack  // city-ok: 只差路上抓幾分鐘
+        return departNote(d, leave: leave, pack: pack, way: value.departWayMin, oneDay: value.days == 1)
     }
 
     /// 最後一天往後第 add 天的日期。還沒選日期就寫最後一天、隔天
     private func departDay(_ add: Int) -> String {
         guard let start = value.start, !start.isEmpty, let days = value.days, days > 0 else {
+            if value.days == 1 { return add == 0 ? "當天" : "隔天" }
             return add == 0 ? "最後一天" : "最後一天的隔天"
         }
         return fmtDay(addDays(start, days - 1 + add))
@@ -797,7 +862,10 @@ struct TripForm: View {
     @ViewBuilder
     private var whoField: some View {
         let alone: Bool = !starting && parts == [.who]
-        FormField(alone ? nil : "跟誰去（可以選好幾個）", strong: starting) {
+        FormField(
+            alone ? nil : "跟誰去（可以選好幾個）", strong: starting,
+            aside: value.whoGuess && !value.who.isEmpty ? ENDS_GUESS_NOTE : nil, asideId: "who-guess"
+        ) {
             ChipRow {
                 ForEach(TRIP_WHOS, id: \.self) { (k: TripWho) in
                     Chip(TRIP_WHO[need: k], selected: value.who.contains(k)) {
@@ -817,9 +885,16 @@ struct TripForm: View {
     private func toggleWho(_ k: TripWho) {
         Haptic.select()
         let was: [TripWho] = value.who
-        value.who = TRIP_WHOS.filter { (x: TripWho) -> Bool in
+        var next: TripFormValue = value
+        next.who = TRIP_WHOS.filter { (x: TripWho) -> Bool in
             return x == k ? !was.contains(x) : was.contains(x)
         }
+        // 只有開一趟記「自己點過」。這趟的設定拿整份表單比有沒有改過，多記一筆會變成選回原樣也算改過
+        if starting {
+            next.whoGuess = false
+            next.whoPicked = true
+        }
+        value = next
     }
 
     private var kidAgeText: Binding<String> {
@@ -887,7 +962,9 @@ struct TripForm: View {
             let picked: [TripBusy]? = value.cleanBusy
             FormField(alone ? nil : "哪幾段沒空（可以不選）", strong: starting) {
                 if alone || busyOpen || picked != nil {
-                    sentenceText("開會、有約的時段點起來，不會幫你排站。", .footnote, tone: .secondary)
+                    sentenceText(
+                        "開會、有約的時段點起來，不會幫你排站。整天要做的事（滑雪、潛水）寫在上面「這趟特別想要的」那格，會排進去。",
+                        .footnote, tone: .secondary)
                     VStack(alignment: .leading, spacing: T.Space.s4) {
                         ForEach(1...days, id: \.self) { (day: Int) in
                             busyDay(day, endsOpenParts(days, arrive, leave, day, early: value.early))

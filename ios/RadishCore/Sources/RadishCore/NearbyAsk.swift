@@ -15,8 +15,8 @@ let NEARBY_WHY: String = "你從「附近還有什麼」排進來的"
 
 /// 從哪裡找，寫給 AI 看的。
 /// 位置只寫 AI 加的站；自己加的可能是朋友家，只寫是哪一站。住的地方只寫大概在哪一帶（wholeHomeArea）
-private func nearbyAskFrom(_ t: Trip, _ base: Settings, _ day: Int, _ codes: AskCodes) -> String {
-    let origin: NearbyOrigin = nearbyOrigin(t, base, day)
+private func nearbyAskFrom(_ t: Trip, _ base: Settings, _ day: Int, _ codes: AskCodes, _ now: TripNow?) -> String {
+    let origin: NearbyOrigin = nearbyOrigin(t, base, day, now)
     if let id = origin.stopId, let it = findItem(t, id)?.it, !stopIsStay(t, it) {
         var at: String = ""
         if it.ai == true, it.mine != true, let lat = it.lat, let lng = it.lng {
@@ -32,16 +32,18 @@ private func nearbyAskFrom(_ t: Trip, _ base: Settings, _ day: Int, _ codes: Ask
     return "市中心交通方便的地方"
 }
 
-/// 送給 AI 的那一句。codes 是送出去的那份複本，part 是打開時預設的時段，seen 是前面給過的
+/// 送給 AI 的那一句。codes 是送出去的那份複本，part 是打開時預設的時段，seen 是前面給過的。
+/// now 是旅途中的現在：今天從下一站卡那一站找（nearbyOrigin）
 func nearbyAskText(
-    _ t: Trip, _ base: Settings, _ day: Int, _ part: Part, _ codes: AskCodes, seen: [String] = []
+    _ t: Trip, _ base: Settings, _ day: Int, _ part: Part, _ codes: AskCodes, seen: [String] = [],
+    now: TripNow? = nil
 ) -> String {
     var shut: String = ""
     if !t.start.isEmpty {
         let week: String = "週" + weekday(addDays(t.start, day - 1))
         shut = "那天是\(week)，\(week)固定休館的不要排。"
     }
-    var out: String = "我想在\(nearbyAskFrom(t, base, day, codes))多去一個地方，請找三個給我挑。"
+    var out: String = "我想在\(nearbyAskFrom(t, base, day, codes, now))多去一個地方，請找三個給我挑。"
     out += "app 會列出來，我點了才排進去，所以三個都要放進 ops，只寫在 reply 我看不到。\n"
     out += "ops 放三個 add，day 都寫 \(day)，part 都寫 \(part.rawValue)。時段我自己挑，那天排滿了也照樣給。別的動作都不要。\n"
     out += "三個要是不同的地方，直線 5 公里內，近的優先，附近不夠就找遠一點的，一定要給滿三個。"
@@ -87,7 +89,7 @@ func nearbyIdeas(
     closed: ClosedCheck = closedByFacts, parts: PartCheck = partClosedByFacts
 ) -> [SwapIdea] {
     let st: Settings = tripSettings(base, t.tweaks)
-    let origin: NearbyOrigin = nearbyOrigin(t, base, day)
+    let origin: NearbyOrigin = nearbyOrigin(t, base, day, now)
     let noUp: Bool = st.body.contains(.stairs)
     let bigFull: Bool = bigCount(t, day) >= wholeBigMax(st)
     // 後面擋掉的由後面遞補，所以先全收，排好再取三個

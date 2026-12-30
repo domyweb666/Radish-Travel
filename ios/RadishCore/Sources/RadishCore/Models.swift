@@ -235,6 +235,8 @@ struct TripDraft: Codable, Hashable, Sendable {
     var busy: [TripBusy]?
     var hired: Bool?
     var depart: TripDepart?
+    // 2026-12-30 加的，舊檔沒有。意思跟 Trip 的同名欄位一樣
+    var departWay: DepartWay?
 }
 
 /// 一筆花費記的是哪一種錢。存檔裡不另外存這一欄：有 twd 的是台幣，其他都是韓元（舊檔也都是韓元）
@@ -303,6 +305,8 @@ struct Trip: Codable, Hashable, Sendable {
     var ownChecks: [CheckItem]?  // 使用者自己加的要辦的事和行李（LocalFacts.swift 的 addOwnCheck），接在檢查表後面。沒有是 nil
     var hired: Bool?  // true 是包車有司機，這時 drive 一定也是 true。不用自己開、不用駕照的地方看這個。其他是 nil
     var depart: TripDepart?  // 最後一天幾點的飛機或車、從哪裡走（TripDepart.swift）。沒填是 nil。排得了哪幾段看 leaveNow，不直接看 leave
+    // 2026-12-30 加的（客群模擬第三輪），舊檔沒有
+    var departWay: DepartWay?  // 去機場或車站路上多久，查到存著（TripDepart.swift）。沒查過是 nil；要用看 departWayNow，改過從哪裡走或住處的不算
 }
 
 /// 代購清單的一列：誰託的、買什麼、幾個、買了沒。不算進花費（定稿不做記帳）

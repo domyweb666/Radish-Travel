@@ -202,10 +202,46 @@ func phonePlan(_ d: inout AppState) -> String? {
     return said
 }
 
-/// 「換一個」換掉的是從下次再來排回來的站：放回下次再來，照片和那一句才不會跟著不見。old 是換掉之前的那一站
-func returnSwapped(_ d: inout AppState, _ old: Stop) {
-    if old.back != true || hasSeed(d, old.id) { return }
-    d.seeds.insert(Seed(id: newId("s"), n: old.n, a: areaOf(old), why: "你換成別的了", stop: old), at: 0)
+/// 換掉的站收進下次再來時寫的原因：「換一個」、下雨換室內、聊天請 AI 換的
+let SWAPPED_WHY: String = "你換成別的了"
+let RAIN_SWAPPED_WHY: String = "下雨換掉的"
+let TALK_SWAPPED_WHY: String = "用講的改行程時換掉的"
+
+/// 開一趟時寫的「這趟特別想要的」那句有沒有點名這一站：那句裡有它的名字或當地名稱（空白、標點、全形半形不算）。
+/// 只有一個字的名字不算，太容易碰巧對到
+func wishNames(_ t: Trip?, _ it: Stop) -> Bool {
+    guard let wish = t?.wish, !wish.isEmpty else { return false }
+    let text: String = wholeKey(wish)
+    for raw in [stopBareName(it.n), it.kr] {
+        let key: String = wholeKey(raw)
+        if key.count >= 2 && text.contains(key) { return true }
+    }
+    return false
+}
+
+/// 被換掉的站要不要收進下次再來：自己加的、從下次再來排回來的、開一趟時點名要的。
+/// AI 加的、手機排的被換掉不收（那不是他挑的，收了下次再來會塞滿）
+func swappedKeeps(_ t: Trip?, _ old: Stop) -> Bool {
+    return old.back == true || stopOwnAdded(old) || wishNames(t, old)
+}
+
+/// 聊天那條路手上只有 seeds：換掉的那一站該收的話收進下次再來，回有沒有收。t 是這一趟，old 是換掉之前的那一站
+@discardableResult
+func keepSwapped(_ seeds: inout [Seed], _ t: Trip, _ old: Stop, why: String, from: SeedFrom? = nil) -> Bool {
+    if !swappedKeeps(t, old) { return false }
+    if seeds.contains(where: { (x: Seed) -> Bool in x.stop?.id == old.id }) { return false }
+    let seed: Seed = Seed(
+        id: newId("s"), n: old.n, a: areaOf(old), why: why, stop: old, from: from, city: t.cityNow.key)
+    seeds.insert(seed, at: 0)
+    return true
+}
+
+/// 「換一個」、下雨換室內換掉的站：自己加的、從下次再來排回來的、開一趟時點名要的，放進下次再來，
+/// 照片和那一句才不會跟著不見（swappedKeeps）。old 是換掉之前的那一站，d.trip 是換好之後的
+func returnSwapped(_ d: inout AppState, _ old: Stop, why: String = SWAPPED_WHY) {
+    if !swappedKeeps(d.trip, old) || hasSeed(d, old.id) { return }
+    let seed: Seed = Seed(id: newId("s"), n: old.n, a: areaOf(old), why: why, stop: old, city: d.trip?.cityNow.key)
+    d.seeds.insert(seed, at: 0)
 }
 
 /// 這一版不要了：從下次再來排回來的站退回去

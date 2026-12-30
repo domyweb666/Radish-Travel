@@ -106,6 +106,7 @@ private func fromTestFlight() async -> Bool {
 struct MeScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
+    @Environment(Sheets.self) private var sheets
     @State private var editing: MeEditing?
     @State private var backup: String = ""
     @State private var importErr: String?
@@ -290,11 +291,10 @@ struct MeScreen: View {
         startNewTrip()
     }
 
-    /// 現在這趟先放到其他排好的（可以復原，在我的旅行找得回來），再切到這趟分頁，那裡就是開一趟。
-    /// 問的字、問不問、怎麼放一邊跟我的旅行那一頁共用（TripsScreen.swift）
+    /// 現在這趟先讓出來（可以復原），再切到這趟分頁，那裡就是開一趟。還沒走完的放到其他排好的，在我的旅行找得回來；
+    /// 已經走完的收進去過的地方、升起回顧。問的字、問不問、怎麼讓出來跟我的旅行那一頁共用（TripsScreen.swift）
     private func startNewTrip() {
-        store.shelveForNewTrip()
-        nav.show(.trip)
+        store.startNewTrip(sheets, go: { nav.show(.trip) })
     }
 
     /// 還在排的一共幾趟：現在這趟、其他排好的，加上去過的地方找不到的（跟我的旅行那一頁列的一樣）

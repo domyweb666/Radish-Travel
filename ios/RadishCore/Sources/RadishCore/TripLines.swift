@@ -59,12 +59,20 @@ func stayMissing(_ t: Trip) -> Bool {
     return !t.hasPack && t.staySpot == nil && !named
 }
 
+/// 只有一天、沒寫住哪的行程：當天來回本來就不住，不叫他填住處、不提退房（2026-12-30，客群模擬第三輪）
+func oneDayNoStay(_ t: Trip) -> Bool {
+    let named: Bool = !(t.stayName ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    return t.days == 1 && t.staySpot == nil && !named
+}
+
 /// 這一天清單最下面那一行：幾站、路上大約多久（估）。legs 是算進來的有幾段，unknown 是其中算不出來的。
 /// 每一段都算不出就不寫分鐘。noStay 是還沒填住的地方，頭尾兩段沒算在 legs 裡，後面講清楚。沒有站是 nil
-/// half 是換過住處、頭尾只有一頭還沒填
-func dayTotalText(stops: Int, legs: Int, total: Int, unknown: Int, noStay: Bool, half: Bool = false) -> String? {
+/// half 是換過住處、頭尾只有一頭還沒填。quiet 是當天來回、沒寫住哪（oneDayNoStay）：頭尾照樣不算，但不講還沒填
+func dayTotalText(
+    stops: Int, legs: Int, total: Int, unknown: Int, noStay: Bool, half: Bool = false, quiet: Bool = false
+) -> String? {
     if stops == 0 { return nil }
-    let tail: String = noStay ? "。" + STAY_MISSING_NOTE : half ? "。" + STAY_HALF_NOTE : ""
+    let tail: String = quiet ? "" : noStay ? "。" + STAY_MISSING_NOTE : half ? "。" + STAY_HALF_NOTE : ""
     if legs == 0 { return "\(stops) 站" + tail }
     if unknown >= legs { return "\(stops) 站・路上多遠都不知道，到時查地圖" + tail }
     let known: String = "\(stops) 站・路上大約 \(total) 分鐘（估）"
@@ -78,16 +86,17 @@ func routeTotalText(_ legs: [RoadLeg], pack: Bool, noStay: Bool) -> String {
     return routeTotal(legs, pack: pack, noStart: noStay, noEnd: noStay)
 }
 
-/// 同一句，頭尾分開看（中途換過住處的，可能只有一頭還沒填）
-func routeTotalText(_ legs: [RoadLeg], pack: Bool, ends: DayEnds) -> String {
-    return routeTotal(legs, pack: pack, noStart: ends.startMissing, noEnd: ends.endMissing)
+/// 同一句，頭尾分開看（中途換過住處的，可能只有一頭還沒填）。
+/// quiet 是當天來回、沒寫住哪（oneDayNoStay）：不講還沒填；沒有路要算時是空字串，畫面不要放這一行
+func routeTotalText(_ legs: [RoadLeg], pack: Bool, ends: DayEnds, quiet: Bool = false) -> String {
+    return routeTotal(legs, pack: pack, noStart: ends.startMissing, noEnd: ends.endMissing, quiet: quiet)
 }
 
-private func routeTotal(_ legs: [RoadLeg], pack: Bool, noStart: Bool, noEnd: Bool) -> String {
+private func routeTotal(_ legs: [RoadLeg], pack: Bool, noStart: Bool, noEnd: Bool, quiet: Bool = false) -> String {
     let shown: [RoadLeg] = Array(legs.dropFirst(noStart ? 1 : 0).dropLast(noEnd ? 1 : 0))
     let note: String = noStart && noEnd ? STAY_MISSING_NOTE : STAY_HALF_NOTE
-    let gap: Bool = noStart || noEnd
-    if gap && shown.isEmpty { return note }
+    let gap: Bool = (noStart || noEnd) && !quiet
+    if (noStart || noEnd) && shown.isEmpty { return quiet ? "" : note }
     let tail: String = gap ? "。" + note : ""
     let known: [Int] = shown.compactMap { (r: RoadLeg) -> Int? in r.min }
     let unknown: Int = shown.count - known.count

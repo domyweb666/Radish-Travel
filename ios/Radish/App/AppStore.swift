@@ -1,5 +1,6 @@
 // 整個 App 的狀態：存在手機本機（Application Support 裡的一個 JSON 檔），沒網路也看得到全部。
 // 會改到行程的動作都走 act(undoable: true)，每次留一份改之前的樣子，最多 20 步，可以復原。
+// 復原紀錄也存在手機裡（存檔旁邊的 radish-travel-v1.undo.json），關掉 app 再開還能退；讀不回來就當沒有。
 // 換掉現在這趟的動作（切到別趟、開新的一趟、收起來、不要這一版）一定會留一步，規則在 TripActions.swift 的 applyUndo。
 // 對應 mobile/src/store.tsx。
 // 檔尾的 extension 是跟 AI 講（talk）：手機先答、同意、沒網路、句數、送出、套上改動、確認卡、復原這次。
@@ -85,7 +86,12 @@ final class AppStore {
     @ObservationIgnored var vetTask: Task<Void, Never>?
     /// 第幾次叫 AI 排。取消之後才回來的那一次對不上，就不套
     @ObservationIgnored var wholeSeq: Int = 0
-    @ObservationIgnored private var undoStack: [UndoSnap] = []
+    /// 復原紀錄，最多 undoMax 步。跟著存檔一起寫進手機（另一個檔，RadishCore 的 UndoKeep.swift），關掉 app 再開還能退
+    @ObservationIgnored private var undoStack: [UndoSnap] = [] {
+        didSet { undoDirty = true }
+    }
+    /// 復原紀錄有變、還沒寫進手機。下次 flush 一起寫
+    @ObservationIgnored private var undoDirty: Bool = false
     /// 這次打開之後變成沒達成、拿掉的貼紙。按復原拿回來時放回原本那一筆，日期不變
     @ObservationIgnored private var lostStickers: [String: StickerMark] = [:]
     /// 沒送出去、但那一列正在打別的：先放這裡，那一列空了再放回去
@@ -111,6 +117,15 @@ final class AppStore {
 
     init(fileURL: URL = AppStore.defaultURL()) {
         self.fileURL = fileURL
+        // UI 測試從空白開始（RadishApp 刪存檔看的同一個參數）：上一條測試留的復原紀錄也不要
+        if ProcessInfo.processInfo.arguments.contains("-uitest-reset") {
+            try? FileManager.default.removeItem(at: undoURL)
+        }
+    }
+
+    /// 復原紀錄存在哪：跟存檔同一個資料夾
+    private var undoURL: URL {
+        return fileURL.deletingLastPathComponent().appendingPathComponent(undoKeptName(fileURL.lastPathComponent))
     }
 
     /// 接上 AI 了沒：有連電腦的 CLI、有填 Claude API 金鑰，或建置時設了後端網址。畫面讀這個才會在填金鑰後跟著變
@@ -248,13 +263,24 @@ final class AppStore {
                 syncHome(state)
                 s = state
                 refillWishes()
+                // 上次留的復原紀錄。沒有、讀不懂、跟現在這趟對不上都當沒有，照樣開得起來
+                let kept: Data? = try? Data(contentsOf: undoURL)
+                undoStack = undoKeptRead(kept, of: s.trip?.id, max: AppStore.undoMax)
+                canUndo = !undoStack.isEmpty
+                undoTop = undoStack.last?.mark
+                undoDirty = false
             } else {
                 let stamp = Int(Date().timeIntervalSince1970)
                 let keep = fileURL.deletingLastPathComponent()
                     .appendingPathComponent("radish-travel-v1.unreadable-\(stamp).json")
                 try? manager.moveItem(at: fileURL, to: keep)
+                // 從空白開始，舊的復原紀錄對不上了
+                try? manager.removeItem(at: undoURL)
                 show("上次存的資料讀不出來，已經另外留一份沒有刪。現在先從空白開始。", false)
             }
+        } else {
+            // 沒有存檔（第一次開、被清掉）：留著的復原紀錄也不要
+            try? manager.removeItem(at: undoURL)
         }
         // 更新上來的人、換過規則的：已經達成的安靜補記，不跳出來講
         syncStickers(&s, today: today, quiet: true, lost: &lostStickers)
@@ -332,12 +358,25 @@ final class AppStore {
         dirty = false
         let state: AppState = s
         let url: URL = fileURL
+        // 復原紀錄有變才寫，跟存檔同一次、存檔寫好了才寫。沒變就不重寫（那一份有二十步，比存檔大）
+        let steps: [UndoSnap]? = undoDirty ? undoStack : nil
+        undoDirty = false
+        let undoFile: URL = undoURL
+        let undoMax: Int = AppStore.undoMax
         let job: @Sendable () -> Void = { [weak self] in
             do {
                 let dir = url.deletingLastPathComponent()
                 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
                 let data = try JSONEncoder().encode(state)
                 try data.write(to: url, options: .atomic)
+                if let steps {
+                    // 寫不進去就把舊的那一份刪掉：寧可沒有復原，也不要留一份對不上的
+                    var wrote: Bool = false
+                    if !steps.isEmpty, let kept = undoKeptData(steps, of: state.trip?.id, max: undoMax) {
+                        wrote = (try? kept.write(to: undoFile, options: .atomic)) != nil
+                    }
+                    if !wrote { try? FileManager.default.removeItem(at: undoFile) }
+                }
             } catch {
                 Task { @MainActor [weak self] in
                     self?.saveFailed()
@@ -355,6 +394,8 @@ final class AppStore {
     /// 沒寫成功：還是沒存的，下次再寫
     private func saveFailed() {
         dirty = true
+        // 存檔沒寫成，復原紀錄那一份也還沒寫
+        undoDirty = true
         show("這一步沒有存成功，手機的空間可能滿了。", false)
     }
 
@@ -418,8 +459,11 @@ final class AppStore {
         dropStartCards(&draft)
         // 新達成的貼紙記下今天，變成沒達成的拿掉。跟這一步一起存，不多留一步復原
         let fresh: [String] = syncStickers(&draft, today: today, quiet: false, lost: &lostStickers)
-        // 這一步救了選到一半的牌：復原用的那幾份也要有，按復原才不會掉
-        rescueBefore(&prev, &undoStack, after: draft)
+        // 這一步救了選到一半的牌：復原用的那幾份也要有，按復原才不會掉。
+        // 先看一次要不要救（跟 rescueBefore 裡同一個條件）：沒有要救就不碰復原紀錄，不然每一步都會重寫那個檔
+        if prev.startCards != nil && draft.startCards == nil {
+            rescueBefore(&prev, &undoStack, after: draft)
+        }
         let swap: Bool = tripSwapped(prev, draft)
         if undoable || swap {
             undoStack.append(undoSnap(prev, swap: swap, mark: mark))
@@ -445,6 +489,8 @@ final class AppStore {
         }
         if !fresh.isEmpty { freshStickers += fresh }
         save()
+        // 改了從哪裡走或住處：去機場路上多久要重查（AppStore+DepartWay.swift）。查過的馬上回來
+        departWayWake()
         if let message, !message.isEmpty {
             show(message, undoable)
         }

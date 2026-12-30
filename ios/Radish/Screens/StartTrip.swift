@@ -13,6 +13,9 @@
 // 第一步最上面一直放那張小牌，點了改。答案寫進平常的我，叫不叫得到 AI、哪個城市都一樣。
 // 2026-12-30：第一步多一列「今天就出發」，按了換成單頁只問四件事（欄位在 StartQuick.swift，換算和預設在 RadishCore 的 QuickStart.swift），
 // 左上角返回是回三步。按「幫我排」跟三步走同一條路（openTrip）。
+// 2026-12-30（客群模擬第三輪 D 包）：第一步必填的去哪和月曆在最上面，旅行牌、貼上來、今天就出發移到月曆下面；
+// 到的那天是今天，第二步先幫忙選「一早就到」；第三步的跟誰去照旅行牌或「我一個人」先選好；
+// 第三步多一顆次要的「先開空的，我自己放」；這支手機免費排整趟那一次用過了（store.wholeFreeGone），字和主按鈕先講要通行證。
 // 對應 mobile/src/screens/StartTrip.tsx。
 import SwiftUI
 import UIKit
@@ -22,6 +25,28 @@ private let START_PEOPLE_GUESS: Int = 2
 
 /// 排好之後改這些條件的地方，畫面上叫什麼（詞彙表 2026-12-24）
 private let SETTINGS_NAME: String = "這趟的設定"
+
+/// 第三步次要的那一顆：不排，開一趟空的自己放站。填好的人數、跟誰去、想要的、住哪都帶著
+private let BLANK_GO_TITLE: String = "先開空的，我自己放"
+
+/// 免費排整趟那一次用過了、這趟還沒有通行證時，主按鈕寫的字。按了開好這趟，接著是付費頁
+private let PASS_GO_TITLE: String = "用通行證請 AI 排"
+
+/// 同上，大標下面那一行接的那一句
+private let PASS_GO_NOTE: String = "免費排整趟那一次用過了，這趟要請 AI 排，要有這趟的通行證。也可以先開空的，自己放站。"
+
+/// 第三步「跟誰去」先幫忙選哪幾個：第二步自己選了「我一個人」就是自己；不然照旅行牌答的那一種（kind，沒答過是 nil）。
+/// 旅行牌答個人遊、人數卻不是一個人（含先幫忙選的兩個人）的，兩邊對不起來，不先選
+private func startWhoGuess(people: Int?, peopleGuess: Bool, kind: TripKind?) -> [TripWho] {
+    if people == 1 && !peopleGuess { return [TripWho.me] }
+    guard let kind else { return [] }
+    switch kind {
+    case .solo: return []
+    case .couple: return [TripWho.partner]
+    case .friends: return [TripWho.friends]
+    case .family: return [TripWho.kids]
+    }
+}
 
 /// 開一趟填到一半的，放在 AppStore
 struct StartDraft {
@@ -75,6 +100,7 @@ private func putBlankTrip(
     draft.hired = f.cleanHired
     draft.busy = f.cleanBusy
     draft.depart = f.cleanDepart
+    draft.departWay = f.departWay
     var trip: Trip = blankTrip(draft)
     trip.planTweaks = draft.tweaks ?? []
     takeNextTweaks(&d, &trip)
@@ -145,6 +171,11 @@ struct StartTrip: View {
         return store.wholeOn
     }
 
+    /// 走後端、這支手機免費排整趟那一次用過了：新開的這趟還沒有通行證，按了只會開付費頁，字和主按鈕要先講清楚
+    private var needsPass: Bool {
+        return whole && store.wholeFreeGone
+    }
+
     /// 每個城市都是三步
     private let stepCount: Int = 3
 
@@ -187,10 +218,12 @@ struct StartTrip: View {
             if store.startDraft.paste { return "選好去哪和哪幾天，就能把行程貼上來。" }
             // 叫不到 AI 時，手機排不排得了要看選了哪裡
             if form.city == nil && !whole { return "先選去哪和日期。開好隨時能改。" }
+            if needsPass { return PASS_GO_NOTE }
             return (pack || whole) ? "回答三題，幫你把整趟排好。排完隨時能改。" : "回答三題就開好。開好隨時能改。"
         case 2:
             return "不確定的先不用改，之後在「\(SETTINGS_NAME)」補。"
         default:
+            if needsPass { return "這一頁都可以跳過。" + PASS_GO_NOTE }
             if whole { return "這一頁都可以跳過。跳過就照「平常的我」排。" }
             if pack { return "現在沒接 AI，會用手機裡的資料照「平常的我」排。這一頁寫的先記在這趟。" }
             return "現在沒接 AI，會先開一趟空的，站由你自己加。這一頁寫的先記在這趟，接上 AI 再按「幫我排」。"
@@ -200,6 +233,7 @@ struct StartTrip: View {
     /// 單頁大標下面那一行：沒問的先怎麼排、之後去哪裡改。叫不到 AI 的照三步的講法先講清楚按了會怎樣
     private var quickNote: String {
         let base: String = "只問四件事。其他先這樣排：\(quickDefaultsLine(form))，之後到「\(SETTINGS_NAME)」可以改。"
+        if needsPass { return base + PASS_GO_NOTE }
         if whole || form.city == nil { return base }
         if pack { return base + "現在沒接 AI，會用手機裡的資料排。" }
         return base + "現在沒接 AI，會先開一趟空的，站由你自己加。"
@@ -233,17 +267,24 @@ struct StartTrip: View {
             }
             guessBasics()
         }
+        if now == 2 {
+            guessWho()
+        }
         Haptic.select()
         nagged = false
         store.startDraft.step = now + 1
     }
 
     /// 第二步的四題先給一個答案，不確定的可以直接按下一步。已經選過的不動。
-    /// 到離時間、人數旁邊會寫是先幫忙選的；住哪先當「還沒決定」，下面那行自己會講先當作住哪
+    /// 到離時間、人數旁邊會寫是先幫忙選的；住哪先當「還沒決定」，下面那行自己會講先當作住哪。
+    /// 第一天幾點到：到的那天是今天就先選「一早就到」（已經過了的時段開一趟時本來就會照現在幾點關掉），不然先選下午。
+    /// 還是先幫忙選的（沒自己點過）就跟著日期重選：回第一步把今天改成別天，不會留著一早就到
     private func guessBasics() {
         var f: TripFormValue = store.startDraft.form
-        if f.arrive == nil {
-            f.arrive = Part.pm
+        if f.arrive == nil || f.arriveGuess {
+            let onToday: Bool = f.start == store.today
+            f.arrive = onToday ? Part.am : Part.pm
+            f.early = onToday
             f.arriveGuess = true
         }
         if f.leave == nil {
@@ -257,6 +298,19 @@ struct StartTrip: View {
             f.people = START_PEOPLE_GUESS
             f.peopleGuess = true
         }
+        store.startDraft.form = f
+    }
+
+    /// 進第三步之前：「跟誰去」照旅行牌答的、或第二步選的「我一個人」先選好，旁邊會寫是先幫忙選的。
+    /// 自己點過那一格（whoPicked）就不動；還沒點過的每次進來照現在的重算（回第二步把一個人改成兩個人，就不留著「自己」）
+    private func guessWho() {
+        var f: TripFormValue = store.startDraft.form
+        // 別處帶進來、已經有選的（不是這裡幫忙選的）也不蓋掉
+        if f.whoPicked || (!f.who.isEmpty && !f.whoGuess) { return }
+        let kind: TripKind? = kindSaid(store.s) ? store.s.kind : nil
+        let guess: [TripWho] = startWhoGuess(people: f.people, peopleGuess: f.peopleGuess, kind: kind)
+        f.who = guess
+        f.whoGuess = !guess.isEmpty
         store.startDraft.form = f
     }
 
@@ -424,6 +478,50 @@ struct StartTrip: View {
         }
     }
 
+    /* ---------- 先開空的，我自己放 ---------- */
+
+    /// 第三步次要的那一顆（單頁在要通行證時也有）：照填的開一趟空的，不請 AI、手機也不排，站自己放。
+    /// 人數、跟誰去、想要的、住哪、下次再來要先排哪幾站都照樣記在這趟上（putBlankTrip），之後想排，這趟最上面還有「幫我排」。
+    /// 該擋的跟「幫我排」一樣：必填沒填齊回那一步，到的那天過了請他重選
+    private func goBlank() {
+        store.refreshToday()
+        var filled: TripFormValue = form
+        if quick {
+            if !missing(step).isEmpty {
+                nag()
+                return
+            }
+            guard let pick = store.startDraft.quickArrive else { return }
+            filled = quickFilled(form, pick, today: store.today, hour: nowHour())
+        } else {
+            if !missingDates(form).isEmpty {
+                backTo(1)
+                return
+            }
+            if !missingBasics(form).isEmpty {
+                backTo(2)
+                return
+            }
+            guard let start = form.start, !start.isEmpty else { return }
+            if start < store.today {
+                rejectPast(start)
+                return
+            }
+        }
+        let ready: TripFormValue = filled
+        // 要通行證的不提「幫我排」：那一顆按了是付費頁，上一頁已經講過
+        let said: String =
+            whole && !needsPass ? "開好了，從加一站開始。想請 AI 排，這趟最上面有「幫我排」。" : "開好了，從加一站開始。"
+        let from: String? = store.startDraft.from
+        let visits: [String: String] = store.startDraft.fromVisits
+        Haptic.notify(.success)
+        store.act { (d: inout AppState) -> String? in
+            return putBlankTrip(&d, ready, from: from, visits: visits) ? said : nil
+        }
+        store.startDraft = StartDraft()
+        nagged = false
+    }
+
     /* ---------- 今天就出發 ---------- */
 
     /// 第一步那一列：換成只問四件事的單頁。填到一半的都留著；本來要貼行程的先不貼
@@ -575,12 +673,13 @@ struct StartTrip: View {
             starting: true, parts: parts)
     }
 
-    /// 第一步：去哪、月曆。最下面是不常用的兩顆（拿回剛剛那一趟、回原本那一趟）
+    /// 第一步：必填的去哪、月曆在最上面（2026-12-30，客群模擬第三輪 D3），再來是可以不碰的：旅行牌那張小牌、
+    /// 貼上來和今天就出發那兩列。最下面是不常用的兩顆（拿回剛剛那一趟、回原本那一趟）
     private var datesStep: some View {
         VStack(alignment: .leading, spacing: T.Space.s5) {
+            formParts([.dates])
             TravelRow(spot: travelSpot) { travel = TravelOpen(store) }
             pasteEntry
-            formParts([.dates])
             extras
         }
     }
@@ -639,17 +738,28 @@ struct StartTrip: View {
             .accessibilityIdentifier("start-missing")
         }
         if quick {
-            // 還沒選城市不知道手機排不排得了，先寫幫我排；選了沒資料的城市又叫不到 AI 才照實寫開空的
-            DomyButton(whole || pack || form.city == nil ? "幫我排" : "先開一趟空的", fullWidth: true) {
+            // 還沒選城市不知道手機排不排得了，先寫幫我排；選了沒資料的城市又叫不到 AI 才照實寫開空的。
+            // 免費那次用過了：按了是開好這趟、接著付費頁，不能寫成會幫你排
+            DomyButton(
+                needsPass ? PASS_GO_TITLE : (whole || pack || form.city == nil ? "幫我排" : "先開一趟空的"), fullWidth: true
+            ) {
                 goQuick()
             }
             .accessibilityIdentifier("start-go")
+            // 單頁平常只有一顆；要通行證的時候才多這一顆，不想買的人有路走
+            if needsPass {
+                blankButton
+            }
         } else if now >= stepCount {
             // 叫不到 AI、手機也沒有那裡的資料：按了是開空的，按鈕就照實寫
-            DomyButton(whole || pack ? "幫我排" : "先開一趟空的", fullWidth: true) {
+            DomyButton(needsPass ? PASS_GO_TITLE : (whole || pack ? "幫我排" : "先開一趟空的"), fullWidth: true) {
                 go()
             }
             .accessibilityIdentifier("start-go")
+            // 主按鈕已經是開空的就不放第二顆
+            if whole || pack {
+                blankButton
+            }
         } else if now == 1 && store.startDraft.paste {
             DomyButton("貼上行程", fullWidth: true) {
                 goPaste()
@@ -661,6 +771,15 @@ struct StartTrip: View {
             }
             .accessibilityIdentifier("start-next")
         }
+    }
+
+    /// 次要的「先開空的，我自己放」。StartBar 裡每一塊隔 s1，跟上面的主按鈕補到 s2
+    private var blankButton: some View {
+        DomyButton(BLANK_GO_TITLE, variant: .secondary, fullWidth: true) {
+            goBlank()
+        }
+        .padding(.top, T.Space.s1)
+        .accessibilityIdentifier("start-blank")
     }
 
     /* ---------- 第一步最下面不常用的兩顆 ---------- */

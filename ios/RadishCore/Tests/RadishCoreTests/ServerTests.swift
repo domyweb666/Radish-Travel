@@ -278,6 +278,11 @@ final class ServerTests: XCTestCase {
             XCTAssertEqual((trip["city"] as? [String: Any])?["name"] as? String, name, "後端靠這個名字決定講不講告知卡")
             XCTAssertEqual((route["city"] as? [String: Any])?["name"] as? String, name)
             XCTAssertEqual((chat["candidates"] as? [Any])?.isEmpty, city != nil)
+            // 2026-12-30：聊天另外講這版 app 會做 book。這趟沒有須知、沒有要先訂的站，其他欄位不多
+            XCTAssertEqual(chat["can"] as? [String], ["book"])
+            XCTAssertNil(route["can"])
+            XCTAssertNil(chat["plan_notes"])
+            chat["can"] = nil
             chat["v"] = nil
             route["v"] = nil
             if city == nil {
@@ -288,6 +293,69 @@ final class ServerTests: XCTestCase {
             XCTAssertEqual(try bytes(chat), try bytes(oldChat))
             XCTAssertEqual(try bytes(route), try bytes(oldRoute))
         }
+    }
+
+    /// 聊天送的每一站：AI 寫的須知、是不是要先訂；排整趟那一版的「AI 說」和提醒接在後面（客群第三輪 4-高松直島 卡點 1）
+    func test開關開了_帶每一站的須知和要先訂_還有整趟的提醒() throws {
+        let takamatsu: CityInfo = try XCTUnwrap(newCity("高松", cc: "JP", country: "日本", lat: 34.34, lng: 134.05))
+        var t: Trip = try oneDay(takamatsu)
+        var museum: Stop = Stop(id: "ai2", n: "地中美術館", kr: "地中美術館", s: .L, c: .art, ai: true)
+        museum.tip = "  通常週一休（估），要先訂時段票  "
+        museum.mustBook = true
+        var pier: Stop = Stop(id: "ai3", n: "宮浦港", kr: "", s: .S, c: .sight, ai: true)
+        pier.tip = String(repeating: "船", count: 200)
+        var mine: Stop = Stop(id: "m1", n: "朋友的店", kr: "", s: .S, c: .eat)
+        mine.mine = true
+        mine.tip = "自己加的站上的字不是 AI 寫的"
+        mine.aiTip = "AI 排的時候寫的"
+        t.slots[1].items = [museum, pier, mine]
+        t.planNotes = WholeNotes(
+            reply: "直島排星期二，兩天不能對調。", warn: ["先訂票", "  ", String(repeating: "提", count: 200)])
+        let st: Settings = defaultSettings()
+
+        // 開關沒開：一個新欄位都不送
+        let old: [String: Any] = serverChatInput("嗨", t, st, [])
+        XCTAssertNil(old["can"])
+        XCTAssertNil(old["plan_notes"])
+        let oldText: String = try bytes(old)
+        XCTAssertFalse(oldText.contains("\"note\""))
+        XCTAssertFalse(oldText.contains("\"book\""))
+
+        SERVER_ONE_PROMPT = true
+        defer { SERVER_ONE_PROMPT = false }
+        let got: [String: Any] = serverChatInput("嗨", t, st, [])
+        let trip: [String: Any] = try XCTUnwrap(got["trip"] as? [String: Any])
+        let slots: [[String: Any]] = try XCTUnwrap(trip["slots"] as? [[String: Any]])
+        var items: [String: [String: Any]] = [:]
+        for s in slots {
+            for it in try XCTUnwrap(s["items"] as? [[String: Any]]) { items[try XCTUnwrap(it["id"] as? String)] = it }
+        }
+        XCTAssertNil(items["ai1"]?["note"], "沒有須知的不送")
+        XCTAssertNil(items["ai1"]?["book"])
+        XCTAssertEqual(items["ai2"]?["note"] as? String, "通常週一休（估），要先訂時段票")
+        XCTAssertEqual(items["ai2"]?["book"] as? Bool, true, "AI 標要先訂的也算")
+        XCTAssertEqual((items["ai3"]?["note"] as? String)?.utf16.count, SERVER_NOTE_MAX, "太長的切短")
+        XCTAssertEqual(items["m1"]?["note"] as? String, "AI 排的時候寫的", "不是 AI 加的站只送 AI 寫的那句")
+        let notes: [String: Any] = try XCTUnwrap(got["plan_notes"] as? [String: Any])
+        XCTAssertEqual(notes["say"] as? String, "直島排星期二，兩天不能對調。")
+        let warn: [String] = try XCTUnwrap(notes["warn"] as? [String])
+        XCTAssertEqual(warn.count, 2, "空的那一條不送")
+        XCTAssertEqual(warn[0], "先訂票")
+        XCTAssertEqual(warn[1].utf16.count, SERVER_WARN_MAX)
+        XCTAssertNoThrow(try JSONSerialization.data(withJSONObject: got, options: []))
+
+        // 站很多：每一站平分，加起來不超過後端用得到的量
+        var many: Trip = t
+        many.planNotes = nil
+        many.slots[1].items = (0..<60).map { (i: Int) -> Stop in
+            var it: Stop = Stop(id: "ai\(i + 10)", n: "站\(i)", kr: "", s: .S, c: .sight, ai: true)
+            it.tip = String(repeating: "休", count: 150)
+            return it
+        }
+        let caps: [String: String] = serverStopNotes(many)
+        XCTAssertEqual(caps.count, 60)
+        XCTAssertEqual(caps["ai10"]?.utf16.count, SERVER_NOTES_ROOM / 60)
+        XCTAssertNil(serverChatInput("嗨", many, st, [])["plan_notes"], "手機重排過、沒有那一版的註記就不送")
     }
 
     func test後端答不了的趟_不組那一包() throws {
@@ -978,5 +1046,60 @@ final class ServerTests: XCTestCase {
         passNote(&book, "k1", ServerLeft(left: 120, trialLeft: 20, passes: 1), at: 2)
         XCTAssertNil(passPlanLeft(book, "k1"), "多了一張通行證，重排幾次要重新問")
         XCTAssertFalse(passPlanBlocked(book, "k1"))
+    }
+
+    func test免費那一次用過了_整支手機記著_新開的一趟也知道() throws {
+        var book: PassBook = PassBook()
+        XCTAssertFalse(passFreeGone(book, nil), "後端還沒講過，照送")
+        XCTAssertFalse(passFreeGone(book, "k1"))
+
+        // 問一句那條路不講次數：不知道
+        passNote(&book, "k1", ServerLeft(left: 19, trialLeft: 19, passes: nil), at: 1)
+        XCTAssertNil(book.freeUsed)
+
+        // 沒有通行證的這一趟還有不算次數的那一次：免費的還在
+        let one: ServerPlanLeft = ServerPlanLeft(planLeft: 1, redoLeft: 0)
+        passNote(&book, "k1", ServerLeft(left: 19, trialLeft: 19, passes: 0, plan: one), at: 2)
+        XCTAssertEqual(book.freeUsed, false)
+        XCTAssertFalse(passFreeGone(book, nil))
+
+        // 免費排了一次：這一趟、新開的一趟、還沒問過的別趟都知道要通行證
+        let none: ServerPlanLeft = ServerPlanLeft(planLeft: 0, redoLeft: 0)
+        passNote(&book, "k1", ServerLeft(left: 19, trialLeft: 19, passes: 0, plan: none), at: 3)
+        XCTAssertEqual(book.freeUsed, true)
+        XCTAssertTrue(passFreeGone(book, nil), "新開的一趟")
+        XCTAssertTrue(passFreeGone(book, "k1"))
+        XCTAssertTrue(passFreeGone(book, "k2"))
+
+        // 之後問一句（不講次數）：記號留著
+        passNote(&book, "k1", ServerLeft(left: 18, trialLeft: 18, passes: nil), at: 4)
+        XCTAssertEqual(book.freeUsed, true)
+
+        // 替 k2 買了通行證：那一趟不擋，別趟照舊。有通行證的那一趟講的次數不拿來改記號
+        let ten: ServerPlanLeft = ServerPlanLeft(planLeft: 1, redoLeft: 10)
+        passNote(&book, "k2", ServerLeft(left: 118, trialLeft: 18, passes: 1, plan: ten), at: 5)
+        XCTAssertEqual(book.freeUsed, true)
+        XCTAssertFalse(passFreeGone(book, "k2"))
+        XCTAssertTrue(passFreeGone(book, "k1"))
+        XCTAssertTrue(passFreeGone(book, nil))
+
+        // 存起來讀回來還在；舊存檔沒有這一欄也讀得回來，當成還沒講過
+        book.account = "acct-1"
+        let data: Data = try JSONEncoder().encode(book)
+        XCTAssertEqual(passBookRead(data, account: "acct-1").freeUsed, true)
+        let oldText: String =
+            "{\"account\":\"acct-1\",\"trial\":5,\"trips\":{\"k1\":{\"passes\":0,\"left\":5,\"trialLeft\":5,\"at\":9}}}"
+        let old: PassBook = passBookRead(json(oldText), account: "acct-1")
+        XCTAssertNil(old.freeUsed)
+        XCTAssertFalse(passFreeGone(old, "k1"))
+    }
+
+    func test後端回免費那次用過了_手機記下來() {
+        // plan_quota 那一包沒有句數、張數，照手機記的湊（passPlanAsLeft）。這一趟沒有通行證，記號就記起來
+        var book: PassBook = PassBook()
+        let none: ServerPlanLeft = ServerPlanLeft(planLeft: 0, redoLeft: 0)
+        passNote(&book, "k9", passPlanAsLeft(book, "k9", none), at: 1)
+        XCTAssertEqual(book.freeUsed, true)
+        XCTAssertTrue(passFreeGone(book, nil))
     }
 }

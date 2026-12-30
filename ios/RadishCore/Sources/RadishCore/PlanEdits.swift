@@ -25,7 +25,9 @@ private func endsBeforeLeave(_ leave: Part) -> [Part] {
     }
 }
 
-/// 一趟 days 天，第 day 天哪幾個時段不在路上。中間的天三個都是。算法跟 generate 一樣
+/// 一趟 days 天，第 day 天哪幾個時段不在路上。中間的天三個都是。算法跟 generate 一樣。
+/// 只有一天的行程：到的那天就是走的那天，到了之後、走之前都不在路上的才算。
+/// 有填飛機或車的，leave 要給 leaveNow（TripDepart.swift）：一天的行程照「幾點前要出發」放寬過，不會整天都排不了
 func endsOpenParts(_ days: Int, _ arrive: Part, _ leave: Part, _ day: Int, early: Bool = false) -> [Part] {
     var parts: [Part] = PARTS
     if day == 1 { parts = endsAfterArrive(arrive, early) }
@@ -274,9 +276,17 @@ func orderRows(_ t: Trip, _ day: Int) -> [OrderRow] {
     return out
 }
 
-/// 排順序時這一站不能動：去過了，或那個時段已經過了。鎖住的可以動（使用者自己移，跟 moveItem 一樣）
+/// 排順序時這一站不能動：去過了。鎖住的可以動（使用者自己移，跟 moveItem 一樣）。
+/// 已經過了的時段裡還沒去的站可以拖到後面的時段（2026-12-30，睡過頭那天）；過了的時段裡面不能換先後、
+/// 也放不進去，由 orderWhy 擋。now 留著是呼叫端都有傳
 func orderFixed(_ x: Found, _ now: TripNow?) -> Bool {
-    return x.it.status == .pulled || slotPast(now, x.s.day, x.s.part)
+    return x.it.status == .pulled
+}
+
+/// 已經過了的時段只能少站（拖到後面去），不能多、不能換先後
+private func orderOnlyLeft(_ old: [String], _ new: [String]) -> Bool {
+    let left: Set<String> = Set<String>(new)
+    return old.filter { (id: String) -> Bool in left.contains(id) } == new
 }
 
 /// 調整這天要不要有「排順序」：能動的站至少兩站
@@ -314,7 +324,8 @@ func orderWhy(_ t: Trip, _ day: Int, _ rows: [OrderRow], _ now: TripNow? = nil) 
         let new: [String] = want[part] ?? []
         if old == new { continue }
         if slotAt(t, day, part) == nil { return "第 \(day) 天\(PART[need: part])你在路上，放不進去" }
-        if let why = slotPastWhy(now, day, part) { return why }
+        // 過了的時段：還沒去的站拖走可以，其他的動法照舊擋
+        if let why = slotPastWhy(now, day, part), !orderOnlyLeft(old, new) { return why }
         for id in pulled where old.contains(id) || new.contains(id) {
             guard let a = old.firstIndex(of: id), let b = new.firstIndex(of: id) else {
                 return "去過的站不能動"
@@ -437,7 +448,8 @@ func resizeDays(
 ) -> [String]? {
     if days < max(1, daysFloor(t, now)) { return nil }
     let was: Int = t.days
-    let end: Part = leaveBy(leave, t.depart, pack: t.hasPack)
+    // 改成只有一天的：到的那天就要走，照一天的線算
+    let end: Part = leaveBy(leave, t.depart, pack: t.hasPack, way: t.departWayMin, oneDay: days == 1)
     var out: [String] = []
     if days < was {
         for s in t.slots where s.day > days {

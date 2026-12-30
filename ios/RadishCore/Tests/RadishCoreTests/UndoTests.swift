@@ -62,6 +62,42 @@ final class UndoTests: XCTestCase {
         }
     }
 
+    /* ---------- 復原紀錄存到手機裡（UndoKeep.swift） ---------- */
+
+    func test復原紀錄存得進手機_讀得回來_對不上就當沒有() throws {
+        var k: Desk = desk()
+        rename(&k, "新的住處")
+        try openFirst(&k)
+        XCTAssertEqual(k.stack.count, 2)
+        let id: String? = k.s.trip?.id
+        let data: Data = try XCTUnwrap(undoKeptData(k.stack, of: id, max: 20))
+        let back: [UndoSnap] = undoKeptRead(data, of: id, max: 20)
+        XCTAssertEqual(back.count, 2)
+        XCTAssertEqual(back.last?.swap, true)
+        XCTAssertEqual(back.first?.trip?.id, k.stack.first?.trip?.id)
+        XCTAssertEqual(back.first?.trip?.name, k.stack.first?.trip?.name)
+        XCTAssertEqual(back.first?.checks, k.stack.first?.checks)
+        // 讀回來的照樣退得回去
+        var again: Desk = k
+        again.stack = back
+        again.undo()
+        again.undo()
+        k.undo()
+        k.undo()
+        XCTAssertEqual(names(again.s), names(k.s))
+        XCTAssertEqual(again.s.trip?.id, k.s.trip?.id)
+        XCTAssertEqual(again.s.trip?.stayName, k.s.trip?.stayName)
+        // 超過上限只留最近的
+        XCTAssertEqual(undoKeptRead(data, of: id, max: 1).count, 1)
+        XCTAssertEqual(undoKeptRead(data, of: id, max: 1).first?.swap, true)
+        // 沒有檔、壞掉的、少欄位的、別趟的都當沒有
+        XCTAssertTrue(undoKeptRead(nil, of: id, max: 20).isEmpty)
+        XCTAssertTrue(undoKeptRead(Data("{壞的".utf8), of: id, max: 20).isEmpty)
+        XCTAssertTrue(undoKeptRead(Data("{\"steps\":[{}]}".utf8), of: nil, max: 20).isEmpty)
+        XCTAssertTrue(undoKeptRead(data, of: "別趟", max: 20).isEmpty)
+        XCTAssertEqual(undoKeptName("radish-travel-v1.json"), "radish-travel-v1.undo.json")
+    }
+
     private func openFirst(_ k: inout Desk) throws {
         let id: String = try XCTUnwrap(k.s.shelf.first?.id)
         k.act(true) { (d: inout AppState) -> Void in

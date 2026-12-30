@@ -82,10 +82,18 @@ final class DayAskTests: XCTestCase {
         XCTAssertEqual(a.heldShown, ["ai-c"])
         XCTAssertEqual(a.room, [.am: 3, .pm: 2, .eve: 3])
         XCTAssertEqual(a.week, "週三")
-        // 下午了：上午的不動，也沒有位子
+        // 下午了：上午沒有位子；上午還沒去的站可以搬到後面，去過的不動
         a = ask(t, TripNow(day: 2, part: .pm, clock: "13:00"))
-        XCTAssertEqual(a.heldShown, ["ai-a", "ai-b", "ai-c"])
+        XCTAssertEqual(a.heldShown, ["ai-c"])
+        XCTAssertEqual(a.free, ["ai-a", "ai-b", "ai-d"])
+        XCTAssertEqual(a.late, ["ai-a", "ai-b"])
         XCTAssertEqual(a.room, [.pm: 2, .eve: 3])
+        var went: Trip = t
+        let amAt: Int = try XCTUnwrap(slotAt(went, 2, .am))
+        went.slots[amAt].items[0].status = .pulled
+        a = ask(went, TripNow(day: 2, part: .pm, clock: "13:00"))
+        XCTAssertTrue(a.held.contains("ai-a"), "去過的不動")
+        XCTAssertEqual(a.late, ["ai-b"])
         // 訂好的不動；自己加的每個城市都不動；留白又沒有站的時段不排
         var own: Stop = aiStop("m-1", "朋友家")
         own.mine = true
@@ -184,13 +192,29 @@ final class DayAskTests: XCTestCase {
         XCTAssertEqual(plan.fresh.first?.it.ai, true)
     }
 
-    func test旅途中_過了的時段不動() throws {
+    func test旅途中_過了的時段不排新的_還沒去的站可以搬到後面() throws {
         let t: Trip = try plain()
         let now: TripNow = TripNow(day: 2, part: .pm, clock: "13:00")
         let plan: DayAskPlan = try XCTUnwrap(build([add("新一", "am"), move("ai-a", "pm"), add("新二", "eve")], t, now))
-        XCTAssertEqual(line(plan.next, .am), ["甲", "乙"])
-        XCTAssertEqual(line(plan.next, .pm), ["丙"])
+        // 甲搬到下午；乙 AI 沒寫到，留在上午，不拿掉；新的不排進過了的上午
+        XCTAssertEqual(line(plan.next, .am), ["乙"])
+        XCTAssertEqual(line(plan.next, .pm), ["丙", "甲"])
         XCTAssertEqual(line(plan.next, .eve), ["新二"])
+        XCTAssertEqual(plan.gone.map { (x: Found) -> String in x.it.n }, ["丁"])
+        XCTAssertEqual(plan.moved.map { (m: ReplanMove) -> String in m.id }, ["ai-a"])
+        XCTAssertTrue(dayAskText(ask(t, now), AskCodes(dayAskTrip(t, ask(t, now)))).contains("排的時段已經過了、還沒去"))
+        XCTAssertFalse(dayAskText(ask(t), AskCodes(dayAskTrip(t, ask(t)))).contains("已經過了"))
+    }
+
+    func test旅途中_去過的站留在過了的時段() throws {
+        var t: Trip = try plain()
+        let amAt: Int = try XCTUnwrap(slotAt(t, 2, .am))
+        t.slots[amAt].items[0].status = .pulled
+        let now: TripNow = TripNow(day: 2, part: .pm, clock: "13:00")
+        let plan: DayAskPlan = try XCTUnwrap(build([move("ai-a", "pm"), move("ai-b", "eve"), move("ai-d", "eve")], t, now))
+        XCTAssertEqual(line(plan.next, .am), ["甲"])
+        XCTAssertEqual(line(plan.next, .pm), ["丙"])
+        XCTAssertEqual(line(plan.next, .eve), ["乙", "丁"])
     }
 
     func test只有move_直接照新順序_一樣就當沒有() throws {

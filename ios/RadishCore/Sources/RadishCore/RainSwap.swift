@@ -127,10 +127,17 @@ func rainPlan(
 func applyRain(_ d: inout AppState, _ day: Int, _ picks: [RainPick]) -> String? {
     guard var trip = d.trip else { return nil }
     var n: Int = 0
+    var out: [Stop] = []
     for pick in picks where !usedIds(trip).contains(pick.place.id) {
-        if replaceWith(&trip, pick.outId, pick.place) == nil { n += 1 }
+        let old: Stop? = findItem(trip, pick.outId)?.it
+        if replaceWith(&trip, pick.outId, pick.place) == nil {
+            n += 1
+            if let old { out.append(old) }
+        }
     }
     if n == 0 { return RAIN_NONE }
     d.trip = trip
+    // 換掉的站是他開一趟時點名要的：放進下次再來，放晴了排得回來（自己加的本來就不換，rainStops）
+    for old in out { returnSwapped(&d, old, why: RAIN_SWAPPED_WHY) }
     return "第 \(day) 天換了 \(n) 站，換上的都在室內"
 }

@@ -139,9 +139,12 @@ final class ReplanDayTests: XCTestCase {
 
     func test旅途中_過了的時段不動_過了的天不排() throws {
         let now: TripNow = TripNow(day: 3, part: .pm, clock: "13:00")
-        let start: AppState = state()
-        let old: Trip = try XCTUnwrap(start.trip)
+        var start: AppState = state()
+        var old: Trip = try XCTUnwrap(start.trip)
         let am: Int = try XCTUnwrap(slotAt(old, 3, .am))
+        // 上午的站都去過了。還沒去的會往後移，在下面那一條測
+        for ii in old.slots[am].items.indices { old.slots[am].items[ii].status = .pulled }
+        start.trip = old
         for seed in 1...6 {
             var d: AppState = start
             _ = replanDay(&d, 3, now, rnd: seeded(UInt64(seed)))
@@ -153,6 +156,50 @@ final class ReplanDayTests: XCTestCase {
         XCTAssertFalse(canReplanDay(old, 2, now))
         XCTAssertTrue(canReplanDay(old, 3, now))
         XCTAssertTrue(canReplanDay(old, 4, now))
+    }
+
+    /// 睡過頭那天：上午一站去過、一站鎖住、一站還沒去；下午、晚上空著。現在是下午
+    func test旅途中_過了的時段還沒去的往後移_去過的鎖住的留在原位() throws {
+        let now: TripNow = TripNow(day: 3, part: .pm, clock: "13:00")
+        var start: AppState = state()
+        var t: Trip = try XCTUnwrap(start.trip)
+        for i in t.slots.indices where t.slots[i].day == 3 { t.slots[i].items = [] }
+        let used: Set<String> = usedIds(t).union(["p29", "p44"])
+        // 小地方、不是吃的、那天下午有開：一定放得進下午
+        let pick: Place = try XCTUnwrap(
+            PLACES.first { (p: Place) -> Bool in
+                return !used.contains(p.id) && p.s == .S && p.c != .eat
+                    && closedAtTripPart(t.start, 3, .pm, p.id, partClosedByFacts) == nil
+            })
+        var gone: Stop = try lockStop("p29")
+        gone.status = .pulled
+        try lockPut(&t, 3, .am, [gone, lockStop("p44", locked: true), planToStop(pick, "測試")])
+        start.trip = t
+        for seed in 1...6 {
+            var d: AppState = start
+            let said: String = try XCTUnwrap(replanDay(&d, 3, now, rnd: seeded(UInt64(seed))))
+            let next: Trip = try XCTUnwrap(d.trip)
+            let am: Int = try XCTUnwrap(slotAt(next, 3, .am))
+            let left: [String] = next.slots[am].items.map { (it: Stop) -> String in it.id }
+            XCTAssertEqual(left, ["p29", "p44"], "去過的、鎖住的留在上午（種子 \(seed)）")
+            let moved: Found = try XCTUnwrap(findItem(next, pick.id), "還沒去的那一站不能不見（種子 \(seed)）")
+            XCTAssertEqual(moved.s.day, 3)
+            XCTAssertEqual(moved.s.part, .pm, "移到還沒過的第一段")
+            XCTAssertEqual(moved.ii, 0, "排在那一段最前面")
+            XCTAssertTrue(said.hasPrefix("第 3 天"), said)
+            XCTAssertTrue(said.contains("還沒去的 1 站移到後面的時段"), said)
+            XCTAssertEqual(lockSlots(next, except: 3), lockSlots(t, except: 3))
+            let ids: [String] = lockIds(next)
+            XCTAssertEqual(ids.count, Set<String>(ids).count, "有站排了兩次（種子 \(seed)）")
+        }
+        // 都去過了就沒有要移的
+        var visited: AppState = start
+        var all: Trip = t
+        let am: Int = try XCTUnwrap(slotAt(all, 3, .am))
+        for ii in all.slots[am].items.indices { all.slots[am].items[ii].status = .pulled }
+        visited.trip = all
+        _ = replanDay(&visited, 3, now, rnd: seeded(1))
+        XCTAssertEqual(visited.trip?.slots[am], all.slots[am])
     }
 
     func test下次再來裡的不排_沒有別的可以換就不動() throws {

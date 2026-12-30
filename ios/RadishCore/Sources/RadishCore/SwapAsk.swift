@@ -100,20 +100,27 @@ func swapIdeas(
 /* ---------- 換上去 ---------- */
 
 /// 把查過地圖的那一步（askReplaceOp）套上去。回提示條那一句，沒換成是 nil、d 不動。
-/// 使用者自己點的：鎖住的、自己加的站也換，不再問一次；從下次再來排回來的那一站放回去。
+/// 使用者自己點的：鎖住的、自己加的站也換，不再問一次；自己加的、從下次再來排回來的、開一趟時點名要的
+/// 那一站放進下次再來（returnSwapped），why 是清單上寫的原因（下雨換室內給 RAIN_SWAPPED_WHY）。
 /// 換過的次數接著算：applyOps 做出來的站是 0，重排靠這個認得出是他自己挑的（dayHeld、dayHeldAI）
-func swapTakeIdea(_ d: inout AppState, _ stopId: String, _ ops: [Any]) -> String? {
+func swapTakeIdea(_ d: inout AppState, _ stopId: String, _ ops: [Any], why: String = SWAPPED_WHY) -> String? {
     guard var trip = d.trip, let x = findItem(trip, stopId), x.it.status == .kept else { return nil }
     let old: Stop = x.it
     trip.slots[x.si].items[x.ii].lock = nil
     var seeds: [Seed] = d.seeds
+    let had: Set<String> = Set<String>(seeds.map { (s: Seed) -> String in s.id })
     let done: (changes: [String], notes: [String]) = applyOps(&trip, &seeds, ops, nil, true)
     if done.changes.isEmpty { return nil }
     trip.slots[x.si].items[x.ii].swaps = old.swaps + 1
     let name: String = trip.slots[x.si].items[x.ii].n
+    // applyOps 的 replace 已經把該收的收進下次再來（原因是聊天那一句）：這裡是他自己按的，換成對的原因、鎖住照原本的
+    for i in seeds.indices where !had.contains(seeds[i].id) && seeds[i].stop?.id == old.id {
+        seeds[i].why = why
+        seeds[i].stop = old
+    }
     d.trip = trip
     d.seeds = seeds
-    returnSwapped(&d, old)
+    returnSwapped(&d, old, why: why)
     return "「\(old.n)」換成「\(name)」了。"
 }
 

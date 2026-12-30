@@ -234,6 +234,51 @@ final class WantedStopsTests: XCTestCase {
         return it
     }
 
+    func test換掉自己加的和點名要的_收進下次再來_AI加的不收() throws {
+        var t: Trip = tokyoTrip()
+        t.wish = "一定要去甘川洞文化村，想吃海鮮"
+        var d: AppState = AppState()
+        d.trip = t
+        let ai: Stop = try spot("ai1", "歷史館", ai: true)
+        let named: Stop = try spot("ai2", "甘川洞文化村（彩色階梯）", ai: true)
+        let mine: Stop = try spot("m1", "朋友家", ai: false)
+        XCTAssertFalse(wishNames(t, ai))
+        XCTAssertTrue(wishNames(t, named))
+        XCTAssertFalse(wishNames(nil, named))
+
+        // 「換一個」、下雨換室內
+        returnSwapped(&d, ai)
+        XCTAssertTrue(d.seeds.isEmpty, "AI 加的被換掉不收")
+        returnSwapped(&d, named, why: RAIN_SWAPPED_WHY)
+        XCTAssertEqual(d.seeds.first?.why, RAIN_SWAPPED_WHY)
+        XCTAssertEqual(d.seeds.first?.city, t.cityNow.key)
+        returnSwapped(&d, mine)
+        returnSwapped(&d, mine)
+        XCTAssertEqual(d.seeds.map { (x: Seed) -> String in x.n }, ["朋友家", "甘川洞文化村（彩色階梯）"])
+        XCTAssertEqual(d.seeds.first?.why, SWAPPED_WHY)
+        XCTAssertEqual(d.seeds.first?.stop?.mine, true)
+
+        // 聊天請 AI 換
+        var trip: Trip = t
+        var seeds: [Seed] = []
+        let si: Int = try XCTUnwrap(trip.slots.firstIndex { (x: Slot) -> Bool in x.off != true })
+        trip.slots[si].items = [mine, ai, named]
+        func with(_ n: String) -> [String: Any] {
+            return ["n": n, "kr": "", "c": "sight", "s": "S", "tip": "去之前查一下", "lat": 35.68, "lng": 139.76]
+        }
+        let ops: [Any] = [
+            ["op": "replace", "id": "m1", "with": with("室內市場")] as [String: Any],
+            ["op": "replace", "id": "ai1", "with": with("水族館")] as [String: Any],
+            ["op": "replace", "id": "ai2", "with": with("美術館")] as [String: Any],
+        ]
+        let done: (changes: [String], notes: [String]) = applyOps(&trip, &seeds, ops, nil, true)
+        XCTAssertEqual(done.changes.count, 3, "\(done)")
+        XCTAssertEqual(seeds.map { (x: Seed) -> String in x.n }.sorted(), ["朋友家", "甘川洞文化村（彩色階梯）"])
+        XCTAssertTrue(seeds.allSatisfy { (x: Seed) -> Bool in x.why == TALK_SWAPPED_WHY })
+        XCTAssertEqual(seeds.first?.from?.day, trip.slots[si].day)
+        XCTAssertNil(findItem(trip, "m1"))
+    }
+
     func test先排哪幾筆_只算這個城市的_同名一筆_去過的不算() throws {
         var d: AppState = AppState()
         d.seeds = [

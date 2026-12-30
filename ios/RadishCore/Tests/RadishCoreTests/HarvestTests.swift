@@ -53,6 +53,40 @@ final class HarvestTests: XCTestCase {
         XCTAssertEqual(h.photos, 30)
     }
 
+    /* ---------- 這趟記的花費（2026-12-30 客群模擬第三輪） ---------- */
+
+    private func seoulTrip() -> Trip {
+        let draft: TripDraft = TripDraft(city: "seoul", start: "2026-12-01", days: 3, arrive: .pm, leave: .pm, people: 2)
+        return generate(draft, defaultSettings())
+    }
+
+    func test沒記花費_沒留整趟_那一格不畫() {
+        XCTAssertNil(harvestSpend(nil))
+        XCTAssertNil(harvestSpend(seoulTrip()))
+    }
+
+    func test只記台幣_就是加起來_不寫約() throws {
+        var trip: Trip = seoulTrip()
+        _ = addSpend(&trip, 260, "門票", 1, cur: .twd)
+        _ = addSpend(&trip, 820, "晚餐", 2, cur: .twd)
+        let x: HarvestSpend = try XCTUnwrap(harvestSpend(trip))
+        XCTAssertEqual(x.amount, money(1080))
+        XCTAssertEqual(x.label, "這趟記的花費")
+    }
+
+    func test有韓元_換成台幣寫約_講照誰的匯率() throws {
+        var trip: Trip = seoulTrip()
+        _ = addSpend(&trip, 10000, "午餐", 1)
+        _ = addSpend(&trip, 500, "車票", 1, cur: .twd)
+        let est: HarvestSpend = try XCTUnwrap(harvestSpend(trip))
+        XCTAssertTrue(est.amount.hasPrefix("約 "), est.amount)
+        XCTAssertTrue(est.label.contains(rateFromText(false)), "沒填匯率要寫照估的匯率算：\(est.label)")
+        trip.rate = 25
+        let own: HarvestSpend = try XCTUnwrap(harvestSpend(trip))
+        XCTAssertEqual(own.amount, "約 " + money(750))
+        XCTAssertTrue(own.label.contains(rateFromText(true)), own.label)
+    }
+
     func test落下的先後差不超過指定的秒數() {
         XCTAssertEqual(harvestDelay(0, 1, 0.55), 0)
         XCTAssertEqual(harvestDelay(0, 10, 0.55), 0)

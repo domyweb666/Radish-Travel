@@ -35,6 +35,8 @@ struct TodayScreen: View {
                 content(ctx.date)
             }
         }
+        // 今天正在走的那一趟放在其他排好的：今日出現、回到前景時換回來（TripsScreen.swift 的 BackToLiveTrip）
+        .modifier(BackToLiveTrip())
         .sheet(item: $night) { (x: NightOpen) in
             NightSheet(title: x.title, lines: x.lines, onClose: { night = nil })
                 .environment(store)
@@ -346,7 +348,8 @@ struct TodayScreen: View {
                 LandingCard(trip: trip, hint: landing) {
                     night = NightOpen(title: "從機場怎麼過去", lines: landing.lines)
                 }
-                if home == nil {
+                // 只有一天的行程（轉機、當天來回）不住，不叫他填住的地方
+                if home == nil && trip.days > 1 {
                     StayFillRow(more: !(trip.stays ?? []).isEmpty)
                 }
             }
@@ -389,9 +392,14 @@ struct TodayScreen: View {
             remindSection(now)
             if !bigHome && (home != nil || !last) {
                 homeBlock(home, open: false, landing: landing != nil)
+            } else if last, home == nil, let d = trip.depart, let place = d.from {
+                // 要走的那天沒有住的地方可以回（一天的行程、沒填住處）：這個位置改成去那個機場或車站找路
+                departGoCard(trip, place)
             }
             // 片 9：這一顆拿掉，換成釘在分頁列上方的輸入列（TalkBar），字是「今天想改什麼，用講的」
             DomyButton("問 AI 今天的事", variant: .secondary, fullWidth: true) {
+                // 一律問今天：不帶「這趟」分頁上次看的那一天（2026-12-30）
+                nav.tripDay = day
                 nav.show(.ask)
             }
             .accessibilityIdentifier("today-ask")
@@ -411,6 +419,21 @@ struct TodayScreen: View {
         }
     }
 
+    /// 去他寫的那個機場、車站或港口找路。查到位置的（Trip.departWay）帶座標，沒查到就照名字找
+    private func departGoCard(_ trip: Trip, _ place: String) -> some View {
+        let spot: DepartWay? = trip.departWayNow
+        let it: Stop = Stop(id: "depart", n: place, kr: "", s: .S, c: .sight, lat: spot?.lat, lng: spot?.lng)
+        let pack: Bool = trip.hasPack  // city-ok: 找路都有，只差開 Naver 還是 Apple 地圖
+        return Card {
+            DomyText(sentenceGlued("去\(place)"), .headline)
+                .accessibilityLabel("去\(place)")
+                .accessibilityAddTraits(.isHeader)
+            FindRouteButton(it: it, pack: pack, naverId: "depart-route", appleId: "depart-route")
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("today-depart-go")
+    }
+
     /// 幾點前要出發去搭飛機或車（估）。RadishCore 的 departToday
     private func departCard(_ go: DepartToday) -> some View {
         Card {
@@ -422,14 +445,20 @@ struct TodayScreen: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("today-leave-by")
+        // 舊的行程還沒查過路上多久：看到這張時查一次（AppStore+DepartWay.swift），查過的馬上回來
+        .task(id: store.s.trip?.departWayKeyNow) {
+            store.departWayWake()
+        }
     }
 
     /// 最後一天那張：退房、行李、回程
     private func lastDayCard(_ trip: Trip, _ day: Int) -> some View {
         let byRoad: Bool = trip.depart.map { (d: TripDepart) -> Bool in departKind(d) == .road } ?? false
+        // 當天來回、沒寫住哪：沒有房可以退
+        let room: String = oneDayNoStay(trip) ? "" : "記得退房，"
         return Card(tone: .tint) {
             DomyText("今天回家", .title2)
-            DomyText(byRoad ? "記得退房，去搭車的時間留寬一點。" : "記得退房，去機場的時間留寬一點。", .body)
+            DomyText(byRoad ? "\(room)去搭車的時間留寬一點。" : "\(room)去機場的時間留寬一點。", .body)
             if let bag = homeBagLine(trip, store.s.checks, Phase.trip(day: day)) {
                 DomyText(bag, .body)
                     .accessibilityIdentifier("today-home-bag")
@@ -608,6 +637,8 @@ struct TodayScreen: View {
                 }
                 .accessibilityIdentifier("today-visited")
             }
+            // 開下一趟：這趟收進去過的地方、升回顧、接開一趟，跟這趟走完那張卡同一條（Components/DoneCard.swift）
+            NextTripButton()
         }
     }
 

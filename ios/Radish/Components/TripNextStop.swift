@@ -7,6 +7,7 @@
 // 這張卡自己不再開不去的半頁；站名放大；卡下面「之後」那一列寫訂好了沒，再下面並排「記一筆」「附近還有什麼」。
 // 記一筆開的是一站頁那一張（StopSpendBlock），記在下一站；今天都去過了記在最後去的那一站，今天沒有站就到花費頁。
 // 2026-12-26（多米定）：右上角沒有字的「⋯」換成「改」，跟這趟站列右邊那顆一樣。
+// 2026-12-30：時段過了還沒去的那一塊，展開後多兩顆「都移到下午」「這幾站不去了」。
 import SwiftUI
 
 /// 剛收起來的那一站
@@ -406,7 +407,7 @@ struct TripNextStop: View {
 
     /// 時段已過、還沒標去過的站。平常一行「上午排的 1 站還沒標去過」，點了展開；
     /// 展開後一站一列「上午排的廣藏市場，去了嗎？」，整列點進那一站，右邊只有一顆「去過了」。
-    /// 這裡不放「這站不去」：要拿掉到一站頁右上按，不跟去過了並排
+    /// 每一列不放「這站不去」，不跟去過了並排。展開後最下面另外有兩顆一次做完的（pastActions，2026-12-30）
     @ViewBuilder
     private func pastBlock(_ past: [Found]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -434,10 +435,50 @@ struct TripNextStop: View {
                 ForEach(past, id: \.it.id) { (x: Found) in
                     pastRow(x)
                 }
+                pastActions(past)
             }
         }
         .padding(.horizontal, T.Space.s4)
         .background(C.surface, in: RoundedRectangle(cornerRadius: T.Radius.lg, style: .continuous))
+    }
+
+    /// 展開後最下面兩顆（2026-12-30 客群模擬第三輪，睡過頭那天）：還沒去的一次移到下一段，或一次收進下次再來。
+    /// 各一下做完，提示條上能復原。後面沒有能排的時段（都在路上、他說沒空）就只剩不去那一顆
+    private func pastActions(_ past: [Found]) -> some View {
+        let to: Part? = pastMoveTarget(trip, now)
+        return PairLayout(spacing: T.Space.s2) {
+            if let to {
+                DomyButton("都移到\(PART[need: to])", variant: .secondary, size: .compact, fullWidth: true) {
+                    movePast()
+                }
+                .accessibilityIdentifier("next-past-move")
+            }
+            DomyButton(
+                past.count == 1 ? "這站不去了" : "這幾站不去了", variant: .secondary, size: .compact, fullWidth: true
+            ) {
+                dropPast()
+            }
+            .accessibilityIdentifier("next-past-drop")
+        }
+        .padding(.bottom, T.Space.s3)
+    }
+
+    /// 還沒去的都移到下一段。規則在 RadishCore/OnTrip.swift 的 pastMoveAll
+    private func movePast() {
+        let at: TripNow? = now
+        showPast = false
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            return pastMoveAll(&d, at)
+        }
+    }
+
+    /// 還沒去的都收進下次再來（pastDropAll）
+    private func dropPast() {
+        let at: TripNow? = now
+        showPast = false
+        store.act(undoable: true) { (d: inout AppState) -> String? in
+            return pastDropAll(&d, at)
+        }
     }
 
     /// 「上午排的 1 站還沒標去過」；跨了兩個時段寫「前面排的 3 站還沒標去過」

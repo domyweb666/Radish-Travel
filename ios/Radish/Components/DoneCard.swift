@@ -71,16 +71,10 @@ struct DoneCard: View {
         }
     }
 
-    /// 先收好再開回顧，演到一半關掉 app 也不會掉。一站都沒去過的照原本收起來，沒有回顧
+    /// 先收好再開回顧，演到一半關掉 app 也不會掉。一站都沒去過的照原本收起來，沒有回顧。
+    /// 跟「我」、我的旅行、回來後的今日那幾顆同一條（TripsScreen.swift 的 AppStore.startNewTrip）；已經在這趟分頁，不用換
     private func archive() {
-        let hasVisits: Bool = !visitedOf(trip).isEmpty
-        // 有回顧時同一下還要升起半頁，換狀態就不包動畫（理由在 AppStore 的 act）
-        store.act(undoable: true, animated: !hasVisits) { (d: inout AppState) -> String? in
-            return archiveTrip(&d)
-        }
-        // 收好了的那一趟放在最前面（archiveTrip）
-        guard hasVisits, store.s.trip == nil, let basket = store.s.baskets.first else { return }
-        sheets.open(.harvest(id: basket.id, fresh: true))
+        store.startNewTrip(sheets, go: {})
     }
 
     private func makeShare() {
@@ -96,6 +90,23 @@ struct DoneCard: View {
                 store.say("網頁檔沒做成功，等一下再試一次。")
             }
         }
+    }
+}
+
+/* ---------- 回來後的今日：開下一趟 ---------- */
+
+/// 今日「這趟已經回來了」那張卡裡的「開下一趟」（2026-12-30 客群模擬第三輪）。隔一陣子打開停在今日，不用自己找哪裡開。
+/// 跟這趟走完那張卡的「收起來，開新的一趟」同一條：這趟收進去過的地方（可以復原）、切到這趟分頁就是開一趟、升起回顧
+struct NextTripButton: View {
+    @Environment(AppStore.self) private var store
+    @Environment(Nav.self) private var nav
+    @Environment(Sheets.self) private var sheets
+
+    var body: some View {
+        DomyButton("開下一趟", fullWidth: true) {
+            store.startNewTrip(sheets, go: { nav.show(.trip) })
+        }
+        .accessibilityIdentifier("today-next-trip")
     }
 }
 

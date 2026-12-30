@@ -109,7 +109,33 @@ final class QuickStartTests: XCTestCase {
         XCTAssertEqual(QUICK_LEAVE, .pm)
         XCTAssertEqual(QUICK_PEOPLE, 2)
         XCTAssertEqual(QUICK_LATE, 21)
-        XCTAssertTrue(QUICK_DAYS_CHIPS >= TRIP_DAYS_MIN && QUICK_DAYS_CHIPS < TRIP_DAYS_MAX)
+        XCTAssertTrue(QUICK_DAYS_CHIPS >= TRIP_DAYS_FLOOR && QUICK_DAYS_CHIPS < TRIP_DAYS_MAX)
+    }
+
+    /* ---------- 只有一天的行程：當天就要走 ---------- */
+
+    func test一天的行程_沒問幾點走先當晚上走() {
+        XCTAssertEqual(quickLeave(days: 1), .eve)
+        XCTAssertEqual(quickLeave(days: 2), QUICK_LEAVE)
+        XCTAssertEqual(quickLeave(days: nil), QUICK_LEAVE)
+    }
+
+    func test一天的行程_白天排得到_晚上不排() {
+        XCTAssertEqual(quickTodayParts(.early, hour: 8, days: 1), [.am, .pm])
+        XCTAssertEqual(quickTodayNote(.early, hour: 8, days: 1), "今天從上午開始排。")
+        XCTAssertEqual(quickTodayParts(.am, hour: 8, days: 1), [.pm])
+        XCTAssertEqual(quickTodayNote(.am, hour: 8, days: 1), "今天從下午開始排。")
+        XCTAssertEqual(quickTodayParts(.here, hour: 13, days: 1), [.pm])
+    }
+
+    func test一天的行程_今天排不到就不講明天() {
+        XCTAssertEqual(quickTodayParts(.pm, hour: 8, days: 1), [])
+        XCTAssertEqual(quickTodayNote(.pm, hour: 8, days: 1), "今天排不到站了。")
+        XCTAssertEqual(quickTodayNote(.here, hour: 19, days: 1), "今天排不到站了。")
+        XCTAssertEqual(quickTodayNote(.early, hour: 22, days: 1), "今天排不到站了。")
+        // 兩天以上照舊
+        XCTAssertEqual(quickTodayNote(.early, hour: 22, days: 2), "今天不排站，明天開始排。")
+        XCTAssertEqual(quickTodayNote(.pm, hour: 8), "今天只排晚上。")
     }
 
     func test還沒選的照畫面順序列出來() {

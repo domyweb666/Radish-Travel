@@ -20,6 +20,8 @@ struct AiPlace: Codable, Hashable {
     var tip: String?
     var lat: Double?
     var lng: Double?
+    /// 要先訂（2026-12-30）。舊後端不回這一欄，就是 nil
+    var book: Bool? = nil
 }
 
 /// TS 的 string | AiPlace：候選清單裡的代號，或 AI 自己提的地點
@@ -78,6 +80,7 @@ private func chatPlaceJSON(_ p: AiPlace) -> [String: Any] {
     if let tip = p.tip { out["tip"] = tip }
     if let lat = p.lat { out["lat"] = lat }
     if let lng = p.lng { out["lng"] = lng }
+    if p.book == true { out["book"] = true }
     return out
 }
 
@@ -603,7 +606,7 @@ private func chatMkPlace(_ t: Trip, _ o: Any?) -> Stop? {
     if let mark = obj[AI_SEEN_KEY] { found = chatBool(mark) == true }
     // 別的城市：AI 把首爾的地點搬過來，地圖上又沒查到的，不收
     if !t.hasPack && !found && chatSeoulName(chatText(obj["n"]), chatTextOrEmpty(obj["kr"])) { return nil }
-    return Stop(
+    var made: Stop = Stop(
         id: newId("ai"),
         n: chatSlice(chatText(obj["n"]), 40),
         kr: chatSlice(chatTextOrEmpty(obj["kr"]), 60),
@@ -619,6 +622,9 @@ private func chatMkPlace(_ t: Trip, _ o: Any?) -> Stop? {
         ai: true,
         seen: found ? true : nil
     )
+    // AI 說這站要先訂：跟排整趟的 book 同一套（WholePlanCheck.swift 的 wholeAiStop），進行李箱、出發前提醒
+    if let mark = obj["book"], chatBool(mark) == true { made.mustBook = true }
+    return made
 }
 
 private func chatWhere(_ day: Int, _ part: Part) -> String {
@@ -716,6 +722,8 @@ private func chatApplyOne(_ t: inout Trip, _ seeds: inout [Seed], _ o: [String: 
         let p: Stop? = chatMkPlace(t, o["with"])
         if let x = x, let p = p {
             t.slots[x.si].items[x.ii] = p
+            // 自己加的、開一趟時點名要的站被換掉：整站收進下次再來，不要直接不見（WantedStops.swift）。AI 加的不收
+            keepSwapped(&seeds, t, x.it, why: TALK_SWAPPED_WHY, from: SeedFrom(day: x.s.day, part: x.s.part))
             changes.append("「\(x.it.n)」換成「\(p.n)」")
         } else {
             err = "換不了，找不到其中一個"
@@ -751,8 +759,31 @@ private func chatApplyOne(_ t: inout Trip, _ seeds: inout [Seed], _ o: [String: 
         } else {
             err = "\(chatWhereRaw(dayRaw, part))沒有站可以換順序"
         }
+    } else if op == "book" {
+        // 標要先訂、拿掉（2026-12-30）。站不搬，所以去過的、鎖住的、過了時段的也能標
+        let on: Bool = permitOn(o["on"])
+        if let id = o["id"] as? String, let x = findItem(t, id) {
+            err = chatMarkBook(&t.slots[x.si].items[x.ii], on)
+            if err == nil { changes.append("「\(x.it.n)」\(on ? "標成要先訂" : "不用先訂了")") }
+        } else {
+            err = "找不到要標要先訂的那一站"
+        }
     }
     return err
+}
+
+/// AI 標要先訂：只記 mustBook，跟排整趟時 AI 標的一樣（重排還是可以換掉它；使用者自己標的才連 b 一起記）。
+/// 拿掉：自己標的、AI 標的才拿得掉，資料包寫要先訂的不給。回沒做成的原因
+private func chatMarkBook(_ it: inout Stop, _ on: Bool) -> String? {
+    if on {
+        if needsBook(it) { return "「\(it.n)」本來就標要先訂了" }
+        it.mustBook = true
+        return nil
+    }
+    if !needsBook(it) { return "「\(it.n)」本來就沒有標要先訂" }
+    if !canUnneed(it) { return "「\(it.n)」資料上寫要先訂，拿不掉" }
+    markNeed(&it, false)
+    return nil
 }
 
 /// order 那一步的站代號。不是字的跳過
@@ -781,11 +812,13 @@ private func chatSlotPulled(_ t: Trip, _ day: Int, _ part: Part) -> Bool {
     }
 }
 
-/// 這一站能不能動。能動回 nil
-private func chatStopFrozen(_ t: Trip, _ id: Any?, _ now: TripNow?) -> String? {
+/// 這一站能不能動。能動回 nil。
+/// late 是 true（移走、拿掉）：排的時段過了、還沒去的站放行，睡過頭的人才能叫 AI 往後排或拿掉（2026-12-30）；
+/// 去過的照舊不動。要移進去的時段過了沒，另外由 chatSlotFrozen 擋
+private func chatStopFrozen(_ t: Trip, _ id: Any?, _ now: TripNow?, late: Bool = false) -> String? {
     guard let id = id as? String, let x = findItem(t, id) else { return nil }
     if x.it.status == .pulled { return "「\(x.it.n)」已經去過了，不動它" }
-    if slotPast(now, x.s.day, x.s.part) { return "「\(x.it.n)」在已經過了的時段，不動它" }
+    if !late && slotPast(now, x.s.day, x.s.part) { return "「\(x.it.n)」在已經過了的時段，不動它" }
     if stopLocked(x.it) { return chatLockedWhy(x.it) }
     return nil
 }
@@ -800,9 +833,12 @@ private func chatSlotFrozen(_ dayRaw: Any?, _ partRaw: Any?, _ now: TripNow?) ->
 private func chatFrozen(_ t: Trip, _ o: [String: Any], _ now: TripNow?) -> String? {
     guard let op = o["op"] as? String else { return nil }
     if op == "move" {
-        return chatStopFrozen(t, o["id"], now) ?? chatSlotFrozen(o["day"], o["part"], now)
+        return chatStopFrozen(t, o["id"], now, late: true) ?? chatSlotFrozen(o["day"], o["part"], now)
     }
-    if op == "remove" || op == "replace" {
+    if op == "remove" {
+        return chatStopFrozen(t, o["id"], now, late: true)
+    }
+    if op == "replace" {
         return chatStopFrozen(t, o["id"], now)
     }
     if op == "add" || op == "rest" {
@@ -2548,11 +2584,27 @@ func localSayCards(_ d: AppState, _ phase: Phase?, _ now: TripNow?, day: Int) ->
     return out
 }
 
+/// 旅途中的三張說法卡：下雨、晚出門、下一站沒開
+let SAY_LIVE_RAIN: String = "下雨了，今天戶外的換成室內"
+let SAY_LIVE_LATE: String = "晚出門了，今天還沒去的往後排"
+let SAY_LIVE_SHUT: String = "下一站沒開，換一個附近的"
+
 /// 有接 AI 時的說法卡。上午下午對調先在手機上試一次，做不成的（例：第 1 天上午在路上）換成問那天要注意什麼；
 /// 那天沒有站就不放這張
 func aiSayCards(_ t: Trip, _ now: TripNow?, day: Int) -> [SayCard] {
     let asks: String = "問 AI，改完列出動了哪幾站"
     var out: [SayCard] = []
+    // 旅途中看的是今天：換成路上最常碰到的三件事（2026-12-30 客群模擬第三輪）。出發前、看別天照舊
+    if let n = now, n.day == day {
+        out.append(SayCard(say: SAY_LIVE_RAIN, does: asks))
+        out.append(SayCard(say: SAY_LIVE_LATE, does: asks))
+        if nextStopId(t, n) != nil {
+            out.append(SayCard(say: SAY_LIVE_SHUT, does: asks))
+        } else if !dayStops(t, day).isEmpty {
+            out.append(SayCard(say: "今天要注意什麼", does: SAY_ONLY_ANSWER))
+        }
+        return out
+    }
     let swap: String = "第 \(day) 天上午下午對調"
     if sayEdit(swap, t, [], now, asks) != nil {
         out.append(SayCard(say: swap, does: asks))

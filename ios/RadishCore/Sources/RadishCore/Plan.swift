@@ -958,10 +958,16 @@ struct NearbyPick: Hashable, Sendable {
     var leg: Leg
 }
 
-/// 附近要從哪裡算：這一天還沒拔的下一站；都拔完了就是最後一站；這天沒排站就是住的地方
-func nearbyOrigin(_ t: Trip, _ base: Settings, _ day: Int) -> NearbyOrigin {
+/// 附近要從哪裡算：這一天還沒拔的下一站；都拔完了就是最後一站；這天沒排站就是住的地方。
+/// now 有給、看的是今天：先用下一站卡那一站（nextStopId，時段過了還沒去的不算），人多半在那附近；
+/// 沒有（剩下的時段都過了）才照上面的算（2026-12-30）
+func nearbyOrigin(_ t: Trip, _ base: Settings, _ day: Int, _ now: TripNow? = nil) -> NearbyOrigin {
     let stops: [Found] = dayStops(t, day)
-    let kept: Found? = stops.first { (x: Found) -> Bool in x.it.status == .kept }
+    var live: Found? = nil
+    if let n = now, n.day == day, let id = nextStopId(t, n) {
+        live = stops.first { (x: Found) -> Bool in x.it.id == id }
+    }
+    let kept: Found? = live ?? stops.first { (x: Found) -> Bool in x.it.status == .kept }
     if let x = kept {
         return NearbyOrigin(from: .next, name: x.it.n, stopId: x.it.id, part: x.s.part, pt: GeoPt(x.it))
     }
@@ -976,10 +982,10 @@ func nearbyOrigin(_ t: Trip, _ base: Settings, _ day: Int) -> NearbyOrigin {
 /// 超過平常的我「一天能走多少」的走路上限，就是地鐵或公車（照 legRough()：這裡一百多個地方，不一個一個查班表）。
 /// 跟 alternatives 一樣跳過不排的、要爬坡的、這天休館的；這天已經有 2 個大站就不給大站。起點沒有座標回空的
 func nearbyRanked(
-    _ t: Trip, _ base: Settings, _ day: Int, closed: ClosedCheck = closedByFacts
+    _ t: Trip, _ base: Settings, _ day: Int, now: TripNow? = nil, closed: ClosedCheck = closedByFacts
 ) -> [NearbyPick] {
     let st: Settings = tripSettings(base, t.tweaks)
-    let origin: NearbyOrigin = nearbyOrigin(t, base, day)
+    let origin: NearbyOrigin = nearbyOrigin(t, base, day, now)
     if !origin.known { return [] }
     let used: Set<String> = usedIds(t)
     let noUp: Bool = st.body.contains(.stairs)
@@ -1223,7 +1229,8 @@ func draftOf(_ t: Trip) -> TripDraft {
         tweaks: t.tweaks, city: t.city, base: t.base, stayName: t.stayName, name: t.name, cover: t.cover,
         start: t.start, days: t.days, arrive: t.arrive, leave: t.leave, people: t.people, kind: t.kind,
         staySpot: t.staySpot, cityInfo: t.cityInfo, who: t.who, kidAge: t.kidAge, wish: t.wish,
-        stays: t.stays, early: t.early, drive: t.drive, busy: t.busy, hired: t.hired, depart: t.depart
+        stays: t.stays, early: t.early, drive: t.drive, busy: t.busy, hired: t.hired, depart: t.depart,
+        departWay: t.departWay
     )
 }
 

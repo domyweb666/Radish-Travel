@@ -130,11 +130,76 @@ extension AppStore {
         return s.trip != nil && phase != Phase.done
     }
 
-    /// 現在這趟先放到其他排好的，可以復原，在我的旅行找得回來。沒有這趟就什麼都不做
-    func shelveForNewTrip() {
-        if s.trip == nil { return }
-        mutate(undoable: true) { (d: inout AppState) in
-            shelveCurrent(&d)
+    /// 開新的一趟之前把現在這趟讓出來，可以復原。所有「開新的一趟」入口都走這裡（RadishCore/TripActions.swift 的 clearForNewTrip）：
+    /// 已經走完的照收起來那一套，有去過的站收進去過的地方；還沒走完的原樣放到其他排好的，在我的旅行找得回來。
+    /// 回要升回顧的那一趟（Basket.id）：走完、有去過的站才有。剛收好的那一趟還沒有地方看過回顧，所以都給
+    @discardableResult
+    func makeRoomForNewTrip() -> String? {
+        guard let trip = s.trip else { return nil }
+        let done: Bool = phase == Phase.done
+        let recap: Bool = done && !visitedOf(trip).isEmpty
+        // 有回顧時同一下還要升起半頁，換狀態就不包動畫（理由在 AppStore 的 act）
+        act(undoable: true, animated: !recap) { (d: inout AppState) -> String? in
+            return clearForNewTrip(&d, done: done)
+        }
+        // 收好了的那一趟放在最前面（archiveTrip）
+        guard recap, s.trip == nil, let basket = s.baskets.first else { return nil }
+        return basket.id
+    }
+
+    /// 開新的一趟：先把現在這趟讓出來，go 切到這趟分頁（那裡就是開一趟），走完的那一趟再升起回顧。
+    /// 問不問（asksBeforeNewTrip）由按的地方先處理
+    func startNewTrip(_ sheets: Sheets, go: () -> Void) {
+        let recap: String? = makeRoomForNewTrip()
+        go()
+        if let recap {
+            sheets.open(.harvest(id: recap, fresh: true))
+        }
+    }
+
+    /// 今天正在走的那一趟放在其他排好的、現在這趟不是：換回那一趟，提示條講一聲、可以復原。有換回 true。
+    /// 規則在 RadishCore/TripActions.swift 的 shelvedLive。等 AI 回覆、等 AI 排整趟的時候不換，免得那一次白等
+    @discardableResult
+    func backToLiveTrip() -> Bool {
+        guard ready, !talkBusy else { return false }
+        if case .waiting = wholeStage { return false }
+        let day: String = todayISO()
+        let hour: Int = nowHour()
+        guard shelvedLive(s, today: day, hour: hour) != nil else { return false }
+        act(undoable: true) { (d: inout AppState) -> String? in
+            return openLive(&d, today: day, hour: hour)
+        }
+        return true
+    }
+}
+
+/// 掛在今日頁：今日出現、app 回到前景時看一次，今天正在走的那一趟要是放在一邊就換回來（AppStore.backToLiveTrip）。
+/// 換回來之後按了復原、又自己切回去看的，這次打開就不再換；下次回到前景才再看一次
+struct BackToLiveTrip: ViewModifier {
+    @Environment(AppStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase: ScenePhase
+    /// 這次打開已經自己換回過的那一趟（Trip.id）
+    @State private var done: String? = nil
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                check(again: false)
+            }
+            .onChange(of: scenePhase) { (_: ScenePhase, next: ScenePhase) in
+                if next == ScenePhase.active { check(again: true) }
+            }
+    }
+
+    private func check(again: Bool) {
+        let day: String = todayISO()
+        let hour: Int = nowHour()
+        guard let id = shelvedLive(store.s, today: day, hour: hour) else { return }
+        let live: Shelved? = store.s.shelf.first { (x: Shelved) -> Bool in x.id == id }
+        let tripId: String? = live?.trip.id
+        if !again, let tripId, tripId == done { return }
+        if store.backToLiveTrip() {
+            done = tripId
         }
     }
 }
@@ -162,6 +227,7 @@ struct NewTripAsk: ViewModifier {
 struct TripsScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(Nav.self) private var nav
+    @Environment(Sheets.self) private var sheets
     /// 按了開新的一趟、現在這趟還沒走完：先問一次
     @State private var askNewTrip: Bool = false
     private let goTrip: () -> Void
@@ -225,9 +291,9 @@ struct TripsScreen: View {
         .modifier(NewTripAsk(asking: $askNewTrip, start: { startNewTrip() }))
     }
 
+    /// 跟「我」根頁、回來後的今日同一條（AppStore.startNewTrip）：走完的那趟收進去過的地方、升回顧
     private func startNewTrip() {
-        store.shelveForNewTrip()
-        goTrip()
+        store.startNewTrip(sheets, go: goTrip)
     }
 
     private func currentSection(_ cur: Trip) -> some View {

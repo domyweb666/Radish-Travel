@@ -19,6 +19,7 @@ let OP_LEVELS: [String: OpLevel] = [
     "replace": .direct,
     "rest": .direct,
     "order": .direct,
+    "book": .direct,
     "setTweak": .confirm,
 ]
 
@@ -165,6 +166,8 @@ func opLine(_ t: Trip, _ o: [String: Any]) -> String {
         return "第 \(a) 天和第 \(b) 天整天對調\(mine)"
     case "order":
         return "\(permitWhere(o["day"], o["part"]))換一下先後\(mine)"
+    case "book":
+        return permitOn(o["on"]) ? "\(permitName(t, o["id"]))標成要先訂" : "\(permitName(t, o["id"]))不用先訂了"
     case "setTweak":
         let name: String = tweakOf(o["tweak"]).map { (k: Tweak) -> String in TWEAK_TEXT[need: k].name } ?? "這個調整"
         let on: Bool = permitOn(o["on"])

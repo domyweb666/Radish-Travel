@@ -113,6 +113,47 @@ final class WholeAskTests: XCTestCase {
         XCTAssertTrue(before.lost.contains("原本的時段在路上"), before.lost)
     }
 
+    func testAI照名字排回來的自己加的站_沿用原本那一站_不收進下次再來() throws {
+        var d: TripDraft = TripDraft(start: "2027-01-02", days: 3, arrive: .am, leave: .pm, people: 2)
+        d.setCity(try XCTUnwrap(newCity("福岡", cc: "JP", country: "日本", lat: 33.5902, lng: 130.4017)))
+        var old: Trip = blankTrip(d)
+        var mine: Stop = Stop(id: "m1", n: "太宰府天滿宮", kr: "", a: nil, s: .L, c: .sight, lat: 33.52, lng: 130.53, mine: true)
+        mine.photos = ["a.jpg"]
+        mine.clock = "09:00"
+        let plain: Stop = Stop(id: "m2", n: "朋友家", kr: "", a: nil, s: .S, c: .shop, lat: 33.59, lng: 130.4, mine: true)
+        let am: Int = try XCTUnwrap(slotAt(old, 2, .am))
+        let pm: Int = try XCTUnwrap(slotAt(old, 2, .pm))
+        let eve: Int = try XCTUnwrap(slotAt(old, 2, .eve))
+        old.slots[am].items = [mine]
+        old.slots[eve].items = [plain]
+        // 手機規則不釘沒寫過東西的自己加的站，請 AI 排每一站都釘
+        XCTAssertEqual(tripHeld(old, [:]), ["m1"])
+        XCTAssertEqual(tripHeldAI(old, [:]), ["m1", "m2"])
+
+        var back: Stop = Stop(id: "ai-9", n: "太宰府天滿宮（參道）", kr: "太宰府天満宮", a: nil, s: .L, c: .sight, lat: 33.5, lng: 130.5)
+        back.ai = true
+        back.go = "搭西鐵約 30 分（估）"
+        var next: Trip = old
+        next.slots[am].items = []
+        next.slots[pm].items = [back]
+        var state: AppState = AppState()
+        state.trip = old
+        let said: ReplanSaid = settleReplan(&state, old, next, byAI: true)
+        let trip: Trip = try XCTUnwrap(state.trip)
+        XCTAssertTrue(state.seeds.isEmpty, "還在行程裡的不能又收進下次再來")
+        XCTAssertFalse(said.lost.contains("太宰府"), said.lost)
+        XCTAssertNil(findItem(trip, "ai-9"))
+        let hit: Found = try XCTUnwrap(findItem(trip, "m1"))
+        XCTAssertEqual(hit.s.part, Part.pm)
+        XCTAssertEqual(hit.it.n, "太宰府天滿宮")
+        XCTAssertEqual(hit.it.mine, true)
+        XCTAssertNil(hit.it.ai)
+        XCTAssertEqual(hit.it.photos, ["a.jpg"])
+        XCTAssertEqual(hit.it.go, "搭西鐵約 30 分（估）")
+        XCTAssertNil(hit.it.clock, "換了時段，自己寫的幾點到不留")
+        XCTAssertNotNil(findItem(trip, "m2"))
+    }
+
     /* ---------- 排整趟要回來的那一段字 ---------- */
 
     func test從Claude和後端回的那一包拿出字() throws {
